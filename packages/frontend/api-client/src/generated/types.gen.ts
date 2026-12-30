@@ -2554,119 +2554,6 @@ export type MoveSessionRequest = {
     projectId: string;
 };
 
-export type HostFolderEntryResponseDto = {
-    /**
-     * The directory’s name.
-     */
-    name: string;
-    /**
-     * Its absolute path on the host: the listed folder joined with the name.
-     */
-    path: string;
-    /**
-     * The branch its checkout is on, when it is a git repository.
-     */
-    branch?: string | null;
-};
-
-export type HostRecentFolderResponseDto = {
-    /**
-     * Its absolute path on the host.
-     */
-    path: string;
-    /**
-     * When the caller last started a session in it.
-     */
-    lastUsedAt: string;
-};
-
-export type HostFoldersResponseDto = {
-    /**
-     * The directory listed, absolute and cleaned.
-     */
-    path: string;
-    /**
-     * Its parent; null at the root.
-     */
-    parent?: string | null;
-    /**
-     * The home directory of the user the runner runs as, so a client can show `~`.
-     */
-    home: string;
-    /**
-     * The listed directory’s own branch, when it is a git repository.
-     */
-    branch?: string | null;
-    entries: Array<HostFolderEntryResponseDto>;
-    /**
-     * More directories were there than `entries` carries.
-     */
-    truncated: boolean;
-    /**
-     * The folders of the caller’s own folder sessions on this host, newest first, at most eight.
-     */
-    recent: Array<HostRecentFolderResponseDto>;
-};
-
-export type HostPreferencesResponseDto = {
-    /**
-     * `default`, `off`, or minutes or hours (`90m`, `4h`).
-     */
-    idleStop: string;
-    agentUpdates: 'default' | 'on' | 'off';
-    whatsapp: 'default' | 'on' | 'off';
-    telegram: 'default' | 'on' | 'off';
-    /**
-     * `default`, `full`, or pixels from 160 to 4096.
-     */
-    deviceScreenWidth: string;
-    releaseChannel: 'stable' | 'beta';
-    /**
-     * Set by the runner’s environment on the host; this API cannot change them.
-     */
-    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
-    /**
-     * Whether the runner is restarting to apply the change this answers.
-     */
-    restarting: boolean;
-};
-
-export type UpdateHostPreferencesRequest = {
-    idleStop?: string;
-    agentUpdates?: 'default' | 'on' | 'off';
-    whatsapp?: 'default' | 'on' | 'off';
-    telegram?: 'default' | 'on' | 'off';
-    deviceScreenWidth?: string;
-    releaseChannel?: 'stable' | 'beta';
-};
-
-export type HostFoundFolderResponseDto = {
-    /**
-     * Its absolute path on the host.
-     */
-    path: string;
-    /**
-     * The branch its checkout is on, when it is a git repository.
-     */
-    branch?: string | null;
-};
-
-export type HostFolderSearchResponseDto = {
-    /**
-     * The directory searched under.
-     */
-    path: string;
-    /**
-     * The home directory of the user the runner runs as, so a client can show `~`.
-     */
-    home: string;
-    entries: Array<HostFoundFolderResponseDto>;
-    /**
-     * The search stopped at its bounds or found more than `entries` carries: a longer name narrows it.
-     */
-    truncated: boolean;
-};
-
 export type SessionWindowAgentMissingDto = {
     /**
      * The command that installs the agent from a terminal on the host; absent when the runner installs none.
@@ -3396,6 +3283,119 @@ export type CloudAgentRepositoryPageMetaDto = {
 export type CloudAgentRepositoryPageResponseDto = {
     data: Array<CloudAgentRepositoryResponseDto>;
     meta: CloudAgentRepositoryPageMetaDto;
+};
+
+export type UpdateHostPreferencesRequest = {
+    idleStop?: string;
+    agentUpdates?: 'default' | 'on' | 'off';
+    whatsapp?: 'default' | 'on' | 'off';
+    telegram?: 'default' | 'on' | 'off';
+    deviceScreenWidth?: string;
+    releaseChannel?: 'stable' | 'beta';
+};
+
+export type HostPreferencesResponseDto = {
+    /**
+     * `default`, `off`, or minutes or hours (`90m`, `4h`).
+     */
+    idleStop: string;
+    agentUpdates: 'default' | 'on' | 'off';
+    whatsapp: 'default' | 'on' | 'off';
+    telegram: 'default' | 'on' | 'off';
+    /**
+     * `default`, `full`, or pixels from 160 to 4096.
+     */
+    deviceScreenWidth: string;
+    releaseChannel: 'stable' | 'beta';
+    /**
+     * Set by the runner’s environment on the host; this API cannot change them.
+     */
+    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
+    /**
+     * Whether the runner is restarting to apply the change this answers.
+     */
+    restarting: boolean;
+};
+
+export type HostFolderEntryResponseDto = {
+    /**
+     * The directory’s name.
+     */
+    name: string;
+    /**
+     * Its absolute path on the host: the listed folder joined with the name.
+     */
+    path: string;
+    /**
+     * The branch its checkout is on, when it is a git repository.
+     */
+    branch?: string | null;
+};
+
+export type HostRecentFolderResponseDto = {
+    /**
+     * Its absolute path on the host.
+     */
+    path: string;
+    /**
+     * When the caller last started a session in it.
+     */
+    lastUsedAt: string;
+};
+
+export type HostFoldersResponseDto = {
+    /**
+     * The directory listed, absolute and cleaned.
+     */
+    path: string;
+    /**
+     * Its parent; null at the root.
+     */
+    parent?: string | null;
+    /**
+     * The home directory of the user the runner runs as, so a client can show `~`.
+     */
+    home: string;
+    /**
+     * The listed directory’s own branch, when it is a git repository.
+     */
+    branch?: string | null;
+    entries: Array<HostFolderEntryResponseDto>;
+    /**
+     * More directories were there than `entries` carries.
+     */
+    truncated: boolean;
+    /**
+     * The folders of the caller’s own folder sessions on this host, newest first, at most eight.
+     */
+    recent: Array<HostRecentFolderResponseDto>;
+};
+
+export type HostFoundFolderResponseDto = {
+    /**
+     * Its absolute path on the host.
+     */
+    path: string;
+    /**
+     * The branch its checkout is on, when it is a git repository.
+     */
+    branch?: string | null;
+};
+
+export type HostFolderSearchResponseDto = {
+    /**
+     * The directory searched under.
+     */
+    path: string;
+    /**
+     * The home directory of the user the runner runs as, so a client can show `~`.
+     */
+    home: string;
+    entries: Array<HostFoundFolderResponseDto>;
+    /**
+     * The search stopped at its bounds or found more than `entries` carries: a longer name narrows it.
+     */
+    truncated: boolean;
 };
 
 export type SessionPortDto = {
@@ -15403,208 +15403,6 @@ export type MoveSessionResponses = {
 
 export type MoveSessionResponse = MoveSessionResponses[keyof MoveSessionResponses];
 
-export type FindHostFoldersData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: {
-        /**
-         * An absolute path on the host. Omit for the home directory.
-         */
-        path?: string;
-    };
-    url: '/api/v1/hosts/{id}/folders';
-};
-
-export type FindHostFoldersErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_030 — Not readable
-     *
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 / SESSIONS_028 — Host or folder not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_026 — Runner cannot list
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_029 — Not a folder
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_027 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_031 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type FindHostFoldersError = FindHostFoldersErrors[keyof FindHostFoldersErrors];
-
-export type FindHostFoldersResponses = {
-    200: HostFoldersResponseDto;
-};
-
-export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
-
-export type FindHostPreferencesData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/hosts/{id}/preferences';
-};
-
-export type FindHostPreferencesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_062 — Runner too old
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_064 — The host refused
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_061 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_063 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
-
-export type FindHostPreferencesResponses = {
-    200: HostPreferencesResponseDto;
-};
-
-export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
-
-export type UpdateHostPreferencesData = {
-    body: UpdateHostPreferencesRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/hosts/{id}/preferences';
-};
-
-export type UpdateHostPreferencesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_062 — Runner too old
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_064 — The host refused
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_061 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_063 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
-
-export type UpdateHostPreferencesResponses = {
-    200: HostPreferencesResponseDto;
-};
-
-export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
-
-export type SearchHostFoldersData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query: {
-        /**
-         * Part of a folder’s name.
-         */
-        q: string;
-    };
-    url: '/api/v1/hosts/{id}/folders/search';
-};
-
-export type SearchHostFoldersErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_030 — Not readable
-     *
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 / SESSIONS_028 — Host or home not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_026 — Runner cannot search
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_027 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_031 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type SearchHostFoldersError = SearchHostFoldersErrors[keyof SearchHostFoldersErrors];
-
-export type SearchHostFoldersResponses = {
-    200: HostFolderSearchResponseDto;
-};
-
-export type SearchHostFoldersResponse = SearchHostFoldersResponses[keyof SearchHostFoldersResponses];
-
 export type FindSessionWindowsData = {
     body?: never;
     path: {
@@ -17692,6 +17490,208 @@ export type FindCloudAgentRepositoriesPageResponses = {
 };
 
 export type FindCloudAgentRepositoriesPageResponse = FindCloudAgentRepositoriesPageResponses[keyof FindCloudAgentRepositoriesPageResponses];
+
+export type FindHostPreferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type FindHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
+
+export type FindHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
+
+export type UpdateHostPreferencesData = {
+    body: UpdateHostPreferencesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type UpdateHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
+
+export type UpdateHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
+
+export type FindHostFoldersData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * An absolute path on the host. Omit for the home directory.
+         */
+        path?: string;
+    };
+    url: '/api/v1/hosts/{id}/folders';
+};
+
+export type FindHostFoldersErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 / SESSIONS_028 — Host or folder not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_026 — Runner cannot list
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_029 — Not a folder
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_027 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostFoldersError = FindHostFoldersErrors[keyof FindHostFoldersErrors];
+
+export type FindHostFoldersResponses = {
+    200: HostFoldersResponseDto;
+};
+
+export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
+
+export type SearchHostFoldersData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Part of a folder’s name.
+         */
+        q: string;
+    };
+    url: '/api/v1/hosts/{id}/folders/search';
+};
+
+export type SearchHostFoldersErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 / SESSIONS_028 — Host or home not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_026 — Runner cannot search
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_027 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type SearchHostFoldersError = SearchHostFoldersErrors[keyof SearchHostFoldersErrors];
+
+export type SearchHostFoldersResponses = {
+    200: HostFolderSearchResponseDto;
+};
+
+export type SearchHostFoldersResponse = SearchHostFoldersResponses[keyof SearchHostFoldersResponses];
 
 export type FindSessionPortsData = {
     body?: never;

@@ -41,7 +41,9 @@ const TASK_ICONS: Record<ChatTaskStatus, ReactNode> = {
  * one), the subagents a call started as rows that open to their own work,
  * a stop, a compaction, a move to another model or a background task that
  * ended as a note, each the same small marker.
- * `live` and `last` say whether this is the work in flight.
+ * `live` says the turn is still at work, and with `last` that this is where:
+ * calls made together may be split over blocks, so each says for itself
+ * whether it still runs.
  */
 export function ChatTurnBlock({
   block,
@@ -97,9 +99,9 @@ export function ChatTurnBlock({
       );
     }
     case 'tools':
-      return <ChatToolGroup calls={block.calls} live={live && last} />;
+      return <ChatToolGroup calls={block.calls} live={live} />;
     case 'explored':
-      return <ChatToolGroup calls={block.calls} live={live && last} explored />;
+      return <ChatToolGroup calls={block.calls} live={live} explored />;
     case 'subagents':
       // A subagent's own work is drawn by this block, one level down.
       return <ChatSubagents calls={block.calls} Block={ChatTurnBlock} />;

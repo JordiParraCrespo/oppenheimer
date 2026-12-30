@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { SessionSortDto, SessionState } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { RecentFoldersPort } from '../application/recent-folders.port';
 import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
 import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
@@ -132,12 +133,6 @@ export interface SessionSearchMatch {
   hits: SessionSearchHit[];
 }
 
-/** A folder a person ran sessions in on a host, and when they last started one there. */
-export interface RecentFolder {
-  path: string;
-  lastUsedAt: Date;
-}
-
 /**
  * Every person-facing read takes an {@link AccessScope}, so authorization is something
  * the compiler asks for, not something a handler remembers. Writes take the
@@ -152,7 +147,7 @@ export interface RecentFolder {
  * The children have no scoped reads: `session_checkout` and `work_session_event` are
  * read only through their session, keeping one tenant predicate instead of three.
  */
-export interface WorkSessionRepositoryPort {
+export interface WorkSessionRepositoryPort extends RecentFoldersPort {
   /**
    * Every unresolved session on a host (`starting`, `open` and `failed`, which a
    * person may delete too), unscoped: the host proved who it is.
@@ -439,16 +434,4 @@ export interface WorkSessionRepositoryPort {
    * placeholder answering "none" would be fail-open on a destructive path.
    */
   countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number>;
-
-  /**
-   * The folder picker's recent folders: the distinct folders of `userId`'s own
-   * folder sessions on `hostId` that the caller can reach, last started first,
-   * at most `limit` (`IDX_work_session_recent_folders`).
-   */
-  findRecentFolders(
-    scope: AccessScope,
-    hostId: string,
-    userId: string,
-    limit: number,
-  ): Promise<RecentFolder[]>;
 }

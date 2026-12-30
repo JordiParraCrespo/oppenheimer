@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteBotDialog } from '../../dialogs/delete-bot';
 import { useBotPin } from '../../hooks/use-bot-pins';
+import { useBotPresence } from '../../hooks/use-bot-presence';
 import { useBotRowItem } from '../../hooks/use-bot-row-item';
 import { useBotUnread } from '../../hooks/use-bot-unread';
 import { useDuplicateBotAction } from '../../hooks/use-duplicate-bot';
@@ -49,11 +50,13 @@ export function BotSidebarRow({
   const pin = useBotPin(bot.id);
   const mark = useBotUnread(bot.id);
   const item = useBotRowItem(bot);
+  const { mood } = useBotPresence(bot);
 
   return (
     <>
       <SortableBotItem
         {...item}
+        mood={mood}
         disabled={dragDisabled}
         active={active}
         menuOpen={menu.open}

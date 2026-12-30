@@ -1,5 +1,6 @@
 import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import type { ChatPermissionPrompt } from './permission-prompt';
+import { cutColumn } from './screen-column';
 
 /**
  * A dialog whose options are one row under its question (`Allow once   Allow
@@ -29,10 +30,8 @@ interface Row {
 /** The bottom of the screen, its bar and the column drawn beside the dialog taken off. */
 function dialogRows(spec: AcrossSpec, screen: readonly string[]): Row[] {
   const from = Math.max(0, screen.length - DIALOG_ROWS);
-  const bottom = screen.slice(from);
-  const side = Math.max(...bottom.map((row) => row.search(spec.across.beside)));
-  return bottom.map((row, index) => {
-    const raw = (side > 0 ? row.slice(0, side) : row).trimEnd();
+  return cutColumn(screen.slice(from), spec.across.beside).map((row, index) => {
+    const raw = row.trimEnd();
     return { at: from + index, raw, text: raw.replace(BAR, '') };
   });
 }
