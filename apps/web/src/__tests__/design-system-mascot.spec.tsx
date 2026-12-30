@@ -138,9 +138,7 @@ describe('BotAvatar', () => {
   // that draws a list of bots for a few seconds fails with an unhandled TypeError.
   it('takes its turn where playing returns no promise', () => {
     vi.useFakeTimers();
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockReturnValue(undefined as unknown as Promise<void>);
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
     render(row('idle'));
     expect(() => vi.advanceTimersByTime(6_000)).not.toThrow();
     expect(play).toHaveBeenCalledTimes(1);
