@@ -154,7 +154,7 @@ func readPage(path string, start, size int64, modified time.Time, t chat.Transcr
 	p.byLine = byLines
 	full, atEnd := false, false
 	for p.next-start < followReadMax {
-		line, whole, err := nextLine(lines, pageWindowMax)
+		line, whole, err := nextLine(lines, lineReadMax)
 		if err != nil {
 			return page, err
 		}
