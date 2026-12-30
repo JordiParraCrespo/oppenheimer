@@ -48,6 +48,7 @@ import { BotDreamResolver } from './application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from './application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from './application/memory/bot-summary-trigger.policy';
 import { BotArtifactToolsFactory } from './application/messages/bot-artifact-tools.factory';
+import { BotAttachmentStoreResolver } from './application/messages/bot-attachment-store.resolver';
 import { BotChatImageResolver } from './application/messages/bot-chat-image.resolver';
 import { BotEffectToolsFactory } from './application/messages/bot-effect-tools.factory';
 import { BotImageToolsFactory } from './application/messages/bot-image-tools.factory';
@@ -515,6 +516,7 @@ const queryHandlers: Provider[] = [
     BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
     BotTurnOpeningResolver,
+    BotAttachmentStoreResolver,
     BotOpeningMediaResolver,
     BotSlackImagesResolver,
     BotWhatsappVoiceNoteResolver,

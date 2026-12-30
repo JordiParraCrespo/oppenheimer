@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { knownScopes } from '@oppenheimer/shared';
 import {
   AUTOMATION_OVERLAP_POLICIES,
   AUTOMATION_PAUSED_REASONS,
@@ -8,9 +8,10 @@ import {
   type AutomationPausedReason,
   type AutomationPlace,
 } from '@oppenheimer/shared/automations';
+import { recordOf } from '@oppenheimer/shared/json';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTarget } from '../domain/automation.types';
-import { asRecord, oneOf } from '../infrastructure/stored-json.util';
+import { oneOf } from '../infrastructure/stored-json.util';
 import type { AutomationOrmEntity } from './automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from './automation-revision.orm-entity';
 import { AutomationTriggerMapper } from './automation-trigger.mapper';
@@ -74,16 +75,14 @@ export class AutomationMapper {
         kind: 'bot',
         botId: String(record.botId),
         credentialScopes: Array.isArray(record.credentialScopes)
-          ? record.credentialScopes.filter((scope): scope is Scope =>
-              (SCOPES as readonly string[]).includes(scope),
-            )
+          ? knownScopes(record.credentialScopes)
           : null,
         revision: { kind: 'bot', ...common },
       };
     }
     const repositories: AutomationRepository[] = Array.isArray(revision.repositories)
       ? revision.repositories.map((item) => {
-          const repository = asRecord(item);
+          const repository = recordOf(item);
           return {
             installationId: String(repository.installationId ?? ''),
             githubRepoId: String(repository.githubRepoId ?? ''),

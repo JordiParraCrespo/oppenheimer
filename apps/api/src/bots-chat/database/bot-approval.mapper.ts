@@ -5,8 +5,7 @@ import {
   BOT_APPROVAL_REACHES,
   type BotApprovalReach,
   type BotApprovalStatus,
-  SCOPES,
-  type Scope,
+  knownScopes,
 } from '@oppenheimer/shared';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
@@ -21,14 +20,6 @@ function asInput(raw: unknown): Record<string, unknown> {
 /** The stored reach, narrowed once; anything else reads as none. */
 function asReach(raw: string | null | undefined): BotApprovalReach | null {
   return BOT_APPROVAL_REACHES.includes(raw as BotApprovalReach) ? (raw as BotApprovalReach) : null;
-}
-
-/** The stored scopes, narrowed once; an unknown one is dropped, never widened to all. */
-function asScopes(raw: unknown): Scope[] | null {
-  if (raw === null || raw === undefined) return null;
-  return Array.isArray(raw)
-    ? raw.filter((scope): scope is Scope => SCOPES.includes(scope as Scope))
-    : [];
 }
 
 @Injectable()
@@ -87,7 +78,7 @@ export class BotApprovalMapper
         reviewNote: record.reviewNote ?? null,
         reach: asReach(record.reach),
         decidedByUserId: record.decidedByUserId,
-        decidedWithScopes: asScopes(record.decidedWithScopes),
+        decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,
         callStartedAt: record.callStartedAt,
       },

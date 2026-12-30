@@ -6,6 +6,7 @@ import {
   type RefusalReader,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
+import { parsedRecordOf } from '@oppenheimer/shared/json';
 import {
   BotChatgptRateLimitedError,
   BotChatgptUnreachableError,
@@ -17,7 +18,7 @@ import {
   type ChatgptDevicePoll,
   type ChatgptTokens,
 } from './chatgpt-auth.port';
-import { chatgptTokensOf, jsonOf } from './chatgpt-token.util';
+import { chatgptTokensOf } from './chatgpt-token.util';
 
 /** OpenAI's sign-in server, and the Codex CLI's public client on it. */
 const ISSUER = 'https://auth.openai.com';
@@ -43,7 +44,7 @@ const PENDING_STATUSES = new Set([403, 404]);
 
 /** A 429, or a body naming a rate limit, pauses the one bucket. */
 const readRateRefusal: RefusalReader = (errorBody) => {
-  const error = jsonOf(errorBody).error;
+  const error = parsedRecordOf(errorBody).error;
   const code =
     typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : error;
   return { limited: code === 'rate_limit_exceeded' || code === 'too_many_requests' };
@@ -175,7 +176,11 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
           refused: `${path} answered ${response.status}`,
         };
       }
-      return { body: jsonOf(await response.text()), status: response.status, refused: null };
+      return {
+        body: parsedRecordOf(await response.text()),
+        status: response.status,
+        refused: null,
+      };
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new BotChatgptUnreachableError({

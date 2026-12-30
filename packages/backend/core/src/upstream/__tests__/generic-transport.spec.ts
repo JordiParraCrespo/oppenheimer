@@ -45,7 +45,6 @@ describe('the shared transport', () => {
   it('is read by a walk that finds the transport, and Google behind the package root', () => {
     expect(shared).toEqual(expect.arrayContaining(['upstream-fetch.ts', 'upstream-limiter.ts']));
     expect(providerFilesFrom(join(SRC, 'index.ts'))).toEqual([
-      'google/google-json.ts',
       'google/google-oauth.client.ts',
       'google/google-quota.ts',
     ]);

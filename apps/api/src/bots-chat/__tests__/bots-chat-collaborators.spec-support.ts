@@ -27,6 +27,7 @@ import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
 import { BotDreamResolver } from '../application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
+import { BotAttachmentStoreResolver } from '../application/messages/bot-attachment-store.resolver';
 import { BotChatImageResolver } from '../application/messages/bot-chat-image.resolver';
 import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
 import { BotSuggestionResolver } from '../application/messages/bot-suggestion.resolver';
@@ -255,8 +256,7 @@ export function botOpeningMediaResolverFake(answers: Partial<BotOpeningMediaReso
     Object.assign(
       new BotOpeningMediaResolver(
         botMessageRepositoryFake(),
-        botAttachmentRepositoryFake(),
-        botAttachmentFilesFake(),
+        new BotAttachmentStoreResolver(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
         [],
       ),
       {
@@ -379,8 +379,7 @@ export function botPeerImagesResolverFake(answers: Partial<BotPeerImagesResolver
   return fake.track(
     Object.assign(
       new BotPeerImagesResolver(
-        botAttachmentRepositoryFake(),
-        botAttachmentFilesFake(),
+        new BotAttachmentStoreResolver(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
         botChatImageResolverFake(),
       ),
       {

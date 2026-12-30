@@ -27,7 +27,8 @@ src/
 ├── sessions/      # driving a session from a client, with no schema: the keys that answer its agent, a launch's body, when a wait is over
 ├── plan/          # where a project stands, from its tasks and milestones, and which tasks To do lists on a day
 ├── workspace-events/ # what `GET /v1/events` says has changed, one type per change
-├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several
+├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several; `oneLine`, and `fillSlots` for a prompt's `{{name}}`
+├── json/          # reading JSON from outside: `recordOf`, `listOf`, `textOf`, `parsedRecordOf`, each with its empty value for another shape
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts

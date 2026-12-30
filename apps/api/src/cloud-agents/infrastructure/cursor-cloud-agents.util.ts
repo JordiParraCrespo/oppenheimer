@@ -1,4 +1,5 @@
 import type { CloudAgentStatus } from '@oppenheimer/shared';
+import { recordOf, textOf } from '@oppenheimer/shared/json';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
 
 /** Cursor's run statuses, in ours. One Cursor adds later reads as `running` until it ends. */
@@ -23,11 +24,11 @@ export function cursorRunState(input: unknown, runId: string): CloudAgentRunStat
     ? (recordOf(run.git).branches as unknown[]).map(recordOf)
     : [];
   return {
-    runId: stringOf(run.id) ?? runId,
-    status: RUN_STATUSES[stringOf(run.status) ?? ''] ?? 'running',
-    branch: branches.map((entry) => stringOf(entry.branch)).find(Boolean) ?? null,
-    pullRequestUrl: branches.map((entry) => stringOf(entry.prUrl)).find(Boolean) ?? null,
-    summary: stringOf(run.result),
+    runId: textOf(run.id) ?? runId,
+    status: RUN_STATUSES[textOf(run.status) ?? ''] ?? 'running',
+    branch: branches.map((entry) => textOf(entry.branch)).find(Boolean) ?? null,
+    pullRequestUrl: branches.map((entry) => textOf(entry.prUrl)).find(Boolean) ?? null,
+    summary: textOf(run.result),
   };
 }
 
@@ -44,17 +45,7 @@ export function errorOf(errorBody: string): { code: string | null; message: stri
   }
   const nested = recordOf(parsed.error);
   return {
-    code: stringOf(nested.code) ?? stringOf(parsed.code),
-    message: stringOf(nested.message) ?? stringOf(parsed.message) ?? stringOf(parsed.error),
+    code: textOf(nested.code) ?? textOf(parsed.code),
+    message: textOf(nested.message) ?? textOf(parsed.message) ?? textOf(parsed.error),
   };
-}
-
-export function recordOf(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-export function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
 }

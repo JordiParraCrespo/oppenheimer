@@ -11,6 +11,7 @@ import {
   expandScopes,
   grantableScopes,
   isOrganizationAllowed,
+  knownScopes,
   missingScopes,
   normalizeScopes,
   PERMISSION_GROUPS,
@@ -278,6 +279,18 @@ describe('grantableScopes', () => {
   it('reports which requested scopes exceed the granter', () => {
     const ability = defineAbilitiesFromPermissions([{ action: 'read', subject: 'User' }]);
     expect(ungrantableScopes(ability, ['users:read', 'roles:write'])).toEqual(['roles:write']);
+  });
+});
+
+describe('knownScopes', () => {
+  // Regression: a grant with a scope that was retired, or a broken row, read as wider than it was.
+  it('keeps the scopes the catalog has, in their order, and grants nothing for what is no list', () => {
+    expect(knownScopes(['tasks:write', 'retired:read', 'tasks:read', 3])).toEqual([
+      'tasks:write',
+      'tasks:read',
+    ]);
+    for (const broken of [null, undefined, 'tasks:read', {}])
+      expect(knownScopes(broken)).toEqual([]);
   });
 });
 

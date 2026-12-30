@@ -8,8 +8,7 @@ import {
   type BotFormValues,
   botFormSpecSchema,
   botFormValueSchema,
-  SCOPES,
-  type Scope,
+  knownScopes,
 } from '@oppenheimer/shared';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 import { BotFormOrmEntity } from './bot-form.orm-entity';
@@ -60,14 +59,6 @@ function asValues(raw: unknown): BotFormValues | null {
   return values;
 }
 
-/** The stored scopes, narrowed once; an unknown one is dropped, never widened to all. */
-function asScopes(raw: unknown): Scope[] | null {
-  if (raw === null || raw === undefined) return null;
-  return Array.isArray(raw)
-    ? raw.filter((scope): scope is Scope => SCOPES.includes(scope as Scope))
-    : [];
-}
-
 @Injectable()
 export class BotFormMapper implements PersistenceMapper<BotFormEntity, BotFormOrmEntity> {
   toPersistence(entity: BotFormEntity): BotFormOrmEntity {
@@ -102,7 +93,7 @@ export class BotFormMapper implements PersistenceMapper<BotFormEntity, BotFormOr
         values: asValues(record.values),
         note: record.note,
         decidedByUserId: record.decidedByUserId,
-        decidedWithScopes: asScopes(record.decidedWithScopes),
+        decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,
       },
     });

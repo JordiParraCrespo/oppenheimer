@@ -7,6 +7,7 @@ import {
   type RefusalReader,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
+import { parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import {
   SlackRateLimitedError,
   SlackTokenRefusedError,
@@ -106,18 +107,18 @@ export class SlackWebApiGateway implements SlackWebApiPort {
       {},
       0,
     );
-    const teamId = stringOf(body.team_id);
-    const botUserId = stringOf(body.user_id);
-    if (!teamId || !botUserId || !stringOf(body.bot_id)) {
+    const teamId = textOf(body.team_id);
+    const botUserId = textOf(body.user_id);
+    if (!teamId || !botUserId || !textOf(body.bot_id)) {
       throw new SlackTokenRefusedError({
         detail: 'That token is not a bot token: use the Bot User OAuth Token (xoxb-…).',
       });
     }
     return {
       teamId,
-      teamName: (stringOf(body.team) ?? teamId).slice(0, 200),
+      teamName: (textOf(body.team) ?? teamId).slice(0, 200),
       botUserId,
-      botName: (stringOf(body.user) ?? botUserId).slice(0, 200),
+      botName: (textOf(body.user) ?? botUserId).slice(0, 200),
     };
   }
 
@@ -133,7 +134,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
       unfurl_links: false,
       unfurl_media: false,
     });
-    return { channel: stringOf(body.channel) ?? message.channel, ts: stringOf(body.ts) ?? '' };
+    return { channel: textOf(body.channel) ?? message.channel, ts: textOf(body.ts) ?? '' };
   }
 
   async userName(access: SlackAppAccess, userId: string): Promise<string | null> {
@@ -240,11 +241,11 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     });
     if (!body) return null;
     const channel = recordOf(body.channel);
-    const id = stringOf(channel.id);
+    const id = textOf(channel.id);
     if (!id) return null;
     return {
       id,
-      name: stringOf(channel.name)?.slice(0, 200) ?? null,
+      name: textOf(channel.name)?.slice(0, 200) ?? null,
       isMember: channel.is_member === true,
       isArchived: channel.is_archived === true,
       isChannel: channel.is_im !== true && channel.is_mpim !== true,
@@ -296,7 +297,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
         cause: error,
       });
     }
-    const body = jsonOf(text);
+    const body = parsedRecordOf(text);
     if (body.ok === true) return body;
     const error = errorCodeOf(body.error);
     if (REFUSED_TOKEN.has(error)) {
@@ -323,24 +324,7 @@ function formOf(payload: Record<string, unknown>): string {
   ).toString();
 }
 
-/** A body as a record; one that is not JSON reads as empty, which `call` answers as an unknown error. */
-function jsonOf(text: string): Record<string, unknown> {
-  try {
-    return recordOf(JSON.parse(text));
-  } catch {
-    return {};
-  }
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
-
 /** Slack's error code; anything not shaped like one is text, which no answer repeats. */
 function errorCodeOf(value: unknown): string {
   return typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value) ? value : 'unknown_error';
-}
-
-function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
 }

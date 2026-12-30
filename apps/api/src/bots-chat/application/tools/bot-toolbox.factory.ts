@@ -2,7 +2,6 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { BotEngineTool } from '@oppenheimer/backend-agents';
 import { loggedError } from '@oppenheimer/backend-core';
 import {
-  BOT_ATTENDED_ORIGINS,
   type BotPermission,
   type BotTurnLane,
   type BotTurnOrigin,
@@ -24,6 +23,7 @@ import {
 import type { BotPromptTool } from '../../domain/tools/bot-prompt.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { currentToolCall } from '../../domain/tools/bot-tool-names.policy';
+import { isAttended } from '../../domain/turns/bot-turn-origin.policy';
 import { offeredWhereTurnRuns } from '../../domain/turns/bot-turn-runtime.policy';
 import { BotTelegramToolsFactory } from '../channels/bot-telegram-tools.factory';
 import { BotWhatsappGrantToolsFactory } from '../channels/bot-whatsapp-grant-tools.factory';
@@ -444,11 +444,6 @@ function standingOf(context: BotToolContext): BotStanding {
     lane: context.lane,
     onHost: context.onHost,
   };
-}
-
-/** Whether a person is waiting on a turn of this origin (`BOT_ATTENDED_ORIGINS`). */
-function isAttended(origin: BotTurnOrigin): boolean {
-  return (BOT_ATTENDED_ORIGINS as readonly BotTurnOrigin[]).includes(origin);
 }
 
 /** Reads the owner's scopes as their roles stand at the moment of the call. */

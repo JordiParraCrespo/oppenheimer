@@ -4,7 +4,7 @@ import {
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
 } from '@oppenheimer/shared';
-import { addCalendarDays, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
+import { addCalendarDays, calendarDayIn, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
 
 /**
@@ -48,7 +48,7 @@ export function analyticsWindow(
   const days = RANGE_DAYS[range];
   const to = now;
   if (range === 'today') {
-    const localDay = localDateOf(now, timeZone);
+    const localDay = calendarDayIn(now, timeZone);
     return {
       days,
       from: startOfLocalDay(localDay, timeZone),
@@ -66,12 +66,6 @@ export function analyticsWindow(
   };
 }
 
-/** A moment's calendar date in `timeZone`, as `YYYY-MM-DD`. */
-export function localDateOf(at: Date, timeZone: string): string {
-  const { year, month, day } = zonedParts(at, timeZone);
-  return `${year}-${pad(month)}-${pad(day)}`;
-}
-
 /**
  * The instant a local date begins in `timeZone`. Guess the UTC midnight, take
  * the zone's offset there, then once more at the corrected instant: the second
@@ -84,7 +78,7 @@ export function startOfLocalDay(day: string, timeZone: string): Date {
   const guess = Date.parse(`${day}T00:00:00Z`);
   const first = guess - offsetOf(new Date(guess), timeZone);
   const second = new Date(guess - offsetOf(new Date(first), timeZone));
-  return localDateOf(second, timeZone) === day ? second : new Date(first);
+  return calendarDayIn(second, timeZone) === day ? second : new Date(first);
 }
 
 /** How far `timeZone`'s wall clock is ahead of UTC at `at`, in milliseconds. */
@@ -115,10 +109,6 @@ function zonedParts(at: Date, timeZone: string) {
     minute: read('minute'),
     second: read('second'),
   };
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
 }
 
 export type Period = 'current' | 'previous' | null;

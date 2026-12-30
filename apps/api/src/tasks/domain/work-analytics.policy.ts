@@ -1,7 +1,9 @@
-import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
+import { type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
+import { textOf } from '@oppenheimer/shared/json';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
 import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
+import { taskStatusOf } from './task-activity.policy';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long
@@ -118,21 +120,13 @@ export function summarize(hours: readonly number[]): DurationSummary {
   };
 }
 
-function statusOf(value: unknown): TaskStatus | null {
-  return TASK_STATUSES.find((status) => status === value) ?? null;
-}
-
 function stageOf(value: TaskStatus | null): WorkStage | null {
   return WORK_STAGES.find((stage) => stage === value) ?? null;
 }
 
-function text(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
 function dueOf(side: unknown): string | null {
   return typeof side === 'object' && side !== null
-    ? text((side as Record<string, unknown>).dueDate)
+    ? textOf((side as Record<string, unknown>).dueDate)
     : null;
 }
 
@@ -180,9 +174,9 @@ function focusAt(
     events,
     cut,
     'focused',
-    (event) => ({ focusDate: text(event.payload.to), offTodo: event.payload.offTodo === true }),
+    (event) => ({ focusDate: textOf(event.payload.to), offTodo: event.payload.offTodo === true }),
     (event) => ({
-      focusDate: text(event.payload.from),
+      focusDate: textOf(event.payload.from),
       offTodo: event.payload.wasOffTodo === true,
     }),
     { focusDate: task?.focusDate ?? null, offTodo: task?.offTodo ?? false },
@@ -251,17 +245,17 @@ export function stintsOf(events: readonly WorkEvent[]): WorkStint[] {
         since = event.at;
         break;
       case 'status_changed':
-        close(statusOf(event.payload.from), event);
-        stage = statusOf(event.payload.to);
+        close(taskStatusOf(event.payload.from), event);
+        stage = taskStatusOf(event.payload.to);
         since = event.at;
         break;
       case 'completed':
-        close(statusOf(event.payload.from), event);
+        close(taskStatusOf(event.payload.from), event);
         stage = 'done';
         since = event.at;
         break;
       case 'reopened':
-        stage = statusOf(event.payload.to);
+        stage = taskStatusOf(event.payload.to);
         since = event.at;
         break;
       case 'deleted':

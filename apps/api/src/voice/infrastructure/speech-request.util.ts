@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   AppError,
   type ErrorDefinition,
@@ -206,15 +205,6 @@ export function synthesizeOpenAiCompatible(
     bucket: request.bucket,
     who: request.who,
   });
-}
-
-/**
- * The limiter bucket for a workspace's own key: a digest, never the key, so
- * each workspace's key is counted on its own and a refusal for rate pauses
- * only the key it was for.
- */
-export function workspaceKeyBucket(apiKey: string): string {
-  return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
 /** One call either direction makes: its request, its deadline, its cap and the code it fails with. */

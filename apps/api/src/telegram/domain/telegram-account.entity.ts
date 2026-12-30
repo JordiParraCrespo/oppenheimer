@@ -40,6 +40,7 @@ export interface TelegramAccountProps {
 export const TELEGRAM_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
 
 /** A `start` link's code as stored: never the code itself. */
+// allow(repeated-function): the stored hashes are of Telegram's codes alone, and a change of them here leaves Slack's as they are.
 export function hashTelegramOwnerCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
 }

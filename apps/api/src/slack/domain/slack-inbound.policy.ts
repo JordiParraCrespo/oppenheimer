@@ -4,6 +4,7 @@ import {
   BOT_MESSAGE_IMAGES_MAX,
   isLateChannelMessage,
 } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 
 /**
  * The part of a Slack event callback (`type: 'event_callback'`) the app acts
@@ -295,8 +296,4 @@ export function slackUserName(user: unknown): string | null {
 function isPrintable(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
   return code >= 0x20 && code !== 0x7f;
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

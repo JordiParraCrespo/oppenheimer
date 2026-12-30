@@ -20,7 +20,8 @@ of duplicating them per app.
 | `@oppenheimer/shared/protocol`       | The runner link's wire vocabulary as Zod: `protocolMessageSchema`, the per-message schemas, the hint sets, and `PROTOCOL_VERSION`               |
 | `@oppenheimer/shared/feature-flags`  | The flag catalog, the evaluator and the targeting schemas; `…/feature-flags/catalog` is the catalog alone, with no Zod                            |
 | `@oppenheimer/shared/automations`    | The automation trigger catalog and schedule arithmetic                                                                                          |
-| `@oppenheimer/shared/time`           | `Time`, `Duration` and `Clock` with no dependency, for clients and domain code; backend-core re-exports the same classes. Also arithmetic on calendar days (`addCalendarDays`, `calendarDaysBetween`, `calendarDaysCovered` with both ends counted, `lastCalendarDaysOf`, `mondayOf`), which take no time zone |
+| `@oppenheimer/shared/time`           | `Time`, `Duration` and `Clock` with no dependency, for clients and domain code; backend-core re-exports the same classes. Also arithmetic on calendar days (`calendarDayIn` a zone, `addCalendarDays`, `calendarDaysBetween`, `calendarDaysCovered` with both ends counted, `lastCalendarDaysOf`, `mondayOf`), of which only the first takes a time zone |
+| `@oppenheimer/shared/json`           | Reading JSON from outside: `recordOf`, `listOf`, `textOf` and `parsedRecordOf`, each answering its empty value for another shape                |
 
 `agents`, `protocol`, `feature-flags` and `automations` are reachable **only**
 through their subpaths.

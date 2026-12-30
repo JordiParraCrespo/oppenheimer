@@ -1,7 +1,6 @@
 import { routineSourceKey } from '../domain/follow-ups/bot-routine.policy';
 import {
   automationRunIdOf,
-  freshInputTokens,
   goalEndingOf,
   hourStartOf,
   type LedgerTurn,
@@ -33,11 +32,6 @@ describe('bot ledger policy', () => {
     cacheReadTokens: 700,
     cacheWriteTokens: 200,
     ...over,
-  });
-
-  it('keeps fresh input: the input less its cache reads and writes, never below zero', () => {
-    expect(freshInputTokens(turn())).toBe(100);
-    expect(freshInputTokens({ ...turn(), inputTokens: 10 })).toBe(0);
   });
 
   it('counts a turn in the UTC hour it ended, with the time it ran', () => {

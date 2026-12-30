@@ -60,6 +60,7 @@ that breaks it: follow the rule, not the neighbour.
 
 - **Search before writing a helper** (`packages/shared`, `packages/math`,
   `packages/backend/core`, the owning module). The second copy of a rounding, a
-  hash, a date rule or a pattern is the moment to share the first.
+  hash, a date rule or a pattern is the moment to share the first. A body out of
+  another system is read with `@oppenheimer/shared/json`.
 - **A dependency is added for what ours and the platform cannot do**, and for
   nothing else.

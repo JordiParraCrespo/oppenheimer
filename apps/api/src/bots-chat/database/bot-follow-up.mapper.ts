@@ -4,8 +4,7 @@ import {
   BOT_FOLLOW_UP_NOTIFY,
   BOT_FOLLOW_UP_OUTCOMES,
   BOT_FOLLOW_UP_STATUSES,
-  SCOPES,
-  type Scope,
+  knownScopes,
 } from '@oppenheimer/shared';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
@@ -13,10 +12,6 @@ import { BotFollowUpOrmEntity } from './bot-follow-up.orm-entity';
 
 function oneOf<T extends string>(values: readonly T[], value: string | null): T | null {
   return values.find((candidate) => candidate === value) ?? null;
-}
-
-function scopesOf(stored: readonly string[]): Scope[] {
-  return stored.filter((scope): scope is Scope => (SCOPES as readonly string[]).includes(scope));
 }
 
 @Injectable()
@@ -75,7 +70,7 @@ export class BotFollowUpMapper {
         lastVerifiedState: record.lastVerifiedState,
         lastVerifiedAt: record.lastVerifiedAt,
         evidence: record.evidence,
-        credentialScopes: record.credentialScopes ? scopesOf(record.credentialScopes) : null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         timeZone: record.timeZone,
         endedAt: record.endedAt,
       },

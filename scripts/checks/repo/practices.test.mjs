@@ -219,6 +219,7 @@ const TAKES_AN_EXCUSE = [
   'raw-time',
   'read-per-row',
   'recurring-work',
+  'repeated-function',
   'repeated-limit',
   'repeated-pattern',
   'repeated-set',

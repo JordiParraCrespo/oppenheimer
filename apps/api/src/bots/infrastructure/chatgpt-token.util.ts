@@ -1,23 +1,14 @@
+import { parsedRecordOf } from '@oppenheimer/shared/json';
 import type { ChatgptTokens } from './chatgpt-auth.port';
 
 /** Where an OpenAI access token keeps the ChatGPT account it acts for. */
 const AUTH_CLAIM = 'https://api.openai.com/auth';
 
-/** The JSON object `text` holds, or an empty one. */
-export function jsonOf(text: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 /** The ChatGPT account an access token names, read from its claims (not verified: ChatGPT does that). */
 export function accountIdOfAccessToken(accessToken: string): string | null {
   const payload = accessToken.split('.')[1];
   if (!payload) return null;
-  const claims = jsonOf(Buffer.from(payload, 'base64url').toString('utf8'));
+  const claims = parsedRecordOf(Buffer.from(payload, 'base64url').toString('utf8'));
   const auth = claims[AUTH_CLAIM];
   const accountId =
     typeof auth === 'object' && auth !== null

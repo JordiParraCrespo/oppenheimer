@@ -25,11 +25,11 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
   const base = { kind, previous: null };
   switch (kind) {
     case 'status_changed':
-      return { ...base, from: statusOf(payload.from), to: statusOf(payload.to) ?? status };
+      return { ...base, from: taskStatusOf(payload.from), to: taskStatusOf(payload.to) ?? status };
     case 'completed':
-      return { ...base, from: statusOf(payload.from), to: 'done' };
+      return { ...base, from: taskStatusOf(payload.from), to: 'done' };
     case 'reopened':
-      return { ...base, from: 'done', to: statusOf(payload.to) ?? status };
+      return { ...base, from: 'done', to: taskStatusOf(payload.to) ?? status };
     case 'deleted':
       return { ...base, from: status, to: null };
     case 'reassigned':
@@ -39,7 +39,8 @@ export function taskActivityOf(change: PlanChange, status: TaskStatus): TaskActi
   }
 }
 
-function statusOf(value: unknown): TaskStatus | null {
+/** The column a logged change names; null for none, or one this build does not know. */
+export function taskStatusOf(value: unknown): TaskStatus | null {
   return TASK_STATUSES.find((status) => status === value) ?? null;
 }
 

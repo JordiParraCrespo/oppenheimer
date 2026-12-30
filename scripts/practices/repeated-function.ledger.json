@@ -1,0 +1,23 @@
+{
+  "apps/extension/src/background/index.ts": 1,
+  "apps/extension/src/sessions/chat-bridge.ts": 1,
+  "apps/mobile/features/automations/components/detail-section.tsx": 1,
+  "apps/mobile/features/tasks/components/detail-card.tsx": 1,
+  "apps/web/src/automations/lib/time.ts": 1,
+  "apps/web/src/bots/screens/bot-gateways/bot-gateways-skeleton.tsx": 1,
+  "apps/web/src/bots/screens/bot-gateways/bot-slack-panel/bot-slack-skeleton.tsx": 1,
+  "apps/web/src/calendar/hooks/use-today.ts": 1,
+  "apps/web/src/calendar/screens/calendar/lib/calendar-header.ts": 1,
+  "apps/web/src/sessions/screens/new-session/new-session-form/new-session-folder/new-session-folder-browser.tsx": 1,
+  "apps/web/src/tasks/dialogs/start-session/start-session-folder-browser.tsx": 1,
+  "apps/web/src/tasks/hooks/use-today.ts": 1,
+  "apps/web/src/tasks/screens/todo/todo-header.tsx": 1,
+  "apps/web/src/telegram/screens/telegram-settings/telegram-accounts-skeleton.tsx": 1,
+  "apps/web/src/whatsapp/whatsapp-number/whatsapp-number-skeleton.tsx": 1,
+  "packages/frontend/consumer/src/modules/automations/local-date.ts": 1,
+  "packages/frontend/core/src/modules/core/format-date.ts": 1,
+  "packages/frontend/design-system/web/src/components/bot-faces.tsx": 1,
+  "packages/frontend/design-system/web/src/components/sidebar.tsx": 1,
+  "packages/frontend/mobile/src/forms/hooks/use-zod-resolver.ts": 1,
+  "packages/frontend/web/src/forms/hooks/use-zod-resolver.ts": 1
+}

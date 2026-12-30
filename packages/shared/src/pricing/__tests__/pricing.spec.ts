@@ -3,7 +3,7 @@ import { ANTIGRAVITY_AGENT } from '../../agents/antigravity';
 import { CODEX_MODELS } from '../../agents/codex-models';
 import { OPENCODE_MODELS } from '../../agents/opencode-models';
 import { BOT_PROVIDER_CATALOG } from '../../schemas/bot.schema';
-import { CostTally, costOf, costWeightOf, priceOf } from '../index';
+import { CostTally, costOf, costWeightOf, freshInputTokens, priceOf } from '../index';
 
 const tokens = (over: Partial<Parameters<typeof costOf>[0]['tokens']> = {}) => ({
   inputTokens: 0,
@@ -11,6 +11,15 @@ const tokens = (over: Partial<Parameters<typeof costOf>[0]['tokens']> = {}) => (
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
   ...over,
+});
+
+describe('freshInputTokens', () => {
+  // Regression: a bot's cached input is counted twice, once as input and once as cache.
+  it('takes the cached share out of the input, and never answers below zero', () => {
+    const counts = { cacheReadTokens: 700, cacheWriteTokens: 200 };
+    expect(freshInputTokens({ inputTokens: 1_000, ...counts })).toBe(100);
+    expect(freshInputTokens({ inputTokens: 10, ...counts })).toBe(0);
+  });
 });
 
 describe('costOf', () => {

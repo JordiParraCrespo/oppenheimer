@@ -18,6 +18,7 @@ import { DeleteMailDraftCommand } from '../../../../mail/commands/delete-mail-dr
 import { ScheduleMailCommand } from '../../../../mail/commands/schedule-mail/schedule-mail.command';
 import { SendMailCommand } from '../../../../mail/commands/send-mail/send-mail.command';
 import { UpdateMailDraftCommand } from '../../../../mail/commands/update-mail-draft/update-mail-draft.command';
+import { gmailMessageLink } from '../../../../mail/domain/gmail-link.policy';
 import type { MailSendEntity } from '../../../../mail/domain/mail-send.entity';
 import type { MailRequest } from '../../../../mail/domain/mail-send.policy';
 import type { GmailDraftRef } from '../../../../mail/infrastructure/gmail-provider.port';
@@ -45,7 +46,6 @@ import {
   describeSend,
   draftCardOf,
   gmailDraftLink,
-  gmailMessageLink,
   sendSummary,
 } from './bot-mail-text.policy';
 

@@ -6,8 +6,7 @@ import {
   type BotQuestionStatus,
   botQuestionAnswerSchema,
   botQuestionsSchema,
-  SCOPES,
-  type Scope,
+  knownScopes,
 } from '@oppenheimer/shared';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
@@ -24,14 +23,6 @@ function asAnswers(raw: unknown): BotQuestionAnswer[] | null {
     const parsed = botQuestionAnswerSchema.safeParse(answer);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-/** The stored scopes, narrowed once; an unknown one is dropped, never widened to all. */
-function asScopes(raw: unknown): Scope[] | null {
-  if (raw === null || raw === undefined) return null;
-  return Array.isArray(raw)
-    ? raw.filter((scope): scope is Scope => SCOPES.includes(scope as Scope))
-    : [];
 }
 
 @Injectable()
@@ -75,7 +66,7 @@ export class BotQuestionMapper
         answers: asAnswers(record.answers),
         note: record.note,
         decidedByUserId: record.decidedByUserId,
-        decidedWithScopes: asScopes(record.decidedWithScopes),
+        decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,
       },
     });

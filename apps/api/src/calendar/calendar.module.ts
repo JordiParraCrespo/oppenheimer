@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
-import { calendarTokenKeyOf } from '../config/calendar.config';
+import { sealingKeyBytes } from '../config/sealing-key';
 import { GoogleConnectStateResolver } from './application/google-connect-state.resolver';
 import {
   CALENDAR_CONNECTION_REPOSITORY,
@@ -102,7 +102,7 @@ const queryHandlers: Provider[] = [
     configKeySealer(TOKEN_SEALER, {
       configKey: 'calendar.tokenKey',
       envName: 'CALENDAR_TOKEN_KEY',
-      keyOf: calendarTokenKeyOf,
+      keyOf: sealingKeyBytes,
     }),
   ],
 })

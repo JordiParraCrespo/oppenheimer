@@ -1,4 +1,5 @@
 import { slackSubjectRef } from '@oppenheimer/shared/automations';
+import { recordOf } from '@oppenheimer/shared/json';
 import type {
   ExternalEvent,
   InboundDelivery,
@@ -97,8 +98,4 @@ function deliveryOf(value: unknown): SlackDeliveryPayload | null {
       files: typeof message.files === 'number' ? message.files : 0,
     },
   };
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }

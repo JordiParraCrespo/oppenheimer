@@ -1,4 +1,4 @@
-import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { knownScopes } from '@oppenheimer/shared';
 import type { CheckBack } from './bot-check-backs.port';
 
 /** A job's payload read back as the look it was staged from; null for one that does not read as one. */
@@ -32,9 +32,7 @@ export function checkBackOf(input: unknown): CheckBack | null {
     about,
     at,
     credentialScopes: Array.isArray(data.credentialScopes)
-      ? data.credentialScopes.filter((scope): scope is Scope =>
-          (SCOPES as readonly unknown[]).includes(scope),
-        )
+      ? knownScopes(data.credentialScopes)
       : null,
     timeZone: text('timeZone') ?? 'UTC',
   };

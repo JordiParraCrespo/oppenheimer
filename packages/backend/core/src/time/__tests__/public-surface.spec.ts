@@ -47,10 +47,12 @@ const AFTER_TIME = [
   'appErrorOf',
   'escapeLike',
   'fetchUpstream',
+  'ifMatchVersion',
   'loggedError',
   'loggedStack',
   'namedCatalogErrors',
   'namedErrorClass',
+  'secretBucket',
   'untilAborted',
 ];
 

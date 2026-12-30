@@ -6,6 +6,7 @@ import {
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { slackOpeningText, slackTurn } from '../../domain/channels/bot-slack-turn.policy';
 import { BotSlackImagesResolver } from '../channels/bot-slack-images.resolver';
+import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
 
 /**
  * The images an owner shares on Slack reach the bot as a console upload's
@@ -46,8 +47,10 @@ describe('BotSlackImagesResolver', () => {
     const files = { store: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
     const resolver = new BotSlackImagesResolver(
       queryBusFake(queries.execute),
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake(files),
+      new BotAttachmentStoreResolver(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake(files),
+      ),
     );
 
     const { stored, unread } = await resolver.store(source);
@@ -69,8 +72,7 @@ describe('BotSlackImagesResolver', () => {
     const queries = { execute: vi.fn() };
     const resolver = new BotSlackImagesResolver(
       queryBusFake(queries.execute),
-      botAttachmentRepositoryFake(),
-      botAttachmentFilesFake(),
+      new BotAttachmentStoreResolver(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
     );
     await expect(resolver.store({ ...source, images: [] })).resolves.toEqual({
       stored: [],

@@ -11,6 +11,7 @@ import { attachedImagesNote } from '../../domain/messages/bot-image.policy';
 import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
 import { BotOpeningMediaResolver } from '../messages/bot-opening-media.resolver';
 import { BotTurnOpeningResolver } from '../turns/bot-turn-opening.resolver';
 
@@ -78,8 +79,7 @@ function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreada
     // None of these messages has media pending: no reader is asked.
     new BotOpeningMediaResolver(
       botMessageRepositoryFake(messages),
-      botAttachmentRepositoryFake(),
-      botAttachmentFilesFake(),
+      new BotAttachmentStoreResolver(botAttachmentRepositoryFake(), botAttachmentFilesFake()),
       [],
     ),
   );

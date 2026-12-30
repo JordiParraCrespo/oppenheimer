@@ -25,6 +25,7 @@ import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-docum
 import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
+import { botHomeName } from '../../../bots/domain/home/bot-home.policy';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
 import {
@@ -60,7 +61,7 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../../domain/turns/bot-turn-context.policy';
 import { turnReach } from '../../domain/turns/bot-turn-reach.policy';
-import { botHomeFolder, turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
+import { turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from '../approvals/bot-approval-request.factory';
 import {
@@ -367,7 +368,7 @@ export class BotTurnContextResolver {
     hostId: string | null,
     guest: boolean,
   ): Promise<NonNullable<BotTurnContext['host']>> {
-    const home = botHomeFolder(botId);
+    const home = botHomeName(botId);
     const as = guest ? { guest: true } : {};
     if (!hostId || guest) return { hostId, home, ...as, remember: async () => {} };
     const chat = {

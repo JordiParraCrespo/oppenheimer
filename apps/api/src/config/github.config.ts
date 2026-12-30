@@ -70,10 +70,3 @@ export const githubAppConfig = registerAs('githubApp', () =>
     { userTokenKey: 'githubUserTokens' },
   ),
 );
-
-/** A key `GITHUB_USER_TOKEN_KEY` can hold: 32 bytes, base64. */
-export function githubUserTokenKeyOf(value: string | undefined): Buffer | null {
-  if (!value) return null;
-  const key = Buffer.from(value, 'base64');
-  return key.length === 32 ? key : null;
-}

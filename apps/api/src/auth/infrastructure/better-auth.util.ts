@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { offsetInstantSchema } from '@oppenheimer/shared';
+import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 
@@ -23,14 +24,6 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
  */
 export type UnknownRecord = Record<string, unknown>;
 
-export function asRecord(value: unknown): UnknownRecord {
-  return typeof value === 'object' && value !== null ? (value as UnknownRecord) : {};
-}
-
-export function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
 /**
  * A timestamp Better Auth hands back (a `Date` from its adapter, or the ISO
  * string it serialised) as an ISO string to the millisecond. `String(date)`
@@ -44,14 +37,14 @@ export function isoTimeOf(value: unknown): string {
 
 /** Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return the value itself. */
 export function unwrap(value: unknown, key: string): unknown {
-  const record = asRecord(value);
+  const record = recordOf(value);
   return key in record ? record[key] : value;
 }
 
 /** Unwrap an array envelope (e.g. `{ members: [...] }`); otherwise coerce the value to an array. */
 export function unwrapArray(value: unknown, key: string): unknown[] {
-  const record = asRecord(value);
-  return key in record ? asArray(record[key]) : asArray(value);
+  const record = recordOf(value);
+  return key in record ? listOf(record[key]) : listOf(value);
 }
 
 /** An id as text; Better Auth's own type also allows a numeric one. */
@@ -117,11 +110,11 @@ export type BetterAuthErrorMapper = (failure: BetterAuthFailure) => ErrorDefinit
 
 /**
  * An `APIError` carries an HTTP `statusCode` and a `body` (`{ message, code }`),
- * neither of which its public type surfaces, so read them through `asRecord`.
+ * neither of which its public type surfaces, so read them through `recordOf`.
  */
 function readApiError(err: APIError): BetterAuthFailure {
-  const e = asRecord(err);
-  const body = asRecord(e.body);
+  const e = recordOf(err);
+  const body = recordOf(e.body);
 
   return {
     upstreamCode: typeof body.code === 'string' ? body.code : undefined,

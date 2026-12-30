@@ -10,8 +10,9 @@ import {
   type BotMemoryScope,
   type BotMemoryTier,
   type BotMessageRole,
+  oneLine,
 } from '@oppenheimer/shared';
-import { Duration, Time } from '@oppenheimer/shared/time';
+import { calendarDayIn, Duration, Time } from '@oppenheimer/shared/time';
 import { uuidV5 } from '../follow-ups/bot-routine.policy';
 import { estimateTokens } from '../messages/bot-history.policy';
 import { BotMessageEntity } from '../messages/bot-message.entity';
@@ -149,7 +150,7 @@ export function composeDreamRequest(input: {
 }): string {
   const rewrite = [...input.rewrite].map(
     ([ref, fact]) =>
-      `[${ref}] (${fact.tier}, ${memoryNameOf(fact.scope)}, ${day(fact.createdAt)}) ${oneLine(fact.content)}`,
+      `[${ref}] (${fact.tier}, ${memoryNameOf(fact.scope)}, ${calendarDayIn(fact.createdAt, 'UTC')}) ${oneLine(fact.content)}`,
   );
   const keep = input.keep.map(
     (fact) => `- (${fact.tier}, ${memoryNameOf(fact.scope)}) ${oneLine(fact.content)}`,
@@ -184,7 +185,7 @@ export function dreamTranscript(messages: readonly DreamMessage[]): string {
     const message = messages[index];
     const speaker = SPEAKERS[message.role];
     if (!speaker || !message.content.trim()) continue;
-    const line = `${speaker} (${day(message.createdAt)}): ${message.content.trim()}`;
+    const line = `${speaker} (${calendarDayIn(message.createdAt, 'UTC')}): ${message.content.trim()}`;
     used += estimateTokens(line);
     if (used > BOT_DREAM_TRANSCRIPT_TOKENS) break;
     lines.push(line);
@@ -345,14 +346,6 @@ function dreamText(dream: {
     factsAfter: String(dream.factsAfter),
     note,
   });
-}
-
-function day(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
 }
 
 /** A bot's latest dream as stored. */

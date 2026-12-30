@@ -1,3 +1,5 @@
+/** The input sent fresh: what was neither read from the cache nor written to it. */
+export { freshInputTokens as uncachedInput } from '@oppenheimer/shared/pricing';
 export { type ApprovalDecisionLook, approvalDecisionLooks } from './approval-decisions';
 export {
   BotDocumentEntity,
@@ -58,7 +60,7 @@ export type {
   BotToolGrant,
   BotToolSetting,
 } from './bot-permissions.entity';
-export { type BotUsageTotals, botUsageTotals, modelShares, uncachedInput } from './bot-usage';
+export { type BotUsageTotals, botUsageTotals, modelShares } from './bot-usage';
 export { BotsModule } from './bots.module';
 export { BotsRepository, type RoutinePage, type RoutinesFilter } from './bots.repository';
 export {

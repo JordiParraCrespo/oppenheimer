@@ -29,14 +29,14 @@ export type SealingPurpose = keyof typeof SEALING_PURPOSES;
  */
 export function sealingKey(own: string | undefined, purpose: SealingPurpose): string | undefined {
   if (own) return own;
-  const master = masterKey();
+  const master = sealingKeyBytes(process.env.SECRETS_MASTER_KEY);
   if (!master) return undefined;
   const derived = hkdfSync('sha256', master, Buffer.alloc(0), SEALING_PURPOSES[purpose], 32);
   return Buffer.from(derived).toString('base64');
 }
 
-function masterKey(): Buffer | null {
-  const value = process.env.SECRETS_MASTER_KEY?.trim() ? process.env.SECRETS_MASTER_KEY : undefined;
+/** The bytes of a sealing key as a variable or a config holds it: 32, in base64; null for anything else. */
+export function sealingKeyBytes(value: string | undefined): Buffer | null {
   if (!value) return null;
   const key = Buffer.from(value, 'base64');
   return key.length === 32 ? key : null;
