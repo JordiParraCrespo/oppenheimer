@@ -185,7 +185,8 @@ func TestAChildOfAParentWithNoReadableHeadIsRefused(t *testing.T) {
 }
 
 // A message is pasted and then submitted: an agent that reads an Enter
-// arriving with the paste as part of it would never send it.
+// arriving with the paste as part of it would never send it. Claude Code's
+// prompt is emptied first, which holds the message it was stopped on.
 func TestTellPastesThenSubmits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFamily(t)
@@ -202,7 +203,7 @@ func TestTellPastesThenSubmits(t *testing.T) {
 		if !slices.Contains(f.terminals.PastesSoFar(), "focus on the error path") {
 			t.Fatalf("pastes %q", f.terminals.PastesSoFar())
 		}
-		if got := strings.TrimPrefix(f.terminals.Screens[f.parent.Target(0)], before); got != "focus on the error path\r" {
+		if got := strings.TrimPrefix(f.terminals.Screens[f.parent.Target(0)], before); got != strings.Repeat("\x15", 32)+"focus on the error path\r" {
 			t.Fatalf("typed %q", got)
 		}
 		if told.Started == nil || !*told.Started {
@@ -437,16 +438,21 @@ func TestTellEmptiesZCodesPromptBeforeTyping(t *testing.T) {
 			t.Fatalf("typed %q, want Ctrl+U, the message, then Enter", got)
 		}
 		// An agent with nothing to clear gets the message alone.
-		parentBefore := f.terminals.Screens[f.parent.Target(0)]
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			f.reports.say(f.parent.ID, "state=working")
-		}()
-		if _, err := f.children.Tell(context.Background(), f.parent.ID, "hello"); err != nil {
+		plain, err := f.svc.Create(context.Background(), app.CreateInput{Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentCodex})
+		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.TrimPrefix(f.terminals.Screens[f.parent.Target(0)], parentBefore); got != "hello\r" {
-			t.Fatalf("typed %q into Claude Code, want the message and Enter", got)
+		f.reports.say(plain.ID, "state=idle")
+		plainBefore := f.terminals.Screens[plain.Target(0)]
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			f.reports.say(plain.ID, "state=working")
+		}()
+		if _, err := f.children.Tell(context.Background(), plain.ID, "hello"); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimPrefix(f.terminals.Screens[plain.Target(0)], plainBefore); got != "hello\r" {
+			t.Fatalf("typed %q into Codex, want the message and Enter", got)
 		}
 	})
 }
