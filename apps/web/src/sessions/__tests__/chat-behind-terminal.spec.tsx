@@ -1,16 +1,18 @@
 import { useStickToBottom } from '@oppenheimer/design-system-web';
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { SessionChat } from '@oppenheimer/frontend-consumer';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { Activity, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatFindHighlights } from '../session-chat/hooks/use-chat-find-highlights';
 import { useEarlierOnReach } from '../session-chat/hooks/use-earlier-on-reach';
+import { useKeptPlace } from '../session-chat/hooks/use-kept-place';
 
 /**
  * The chat is hidden behind the terminal, not unmounted, so its hooks stop
- * and start again with what they held. The regressions: earlier turns that
- * never load again, a find that moves the reader as the chat comes back, and
- * a message sent on the way out that the chat does not follow to.
+ * and start again with what they held. The regressions: earlier turns drawn
+ * or asked for out of sight, or never again, a find that moves the reader as
+ * the chat comes back, and a message sent on the way out that the chat does not follow to.
  */
 
 let mode: 'visible' | 'hidden';
@@ -30,31 +32,31 @@ afterEach(() => {
 });
 
 describe('a chat hidden behind the terminal and shown again', () => {
-  it('loads earlier turns when the reader left as they were asked for', () => {
-    let reach = () => {};
+  it('looks for earlier turns only while it is shown', () => {
+    let watching = 0;
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
-          reach = () => seen([{ isIntersecting: true }]);
+        observe() {
+          watching += 1;
         }
-        observe() {}
-        disconnect() {}
+        disconnect() {
+          watching -= 1;
+        }
       },
     );
-    const showEarlier = vi.fn();
-    const { result, rerender } = renderHook(() => useEarlierOnReach(showEarlier), { wrapper });
+    const scroller = { current: document.createElement('div') };
+    const { result, rerender } = renderHook(() => useEarlierOnReach(vi.fn(), scroller), {
+      wrapper,
+    });
     act(() => result.current(document.createElement('div')));
-    act(() => reach());
+    expect(watching).toBe(1);
     mode = 'hidden';
     rerender();
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(showEarlier).not.toHaveBeenCalled();
+    expect(watching).toBe(0);
     mode = 'visible';
     rerender();
-    act(() => reach());
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(showEarlier).toHaveBeenCalledOnce();
+    expect(watching).toBe(1);
   });
 
   it('leaves the reader where they were while a find is open', () => {
@@ -77,11 +79,21 @@ describe('a chat hidden behind the terminal and shown again', () => {
 
   it('is at the end when a message went while it was hidden', () => {
     let stick: ReturnType<typeof useStickToBottom> | undefined;
+    const chat = new SessionChat();
+    // The turn on top is a place to come back to, for a chat opened again and not for one shown again.
+    const onTop = (turn: HTMLElement | null) => {
+      if (!turn) return;
+      turn.getBoundingClientRect = () =>
+        new DOMRect(0, 50 - screen.getByTestId('scroller').scrollTop, 0, 300);
+    };
     function Chat() {
       stick = useStickToBottom();
+      useKeptPlace({ chat, scroller: stick.scroller, atLatest: stick.atLatest, jump: stick.jump });
       return (
         <div ref={stick.scroller} data-testid="scroller">
-          <div ref={stick.content} />
+          <div ref={stick.content}>
+            <div ref={onTop} data-turn="a" />
+          </div>
         </div>
       );
     }
@@ -90,8 +102,8 @@ describe('a chat hidden behind the terminal and shown again', () => {
         <Chat />
       </Activity>
     );
-    const { getByTestId, rerender } = render(page());
-    const box = getByTestId('scroller');
+    const { rerender } = render(page());
+    const box = screen.getByTestId('scroller');
     Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => 1000 });
     Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 300 });
     act(() => stick?.jump(100));
