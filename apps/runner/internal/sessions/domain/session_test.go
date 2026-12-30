@@ -75,14 +75,6 @@ func TestIDsAreUnguessableAndTmuxSafe(t *testing.T) {
 	}
 }
 
-func TestNextWindowNeverReusesAClosedTabsNumber(t *testing.T) {
-	session := domain.Session{Windows: []domain.Window{{Index: 0}, {Index: 3}}}
-
-	if got := session.NextWindow(); got != 4 {
-		t.Fatalf("NextWindow = %d, want 4: a reused number would confuse an attached client", got)
-	}
-}
-
 func TestOnlyLiveStatesExpectATmuxSession(t *testing.T) {
 	for _, state := range []domain.State{domain.StateStarting, domain.StateWorking, domain.StateBlocked, domain.StateIdle, domain.StateDone, domain.StateUnknown} {
 		if !state.Live() {

@@ -51,13 +51,6 @@ func (v *AccountSessions) Admit(session domain.Session) error {
 	return domain.ErrNotFound.WithDetail("no session %q on this host", session.ID)
 }
 
-// Owns reports whether id is a session of this account, recorded or still
-// being created.
-func (v *AccountSessions) Owns(id string) bool {
-	session, err := v.svc.Get(id)
-	return err == nil && v.owns(session)
-}
-
 // HeldElsewhere reports whether id is a session this machine holds for
 // another account: what a command arriving on this account's link must be
 // refused for before any route sees it.
