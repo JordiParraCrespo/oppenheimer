@@ -37,19 +37,19 @@ const (
 // line that opens its turns-th turn from the end, looked for about one read's
 // worth back (`followReadMax`). With fewer turns in that read, the earliest one that
 // opens there; with none, the first whole line in it; at the start of the
-// file, 0. A cut is only ever before a turn's opening where one was found, so
-// a tool call is not sent without its result.
-func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int64, error) {
+// file, 0. inside is whether that is in the middle of a turn: a cut is before a
+// turn's opening wherever one was found.
+func pageStart(path string, end int64, turns int, opens func([]byte) bool) (at int64, inside bool, err error) {
 	back, err := openLinesBack(path, end)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer back.Close()
 	first, earliest, found := end, int64(0), 0
 	for {
 		got, ok, err := back.Next()
 		if err != nil || !ok {
-			return 0, err
+			return 0, false, err
 		}
 		if end-got.at > followReadMax && first < end {
 			break
@@ -64,9 +64,65 @@ func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int6
 		}
 	}
 	if found > 0 {
-		return earliest, nil
+		return earliest, false, nil
 	}
-	return first, nil
+	return first, true, nil
+}
+
+// startAtTail puts the follower where the last turns start, in a file of size
+// bytes, and the chat's history with it.
+func (f *follower) startAtTail(size int64) error {
+	start, inside, err := pageStart(f.path, size, tailTurns, f.opens)
+	if err != nil {
+		return err
+	}
+	before, said := start, [][]byte(nil)
+	if inside && !chat.ReadsLinesAlone(f.t) {
+		if before, said, err = f.readTurnTo(start); err != nil {
+			return err
+		}
+	}
+	f.offset, f.Before = start, before
+	f.Queue(said)
+	return nil
+}
+
+// readTurnTo gives the transcriber the lines before end of the turn end is in,
+// so that it reads on as one that read the whole turn: a result finds its call.
+// What they say is an older page's, but for the last of them when the
+// transcriber still holds some: said, from the line at before. A turn that
+// opens more than olderReadMax back is read on from end alone.
+func (f *follower) readTurnTo(end int64) (before int64, said [][]byte, err error) {
+	back, err := openLinesBack(f.path, end)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer back.Close()
+	var turn []line // the last line first
+	for opened := false; !opened; {
+		got, ok, err := back.Next()
+		if err != nil {
+			return 0, nil, err
+		}
+		if !ok {
+			break
+		}
+		if end-got.at > olderReadMax {
+			return end, nil, nil
+		}
+		turn = append(turn, got)
+		opened = f.opens(got.text)
+	}
+	for _, l := range slices.Backward(turn) {
+		if !f.t.Holds() {
+			before, said = l.at, nil
+		}
+		said = append(said, lineAt(f.t, l.at, l.text, f.EntryMax)...)
+	}
+	if !f.t.Holds() {
+		return end, nil, nil
+	}
+	return before, said, nil
 }
 
 // olderPage is a page of older turns asked for and not yet all sent.
