@@ -4,8 +4,8 @@ import { Time } from './time.js';
 
 /**
  * Where the current instant comes from. An abstract class, so it is also the
- * Nest injection token: `{ provide: Clock, useValue: systemClock }` in a
- * module, a `FakeClock` in its tests.
+ * Nest injection token, which backend-core's `ClockModule` binds to
+ * `systemClock` once; a spec passes a `FakeClock`.
  */
 export abstract class Clock {
   abstract now(): Time;

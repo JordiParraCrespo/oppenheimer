@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError, loggedError, requireFound } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedError, requireFound } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { CredentialResolverPort } from '../../auth/application/credential-resolver.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
@@ -36,6 +36,7 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
     private readonly owners: CredentialOwnerPort,
     @Inject(ORGANIZATION_MEMBERSHIP_READER)
     private readonly memberships: OrganizationMembershipReaderPort,
+    private readonly clock: Clock,
   ) {}
 
   /** Our secrets carry a namespace prefix, so the shape check is exact. */
@@ -46,10 +47,8 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
   async resolve(secret: string, request: ScopedRequest): Promise<ScopeContext> {
     const found = await this.apiTokens.findOneByHash(hashApiTokenSecret(secret));
     const token = requireFound(found, AuthErrors.INVALID_CREDENTIAL);
-    const rejection = token.rejectionReason({
-      now: new Date(),
-      ipAddress: sourceAddress(request),
-    });
+    const now = this.clock.now().toDate();
+    const rejection = token.rejectionReason({ now, ipAddress: sourceAddress(request) });
 
     if (rejection === 'ip-not-allowed') throw new ApiTokenIpNotAllowedError();
     // Revoked and expired share the credential error: distinguishing them
@@ -59,7 +58,6 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
 
     // Best-effort usage stamp — never let it fail the request. The token is
     // already loaded, so skipping a fresh stamp costs nothing to decide.
-    const now = new Date();
     if (isLastUseStale(token.lastUsedAt, now)) {
       void this.apiTokens
         .touchLastUsedAt(token.id, now)

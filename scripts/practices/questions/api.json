@@ -350,7 +350,7 @@
       "apps/web/src/automations/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
-      "new Date\\(\\)|\\bDate\\.now\\(|\\bTime\\.now\\(",
+      "new Date\\(\\)|\\b(Date|Time|[cC]lock)\\.now\\(",
       "[tT]imeZone|[cC]ron|calendarDay|date_trunc|::date\\b|[mM]onth|[wW]eekday|\\b(day|hour|minute): '",
       "\\.get(Day|Date|Hours|FullYear)\\(|\\bto(Locale)?(Date|Time)String\\(|toISOString\\(\\)\\.slice",
       "startOf|DateTimeFormat"

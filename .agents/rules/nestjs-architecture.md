@@ -139,9 +139,13 @@ single-responsibility is enforced (no god-services).
   how many rows there may be: the write counts them, under a lock.
 - **Instants go through `Time` and `Duration`** (`@oppenheimer/shared/time`):
   `Time.fromDate(now).subtract(Duration.days(retentionDays))`, never `Date.now() - …`.
-  In a rule the instant is a required argument, without a default; only a stamp
-  (`this.setUpdatedAt(new Date())`) reads the clock in `domain/`. A `Duration`
-  day is 24 hours; a calendar day or month needs the reader's time zone.
+  A `Duration` day is 24 hours; a calendar day or month needs the reader's time zone.
+- **The time comes from the injected `Clock`, read once.** A handler, resolver,
+  listener or processor takes `private readonly clock: Clock`
+  (`@oppenheimer/backend-core`), calls `this.clock.now()` once and hands that
+  instant to every rule, entity and repository it calls. `domain/` takes it as a
+  required argument, `now`, a stamp (`this.setUpdatedAt(now)`) included. Read it
+  again only after a wait the work was meant to notice.
 - **Money and exact numbers never go through float arithmetic or `toFixed`.**
   Which helper fits is the table in `apps/api/CONTRIBUTING.md`, section 10.
 

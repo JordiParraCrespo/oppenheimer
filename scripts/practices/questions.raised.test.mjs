@@ -427,6 +427,7 @@ const RAISES = {
       'apps/web/src/automations/run-history-card/run-history-card.tsx',
       ['  const zone = viewerTimeZone();'],
     ],
+    [HANDLER, ['    const now = this.clock.now().toDate();']],
   ],
   'linter-asks-as-much-as-before': [
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],

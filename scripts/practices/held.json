@@ -1367,7 +1367,11 @@
       "in part": "a decorator whose `type` is not its field’s, an interface with one implementation that nobody asked for, and a cast that no check proves in a repository, the frontend or `packages/shared`"
     },
     "D5": {
-      "check": ["scripts/practices/raw-time.mjs", "scripts/practices/clock-in-domain.mjs"],
+      "check": [
+        "scripts/practices/raw-time.mjs",
+        "scripts/practices/clock-in-domain.mjs",
+        "scripts/practices/clock-not-injected.mjs"
+      ],
       "review": ["dates-and-money-follow-the-reader"],
       "in part": "an instant worked out by hand in a client, in `packages/agents-sdk` or in a backend package without `@oppenheimer/shared`"
     },
@@ -1870,6 +1874,7 @@
     "10. Time and money": {
       "check": [
         "scripts/practices/clock-in-domain.mjs",
+        "scripts/practices/clock-not-injected.mjs",
         "scripts/checks/api/structure/clock.mjs#clock-read-unlisted",
         "scripts/checks/api/structure/clock.mjs#clock-arithmetic"
       ],

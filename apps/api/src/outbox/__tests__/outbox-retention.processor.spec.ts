@@ -8,6 +8,7 @@
  */
 
 import { Logger } from '@nestjs/common';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
@@ -24,42 +25,37 @@ const config = configStub();
 // cutoff counted in calendar days lands at 03:30 UTC, an hour after the
 // elapsed one.
 const ZONE = 'Europe/Madrid';
-const RUN_STARTED = new Date('2026-03-29T02:30:00.000Z');
-const DAY_MS = 86_400_000;
-const EXPECTED_CUTOFF = new Date(RUN_STARTED.getTime() - OUTBOX_RETENTION_DAYS * DAY_MS);
+const RUN_STARTED = Time.fromDate(new Date('2026-03-29T02:30:00.000Z'));
+const EXPECTED_CUTOFF = RUN_STARTED.subtract(Duration.days(OUTBOX_RETENTION_DAYS)).toDate();
 
 function processor() {
   const outbox = outboxServiceFake({
     deleteProcessedBefore: vi.fn(async () => 0),
   });
   const queue = queueFake({ upsertJobScheduler: vi.fn(async () => undefined) });
-  return { outbox, queue, subject: new OutboxRetentionProcessor(outbox, queue, config) };
-}
-
-/** A batch that takes an hour of wall clock, then deletes `rows`. */
-function slowBatch(rows: number) {
-  return async () => {
-    vi.setSystemTime(Date.now() + 3_600_000);
+  const clock = new FakeClock(RUN_STARTED);
+  /** A batch that takes an hour of wall clock, then deletes `rows`. */
+  const slowBatch = (rows: number) => async () => {
+    clock.advance(Duration.hours(1));
     return rows;
   };
+  const subject = new OutboxRetentionProcessor(outbox, queue, config, clock);
+  return { outbox, queue, slowBatch, subject };
 }
 
 describe('OutboxRetentionProcessor', () => {
   beforeEach(() => {
     vi.stubEnv('TZ', ZONE);
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(RUN_STARTED);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
   it('keeps the cutoff it took at the start across batches while the clock moves, and logs the total', async () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    const { subject, outbox } = processor();
+    const { subject, outbox, slowBatch } = processor();
     // A full batch, then a short one: `purgeInBatches` runs a second
     // statement. A cutoff read per batch would move an hour between them.
     vi.mocked(outbox.deleteProcessedBefore)
@@ -83,7 +79,7 @@ describe('OutboxRetentionProcessor', () => {
 
   it('fails the run with the batch error, after the batches before it, and logs no total', async () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    const { subject, outbox } = processor();
+    const { subject, outbox, slowBatch } = processor();
     const failure = new Error('deadlock detected');
     vi.mocked(outbox.deleteProcessedBefore)
       .mockImplementationOnce(slowBatch(OUTBOX_RETENTION_BATCH))

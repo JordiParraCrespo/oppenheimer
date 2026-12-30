@@ -30,13 +30,13 @@ export class Clock extends Rule {
         yield {
           path,
           kind: 'clock-arithmetic',
-          says: 'arithmetic on Date.now(). Use `Time.now().add(Duration.…)` or `.since(…)`, and performance.now() for time that passes inside the process',
+          says: 'arithmetic on Date.now(). Use `this.clock.now().add(Duration.…)`, on the injected `Clock`, or `.since(…)`, and performance.now() for time that passes inside the process',
         };
       } else if (!isListed) {
         yield {
           path,
           kind: 'clock-read-unlisted',
-          says: `reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in ${LIST}`,
+          says: `reads Date.now(). Read the injected \`Clock\` (\`this.clock.now()\`), or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in ${LIST}`,
         };
       }
     }

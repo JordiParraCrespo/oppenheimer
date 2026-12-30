@@ -197,16 +197,17 @@ All base classes come from `@oppenheimer/backend-ddd`.
 
 Extends `AggregateRoot`/`Entity`. Always valid: invariants live in `validate()`.
 State changes go through methods that may raise domain events. No `@nestjs/*`,
-no `typeorm`.
+no `typeorm`. `now` is the instant that the handler read from the injected `Clock`:
+`users` itself still reads the system clock, and `api-tokens` is the module to copy.
 
 ```typescript
 export class UserEntity extends AggregateRoot<UserProps> {
   static create(create: CreateEntityProps<UserProps>): UserEntity {
     return new UserEntity(create);
   }
-  updateProfile(props: UpdateUserProps): void {
+  updateProfile(props: UpdateUserProps, now: Date): void {
     if (props.firstName !== undefined) this.props.firstName = props.firstName;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
   delete(): void {
@@ -302,11 +303,13 @@ export class UpdateUserCommandHandler implements ICommandHandler<
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
     @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
+    const now = this.clock.now().toDate();
     // The change is made on the row as it is now, held until it is committed.
     const found = await this.repo.edit(command.userId, (user) =>
-      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }, now),
     );
     // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
     const user = requireFound(found, UserNotFoundError);
