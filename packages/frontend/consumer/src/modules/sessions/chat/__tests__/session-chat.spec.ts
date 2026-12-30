@@ -784,6 +784,7 @@ describe('SessionChat', () => {
       available: true,
       loading: false,
       turns: [],
+      start: null,
       queued: [],
       sending: [],
       status: null,
@@ -1847,6 +1848,34 @@ describe('a conversation sent tail first', () => {
     Array.from({ length: to - from }, (_, i) => turn(from + i)).flat();
   const prompts = (chat: SessionChat) =>
     chat.snapshot().turns.map((each) => each.prompt?.text ?? '(none)');
+
+  it('says how the agent started once the first line is held, and not off a tail', () => {
+    // What breaks this: a tail's version and folder shown as the ones the
+    // conversation started with, after an update or a move part way.
+    const from = (n: number, version: string, cwd: string) =>
+      turn(n).map((line) => JSON.stringify({ ...JSON.parse(line), version, cwd }));
+    const chat = new SessionChat();
+    chat.connect(
+      () => {},
+      () => {},
+    );
+    chat.apply({
+      reset: true,
+      history: 'end',
+      before: 900,
+      entries: from(2, '2.1.358', '/Users/sam/code/atlas/docs'),
+    });
+    expect(chat.snapshot().start).toBeNull();
+
+    chat.loadOlder();
+    chat.apply({ older: 'end', before: 0, entries: from(1, '2.1.331', '/Users/sam/code/atlas') });
+    const { start } = chat.snapshot();
+    expect(start).toEqual({ version: '2.1.331', folder: '~/code/atlas' });
+
+    // A later line says nothing new, so whoever draws the start keeps it.
+    chat.apply({ entries: from(3, '2.1.358', '/Users/sam/code/atlas/docs') });
+    expect(chat.snapshot().start).toBe(start);
+  });
 
   it('draws the tail at once and asks the host for the turns before it, a page at a time', () => {
     // What breaks this: a tail taken for the whole conversation, so the

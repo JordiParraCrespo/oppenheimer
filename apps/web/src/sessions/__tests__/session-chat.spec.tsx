@@ -911,6 +911,43 @@ describe('a long conversation', () => {
     vi.unstubAllGlobals();
   }, 15_000);
 
+  it('has the version, the model and the folder beside the mascot, as the terminal prints them', () => {
+    // What breaks this: the head without what the terminal says there, or a
+    // model named before the agent answered on one.
+    const line = (value: object) => entry({ ...value, version: '2.1.358', cwd: '/home/sam/atlas' });
+    const chat = new Chat();
+    const { container } = render(<SessionChat chat={chat} agent="claude-code" readOnly />);
+    const beside = () =>
+      container.querySelector('[data-slot="claude-code-mascot"]')?.nextElementSibling?.textContent;
+    act(() =>
+      chat.apply({
+        reset: true,
+        history: 'end',
+        entries: [
+          line({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Fix the wallet' } }),
+        ],
+      }),
+    );
+    expect(beside()).toBe('Claude Code v2.1.358~/atlas');
+
+    act(() =>
+      chat.apply({
+        entries: [
+          line({
+            type: 'assistant',
+            uuid: 'a1',
+            message: {
+              role: 'assistant',
+              model: 'claude-opus-5-6',
+              content: [{ type: 'text', text: 'Fixed.' }],
+            },
+          }),
+        ],
+      }),
+    );
+    expect(beside()).toBe('Claude Code v2.1.358Opus 5.6~/atlas');
+  });
+
   it('asks the host for the turns before its tail at the top, and draws them when they come', () => {
     // What breaks this: a chat that holds only the conversation's tail
     // showing nothing above it, or the page that comes drawn after a second

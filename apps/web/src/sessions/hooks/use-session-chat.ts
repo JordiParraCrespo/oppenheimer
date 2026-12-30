@@ -165,6 +165,18 @@ export function useChatOlder(chat: SessionChat): ChatState['older'] {
   return useChatRead(chat, older);
 }
 
+/** What the agent said of itself as the conversation started, for the chat's head. */
+export function useChatStart(chat: SessionChat): ChatState['start'] {
+  const start = () => chat.snapshot().start;
+  return useChatRead(chat, start);
+}
+
+/** The model the agent first answered on; none before it has. */
+export function useChatFirstModel(chat: SessionChat): string | null {
+  const model = () => chat.snapshot().turns.find((turn) => turn.model)?.model ?? null;
+  return useChatRead(chat, model);
+}
+
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
 export function useChatSending(chat: SessionChat): ChatState['sending'] {
   const sending = () => chat.snapshot().sending;

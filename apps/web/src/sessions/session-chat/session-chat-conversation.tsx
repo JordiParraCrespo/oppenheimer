@@ -15,14 +15,15 @@ import { CommandTailContext } from './hooks/use-command-tail';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatLoading } from './session-chat-loading';
 import { SessionChatSending } from './session-chat-sending';
+import { SessionChatStart } from './session-chat-start';
 import { SessionChatTurn } from './session-chat-turn/session-chat-turn';
 
 /**
  * What the chat's column holds: a line while the history is still arriving,
  * an empty conversation, or the turns drawn, under a spinner while there are
  * earlier ones, with what is being sent and what the agent is doing after them.
- * A Claude Code conversation opens with its mascot, as its terminal does: at
- * the first turn only, so it is not drawn while there are turns above.
+ * A Claude Code conversation opens as its terminal does (`SessionChatStart`):
+ * at the first turn only, so not while there are turns above.
  */
 export function SessionChatConversation({
   chat,
@@ -54,6 +55,7 @@ export function SessionChatConversation({
   const { t } = useTranslation();
   const hasMascot = agent === 'claude-code';
   const hasEarlier = first > 0 || older !== 'none';
+  const opens = hasMascot && !hasEarlier;
   // The history is still arriving: the conversation is drawn once it has, at
   // its end, so until then the column says so.
   if (loading) return <SessionChatLoading agent={agent} />;
@@ -90,7 +92,7 @@ export function SessionChatConversation({
             <LoaderIcon aria-hidden className="size-4 text-fg-subtle motion-safe:animate-spin" />
           </div>
         ) : null}
-        {hasMascot && !hasEarlier ? <ClaudeCodeMascot /> : null}
+        {opens ? <SessionChatStart chat={chat} /> : null}
         {shown.map((id) => (
           <SessionChatTurn
             key={id}

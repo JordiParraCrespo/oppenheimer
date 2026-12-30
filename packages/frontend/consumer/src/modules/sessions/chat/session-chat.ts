@@ -38,6 +38,7 @@ import {
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { type ChatSending, SentMessages } from './session-chat-sending';
+import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
 import { Subagents } from './session-chat-subagents';
 import { Transcript } from './session-chat-transcript';
@@ -61,6 +62,11 @@ export interface ChatState {
    */
   loading: boolean;
   turns: ChatTurn[];
+  /**
+   * What the agent said of itself as the conversation started; none until its
+   * first line is held (`older`), and for a transcript that does not say.
+   */
+  start: ChatStart | null;
   /** What waits to be sent, in order; the first goes once the agent settles. */
   queued: readonly ChatQueued[];
   /** What went to the agent and is not in its transcript yet, in the order sent. */
@@ -140,6 +146,7 @@ const EMPTY: ChatState = {
   available: false,
   loading: false,
   turns: [],
+  start: null,
   queued: [],
   sending: [],
   status: null,
@@ -409,7 +416,12 @@ export class SessionChat {
       state.turns !== this.state.turns
         ? this.sent.landed(state.sending, state.turns)
         : state.sending;
-    this.state = sending === state.sending ? state : { ...state, sending };
+    const start =
+      state.turns !== this.state.turns
+        ? sameStart(state.start, this.heldFrom <= 0 ? this.transcript.start() : null)
+        : state.start;
+    this.state =
+      sending === state.sending && start === state.start ? state : { ...state, sending, start };
     if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }
