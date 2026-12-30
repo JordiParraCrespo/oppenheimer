@@ -3,7 +3,9 @@ import {
   ChatImageButton,
   ChatImageRemove,
   ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web';
 import { useState } from 'react';
@@ -39,10 +41,18 @@ export function ChatImageGallery({
             <ChatImageRetry
               key={image.key}
               title={t('common.chat.images.unavailable')}
+              aria-label={`${t('common.retry')}, ${image.name}`}
               onClick={image.onRetry}
             >
               {t('common.retry')}
             </ChatImageRetry>
+          );
+        }
+        if (image.failed && size === 'lg' && !remove) {
+          return (
+            <ChatImageUnavailable key={image.key}>
+              {t('common.chat.images.unavailable')}
+            </ChatImageUnavailable>
           );
         }
         const tile = image.src ? (
@@ -92,7 +102,15 @@ export function ChatImageGallery({
             t('common.chat.images.position', { position, total: count }),
         }}
       >
-        <ChatImageViewerImage src={shown?.src} alt={shown?.name ?? ''} />
+        {shown?.failed ? (
+          <ChatImageViewerFailed
+            retry={shown.onRetry ? { label: t('common.retry'), onClick: shown.onRetry } : undefined}
+          >
+            {t('common.chat.images.unavailable')}
+          </ChatImageViewerFailed>
+        ) : (
+          <ChatImageViewerImage src={shown?.src} alt={shown?.name ?? ''} />
+        )}
       </ChatImageViewer>
     </>
   );

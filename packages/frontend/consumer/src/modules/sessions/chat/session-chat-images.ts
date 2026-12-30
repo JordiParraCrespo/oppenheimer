@@ -1,4 +1,8 @@
-import type { ChatImageRef } from '@oppenheimer/shared/protocol';
+import {
+  CHAT_IMAGE_ANSWER_WAIT_MS,
+  CHAT_IMAGES_IN_FLIGHT_MAX,
+  type ChatImageRef,
+} from '@oppenheimer/shared/protocol';
 import type { ChatAskedImage } from './session-chat-types';
 
 /** The host's answer for one image: its preview, a JPEG in base64, or no `data` when it has none to show. */
@@ -21,9 +25,7 @@ export type ChatImageState =
  * none is dropped there, and few enough that an image just opened is not
  * behind a long line of them.
  */
-const IN_FLIGHT_MAX = 4;
-/** How long an ask waits for its answer: the relay's own wait. */
-const ANSWER_WITHIN_MS = 15_000;
+const IN_FLIGHT_MAX = CHAT_IMAGES_IN_FLIGHT_MAX / 2;
 /** How many images one chat keeps, at about 60KB each: the ones drawn longest ago go first. */
 const KEPT_MAX = 100;
 
@@ -128,7 +130,7 @@ export class ChatImages {
       if (!image) return;
       this.inFlight.set(
         image,
-        setTimeout(() => this.landed(image, FAILED), ANSWER_WITHIN_MS),
+        setTimeout(() => this.landed(image, FAILED), CHAT_IMAGE_ANSWER_WAIT_MS),
       );
       this.send(image.ref);
     }

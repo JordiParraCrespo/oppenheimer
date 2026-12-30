@@ -101,6 +101,19 @@ export const CHAT_BATCH_MAX_ENTRIES = 256;
  */
 export const CHAT_IMAGE_MAX_BYTES = 128 * 1024;
 
+/**
+ * How many of a chat's images one browser may wait on at a time: the relay
+ * drops an ask past it, the console asks for fewer, and the runner has room
+ * for more.
+ */
+export const CHAT_IMAGES_IN_FLIGHT_MAX = 8;
+
+/**
+ * How long an image asked for is waited for: after it the console offers to
+ * ask again, and the relay lets another go in its place.
+ */
+export const CHAT_IMAGE_ANSWER_WAIT_MS = 15_000;
+
 /** How many slash commands one chat `reset` names at most (`attachment.chat`'s `commands`). */
 export const CHAT_COMMANDS_MAX = 200;
 

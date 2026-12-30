@@ -1,7 +1,7 @@
 import type { SessionChat } from '@oppenheimer/frontend-consumer';
 import { useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
 import { type RefObject, useRef } from 'react';
-import { keepPlace, placeTop } from '../../lib/reader-place';
+import { keepPlace, placeTop } from '../lib/reader-place';
 
 /**
  * Puts a reader who left the session while up in its chat back on the turn
