@@ -25,7 +25,10 @@ export interface ChatPickerQuestion {
   options: readonly { label: string; description: string | null }[];
 }
 
-/** Whether it went: known at once, or once the server has answered. */
+/**
+ * Whether it went. A server's word for it is a promise; a plain `true` is only
+ * that it was typed towards the agent's terminal, which can still lose it.
+ */
 type Settled = boolean | Promise<boolean>;
 
 const answered = (answer: ChatAnswer | undefined) =>
@@ -48,9 +51,11 @@ const answered = (answer: ChatAnswer | undefined) =>
  * server has answered; when they could not, the panel stays, as it was, to be
  * sent again.
  *
- * With `card`, what is picked and written is kept on this device until the
- * answers went or the card was dismissed: leaving the chat and coming back, or reloading, opens on the
- * same question with the same answers. Words written then take the focus, so
+ * With `card`, what is picked and written is kept on this device until a
+ * server has said the answers or the dismissal landed or, where none does (a
+ * session's terminal), until the chat's next card takes the place: leaving the
+ * chat and coming back, or reloading, opens on the same question with the same
+ * answers, also after a send that a dropped connection lost. Words written then take the focus, so
  * a letter typed next goes on with them and does not pick an option.
  */
 export function ChatQuestionPicker({
@@ -67,7 +72,7 @@ export function ChatQuestionPicker({
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useQuestionDraft(card, questions);
-  // What went stays drawn until the card leaves, though it is no longer kept.
+  // What went stays drawn until the card leaves, also once it is no longer kept.
   const [sending, setSending] = useState<QuestionDraft | null>(null);
   const sent = sending !== null;
   const { index, answers } = sending ?? draft;
@@ -85,9 +90,10 @@ export function ChatQuestionPicker({
   }
 
   async function settle(settled: Settled) {
-    const went = typeof settled === 'boolean' ? settled : await settled;
-    if (went && card) forgetQuestionDraft(card);
+    const typed = typeof settled === 'boolean';
+    const went = typed ? settled : await settled;
     if (!went) setSending(null);
+    else if (!typed && card) forgetQuestionDraft(card);
   }
 
   const answersWith = (next: ChatAnswer) =>

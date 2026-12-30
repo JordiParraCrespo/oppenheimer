@@ -830,7 +830,7 @@ describe('questions the agent asks', () => {
 
   // What breaks this: the answers held in the card alone, gone with the chat
   // when another session was opened, or shown on a card they were not given to.
-  it('keeps the answers not sent for the session, until they are sent or dismissed', () => {
+  it('keeps the answers for the session until its next card, a dismissal the host may have lost included', () => {
     const open = (sessionId: string, asked = ask) => {
       const chat = new Chat();
       chat.connect(() => {});
@@ -860,15 +860,14 @@ describe('questions the agent asks', () => {
     expect(screen.getByRole('button', { name: /iOS/ }).getAttribute('aria-pressed')).toBe('true');
     back.unmount();
 
-    const next = open('kept-1', lone);
-    expect(own().value).toBe('');
-    next.unmount();
-
+    // What breaks this: forgetting them on the press, when the connection is
+    // down and the agent, never told, still asks.
     const again = open('kept-1');
     fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    expect(own().value).toBe('and watchOS');
     again.unmount();
-    open('kept-1');
-    expect(screen.getByText('What should it cover?')).toBeTruthy();
+
+    open('kept-1', lone);
     expect(own().value).toBe('');
   });
 

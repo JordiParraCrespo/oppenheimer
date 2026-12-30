@@ -1201,7 +1201,7 @@ describe('typing into the session', () => {
     chat.send('   ');
     expect(chat.interrupt()).toBe(true);
     release();
-    // Nothing to type it into: a Dismiss that reached no agent keeps the answers.
+    // Nothing to type it into: the caller is told the turn goes on.
     expect(chat.interrupt()).toBe(false);
     expect(typed).toEqual(['Now ship it', '\r', '\u001b[200~One\nTwo\u001b[201~', '\r', '\u001b']);
     vi.useRealTimers();

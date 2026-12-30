@@ -76,17 +76,22 @@ describe('ChatQuestionPicker', () => {
     composer.remove();
   });
 
-  it('keeps the answers when a dismissal did not go through', () => {
+  it.each([
+    ['a server refused', () => Promise.resolve(false)],
+    ['was only typed towards a terminal', () => true],
+  ])('keeps the answers when a dismissal %s', async (_what, onDismiss) => {
     render(
       <ChatQuestionPicker
         card={card}
         questions={[asks('Ship it?')]}
         onAnswer={() => true}
-        onDismiss={() => false}
+        onDismiss={onDismiss}
       />,
     );
     fireEvent.change(field(), { target: { value: 'a long answer' } });
-    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' })),
+    );
     expect(field().value).toBe('a long answer');
   });
 
