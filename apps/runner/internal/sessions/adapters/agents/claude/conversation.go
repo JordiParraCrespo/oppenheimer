@@ -372,7 +372,8 @@ func (c Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(c
 // something the person typed (`prompt`), so the tail can be cut before it.
 func (Conversations) OpensTurn(line, _ []byte) bool {
 	// Most lines are the agent's; only one the person can have typed is worth decoding.
-	if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"`+queuedCommand+`"`)) {
+	if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"`+queuedCommand+`"`)) &&
+		!bytes.Contains(line, []byte(`"`+localCommand+`"`)) {
 		return false
 	}
 	entry, ok := readMessage(line)

@@ -59,5 +59,7 @@ describe('the turn header', () => {
     expect(elapsedOf(turnOf([{ type: 'text', text: 'ok' }]))).toBe('1m 13s');
     // The hours a turn sat settled before the host woke its agent are not work.
     expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), idleMs: 60_000 })).toBe('13s');
+    expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), startedAt: null })).toBeNull();
+    expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), lastAt: null })).toBeNull();
   });
 });
