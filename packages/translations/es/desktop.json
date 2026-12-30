@@ -1,0 +1,15 @@
+{
+  "file": "Archivo",
+  "view": "Ver",
+  "newWindow": "Nueva ventana de consola",
+  "offline": "No se pudo conectar con la consola de Oppenheimer",
+  "retry": "Reintentar",
+  "close": "Cerrar",
+  "ready": "Oppenheimer {{version}} está listo",
+  "restartWarning": "Al reiniciar se cerrarán todas las ventanas de la consola. Guarda tu trabajo antes de continuar.",
+  "restart": "Reiniciar e instalar",
+  "later": "Más tarde",
+  "emailOnly": "Usa tu correo y contraseña en la aplicación de escritorio",
+  "browserOnly": "Puedes acceder con Google y GitHub en la consola web. Iniciar sesión allí no abrirá una sesión aquí.",
+  "openBrowser": "Abrir consola web"
+}

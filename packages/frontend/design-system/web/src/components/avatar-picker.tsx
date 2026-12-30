@@ -66,8 +66,8 @@ function botAvatarRadius(size: number): AvatarRadius {
 
 /**
  * A bot's face: its photo, or until one loads the character its avatar colour
- * is. Up to 44px that is the character's face, still; from 56px it is the whole
- * character, moving as `mood` says (`Mascot`). Without `face`, the initials in
+ * is. Up to 44px that is the character's face, still unless it is given a
+ * `mood`; from 56px it is the whole character, moving (`Mascot`). Without `face`, the initials in
  * ink on the control fill: an avatar with no bot behind it yet.
  */
 function BotAvatar({
@@ -80,7 +80,7 @@ function BotAvatar({
   option: Pick<AvatarOption, 'image' | 'initials'>;
   size: number;
   face?: BotFaceSpec;
-  /** What the bot is doing, for an avatar large enough to show it. */
+  /** What the bot is doing, which its character acts out. A small face with none is still. */
   mood?: MascotMood;
   className?: string;
 }) {
@@ -118,7 +118,7 @@ function AvatarFigure({
 }) {
   if (!face) return initials;
   const name = AVATAR_MASCOT[face.color];
-  return whole ? <Mascot name={name} mood={mood} /> : <MascotFace name={name} />;
+  return whole ? <Mascot name={name} mood={mood} /> : <MascotFace name={name} mood={mood} />;
 }
 
 /** One choice in a grid of photos: the photo over its caption, on the selected wash once picked. */
