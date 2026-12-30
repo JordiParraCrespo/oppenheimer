@@ -19,17 +19,17 @@ import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import { type ChatStart, elapsedOf, formatChatElapsed } from '../../lib/chat-view';
+import {
+  type ChatStart,
+  elapsedOf,
+  formatChatElapsed,
+  formatStartElapsed,
+} from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
 import { ChatTurnBlock } from './chat-turn-block';
 
 /** Every block and the prompt rise into place as they arrive; history fades in once. */
 const ENTER = 'motion-safe:animate-appear';
-
-/** How long a start runs before it says for how long: most are over by then, and the turn has a clock of its own. */
-const START_CLOCK_AFTER_MS = 10_000;
-
-const formatStartElapsed = (ms: number) => (ms < START_CLOCK_AFTER_MS ? '' : formatChatElapsed(ms));
 
 /**
  * One turn of the chat view: what the person sent, as a card on the right,

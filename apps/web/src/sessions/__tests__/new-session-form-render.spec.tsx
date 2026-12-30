@@ -446,6 +446,17 @@ describe('NewSessionForm', () => {
     expect(loadRouteChunk.mock.calls).toEqual([['the session page']]);
   });
 
+  it('keeps the form when that download fails, for the navigation to ask again', async () => {
+    cleanup();
+    const refused = Promise.reject(new Error('offline'));
+    const caught = vi.spyOn(refused, 'catch');
+    loadRouteChunk.mockReturnValueOnce(refused);
+    renderForm();
+    expect(caught).toHaveBeenCalled();
+    fireEvent.change(taskField(), { target: { value: 'Fix' } });
+    expect((taskField() as HTMLTextAreaElement).value).toBe('Fix');
+  });
+
   it('renders no chip while a name is being typed', () => {
     const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
     fireEvent.change(name, { target: { value: 'C' } });

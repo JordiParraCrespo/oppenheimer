@@ -33,7 +33,7 @@ export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
  */
 export interface PaneReading {
   chat: SessionChat;
-  /** The chat is expected and has not come (`useSessionStart`): the chat view says it loads. */
+  /** The chat is expected and has not come (`useSessionStart`): the chat view draws the session's start, or says it loads when there is none. */
   coming?: boolean;
   /**
    * The steps of a start in hand; null once the session is up. The terminal
@@ -117,6 +117,14 @@ export function formatChatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
   if (seconds < 60) return `${seconds}s`;
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+/** How long a start runs before it says for how long: most are over by then, and the turn has a clock of its own. */
+const START_CLOCK_AFTER_MS = 10_000;
+
+/** A start's span as its line says it: nothing until it is a long one. */
+export function formatStartElapsed(ms: number): string {
+  return ms < START_CLOCK_AFTER_MS ? '' : formatChatElapsed(ms);
 }
 
 /** How long a settled turn ran. */

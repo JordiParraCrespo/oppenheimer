@@ -55,7 +55,7 @@ export function SessionChat({
   agent: SessionAgent | null;
   readOnly: boolean;
   attach?: ChatAttach;
-  /** The host has not sent the chat yet: it says so in the conversation's place. */
+  /** The host has not sent the chat yet: its start stands in the conversation's place, or a line that says it loads. */
   coming?: boolean;
   /** The session was started a moment ago: drawn until its first turn comes. */
   start?: ChatStart | null;

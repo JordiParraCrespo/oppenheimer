@@ -77,7 +77,7 @@ export function startLine(
   const steps = shownSteps(progress?.steps ?? PENDING_START, context);
   const step =
     steps.find(({ state }) => state === 'running') ?? steps.find(({ state }) => state !== 'done');
-  if (!step || step.id === 'agent') {
+  if (!step || (step.id === 'agent' && step.state !== 'failed')) {
     return t('sessions.provisioning.steps.agent.coming', { agent: context.agent });
   }
   return meta(step, context, t) ?? t(`sessions.provisioning.steps.${step.id}.doing`);

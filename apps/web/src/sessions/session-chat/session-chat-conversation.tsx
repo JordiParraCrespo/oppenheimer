@@ -5,8 +5,10 @@ import {
   type SessionAgent,
   writingIsTimed,
 } from '@oppenheimer/frontend-consumer';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChatStart } from '../lib/chat-view';
+import { ElapsedClock } from '../components/elapsed-clock';
+import { type ChatStart, formatStartElapsed } from '../lib/chat-view';
 import { CommandTailContext } from './hooks/use-command-tail';
 import { drawnTurns } from './lib/start-turn';
 import { SessionChatActivity } from './session-chat-activity';
@@ -28,7 +30,7 @@ export function SessionChatConversation({
   chat,
   agent,
   loading,
-  start,
+  start: startInHand,
   empty,
   first,
   shown,
@@ -55,12 +57,20 @@ export function SessionChatConversation({
   found: string | null;
 }) {
   const { t } = useTranslation();
+  // A conversation emptied later (`/clear`) is not starting again.
+  const [spoken, setSpoken] = useState(false);
+  if (shown.length > 0 && !spoken) setSpoken(true);
+  const start = spoken && shown.length === 0 ? null : startInHand;
   // A start in hand, with nothing of the conversation written yet.
   const starting = start !== null && shown.length === 0;
   if (starting && !start.task && loading) {
     return (
-      <SessionChatPlaceholder agent={agent} title={t('sessions.provisioning.title')}>
-        {start.line}
+      <SessionChatPlaceholder agent={agent} title={t('sessions.provisioning.title')} waiting>
+        {start.line}{' '}
+        <span aria-hidden>
+          <ElapsedClock since={start.since} ticking format={formatStartElapsed} />
+        </span>
+        {start.note ? <span className="mt-2 block">{start.note}</span> : null}
       </SessionChatPlaceholder>
     );
   }
@@ -69,7 +79,7 @@ export function SessionChatConversation({
   const hasEarlier = first > 0 || older !== 'none';
   const opens = agent === 'claude-code' && !hasEarlier;
   // The history is still arriving: the conversation is drawn once it has, at
-  // its end, so until then the column says so.
+  // its end, so until then the column says so, unless it has a start to draw.
   if (loading && !drawsStart) return <SessionChatLoading agent={agent} />;
   if (empty && !drawsStart) {
     return (

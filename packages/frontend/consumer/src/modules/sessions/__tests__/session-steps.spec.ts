@@ -238,6 +238,15 @@ describe('deriveSessionStartProgress', () => {
 });
 
 describe('toStartEntry', () => {
+  // What breaks this: a task sent with no file, dropped at the first read of the log.
+  it('reads a task that names no files', () => {
+    expect(toStartEntry({ seq: 0, kind: 'prompt.first', payload: { text: 'Fix it' } })).toEqual({
+      seq: 0,
+      kind: 'task',
+      task: { text: 'Fix it', files: 0 },
+    });
+  });
+
   it('parses the runner’s payloads against the shared schema', () => {
     expect(
       toStartEntry({

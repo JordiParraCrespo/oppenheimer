@@ -110,6 +110,28 @@ test.describe('Session screen', () => {
     await owner.api.dispose();
   });
 
+  test('a session started on a task opens on its chat, with what was sent and what its start waits on', async ({
+    page,
+  }) => {
+    const owner = await provisionedUser('sessiontask');
+    const hostId = await pairHost(owner.api, 'Away box');
+    const installationId = await connectInstallation(owner.api);
+    const prompt = 'Fix the empty wallet';
+    const sessionId = await createSession(owner.api, hostId, installationId, { prompt });
+
+    await signInAs(page, owner.user);
+    await page.goto(`/sessions/${sessionId}`);
+
+    const sent = page.locator('[data-slot="chat-user-message"]');
+    await expect(sent).toContainText(prompt);
+    await expect(page.locator('[data-slot="turn-header"]')).toContainText(
+      /Away box is offline|Waiting for the host/,
+    );
+    await expect(page.locator('.xterm')).toHaveCount(0);
+
+    await owner.api.dispose();
+  });
+
   test('the terminal draws what the stream sends, echoes keys, and gives way when it stops', async ({
     page,
   }) => {

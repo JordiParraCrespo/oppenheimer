@@ -1,7 +1,7 @@
 import type { SessionEntity, SessionStartProgress } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { useStartContext } from '../hooks/use-start-context';
-import { startLine } from '../lib/provisioning-steps';
+import { useStartContext } from './hooks/use-start-context';
+import { startLine } from './lib/provisioning-steps';
 
 /**
  * What a session's start is doing now, in one line, for its chat to say where

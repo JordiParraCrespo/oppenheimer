@@ -216,7 +216,8 @@ export function SessionTerminal({
             phase={phase}
             awaySince={awaySince}
             host={host}
-            showLive={showLive}
+            // Nothing is attached during a start, so nothing is live.
+            showLive={showLive && !starting}
             onRetryNow={retryNow}
           >
             {upload.sending ? (

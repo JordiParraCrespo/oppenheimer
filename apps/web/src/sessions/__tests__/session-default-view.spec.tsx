@@ -45,6 +45,9 @@ vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }
 vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
   SessionProvisioning: () => <p>{STEPS}</p>,
 }));
+vi.mock('../session-pane/session-agent-missing', () => ({
+  SessionAgentMissing: () => <p>{INSTALL}</p>,
+}));
 vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
   useSessionRefresh: () => () => {},
 }));
@@ -63,6 +66,7 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
 }));
 
 const STEPS = 'the steps of the start';
+const INSTALL = 'the agent is not on the host';
 const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
 let link: 'live' | 'connecting';
@@ -72,12 +76,18 @@ let task: SessionFirstTask | null;
 let stopped: boolean;
 /** What the start log says to a pane that asks. */
 let startingStill: boolean;
+/** What the session's row says beyond the fixture's: where it runs, how old it is, that it failed. */
+let row: Parameters<typeof sessionEntity>[0];
+/** The host downloads the repository for the first time. */
+let downloading: boolean;
+/** The start log answered this pane, or kept failing. */
+let log: 'answered' | 'unanswered' | 'failing';
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 /** The start as its log tells it: the agent coming up until it is over. */
 const progressOf = (settled: boolean): SessionStartProgress => ({
   task,
   steps: [{ id: 'agent', state: settled ? 'done' : 'running', durationMs: null, download: false }],
-  downloading: false,
+  downloading,
   failure: null,
   settled,
 });
@@ -91,6 +101,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
       state: 'idle',
       hostId: null,
       ...waiting,
+      ...row,
       ...(stopped ? { stoppedAt: new Date() } : {}),
     }),
     error: null,
@@ -99,8 +110,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
     const starting = opening || (ask && startingStill);
     return {
       opening: starting,
-      progress: progressOf(!starting),
-      read: { error: null, dataUpdatedAt: 0 },
+      progress: log === 'answered' ? progressOf(!starting) : undefined,
+      read: { error: log === 'failing' ? new Error('no answer') : null, dataUpdatedAt: 0 },
     };
   },
   useHosts: () => ({ data: undefined }),
@@ -170,6 +181,9 @@ beforeEach(() => {
   task = null;
   stopped = false;
   startingStill = false;
+  row = {};
+  downloading = false;
+  log = 'answered';
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -369,6 +383,87 @@ describe('a session just started', () => {
     agent = 'pi';
     openSession('s-new-pi');
     expect(onScreen(STEPS)).toBe(true);
+  });
+
+  // What breaks this: a composer and a view switch for a session with neither,
+  // then the cloud's own pane in their place and what was typed gone.
+  it('shows its steps for a session its host starts in the cloud', () => {
+    row = { place: 'cloud' };
+    openSession('s-new-cloud');
+    expect(onScreen(STEPS)).toBe(true);
+    expect(switchTo('chat')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('gives its chat’s place to the steps when it fails', () => {
+    const pane = openSession('s-fails');
+    expect(onScreen(STEPS)).toBe(false);
+    opening = false;
+    row = { lifecycle: 'failed' };
+    then(pane, 's-fails');
+    expect(onScreen(STEPS)).toBe(true);
+    expect(onScreen(PROMPT)).toBe(false);
+  });
+
+  // What breaks this: Try again, or a reload, that says a conversation loads.
+  it('says it starts, not that a conversation loads, before its log answers', () => {
+    log = 'unanswered';
+    const pane = openSession('s-unread');
+    expect(onScreen('sessions.provisioning.title')).toBe(true);
+    expect(onScreen(LOADING)).toBe(false);
+    log = 'answered';
+    then(pane, 's-unread');
+    expect(sent()).toBeTruthy();
+  });
+
+  it('says so over the chat when its log keeps failing to read', () => {
+    vi.useFakeTimers();
+    log = 'failing';
+    openSession('s-log-fails');
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it.each([{ on: 'a task' }, { on: 'no task' }])(
+    'started on $on, says why a first download is slow',
+    ({ on }) => {
+      if (on === 'no task') task = null;
+      downloading = true;
+      openSession(`s-download-${on}`);
+      expect(onScreen('sessions.provisioning.downloading')).toBe(true);
+    },
+  );
+
+  // What breaks this: a reload between the agent's launch and its first words
+  // that forgets what was sent.
+  it('made a moment ago, opens on what was sent though its start is over', () => {
+    opening = false;
+    row = { createdAt: new Date() };
+    openSession('s-reloaded');
+    expect(sent()).toBeTruthy();
+    expect(onScreen(LOADING)).toBe(false);
+  });
+
+  // What breaks this: `/clear` drawn as the session starting over.
+  it('is not starting again when its conversation is emptied', () => {
+    const pane = openSession('s-cleared');
+    opening = false;
+    then(pane, 's-cleared');
+    act(() => hostSendsChat('s-cleared'));
+    act(() => sessionChatFor('s-cleared').apply({ reset: true, history: 'end', entries: [] }));
+    expect(onScreen(NOTHING_SAID)).toBe(true);
+    expect(onScreen(PROMPT)).toBe(false);
+  });
+
+  it('offers no install of the agent until the start is over', () => {
+    row = { hostId: 'h-1' };
+    const pane = openSession('s-install');
+    expect(onScreen(INSTALL)).toBe(false);
+    opening = false;
+    then(pane, 's-install');
+    expect(onScreen(INSTALL)).toBe(true);
   });
 
   // A host sends no chat to a terminal attached before the session is made.

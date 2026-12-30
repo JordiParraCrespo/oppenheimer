@@ -415,12 +415,12 @@ export interface SessionOpening {
  * `session.started` means the session's pane exists, which the host makes
  * before the clone, so the row turns `open` while the repository and the agent
  * are still on their way. The terminal would show a shell waiting in an empty
- * directory; the start pane, still ticking its steps, is the truer picture.
+ * directory; the start, still on its way, is the truer picture.
  *
- * It holds only a start this cache watched: it sent the create, or its start
- * pane read the log. A session opened from a bookmark, or long after it
- * started, goes straight to its terminal without reading the log at all, unless
- * the caller has a reason to doubt that it is up (`ask`). That read is one of its
+ * Of the rows that read `open`, it holds only a start this cache watched: it
+ * sent the create, or read the log while the row was `starting`. Any other goes
+ * straight to its chat or terminal without reading the log, unless the caller
+ * has a reason to doubt that it is up (`ask`). That read is one of its
  * own, so it never counts as a start this cache watched, and it holds the
  * session, and polls, only while the log names a step still on its way.
  */
@@ -431,8 +431,8 @@ export function useSessionOpening(
   const live = session?.isLive ?? false;
   // One launched at its vendor is followed there: no host logs its start.
   const preparing = Boolean(session?.isProvisioning && !session.cloud);
-  // Watched means the log has data in the cache: the create seeded it, or the
-  // start pane read it. Read through the observer, not the cache, so the
+  // Watched means the log has data in the cache: the create seeded it, or it
+  // was read while the row was `starting`. Read through the observer, not the cache, so the
   // answer follows the query rather than whichever render read it first.
   const watched = useSessionStartProgress(
     session?.id,
@@ -474,7 +474,7 @@ function startUnderWay(progress: SessionStartProgress | undefined): boolean {
 
 /**
  * This console watches the start it sent ({@link useSessionOpening}), so the
- * session's pane stays on its steps until the agent runs. The row can read
+ * session's pane stays on its start until the agent runs. The row can read
  * `open` before the start pane ever mounts, since the host makes the pane
  * first, so the watch begins with the answer to the create and not with the
  * pane. Stale from the outset, so the first reader fetches the log at once.
@@ -793,8 +793,8 @@ export const useRestartSession = mutation<SessionEntity, string>({
 
 /**
  * Try a failed start again. The answer is the row, `starting` again: the
- * session polls while it is provisioning, and its start pane reads the log
- * afresh, from the retry on, so the steps run again in place.
+ * session polls while it is provisioning, and its pane reads the log afresh
+ * and draws the new attempt, on the task it was first sent.
  */
 export const useRetrySession = mutation<SessionEntity, string>({
   run: (app, id) => app.sessions.retry(id),
@@ -802,7 +802,13 @@ export const useRetrySession = mutation<SessionEntity, string>({
     queryClient.setQueryData(sessionsKeys.detail(session.id), session);
     // Both reads: the failed one would otherwise come back, settled and fresh,
     // if this attempt fails too, and show the last attempt's reason.
+    const task = [true, false]
+      .map((failed) =>
+        queryClient.getQueryData<SessionStartProgress>(sessionsKeys.start(session.id, failed)),
+      )
+      .find((start) => start?.task)?.task;
     queryClient.removeQueries({ queryKey: sessionsKeys.starts(session.id) });
+    watchSessionStart(queryClient, session.id, task);
     return queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() });
   },
 });

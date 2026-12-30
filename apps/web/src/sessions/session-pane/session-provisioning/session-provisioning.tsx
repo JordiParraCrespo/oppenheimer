@@ -2,7 +2,6 @@ import { Callout, Stepper } from '@oppenheimer/design-system-web';
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useSessionStartProgress } from '@oppenheimer/frontend-consumer/react';
 import {
-  ErrorAlert,
   PageFrame,
   StartFailureDetail,
   StartFailureHelp,
@@ -11,9 +10,9 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
 import { SessionStatusHead } from '../../components/session-status-head';
-import { useStartContext } from '../../hooks/use-start-context';
-import { useStartLogStalled } from '../../hooks/use-start-log-stalled';
-import { PENDING_START, provisioningSteps } from '../../lib/provisioning-steps';
+import { useStartContext } from '../hooks/use-start-context';
+import { PENDING_START, provisioningSteps } from '../lib/provisioning-steps';
+import { StartLogAlert } from '../start-log-alert';
 import { SessionRetryStart } from './session-retry-start';
 
 /**
@@ -34,9 +33,6 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
   // Mounted while the start is in hand, which outlasts the row's `starting`:
   // the row opens with the pane, and this pane stays until the agent runs.
   const progress = useSessionStartProgress(session.id, { starting: !failed, failed });
-  // A read that fails once is a blip the next poll clears; only reads that
-  // keep failing are worth an alert over steps that may still be advancing.
-  const stalled = useStartLogStalled(progress);
   const { host: hostRow, context } = useStartContext(session);
 
   const failure = useStartFailure(progress.data?.failure, t('sessions.provisioning.failed'));
@@ -64,11 +60,7 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
           <Callout className="mt-6.5">{t('sessions.provisioning.downloading')}</Callout>
         ) : null}
 
-        <ErrorAlert
-          error={stalled ? progress.error : null}
-          fallback={t('sessions.provisioning.progressFailed')}
-          className="mt-6.5"
-        />
+        <StartLogAlert read={progress} className="mt-6.5" />
 
         <Stepper
           className="mt-6.5"

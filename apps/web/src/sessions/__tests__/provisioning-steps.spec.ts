@@ -1,7 +1,7 @@
 import type { SessionStartStep } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { echoTranslator } from '@/__tests__/support/echo-translator';
-import { provisioningSteps, startLine } from '../lib/provisioning-steps';
+import { provisioningSteps, startLine } from '../session-pane/lib/provisioning-steps';
 
 /**
  * A step says what it is doing while it runs and what came of it once it
@@ -201,6 +201,22 @@ describe('startLine', () => {
     );
     expect(line(step('host', 'done'), step('clone', 'pending'))).toBe(
       'sessions.provisioning.steps.clone.doing',
+    );
+  });
+
+  // What breaks this: a chat that waits on a host that is away, or on a
+  // download of minutes, and says neither.
+  it('says that the host is away, and that a first clone is a download', () => {
+    const away = startLine(undefined, { ...context, hostOffline: true }, t);
+    expect(away).toBe('sessions.provisioning.steps.host.offline{"host":"studio"}');
+    expect(line(step('host', 'done'), step('clone', 'running', null, true))).toBe(
+      'sessions.provisioning.steps.clone.downloading',
+    );
+  });
+
+  it('does not say an agent that failed to start is coming', () => {
+    expect(line(step('worktree', 'done'), step('agent', 'failed'))).toBe(
+      'sessions.provisioning.failed',
     );
   });
 

@@ -49,7 +49,8 @@ const SessionSidePane = lazy(() =>
 
 /**
  * One session once it has answered, in `SessionScreen`'s `QueryState.Data`:
- * a terminal, a pane watching a host start one, or a finished session. Each
+ * a terminal and its chat, from the start on when the agent has one; the steps
+ * of a start with none, or of one that failed; or a finished session. Each
  * is somebody's bookmark, so each answers on its own rather than a terminal
  * opening over a session with no PTY. The session is read here, under
  * Suspense, and shared by every branch. A refetch that fails is said beside
@@ -86,8 +87,9 @@ export function SessionPane({
    */
   readOnOpen?: boolean;
   /**
-   * The live terminal, once the session has one: the screen composes it, with
-   * whatever its status bar carries. `reading` is the session's chat and how
+   * The session's terminal, also while a session read as a chat is starting,
+   * when it attaches to nothing (`reading.startSteps`): the screen composes it,
+   * with whatever its status bar carries. `reading` is the session's chat and how
    * the pane reads it, held here because the chat is a view of its own, beside the terminal rather than inside it:
    * the terminal feeds it and draws it over its grid as `cover`. `status` is
    * what the terminal's status line carries beside the link: the view switch
@@ -144,12 +146,12 @@ export function SessionPane({
   );
   // Kept once the agent runs, until its first turn stands in its place.
   const start: ChatStart | null =
-    isNew && progress
+    isNew && (opening || progress)
       ? {
-          task: progress.task,
+          task: progress?.task ?? null,
           since: session.createdAt,
           line: <SessionStartLine session={session} progress={progress} />,
-          note: progress.downloading ? t('sessions.provisioning.downloading') : null,
+          note: progress?.downloading ? t('sessions.provisioning.downloading') : null,
         }
       : null;
   const sideOffered = Boolean(bar && side);
@@ -238,7 +240,8 @@ export function SessionPane({
   // The **lifecycle** decides which pane this is, never the derived group: the
   // group is organised by what needs you, so an `idle` session has a live PTY
   // and a `waiting-on-you` one may be a terminal or a failure. What the pane
-  // turns on is whether a terminal exists to attach to.
+  // turns on is whether a terminal exists to attach to, or is on its way under
+  // a chat.
   // A cloud session the host has started is at its vendor from then on
   // (claude.ai/code, chatgpt.com/codex): no terminal to attach to, so it never
   // reaches the panes below.
@@ -294,6 +297,9 @@ export function SessionPane({
        the bar's, and the chat scrolls the whole pane at the grid's measure. */
     <>
       {head}
+      {startsInPlace ? (
+        <ErrorAlert error={error} fallback={t('sessions.screen.loadFailed')} />
+      ) : null}
       {startsInPlace && view === 'chat' ? <StartLogAlert read={read} /> : null}
       {/* The terminal's column, and beside it the side pane when it is open
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width

@@ -15,6 +15,7 @@ import {
   useOpenSessionWindow,
   useRenameSession,
   useRestartSession,
+  useRetrySession,
   useSessionAgentMissing,
   useSessionOpening,
   useSessionStartProgress,
@@ -48,6 +49,7 @@ function setup(
     create?: unknown;
     rename?: unknown;
     restart?: unknown;
+    retry?: unknown;
     listWindows?: unknown;
     openWindow?: unknown;
     closeWindow?: unknown;
@@ -573,6 +575,33 @@ describe('useSessionOpening', () => {
     expect(result.current.opening).toBe(true);
     await waitFor(() => expect(result.current.progress).toBeDefined());
     expect(startProgress).toHaveBeenCalledWith('s-1', { failed: false });
+  });
+
+  it('hands on that its log cannot be read, for the pane to say', async () => {
+    const startProgress = vi.fn().mockRejectedValue(new Error('no answer'));
+    const { wrapper } = setup({ startProgress });
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+    await waitFor(() => expect(result.current.read.error).toBeTruthy(), { timeout: 5_000 });
+    expect(result.current.opening).toBe(true);
+  }, 10_000);
+
+  // What breaks this: Try again blanks what was sent, or brings back the failure.
+  it('tries a failed start again on the task it was sent, with nothing of the last attempt', async () => {
+    const startProgress = vi.fn(() => new Promise(() => {}));
+    const retry = vi.fn().mockResolvedValue(starting);
+    const { wrapper, queryClient } = setup({ startProgress, retry });
+    const task = { text: 'Fix the empty wallet', files: 0 };
+    queryClient.setQueryData(sessionsKeys.start('s-1', true), {
+      ...progress(true),
+      task,
+      failure: { detail: 'no disk', code: null },
+    });
+    const { result: again } = renderHook(() => useRetrySession(), { wrapper });
+    await again.current.mutateAsync('s-1');
+
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+    expect(result.current.progress).toMatchObject({ task, failure: null, settled: false });
+    expect(queryClient.getQueryData(sessionsKeys.start('s-1', true))).toBeUndefined();
   });
 
   it('reads no log for a session launched at its vendor', async () => {

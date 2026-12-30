@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatStart } from '../lib/chat-view';
-import { drawnTurns } from '../session-chat/lib/start-turn';
+import { drawnTurns, startTurn } from '../session-chat/lib/start-turn';
 
 /**
  * Which turns a chat draws around its session's start. What breaks this: the
@@ -14,6 +14,14 @@ const start: ChatStart = {
   note: null,
 };
 const keys = (...args: Parameters<typeof drawnTurns>) => drawnTurns(...args).map(({ key }) => key);
+
+// What breaks this: files that look lost until the agent writes its first turn.
+it('draws a start as the turn it will be: what was sent, with its files, and an agent at work', () => {
+  const { since } = start;
+  const turn = startTurn({ task: { text: 'Fix it', files: 2 }, since });
+  expect(turn.prompt).toMatchObject({ text: 'Fix it', files: 2, at: since });
+  expect(turn).toMatchObject({ working: true, startedAt: since, steps: [] });
+});
 
 describe('drawnTurns', () => {
   it('draws the start alone until there is a turn, which then keeps its key', () => {

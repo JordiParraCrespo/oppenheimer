@@ -6,7 +6,9 @@ import { useRouter } from '@tanstack/react-router';
  * fetch a page's code as the pointer reaches them; a start goes there by
  * itself, so without this the code is asked for only once the session exists
  * and the pane is blank until it lands. A download that fails is asked for
- * again by the navigation, which is where its error is shown.
+ * again by the navigation, which is where its error is shown; one that failed
+ * because a deploy replaced it reloads the page (`reloadOnStaleBuild`), as
+ * the form opens and not once something is sent.
  */
 export function useSessionPageAhead() {
   const router = useRouter();
