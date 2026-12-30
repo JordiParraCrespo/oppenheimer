@@ -2,6 +2,7 @@ package grok_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"image"
 	"net/url"
 	"os"
@@ -210,6 +211,33 @@ func TestAGrokChatGoesTailFirst(t *testing.T) {
 			chunk("agent_message_chunk", strings.Repeat("z", 20<<10)), chunk("agent_message_chunk", strings.Repeat("y", 20<<10)))
 	}
 	lines := slices.Concat(turns, long, turns)
+	tailFirst(t, lines)
+}
+
+// One turn too long to find its opening near the end is cut inside, wherever
+// the size of what follows puts the cut. What breaks this: a call that lost its
+// name and file, or a reply cut between its chunks that reads as two.
+func TestAGrokTurnCutInsideKeepsItsCallsAndRepliesWhole(t *testing.T) {
+	for i, line := range []string{"a reply's first chunk", "its second", "a call", "the call's end"} {
+		t.Run(line, func(t *testing.T) {
+			lines := []string{chunk("user_message_chunk", "Write them all")}
+			for step := range 150 {
+				id := fmt.Sprintf("t%d", step)
+				lines = append(lines,
+					chunk("agent_message_chunk", strings.Repeat("a", 10<<10)), chunk("agent_message_chunk", strings.Repeat("b", 10<<10)),
+					acpLine(map[string]any{"sessionUpdate": "tool_call", "toolCallId": id, "title": "write", "kind": "edit", "status": "in_progress",
+						"rawInput": map[string]any{"file_path": "/" + id, "content": strings.Repeat("c", 10<<10)}}),
+					acpLine(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": id, "status": "completed",
+						"rawOutput": map[string]any{"output": strings.Repeat("d", 10<<10)}}))
+			}
+			tailFirst(t, append(lines, chunk("agent_thought_chunk", strings.Repeat("t", (i+1)*10<<10))))
+		})
+	}
+}
+
+// tailFirst holds a conversation of lines to chattest.TailFirst.
+func tailFirst(t *testing.T, lines []string) {
+	t.Helper()
 	sessions := t.TempDir()
 	dir := filepath.Join(sessions, "w", conversation)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
