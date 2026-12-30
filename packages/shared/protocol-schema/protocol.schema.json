@@ -641,6 +641,9 @@
         "chatTail": {
           "type": "boolean"
         },
+        "chatImages": {
+          "type": "boolean"
+        },
         "inputStream": {
           "type": "string",
           "format": "uuid",
@@ -2492,6 +2495,79 @@
         "type",
         "attachmentId",
         "before"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "const": "attachment.chat.image"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        }
+      },
+      "required": [
+        "at",
+        "index",
+        "type",
+        "attachmentId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "const": "attachment.chat.image.data"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 131072,
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+        }
+      },
+      "required": [
+        "at",
+        "index",
+        "type",
+        "attachmentId"
       ]
     },
     {
@@ -5408,6 +5484,7 @@
       "fs.find",
       "attachment.chat",
       "attachment.chat.older",
+      "attachment.chat.image",
       "attachment.history",
       "attachment.input.received",
       "device.screen",
@@ -5452,6 +5529,8 @@
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,
     "chatEntryMaxBytes": 65536,
+    "chatImageMaxBytes": 131072,
+    "chatImagesInFlightMax": 8,
     "chatBatchMaxEntries": 256,
     "chatCommandsMax": 200,
     "hostDiagnosisMaxFindings": 100,

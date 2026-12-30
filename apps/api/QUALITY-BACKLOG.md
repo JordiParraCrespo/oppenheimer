@@ -102,7 +102,7 @@ someone approved.
 - **The 22 public array routes.** They answer a bare array because clients read
   them that way. Each has a paged sibling for new clients. Removing or capping one
   is **not** authorized here. The list is `LEDGER` in
-  `scripts/check-api-structure.mjs`, and the reason is in
+  `scripts/checks/api/structure.mjs`, and the reason is in
   [ARCHITECTURE.md](./ARCHITECTURE.md).
 
   | Module | Queries |
@@ -133,9 +133,9 @@ someone approved.
 From the repository root:
 
 ```bash
-node scripts/check-api-structure.mjs                 # modules, and the 22 holds
+node scripts/checks/api/structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
-node scripts/check-duplication.mjs --list            # copied code, largest first
-node scripts/check-practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
-node scripts/check-practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain
+node scripts/checks/repo/duplication.mjs --list            # copied code, largest first
+node scripts/checks/repo/practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
+node scripts/checks/repo/practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain
 ```

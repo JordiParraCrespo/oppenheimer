@@ -14,7 +14,7 @@
  */
 
 import type { CodingAgentClear } from '@oppenheimer/shared/agents';
-import type { ChatCommand } from '@oppenheimer/shared/protocol';
+import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
   PERMISSION_KEY_GAP_MS,
@@ -41,7 +41,9 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
+import { ChatImages } from './session-chat-images';
 import { HeldQuestion, type QuestionAnswer } from './session-chat-question';
+import { type ChatQueued, MessageQueue } from './session-chat-queue';
 import { AgentRest, endLeftTurns, type TurnEnd } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
@@ -51,12 +53,6 @@ import { Transcript } from './session-chat-transcript';
 import { sidechainTurns } from './session-chat-turns';
 import type { ChatQuestion, ChatTurn } from './session-chat-types';
 import { record } from './transcript-values';
-
-/** A message written while the agent worked, waiting for its turn to end. */
-export interface ChatQueued {
-  id: string;
-  text: string;
-}
 
 export interface ChatState {
   /** The host follows this session's transcript: a first batch has arrived. */
@@ -207,13 +203,6 @@ const FEEDBACK_KEY_HOLD_MS = 1500;
  */
 const NOTE_AFTER_REFUSAL_MS = 400;
 /**
- * How long a queued message that went waits for its turn to show before
- * the next may go: a message that opens no turn (a slash command the CLI
- * answers itself) must not hold the rest of the queue.
- */
-const QUEUE_SETTLE_MS = 5000;
-
-/**
  * One attachment's chat: batches in, an immutable `ChatState` out, with a
  * subscription a React store can read (`useSyncExternalStore`), and the way
  * back to the agent, which is its terminal. A reconnect's new attachment
@@ -237,11 +226,13 @@ export class SessionChat {
   private bracketed = false;
   private stop = ESCAPE;
   private stopAgainMs: number | null = null;
-  /**
-   * The queued messages (their ids) that do not go by themselves: an upload that
-   * failed after they were written left files in the prompt, for a later one to take.
-   */
-  private behindFiles: ReadonlySet<string> = new Set();
+  private readonly queue = new MessageQueue({
+    turns: () => this.state.turns,
+    queued: () => this.state.queued,
+    publish: (queued) => this.publish({ ...this.state, queued }),
+    free: () => this.type !== null && !this.waits() && !this.busy(),
+    send: (text) => this.send(text),
+  });
   private readonly question = new HeldQuestion({
     asking: () => this.state.asking,
     busy: () => this.state.pasting || Date.now() < this.typedAt,
@@ -254,22 +245,14 @@ export class SessionChat {
   private typedAt = 0;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
+  /** The images its entries name, asked of the host as they are drawn. */
+  readonly images = new ChatImages();
   /** Where in the transcript the lines held start: 0 for its first line. */
   private heldFrom = 0;
   /** The lines of an older page still coming, while one is asked for. */
   private olderLines: string[] | null = null;
   private state: ChatState = EMPTY;
   private readonly listeners = new Set<() => void>();
-  /** The last message sent between turns: how many there were, and when. */
-  private sentLast: { turns: number; at: number } | null = null;
-  /**
-   * The turn the queue was started during. Nothing goes until it is in the
-   * chat again and has ended: a reconnect replays the history in several
-   * batches, and one that ends on an older, settled turn is not the agent
-   * being free.
-   */
-  private queuedDuring: string | null = null;
-  private queuedIds = 0;
   /** What was typed and is not in the transcript yet (`ChatState.sending`). */
   private readonly sent = new SentMessages((id) =>
     this.publish({ ...this.state, sending: this.state.sending.filter((held) => held.id !== id) }),
@@ -280,7 +263,7 @@ export class SessionChat {
   private readonly rest = new AgentRest(() => {
     if (this.loading) return;
     this.publish({ ...this.state, turns: this.turnsOf(this.state.files) });
-    this.flush();
+    this.queue.flush();
   });
   /** Why the turn on the screen failed (`setAtRest`). */
   private failure: string | null = null;
@@ -302,6 +285,7 @@ export class SessionChat {
     const from = batch.before ?? 0;
     let changed = false;
     if (batch.reset) {
+      this.images.attached();
       // An older page asked of the attachment before this one never comes.
       this.olderLines = null;
       // A tail is checked against what is held from where it starts, and
@@ -351,7 +335,7 @@ export class SessionChat {
     if (changed) this.rest.wait();
     this.publishBatch(changed, status, files, commands);
     this.quiet.watch(this.settleAfter(), this.settled);
-    this.flush();
+    this.queue.flush();
   }
 
   /**
@@ -451,7 +435,7 @@ export class SessionChat {
     if (redraw)
       this.publish({ ...this.state, loading: false, turns: this.turnsOf(this.state.files) });
     this.quiet.watch(this.settleAfter(), this.settled);
-    this.flush();
+    this.queue.flush();
   };
 
   /** The conversation's turns, with the shared files and visuals placed in them. */
@@ -515,50 +499,27 @@ export class SessionChat {
    * where it can still be edited, sent now or taken back. One written while
    * the agent starts, asks something or takes another message's files waits
    * there too, and one on the heels of another until that one's turn shows: its
-   * Enter could be what answers the first permission of that turn.
+   * Enter could be what answers the first permission of that turn. False
+   * when it went nowhere (`send`).
    */
-  post(message: string): void {
+  post(message: string): boolean {
     const text = message.trim();
-    if (text === '') return;
+    if (text === '') return false;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
     const { interruptible } = this.state;
-    if (!this.waits() && !this.opening() && (!this.busy() || !interruptible)) {
+    if (!this.waits() && !this.queue.opening && (!this.busy() || !interruptible)) {
       // A slash command may open no turn, so nothing waits for one.
-      if (interruptible && !text.startsWith('/')) this.goes();
-      this.send(message);
-      return;
+      if (interruptible && !text.startsWith('/')) this.queue.goes();
+      return this.send(message);
     }
-    this.queuedIds += 1;
-    if (this.state.queued.length === 0) this.queuedDuring = this.state.turns.at(-1)?.id ?? null;
-    this.publish({
-      ...this.state,
-      queued: [...this.state.queued, { id: `queued-${this.queuedIds}`, text: message }],
-    });
-    if (this.opening()) setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
-  }
-
-  /** Notes that a message goes, whose turn is to open before the next one does. */
-  private goes(): void {
-    this.sentLast = { turns: this.state.turns.length, at: Date.now() };
-  }
-
-  /** A message went a moment ago, and its turn has not opened yet. */
-  private opening(): boolean {
-    const last = this.sentLast;
-    return (
-      last !== null &&
-      this.state.turns.length <= last.turns &&
-      Date.now() - last.at < QUEUE_SETTLE_MS
-    );
+    this.queue.add(message);
+    return true;
   }
 
   /** Takes a queued message back, for the composer to edit or to drop; its text, if it was there. */
   unqueue(id: string): string | null {
-    const held = this.state.queued.find((queued) => queued.id === id);
-    if (!held) return null;
-    this.publish({ ...this.state, queued: this.state.queued.filter((queued) => queued !== held) });
-    return held.text;
+    return this.queue.take(id);
   }
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
@@ -569,40 +530,22 @@ export class SessionChat {
   }
 
   /**
-   * Sends the first queued message once the agent has settled, and the next
-   * only after that one has opened its turn (or `QUEUE_SETTLE_MS`), so two
-   * never go into the same moment.
-   */
-  private flush(): void {
-    const next = this.state.queued.find((queued) => !this.behindFiles.has(queued.id));
-    if (!next || !this.type || this.waits() || this.busy()) return;
-    const rest = this.state.queued.filter((queued) => queued !== next);
-    const during = this.queuedDuring;
-    if (during && !this.state.turns.some((turn) => turn.id === during)) return;
-    this.queuedDuring = null;
-    if (this.opening()) return;
-    this.goes();
-    this.publish({ ...this.state, queued: rest });
-    this.send(next.text);
-    if (rest.length > 0) setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
-  }
-
-  /**
    * The pane that read this chat is gone, and the stream that fed it with
    * it, while the chat is kept for the session's next pane. What was on its
    * way is not waited for: a replay cut short keeps every line held, rather
    * than taking its quiet for a transcript that got shorter, and a first
    * load cut short is dropped, so the next stream loads it whole. Messages
-   * queued for the agent go too: they were written in that visit, and
-   * typing them in a later one would drive the agent out of sight.
+   * queued for the agent go too: typing them in a later visit would drive the
+   * agent out of sight. A pane that keeps a draft for the session reads them
+   * first and gives their words back to its composer; a guest's are dropped.
    */
   detach(): void {
     this.quiet.watch(null, this.settled);
     this.transcript.endReplay();
-    this.queuedDuring = null;
-    this.sentLast = null;
+    this.queue.detach();
     this.olderLines = null;
     this.sent.drop();
+    this.images.detach();
     if (this.loading) {
       this.firstLoad.end();
       this.transcript.reset(false);
@@ -629,8 +572,8 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. The Enter that
-   * sends a message carries the id of its card (`ChatSending`), for a source
+   * for older turns and for images; the function returned takes them back. The
+   * Enter that sends a message carries the id of its card (`ChatSending`), for a source
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
@@ -647,23 +590,26 @@ export class SessionChat {
       bracketed = false,
       stop = ESCAPE,
       stopAgainMs,
+      askImage,
     }: {
       interruptible?: boolean;
       clear?: CodingAgentClear;
       bracketed?: boolean;
       stop?: string;
       stopAgainMs?: number;
+      askImage?: (ref: ChatImageRef) => void;
     } = {},
   ): () => void {
     this.question.drop();
-    // Another terminal's prompt has none of them.
-    this.behindFiles = new Set();
+    // Another terminal's prompt has no files in it.
+    this.queue.filesGone();
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
     this.stop = stop;
     this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
+    this.images.connect(askImage ?? null);
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
       // Only the connection still lent the chat gives it back; a later one
@@ -671,6 +617,7 @@ export class SessionChat {
       if (this.type !== type) return;
       this.type = null;
       this.question.drop();
+      this.images.connect(null);
       if (askOlder && this.askOlder === askOlder) this.askOlder = null;
       if (!this.state.interruptible) this.publish({ ...this.state, interruptible: true });
     };
@@ -687,21 +634,19 @@ export class SessionChat {
    * `files` says how many of the message's files are already in the prompt
    * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
-   * `images` are the ones among them the chat can draw meanwhile.
+   * `images` are the ones among them the chat can draw meanwhile. False when
+   * nothing was typed: no words, or no terminal (its pane went meanwhile).
    */
   send(
     message: string,
     { files = 0, images = [] }: { files?: number; images?: readonly File[] } = {},
-  ): void {
+  ): boolean {
     const type = this.type;
     const empty = message.trim() === '';
     const withFiles = files > 0;
-    if (!type || (empty && !withFiles)) return;
-    this.behindFiles = new Set();
-    if (withFiles && !this.busy()) {
-      this.goes();
-      setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
-    }
+    if (!type || (empty && !withFiles)) return false;
+    this.queue.filesGone();
+    if (withFiles && !this.busy()) this.queue.goes();
     const sent = this.startSending(empty ? '' : message, files, images);
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow, Claude Code takes back a message it was stopped on), which
@@ -727,6 +672,7 @@ export class SessionChat {
     this.typedAt = now + wait + (clear?.settleMs ?? 0) + 2 * SUBMIT_AFTER_TEXT_MS;
     if (wait > 0) setTimeout(typeAll, wait);
     else typeAll();
+    return true;
   }
 
   /**
@@ -825,9 +771,9 @@ export class SessionChat {
   pastingFiles(): (left?: boolean) => void {
     this.publish({ ...this.state, pasting: true });
     return (left = false) => {
-      if (left) this.behindFiles = new Set(this.state.queued.map(({ id }) => id));
+      if (left) this.queue.filesLeft();
       this.publish({ ...this.state, pasting: false });
-      setTimeout(() => this.flush(), 0);
+      setTimeout(() => this.queue.flush(), 0);
     };
   }
 
@@ -861,7 +807,7 @@ export class SessionChat {
   setStarting(starting: boolean): void {
     if (this.state.starting === starting) return;
     this.publish({ ...this.state, starting });
-    this.flush();
+    this.queue.flush();
   }
 
   /**
@@ -910,7 +856,7 @@ export class SessionChat {
     if (this.state.asking === asking) return;
     this.publish({ ...this.state, asking });
     this.question.read();
-    this.flush();
+    this.queue.flush();
   }
 
   /**

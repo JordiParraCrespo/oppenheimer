@@ -50,6 +50,7 @@ import {
   parseVerdict,
   presenceChecks,
   score,
+  scriptIn,
   touchedModules,
 } from './grade.mjs';
 import { stepsFor } from './pipeline.mjs';
@@ -403,6 +404,7 @@ async function pipelineChecks(dir, change) {
 }
 
 async function runChecks(dir, change, task, checks) {
+  const isThere = (path) => existsSync(join(dir, path));
   const server = task.surfaces.includes('api');
   const web = task.surfaces.includes('web');
   const sources = change.files.filter(
@@ -423,7 +425,7 @@ async function runChecks(dir, change, task, checks) {
     );
   if (web) lint.push(pnpm('frontend structure', ['check:structure']));
   // A commit from before the practices has none to run.
-  if (existsSync(join(dir, 'scripts/check-practices.mjs')))
+  if (scriptIn(isThere, 'scripts/checks/repo/practices.mjs', 'scripts/check-practices.mjs'))
     lint.push(
       pnpm('the practices a script can see', ['check:practices']),
       pnpm('the dependency map', ['check:dependency-map']),
@@ -470,12 +472,11 @@ async function runChecks(dir, change, task, checks) {
         ...['run', '--if-present', 'typecheck'],
       ]),
     );
+  const client = 'scripts/checks/api/client.mjs';
+  const clientCheck = scriptIn(isThere, client, 'scripts/check-api-client.mjs') ?? client;
   if (api?.ok)
     tests.push(
-      run('node', ['scripts/check-api-client.mjs'], dir).then((r) => [
-        'openapi.json and the client are current',
-        r,
-      ]),
+      run('node', [clientCheck], dir).then((r) => ['openapi.json and the client are current', r]),
     );
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
 

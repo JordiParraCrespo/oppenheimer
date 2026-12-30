@@ -4,7 +4,7 @@
 // `turbo.json`, which a branch can change without touching the pipeline, so
 // `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { matchesGlob } from 'node:path';
 import { test } from 'node:test';
 import {
@@ -18,6 +18,14 @@ import {
   rootManifestChange,
   selectedPackages,
 } from './selection.mjs';
+
+// Regression: some seventy checks and helpers lay loose beside one another, and nobody found the one they needed.
+test('every script is in a folder', () => {
+  const loose = readdirSync(new URL('..', import.meta.url), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && entry.name !== 'README.md')
+    .map(({ name }) => name);
+  assert.deepEqual(loose, [], 'scripts/README.md says which folder is whose');
+});
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
   for (const file of [
@@ -34,41 +42,41 @@ test('the pipeline, the lockfile and the workflow still force a full run', () =>
 
 test('a repo check the lint job runs, or its test, forces no full run', () => {
   const files = [
-    'scripts/check-feature-flags.mjs',
-    'scripts/check-feature-flags.test.mjs',
-    'scripts/check-api-structure.mjs',
-    'scripts/check-product-sync.mjs',
-    'scripts/check-prompt-strings.mjs',
-    'scripts/check-dependency-map.test.mjs',
-    'scripts/check-api-module-graph.mjs',
-    'scripts/check-changesets.mjs',
-    'scripts/check-comments.mjs',
-    'scripts/check-duplication.test.mjs',
-    'scripts/dependency-map.json',
-    'scripts/duplication-budget.json',
-    'scripts/environment-coverage.test.mjs',
+    'scripts/checks/repo/feature-flags.mjs',
+    'scripts/checks/repo/feature-flags.test.mjs',
+    'scripts/checks/api/structure.mjs',
+    'scripts/checks/repo/product-sync.mjs',
+    'scripts/checks/api/prompt-strings.mjs',
+    'scripts/checks/repo/dependency-map.test.mjs',
+    'scripts/checks/api/module-graph.mjs',
+    'scripts/checks/repo/changesets.mjs',
+    'scripts/checks/repo/comments.mjs',
+    'scripts/checks/repo/duplication.test.mjs',
+    'scripts/checks/repo/dependency-map.json',
+    'scripts/checks/repo/duplication-budget.json',
+    'scripts/checks/repo/environment-coverage.test.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
 
 test("the frontend's checks and their helpers select nothing", () => {
   const files = [
-    'scripts/check-frontend-structure.mjs',
-    'scripts/check-frontend-structure.test.mjs',
-    'scripts/check-react-compiler.mjs',
-    'scripts/frontend-structure-debt.mjs',
-    'scripts/module-boundaries.test.mjs',
-    'scripts/module-layout.mjs',
-    'scripts/react-effects.mjs',
-    'scripts/scaffold-feature.mjs',
-    'scripts/skeleton-slab-debt.mjs',
-    'scripts/list-reads.mjs',
-    'scripts/query-state-slots.test.mjs',
-    'scripts/reading-hooks.mjs',
-    'scripts/skeleton-shape.mjs',
-    'scripts/ui-catalog.mjs',
-    'scripts/control-heights.test.mjs',
-    'scripts/control-height-debt.mjs',
+    'scripts/checks/frontend/structure.mjs',
+    'scripts/checks/frontend/structure.test.mjs',
+    'scripts/checks/frontend/react-compiler.mjs',
+    'scripts/checks/frontend/structure/debt.mjs',
+    'scripts/checks/frontend/structure/module-boundaries.test.mjs',
+    'scripts/checks/frontend/structure/module-layout.mjs',
+    'scripts/checks/frontend/structure/react-effects.mjs',
+    'scripts/scaffold/feature.mjs',
+    'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
+    'scripts/checks/frontend/structure/list-reads.mjs',
+    'scripts/checks/frontend/structure/query-state-slots.test.mjs',
+    'scripts/checks/frontend/structure/reading-hooks.mjs',
+    'scripts/checks/frontend/structure/skeleton-shape.mjs',
+    'scripts/checks/frontend/ui-catalog.mjs',
+    'scripts/checks/frontend/control-heights.test.mjs',
+    'scripts/checks/frontend/control-height-debt.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -79,15 +87,15 @@ test('the practices, the review step, the hooks and their tests force no full ru
     '.claude/hooks/oppenheimer-cloud-chat.mjs',
     '.claude/settings.json',
     'packages/tsconfig/depcruise/api-modules.cjs',
-    'scripts/check-practices.test.mjs',
-    'scripts/practice-review.mjs',
-    'scripts/practice-review.test.mjs',
-    'scripts/practice-review.second-look.test.mjs',
-    'scripts/practice-review/reviews.mjs',
+    'scripts/checks/repo/practices.test.mjs',
+    'scripts/review/practice-review.mjs',
+    'scripts/review/practice-review.test.mjs',
+    'scripts/review/practice-review.second-look.test.mjs',
+    'scripts/review/practice-review/reviews.mjs',
     'scripts/practices/raw-time.ledger.json',
-    'scripts/rules-held.mjs',
-    'scripts/stale-sentences.mjs',
-    'scripts/tests-prove/lane.mjs',
+    'scripts/checks/repo/rules-held.mjs',
+    'scripts/review/stale-sentences.mjs',
+    'scripts/review/tests-prove/lane.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -124,9 +132,9 @@ test("Turborepo counting an eval's case as the evals package's selects nothing",
 test('the checks that run only with the console select it, not everything', () => {
   const owners = ['@oppenheimer/web'];
   for (const file of [
-    'scripts/check-bundle-size.mjs',
-    'scripts/check-singletons.mjs',
-    'scripts/check-singletons.test.mjs',
+    'scripts/checks/frontend/bundle-size.mjs',
+    'scripts/checks/frontend/singletons.mjs',
+    'scripts/checks/frontend/singletons.test.mjs',
   ]) {
     assert.deepEqual(classify([file]), { global: [], lintOnly: [], owners }, file);
   }
@@ -135,7 +143,7 @@ test('the checks that run only with the console select it, not everything', () =
 test('the API client check selects the client it reads, not everything', () => {
   // Not the API: with only this file changed its suites have nothing to check,
   // and `plan.mjs` would leave the check itself out with them.
-  for (const file of ['scripts/check-api-client.mjs', 'scripts/check-api-client.test.mjs']) {
+  for (const file of ['scripts/checks/api/client.mjs', 'scripts/checks/api/client.test.mjs']) {
     assert.deepEqual(
       classify([file]),
       { global: [], lintOnly: [], owners: ['@oppenheimer/api-client'] },
@@ -165,7 +173,7 @@ test('a file that tests outside its package read selects the packages of those t
     assert.deepEqual(classify([file]), { global: [], lintOnly: [], owners }, file);
   }
   // The lint job runs this one, and a spec of the API's reads it.
-  const both = 'scripts/check-api-structure.test.mjs';
+  const both = 'scripts/checks/api/structure.test.mjs';
   assert.deepEqual(classify([both]), {
     global: [],
     lintOnly: [both],
@@ -181,9 +189,9 @@ test('a file that tests outside its package read selects the packages of those t
  */
 const READ_OUTSIDE = [
   ['tsconfig.base.json', 'apps/web', 'typecheck'],
-  ['scripts/check-bundle-size.mjs', 'apps/web', null],
+  ['scripts/checks/frontend/bundle-size.mjs', 'apps/web', null],
   ['.env.example', 'apps/api', 'test:integration'],
-  ['scripts/check-api-client.mjs', 'packages/frontend/api-client', null],
+  ['scripts/checks/api/client.mjs', 'packages/frontend/api-client', null],
   ['apps/docs/docs/errors.md', 'apps/api', 'test'],
   ['apps/docs/docs/errors.md', 'apps/runner', 'test'],
   ['apps/web/nginx.conf', 'apps/api', 'test'],
@@ -192,14 +200,14 @@ const READ_OUTSIDE = [
   ['apps/mobile/global.css', 'packages/frontend/mobile', 'test'],
   ['apps/web-showcase/src/lib/toc.ts', 'packages/frontend/design-system/web', 'test'],
   ['packages/shared/package.json', 'packages/tsconfig', 'test'],
-  ['scripts/check-api-structure.test.mjs', 'apps/api', 'test'],
+  ['scripts/checks/api/structure.test.mjs', 'apps/api', 'test'],
   ['packages/shared/src/sessions/question-keys.ts', 'e2e', 'typecheck'],
   ['apps/web/src/sessions/session-terminal/lib/terminal-runtime.ts', 'e2e', 'typecheck'],
   ['apps/web/src/sessions/lib/session-files.ts', 'e2e', 'typecheck'],
   ['packages/frontend/api-client/src/index.ts', 'e2e', 'typecheck'],
   ['packages/frontend/consumer/src/index.ts', 'e2e', 'typecheck'],
   ['packages/frontend/core/src/kernel.ts', 'e2e', 'typecheck'],
-  ['scripts/chromium.d.mts', 'e2e', 'typecheck'],
+  ['scripts/lib/chromium.d.mts', 'e2e', 'typecheck'],
 ];
 const ROOT = new URL('../../', import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, ROOT), 'utf8'));
@@ -240,19 +248,19 @@ test('a task whose result Turborepo saves has in its inputs what it reads outsid
 
 test('a check the test job runs is not taken for a lint-only one', () => {
   // `check:public-api` runs in the test job, so its edit must still run it.
-  assert.deepEqual(classify(['scripts/check-backend-public-api.mjs']).global, [
-    'scripts/check-backend-public-api.mjs',
+  assert.deepEqual(classify(['scripts/checks/api/public-api.mjs']).global, [
+    'scripts/checks/api/public-api.mjs',
   ]);
 });
 
 test('one global file in a mixed diff is enough for a full run', () => {
   const { global, lintOnly } = classify([
     'apps/api/src/main.ts',
-    'scripts/check-feature-flags.mjs',
+    'scripts/checks/repo/feature-flags.mjs',
     'pnpm-lock.yaml',
   ]);
   assert.deepEqual(global, ['pnpm-lock.yaml']);
-  assert.deepEqual(lintOnly, ['scripts/check-feature-flags.mjs']);
+  assert.deepEqual(lintOnly, ['scripts/checks/repo/feature-flags.mjs']);
 });
 
 test("a package's own file is left to Turborepo", () => {
@@ -337,7 +345,9 @@ test('the example environment selects the API and its suites, not everything', (
 
 test('the frontend audit eval is needed when its cases or the checks it runs change', () => {
   assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
-  assert.equal(auditEvalNeeded(['scripts/check-react-compiler.mjs']), true);
+  assert.equal(auditEvalNeeded(['scripts/checks/frontend/react-compiler.mjs']), true);
+  assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/debt.mjs']), true);
+  assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/list-reads.test.mjs']), false);
   assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);
 });
 
@@ -359,7 +369,7 @@ test("only a change inside the console's own sources is followed to the tests it
     null,
   );
   // The console selected by a script it owns, with no source of its own changed.
-  assert.equal(follow(['scripts/check-bundle-size.mjs']), null);
+  assert.equal(follow(['scripts/checks/frontend/bundle-size.mjs']), null);
 });
 
 test('a source that reads others from disk is told apart from one that imports them', () => {

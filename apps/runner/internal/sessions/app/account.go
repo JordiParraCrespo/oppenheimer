@@ -272,11 +272,11 @@ func (v *AccountSessions) Conversations(c *Conversations) AccountConversations {
 }
 
 // FollowChat is Conversations.FollowChat on one of the account's sessions.
-func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(ChatBatch) error) error {
+func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, asks ChatAsks, emit func(ChatBatch) error) error {
 	if err := a.view.check(id); err != nil {
 		return err
 	}
-	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, older, emit)
+	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, asks, emit)
 }
 
 // ReadTranscript is Conversations.ReadTranscript on one of the account's

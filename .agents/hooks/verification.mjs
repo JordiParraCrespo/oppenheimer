@@ -1,7 +1,7 @@
 // What a branch must have been checked against before it is published, beside
 // its screenshots: the one definition, read by the verification guard
 // (`verify-guard.mjs`), by `scripts/stack/stack.mjs verified|skip`, by the bot
-// evals (`scripts/evals/bot-turn.ts`) and by `scripts/practice-review.mjs`,
+// evals (`scripts/evals/bot-turn.ts`) and by `scripts/review/practice-review.mjs`,
 // which record what they cover.
 //
 // Three checks, each a set of paths, the fingerprint of the branch's change to
@@ -23,7 +23,7 @@
 //   documents included, and so does every other file that has to be read
 //   (`hasToBeRead`). Everywhere, once the change has such a file or raises a
 //   question, answered by `.practices/reviewed.json`: `node
-//   scripts/practice-review.mjs --record "<what the review found and what was
+//   scripts/review/practice-review.mjs --record "<what the review found and what was
 //   done>"`, or `… --skip "<why>"`. The script refuses a record where no review
 //   of this work was started, and while what came after it waits for a reader or
 //   for a review of its own. The record of a review that left something of the
@@ -43,7 +43,7 @@ import { changeSince } from './change-since.mjs';
 import { isCommentLine, isGenerated, isLedgerOrBudget, isSample } from './file-kinds.mjs';
 import { branchChange } from './visual-change.mjs';
 
-const REVIEW = 'scripts/practice-review.mjs';
+const REVIEW = 'scripts/review/practice-review.mjs';
 const QUESTIONS = 'scripts/practices/questions';
 /** The questions about what a check lets through. Each new excuse has a reader, however small it is. */
 export const ASKS_ABOUT_EXCUSES = [
@@ -180,7 +180,7 @@ function filesFor(root, name, change) {
 /**
  * The files a review answers for: those the questions are about, and those that
  * have to be read whoever is asked. None when the change has no such file and
- * raises no question: `scripts/practice-review.mjs` says of the same changes
+ * raises no question: `scripts/review/practice-review.mjs` says of the same changes
  * that they need no review.
  */
 export function filesToReview(root, { base, paths }) {

@@ -156,7 +156,7 @@ integration tier.
   the command handler and reads it back, and a new read or delete has one with an
   id from another workspace. An optional field a handler forgets to pass on still
   compiles: delete the line, and a spec must fail.
-- **Before review, run `node scripts/tests-prove.mjs`** (with `--integration` when you
+- **Before review, run `node scripts/review/tests-prove.mjs`** (with `--integration` when you
   changed a repository, or code only an integration spec runs). It breaks each new
   line in memory and lists the breaks no spec noticed. Add the case that fails, or
   say in the pull request why the line cannot matter.

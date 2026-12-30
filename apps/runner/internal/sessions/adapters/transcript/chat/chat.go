@@ -12,6 +12,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"regexp"
 	"time"
@@ -89,6 +90,24 @@ type FileReader interface {
 // is not, and sends its whole history.
 type TurnCutter interface {
 	OpensTurn(line []byte) bool
+}
+
+// ImageNamer is a Source whose images can be read again from the line that
+// holds them, so its chat can name each one and leave its preview for when a
+// reader comes to it.
+type ImageNamer interface {
+	// NamingTranscriber is Transcriber with each image named (NameImages)
+	// instead of previewed.
+	NamingTranscriber() Transcriber
+	// LineImages is the sources of one line's images, in the order
+	// NamingTranscriber numbers them.
+	LineImages(line []byte) []json.RawMessage
+}
+
+// LinePlacer is a Transcriber that needs to know where each line starts in its
+// file: told before each Line.
+type LinePlacer interface {
+	LineAt(at int64)
 }
 
 // PageSource is a Source whose pages are read with their own transcriber,

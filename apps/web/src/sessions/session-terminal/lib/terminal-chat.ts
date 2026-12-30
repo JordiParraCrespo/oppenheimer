@@ -56,16 +56,24 @@ export function chatWatchers({
  */
 export function connectChat(
   { chat, clear, bracketed = false, stop, stopAgainMs }: TerminalChat,
-  stream: Pick<SessionStream, 'onChat' | 'send' | 'askOlderChat'>,
+  stream: Pick<SessionStream, 'onChat' | 'send' | 'askOlderChat' | 'onChatImage' | 'askChatImage'>,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
+  const offImages = stream.onChatImage?.((image) => chat.images.take(image));
   const release = chat.connect(
     (data) => stream.send(data),
     stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-    { clear, bracketed, stop, stopAgainMs },
+    {
+      clear,
+      bracketed,
+      stop,
+      stopAgainMs,
+      askImage: stream.askChatImage ? (ref) => stream.askChatImage?.(ref) : undefined,
+    },
   );
   return () => {
     offBatches?.();
+    offImages?.();
     release();
   };
 }

@@ -7,12 +7,12 @@
  * What a listener, a timer or a promise sets later is what an effect is for, and so
  * is state that it sets after an `await`. A read is a hit there too.
  *
- * The console calls no effect of its own (`react-effects.mjs`). There the same thing
+ * The console calls no effect of its own (`scripts/checks/frontend/structure/react-effects.mjs`). There the same thing
  * is a function handed to `useOncePer` or `useSubscription` that does nothing but set
  * state. One that also opens something may set what belongs to it.
  */
 import ts from 'typescript';
-import { effectsBanned } from '../react-effects.mjs';
+import { effectsBanned } from '../checks/frontend/structure/react-effects.mjs';
 import { isAssignment } from './support/comparisons.mjs';
 import { isClient, isProduction } from './support/paths.mjs';
 import { calledName, meaningsOf, namesIn, nodesUnder } from './support/statements.mjs';

@@ -4,7 +4,7 @@
 // session-start install is a no-op when node_modules matches the lockfile. Then
 // that `.claude/settings.json` starts each hook. The last block is every hook
 // and script that asks `is-main.mjs` whether it was started, through a link to
-// its checkout, but for `check-practices.mjs`: its own test has that case.
+// its checkout, but for `scripts/checks/repo/practices.mjs`: its own test has that case.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -492,10 +492,10 @@ describe('started through a link to the checkout', () => {
     ['.agents/hooks/verify-guard.mjs', bash('git push'), /not been checked on the local stack/],
     ['.agents/hooks/rules-first.mjs', { input: newScript }, /readable-code\.md/],
     ['.agents/hooks/arch-check.sh', {}, /error no-way/],
-    ['scripts/check-dependency-map.mjs', {}, /dependency.map/i],
-    ['scripts/practice-review.mjs', { args: ['--no-such-option'] }, /no-such-option/],
-    ['scripts/rules-held.mjs', { args: ['no-such-document.md'] }, /is not in the map/],
-    ['scripts/stale-sentences.mjs', { args: ['--most', 'all'] }, /takes a whole number/],
+    ['scripts/checks/repo/dependency-map.mjs', {}, /dependency.map/i],
+    ['scripts/review/practice-review.mjs', { args: ['--no-such-option'] }, /no-such-option/],
+    ['scripts/checks/repo/rules-held.mjs', { args: ['no-such-document.md'] }, /is not in the map/],
+    ['scripts/review/stale-sentences.mjs', { args: ['--most', 'all'] }, /takes a whole number/],
   ])
     it(`${file} does its work`, () => assert.match(says(file, call), said));
 });

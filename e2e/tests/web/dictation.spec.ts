@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chromiumPath } from '../../../scripts/chromium.mjs';
+import { chromiumPath } from '../../../scripts/lib/chromium.mjs';
 import { turnOnForEveryone } from '../../support/flags';
 import { STUB_TRANSCRIPT, tidied } from '../../support/namer-stub';
 import { connectInstallation, pairHost, STUB_REPOSITORIES } from '../../support/sessions';

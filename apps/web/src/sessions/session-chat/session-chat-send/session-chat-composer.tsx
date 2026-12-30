@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { refusalText } from '../../lib/session-files';
-import type { UnsentMessage } from '../../lib/unsent-message';
+import type { UnsentFiles } from '../../lib/unsent-files';
 import { ChatFilePicker } from './chat-file-picker';
 import { ChatHeldFiles } from './chat-held-files';
 import { ChatTasks } from './chat-tasks';
@@ -74,6 +74,7 @@ export function SessionChatComposer({
   todos,
   model,
   voice,
+  sessionId,
   files: handOff,
   unsent,
   queued,
@@ -100,8 +101,10 @@ export function SessionChatComposer({
   model: string | null;
   /** Where the pane hands the files it catches; present, a message can carry files. */
   files?: FileHandOff;
-  /** Where a message not sent waits while this composer is off the page. */
-  unsent?: UnsentMessage;
+  /** The reader's own session, which a half-written message is kept for; none for a guest. */
+  sessionId?: string;
+  /** Where the files of a message not sent wait while this composer is off the page. */
+  unsent?: UnsentFiles;
   /** Messages waiting until the agent is free (`SessionChat.post`). */
   queued: readonly ChatQueued[];
   /** The agent is not up yet or asks something, or files are going to it, so nothing queued can go now. */
@@ -126,7 +129,7 @@ export function SessionChatComposer({
   feedback?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const message = useChatMessage({ handOff, unsent, onSend });
+  const message = useChatMessage({ sessionId, handOff, unsent, onSend });
   const { draft, setDraft, files, refusal, sending } = message;
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });

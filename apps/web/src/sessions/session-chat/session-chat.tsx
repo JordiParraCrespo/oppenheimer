@@ -44,6 +44,7 @@ export function SessionChat({
   chat,
   agent,
   readOnly,
+  sessionId,
   attach,
   coming = false,
   start = null,
@@ -54,6 +55,11 @@ export function SessionChat({
   /** Whose conversation it is; none where the reader is not told (a guest on a share). */
   agent: SessionAgent | null;
   readOnly: boolean;
+  /**
+   * The reader's own session, which what they write and do not send is kept
+   * for; with `attach` it is `attach`'s, and a guest has none.
+   */
+  sessionId?: string;
   attach?: ChatAttach;
   /** The host has not sent the chat yet: its start stands in the conversation's place, or a line that says it loads. */
   coming?: boolean;
@@ -143,6 +149,7 @@ export function SessionChat({
             <SessionChatSend
               chat={chat}
               agent={agent}
+              sessionId={sessionId}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />

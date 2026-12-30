@@ -101,15 +101,15 @@ describe('toTurns', () => {
 
     expect(turns[0]?.prompt?.files).toBe(4);
     expect(turns[0]?.prompt?.images).toEqual([
-      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' },
-      { src: null },
-      { src: null },
-      { src: null },
+      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', asked: null },
+      { src: null, asked: null },
+      { src: null, asked: null },
+      { src: null, asked: null },
     ]);
     const read = turns[0]?.steps[0];
     expect(read?.kind === 'tool' && read.call.images).toEqual([
-      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' },
-      { src: null },
+      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', asked: null },
+      { src: null, asked: null },
     ]);
   });
 
@@ -1203,9 +1203,10 @@ describe('typing into the session', () => {
     chat.send('One\nTwo');
     vi.runAllTimers();
     chat.send('   ');
-    chat.interrupt();
+    expect(chat.interrupt()).toBe(true);
     release();
-    chat.interrupt();
+    // Nothing to type it into: the caller is told the turn goes on.
+    expect(chat.interrupt()).toBe(false);
     expect(typed).toEqual(['Now ship it', '\r', '\u001b[200~One\nTwo\u001b[201~', '\r', '\u001b']);
     vi.useRealTimers();
   });

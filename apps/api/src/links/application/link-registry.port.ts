@@ -1,4 +1,5 @@
 import type {
+  AttachmentChatImageDataMessage,
   AttachmentChatMessage,
   AttachmentDirectAnswerMessage,
   AttachmentDirectRefusedMessage,
@@ -28,6 +29,12 @@ export interface AttachmentSink {
    * terminal (0.7), as the runner compacted them. Relayed, never read here.
    */
   chat(message: AttachmentChatMessage): void;
+  /**
+   * The preview of an image the chat view asked for
+   * (`attachment.chat.image`). Relayed, never read here. Only a terminal
+   * implements it.
+   */
+  chatImage?(message: AttachmentChatImageDataMessage): void;
   /**
    * The pane's scrollback a terminal attachment asked for
    * (`attachment.history`), as tmux holds it. Relayed, never read here. Only

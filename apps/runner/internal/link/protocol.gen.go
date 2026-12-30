@@ -65,6 +65,14 @@ const MaxEventPayloadBytes = 8192
 // carries; the runner compacts each line first and drops one still bigger.
 const ChatEntryMaxBytes = 65536
 
+// ChatImageMaxBytes is the largest picture `attachment.chat.image.data`
+// carries, as base64: the runner makes its preview to fit.
+const ChatImageMaxBytes = 131072
+
+// ChatImagesInFlightMax is how many of a chat's images the relay lets one
+// browser wait on at a time.
+const ChatImagesInFlightMax = 8
+
 // ChatBatchMaxEntries is the most entries one `attachment.chat` holds.
 const ChatBatchMaxEntries = 256
 
@@ -145,6 +153,7 @@ const (
 	CapabilityFsFind                   = "fs.find"
 	CapabilityAttachmentChat           = "attachment.chat"
 	CapabilityAttachmentChatOlder      = "attachment.chat.older"
+	CapabilityAttachmentChatImage      = "attachment.chat.image"
 	CapabilityAttachmentHistory        = "attachment.history"
 	CapabilityAttachmentInputReceived  = "attachment.input.received"
 	CapabilityDeviceScreen             = "device.screen"
@@ -243,6 +252,8 @@ const (
 	TypeAttachmentPath          = "attachment.path"
 	TypeAttachmentChat          = "attachment.chat"
 	TypeAttachmentChatOlder     = "attachment.chat.older"
+	TypeAttachmentChatImage     = "attachment.chat.image"
+	TypeAttachmentChatImageData = "attachment.chat.image.data"
 	TypeAttachmentHistory       = "attachment.history"
 	TypeAttachmentHistoryPage   = "attachment.history.page"
 	TypeAttachmentInputReceived = "attachment.input.received"
@@ -363,6 +374,8 @@ var MessageTypes = []string{
 	TypeAttachmentPath,
 	TypeAttachmentChat,
 	TypeAttachmentChatOlder,
+	TypeAttachmentChatImage,
+	TypeAttachmentChatImageData,
 	TypeAttachmentHistory,
 	TypeAttachmentHistoryPage,
 	TypeAttachmentInputReceived,
@@ -539,6 +552,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(AttachmentChat), true
 	case TypeAttachmentChatOlder:
 		return new(AttachmentChatOlder), true
+	case TypeAttachmentChatImage:
+		return new(AttachmentChatImage), true
+	case TypeAttachmentChatImageData:
+		return new(AttachmentChatImageData), true
 	case TypeAttachmentHistory:
 		return new(AttachmentHistory), true
 	case TypeAttachmentHistoryPage:
@@ -886,6 +903,7 @@ type SessionAttach struct {
 	Rows         int    `json:"rows"`
 	ReadOnly     bool   `json:"readOnly,omitempty"`
 	ChatTail     bool   `json:"chatTail,omitempty"`
+	ChatImages   bool   `json:"chatImages,omitempty"`
 	InputStream  string `json:"inputStream,omitempty"`
 }
 
@@ -1496,6 +1514,31 @@ type AttachmentChatOlder struct {
 
 // MessageType implements Body.
 func (AttachmentChatOlder) MessageType() string { return TypeAttachmentChatOlder }
+
+// AttachmentChatImage is the `attachment.chat.image` message.
+type AttachmentChatImage struct {
+	At           int64  `json:"at"`
+	Index        int    `json:"index"`
+	AgentID      string `json:"agentId,omitempty"`
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+}
+
+// MessageType implements Body.
+func (AttachmentChatImage) MessageType() string { return TypeAttachmentChatImage }
+
+// AttachmentChatImageData is the `attachment.chat.image.data` message.
+type AttachmentChatImageData struct {
+	At           int64  `json:"at"`
+	Index        int    `json:"index"`
+	AgentID      string `json:"agentId,omitempty"`
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Data         string `json:"data,omitempty"`
+}
+
+// MessageType implements Body.
+func (AttachmentChatImageData) MessageType() string { return TypeAttachmentChatImageData }
 
 // AttachmentHistory is the `attachment.history` message.
 type AttachmentHistory struct {

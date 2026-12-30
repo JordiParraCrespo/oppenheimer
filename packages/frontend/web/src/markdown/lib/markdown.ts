@@ -184,10 +184,36 @@ function nameAlert(token: Token): void {
   );
 }
 
+/** Each run of text that stands as a block of its own, as the paragraph it is. */
+function asParagraphs(blocks: Token[]): Token[] {
+  return blocks.map((block) =>
+    block.type === 'text' && block.tokens ? { ...block, type: 'paragraph' } : block,
+  );
+}
+
+/**
+ * `marked` hands paragraphs over as bare `text` anywhere inside a list item,
+ * where two of them would read as a single run of words. In an item of a list
+ * with blank lines inside (`loose`), and in a fold, each is a paragraph.
+ */
+function nameParagraphs(token: Token): void {
+  if (token.type === 'details') {
+    const fold = token as DetailsToken;
+    fold.tokens = asParagraphs(fold.tokens);
+  }
+  if (token.type !== 'list') return;
+  for (const item of (token as Tokens.List).items) {
+    if (item.loose) item.tokens = asParagraphs(item.tokens);
+  }
+}
+
 /** The source as the tokens `Markdown` renders. */
 export function parseMarkdown(source: string): MarkdownToken[] {
   const tokens = markdown.lexer(source.replace(/\r\n/g, '\n'));
-  markdown.walkTokens(tokens, nameAlert);
+  markdown.walkTokens(tokens, (token) => {
+    nameAlert(token);
+    nameParagraphs(token);
+  });
   return tokens as MarkdownToken[];
 }
 

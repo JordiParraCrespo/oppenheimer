@@ -227,7 +227,8 @@ export function readPermissionPrompt(
   // options while its cursor is on No, and it is the same dialog.
   const offered = options.filter((option) => option.kind !== 'mode');
   return {
-    id: [title, ...lines, ...offered.map((option) => option.label)].join('\u0000'),
+    // The heading too: the same change to another file differs in nothing else.
+    id: [title, head ?? '', ...lines, ...offered.map((option) => option.label)].join('\u0000'),
     title,
     head,
     detail,

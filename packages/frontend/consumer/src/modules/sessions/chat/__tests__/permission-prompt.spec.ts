@@ -1019,6 +1019,9 @@ describe('Qwen Code asks', () => {
     const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
     expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
     expect(readPermissionPrompt(qwen, qwenScreens.question)).toBeNull();
+    // The same words for another file are another question, never the same card.
+    const other = qwenScreens.newFile.map((row) => row.replaceAll('fresh', 'other'));
+    expect(readPermissionPrompt(qwen, other)?.id).not.toBe(prompt?.id);
   });
 });
 

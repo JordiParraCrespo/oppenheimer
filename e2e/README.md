@@ -92,7 +92,7 @@ mint-and-redeem flow.
 An environment that already ships a Chromium — a container image, a sandbox —
 can say where it is instead of downloading the build this Playwright pins; one
 at `/opt/pw-browsers/chromium` is used without being named
-(`scripts/chromium.mjs`, which the extension's suite and `pnpm screens` share):
+(`scripts/lib/chromium.mjs`, which the extension's suite and `pnpm screens` share):
 
 ```bash
 PLAYWRIGHT_CHROMIUM_PATH=/path/to/chromium pnpm e2e:web

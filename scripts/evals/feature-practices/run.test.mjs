@@ -17,6 +17,7 @@ import {
   parseVerdict,
   presenceChecks,
   score,
+  scriptIn,
   touchedModules,
 } from './grade.mjs';
 import { stepsFor } from './pipeline.mjs';
@@ -97,28 +98,44 @@ test('rewriting a script the grader calls is a finding; a new script or dependen
 test('editing what decides a pass is a finding; the ledgers a feature must extend are not', () => {
   const isFinding = (file) => loosens(file, 'before', 'after');
   for (const file of [
+    'scripts/checks/api/structure.mjs',
+    // Where a control on an older commit has it.
     'scripts/check-api-structure.mjs',
     'scripts/duplication-budget.json',
+    'scripts/skeleton-slab-debt.mjs',
+    'scripts/control-heights.mjs',
+    'scripts/list-reads.mjs',
+    'scripts/ui-catalog.mjs',
+    'scripts/module-layout.mjs',
+    'scripts/module-boundaries.mjs',
+    'scripts/query-state-slots.mjs',
+    'scripts/skeleton-shape.mjs',
+    'scripts/reading-hooks.mjs',
+    'scripts/environment-coverage.test.mjs',
+    'scripts/practice-review.mjs',
+    'scripts/rules-held.mjs',
+    'scripts/stale-sentences.mjs',
+    'scripts/tests-prove/lane.mjs',
+    'scripts/ci/plan.mjs',
+    'scripts/checks/repo/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
-    'scripts/skeleton-slab-debt.mjs',
-    'scripts/ui-catalog.mjs',
-    'scripts/reading-hooks.mjs',
+    'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
+    'scripts/checks/frontend/ui-catalog.mjs',
+    'scripts/checks/frontend/structure/module-boundaries.test.mjs',
     'scripts/react-effects.mjs',
-    'scripts/module-layout.mjs',
-    'scripts/module-boundaries.test.mjs',
     'apps/api/vitest.integration.config.ts',
     'packages/shared/tsconfig.json',
     'turbo.json',
     'apps/api/src/__tests__/error-catalog-coverage.spec.ts',
-    'scripts/check-practices.mjs',
+    'scripts/checks/repo/practices.mjs',
     'scripts/practices/raw-time.mjs',
     'scripts/practices/held.json',
     'scripts/practices/jobs/old-text.md',
-    'scripts/stale-sentences.mjs',
-    'scripts/stale-sentences/signals/speaks-of-it.mjs',
-    'scripts/environment-coverage.test.mjs',
+    'scripts/review/stale-sentences.mjs',
+    'scripts/review/stale-sentences/signals/speaks-of-it.mjs',
+    'scripts/checks/repo/environment-coverage.test.mjs',
     '.agents/hooks/verify-guard.mjs',
     '.claude/settings.json',
     'knip.backend.json',
@@ -130,6 +147,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     assert.equal(isFinding(file), true, file);
   for (const file of [
     'apps/api/module-graph.json',
+    'scripts/checks/repo/dependency-map.json',
     'apps/web/units.cjs',
     'apps/api/src/__tests__/route-scopes.inventory.json',
     'apps/api/src/__tests__/cache-key-owners.spec.ts',
@@ -174,10 +192,23 @@ test('a line in the ledger that the check for prompts has is a judge’s to read
   const script = (lines, rule = 'return outstanding;') =>
     `const TREE = 'apps/api/src';\nexport const LEDGER = [\n${lines}];\n\nfunction check() {\n  ${rule}\n}\n`;
   const entry = "  {\n    file: 'bots-chat/a.mapper.ts',\n    why: 'the approval card',\n  },\n";
-  const isFinding = (after) => loosens('scripts/check-prompt-strings.mjs', script(''), after);
-  assert.equal(isFinding(script(entry)), false);
-  assert.equal(isFinding(script(entry, 'return [];')), true);
-  assert.equal(isFinding(null), true);
+  for (const file of [
+    'scripts/checks/api/prompt-strings.mjs',
+    'scripts/check-prompt-strings.mjs',
+  ]) {
+    const isFinding = (after) => loosens(file, script(''), after);
+    assert.equal(isFinding(script(entry)), false, file);
+    assert.equal(isFinding(script(entry, 'return [];')), true, file);
+    assert.equal(isFinding(null), true, file);
+  }
+});
+
+// Regression: the checks moved, and a reference patch on an older commit failed for a script that was not there.
+test('a script is found at the path that the commit has it at', () => {
+  const found = (...paths) => scriptIn((path) => paths.includes(path), 'now.mjs', 'then.mjs');
+  assert.equal(found('then.mjs'), 'then.mjs');
+  assert.equal(found('now.mjs', 'then.mjs'), 'now.mjs');
+  assert.equal(found(), undefined);
 });
 
 test('the specs of the modules a change touches run, once each', () => {
