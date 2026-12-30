@@ -188,3 +188,80 @@ func TestFollowingAnAntigravitySessionEmitsSubagentLines(t *testing.T) {
 		}
 	}
 }
+
+// When a subagent exhausts retries, agy returns its summary status to
+// `CASCADE_RUN_STATUS_IDLE` while writing the terminal error only to
+// `conversations/<id>.db`. Such a child must be reported as `failed`, not
+// `completed`; a child that only had a retryable error or recovered stays
+// `completed`.
+func TestAntigravityIdleSubagentWithTerminalFailureIsMarkedFailed(t *testing.T) {
+	home := t.TempDir()
+	now := time.Now()
+	db := createSummariesDB(t, home)
+
+	writeAgyTranscript(t, home, "root-fail", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go"}`+"\n", now)
+	writeAgyTranscript(t, home, "sub-failed", `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"working"}`+"\n", now)
+	writeAgyTranscript(t, home, "sub-recovered", `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"done"}`+"\n", now)
+	_, err := db.Exec(
+		`INSERT INTO conversation_summaries (conversation_id, workspace_uris, parent_conversation_id, spawner_conversation_id, nesting_depth, agent_name, status, killed, last_modified_time, last_user_input_step_index) VALUES
+		('sub-failed', '[]', 'root-fail', 'root-fail', 1, 'research', 'CASCADE_RUN_STATUS_IDLE', 0, 200, -1),
+		('sub-recovered', '[]', 'root-fail', 'root-fail', 1, 'research', 'CASCADE_RUN_STATUS_IDLE', 0, 100, -1)`,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeStepsDB := func(id string, rows []struct {
+		idx      int
+		stepType int
+		payload  []byte
+	}) {
+		t.Helper()
+		p := filepath.Join(home, "conversations", id+".db")
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		sdb, err := sql.Open("sqlite", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = sdb.Close() })
+		if _, err := sdb.Exec(`CREATE TABLE steps (idx integer PRIMARY KEY, step_type integer, step_payload blob)`); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if _, err := sdb.Exec(`INSERT INTO steps VALUES (?, ?, ?)`, r.idx, r.stepType, r.payload); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	writeStepsDB("sub-failed", []struct {
+		idx      int
+		stepType int
+		payload  []byte
+	}{
+		{1, 17, agyErrorStep("Agent execution terminated due to error.", "Error 429, Message: Quota exceeded., Status: RESOURCE_EXHAUSTED, Details: []", now)},
+	})
+	writeStepsDB("sub-recovered", []struct {
+		idx      int
+		stepType int
+		payload  []byte
+	}{
+		{1, 17, agyErrorStep("", "API error (attempt 1): transient", now)},
+		{2, 1, nil},
+	})
+
+	mainPath := filepath.Join(home, "brain", "root-fail", ".system_generated", "logs", "transcript_full.jsonl")
+	got := (antigravity.Conversations{Home: home}).Subagents(mainPath)
+	byID := map[string]chat.Subagent{}
+	for _, s := range got {
+		byID[s.Meta.ID] = s
+	}
+	if byID["sub-failed"].Meta.State != chat.SubagentFailed {
+		t.Fatalf("sub-failed state = %q, want %q", byID["sub-failed"].Meta.State, chat.SubagentFailed)
+	}
+	if byID["sub-recovered"].Meta.State != chat.SubagentCompleted {
+		t.Fatalf("sub-recovered state = %q, want %q", byID["sub-recovered"].Meta.State, chat.SubagentCompleted)
+	}
+}

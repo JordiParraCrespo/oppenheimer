@@ -47,12 +47,16 @@ func (a Conversations) Subagents(main string) []chat.Subagent {
 		if !ok {
 			continue
 		}
+		state := subagentState(row.status, row.killed)
+		if state == chat.SubagentCompleted && terminalFailure(a.Home, row.id) {
+			state = chat.SubagentFailed
+		}
 		files = append(files, chat.Subagent{
 			Path: path,
 			Meta: chat.SubagentMeta{
 				ID:        row.id,
 				AgentType: row.agentName,
-				State:     subagentState(row.status, row.killed),
+				State:     state,
 			},
 		})
 	}
