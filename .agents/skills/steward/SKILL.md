@@ -74,7 +74,8 @@ times. The practice review has its own rule for this.
   bring it to the user: what keeps breaking, and your pick.
 - **A reviewer that was clean in its last round and has none left is not asked
   again** for a fix another reviewer wanted. The one who asked for the fix reads
-  it, or, when that one has none left either, a fresh agent reads that fix alone.
+  it, or, when that one has none left either, a fresh agent reads that fix alone,
+  and also says whether anything now waits for the user.
   A real `P0` or `P1` there counts as a third round that failed.
 - What the user asks for on top, and a merge of the base, are not rounds.
 
@@ -178,7 +179,9 @@ however small they are. A `go` that turns out to hold one becomes a `propose`.
    Chrome extension, the desktop app, the landing page and an email are all
    screens; the text of a docs page and what a bot writes in a chat are not. It does not
    matter where the code sits: a change in the API, the runner, `consumer` or
-   `shared` that puts something else on a screen counts too. A file that
+   `shared` that makes a screen show, word or order something differently counts
+   too. An action that failed and now works, on a screen that looks as it did,
+   does not. A file that
    `.agents/hooks/visual-change.mjs` counts always waits, unless autoreview
    agrees that nothing shows: the author's `--not-visual` alone is not enough.
 2. **Who gets in and what they reach**: sign-in, login sessions, permissions, scopes,
@@ -196,7 +199,7 @@ however small they are. A `go` that turns out to hold one becomes a `propose`.
    change does is not one.
 5. **A pattern others will copy**: a new app, package or top-level API module
    (not a part cut out of one, as `apps/api/ARCHITECTURE.md` says), a new
-   vendor, a way of doing something where the documents name another, a change to a public contract that breaks who uses it.
+   vendor, a table that changes owner, a way of doing something where the documents name another, a change to a public contract that breaks who uses it.
 6. A new feature, and whatever they asked to see first.
 
 A table or a nullable column inside a module, a field added to a message, one

@@ -71,7 +71,8 @@ while GitHub computes it; read it again, it is not a conflict) and:
 1. **Merge it if it is clean**, when all of these hold:
    - `steward` calls it ready, and the verdict is `PASS` on this head, or
      on a head whose only change since is a merge of the base with a
-     green `pnpm ci:local`;
+     green `pnpm ci:local`, or a fix that `steward`, "Three rounds", let
+     someone else read;
    - GitHub reports it mergeable, no review by the user or an installed
      reviewer requests changes, and every
      finding is answered (`steward`, "Babysitting", step 2 says what counts
@@ -83,10 +84,12 @@ while GitHub computes it; read it again, it is not a conflict) and:
      its summary comment's `codex-review-state` names that SHA with
      `"status":"completed"`, and `chatgpt-codex-connector[bot]` wrote that
      comment (anyone can post one that looks the same). When it cannot finish, `steward`, "No merge
-     without a finished review", says what replaces it; never merge without
-     either. A `research` pull request with no code skips this;
+     without a finished review", says what replaces it, and when it was clean and has no round
+     left, "Three rounds" does; never merge without either. A `research` pull request with no code skips this;
    - autoreview says that nothing in it waits for the user, and since that
-     answer only a merge of the base, comments or tests came; or the user
+     answer only a merge of the base, comments, tests, docs or a changeset
+     came (after any other edit, whoever reads the edit answers it again, which
+     is no round); or the user
      accepted it after seeing it as it is now, as `/go` on an open pull request
      says (`steward`, "What waits for the user"). A pull request of nothing but
      notes skips this;

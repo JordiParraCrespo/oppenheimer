@@ -22,6 +22,8 @@ One fresh subagent, read-only. Its brief, and nothing of your reasoning:
   and the head SHA. In a second or third round, `git diff <SHA read
   last>..HEAD` and the findings of the round before (`steward`, "Three
   rounds");
+- a console change the author means to call not visual, with the reason, given
+  as a claim to check;
 - the rules for the paths it touches (the `AGENTS.md` beside them and
   `.agents/rules/`), to read for itself;
 - the hunt list below, to walk for every changed file it applies to;

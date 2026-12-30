@@ -90,7 +90,7 @@ it back for that. Then open the code behind each finding yourself:
   When it states a decision, tell the person instead, and follow it until they
   answer.
 - **The fix would alter the architecture** in a way others will copy (`steward`,
-  "What waits for the user", item 5) or changes which module owns a table: do not do it in
+  "What waits for the user", item 5): do not do it in
   silence. Tell the person what was found, what you would do and what it costs.
 
 Keep a list in `.practices/found.md` as you go: a line for each finding, with
