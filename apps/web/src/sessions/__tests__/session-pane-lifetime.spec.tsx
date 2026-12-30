@@ -1,7 +1,10 @@
 import type { DeviceStream } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSessionChat } from '../hooks/use-session-chat';
+import { sessionDrafts } from '../lib/session-drafts';
 import { useReadOnOpen } from '../session-pane/hooks/use-read-on-open';
 import { useSessionAttention } from '../session-pane/hooks/use-session-attention';
 import { useCloudSessionChat } from '../session-pane/session-cloud-chat/hooks/use-cloud-session-chat';
@@ -17,7 +20,8 @@ import { useSessionDevice } from '../session-pane/session-side-pane/session-devi
 const record = vi.fn(async (..._args: unknown[]) => {});
 const acknowledge = vi.fn();
 let openDevice: () => Promise<DeviceStream>;
-let openCloudChat: () => Promise<{ start: () => () => void }>;
+type CloudFeed = { onReplyFailed: (error: unknown, text: string) => void };
+let openCloudChat: (chat: unknown, feed: CloudFeed) => Promise<{ start: () => () => void }>;
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useRecordSessionAttention: () => record,
   useAcknowledgeSessionReport: () => ({ mutate: acknowledge }),
@@ -171,6 +175,45 @@ describe('useSessionDevice', () => {
   });
 });
 
+describe('useSessionChat', () => {
+  const working = JSON.stringify({
+    type: 'user',
+    uuid: 'u1',
+    message: { role: 'user', content: 'Audit the repo' },
+  });
+
+  // What breaks this: a message waiting for the agent, gone with the pane
+  // though its field had already been emptied.
+  it('gives messages still queued for the agent back to the composer as the pane goes', () => {
+    activeAccountStore.setState({ accountId: 'account-1' });
+    const { result, unmount } = renderHook(() => useSessionChat('q1', 'q1'));
+    const typed: string[] = [];
+    result.current.connect((data) => typed.push(data));
+    result.current.apply({ reset: true, entries: [working] });
+    result.current.post('Then rename it');
+    result.current.post('/review the auth module');
+    result.current.post('/compact');
+    expect(result.current.snapshot().queued).toHaveLength(3);
+    sessionDrafts.write('q1', 'Being written');
+    // A switch of account changes the tab's before its panes go.
+    activeAccountStore.setState({ accountId: 'account-2' });
+    unmount();
+    expect(sessionDrafts.read('q1')).toBe('');
+    activeAccountStore.setState({ accountId: 'account-1' });
+    expect(sessionDrafts.read('q1')).toBe('Then rename it\n/review the auth module\nBeing written');
+    expect(typed).toEqual([]);
+  });
+
+  it('keeps a guest’s queued messages nowhere', () => {
+    const { result, unmount } = renderHook(() => useSessionChat('share:q2'));
+    result.current.connect(() => {});
+    result.current.apply({ reset: true, entries: [working] });
+    result.current.post('Then rename it');
+    unmount();
+    expect(sessionDrafts.read('share:q2')).toBe('');
+  });
+});
+
 describe('useCloudSessionChat', () => {
   it('starts one feed, stops it with the pane, and never starts one that loads too late', async () => {
     const stop = vi.fn();
@@ -189,5 +232,30 @@ describe('useCloudSessionChat', () => {
     expect(stop).not.toHaveBeenCalled();
     pane.unmount();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: a reply the API refused, whose words are then in neither
+  // the chat nor the field; or that takes the place of what is written since.
+  it('gives the words of a reply that failed back to the composer that wrote them', async () => {
+    let fail: CloudFeed['onReplyFailed'] = () => {};
+    openCloudChat = async (_chat, feed) => {
+      fail = feed.onReplyFailed;
+      return { start: () => () => {} };
+    };
+    activeAccountStore.setState({ accountId: 'account-1' });
+    const pane = renderHook(() => useCloudSessionChat('c2'));
+    await act(async () => {});
+    const refused = new Error('offline');
+    act(() => fail(refused, 'Then rename it'));
+    expect(pane.result.current.failure).toBe(refused);
+    expect(sessionDrafts.read('c2')).toBe('Then rename it');
+    sessionDrafts.write('c2', 'Then rename it\nBeing written');
+    act(() => fail(refused, 'And tag it'));
+    expect(sessionDrafts.read('c2')).toBe('Then rename it\nAnd tag it\nBeing written');
+
+    activeAccountStore.setState({ accountId: 'account-2' });
+    act(() => fail(refused, 'And ship it'));
+    expect(sessionDrafts.read('c2')).toBe('');
+    activeAccountStore.setState({ accountId: null });
   });
 });

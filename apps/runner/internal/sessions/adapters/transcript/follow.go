@@ -26,18 +26,20 @@ const (
 
 // Follow implements app.Transcripts: it sends the conversation's chat
 // entries to emit until ctx ends — the history first, under Reset, then each
-// line as the CLI appends it. Given older, the console can ask for older
+// line as the CLI appends it. Given asks.Older, the console can ask for older
 // turns: a transcript that can be cut at a turn's opening (chat.TurnCutter)
 // then sends only its last turns as the history, with Before, and answers
-// each offset on older with the turns before it (`follow_older.go`). Without
-// it, the whole history, so nothing is ever out of the reader's reach. An
-// agent whose conversation is not a file of lines follows it itself
-// (chat.Follower). A batch emit refuses (the link's queue is full)
-// is offered again on the next check, so nothing is skipped.
-func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, older <-chan int64, emit func(app.ChatBatch) error) error {
+// each offset asked with the turns before it (`follow_older.go`). Without
+// it, the whole history, so nothing is ever out of the reader's reach. Given
+// asks.Images, a source whose images can be read again (chat.ImageNamer)
+// names them in its entries, and each is previewed when asked for
+// (`follow_images.go`). An agent whose conversation is not a file of lines
+// follows it itself (chat.Follower). A batch emit refuses (the link's queue is
+// full) is offered again on the next check, so nothing is skipped.
+func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	agent := r.agents[session.Agent]
 	if own, ok := agent.(chat.Follower); ok {
-		return own.Follow(ctx, session, entryMax, batchMax, emit)
+		return own.Follow(ctx, session, entryMax, batchMax, asks, emit)
 	}
 	source, ok := agent.(chat.Source)
 	if !ok {
@@ -47,14 +49,18 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	if !ok {
 		return app.ErrNoChat
 	}
+	fresh, images := source.Transcriber, chat.ImageNamer(nil)
+	if named, ok := source.(chat.ImageNamer); ok && asks.Images != nil {
+		fresh, images = named.NamingTranscriber, named
+	}
 	f := &follower{
-		find: find, fresh: source.Transcriber,
+		find: find, fresh: fresh, images: images, previews: r.previews, imageMax: asks.ImageMax, sendImage: asks.Image,
 		Outbox: chat.Outbox{EntryMax: entryMax, BatchMax: batchMax, Emit: emit, Reset: true, History: chat.HistoryComing},
 	}
 	if subs, ok := source.(chat.SubagentSource); ok {
-		f.subs = newSubagentFollower(subs, source.Transcriber)
+		f.subs = newSubagentFollower(subs, fresh)
 	}
-	if cut, ok := source.(chat.TurnCutter); ok && older != nil {
+	if cut, ok := source.(chat.TurnCutter); ok && asks.Older != nil {
 		f.opens = cut.OpensTurn
 	}
 	f.t = f.fresh()
@@ -69,18 +75,31 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	defer ticker.Stop()
 	for {
 		f.check()
-		f.flushOlder()
+		f.FlushOlder()
 		f.checkStatus()
 		f.checkShared()
 		f.checkSubagents()
+		f.flushImage()
 		select {
 		case <-ctx.Done():
 			return nil
-		case before := <-older:
+		case before := <-asks.Older:
 			f.askOlder(before)
+		case ref := <-f.nextImage(asks.Images):
+			f.askImage(ref)
+		case <-f.imageDue():
 		case <-ticker.C:
 		}
 	}
+}
+
+// lineAt is the entries of the line that starts at at, which t is told when it
+// asks.
+func lineAt(t chat.Transcriber, at int64, line []byte, max int) [][]byte {
+	if placed, ok := t.(chat.LinePlacer); ok {
+		placed.LineAt(at)
+	}
+	return t.Line(line, max)
 }
 
 // readsFile tells t the file it reads, when it asks.
@@ -107,9 +126,18 @@ type follower struct {
 
 	// opens tells a line that opens a turn, for a transcript sent tail
 	// first; nil sends the whole history (`follow_older.go`).
-	opens func(line []byte) bool
-	// older is the page of older turns asked for, still to send.
-	older olderPage
+	opens func(line, before []byte) bool
+
+	// images reads an image's line again, for a console that asks for each
+	// image; nil sends the previews in the entries. previews keeps the ones
+	// made, sendImage answers an ask within imageMax, and image is the answer
+	// the link has not taken yet (`follow_images.go`).
+	images    chat.ImageNamer
+	previews  *previewCache
+	imageMax  int
+	sendImage func(app.ChatImage) error
+	image     *app.ChatImage
+	imageSent time.Time
 
 	// statusDir is where each conversation's status is kept, by its name,
 	// and conversation the one the session is in now, asked at each check;
@@ -211,11 +239,10 @@ func (f *follower) check() {
 	if path != f.path || info.Size() < f.offset {
 		// A new file, or one that shrank: the CLI replaced it, so the
 		// history is read again from its start.
-		f.path, f.offset, f.partial, f.Reset = path, 0, nil, true
-		f.History = chat.HistoryComing
+		f.path, f.offset, f.partial = path, 0, nil
+		f.Restart()
 		f.t = f.fresh()
 		readsFile(f.t, path)
-		f.older = olderPage{}
 		if f.subs != nil {
 			// The history starts over, and the subagents' with it.
 			f.subs.main = ""
@@ -224,11 +251,9 @@ func (f *follower) check() {
 	if f.Reset && f.offset == 0 && f.opens != nil && info.Size() > 0 {
 		// The history is the tail: the last turns, from the line that opens
 		// the first of them.
-		start, err := pageStart(path, info.Size(), tailTurns, f.opens)
-		if err != nil {
+		if f.startAtTail(info.Size()) != nil {
 			return
 		}
-		f.offset, f.Before = start, start
 	}
 	if info.Size() == f.offset {
 		if !f.Reset {
@@ -250,6 +275,7 @@ func (f *follower) check() {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return
 	}
+	at := f.offset - int64(len(f.partial))
 	f.offset += int64(len(chunk))
 	// The file's own time: a first read finds what was written long ago.
 	f.grew = info.ModTime()
@@ -267,7 +293,8 @@ func (f *follower) check() {
 	}
 	f.partial = append([]byte(nil), data[end+1:]...)
 	for _, line := range bytes.Split(data[:end], []byte{'\n'}) {
-		f.Queue(f.t.Line(line, f.EntryMax))
+		f.Queue(lineAt(f.t, at, line, f.EntryMax))
+		at += int64(len(line)) + 1
 	}
 	f.readTo(atEnd)
 	f.Flush()

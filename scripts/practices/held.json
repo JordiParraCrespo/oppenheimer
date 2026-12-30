@@ -4,18 +4,18 @@
       "background": true
     },
     "Product notes": {
-      "check": ["scripts/check-product-sync.mjs"],
+      "check": ["scripts/checks/repo/product-sync.mjs"],
       "in part": "a `product/brief.html` that changed and still does not say what was decided, and a decision that is written in `product/research/` alone"
     },
     "Monorepo map": {
       "check": [
-        "scripts/check-dependency-map.mjs",
+        "scripts/checks/repo/dependency-map.mjs",
         "package.json#check:structure",
         "scripts/practices/slice-without-a-row.mjs",
         ".agents/hooks/rules-first.tables.test.mjs#find every `CLAUDE.md` a link to the `AGENTS.md` beside it",
         "packages/tsconfig/depcruise/backend-package.cjs#agent-sdks-live-in-agents"
       ],
-      "in part": "the drawing of who uses whom, against `scripts/dependency-map.json`"
+      "in part": "the drawing of who uses whom, against `scripts/checks/repo/dependency-map.json`"
     },
     "Hard rules": {
       "check": [
@@ -25,13 +25,13 @@
         ".agents/hooks/verify-guard.mjs",
         ".agents/hooks/push-ready.mjs",
         "package.json#check:practices",
-        "scripts/environment-coverage.test.mjs",
+        "scripts/checks/repo/environment-coverage.test.mjs",
         "scripts/practices/misplaced-env-file.mjs",
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "apps/api/src/__tests__/route-scope-coverage.spec.ts",
         "apps/runner/internal/arch/catalog_test.go",
         "scripts/practices/undescribed-operation.mjs",
-        "scripts/check-api-client.mjs",
+        "scripts/checks/api/client.mjs",
         "package.json#check:singletons",
         "scripts/practices/member-read-by-specs-alone.mjs"
       ],
@@ -52,7 +52,7 @@
         "scripts/practices/row-stops-the-rest.mjs",
         ".agents/hooks/verify-guard.mjs",
         ".agents/hooks/push-ready.mjs",
-        "scripts/practice-review/unread.mjs#LEAST_CODE_FOR_A_SECOND_LOOK"
+        "scripts/review/practice-review/unread.mjs#LEAST_CODE_FOR_A_SECOND_LOOK"
       ],
       "review": [
         "nothing-still-says-the-old-thing",
@@ -79,7 +79,7 @@
   ".agents/rules/api-config.md": {
     "One `.env`, at the root of the repo": {
       "check": [
-        "scripts/environment-coverage.test.mjs",
+        "scripts/checks/repo/environment-coverage.test.mjs",
         "apps/api/.dependency-cruiser.cjs#reporter-starts-before-nest",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has main.ts load the error reporter before anything else"
       ],
@@ -115,8 +115,8 @@
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
-        "scripts/check-api-structure.mjs#route-outside-slice",
-        "scripts/check-api-structure.mjs#controller-over-cap",
+        "scripts/checks/api/structure.mjs#route-outside-slice",
+        "scripts/checks/api/structure.mjs#controller-over-cap",
         "apps/api/src/config/__tests__/list-pages.integration.spec.ts"
       ],
       "review": [
@@ -128,8 +128,8 @@
     },
     "Swagger decorators required": {
       "check": [
-        "scripts/check-api-client.mjs",
-        "scripts/check-api-structure.mjs#controller-not-named-after-slice",
+        "scripts/checks/api/client.mjs",
+        "scripts/checks/api/structure.mjs#controller-not-named-after-slice",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": ["excuse-is-true", "nothing-still-says-the-old-thing"],
@@ -137,7 +137,7 @@
     },
     "Validation": {
       "check": [
-        "scripts/check-api-structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure.mjs#list-route-unbounded",
         "apps/api/src/__tests__/typed-text.integration.spec.ts",
         "e2e/tests/api/typed-text.spec.ts",
         "e2e/tests/api/profile.spec.ts#refuses a handle outside the pattern"
@@ -197,7 +197,7 @@
   },
   ".agents/rules/backend-packages.md": {
     "CJS exports required": {
-      "check": ["scripts/check-api-client.mjs"],
+      "check": ["scripts/checks/api/client.mjs"],
       "in part": "an entry the API does not import yet"
     },
     "Package structure": {
@@ -376,8 +376,8 @@
     },
     "A list is read past its cap": {
       "check": [
-        "scripts/check-api-structure.mjs#list-route-unbounded",
-        "scripts/list-reads.mjs",
+        "scripts/checks/api/structure.mjs#list-route-unbounded",
+        "scripts/checks/frontend/structure/list-reads.mjs",
         "scripts/practices/failure-drawn-as-empty.mjs"
       ],
       "review": ["last-record-is-found-by-typing"],
@@ -622,11 +622,11 @@
       "in part": "an enum value exported as the API spells it, a sentence the API writes itself, and a key no code reads any more"
     },
     "A placeholder has the shape of what replaces it": {
-      "check": ["scripts/skeleton-shape.mjs"],
+      "check": ["scripts/checks/frontend/structure/skeleton-shape.mjs"],
       "in part": "more than two bars with no `<View>Skeleton` of their own, a placeholder in a file of another name than `<view>-skeleton.tsx`, as many rows as a full page, and a placeholder outside a `QueryState.Pending` with no `<LoadingStatus />`"
     },
     "A list's query lives in the URL": {
-      "check": ["scripts/list-reads.mjs"],
+      "check": ["scripts/checks/frontend/structure/list-reads.mjs"],
       "review": ["last-record-is-found-by-typing"],
       "in part": "a default written into the address, and a field that writes each letter to it"
     },
@@ -719,7 +719,7 @@
     "Config and environment": {
       "check": [
         "apps/runner/internal/arch/exceptions_test.go",
-        "scripts/environment-coverage.test.mjs"
+        "scripts/checks/repo/environment-coverage.test.mjs"
       ],
       "review": ["missing-setting-takes-one-feature-away"],
       "in part": "a variable that the runner reads and `.env.example` does not list"
@@ -847,7 +847,7 @@
     },
     "There is no `services/`": {
       "check": [
-        "scripts/check-api-structure.mjs#dissolved-directory",
+        "scripts/checks/api/structure.mjs#dissolved-directory",
         "apps/api/.dependency-cruiser.cjs#only-adapters-do-io"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
@@ -873,8 +873,8 @@
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
         "scripts/practices/controller-skips-the-bus.mjs",
-        "scripts/check-api-structure.mjs#controller-over-cap",
-        "scripts/check-api-structure.mjs#handler-over-cap",
+        "scripts/checks/api/structure.mjs#controller-over-cap",
+        "scripts/checks/api/structure.mjs#handler-over-cap",
         "apps/api/.dependency-cruiser.cjs#no-cross-slice-imports",
         "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
         "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
@@ -952,10 +952,10 @@
     },
     "Mapper": {
       "check": [
-        "scripts/check-api-structure.mjs#mapper-at-module-root",
-        "scripts/check-api-structure.mjs#file-name-not-admitted",
-        "scripts/check-api-structure.mjs#mapper-over-cap",
-        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure.mjs#mapper-over-cap",
+        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "scripts/practices/hand-built-response.mjs"
@@ -1008,7 +1008,7 @@
       "check": [
         "apps/api/src/__tests__/event-listener-retry.spec.ts",
         "scripts/practices/row-stops-the-rest.mjs",
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/module-graph.mjs",
         "packages/shared/src/workspace-events/index.ts#Changed"
       ],
       "review": [
@@ -1031,7 +1031,7 @@
   },
   ".agents/rules/nestjs-di.md": {
     "NEVER use `import type` for DI-injected classes": {
-      "check": ["scripts/check-api-client.mjs"],
+      "check": ["scripts/checks/api/client.mjs"],
       "in part": "a class with `Scope.REQUEST`, which Nest builds for a request and not at the start"
     },
     "When `import type` IS safe": {
@@ -1062,7 +1062,7 @@
       "check": [
         "scripts/practices/foreign-table-write.mjs",
         "scripts/practices/whole-repository-for-a-fact.mjs",
-        "scripts/environment-coverage.test.mjs"
+        "scripts/checks/repo/environment-coverage.test.mjs"
       ],
       "review": [
         "owner-answers-about-its-rows",
@@ -1139,7 +1139,7 @@
       "in part": "a new writer that replaces a person’s assignments without `lockAssignmentsOf`"
     },
     "Wiring notes": {
-      "check": ["scripts/check-api-client.mjs"],
+      "check": ["scripts/checks/api/client.mjs"],
       "review": ["decision-is-in-its-note"],
       "in part": "a role’s row changed past `RoleEntity`"
     },
@@ -1174,7 +1174,10 @@
       "in part": "an unknown value taken for one of ours (`value as Claim`) in a repository, the frontend or `packages/shared`, and `any` in the JSDoc of a script"
     },
     "Files and functions": {
-      "check": ["scripts/check-api-structure.mjs#handler-over-cap", "package.json#check:structure"],
+      "check": [
+        "scripts/checks/api/structure.mjs#handler-over-cap",
+        "package.json#check:structure"
+      ],
       "in part": "a function that grows by plain lines, with no new function beside it"
     },
     "Comments": {
@@ -1324,8 +1327,8 @@
     "D1": {
       "check": [
         "package.json#check:api-structure",
-        "scripts/check-api-structure.mjs#multiple-module-files",
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/structure.mjs#multiple-module-files",
+        "scripts/checks/api/module-graph.mjs",
         "scripts/practices/event-skips-outbox.mjs"
       ],
       "review": ["owner-answers-about-its-rows", "half-done-work-is-finished"],
@@ -1353,7 +1356,7 @@
         "scripts/practices/cast.mjs",
         "scripts/practices/repeated-set.mjs",
         "scripts/practices/repeated-limit.mjs",
-        "scripts/check-api-client.mjs"
+        "scripts/checks/api/client.mjs"
       ],
       "review": [
         "change-does-what-was-asked",
@@ -1410,8 +1413,8 @@
         "apps/api/.dependency-cruiser.cjs#production-imports-no-tests",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
-        "scripts/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
-        "scripts/check-practices.test.mjs#every practice has a fix, says what it reads, and has a spec",
+        "scripts/checks/frontend/structure/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
+        "scripts/checks/repo/practices.test.mjs#every practice has a fix, says what it reads, and has a spec",
         "package.json#check:comments"
       ],
       "review": ["test-names-what-it-protects", "nothing-still-says-the-old-thing"],
@@ -1424,17 +1427,17 @@
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
         "scripts/practices/whole-entity-in-an-answer.mjs",
-        "scripts/check-api-structure.mjs#mapper-at-module-root",
-        "scripts/check-api-structure.mjs#file-name-not-admitted",
-        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
-        "scripts/check-api-structure.mjs#mapper-over-cap"
+        "scripts/checks/api/structure.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure.mjs#mapper-over-cap"
       ],
       "review": ["outside-data-is-parsed-once", "file-does-what-its-suffix-says"],
       "in part": "a function of `domain/` that copies a shape and decides nothing, and a decorator that puts one together"
     },
     "No `as`-cast soup — narrow once, in the mapper": {
       "check": [
-        "scripts/check-api-structure.mjs#plural-mappers-file",
+        "scripts/checks/api/structure.mjs#plural-mappers-file",
         "scripts/practices/cast.mjs"
       ],
       "review": ["outside-data-is-parsed-once"],
@@ -1476,7 +1479,7 @@
     "Config": {
       "check": [
         "apps/api/src/capabilities/__tests__/capabilities.module.spec.ts",
-        "scripts/environment-coverage.test.mjs",
+        "scripts/checks/repo/environment-coverage.test.mjs",
         "scripts/practices/unknown-setting.mjs"
       ],
       "review": ["missing-setting-takes-one-feature-away"],
@@ -1575,7 +1578,7 @@
       "check": [
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/decision-outside-domain.mjs",
-        "scripts/check-api-structure.mjs#handler-over-cap",
+        "scripts/checks/api/structure.mjs#handler-over-cap",
         "scripts/practices/block-without-its-base.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
@@ -1595,7 +1598,7 @@
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
         "scripts/practices/controller-skips-the-bus.mjs",
-        "scripts/check-api-structure.mjs#controller-over-cap",
+        "scripts/checks/api/structure.mjs#controller-over-cap",
         "scripts/practices/undescribed-operation.mjs",
         "scripts/practices/hand-built-response.mjs",
         "apps/api/src/__tests__/route-auth-coverage.spec.ts",
@@ -1615,10 +1618,10 @@
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
         "scripts/practices/whole-entity-in-an-answer.mjs",
-        "scripts/check-api-structure.mjs#mapper-at-module-root",
-        "scripts/check-api-structure.mjs#file-name-not-admitted",
-        "scripts/check-api-structure.mjs#mapper-over-cap",
-        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure.mjs#mapper-over-cap",
+        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
@@ -1631,7 +1634,7 @@
     },
     "Lists": {
       "check": [
-        "scripts/check-api-structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure.mjs#list-route-unbounded",
         "scripts/practices/undescribed-operation.mjs",
         "scripts/practices/misdescribed-answer.mjs"
       ],
@@ -1662,16 +1665,16 @@
     },
     "Naming conventions": {
       "check": [
-        "scripts/check-api-structure.mjs#file-name-not-admitted",
-        "scripts/check-api-structure.mjs#file-not-named-after-slice"
+        "scripts/checks/api/structure.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure.mjs#file-not-named-after-slice"
       ],
       "in part": "a name in camelCase, and one that begins with another module’s name"
     },
     "Adding a new module": {
       "check": [
         "package.json#check:api-structure",
-        "scripts/check-api-module-graph.mjs",
-        "scripts/check-api-client.mjs"
+        "scripts/checks/api/module-graph.mjs",
+        "scripts/checks/api/client.mjs"
       ],
       "review": ["decision-is-in-its-note", "left-out-is-not-null"],
       "in part": "a port or a repository on no base, and several statements in a transaction of the data source instead of the outbox’s"
@@ -1695,7 +1698,7 @@
     },
     "How a browser reaches a host": {
       "check": [
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/module-graph.mjs",
         "apps/api/src/relay/__tests__/relay.gateways.spec.ts",
         "apps/api/src/relay/__tests__/preview-proxy.spec.ts",
         "apps/api/src/sessions/modules/sharing/commands/issue-shared-attach-ticket/__tests__/issue-shared-attach-ticket.command-handler.spec.ts",
@@ -1708,10 +1711,10 @@
     "Enforcement": {
       "check": [
         "package.json#check:api-structure",
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/module-graph.mjs",
         "apps/api/package.json#arch",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
-        "scripts/check-practices.mjs"
+        "scripts/checks/repo/practices.mjs"
       ],
       "review": ["excuse-is-true", "exception-in-a-check-is-true", "linter-asks-as-much-as-before"],
       "no hole known": true
@@ -1748,7 +1751,7 @@
     },
     "2. Dependencies between modules": {
       "check": [
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/module-graph.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
         "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module",
@@ -1760,7 +1763,7 @@
     },
     "3. Query boundaries": {
       "check": [
-        "scripts/check-api-structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure.mjs#list-route-unbounded",
         "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
         "scripts/practices/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter"
@@ -1822,19 +1825,19 @@
     },
     "7. DTOs and mappers": {
       "check": [
-        "scripts/check-api-structure.mjs#response-dto-outside-mapper",
+        "scripts/checks/api/structure.mjs#response-dto-outside-mapper",
         "scripts/practices/undecorated-field.mjs",
         "scripts/practices/unparsed-body.mjs",
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/whole-entity-in-an-answer.mjs",
-        "scripts/check-api-client.mjs",
+        "scripts/checks/api/client.mjs",
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
-        "scripts/check-api-structure.mjs#mapper-at-module-root",
-        "scripts/check-api-structure.mjs#file-name-not-admitted",
-        "scripts/check-api-structure.mjs#mapper-over-cap",
-        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure.mjs#mapper-over-cap",
+        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/src/__tests__/route-documentation.spec.ts"
@@ -1867,8 +1870,8 @@
     "10. Time and money": {
       "check": [
         "scripts/practices/clock-in-domain.mjs",
-        "scripts/check-api-structure.mjs#clock-read-unlisted",
-        "scripts/check-api-structure.mjs#clock-arithmetic"
+        "scripts/checks/api/structure.mjs#clock-read-unlisted",
+        "scripts/checks/api/structure.mjs#clock-arithmetic"
       ],
       "review": ["one-instant-and-the-readers-day", "amount-is-rounded-once", "port-holds-one-job"],
       "in part": "token counts priced row by row instead of once as a tally"
@@ -1953,10 +1956,10 @@
     "18. What is enforced, and what is not": {
       "check": [
         "package.json#check:api-structure",
-        "scripts/check-api-module-graph.mjs",
+        "scripts/checks/api/module-graph.mjs",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has every rule fail the check",
-        "scripts/check-practices.mjs"
+        "scripts/checks/repo/practices.mjs"
       ],
       "in part": "an exception in dependency-cruiser or in the public API’s `ALLOWED` that nothing needs any more"
     }
@@ -2061,7 +2064,7 @@
       "check": [
         "package.json#check:structure",
         "apps/web/package.json#arch",
-        "scripts/check-practices.mjs",
+        "scripts/checks/repo/practices.mjs",
         "package.json#check:unused",
         "package.json#check:compiler",
         "biome.json#noRestrictedImports"
@@ -2076,9 +2079,9 @@
     "What the checkers enforce": {
       "check": [
         "apps/web/package.json#arch",
-        "scripts/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
+        "scripts/checks/frontend/structure/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
         "package.json#check:structure",
-        "scripts/check-practices.mjs",
+        "scripts/checks/repo/practices.mjs",
         "package.json#check:unused",
         "biome.json#noRestrictedImports"
       ],
@@ -2142,7 +2145,10 @@
       "in part": "a second `<Toaster />`, or one without the app’s `theme`"
     },
     "While a read loads": {
-      "check": ["scripts/skeleton-shape.mjs", ".agents/hooks/screenshot-guard.mjs"],
+      "check": [
+        "scripts/checks/frontend/structure/skeleton-shape.mjs",
+        ".agents/hooks/screenshot-guard.mjs"
+      ],
       "review": [
         "placeholder-is-the-shape-that-lands",
         "screen-is-true-in-every-state",
@@ -2170,7 +2176,7 @@
     "Patterns agents get wrong": {
       "check": [
         "scripts/practices/raw-control.mjs",
-        "scripts/skeleton-shape.mjs",
+        "scripts/checks/frontend/structure/skeleton-shape.mjs",
         "package.json#check:structure"
       ],
       "review": [
@@ -2248,7 +2254,7 @@
         "apps/mobile/package.json#arch",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure",
-        "scripts/check-practices.mjs",
+        "scripts/checks/repo/practices.mjs",
         "biome.json#noRestrictedImports",
         "biome.json#noNestedComponentDefinitions"
       ],
@@ -2296,7 +2302,7 @@
     },
     "Dependency direction": {
       "check": [
-        "scripts/check-dependency-map.mjs",
+        "scripts/checks/repo/dependency-map.mjs",
         "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-react",
         "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-app",
@@ -2349,7 +2355,7 @@
         "packages/frontend/web/package.json#arch",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure",
-        "scripts/check-practices.mjs",
+        "scripts/checks/repo/practices.mjs",
         "package.json#check:unused"
       ],
       "review": ["linter-asks-as-much-as-before", "excuse-is-true"],
@@ -2406,7 +2412,7 @@
       "check": [
         "packages/frontend/web/package.json#arch",
         ".agents/hooks/arch-check.packages.test.mjs#is written in this form and no other, over all of `src/` where there is one",
-        "scripts/check-dependency-map.mjs",
+        "scripts/checks/repo/dependency-map.mjs",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure"
       ],
@@ -2465,7 +2471,7 @@
       "check": [
         "packages/frontend/mobile/package.json#arch",
         ".agents/hooks/arch-check.packages.test.mjs#is written in this form and no other, over all of `src/` where there is one",
-        "scripts/check-dependency-map.mjs",
+        "scripts/checks/repo/dependency-map.mjs",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure"
       ],
@@ -2573,7 +2579,7 @@
       "check": [
         "packages/shared/scripts/check-esm-imports.mjs",
         "packages/shared/src/__tests__/exports.spec.ts",
-        "scripts/check-api-client.mjs"
+        "scripts/checks/api/client.mjs"
       ],
       "in part": "a statement that runs when a file loads and is not in `sideEffects`, and a wide import from the root in the console"
     },

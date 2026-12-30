@@ -19,13 +19,13 @@ branch later on. Both run.
 
 ## 1. Run the checks first
 
-`node scripts/check-practices.mjs --changed`, and fix what it says. A reviewer's
+`node scripts/checks/repo/practices.mjs --changed`, and fix what it says. A reviewer's
 time is not for what a script finds.
 
 ## 2. Write the briefs
 
 ```bash
-node scripts/practice-review.mjs --task="$(cat <<'TASK'
+node scripts/review/practice-review.mjs --task="$(cat <<'TASK'
 <what was asked>
 TASK
 )"
@@ -97,12 +97,12 @@ Keep a list in `.practices/found.md` as you go: a line for each finding, with
 what you did about it, or why you left it.
 
 Run the checks and the tests of what you touched again, and
-`node scripts/tests-prove.mjs` for the lines the fixes wrote.
+`node scripts/review/tests-prove.mjs` for the lines the fixes wrote.
 
 ## 5. Have the fixes read
 
 ```bash
-node scripts/practice-review.mjs --again
+node scripts/review/practice-review.mjs --again
 ```
 
 The fixes are now the part nobody else has read, written last and each with one
@@ -125,7 +125,7 @@ have in another place or with another indent.
 ## 6. Record it
 
 ```bash
-node scripts/practice-review.mjs --record "<what the review found and what was done>"
+node scripts/review/practice-review.mjs --record "<what the review found and what was done>"
 ```
 
 Without a record `pnpm ci:local` fails and the push is refused, and a record is

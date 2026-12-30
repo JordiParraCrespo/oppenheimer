@@ -1869,7 +1869,10 @@ describe('browser attach socket', () => {
   });
 
   describe('the chat view (0.7)', () => {
-    async function attached(capabilities = ['attachment.chat'], chatTail = false) {
+    async function attached(
+      capabilities = ['attachment.chat'],
+      says: { chatTail?: boolean; chatImages?: boolean } = {},
+    ) {
       const runner = await runnerUp(h, { capabilities });
       sockets.push(runner);
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [issueTicket(h)]);
@@ -1877,9 +1880,7 @@ describe('browser attach socket', () => {
       await opened(browser);
       const attach = nextMessage(runner);
       const told = nextMessage(browser);
-      browser.send(
-        JSON.stringify({ type: 'resize', cols: 80, rows: 24, ...(chatTail ? { chatTail } : {}) }),
-      );
+      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24, ...says }));
       const sent = (await attach).text;
       await told;
       return { runner, browser, sent };
@@ -1923,7 +1924,7 @@ describe('browser attach socket', () => {
       vi.mocked(h.flags.isEnabled).mockImplementation((key) => key === 'session_chat_view');
       const { runner, browser, sent } = await attached(
         ['attachment.chat', 'attachment.chat.older'],
-        true,
+        { chatTail: true },
       );
       // The browser can ask for older turns and the runner answer them.
       expect(sent).toMatchObject({ type: 'session.attach', chatTail: true });
@@ -1947,7 +1948,7 @@ describe('browser attach socket', () => {
         entries: [entry],
       });
 
-      // The reader scrolls to the top: the runner is asked for the turns before it.
+      // The reader nears the top: the runner is asked for the turns before it.
       const asked = nextMessage(runner);
       browser.send(JSON.stringify({ type: 'chat.older', before: 4096 }));
       expect((await asked).text).toEqual({
@@ -1986,10 +1987,78 @@ describe('browser attach socket', () => {
       // What breaks this: a message the runner does not know, sent to one
       // that predates it, or a tail asked of it.
       vi.mocked(h.flags.isEnabled).mockImplementation((key) => key === 'session_chat_view');
-      const { runner, browser, sent } = await attached(['attachment.chat'], true);
+      const { runner, browser, sent } = await attached(['attachment.chat'], { chatTail: true });
       expect(sent).not.toHaveProperty('chatTail');
       const next = nextMessage(runner);
       browser.send(JSON.stringify({ type: 'chat.older', before: 4096 }));
+      browser.close();
+      expect((await next).text).toMatchObject({ type: 'session.detach' });
+    });
+
+    const IMAGES = ['attachment.chat', 'attachment.chat.image'];
+    const ref = { at: 4096, index: 1, agentId: 'a1' };
+
+    it('relays an image the chat asks for, and its preview or its absence back', async () => {
+      vi.mocked(h.flags.isEnabled).mockImplementation((key) => key === 'session_chat_view');
+      const { runner, browser, sent } = await attached(IMAGES, { chatImages: true });
+      expect(sent).toMatchObject({ type: 'session.attach', chatImages: true });
+
+      const asked = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'chat.image', ...ref }));
+      expect((await asked).text).toEqual({
+        type: 'attachment.chat.image',
+        attachmentId: 1,
+        ...ref,
+      });
+
+      const answer = { type: 'attachment.chat.image.data', attachmentId: 1, ...ref };
+      const image = nextMessage(browser);
+      runner.send(JSON.stringify({ ...answer, data: 'aW1hZ2U=' }));
+      expect((await image).text).toEqual({ type: 'chat.image.data', ...ref, data: 'aW1hZ2U=' });
+      const none = nextMessage(browser);
+      runner.send(JSON.stringify(answer));
+      expect((await none).text).toEqual({ type: 'chat.image.data', ...ref });
+    });
+
+    it('holds a browser to eight images on their way, and lets one more go as each lands', async () => {
+      // What breaks this: a guest asking in a loop, whose answers would go
+      // ahead of the owner's terminal on the host's link.
+      vi.mocked(h.flags.isEnabled).mockImplementation((key) => key === 'session_chat_view');
+      const { runner, browser } = await attached(IMAGES, { chatImages: true });
+      const asked: number[] = [];
+      runner.on('message', (data) => {
+        const message = JSON.parse(String(data));
+        if (message.type === 'attachment.chat.image') asked.push(message.index);
+      });
+      const ask = (index: number) =>
+        browser.send(JSON.stringify({ type: 'chat.image', at: 0, index }));
+      for (let index = 0; index < 12; index += 1) ask(index);
+      const landed = nextMessage(browser);
+      await vi.waitFor(() => expect(asked).toHaveLength(8));
+      runner.send(
+        JSON.stringify({ type: 'attachment.chat.image.data', attachmentId: 1, at: 0, index: 0 }),
+      );
+      await landed;
+      ask(20);
+      await vi.waitFor(() => expect(asked).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 20]));
+
+      // Eight that never come do not end a browser's images: each gives up its place in time.
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 15_000);
+      ask(30);
+      await vi.waitFor(() => expect(asked.at(-1)).toBe(30));
+      clock.mockRestore();
+    });
+
+    it.each([
+      ['a runner that sends its previews in the entries', ['attachment.chat'], true],
+      ['a browser that cannot ask', IMAGES, false],
+    ])('leaves the images in the entries for %s', async (_, capabilities, chatImages) => {
+      vi.mocked(h.flags.isEnabled).mockImplementation((key) => key === 'session_chat_view');
+      const { runner, browser, sent } = await attached(capabilities, { chatImages });
+      expect(sent).not.toHaveProperty('chatImages');
+      if (!chatImages) return;
+      const next = nextMessage(runner);
+      browser.send(JSON.stringify({ type: 'chat.image', ...ref }));
       browser.close();
       expect((await next).text).toMatchObject({ type: 'session.detach' });
     });

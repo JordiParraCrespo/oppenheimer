@@ -59,6 +59,10 @@ const AGENT_WINDOW = 0;
  * on it as it takes the grid's. While it shows, the terminal
  * paints no ground of its own, so its status bar sits on the cover's.
  *
+ * A session still starting, or coming back (`reading.beforeUp`), attaches to
+ * nothing and draws that in the grid's place, under its chat: the host sends the chat only to a terminal attached once
+ * the agent is up, and the chat that stands there through it never remounts.
+ *
  * **There is no prompt row of ours.** The artboard draws one, but a real
  * agent draws its own prompt inside the grid, and a second field gave the pane
  * two carets; the agent's has the history, slash commands and mode, so the
@@ -95,6 +99,7 @@ export function SessionTerminal({
   const [chatHeld, setChatHeld] = useState(chatOffered);
   if (chatOffered && !chatHeld) setChatHeld(true);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
+  const isDown = Boolean(reading.beforeUp);
   const terminal = useTerminal(createStream, {
     chat: chat && {
       chat,
@@ -109,9 +114,15 @@ export function SessionTerminal({
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
+    held: isDown,
   });
-  const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
-  useNoChat(reading, status === 'live');
+  const { containerRef, status, hasOutput, hostWrote, ended, retryNow, awaySince } = terminal;
+  // The kept picture of a terminal that stopped is not the one coming back.
+  const isBlank = !hostWrote && !ended;
+  const ghost = reading.beforeUp || (isBlank && reading.whileBlank);
+  const isSlow = status === 'live' && !hasOutput && !ghost;
+  // Held again mid-start, the link's last word may still be `live`.
+  useNoChat(reading, status === 'live' && !isDown);
   const phase = hostLinkPhaseOf({
     status,
     away: awaySince !== null,
@@ -146,7 +157,7 @@ export function SessionTerminal({
             tell a slow start from a broken session without this. It covers
             the grid rather than replacing it, so the terminal stays mounted
             and keeps its size, and the first glyph takes it away. */}
-          {status === 'live' && !hasOutput ? (
+          {isSlow ? (
             <div className="absolute inset-0 flex items-center justify-center bg-term-bg">
               <EmptyState>
                 <EmptyState.Header>
@@ -156,6 +167,11 @@ export function SessionTerminal({
                   </EmptyState.Description>
                 </EmptyState.Header>
               </EmptyState>
+            </div>
+          ) : null}
+          {ghost && !chatShown ? (
+            <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg font-sans text-base leading-normal text-fg">
+              {ghost}
             </div>
           ) : null}
           {chatHeld ? (
@@ -204,7 +220,8 @@ export function SessionTerminal({
             phase={phase}
             awaySince={awaySince}
             host={host}
-            showLive={showLive}
+            // Nothing is attached until it is up, so nothing is live.
+            showLive={showLive && !isDown}
             onRetryNow={retryNow}
           >
             {upload.sending ? (

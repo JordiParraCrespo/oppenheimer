@@ -1,9 +1,4 @@
-import {
-  AgentMark,
-  ChatTranscript,
-  ClaudeCodeMascot,
-  EmptyState,
-} from '@oppenheimer/design-system-web';
+import { ChatTranscript } from '@oppenheimer/design-system-web';
 import { LoaderIcon } from '@oppenheimer/design-system-web/icons';
 import {
   type SessionChat as Chat,
@@ -11,24 +6,31 @@ import {
   writingIsTimed,
 } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { CommandTailContext } from './hooks/use-command-tail';
+import { ElapsedClock } from '../components/elapsed-clock';
+import { useChatSpoken } from '../hooks/use-session-chat';
+import { type ChatStart, formatStartElapsed } from '../lib/chat-view';
+import { DrawnChatContext } from './hooks/use-drawn-chat';
+import { drawnTurns } from './lib/start-turn';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatLoading } from './session-chat-loading';
+import { SessionChatPlaceholder } from './session-chat-placeholder';
 import { SessionChatSending } from './session-chat-sending';
 import { SessionChatStart } from './session-chat-start';
 import { SessionChatTurn } from './session-chat-turn/session-chat-turn';
 
 /**
- * What the chat's column holds: a line while the history is still arriving,
- * an empty conversation, or the turns drawn, under a spinner while there are
- * earlier ones, with what is being sent and what the agent is doing after them.
- * A Claude Code conversation opens as its terminal does (`SessionChatStart`):
- * at the first turn only, so not while there are turns above.
+ * What the chat's column holds: a ghost of its turns while the history arrives, an
+ * empty conversation, a session just started (`ChatStart`), or the turns
+ * drawn, under a spinner while there are earlier ones, with what is being sent
+ * and what the agent is doing after them. A Claude Code conversation opens as
+ * its terminal does (`SessionChatStart`), from the start's first frame: at the
+ * first turn only, so not while there are turns above.
  */
 export function SessionChatConversation({
   chat,
   agent,
   loading,
+  start: startInHand,
   empty,
   first,
   shown,
@@ -39,13 +41,15 @@ export function SessionChatConversation({
   chat: Chat;
   agent: SessionAgent | null;
   loading: boolean;
+  /** The start the first turn follows; null for a session not started a moment ago, or asked back since. */
+  start: ChatStart | null;
   /** No turn and nothing on its way. */
   empty: boolean;
   /** How many turns the chat holds above the ones drawn. */
   first: number;
   /** The turns drawn (`useDrawnTurns`). */
   shown: readonly string[];
-  /** The spinner's ref: reaching it draws the turns above. */
+  /** The spinner's ref: coming near it draws the turns above. */
   earlier: (element: HTMLElement | null) => void;
   /** Whether the host holds turns before the first one the chat holds. */
   older: ReturnType<Chat['snapshot']>['older'];
@@ -53,29 +57,38 @@ export function SessionChatConversation({
   found: string | null;
 }) {
   const { t } = useTranslation();
-  const hasMascot = agent === 'claude-code';
-  const hasEarlier = first > 0 || older !== 'none';
-  const opens = hasMascot && !hasEarlier;
-  // The history is still arriving: the conversation is drawn once it has, at
-  // its end, so until then the column says so.
-  if (loading) return <SessionChatLoading agent={agent} />;
-  if (empty) {
+  // A conversation emptied later (`/clear`) is not starting again.
+  const spoken = useChatSpoken(chat);
+  const start = spoken && shown.length === 0 ? null : startInHand;
+  // A start in hand, with nothing of the conversation written yet.
+  const starting = start !== null && shown.length === 0;
+  if (starting && !start.task && loading) {
     return (
-      <EmptyState className="flex-1">
-        <EmptyState.Header>
-          {agent ? (
-            <EmptyState.Media>
-              {hasMascot ? <ClaudeCodeMascot /> : <AgentMark agent={agent} className="size-10" />}
-            </EmptyState.Media>
-          ) : null}
-          <EmptyState.Title>{t('sessions.chat.empty.title')}</EmptyState.Title>
-          <EmptyState.Description>{t('sessions.chat.empty.description')}</EmptyState.Description>
-        </EmptyState.Header>
-      </EmptyState>
+      <SessionChatPlaceholder agent={agent} title={t('sessions.provisioning.title')} waiting>
+        {start.line}{' '}
+        <span aria-hidden>
+          <ElapsedClock since={start.since} ticking format={formatStartElapsed} />
+        </span>
+        {start.note ? <span className="mt-2 block">{start.note}</span> : null}
+      </SessionChatPlaceholder>
+    );
+  }
+  const turns = drawnTurns(shown, { start, first });
+  const drawsStart = starting && turns.length > 0;
+  const hasEarlier = first > 0 || older !== 'none';
+  const opens = agent === 'claude-code' && !hasEarlier;
+  // The history is still arriving: the conversation is drawn once it has, at
+  // its end, so until then the column holds its ghost, unless it has a start to draw.
+  if (loading && !drawsStart) return <SessionChatLoading />;
+  if (empty && !drawsStart) {
+    return (
+      <SessionChatPlaceholder agent={agent} title={t('sessions.chat.empty.title')}>
+        {t('sessions.chat.empty.description')}
+      </SessionChatPlaceholder>
     );
   }
   return (
-    <CommandTailContext.Provider value={chat}>
+    <DrawnChatContext value={chat}>
       <ChatTranscript className="max-w-none">
         {hasEarlier ? (
           // Keyed by what is left above it and whether a page is
@@ -93,18 +106,19 @@ export function SessionChatConversation({
           </div>
         ) : null}
         {opens ? <SessionChatStart chat={chat} /> : null}
-        {shown.map((id) => (
+        {turns.map(({ id, key, start: standsFor }) => (
           <SessionChatTurn
-            key={id}
+            key={key}
             chat={chat}
             id={id}
             found={found === id}
             timed={writingIsTimed(agent)}
+            start={standsFor}
           />
         ))}
         <SessionChatSending chat={chat} />
         <SessionChatActivity chat={chat} />
       </ChatTranscript>
-    </CommandTailContext.Provider>
+    </DrawnChatContext>
   );
 }

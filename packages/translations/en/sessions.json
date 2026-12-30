@@ -37,6 +37,7 @@
       "agent": {
         "label": "Start {{agent}}",
         "doing": "Launching in tmux…",
+        "coming": "Starting {{agent}}…",
         "doingCloud": "Starting in the cloud…",
         "done": "Ready",
         "shell": "Start shell"
@@ -527,8 +528,7 @@
     },
     "loading": {
       "title": "Loading conversation",
-      "lead": "The agent's history is on its way from the host.",
-      "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
+      "sendLater": "Not sent yet: the chat is not ready. Your message is kept, so send it once it is."
     },
     "empty": {
       "title": "Nothing said yet",
@@ -587,6 +587,7 @@
     "files_other": "{{count}} files attached",
     "tasks_one": "{{done}} of {{count}} task done",
     "tasks_other": "{{done}} of {{count}} tasks done",
+    "recap": "Recap:",
     "notice": {
       "interrupted": "You stopped this turn",
       "compacted": "Context compacted",
@@ -596,6 +597,7 @@
       "completed": "Background task finished",
       "failed": "Background task failed",
       "killed": "Background task stopped",
+      "stopped": "Background task didn't finish",
       "unknown": "Background task ended"
     },
     "verb": {

@@ -13,7 +13,7 @@
  */
 
 import type { CodingAgentClear } from '@oppenheimer/shared/agents';
-import type { ChatCommand } from '@oppenheimer/shared/protocol';
+import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
   PERMISSION_KEY_GAP_MS,
@@ -38,6 +38,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
+import { ChatImages } from './session-chat-images';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
@@ -63,6 +64,8 @@ export interface ChatState {
    */
   loading: boolean;
   turns: ChatTurn[];
+  /** It has held a turn: a conversation, also once it is emptied (`/clear`). */
+  spoken: boolean;
   /**
    * What the agent said of itself as the conversation started; none until its
    * first line is held (`older`), and for a transcript that does not say.
@@ -121,7 +124,7 @@ export interface ChatState {
   /**
    * The agent is not up on the terminal yet (`setStarting`). Until it is, the terminal turns the Enter after a message into a line break and
    * the agent finds the words in its prompt, unsent: a message waits in the
-   * queue, and files wait to go (`started`).
+   * queue, and files wait to go (`started`). False while no terminal is attached.
    */
   starting: boolean;
   /**
@@ -153,6 +156,7 @@ const EMPTY: ChatState = {
   available: false,
   loading: false,
   turns: [],
+  spoken: false,
   start: null,
   queued: [],
   sending: [],
@@ -186,8 +190,8 @@ const FEEDBACK_KEY_HOLD_MS = 1500;
 const NOTE_AFTER_REFUSAL_MS = 400;
 /**
  * How long a queued message that went waits for its turn to show before
- * the next may go: a message that opens no turn (a slash command the CLI
- * answers itself) must not hold the rest of the queue.
+ * the next may go: a message that opens no turn (a command that leaves no prompt, such as
+ * Codex's `/compact`) must not hold the rest of the queue.
  */
 const QUEUE_SETTLE_MS = 5000;
 
@@ -216,8 +220,16 @@ export class SessionChat {
   private stopAgainMs: number | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
+  /** The images its entries name, asked of the host as they are drawn. */
+  readonly images = new ChatImages();
   /** Where in the transcript the lines held start: 0 for its first line. */
   private heldFrom = 0;
+  /**
+   * Where the turns held start, while a reset that said more is coming has
+   * brought nothing yet: a host whose first read failed sends one, and starts
+   * over with a reset that says where its tail begins.
+   */
+  private heldBefore: number | null = null;
   /** The lines of an older page still coming, while one is asked for. */
   private olderLines: string[] | null = null;
   private state: ChatState = EMPTY;
@@ -252,6 +264,7 @@ export class SessionChat {
     const from = batch.before ?? 0;
     let changed = false;
     if (batch.reset) {
+      this.images.attached();
       // An older page asked of the attachment before this one never comes.
       this.olderLines = null;
       // A tail is checked against what is held from where it starts, and
@@ -261,7 +274,9 @@ export class SessionChat {
       changed = this.transcript.reset(linesToCome(batch), from > 0);
       // A conversation that starts over takes its subagents with it.
       if (changed) this.subagents.clear();
-      this.heldFrom = held && from > 0 ? Math.min(this.heldFrom, from) : from;
+      const heldFrom = this.heldBefore ?? this.heldFrom;
+      this.heldFrom = held && from > 0 ? Math.min(heldFrom, from) : from;
+      this.heldBefore = held && from === 0 ? heldFrom : null;
     }
     let status = this.state.status;
     let files = this.state.files;
@@ -288,6 +303,7 @@ export class SessionChat {
           changed = true;
         }
       } else {
+        this.heldBefore = null;
         const subagent = this.subagents.take(raw, entry);
         if (subagent === null ? this.transcript.take(raw, entry) : subagent) changed = true;
       }
@@ -346,16 +362,16 @@ export class SessionChat {
   }
 
   /**
-   * Asks the host for the turns before the first one held, once the reader
-   * reaches the top of what is drawn. False when there is nothing older to
-   * ask for, a page is already on its way, or nothing is connected to ask.
+   * Asks the host for the turns before the first one held, as the reader
+   * nears the top of what is drawn. False when there is nothing older to
+   * ask for, or a page is already on its way. With nothing connected yet it
+   * waits as one asked would, and the attachment that comes lets it go
+   * (`apply`), so it is asked for again.
    */
   loadOlder(): boolean {
-    if (!this.askOlder || this.olderLines !== null || this.heldFrom <= 0 || this.loading) {
-      return false;
-    }
+    if (this.olderLines !== null || this.heldFrom <= 0 || this.loading) return false;
     this.olderLines = [];
-    this.askOlder(this.heldFrom);
+    this.askOlder?.(this.heldFrom);
     this.publish({ ...this.state, older: 'loading' });
     return true;
   }
@@ -426,8 +442,11 @@ export class SessionChat {
       state.turns !== this.state.turns
         ? sameStart(state.start, this.heldFrom <= 0 ? this.transcript.start() : null)
         : state.start;
+    const spoken = this.state.spoken || state.turns.length > 0;
     this.state =
-      sending === state.sending && start === state.start ? state : { ...state, sending, start };
+      sending === state.sending && start === state.start && spoken === state.spoken
+        ? state
+        : { ...state, sending, start, spoken };
     if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }
@@ -442,16 +461,15 @@ export class SessionChat {
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
    * where it can still be edited, sent now or taken back. One written while
-   * the agent starts waits there too.
+   * the agent starts waits there too. False when it went nowhere (`send`).
    */
-  post(message: string): void {
+  post(message: string): boolean {
     const text = message.trim();
-    if (text === '') return;
+    if (text === '') return false;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
     if (!this.state.starting && (!this.busy() || !this.state.interruptible)) {
-      this.send(message);
-      return;
+      return this.send(message);
     }
     this.queuedIds += 1;
     if (this.state.queued.length === 0) this.queuedDuring = this.state.turns.at(-1)?.id ?? null;
@@ -459,6 +477,7 @@ export class SessionChat {
       ...this.state,
       queued: [...this.state.queued, { id: `queued-${this.queuedIds}`, text: message }],
     });
+    return true;
   }
 
   /** Takes a queued message back, for the composer to edit or to drop; its text, if it was there. */
@@ -507,8 +526,9 @@ export class SessionChat {
    * way is not waited for: a replay cut short keeps every line held, rather
    * than taking its quiet for a transcript that got shorter, and a first
    * load cut short is dropped, so the next stream loads it whole. Messages
-   * queued for the agent go too: they were written in that visit, and
-   * typing them in a later one would drive the agent out of sight.
+   * queued for the agent go too: typing them in a later visit would drive the
+   * agent out of sight. A pane that keeps a draft for the session reads them
+   * first and gives their words back to its composer; a guest's are dropped.
    */
   detach(): void {
     this.quiet.watch(null, this.settled);
@@ -517,6 +537,7 @@ export class SessionChat {
     this.sentQueued = null;
     this.olderLines = null;
     this.sent.drop();
+    this.images.detach();
     if (this.loading) {
       this.firstLoad.end();
       this.transcript.reset(false);
@@ -538,8 +559,8 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. The Enter that
-   * sends a message carries the id of its card (`ChatSending`), for a source
+   * for older turns and for images; the function returned takes them back. The
+   * Enter that sends a message carries the id of its card (`ChatSending`), for a source
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
@@ -554,11 +575,13 @@ export class SessionChat {
       clear,
       bracketed = false,
       stopAgainMs,
+      askImage,
     }: {
       interruptible?: boolean;
       clear?: CodingAgentClear;
       bracketed?: boolean;
       stopAgainMs?: number;
+      askImage?: (ref: ChatImageRef) => void;
     } = {},
   ): () => void {
     this.type = type;
@@ -566,12 +589,14 @@ export class SessionChat {
     this.bracketed = bracketed;
     this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
+    this.images.connect(askImage ?? null);
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
       // Only the connection still lent the chat gives it back; a later one
       // keeps what it said.
       if (this.type !== type) return;
       this.type = null;
+      this.images.connect(null);
       if (askOlder && this.askOlder === askOlder) this.askOlder = null;
       if (!this.state.interruptible) this.publish({ ...this.state, interruptible: true });
     };
@@ -588,16 +613,17 @@ export class SessionChat {
    * `files` says how many of the message's files are already in the prompt
    * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
-   * `images` are the ones among them the chat can draw meanwhile.
+   * `images` are the ones among them the chat can draw meanwhile. False when
+   * nothing was typed: no words, or no terminal (its pane went meanwhile).
    */
   send(
     message: string,
     { files = 0, images = [] }: { files?: number; images?: readonly File[] } = {},
-  ): void {
+  ): boolean {
     const type = this.type;
     const empty = message.trim() === '';
     const withFiles = files > 0;
-    if (!type || (empty && !withFiles)) return;
+    if (!type || (empty && !withFiles)) return false;
     const sent = this.startSending(empty ? '' : message, files, images);
     const typeMessage = () => {
       // Several lines go as one paste, so a newline in them is not Enter.
@@ -615,6 +641,7 @@ export class SessionChat {
     } else {
       typeMessage();
     }
+    return true;
   }
 
   /** Stops drawing a message as on its way: what it went through says it never arrived. */
@@ -666,16 +693,20 @@ export class SessionChat {
 
   /**
    * Stops the agent's turn: Escape, as in its terminal, and once more for an
-   * agent that asks for it twice, unless the turn or the terminal is gone by then.
+   * agent that asks for it twice, unless the turn or the terminal is gone by
+   * then. False when nothing is connected to type it, or the source cannot
+   * stop a turn: it goes on.
    */
-  interrupt(): void {
+  interrupt(): boolean {
     const type = this.type;
-    if (!type) return;
+    if (!type || !this.state.interruptible) return false;
     type(ESCAPE);
-    if (this.stopAgainMs === null) return;
-    setTimeout(() => {
-      if (this.type === type && this.busy()) type(ESCAPE);
-    }, this.stopAgainMs);
+    if (this.stopAgainMs !== null) {
+      setTimeout(() => {
+        if (this.type === type && this.busy()) type(ESCAPE);
+      }, this.stopAgainMs);
+    }
+    return true;
   }
 
   /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */

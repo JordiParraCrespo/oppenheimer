@@ -24,7 +24,8 @@ export const DIAL_GRACE_MS = 2000;
  * - `connecting` is `reconnecting`, a blip, unless the link was away, when it
  *   is the host coming back (`catching-up`). A dial still inside its grace
  *   (`slow` false) stays `live`: the one a pane opens with, and most blips,
- *   land inside it, and saying so for them only flashed.
+ *   land inside it, and saying so for them only flashed. So does a terminal held
+ *   through its session's start or restart, which dials nothing: its pane says no Live.
  * - `live` reads `reconnected` for a moment after coming back from away.
  * - `closed` has no phase: the stream ended, and the pane says why itself.
  */

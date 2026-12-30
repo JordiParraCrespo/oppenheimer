@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -128,7 +129,7 @@ func TestTheChatSendsEverySharedFileAfterTheHistoryAndEachNewOne(t *testing.T) {
 			defer close(done)
 			_ = transcript.New(transcript.Options{ClaudeProjects: projects, FilesDir: files}).Follow(ctx,
 				domain.Session{ID: conversation, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}},
-				64<<10, 256, nil, sink.Emit)
+				64<<10, 256, app.ChatAsks{}, sink.Emit)
 		}()
 		eventually(t, "the history and the shared file", func() bool { return len(sink.Entries()) == 3 })
 		if got := sink.Entries()[2]["name"]; got != "first.txt" {
@@ -203,7 +204,7 @@ func TestSharedFilesGoInBatchesTheLinkTakes(t *testing.T) {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, FilesDir: files}).Follow(ctx,
 			domain.Session{ID: conversation, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}},
-			64<<10, 256, nil, sink.Emit)
+			64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	defer func() { cancel(); <-done }()
 	eventually(t, "every shared file", func() bool { return len(sink.Entries()) == 2+17 })

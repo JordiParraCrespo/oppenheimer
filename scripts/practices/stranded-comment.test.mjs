@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findHits } from '../check-practices.mjs';
+import { findHits } from '../checks/repo/practices.mjs';
 import practice from './stranded-comment.mjs';
 import { hitsIn, memoryTree } from './support/harness.mjs';
 

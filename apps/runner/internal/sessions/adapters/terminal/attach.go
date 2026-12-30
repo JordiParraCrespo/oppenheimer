@@ -36,6 +36,9 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arriv
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
 	}
+	if m.ChatImages {
+		att.chatImages = make(chan app.ChatImageRef, chatImagesWaiting)
+	}
 	if m.InputStream != "" && !readOnly {
 		att.typed = newTyping()
 	}
@@ -168,11 +171,29 @@ func jsonSize(s string) int {
 // control queue, so a full one holds the batch for the next check rather
 // than dropping it. An agent with no transcript to follow sends nothing.
 func (h *Handler) chat(ctx context.Context, att *attachment) {
-	err := h.opts.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, att.chatOlder, func(batch app.ChatBatch) error {
+	err := h.opts.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, h.chatAsks(att), func(batch app.ChatBatch) error {
 		return h.port.Send(attachmentChat(att.id, batch))
 	})
 	if err != nil && !errors.Is(err, app.ErrNoChat) {
 		h.logger.Debug("could not follow the session's transcript", slog.String("session", att.sessionID), slog.Any("error", err))
+	}
+}
+
+// chatImagesWaiting is how many image asks one attachment may have waiting:
+// more than the relay lets a browser have on their way at once.
+const chatImagesWaiting = 2 * link.ChatImagesInFlightMax
+
+// chatAsks is what the attachment's console may ask of its chat, by what its
+// attach said.
+func (h *Handler) chatAsks(att *attachment) app.ChatAsks {
+	return app.ChatAsks{
+		Older: att.chatOlder, Images: att.chatImages, ImageMax: link.ChatImageMaxBytes,
+		Image: func(image app.ChatImage) error {
+			return h.port.Send(link.AttachmentChatImageData{
+				Type: link.TypeAttachmentChatImageData, AttachmentID: att.id,
+				At: image.Ref.At, Index: image.Ref.Index, AgentID: image.Ref.AgentID, Data: image.Data,
+			})
+		},
 	}
 }
 

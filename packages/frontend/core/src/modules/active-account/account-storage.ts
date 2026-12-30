@@ -26,6 +26,29 @@ export interface AccountStorage extends SyncStorage {
    * key from another account's: `event.key === accountStorage.keyOf(KEY)`.
    */
   keyOf(key: string): string | null;
+  /**
+   * This storage held to the account the tab is on now, for work that ends
+   * later (a send, an upload): a switch meanwhile does not move it.
+   */
+  bound(): Omit<AccountStorage, 'bound'>;
+}
+
+function storageOf(account: () => string | null): Omit<AccountStorage, 'bound'> {
+  return {
+    getItem: (key) => {
+      const at = scoped(key, account());
+      return at ? deviceStorage.getItem(at) : null;
+    },
+    setItem: (key, value) => {
+      const at = scoped(key, account());
+      if (at) deviceStorage.setItem(at, value);
+    },
+    removeItem: (key) => {
+      const at = scoped(key, account());
+      if (at) deviceStorage.removeItem(at);
+    },
+    keyOf: (key) => scoped(key, account()),
+  };
 }
 
 /**
@@ -38,19 +61,11 @@ export interface AccountStorage extends SyncStorage {
  * lint rule refuses the browser's own outside this module.
  */
 export const accountStorage: AccountStorage = {
-  getItem: (key) => {
-    const at = scoped(key);
-    return at ? deviceStorage.getItem(at) : null;
+  ...storageOf(tabAccountId),
+  bound: () => {
+    const account = tabAccountId();
+    return storageOf(() => account);
   },
-  setItem: (key, value) => {
-    const at = scoped(key);
-    if (at) deviceStorage.setItem(at, value);
-  },
-  removeItem: (key) => {
-    const at = scoped(key);
-    if (at) deviceStorage.removeItem(at);
-  },
-  keyOf: (key) => scoped(key),
 };
 
 /**

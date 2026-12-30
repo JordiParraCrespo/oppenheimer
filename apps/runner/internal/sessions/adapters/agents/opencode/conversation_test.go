@@ -18,6 +18,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -280,7 +281,7 @@ func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, nil, sink.Emit)
+		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }
@@ -807,4 +808,29 @@ func TestAnImageSentToOpenCodeReachesTheChatAsAPreview(t *testing.T) {
 	if previews := chattest.Previews(t, sink.Entries()[0]); !slices.Equal(previews, []image.Point{{X: 40, Y: 10}, {}}) {
 		t.Fatalf("previews = %v, want the pasted image's and none for the other", previews)
 	}
+}
+
+// A chat of OpenCode's goes tail first, and what is said after it opened
+// still arrives. What breaks this: a page counted from the subagents' lines
+// too, or the turns kept back sent again by a later check.
+func TestAnOpenCodeChatGoesTailFirst(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_long", 10)
+	for i := range 100 {
+		id := fmt.Sprintf("msg_%03d", i)
+		oc.say("ses_long", userMessage(id+"a", "Question "+id))
+		call := bashCall("completed")
+		call["id"], call["callID"] = id+"-bash", id+"-call"
+		if i%10 == 0 {
+			child := "ses_child" + id
+			oc.say(child, userMessage(child+"-m", "Look around"))
+			call["tool"] = "task"
+			call["state"].(map[string]any)["metadata"] = map[string]any{"sessionId": child}
+		}
+		oc.say("ses_long", assistantMessage(id+"b", true, call,
+			map[string]any{"id": id + "-text", "type": "text", "text": "Answer " + id}))
+	}
+	server := domain.AgentServer{Port: oc.port(t), Password: password}
+	chattest.TailFirst(t, transcript.New(transcript.Options{}),
+		domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}})
 }

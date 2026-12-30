@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { chromiumPath } from '../scripts/chromium.mjs';
+import { chromiumPath } from '../scripts/lib/chromium.mjs';
 
 /**
  * `api` drives the REST routes with `request` only; `web` drives `apps/web` in
@@ -17,7 +17,7 @@ const CHROMIUM_PATH = chromiumPath();
 const SCREENS = (process.env.SCREENS ?? '').split(/[\s,]+/).filter(Boolean);
 /**
  * The browser every project that opens a page uses: the machine's own
- * Chromium where it ships one, else Playwright's (`scripts/chromium.mjs`).
+ * Chromium where it ships one, else Playwright's (`scripts/lib/chromium.mjs`).
  */
 const chromium = {
   ...devices['Desktop Chrome'],

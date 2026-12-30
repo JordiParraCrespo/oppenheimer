@@ -10,7 +10,6 @@ export type StoppedSession = {
   name: string;
   branch: string | null;
   restart: () => void;
-  restarting: boolean;
 };
 
 /**
@@ -33,9 +32,13 @@ export function SessionStopped({
   closed?: (session: StoppedSession) => ReactNode;
 }) {
   const branch = session.isResolved ? null : (session.cwdCheckout?.branch ?? null);
-  const restarting = comeback.status.kind === 'restarting';
   if (closed) {
-    return closed({ name: session.name, branch, restart: comeback.restart, restarting });
+    return (
+      <>
+        <RestartFailure status={comeback.status} />
+        {closed({ name: session.name, branch, restart: comeback.restart })}
+      </>
+    );
   }
   return (
     <>
@@ -45,7 +48,7 @@ export function SessionStopped({
         copy={closedCopyOf(session)}
         branch={branch}
         newSession={newSession}
-        {...(session.isResolved ? {} : { onRestart: comeback.restart, restarting })}
+        {...(session.isResolved ? {} : { onRestart: comeback.restart })}
       />
     </>
   );

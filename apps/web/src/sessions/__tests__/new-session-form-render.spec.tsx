@@ -29,8 +29,13 @@ vi.mock('react-i18next', () => ({
 
 /** The address New session opens on; a test that needs `?start=true` sets it before rendering. */
 const search = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+const loadRouteChunk = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({
+    loadRouteChunk,
+    routesById: { '/_authenticated/sessions/$sessionId': 'the session page' },
+  }),
   useSearch: () => search.value,
 }));
 
@@ -430,6 +435,26 @@ describe('NewSessionForm', () => {
   it('renders only the project chip when the project list settles', () => {
     act(() => reads.set({ ...reads.get(), projects: [...PROJECTS] }));
     expect(rendered()).toEqual(['project']);
+  });
+
+  // What breaks this: a pane blank after Send while the page's code downloads.
+  it('downloads the session page’s code while the task is being written, once', () => {
+    cleanup();
+    loadRouteChunk.mockClear();
+    renderForm();
+    fireEvent.change(taskField(), { target: { value: 'Fix' } });
+    expect(loadRouteChunk.mock.calls).toEqual([['the session page']]);
+  });
+
+  it('takes a download that fails as nothing, for the navigation to ask again', async () => {
+    cleanup();
+    const refused = Promise.reject(new Error('offline'));
+    const caught = vi.spyOn(refused, 'catch');
+    loadRouteChunk.mockReturnValueOnce(refused);
+    renderForm();
+    expect(caught).toHaveBeenCalled();
+    fireEvent.change(taskField(), { target: { value: 'Fix' } });
+    expect((taskField() as HTMLTextAreaElement).value).toBe('Fix');
   });
 
   it('renders no chip while a name is being typed', () => {

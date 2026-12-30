@@ -2,7 +2,7 @@
 // fixture packages each, under `__fixtures__/`: `clean` is how a package is
 // meant to sit, `leaky` breaks every rule of its configuration. The rules for
 // modules of units (`moduleRules` in frontend-app.cjs) are asked in
-// `scripts/module-boundaries.test.mjs`.
+// `scripts/checks/frontend/structure/module-boundaries.test.mjs`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {

@@ -10,7 +10,7 @@
  * - `components/`, `hooks/` and `lib/` at the module's root hold what several
  *   units use.
  *
- * The import rules (`frontend-app.cjs`) and `scripts/check-frontend-structure.mjs`
+ * The import rules (`frontend-app.cjs`) and `scripts/checks/frontend/structure.mjs`
  * both read the tree through this file, so they cannot disagree on it.
  */
 const { existsSync, readdirSync } = require('node:fs');
