@@ -327,6 +327,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		"maxEventPayloadBytes":            link.MaxEventPayloadBytes,
 		"chatEntryMaxBytes":               link.ChatEntryMaxBytes,
 		"chatImageMaxBytes":               link.ChatImageMaxBytes,
+		"chatImagesInFlightMax":           link.ChatImagesInFlightMax,
 		"hostDiagnosisMaxFindings":        link.HostDiagnosisMaxFindings,
 		"hostFindingMaxText":              link.HostFindingMaxText,
 		"chatBatchMaxEntries":             link.ChatBatchMaxEntries,

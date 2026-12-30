@@ -5,8 +5,9 @@ import { SessionChat } from '@oppenheimer/frontend-consumer';
  * draws its conversation at once instead of waiting on the host's history.
  *
  * The pane is keyed by the session, so moving between sessions mounts it
- * afresh, and the host sends the whole transcript again on every attach. A
- * chat kept here already holds it: the history that comes again is checked
+ * afresh, and the host sends the conversation's last turns again on every
+ * attach (all of it, from a runner that cannot send the tail). A chat kept
+ * here already holds them: the history that comes again is checked
  * against what is held and publishes nothing where it matches
  * (`SessionChat.apply`), so the conversation stays drawn while it arrives.
  *
