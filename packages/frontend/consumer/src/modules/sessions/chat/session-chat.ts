@@ -221,6 +221,12 @@ export class SessionChat {
   readonly images = new ChatImages();
   /** Where in the transcript the lines held start: 0 for its first line. */
   private heldFrom = 0;
+  /**
+   * Where the turns held start, while a reset that said more is coming has
+   * brought nothing yet: a host whose first read failed sends one, and starts
+   * over with a reset that says where its tail begins.
+   */
+  private heldBefore: number | null = null;
   /** The lines of an older page still coming, while one is asked for. */
   private olderLines: string[] | null = null;
   private state: ChatState = EMPTY;
@@ -265,7 +271,9 @@ export class SessionChat {
       changed = this.transcript.reset(linesToCome(batch), from > 0);
       // A conversation that starts over takes its subagents with it.
       if (changed) this.subagents.clear();
-      this.heldFrom = held && from > 0 ? Math.min(this.heldFrom, from) : from;
+      const heldFrom = this.heldBefore ?? this.heldFrom;
+      this.heldFrom = held && from > 0 ? Math.min(heldFrom, from) : from;
+      this.heldBefore = held && from === 0 ? heldFrom : null;
     }
     let status = this.state.status;
     let files = this.state.files;
@@ -292,6 +300,7 @@ export class SessionChat {
           changed = true;
         }
       } else {
+        this.heldBefore = null;
         const subagent = this.subagents.take(raw, entry);
         if (subagent === null ? this.transcript.take(raw, entry) : subagent) changed = true;
       }
