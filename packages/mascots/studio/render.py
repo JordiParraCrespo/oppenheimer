@@ -1,8 +1,9 @@
-"""Renders a character: its clip in a mood, or its two pictures.
+"""Renders a character: its clip in a mood, its two pictures, or its face in each clip it has.
 
     python render.py clip curie idle
     python render.py clip curie idle --quality large
     python render.py pictures curie
+    python render.py faces curie
 
 See README.md for the setup, how long it takes, and how to add a character or a mood.
 """
@@ -37,6 +38,9 @@ QUALITIES = {
 }
 STILL_SIZE = 256
 FACE_SIZE = 96
+# Sharp at 20px on a phone, and light enough for every row of a list to have one.
+FACE_CLIP_SIZE = 64
+FACE_CLIP_CRF = 30
 
 
 def render_frames(who, mood, quality, out, start, step):
@@ -95,13 +99,35 @@ def render_clip(who, mood, quality, jobs):
     clip.parent.mkdir(exist_ok=True)
     encode(frames, clip, QUALITIES[quality].crf)
     print(clip)
+    if quality == "small":
+        cut_face(who, clip)
+
+
+def cut_face(who, clip):
+    """The clip's face alone, for a sidebar row: the same crop as `face.webp`."""
+    import bpy  # noqa: F401 - `characters` needs the modules it brings
+
+    import characters
+
+    left, top, size = (
+        round(part * QUALITIES["small"].size) for part in characters.CHARACTERS[who].face
+    )
+    crop = f"crop={size}:{size}:{left}:{top},scale={FACE_CLIP_SIZE}:{FACE_CLIP_SIZE}:flags=lanczos"
+    command = "ffmpeg -loglevel error -y -i".split()
+    out = clip.with_name(f"{clip.stem}-face.mp4")
+    subprocess.run([*command, clip, "-vf", crop, *h264(FACE_CLIP_CRF), out], check=True)
+    print(out)
 
 
 def encode(frames, clip, crf):
-    # `faststart` puts the index first, so a browser plays before the whole file is there.
     command = "ffmpeg -loglevel error -y -framerate 24 -i".split()
+    subprocess.run([*command, frames / "%04d.png", *h264(crf), clip], check=True)
+
+
+def h264(crf):
+    # `faststart` puts the index first, so a browser plays before the whole file is there.
     options = f"-c:v libx264 -crf {crf} -preset veryslow -pix_fmt yuv420p -movflags +faststart -an"
-    subprocess.run([*command, frames / "%04d.png", *options.split(), clip], check=True)
+    return options.split()
 
 
 def render_pictures(who):
@@ -136,11 +162,16 @@ def main():
         command.add_argument("mood")
         command.add_argument("--quality", choices=QUALITIES, default="small")
     commands.add_parser("pictures", help="its still and its face").add_argument("who")
+    commands.add_parser("faces", help="its face, cut from each clip").add_argument("who")
     args = parser.parse_args()
     if args.command == "clip":
         render_clip(args.who, args.mood, args.quality, args.jobs)
     elif args.command == "pictures":
         render_pictures(args.who)
+    elif args.command == "faces":
+        for clip in sorted((ASSETS / args.who).glob("*.mp4")):
+            if not clip.stem.endswith("-face"):
+                cut_face(args.who, clip)
     else:
         out = WORK / args.quality / f"{args.mood}-{args.who}"
         out.mkdir(parents=True, exist_ok=True)
