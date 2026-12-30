@@ -1598,6 +1598,21 @@ describe('a message written while the agent starts', () => {
     chat.setStarting(false);
     expect(await left).toBe(false);
   });
+
+  // What breaks this: a first load dropped on leaving that says the agent is
+  // up, so the files go into the prompt of the session the person left.
+  it('tells files they may not go when the pane is left while its history loads', async () => {
+    const chat = new SessionChat();
+    chat.setStarting(true);
+    const release = chat.connect(() => {});
+    chat.apply({ reset: true, entries: [], history: 'more' });
+    expect(chat.snapshot().loading).toBe(true);
+    const left = chat.started();
+    chat.detach();
+    release();
+    chat.setStarting(false);
+    expect(await left).toBe(false);
+  });
 });
 
 describe('the queue', () => {

@@ -510,7 +510,8 @@ export class SessionChat {
       this.transcript.reset(false);
       this.subagents.clear();
       this.heldFrom = 0;
-      this.publish(EMPTY);
+      // Still starting: the terminal, whose cleanup is next, says when it no longer is.
+      this.publish({ ...EMPTY, starting: this.state.starting });
       return;
     }
     const older = this.olderState();
