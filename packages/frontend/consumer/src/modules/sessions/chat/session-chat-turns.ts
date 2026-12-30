@@ -53,6 +53,9 @@ export function buildTurns(
       case 'prompt': {
         const taken = takenAt(reading.prompt, index, entryAt, sidechain);
         writing.line(taken);
+        // Sent while the agent worked: the turn it goes on from ran until then, its last tool included.
+        const ended = turns.at(-1);
+        if (ended && taken && reading.prompt.at && taken > reading.prompt.at) ended.lastAt = taken;
         starts.push(index);
         open(turns, reading.prompt, reading.prompt.id, taken);
         continue;

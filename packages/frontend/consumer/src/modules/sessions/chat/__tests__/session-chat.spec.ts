@@ -1470,6 +1470,8 @@ describe('how fast the model wrote', () => {
     for (const chat of [whole, live]) {
       const { turns } = chat.snapshot();
       expect(turns.map((turn) => turn.startedAt?.getUTCSeconds())).toEqual([0, 40, 40]);
+      // The tool's run is the first turn's, which it ended.
+      expect(turns.map((turn) => turn.lastAt?.getUTCSeconds())).toEqual([40, 40, 45]);
       expect(turns.map((turn) => turn.prompt?.at?.getUTCSeconds())).toEqual([0, 15, 20]);
       expect(turns[2]?.output).toEqual({ tokens: 100, ms: 5_000 });
       expect(turns.map((turn) => kinds(turn.steps))).toEqual([
