@@ -1,5 +1,5 @@
 import { BlockList, isIP } from 'node:net';
-import { promptText } from '../tools/bot-prompt-text.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 
 /**
  * Which addresses a bot's `web_fetch` may reach: public

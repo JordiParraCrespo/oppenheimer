@@ -7,8 +7,8 @@ import { type BotToolArea, defineBotTool } from '../tools/bot-tool.factory';
 import { BOT_CONTRIBUTED_AREAS, BotToolAreaRegistry } from '../tools/bot-tool-area.registry';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
 
-/** Where the toolbox's constructor takes the web tools; the product tools come next. */
-const WEB = 28;
+/** Where the toolbox's constructor takes the tools of a bot's peers; those that draw come next. */
+const PEERS = 27;
 
 const area = (name: string): BotToolArea => ({
   group: 'web',
@@ -32,7 +32,9 @@ describe('the tools that submodules contribute', () => {
   // What breaks this: a missing contribution read as an empty area.
   it('stop the start when one is missing', () => {
     const registry = new BotToolAreaRegistry();
+    registry.register('web', area('web_fetch'));
     registry.register('weather', area('weather_forecast'));
+    registry.register('products', area('product_lookup'));
     const toolbox = toolboxWith(registry);
     expect(() => toolbox.onApplicationBootstrap()).toThrow('"places"');
     registry.register('places', area('places_search'));
@@ -42,21 +44,25 @@ describe('the tools that submodules contribute', () => {
   // What breaks this: tools listed as they registered, or moved within the list.
   // The prompt names them in the toolbox's order, and a prompt that changes
   // loses its cache.
-  it('stand between the web and the product tools, whichever registered first', () => {
+  it('stand where the toolbox lists them, whichever registered first', () => {
     const registry = new BotToolAreaRegistry();
+    registry.register('products', area('product_lookup'));
     registry.register('places', area('places_search'));
     registry.register('weather', area('weather_forecast'));
+    registry.register('web', area('web_fetch'));
     // Each area of the module's own offers one tool, named by its place in the constructor.
     const own = Array.from({ length: BotToolboxFactory.length - 1 }, (_, i) => area(`own_${i}`));
     const names = toolboxWith(registry, own)
       .catalog(null, { preset: 'full', permissions: NO_PERMISSIONS })
       .map(({ name }) => name);
-    const at = names.indexOf('weather_forecast');
-    expect(names.slice(at - 1, at + 3)).toEqual([
-      `own_${WEB}`,
+    const at = names.indexOf('web_fetch');
+    expect(names.slice(at - 1, at + 5)).toEqual([
+      `own_${PEERS}`,
+      'web_fetch',
       'weather_forecast',
       'places_search',
-      `own_${WEB + 1}`,
+      'product_lookup',
+      `own_${PEERS + 1}`,
     ]);
   });
 

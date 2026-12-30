@@ -4,9 +4,9 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { Duration, untilAborted } from '@oppenheimer/backend-core';
-import { promptText } from '../domain/tools/bot-prompt-text.policy';
-import { isPublicAddress, refuseUrl } from '../domain/web/web-address.policy';
-import { readPage } from '../domain/web/web-page-text.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
+import { readPage } from '../domain/web-page-text.policy';
 import { structuredDataOf } from './product-structured-data.util';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 

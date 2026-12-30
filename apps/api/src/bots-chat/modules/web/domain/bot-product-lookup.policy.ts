@@ -1,5 +1,5 @@
 import { minorUnits, roundHalfUp, sumExact, toFixedExact } from '@oppenheimer/shared/decimal';
-import { promptText } from '../tools/bot-prompt-text.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 
 /**
  * `product_lookup`'s rules: which listing on a retailer's page is the exact

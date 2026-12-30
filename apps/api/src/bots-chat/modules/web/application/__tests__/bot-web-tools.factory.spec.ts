@@ -3,22 +3,23 @@ import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
-} from '../../__tests__/bot-chat-ports.spec-support';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+} from '../../../../__tests__/bot-chat-ports.spec-support';
+import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
+import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
+import type { BotAttachmentRepositoryPort } from '../../../../database/bot-attachment.repository.port';
+import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import {
   SHOWN_IMAGES_DATA_KEY,
   SHOWN_IMAGES_PER_TURN,
-} from '../../domain/messages/bot-shown-image.policy';
-import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+} from '../../../../domain/messages/bot-shown-image.policy';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
 import type {
   WebImageResult,
   WebPagePort,
   WebPageResult,
 } from '../../infrastructure/web-page.port';
-import type { BotToolContext } from '../tools/bot-tool.factory';
-import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../web/bot-web-tools.factory';
+import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
 /**
  * `web_fetch` and `show_image` as the model sees them: a page comes back
@@ -56,8 +57,10 @@ function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   };
   const [definition, showImage] = new BotWebToolsFactory(
     web,
-    botAttachmentRepositoryFake(attachments),
-    botAttachmentFilesFake(files),
+    new BotShownImagesResolver(
+      botAttachmentRepositoryFake(attachments),
+      botAttachmentFilesFake(files),
+    ),
   ).definitions();
   return { web, attachments, files, definition, showImage };
 }

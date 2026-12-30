@@ -1,5 +1,5 @@
-import { promptText } from '../tools/bot-prompt-text.policy';
-import { fenceUntrusted, startOf } from '../tools/bot-tool-text.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { fenceUntrusted, startOf } from '../../../domain/tools/bot-tool-text.policy';
 import type { PageHeading, PageRead } from './web-page-text.policy';
 
 /** The longest `find` a bot may ask `web_fetch` for. */
