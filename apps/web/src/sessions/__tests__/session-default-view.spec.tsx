@@ -378,10 +378,28 @@ describe('a stopped session asked back', () => {
   it('is a ghost of the terminal for an agent with no chat', () => {
     agent = 'pi';
     restarting = true;
-    openSession('s-back-pi');
+    const pane = openSession('s-back-pi');
     expect(onScreen('sessions.closed.restarting')).toBe(true);
     expect(onScreen(STOPPED)).toBe(false);
     expect(onScreen(LOADING)).toBe(false);
+    expect(switchTo('chat')).toBeNull();
+
+    stopped = false;
+    restarting = false;
+    pane.rerender(sessionPane('s-back-pi'));
+    expect(onScreen('sessions.closed.restarting')).toBe(false);
+  });
+
+  it('keeps the way to Terminal and back, and offers no install, while it comes back', () => {
+    row = { hostId: 'h-1' };
+    restarting = true;
+    openSession('s-back-switch');
+    expect(onScreen(INSTALL)).toBe(false);
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    expect(onScreen('sessions.closed.restarting')).toBe(true);
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    expect(onScreen('sessions.closed.restarting')).toBe(false);
+    expect(onScreen(LOADING)).toBe(true);
   });
 });
 
