@@ -116,8 +116,9 @@ export function SessionTerminal({
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
     held: isDown,
   });
-  const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
-  const isBlank = !hasOutput && !ended;
+  const { containerRef, status, hasOutput, hostWrote, ended, retryNow, awaySince } = terminal;
+  // The kept picture of a terminal that stopped is not the one coming back.
+  const isBlank = !hostWrote && !ended;
   const ghost = reading.beforeUp || (isBlank && reading.whileBlank);
   const isSlow = status === 'live' && !hasOutput && !ghost;
   // Held again mid-start, the link's last word may still be `live`.

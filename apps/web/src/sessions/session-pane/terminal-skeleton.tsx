@@ -5,7 +5,7 @@ import { TerminalColumn } from '../components/terminal-column';
 /**
  * A stopped session on its way back, in its terminal's place: the ghost of a
  * few lines, in the grid's own column. It is all that shows on Terminal, and
- * for an agent with no chat, from Restart until the agent prints. The chat has
+ * for an agent with no chat, from Restart until the terminal prints again. The chat has
  * a ghost of its own (`SessionChatLoading`).
  */
 export function TerminalSkeleton() {

@@ -1365,6 +1365,23 @@ describe('the queue and the context', () => {
     vi.useRealTimers();
   });
 
+  it('says that Compact was not sent while there is no terminal to type it into', () => {
+    const chat = new Chat();
+    chat.apply({ reset: true, entries: [prompt, answer('a1')] });
+    render(
+      <SessionChat
+        chat={chat}
+        agent="claude-code"
+        readOnly={false}
+        attach={{ sessionId: 's-down', files: createFileHandOff(), unsent: createUnsentMessage() }}
+        isDown
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /common\.chat\.usage\.open/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.chat.usage.compact' }));
+    expect(screen.getByText('sessions.chat.loading.sendLater')).toBeTruthy();
+  });
+
   // An OpenCode session's lines come from the host in the transcript's shape,
   // the model being whichever OpenCode ran. The composer names OpenCode, and
   // a model whose window the chat cannot know gets no meter at all.

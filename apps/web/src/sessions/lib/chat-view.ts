@@ -41,7 +41,7 @@ export interface PaneReading {
    * terminal attaches to nothing until then, and draws it in its grid's place.
    */
   beforeUp?: ReactNode;
-  /** What stands over a grid nothing is printed on yet, in place of the words for a terminal that is slow: a session that just came back. */
+  /** What stands over the grid until its host prints on it, in place of the words for a slow one: set for a session this pane asked back. */
   whileBlank?: ReactNode;
   /** Called by the terminal when the expected chat did not come as it attached. */
   onChatLate?: () => void;

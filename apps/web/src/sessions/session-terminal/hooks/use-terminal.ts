@@ -165,6 +165,7 @@ export function useTerminal(
     /** A watcher's scrollback page, open or failed; null on the live grid. */
     history,
     hasOutput,
+    hostWrote,
     ended,
     retryNow,
   };

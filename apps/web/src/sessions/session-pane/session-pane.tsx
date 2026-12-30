@@ -337,7 +337,8 @@ export function SessionPane({
               <SessionSidePane
                 sessionId={session.id}
                 sessionEngine={{ agent: session.agent, ...session.launch }}
-                hostId={session.hostId}
+                // Its windows are asked for once there is a session to have them.
+                hostId={restarting ? null : session.hostId}
                 previews={previewsOn(session.hostId)}
                 onClose={() => preview.toggle(false)}
                 session={side.session}

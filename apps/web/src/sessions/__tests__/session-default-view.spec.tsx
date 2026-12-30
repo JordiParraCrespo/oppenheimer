@@ -61,7 +61,8 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
     return {
       containerRef: () => {},
       status: link,
-      hasOutput,
+      hasOutput: true,
+      hostWrote,
       ended: null,
       awaySince: null,
       history: null,
@@ -81,8 +82,10 @@ let opening: boolean;
 let task: SessionFirstTask | null;
 let stopped: boolean;
 let restarting: boolean;
-/** The terminal has something printed on it. */
-let hasOutput: boolean;
+/** The API took the restart. */
+let restarted: boolean;
+/** The host has printed on the terminal; a kept picture stands there without it. */
+let hostWrote: boolean;
 /** Whether the terminal was last told to attach to nothing. */
 let held: boolean | undefined;
 let restartError: Error | null;
@@ -136,7 +139,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   useRestartSession: () => ({
     mutate: () => {},
     isPending: restarting,
-    isSuccess: false,
+    isSuccess: restarted,
     error: restartError,
   }),
   useHostPresence: () => ({ data: true, isError: false }),
@@ -207,7 +210,8 @@ beforeEach(() => {
   task = null;
   stopped = false;
   restarting = false;
-  hasOutput = true;
+  restarted = false;
+  hostWrote = true;
   restartError = null;
   startingStill = false;
   row = {};
@@ -454,7 +458,21 @@ describe('a stopped session asked back', () => {
 
     stopped = false;
     restarting = false;
+    restarted = true;
+    hostWrote = false;
     pane.rerender(sessionPane('s-back-pi'));
+    // Up, with the picture of the terminal that stopped: not that one, still the ghost.
+    expect(onScreen(TERMINAL_LOADING)).toBe(true);
+    hostWrote = true;
+    pane.rerender(sessionPane('s-back-pi'));
+    expect(onScreen(TERMINAL_LOADING)).toBe(false);
+  });
+
+  it('draws no ghost over the terminal of a session nobody asked back', () => {
+    agent = 'pi';
+    stopped = false;
+    hostWrote = false;
+    openSession('s-was-up');
     expect(onScreen(TERMINAL_LOADING)).toBe(false);
   });
 
