@@ -10,7 +10,7 @@ import { BotTrace } from './bot-trace';
  * made that the reader should see in full, under it (a saved draft's card,
  * a visual).
  * What a step made is drawn here, so the turn maps messages and nothing else.
- * With the tool calls hidden (the wrench in the chat's bar), the trace goes
+ * With the tool calls hidden (the wrench at the chat's top), the trace goes
  * and what the calls made stays: a session one started keeps its
  * line, a draft its card, a visual its card.
  */

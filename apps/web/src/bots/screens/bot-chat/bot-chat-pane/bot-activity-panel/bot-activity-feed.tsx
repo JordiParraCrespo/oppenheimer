@@ -3,7 +3,9 @@ import { X } from '@oppenheimer/design-system-web/icons';
 import { wakeActivityOf } from '@oppenheimer/frontend-consumer';
 import { useBotConversation } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { focusOnMount } from '../../../../lib/focus-on-mount';
 import { shortWhen } from './lib/short-when';
 import { WakeActivityRow } from './wake-activity-row';
 
@@ -14,7 +16,15 @@ import { WakeActivityRow } from './wake-activity-row';
  * It reads the chat's own conversation, so it holds what the chat has read;
  * older activity comes as the reader scrolls the chat up.
  */
-export function BotActivityFeed({ botId, onClose }: { botId: string; onClose: () => void }) {
+export function BotActivityFeed({
+  botId,
+  sidebarToggle,
+  onClose,
+}: {
+  botId: string;
+  sidebarToggle?: ReactNode;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
   const conversation = useBotConversation(botId);
@@ -29,6 +39,7 @@ export function BotActivityFeed({ botId, onClose }: { botId: string; onClose: ()
       className="flex min-h-0 min-w-0 flex-1 flex-col border-border-subtle border-l"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 border-border-subtle border-b px-4">
+        {sidebarToggle}
         <h2 className="m-0 flex-1 text-body font-medium text-fg">
           {t('bots.chat.panel.feed.title')}
         </h2>
@@ -39,7 +50,7 @@ export function BotActivityFeed({ botId, onClose }: { botId: string; onClose: ()
           title={t('bots.chat.panel.feed.close')}
           onClick={onClose}
           // The feed opens from a row that is hidden with it: the focus moves here.
-          ref={(button) => button?.focus()}
+          ref={focusOnMount}
         >
           <X />
         </IconButton>

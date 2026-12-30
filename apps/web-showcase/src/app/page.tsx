@@ -162,7 +162,7 @@ export default function Page() {
       <PageHead
         eyebrow="Design system · MVP"
         title="The product is the work. The design system is the silence around it."
-        sub={`Achromatic by default, colour rationed to one blue for actions and one for links, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii and no others. ${TOC_COUNT} components, every one of them on an MVP screen.`}
+        sub={`Achromatic by default, colour rationed to one blue for actions, one for links and a pastel of it for your own messages, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii and no others. ${TOC_COUNT} components, every one of them on an MVP screen.`}
       />
 
       <GroupHead>Foundations</GroupHead>
@@ -203,7 +203,7 @@ export default function Page() {
         id="radius"
         title="Radii"
         meta="rounded-xs · sm · md · lg · xl · pill"
-        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside a 12. If a value is not in this list, it is wrong."
+        desc="Six radii and no others, but for a bot's whole character, whose corner is 30% of its side. The rule reads: type into a 10, press a pill, read inside a 12. Any other value is wrong."
       >
         <Radii />
       </Spec>

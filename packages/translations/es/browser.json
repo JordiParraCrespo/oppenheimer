@@ -2573,8 +2573,8 @@
       },
       "botReacted": "El bot reaccionó con {{emoji}}",
       "panel": {
-        "show": "Mostrar actividad",
-        "hide": "Ocultar actividad",
+        "show": "Mostrar el panel de {{name}}",
+        "hide": "Ocultar el panel de {{name}}",
         "label": "Actividad",
         "now": "Ahora",
         "working": "Revisando una novedad",

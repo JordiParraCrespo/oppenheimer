@@ -17,8 +17,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 afterEach(cleanup);
 
 /**
- * The empty chat's character does what the side panel's does. What breaks this:
- * the greeting drawing it with no mood, awake beside a panel where it sleeps.
+ * The greeting's character acts out what the bot is up to. What breaks this:
+ * the greeting drawing it with no mood, awake while the bot's host is off.
  */
 it('greets asleep while the home host is offline', () => {
   online.value = false;

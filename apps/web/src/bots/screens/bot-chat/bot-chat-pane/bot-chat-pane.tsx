@@ -1,33 +1,29 @@
-import { BotAvatar, cn } from '@oppenheimer/design-system-web';
+import { ChatFloatingHead, cn } from '@oppenheimer/design-system-web';
 import { useSuspenseBot } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
-import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { ErrorAlert, PageBar, SidebarToggle } from '@oppenheimer/frontend-web';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotChatBody } from '../../../bot-chat-body/bot-chat-body';
-import { BotActionsMenu } from '../../../components/bot-actions-menu';
-import { DeleteBotDialog } from '../../../dialogs/delete-bot';
+import { ToolCallsToggle } from '../../../components/tool-calls-toggle';
 import { useDuplicateBotAction } from '../../../hooks/use-duplicate-bot';
 import { SessionBesideContext } from '../../../hooks/use-session-beside';
 import { useToolCallsShown } from '../../../hooks/use-tool-calls-shown';
-import { ActivityPanelToggle } from './activity-panel-toggle';
+import { useActivityPanelShown } from '../hooks/use-activity-panel';
 import { BotActivityFeed } from './bot-activity-panel/bot-activity-feed';
 import { BotActivityPanel } from './bot-activity-panel/bot-activity-panel';
+import { BotChatFace } from './bot-chat-face';
 import { BotSessionBeside } from './bot-session-beside';
-import { useActivityPanelShown } from './hooks/use-activity-panel';
 import { useChatSide } from './hooks/use-chat-side';
-import { ToolCallsToggle } from './tool-calls-toggle';
 
 /**
- * A bot's chat: its `PageBar`, the sidebar toggle, the bot's face and name,
- * the wrench that shows or hides its tool calls and the button that shows
- * or hides its activity panel (both kept on this device) and its menu, over
- * the conversation (`BotChatBody`), with the activity panel beside it and,
- * once something is opened, the activity feed or one session in its place. The
- * session is the sessions module's, drawn by the route (`session`). The header and the
- * conversation both draw this one bot, so it is read here once. With `tabs`
- * (inside Sessions) the bar leads with the open tabs instead of the face and
- * name, which the bot's own tab carries.
+ * A bot's chat: the conversation (`BotChatBody`), the bot's face centred over
+ * its top, which shows or hides the panel beside it, the sidebar toggle in one
+ * corner and in the other the wrench that shows or hides its tool calls (both
+ * choices kept on this device, the panel's where it has room beside the chat). Once something is opened, the activity feed or
+ * one session takes the panel's place. The session is the sessions module's,
+ * drawn by the route (`session`). The face, the panel and the conversation
+ * draw this one bot, so it is read here once. With `tabs` (inside Sessions) a
+ * bar of the open tabs stands over it all and holds the two buttons.
  */
 export function BotChat({
   botId,
@@ -40,79 +36,102 @@ export function BotChat({
   session: (sessionId: string, controlsIn: HTMLElement | null) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { data: bot, error } = useSuspenseBot(botId);
-  const [deleting, setDeleting] = useState(false);
-  const copy = useDuplicateBotAction();
+  const face = useRef<HTMLButtonElement>(null);
   const toolCalls = useToolCallsShown();
   const panel = useActivityPanelShown();
   const side = useChatSide();
+  const copy = useDuplicateBotAction();
   const beside = side.view?.kind === 'session' ? side.view.sessionId : null;
+  // Under what covers it the chat hears no keys: a `y` would allow what nobody sees.
+  const covered = panel.coversChat && panel.shown;
+  const dropsOn = beside || covered ? 'box' : 'pane';
   const feedOpen = side.view?.kind === 'feed';
+  const showPanel = (shown: boolean) => {
+    panel.setShown(shown);
+    // The face opens and closes the panel itself, never what last stood in its place.
+    side.dismiss();
+  };
+  const closePanel = () => {
+    panel.setShown(false);
+    // Once the chat it may have covered can take the focus again.
+    requestAnimationFrame(() => face.current?.focus());
+  };
+
+  // What covers the chat covers its toggle too, so it leads with one of its own.
+  const sidebarToggle = tabs ? null : <SidebarToggle className="xl:hidden" />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageBar
-        leading={
-          tabs ? null : <BotAvatar option={{ initials: bot.initials }} size={26} face={bot.face} />
-        }
-        title={tabs ?? bot.name}
-        tone={tabs ? 'chrome' : 'ground'}
-        // A session bar's ground and edge, so a bot and a session share one surface.
-        actions={
-          <>
-            <ToolCallsToggle shown={toolCalls.shown} onShownChange={toolCalls.setShown} />
-            <ActivityPanelToggle
-              shown={panel.shown || beside !== null}
-              onShownChange={(shown) => {
-                panel.setShown(shown);
-                // What opened in the panel's place goes with it.
-                if (!shown) side.dismiss();
-              }}
+      {tabs ? (
+        <PageBar
+          title={tabs}
+          tone="chrome"
+          actions={
+            <ToolCallsToggle
+              variant="quiet"
+              size="sm"
+              shown={toolCalls.shown}
+              onShownChange={toolCalls.setShown}
             />
-            <BotActionsMenu
-              onSettings={() =>
-                navigate({ to: '/bots/$botId/settings/profile', params: { botId: bot.id } })
-              }
-              onDuplicate={() => copy.duplicate(bot.id)}
-              onDelete={() => setDeleting(true)}
-            />
-          </>
-        }
+          }
+        />
+      ) : null}
+      {/* Over the chat and what stands beside it: a copy can fail after the panel that asked is gone. */}
+      <ErrorAlert
+        error={copy.error}
+        fallback={t('bots.chat.duplicateFailed')}
+        onDismiss={copy.reset}
+        className="m-3 shrink-0"
       />
       <SessionBesideContext value={side.openSession}>
         <div className="relative flex min-h-0 flex-1">
           <div
             className={cn(
               'flex min-h-0 min-w-0 flex-1 flex-col',
-              // A session covers the chat here, so nothing under it takes the focus.
-              beside && 'max-xl:invisible',
+              // What stands beside the chat covers it here, so nothing under it takes the focus.
+              (beside || panel.shown) && 'max-xl:invisible',
             )}
           >
             <BotChatBody
               bot={bot}
               toolCallsShown={toolCalls.shown}
-              dropsOn={beside ? 'box' : 'pane'}
+              dropsOn={dropsOn}
+              head={
+                <ChatFloatingHead
+                  leading={tabs ? null : <SidebarToggle variant="floating" size="md" />}
+                  actions={
+                    tabs ? null : (
+                      <ToolCallsToggle
+                        variant="floating"
+                        size="md"
+                        shown={toolCalls.shown}
+                        onShownChange={toolCalls.setShown}
+                      />
+                    )
+                  }
+                >
+                  <BotChatFace
+                    ref={face}
+                    bot={bot}
+                    panelShown={panel.shown || beside !== null}
+                    onPanelShownChange={showPanel}
+                  />
+                </ChatFloatingHead>
+              }
             >
               <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
-              <ErrorAlert
-                error={copy.error}
-                fallback={t('bots.chat.duplicateFailed')}
-                onDismiss={copy.reset}
-                className="mb-4"
-              />
             </BotChatBody>
           </div>
           {/* One column owns the width and what a narrow window does, for the
-              panel and what takes its place alike. A list is a full-height
-              column at the chat's right where the window has room, over the
-              chat's right edge where it has not; a session takes half the
-              pane, or all of it. */}
+              panel and what takes its place alike: at the chat's right where
+              the window has room (a list its own width, a session half the
+              pane), over all of it where it has not. */}
           {panel.shown || beside ? (
             <div
               className={cn(
-                'flex shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20',
-                beside ? 'w-1/2 max-xl:w-full' : 'w-88 max-w-full max-xl:shadow-popover',
+                'flex shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-0 max-xl:z-20',
+                beside ? 'xl:w-1/2' : 'xl:w-88',
               )}
             >
               {/* Kept mounted while something shows in its place, so closing
@@ -123,16 +142,26 @@ export function BotChat({
                     bot={bot}
                     onOpenFeed={side.openFeed}
                     onOpenSession={side.openSession}
-                    onClose={() => panel.setShown(false)}
+                    onDuplicate={() => copy.duplicate(bot.id)}
+                    sidebarToggle={sidebarToggle}
+                    coversChat={panel.coversChat}
+                    onClose={closePanel}
                   />
                 </div>
               ) : null}
-              {feedOpen ? <BotActivityFeed botId={bot.id} onClose={side.close} /> : null}
+              {feedOpen ? (
+                <BotActivityFeed
+                  botId={bot.id}
+                  sidebarToggle={sidebarToggle}
+                  onClose={side.close}
+                />
+              ) : null}
               {beside ? (
                 <BotSessionBeside
                   key={beside}
                   sessionId={beside}
                   overPanel={panel.shown}
+                  sidebarToggle={sidebarToggle}
                   onClose={side.close}
                 >
                   {(controlsIn) => session(beside, controlsIn)}
@@ -142,7 +171,6 @@ export function BotChat({
           ) : null}
         </div>
       </SessionBesideContext>
-      {deleting ? <DeleteBotDialog bot={bot} onClose={() => setDeleting(false)} /> : null}
     </div>
   );
 }

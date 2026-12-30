@@ -54,14 +54,14 @@ const WHOLE_MASCOT_FROM = 56;
 
 /**
  * A bot's avatar is a rounded square, not a pill, on the system's radius
- * rungs: the corner steps up with the size so the 20px sidebar row and the
- * 72px profile preview read as one shape.
+ * rungs: the corner steps up with the size, so a 20px sidebar row and a 44px
+ * preview read as one shape. The whole character, from 56px, is softer: its
+ * corner is 30% of its side.
  */
 function botAvatarRadius(size: number): AvatarRadius {
   if (size <= 30) return 'xs';
   if (size <= 44) return 'sm';
-  if (size <= 64) return 'md';
-  return 'lg';
+  return size < WHOLE_MASCOT_FROM ? 'md' : 'face';
 }
 
 /**

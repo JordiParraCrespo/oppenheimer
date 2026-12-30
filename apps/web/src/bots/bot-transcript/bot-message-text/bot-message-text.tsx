@@ -7,7 +7,7 @@ import { foldOf } from './lib/long-message';
 /**
  * The words of a message you sent, folded when long (`foldOf`): a pasted log
  * shows its first lines and Show all, which opens the rest in place and
- * becomes Show less. Copy, beside the card, always takes the whole text.
+ * becomes Show less. Copy, beside the bubble, always takes the whole text.
  * A message that starts with a `/command` shows it marked (`ChatCommandText`),
  * with what it does on hover when `describeCommand` knows it.
  */

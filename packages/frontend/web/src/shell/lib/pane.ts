@@ -36,10 +36,11 @@ declare module '@tanstack/react-router' {
      */
     pane?: PaneDeclaration;
     /**
-     * `own`: the screen draws the bar above its page itself, with something
-     * in its slots (a bot's chat, through `PageBar`) or as a toolbar of its
-     * own led by `SidebarToggle` (a pull request's). Absent, the shell draws
-     * the bar every console page opens with: the sidebar toggle alone.
+     * `own`: the shell draws no bar. The screen draws it, with something in
+     * its slots (a session, through `PageBar`) or as a toolbar of its own led
+     * by `SidebarToggle` (a pull request's), or has none and floats the toggle
+     * in a corner (a bot's chat). Absent, the shell draws the bar every
+     * console page opens with: the sidebar toggle alone.
      */
     bar?: 'own';
     /**

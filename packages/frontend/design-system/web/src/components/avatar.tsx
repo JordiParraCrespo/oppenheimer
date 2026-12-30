@@ -11,12 +11,15 @@ const AVATAR_RADIUS_CLASS = {
   sm: 'rounded-sm',
   md: 'rounded-md',
   lg: 'rounded-lg',
+  // Not a rung: a big character's corner, which grows with it.
+  face: 'rounded-[30%]',
 } as const;
 type AvatarRadius = keyof typeof AVATAR_RADIUS_CLASS;
 
 /**
  * Avatar — a pill with initials or an image; `radius` takes another rung
- * of the system's radii (a bot's avatar is a rounded square). Three sizes
+ * of the system's radii (a bot's avatar is a rounded square), or `face`, 30% of
+ * the side, for a bot's whole character. Three sizes
  * from the system's ramp: sm 22px (sidebar footer, session rows), md 28px, lg 38px. Neutral by
  * default; `accent` is the blue tint used for the signed-in account. No
  * gradients: the system forbids them.

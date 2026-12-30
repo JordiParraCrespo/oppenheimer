@@ -22,7 +22,8 @@ sentence still holds:
 - **Colour is rationed.** One blue for actions (`--primary`), one for links
   (`--link`). Status hues (green, amber, red) appear only as run state, never
   as decoration and never as a CTA. Everything else is achromatic, but for the
-  chip on the option an agent recommends (`QuestionPanel`), in `--info`. One
+  chip on the option an agent recommends (`QuestionPanel`), in `--info`, and
+  the person's own messages, in a pastel of it (`--chat-own`). One
   primary button per view.
 - **Two layers of colour.** The raw palette (`--op-gray-500`, `--op-blue-500`)
   is never referenced in product code. Semantic aliases (`--fg-muted`,
@@ -49,7 +50,8 @@ sentence still holds:
   height. The three share one size map (`internal/control-size.ts`).
   A smaller or larger field is a `size` the caller asks for, never a height
   of the component's own.
-- **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl). Type into a 10,
+- **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl),
+  but for a bot's whole character (`BotAvatar` from 56px), softer: 30% of its side. Type into a 10,
   press a pill, read inside a 12. The navigation column (every sidebar
   and the settings nav) is one radius, `--radius-nav` (`rounded-nav`, the
   6): its rows, group heads, search and row actions, whatever their
@@ -313,7 +315,7 @@ sentence still holds:
   chat stands on its terminal's ground instead, `--chat-ground`, and in its
   grid's column, the console's `TerminalColumn`, scrolling the whole pane, so
   Terminal / Chat changes no colour and moves neither edge of the text). The
-  person's turns are cards on the right, the agent's are unboxed prose
+  person's turns are blue bubbles on the right (`--chat-own`), the agent's are unboxed prose
   opened by a `TurnHeader` on its hairline; what the agent did (tool calls,
   reasoning) is in muted ink so it never reads as the answer. Work in
   flight breathes (`animate-shimmer` for words; it paints through the text,
@@ -325,8 +327,10 @@ sentence still holds:
   inside it. In a bot's chat
   the request stands over the composer instead, so it can be answered in
   words, and an approval's rows carry their own keys (`shortcut`).
-- **A bot's chat is the Bots frame and AI Elements.** Your turns are
-  28px bubbles, their time and copy on hover; the bot's answer has no
+- **A bot's chat is the Bots frame and AI Elements.** It has no bar: the
+  bot's face stands centred over the messages (`ChatFloatingHead`,
+  `ChatFace`), which fade as they pass under it, and pressing it opens the
+  panel. Your turns are 16px bubbles, their time and copy on hover; the bot's answer has no
   header: a `Trace` line per tool call at 13px in subtle ink, under the reply, each
   opening to its `TraceOutput` (numbered mono lines on the card) or a
   `TraceNote`, failures in red, then the reply, its fenced code a

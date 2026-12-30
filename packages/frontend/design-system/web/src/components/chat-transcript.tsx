@@ -9,12 +9,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 /**
  * The agent chat's transcript (Chat Components, Transcript): a 46rem column
- * where the person's turns are cards on the right and the agent's are
+ * where the person's turns are blue bubbles on the right and the agent's are
  * unboxed prose on the left, each agent turn opened by a `TurnHeader`.
  *
  * - `ChatTranscript`: the column; turns 20px apart.
- * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column with
- *   the 10px radius at 15px, its line breaks kept (Bots); attachments sit
+ * - `ChatUserMessage`: the person's turn, a bubble at 80% of the column in
+ *   the chat's pastel blue (`--chat-own`), at 15px, its line breaks kept (Bots); attachments sit
  *   above it, the time and its actions (copy, edit) under it, on hover;
  *   on a message still on its way (`aria-busy`) the time line, which says
  *   so, stays shown.
@@ -44,37 +44,21 @@ function ChatTranscript({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-type UserMessageTone = 'card' | 'wash' | 'accent';
-
-const USER_MESSAGE_FILL: Record<UserMessageTone, string> = {
-  card: 'bg-card',
-  wash: 'bg-chat-wash',
-  accent: 'bg-selected-surface',
-};
-
 function ChatUserMessage({
   time,
   actions,
   attachments,
   reaction,
-  tone = 'card',
   className,
   children,
   ...props
 }: React.ComponentProps<'div'> & {
-  /** "09:12", in mono under the card. */
+  /** "09:12", in mono under the bubble. */
   time?: React.ReactNode;
   /** Icon buttons (copy, edit), shown on hover. */
   actions?: React.ReactNode;
-  /** `ChatAttachment`s or `ChatImage`s, above the card; with no children, the message is these alone. */
+  /** `ChatAttachment`s or `ChatImage`s, above the bubble; with no children, the message is these alone. */
   attachments?: React.ReactNode;
-  /**
-   * The bubble's fill, chosen by the ground it stands on: `card` lifts off a
-   * recessed ground; `wash` (the chat's grey wash, a code block's) is for a
-   * chat on a card-coloured ground, a session's or a bot's, where a card
-   * would vanish; `accent` is the selected blue wash.
-   */
-  tone?: UserMessageTone;
   /** A `ChatReaction`, on the bubble's lower edge, the way a reaction sits on a message. */
   reaction?: React.ReactNode;
 }) {
@@ -85,8 +69,7 @@ function ChatUserMessage({
       {hasBubble ? (
         <div
           className={cn(
-            'relative max-w-[80%] rounded-md px-4.5 py-2.5 text-[15px] leading-[1.6] tracking-[-0.011em] whitespace-pre-wrap wrap-anywhere text-pretty text-fg',
-            USER_MESSAGE_FILL[tone],
+            'relative max-w-[80%] rounded-xl bg-chat-own px-4 py-2.5 text-[15px] leading-[1.6] tracking-[-0.011em] whitespace-pre-wrap wrap-anywhere text-pretty text-fg',
             reaction ? 'mb-3.5' : null,
           )}
         >

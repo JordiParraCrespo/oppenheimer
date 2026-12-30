@@ -49,8 +49,11 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
 
-  // Settings from the chat's menu opens on Profile.
-  await page.getByRole('button', { name: 'Bot options' }).first().click();
+  // Settings from the panel's menu opens on Profile.
+  await page
+    .getByRole('complementary', { name: 'Activity' })
+    .getByRole('button', { name: 'Bot options' })
+    .click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
   await expect(page).toHaveURL(new RegExp(`/bots/${botId}/settings/profile$`));
   await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
