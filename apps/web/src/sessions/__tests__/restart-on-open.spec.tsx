@@ -10,7 +10,6 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RunClosed } from '@/automations/screens/run-closed';
 import type { PaneReading } from '../lib/chat-view';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { SessionPane } from '../session-pane/session-pane';
@@ -325,21 +324,23 @@ describe('a stopped session in the side pane', () => {
 describe('a stopped session its caller draws its own way, as a run', () => {
   it('comes back from the caller’s own button, and says why when it cannot', async () => {
     mountConsole('/sessions/s-1', false, ({ restart }) => (
-      <RunClosed branch={null} onOpen={restart} backToAutomation={<a href="/">back</a>} />
+      <button type="button" onClick={restart}>
+        Open session
+      </button>
     ));
-    const open = await screen.findByText('automations.runClosed.open');
+    const open = await screen.findByText('Open session');
     expect(mutate).not.toHaveBeenCalled();
     restartAnswer = 'taken';
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(open);
     expect(mutate).toHaveBeenCalledWith('s-1');
-    expect(screen.queryByText('automations.runClosed.open')).toBeNull();
+    expect(screen.queryByText('Open session')).toBeNull();
     await comingBack();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(screen.getByText('sessions.closed.restartFailed')).toBeTruthy();
-    expect(screen.getByText('automations.runClosed.open')).toBeTruthy();
+    expect(screen.getByText('Open session')).toBeTruthy();
   });
 });
 
