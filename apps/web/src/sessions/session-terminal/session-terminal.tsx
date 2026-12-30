@@ -164,7 +164,7 @@ export function SessionTerminal({
             </div>
           ) : null}
           {starting && !chatShown ? (
-            <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg">
+            <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg font-sans text-base leading-normal text-fg">
               {reading.startSteps}
             </div>
           ) : null}
