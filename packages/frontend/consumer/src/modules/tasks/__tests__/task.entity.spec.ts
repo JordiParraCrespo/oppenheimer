@@ -8,7 +8,6 @@ const task = (
     rank: string;
     dueDate: string | null;
     priority: TaskEntity['priority'];
-    sessions: TaskEntity['sessions'];
   }>,
 ) =>
   taskEntity({
@@ -19,15 +18,14 @@ const task = (
     title: 'Title',
     dueDate: overrides.dueDate ?? null,
     priority: overrides.priority ?? null,
-    sessions: overrides.sessions ?? [],
+    sessions: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   });
 
 /**
  * What the board reads off a task. A regression here shows a Done task as
- * overdue in red, orders a column by locale instead of by key, or sends the
- * card's session line to a session linked later instead of the one it started.
+ * overdue in red, or orders a column by locale instead of by key.
  */
 describe('TaskEntity', () => {
   it('is overdue only while open and due before today', () => {
