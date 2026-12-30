@@ -6,6 +6,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { PasswordResetDomainEvent } from '../../auth/domain/events/password-reset.domain-event';
@@ -62,5 +63,20 @@ describe('HostAccountErasure', () => {
     expect(hosts.save).toHaveBeenCalledTimes(1);
     expect(paired.unpairedAt).toEqual(NOW);
     expect(gone.unpairedAt).toEqual(earlier);
+  });
+
+  it('stops without a host error when a write is lost twice: the dialog names no host', async () => {
+    const hosts = hostRepositoryFake({
+      findOwnedBySystem: async () => [pairedHost('host-1')],
+      findOneByIdForMachine: async () => Some(pairedHost('host-1')),
+      save: async () => {
+        throw new VersionConflictException('stale');
+      },
+    });
+
+    await expect(new HostAccountErasure(hosts, clock()).eraseFor('owner-1')).rejects.toMatchObject({
+      code: 'GENERIC.VERSION_CONFLICT',
+    });
+    expect(hosts.save).toHaveBeenCalledTimes(2);
   });
 });

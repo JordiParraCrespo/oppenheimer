@@ -7,10 +7,18 @@ import { retryHostWrite } from '../host-write-retry.policy';
 /** What an unpair found: the host it unpaired, one already unpaired, or none. */
 export type HostUnpairOutcome = 'unpaired' | 'already-unpaired' | 'not-found';
 
+/** Where an unpair writes, what dates it, and how it reads the host. */
+interface HostUnpair {
+  hosts: Pick<HostRepositoryPort, 'save'>;
+  clock: Clock;
+  /** Reads the host afresh, through the caller's scope or as the system. */
+  load: () => Promise<Option<HostEntity>>;
+  wipe?: boolean;
+}
+
 /**
- * Unpairs one host, the one way every path does it: `load` reads the host
- * (through the caller's scope, or as the system), and the write is retried
- * on a fresh read with `retryHostWrite`, so losing twice is `HOSTS_009`.
+ * One try at unpairing a host, the steps every path shares; the caller retries
+ * it when the write is lost.
  *
  * **Idempotent.** A host already unpaired, by an earlier try or by the
  * machine's own uninstall winning the race, is left as it is, so
@@ -18,20 +26,32 @@ export type HostUnpairOutcome = 'unpaired' | 'already-unpaired' | 'not-found';
  * caller's to answer. The clock is read on each try, so the timeline keeps the
  * order the writes landed in.
  */
+export async function tryUnpairHost({
+  hosts,
+  clock,
+  load,
+  wipe = false,
+}: HostUnpair): Promise<HostUnpairOutcome> {
+  const found = await load();
+  if (found.isNone()) return 'not-found';
+  const host = found.unwrap();
+  if (host.isUnpaired) return 'already-unpaired';
+  host.unpair(clock.now().toDate(), { wipe });
+  await hosts.save(host);
+  return 'unpaired';
+}
+
+/**
+ * Unpairs one host with `retryHostWrite`, so losing the write twice is
+ * `HOSTS_009`. Deleting an account retries `tryUnpairHost` itself, since that
+ * code's "someone else changed this host" reads wrong there.
+ */
 export async function unpairHost(
-  hosts: Pick<HostRepositoryPort, 'save'>,
+  hosts: HostUnpair['hosts'],
   clock: Clock,
   hostId: string,
-  load: () => Promise<Option<HostEntity>>,
+  load: HostUnpair['load'],
   { wipe = false }: { wipe?: boolean } = {},
 ): Promise<HostUnpairOutcome> {
-  return retryHostWrite(hostId, async () => {
-    const found = await load();
-    if (found.isNone()) return 'not-found';
-    const host = found.unwrap();
-    if (host.isUnpaired) return 'already-unpaired';
-    host.unpair(clock.now().toDate(), { wipe });
-    await hosts.save(host);
-    return 'unpaired';
-  });
+  return retryHostWrite(hostId, () => tryUnpairHost({ hosts, clock, load, wipe }));
 }
