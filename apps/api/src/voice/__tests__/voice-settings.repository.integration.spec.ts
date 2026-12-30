@@ -6,9 +6,9 @@ import { VoiceSettingsOrmEntity } from '../database/voice-settings.orm-entity';
 import { VoiceSettingsRepository } from '../database/voice-settings.repository';
 
 /**
- * A workspace's voice choices on the migrated table. A save replaces the row whole: what
- * breaks this is a choice set back to automatic keeping its old value, a second save
- * failing on the key, or one workspace's choices reaching another. Synthetic data.
+ * A workspace's voice choices on the migrated table. A save writes the choices sent:
+ * what breaks this is a choice set back to automatic keeping its old value, a save
+ * undoing another made at once, or one workspace's choices reaching another. Synthetic data.
  */
 describe('VoiceSettingsRepository (integration)', () => {
   let dataSource: DataSource;
@@ -54,6 +54,22 @@ describe('VoiceSettingsRepository (integration)', () => {
 
     expect(await settings.find(mine)).toEqual(DEFAULT_VOICE_SETTINGS);
     expect(await settings.find(theirs)).toEqual(chosen);
+  });
+
+  it('keeps both of two choices saved at once', async () => {
+    const mine = await workspace();
+    await settings.put(mine, chosen);
+    await Promise.all([
+      settings.put(mine, { transcriptionProvider: 'openai', transcriptionModel: null }),
+      settings.put(mine, { polishProvider: null, polishModel: null }),
+    ]);
+
+    expect(await settings.find(mine)).toEqual({
+      ...chosen,
+      transcriptionProvider: 'openai',
+      transcriptionModel: null,
+      polishProvider: null,
+    });
   });
 
   it('replaces the whole row, a choice set back to automatic included', async () => {

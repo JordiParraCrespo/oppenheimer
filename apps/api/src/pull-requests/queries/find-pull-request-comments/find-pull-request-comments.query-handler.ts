@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import type { PullRequestCommentDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestResponseMapper } from '../../dtos/pull-request-response.mapper';
 import { FindPullRequestCommentsQuery } from './find-pull-request-comments.query';
 
 /** The comments on a pull request's lines, oldest first. */
@@ -15,7 +15,7 @@ export class FindPullRequestCommentsQueryHandler
   constructor(
     @Inject(PULL_REQUEST_READS)
     private readonly reads: PullRequestReadPort,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestResponseMapper,
   ) {}
 
   async execute({

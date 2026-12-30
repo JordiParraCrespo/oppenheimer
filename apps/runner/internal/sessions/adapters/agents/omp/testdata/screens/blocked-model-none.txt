@@ -1,0 +1,40 @@
+╭─ Models ───────────────────┬─────────────────────────────────────────────────────────────────────────────────────────╮
+│   ✦ Roles             0/16 │  All available models                                                                   │
+│   ⬢ All models           0 │  Kind: ◀ all ▶  chat ┆ tiny ┆ image ┆ tts ┆ stt ┆ search ┆ judge ┆ embedding ┆ rerank … │
+│ ────────────────────────── │  🔍 > zzzzq                                                                             │
+│   ○ Anthropic            0 │                                                                                         │
+│   ○ Local models         0 │   No matching models                                                                    │
+│   ○ Web search engines   0 │                                                                                         │
+│ ────────────────────────── │                                                                                         │
+│   ○ Abliteration           │                                                                                         │
+│   ○ ai&                    │                                                                                         │
+│   ○ AIML API               │                                                                                         │
+│   ○ Alibaba Coding Plan    │                                                                                         │
+│   ○ QwenCloud Token Plan   │                                                                                         │
+│   ○ Amazon Bedrock         │                                                                                         │
+│   ○ Antigravity CLI        │                                                                                         │
+│   ○ Azure OpenAI           │                                                                                         │
+│   ○ Baseten                │                                                                                         │
+│   ○ Amazon Bedrock Mantle  │                                                                                         │
+│   ○ Cerebras               │                                                                                         │
+│   ○ Charm Hyper            │                                                                                         │
+│   ○ Chutes                 │                                                                                         │
+│   ○ ClinePass              │                                                                                         │
+│   ○ Cloudflare AI Gateway  │                                                                                         │
+│   ○ Cloudflare Workers AI  │                                                                                         │
+│   ○ Command Code           │                                                                                         │
+│   ○ CoralBricks            │                                                                                         │
+│   ○ CoralBricks Subscript… │                                                                                         │
+│   ○ CoreWeave Serverless … │                                                                                         │
+│   ○ Cursor                 │                                                                                         │
+│   ○ DeepInfra              │                                                                                         │
+│   ○ DeepSeek               │                                                                                         │
+│   ○ Devin                  │                                                                                         │
+│   ○ Fire Pass              │                                                                                         │
+│   ○ Fireworks              │                                                                                         │
+│   ○ Fireworks Nexus (Pro,… │                                                                                         │
+│   ○ GitHub Copilot         │                                                                                         │
+│   ○ GitLab Duo Non-Agentic │                                                                                         │
+├────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────┤
+│ ⏎ assign roles · ↑/↓ models · ← providers · type to search · Alt+←/Alt+→ kind · ⎋ close                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

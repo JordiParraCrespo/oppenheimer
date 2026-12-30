@@ -1,0 +1,40 @@
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word word word word word word word word word w
+ord word word word word word word word word
+word word word word
+────────────────────────────────────────
+
+⚠ Approval: rm -rf build → denied
+
+✗ $ rm -rf build  4.2s [You denied this command — it did not
+run.]
+─ 10.0s · 1:47 AM
+─
+
+─
+
+────────────────────────────────────────
+─❯ fail now
+
+─────────────────────────────────────────
+
+── ⠸ ⏳ waiting onsprovider — retrying in 3s (attempt 1/3)...
+───⠋⠧ ⏳ waiting on provider — retrying in 5s (attempt 2/3)..
+⏳ Provider temporarily unavailable — retrying automatically
+in 16s (cycle 1/5); press Esc to stop
+── ⠏⠧⏳ Provider temporarily unavailable — retrying automa...
+☤ see
+──────
+❯ npm test
+ ☤ hermes-stand-in · ~14% · 🗜️  1 · 7m · …mp/hm/app (master)

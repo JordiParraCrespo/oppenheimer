@@ -6,11 +6,11 @@ import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-r
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
-import { CloudFollowUpResolver } from '../../../application/cloud-follow-up.resolver';
+import { CloudFollowUpResolver } from '../../../application/cloud/cloud-follow-up.resolver';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
+import { SessionPromptTyperResolver } from '../../../application/terminal/session-prompt-typer.resolver';
 import type { SessionAppendOutcome } from '../../../database/work-session.repository.port';
-import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
+import { SessionCloudRunEntity } from '../../../domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';

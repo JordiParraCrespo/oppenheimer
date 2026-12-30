@@ -39,8 +39,8 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/avatar-picker.tsx',
     {
-      count: 2,
-      why: "the colour swatches, a grid of choices; and Shuffle, kept at 30px by the user's call (pass 4; .agents/answers.md)",
+      count: 1,
+      why: "Shuffle, kept at 30px by the user's call (pass 4; .agents/answers.md)",
     },
   ],
   [
@@ -141,8 +141,8 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/sidebar.tsx',
     {
-      count: 6,
-      why: 'the navigation list: its menu buttons are rows (default, sm, lg and the collapsed square), the row action is a row glyph, and the search clear button is a glyph inside the field',
+      count: 5,
+      why: 'the navigation list: its menu buttons are rows (default, sm, lg and the collapsed square), and the search clear button is a glyph inside the field',
     },
   ],
   [

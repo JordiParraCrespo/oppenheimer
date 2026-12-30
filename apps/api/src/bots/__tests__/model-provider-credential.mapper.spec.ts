@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MODEL_PROVIDERS } from '@oppenheimer/shared';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
-import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
+import { ModelProviderCredentialResponseMapper } from '../dtos/model-provider-credential-response.mapper';
 
 /**
  * Settings → Model providers lists every provider, whatever the workspace has
@@ -32,8 +32,8 @@ const stored = (
     },
   });
 
-describe('ModelProviderCredentialMapper.toResponseList', () => {
-  const mapper = new ModelProviderCredentialMapper();
+describe('ModelProviderCredentialResponseMapper.toResponseList', () => {
+  const mapper = new ModelProviderCredentialResponseMapper();
 
   it('lists every provider in catalog order, stored keys by hint alone, the rest as missing', () => {
     const list = mapper.toResponseList([stored('openai', '9f3a'), stored('glm', '12ab')]);

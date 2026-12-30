@@ -22,7 +22,6 @@ Cross-cutting concerns shared across all NestJS apps.
 | `RequestContextMiddleware`                 | Opens the request's correlation ID (`RequestContextService`, from `@oppenheimer/backend-ddd`) before guards run, echoed as `x-correlation-id` |
 | `SanitizePipe`                             | Drops the characters Postgres refuses (NUL, lone surrogates) from request text; markup and passwords are kept as typed |
 | `toPageMeta`                               | A paginated response's `meta` (`total`, `page`, `limit`, `totalPages`) from a repository's `Paginated` result        |
-| `PaginatedResponseDto(Item, Meta)`         | Base class for a paginated response DTO's `data` / `meta` properties; the subclass keeps its own OpenAPI name        |
 
 The global validation pipe is `nestjs-zod`'s `ZodValidationPipe`, registered in `apps/api/src/main.ts`. The pagination query schema is `paginationSchema` from `@oppenheimer/shared`, and the mapper interface (`toPersistence` / `toDomain` / `toResponse`) is `@oppenheimer/backend-ddd`'s.
 
@@ -137,8 +136,7 @@ re-exports it under the names it had before.
 `createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.
-See the package README (`packages/backend/agents/README.md`) and
-`product/design/bots/bots.md` §2.
+See the package README (`packages/backend/agents/README.md`).
 
 ## `@oppenheimer/backend-storage`
 

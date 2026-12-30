@@ -1,0 +1,40 @@
+fd not found. Offline mode enabled, skipping downloa
+d.
+
+ pi v0.73.1
+ escape interrupt · ctrl+c/ctrl+d clear/exit · /
+ commands · ! bash · ctrl+o more
+ Press ctrl+o to show full startup help and loaded
+ resources.
+
+ Pi can explain its own features and look up its
+ docs. Ask it how to use or extend Pi.
+
+
+ Hello a
+
+
+ Hello. What shall I do?
+
+
+ Hello b
+
+
+ Hello. What shall I do?
+
+
+ Overflow now
+
+
+ Error: 400 prompt is too long: 213462 tokens >
+ 128000 maximum
+
+ ⠧ Context overflow detected, Auto-compacting...
+ (escape to cancel)
+
+────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────
+/tmp/vfpi/run/vfp-pi-ovf-52-z8z1vp71/app (master)
+0.0%/128k (auto)                            stand-in
+

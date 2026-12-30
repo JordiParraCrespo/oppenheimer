@@ -16,7 +16,7 @@ import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../authz/interceptors/access-scope.interceptor';
-import { GithubTokenResolver } from '../application/github-token.resolver';
+import { GithubTokenResolver } from '../application/credentials/github-token.resolver';
 import { AddGithubTokenCommandHandler } from '../commands/add-github-token/add-github-token.command-handler';
 import { AddGithubTokenHttpController } from '../commands/add-github-token/add-github-token.http.controller';
 import { CheckGithubTokenCommandHandler } from '../commands/check-github-token/check-github-token.command-handler';
@@ -25,8 +25,8 @@ import { RenameGithubTokenCommandHandler } from '../commands/rename-github-token
 import { RenameGithubTokenHttpController } from '../commands/rename-github-token/rename-github-token.http.controller';
 import type { GithubTokenRecord } from '../database/github-token.repository.port';
 import { GithubErrors } from '../domain/github.errors';
+import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
-import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
@@ -67,6 +67,7 @@ const inspection = (): GithubTokenInspection => ({
     { ...repository(7, 'acme-labs/billing'), pushedAt: null },
     { ...repository(8, 'acme-labs/old', true), pushedAt: null },
   ],
+  stoppedShort: false,
 });
 
 const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
@@ -80,6 +81,7 @@ const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
   scopes: 'repo, read:org',
   expiresAt: null,
   repositories: [repository(7, 'acme-labs/billing')],
+  stoppedShort: false,
   checkedAt: new Date('2026-11-01T00:00:00.000Z'),
   refusedAt: null,
   createdAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -152,7 +154,7 @@ describe('a person’s GitHub token over HTTP', () => {
         FindGithubTokenQueryHandler,
         FindGithubTokensQueryHandler,
         GithubTokenResolver,
-        GithubTokenMapper,
+        GithubTokenResponseMapper,
         { provide: GITHUB_TOKEN_REPOSITORY, useValue: tokensOf(rows) },
         { provide: GITHUB_TOKENS, useValue: github },
         { provide: USER_TOKEN_SEALER, useValue: sealer },
@@ -199,7 +201,7 @@ describe('a person’s GitHub token over HTTP', () => {
 
     expect(response.status).toBe(201);
     expect(await response.text()).toBe(
-      `{"id":"${TOKEN}","label":"billing","kind":"fine_grained","login":"ana-dev","scopes":null,${CHECKED},"createdAt":"2026-12-01T12:00:00.000Z"}`,
+      `{"id":"${TOKEN}","label":"billing","kind":"fine_grained","login":"ana-dev","scopes":null,${CHECKED},"stoppedShort":false,"createdAt":"2026-12-01T12:00:00.000Z"}`,
     );
   });
 
@@ -210,7 +212,7 @@ describe('a person’s GitHub token over HTTP', () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(
-      `{"id":"${TOKEN}","label":"billing","kind":"fine_grained","login":"ana-dev","scopes":null,${CHECKED},"createdAt":"2026-10-01T00:00:00.000Z"}`,
+      `{"id":"${TOKEN}","label":"billing","kind":"fine_grained","login":"ana-dev","scopes":null,${CHECKED},"stoppedShort":false,"createdAt":"2026-10-01T00:00:00.000Z"}`,
     );
   });
 
@@ -221,7 +223,7 @@ describe('a person’s GitHub token over HTTP', () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(
-      `{"id":"${TOKEN}","label":"invoices","kind":"classic","login":"ana-dev","scopes":"repo, read:org","expiresAt":null,"checkedAt":"2026-11-01T00:00:00.000Z","refusedAt":"2026-11-20T00:00:00.000Z","usable":false,"repositories":[{"githubRepoId":7,"fullName":"acme-labs/billing","private":true}],"createdAt":"2026-10-01T00:00:00.000Z"}`,
+      `{"id":"${TOKEN}","label":"invoices","kind":"classic","login":"ana-dev","scopes":"repo, read:org","expiresAt":null,"checkedAt":"2026-11-01T00:00:00.000Z","refusedAt":"2026-11-20T00:00:00.000Z","usable":false,"repositories":[{"githubRepoId":7,"fullName":"acme-labs/billing","private":true}],"stoppedShort":false,"createdAt":"2026-10-01T00:00:00.000Z"}`,
     );
   });
 

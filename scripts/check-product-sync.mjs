@@ -8,7 +8,7 @@
  * An edit that changes no decision and nothing the brief says (a typo, a
  * link) says so in a commit on the branch, with a trailer:
  *
- *   Product-Sync: fixes a typo in bots.md; no decision or brief text changes
+ *   Product-Sync: fixes a typo in mvp.md; no decision or brief text changes
  *
  * Run: node scripts/check-product-sync.mjs [--base <ref>]   (default origin/main)
  */
@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 /** The notes the brief and the decision list are kept in sync with. */
-const NOTE = /^product\/(design\/.+|archive\/.+|roadmap)\.md$/;
+const NOTE = /^product\/(archive\/.+|roadmap)\.md$/;
 const BRIEF = 'product/brief.html';
 const DECISIONS = 'product/decisions.md';
 const TRAILER = /^Product-Sync:[ \t]*\S/m;

@@ -16,7 +16,7 @@ import {
   LlmService,
 } from '@oppenheimer/backend-llm';
 import { botDefaultModel } from '@oppenheimer/shared';
-import { VoicePolishResolver } from '../application/voice-polish.resolver';
+import { VoicePolishResolver } from '../application/polish/voice-polish.resolver';
 import { PolishLlmAdapter } from '../infrastructure/polish-llm.adapter';
 
 class FakeDeploymentLlm extends LlmService {

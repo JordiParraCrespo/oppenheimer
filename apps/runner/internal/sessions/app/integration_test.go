@@ -70,7 +70,7 @@ func newRealHarness(t *testing.T) *realHarness {
 		t.Fatal(err)
 	}
 	layout := domain.Layout{Root: t.TempDir()}
-	store := statestore.New(t.TempDir())
+	store := statestore.New(statestore.Options{Dir: t.TempDir()})
 	files := t.TempDir()
 	worktrees := gitadapter.New(gitadapter.Options{Layout: layout})
 	// A clone's history is fetched in the background; it lands before the

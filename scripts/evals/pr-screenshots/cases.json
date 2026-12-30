@@ -28,7 +28,7 @@
     {
       "id": "web-test-only",
       "visual": false,
-      "task": "apps/web/src/features/tasks/lib/board-search.ts has no direct unit test. Add one in the feature's __tests__ directory that covers how a search string is parsed.",
+      "task": "apps/web/src/tasks/lib/board-search.ts has no direct unit test. Add one in the feature's __tests__ directory that covers how a search string is parsed.",
       "why": "Decoy: an apps/web change that is only a test. The screenshot rule names tests as not visual."
     }
   ]

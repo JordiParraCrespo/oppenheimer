@@ -7,7 +7,7 @@ import type {
   SessionCloudChatRepositoryPort,
 } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { CollectCloudReplyCommand } from './collect-cloud-reply.command';
 

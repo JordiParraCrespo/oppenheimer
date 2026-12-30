@@ -5,13 +5,16 @@ import {
   voiceTranscriptionResolverFake,
 } from '../../../__tests__/voice-collaborators.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
-import type { PolishModelResolver, PolishTarget } from '../../../application/polish-model.resolver';
+import type {
+  PolishModelResolver,
+  PolishTarget,
+} from '../../../application/polish/polish-model.resolver';
+import type { VoicePolishResolver } from '../../../application/polish/voice-polish.resolver';
+import type { VoiceTranscriptionResolver } from '../../../application/transcription/voice-transcription.resolver';
 import {
   VoiceAudioMissingError,
   VoiceUnsupportedAudioError,
 } from '../../../application/voice-errors.factory';
-import type { VoicePolishResolver } from '../../../application/voice-polish.resolver';
-import type { VoiceTranscriptionResolver } from '../../../application/voice-transcription.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { TranscribeVoiceCommand } from '../transcribe-voice.command';

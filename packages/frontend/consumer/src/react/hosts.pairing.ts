@@ -1,7 +1,8 @@
 'use client';
 
+import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { Time } from '@oppenheimer/shared/time';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { HostEntity, HostPairing } from '../modules/hosts/host.entity';
 import { hostsKeys } from './hosts.keys';
 import {
@@ -67,15 +68,16 @@ export function useHostPairing(
 
   // The clock: one timeout per token, at the moment it expires. A background
   // tab's timers are throttled but never fire early, so the token is never
-  // called dead while it can still pair.
-  useEffect(() => {
+  // called dead while it can still pair. It names the token it was set for, not
+  // the latest one, so a timer firing as a new token lands expires neither.
+  useSubscription(pairing, () => {
     if (!pairing) return;
 
     const remaining = Time.fromDate(pairing.expiresAt).since(Time.now()).toMilliseconds();
     if (remaining > MAX_TIMEOUT_MS) return;
     const timer = setTimeout(() => setExpiredId(pairing.id), Math.max(0, remaining));
     return () => clearTimeout(timer);
-  }, [pairing]);
+  });
 
   // A fresh token is never read as expired, not even for the render it
   // arrives in: nothing here has expired it yet.

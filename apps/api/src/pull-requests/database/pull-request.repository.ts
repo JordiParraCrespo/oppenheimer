@@ -4,7 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { likeContains } from '@oppenheimer/backend-core';
 import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
-import type { ReadGap } from '../../github/application/pull-request-access.port';
+import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
 import {
   type GithubRefusalCode,
@@ -12,7 +12,6 @@ import {
   type RepositoryWalk,
   type StoredVersion,
 } from '../domain/pull-request-sync.policy';
-import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { PullRequestResource } from '../pull-requests.resource';
 import { PullRequestOrmEntity } from './pull-request.orm-entity';
 import type {
@@ -24,6 +23,7 @@ import type {
   RepositorySyncState,
   StoredPullRequest,
 } from './pull-request.repository.port';
+import { PullRequestQueueMapper } from './pull-request-queue.mapper';
 import { PullRequestRepositorySyncOrmEntity } from './pull-request-repository-sync.orm-entity';
 
 /** The columns a write carries, in the order the `INSERT` names them. */

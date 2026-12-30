@@ -19,7 +19,7 @@ provider on.
 | Provider registration | `apps/api/src/auth/infrastructure/better-auth.config.ts`                        | Adds `socialProviders.google` **only** when both env vars are set         |
 | Callback route        | Better Auth                                        | Serves `${BETTER_AUTH_URL}/api/auth/callback/google`                      |
 | Account chooser       | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`prompt`)            | Sets `prompt: 'select_account'`, so Google always asks which account instead of reusing the last one |
-| Name mapping          | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`splitName`)          | Splits Google's `name` into the app's `firstName` / `lastName`            |
+| Name mapping          | `apps/api/src/auth/infrastructure/better-auth.util.ts` (`splitName`)            | Splits Google's `name` into the app's `firstName` / `lastName`            |
 | Capability detection  | `apps/api/src/capabilities/capabilities.module.ts` | Resolves `google_oauth` from config at boot, logs it, serves it over HTTP |
 | Capability endpoint   | `GET /api/v1/health/capabilities`                  | Tells clients whether the provider is configured                          |
 | Web button            | `packages/frontend/web/src/auth/components/social-login-buttons.tsx` | Hides once the capability read says Google is off |

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BotProvider } from '@oppenheimer/shared';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
-import { defaultBotProvider } from '../domain/model-provider-default.policy';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
+import { defaultBotProvider } from '../domain/model-access/model-provider-default.policy';
 
 /**
  * The provider a new bot starts on. What breaks if this regresses: a workspace

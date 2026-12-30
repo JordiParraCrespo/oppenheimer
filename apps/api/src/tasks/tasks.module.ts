@@ -29,18 +29,22 @@ import { UpdateMilestoneCommandHandler } from './commands/update-milestone/updat
 import { UpdateMilestoneHttpController } from './commands/update-milestone/update-milestone.http.controller';
 import { UpdateTaskCommandHandler } from './commands/update-task/update-task.command-handler';
 import { UpdateTaskHttpController } from './commands/update-task/update-task.http.controller';
+import { MilestoneMapper } from './database/milestone.mapper';
 import { MilestoneOrmEntity } from './database/milestone.orm-entity';
 import { MilestoneRepository } from './database/milestone.repository';
+import { PlanEventMapper } from './database/plan-event.mapper';
 import { PlanEventOrmEntity } from './database/plan-event.orm-entity';
 import { PlanEventRepository } from './database/plan-event.repository';
+import { TaskMapper } from './database/task.mapper';
 import { TaskOrmEntity } from './database/task.orm-entity';
 import { TaskRepository } from './database/task.repository';
 import { TaskSessionOrmEntity } from './database/task-session.orm-entity';
 import { TaskSessionRepository } from './database/task-session.repository';
 import { WorkAnalyticsRepository } from './database/work-analytics.repository';
-import { MilestoneMapper } from './milestone.mapper';
-import { PlanEventMapper } from './plan-event.mapper';
-import { PlanStatsMapper } from './plan-stats.mapper';
+import { MilestoneResponseMapper } from './dtos/milestone-response.mapper';
+import { PlanStatsResponseMapper } from './dtos/plan-stats-response.mapper';
+import { TaskResponseMapper } from './dtos/task-response.mapper';
+import { WorkAnalyticsResponseMapper } from './dtos/work-analytics-response.mapper';
 import { FindMilestoneHttpController } from './queries/find-milestone/find-milestone.http.controller';
 import { FindMilestoneQueryHandler } from './queries/find-milestone/find-milestone.query-handler';
 import { FindMilestonesHttpController } from './queries/find-milestones/find-milestones.http.controller';
@@ -62,7 +66,6 @@ import { FindWorkAnalyticsHttpController } from './queries/find-work-analytics/f
 import { FindWorkAnalyticsQueryHandler } from './queries/find-work-analytics/find-work-analytics.query-handler';
 import { FindWorkMilestonesHttpController } from './queries/find-work-milestones/find-work-milestones.http.controller';
 import { FindWorkMilestonesQueryHandler } from './queries/find-work-milestones/find-work-milestones.query-handler';
-import { TaskMapper } from './task.mapper';
 import {
   MILESTONE_REPOSITORY,
   PLAN_EVENT_REPOSITORY,
@@ -71,7 +74,6 @@ import {
   WORK_ANALYTICS_READER,
 } from './tasks.di-tokens';
 import { TaskResource } from './tasks.resource';
-import { WorkAnalyticsMapper } from './work-analytics.mapper';
 
 const httpControllers = [
   FindTasksHttpController,
@@ -151,10 +153,12 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     TaskMapper,
+    TaskResponseMapper,
     MilestoneMapper,
+    MilestoneResponseMapper,
     PlanEventMapper,
-    PlanStatsMapper,
-    WorkAnalyticsMapper,
+    PlanStatsResponseMapper,
+    WorkAnalyticsResponseMapper,
     TaskFilingResolver,
     WorkTaskLogResolver,
     { provide: TASK_REPOSITORY, useClass: TaskRepository },

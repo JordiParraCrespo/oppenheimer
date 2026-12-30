@@ -92,7 +92,8 @@ type TurnCutter interface {
 }
 
 // PageSource is a Source whose pages are read with their own transcriber,
-// not the chat view's.
+// not the chat view's. One that reads on from the middle of the file is given
+// the line before the page first, and what it makes of it is not on the page.
 type PageSource interface {
 	PageTranscriber() Transcriber
 }
@@ -129,6 +130,29 @@ type UsageSource interface {
 	NewMeter() LineMeter
 }
 
+// RecountSource is a UsageSource whose way of counting has changed: a file
+// read again may come out lower than it was once reported.
+type RecountSource interface {
+	// Counting is the way it counts now, raised with each such change: the
+	// control plane then replaces a bucket counted an earlier way instead of
+	// keeping the greater. A bucket an earlier way filled and this one leaves
+	// empty is still made, so that it is reported as zero.
+	Counting() int64
+}
+
+// SessionUsageSource is an agent whose conversations are not files of lines
+// and that measures them itself.
+type SessionUsageSource interface {
+	// NewSessionMeter measures one session from its start.
+	NewSessionMeter() SessionMeter
+}
+
+// SessionMeter adds to a session's running totals what its conversations used
+// since the last call. One it cannot reach adds nothing and is asked again.
+type SessionMeter interface {
+	Measure(session domain.Session, into Tally)
+}
+
 // LineMeter reads one file's lines into a session's running totals; source
 // is the file's name in them.
 type LineMeter interface {
@@ -142,6 +166,8 @@ type Tally interface {
 	// Call counts one tool call; knowsErrors is whether the agent says which
 	// calls failed.
 	Call(key ToolKey, knowsErrors bool)
+	// Uncalled makes a bucket without counting a call in it (RecountSource).
+	Uncalled(key ToolKey)
 	// Failed marks one of a bucket's calls as failed.
 	Failed(key ToolKey)
 	// Sample is a reading of one of the plan's windows.
@@ -185,6 +211,12 @@ type PromptReader interface {
 // waiting on the person to answer: app.Transcripts.OpenQuestion.
 type QuestionReader interface {
 	OpenQuestion(conversation string) (domain.Decision, bool)
+}
+
+// CommandReader is an agent whose transcript says which shell commands it has
+// asked to run and not had a result for: app.Transcripts.OpenCommands.
+type CommandReader interface {
+	OpenCommands(conversation string) []string
 }
 
 // CurrentReader is an agent that moves between conversations and whose

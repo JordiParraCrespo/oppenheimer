@@ -7,9 +7,9 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { ProfileMapper } from '../../profile.mapper';
 import { GetProfileQuery } from './get-profile.query';
 
 @ApiTags('Profile')
@@ -20,7 +20,7 @@ import { GetProfileQuery } from './get-profile.query';
 export class GetProfileHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
     @Inject(AVATAR_STORAGE)
     private readonly avatars: AvatarStoragePort,
   ) {}
@@ -29,7 +29,10 @@ export class GetProfileHttpController {
   @NoPolicy('reads the caller’s own account')
   @Version('1')
   @RequireScopes('profile:read')
-  @ApiOperation({ summary: 'Get the current user’s profile' })
+  @ApiOperation({
+    summary: 'Get the current user’s profile',
+    description: 'The caller’s own account: name, username, phone, job title and picture.',
+  })
   @ApiResponse({ status: 200, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

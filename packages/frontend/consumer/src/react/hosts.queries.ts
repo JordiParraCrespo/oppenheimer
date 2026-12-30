@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   HostEntity,
+  HostFinding,
   HostFolderSearch,
   HostFolders,
   HostPairing,
@@ -37,7 +38,7 @@ export function useHosts<TData = HostEntity[]>(options?: HostListOptions<TData>)
 }
 
 /**
- * {@link useHosts} for a section under a Suspense `QueryState`: no poll, and
+ * {@link useHosts} for a component under a Suspense `QueryState`: no poll, and
  * `select` reads less than the whole list, as there.
  */
 export function useSuspenseHosts<TData = HostEntity[]>(select?: (hosts: HostEntity[]) => TData) {
@@ -69,7 +70,7 @@ export function useHostPresence<TData = HostEntity[]>({
 }
 
 /**
- * {@link useHostPresence} for a section under `<Suspense>`: the same list, the
+ * {@link useHostPresence} for a component under `<Suspense>`: the same list, the
  * same poll, but it suspends until the first answer and throws a first
  * failure to the nearest error boundary, so `data` is always the hosts. A poll
  * that fails over hosts already drawn does not throw; it is `error` on the
@@ -104,7 +105,7 @@ type HostListOptions<TData> = Omit<
 
 /**
  * The one read of `GET /v1/hosts`, polling as `poll` says. Not in the barrel:
- * a feature reads `useHosts`, which never polls, or `useHostPresence`, and the
+ * an app reads `useHosts`, which never polls, or `useHostPresence`, and the
  * pairing flow polls it on `LIVE_POLL.pairing`.
  */
 export function useHostList<TData = HostEntity[]>(
@@ -278,6 +279,26 @@ export function useSuspenseHostPreferences(id: string) {
     queryFn: () => app.hosts.preferences(id),
     staleTime: 0,
     gcTime: 0,
+    retry: false,
+  });
+}
+
+/**
+ * What a host's runner finds on it, asked of it live: `null` from a runner too
+ * old to be asked. Mount the reader only while the host is
+ * online. Kept a minute, since a check
+ * runs programs on the host, and never retried on its own: a runner that did
+ * not answer in time is not helped by a second question.
+ */
+export function useHostDiagnosis(id: string) {
+  const app = useConsumerApp();
+  return useQuery<HostFinding[] | null, Error>({
+    queryKey: hostsKeys.diagnosis(id),
+    queryFn: () => app.hosts.diagnosis(id),
+    staleTime: 60_000,
+    // A host that came back, or was updated, is mounted again: what it said
+    // before is shown and asked anew.
+    refetchOnMount: 'always',
     retry: false,
   });
 }

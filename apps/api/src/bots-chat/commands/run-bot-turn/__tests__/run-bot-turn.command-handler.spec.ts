@@ -8,7 +8,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { None, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../../bots/application/model-access/turn-credentials.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import {
   botMessageRepositoryFake,
@@ -25,7 +25,6 @@ import { BotTurnFailureReportPolicy } from '../../../application/turns/bot-turn-
 import { BotTurnKeyFailoverResolver } from '../../../application/turns/bot-turn-key-failover.resolver';
 import { TurnCancelWatchFactory } from '../../../application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from '../../../application/turns/turn-write.factory';
-import { BotMessageMapper } from '../../../bot-message.mapper';
 import {
   type BotMessageRepositoryPort,
   TurnGoneError,
@@ -177,7 +176,7 @@ function setup(
       new FakeBotEngine(script),
       turnCredentialsFake(credentials),
       contexts,
-      new BotSteeringFactory(botTurnRepositoryFake(turns), new BotMessageMapper()),
+      new BotSteeringFactory(botTurnRepositoryFake(turns)),
     ),
     new TurnWriteFactory(botMessageRepositoryFake(messages), stream),
     new BotTurnFailureReportPolicy(reporter),

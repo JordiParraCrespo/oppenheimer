@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { type AggregateID, VersionConflictException } from '@oppenheimer/backend-ddd';
 import {
   BotSkillNameTakenError,
   BotSkillNotFoundError,
@@ -32,6 +32,9 @@ export class UpdateBotSkillCommandHandler
       throw new BotSkillNameTakenError({
         detail: `The bot already has a skill named "${skill.name}"`,
       });
+    }
+    if (outcome === 'changed') {
+      throw new VersionConflictException(`Skill "${skill.name}" changed since it was read`);
     }
     if (outcome === 'missing') throw new BotSkillNotFoundError();
     return skill.id;

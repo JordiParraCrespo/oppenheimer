@@ -22,12 +22,10 @@ import { RunAutomationCommand } from '../../../automations/commands/run-automati
 import type { AutomationTarget } from '../../../automations/domain/automation.types';
 import type { AutomationDetail } from '../../../automations/domain/automation-read.types';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
-import { toCreateAutomationInput } from '../../bot-automation-tool.mapper';
-import { routineTriggers } from '../../bot-routine-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
 import { cut } from '../../domain/tools/bot-tool-text.policy';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -35,8 +33,10 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+import { toCreateAutomationInput } from './bot-automation-input.factory';
 import { describePlace, describeState, describeTrigger } from './bot-automation-tools.factory';
 import { automationTriggerSchema } from './bot-routine-tools.factory';
+import { routineTriggers } from './bot-routine-triggers.factory';
 
 const NAME_MAX = 200;
 

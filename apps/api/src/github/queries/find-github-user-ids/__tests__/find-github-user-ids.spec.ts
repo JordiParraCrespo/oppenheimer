@@ -5,7 +5,6 @@ import {
 } from '../../../__tests__/github-ports.spec-support';
 import type { GithubTokenRecord } from '../../../database/github-token.repository.port';
 import type { GithubUserGrantRecord } from '../../../database/github-user-grant.repository.port';
-import { GithubTokenMapper } from '../../../github-token.mapper';
 import { FindGithubUserIdsQuery } from '../find-github-user-ids.query';
 import { FindGithubUserIdsQueryHandler } from '../find-github-user-ids.query-handler';
 
@@ -40,6 +39,7 @@ function tokenOf(githubUserId: number): GithubTokenRecord {
     scopes: 'repo',
     expiresAt: null,
     repositories: [],
+    stoppedShort: false,
     checkedAt: CHECKED_AT,
     refusedAt: null,
     createdAt: CHECKED_AT,
@@ -54,7 +54,7 @@ function handler(grant: number | null, tokens: number[]) {
     findOwn: async () => tokens.map(tokenOf),
   });
   return {
-    run: new FindGithubUserIdsQueryHandler(grants, store, new GithubTokenMapper()),
+    run: new FindGithubUserIdsQueryHandler(grants, store),
     grants,
     store,
   };

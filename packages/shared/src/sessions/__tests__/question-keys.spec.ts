@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionDecisionQuestion } from '../../schemas/session-decision.schema.js';
-import { permissionKeys, questionKeys } from '../question-keys.js';
+import { permissionKeys, questionKeys, questionPickerOf } from '../question-keys.js';
 
 /**
  * The keys that answer Claude Code's question picker. Each case is one that
@@ -9,6 +9,8 @@ import { permissionKeys, questionKeys } from '../question-keys.js';
  * leaves the agent waiting on a picker nobody sees.
  */
 const DOWN = '\u001b[B';
+const RIGHT = '\u001b[C';
+const LEFT = '\u001b[D';
 
 const scope: SessionDecisionQuestion = {
   header: 'Scope',
@@ -30,6 +32,15 @@ const platforms: SessionDecisionQuestion = {
     { label: 'Android', description: null },
   ],
 };
+
+const dozen: SessionDecisionQuestion = {
+  header: 'Letter',
+  question: 'Which letter?',
+  multiSelect: false,
+  options: [...'ABCDEFGHIJKL'].map((label) => ({ label, description: null })),
+};
+const down = (times: number) => Array<string>(times).fill(DOWN);
+const up = (times: number) => Array<string>(times).fill('\u001b[A');
 
 describe('questionKeys', () => {
   it('answers a lone choice with its number, which sends it', () => {
@@ -80,6 +91,184 @@ describe('questionKeys', () => {
         ],
       ),
     ).toEqual(['2', '1', DOWN, DOWN, DOWN, DOWN, '\r', '1']);
+  });
+});
+
+// The keys that answer Qwen Code's dialog, each case played into 0.28.4 and
+// 0.33.1 in tmux. What breaks these: Claude Code's keys typed into it, which
+// left a question with several answers waiting for good, and recorded the
+// second question's answer as the first's.
+describe("Qwen Code's question picker", () => {
+  const { keys, gapMs } = questionPickerOf('qwen');
+
+  it('answers a lone choice as Claude Code’s is, by number or in words', () => {
+    expect(keys([scope], [{ picks: [2], other: null }])).toEqual(['3']);
+    expect(keys([scope], [{ picks: [], other: 'Only icons' }])).toEqual(['4', 'Only icons', '\r']);
+  });
+
+  it('ticks each pick with Space, and sends a lone question with nothing after its Enter', () => {
+    expect(keys([platforms], [{ picks: [0, 2], other: null }])).toEqual(['1', ' ', '3', ' ', '\r']);
+    expect(keys([platforms], [{ picks: [1], other: 'Linux\nand BSD' }])).toEqual([
+      '2',
+      ' ',
+      '4',
+      'Linux and BSD',
+      '\r',
+    ]);
+  });
+
+  it('answers each tab in turn, then sends the review with Enter', () => {
+    expect(
+      keys(
+        [scope, platforms],
+        [
+          { picks: [1], other: null },
+          { picks: [0], other: null },
+        ],
+      ),
+    ).toEqual(['2', '1', ' ', '\r', '\r']);
+  });
+
+  // 0.28.4 moves on by two tabs after typed words, which skipped a question.
+  it('finds the next question from the first tab after an answer in words', () => {
+    expect(
+      keys(
+        [scope, platforms, scope],
+        [
+          { picks: [], other: 'Icons' },
+          { picks: [], other: 'Linux' },
+          { picks: [], other: 'Fonts' },
+        ],
+      ),
+    ).toEqual([
+      ...['4', 'Icons', '\r', LEFT, LEFT, RIGHT],
+      ...['4', 'Linux', '\r', LEFT, LEFT, LEFT, RIGHT, RIGHT],
+      ...['4', 'Fonts', '\r', '\r'],
+    ]);
+  });
+
+  it('waits out the 150 ms it takes to move to the next question', () => {
+    expect(gapMs).toBeGreaterThan(150);
+  });
+});
+
+/**
+ * Codex's, OpenCode's and Antigravity's pickers. Each case was played into the
+ * CLI in tmux (Codex 0.180.0, OpenCode 1.19.6, Antigravity 1.6.4) and its
+ * conversation kept the answers said here.
+ */
+const paste = (words: string) => `\u001b[200~${words}\u001b[201~`;
+const word = (other: string) => ({ picks: [], other });
+const pick = (...picks: number[]) => ({ picks, other: null });
+
+describe("Codex's question picker", () => {
+  const { keys } = questionPickerOf('codex');
+
+  // What breaks this: a key after the last pick lands in Codex's prompt.
+  it('answers each question with its number, the last of which sends them all', () => {
+    expect(keys([scope], [pick(1)])).toEqual(['2']);
+    expect(keys([scope, scope], [pick(1), pick(0)])).toEqual(['2', '1']);
+  });
+
+  // What breaks this: typed words, which Codex still holds back as the Enter
+  // comes, so it asks to send the question with no answer.
+  it('pastes words of the person’s own into the notes of the row Codex adds', () => {
+    expect(keys([scope, scope], [word('use\nduckdb'), pick(0)])).toEqual([
+      DOWN,
+      DOWN,
+      DOWN,
+      '\t',
+      paste('use duckdb'),
+      '\r',
+      '1',
+    ]);
+  });
+});
+
+describe("OpenCode's question picker", () => {
+  const { keys } = questionPickerOf('opencode');
+
+  it('answers a lone choice by number or in words, which sends it with no review', () => {
+    expect(keys([scope], [pick(1)])).toEqual(['2']);
+    expect(keys([scope], [word('Only icons')])).toEqual(['4', paste('Only icons'), '\r']);
+  });
+
+  it('leaves a question that takes several with Tab, and confirms the review', () => {
+    expect(keys([platforms, scope], [{ picks: [0, 2], other: 'TV' }, pick(1)])).toEqual([
+      '1',
+      '3',
+      '4',
+      paste('TV'),
+      '\r',
+      '\t',
+      '2',
+      '\r',
+    ]);
+    expect(keys([platforms], [pick(1)])).toEqual(['2', '\t', '\r']);
+  });
+
+  // What breaks this: a row past the ninth typed as two digits, the first of
+  // which picks another option, or walked to from wherever the person left the
+  // cursor in the terminal.
+  it('walks to a row that has no number', () => {
+    expect(keys([dozen], [pick(10)])).toEqual(['\t', ...down(10), '\r']);
+    expect(keys([{ ...dozen, multiSelect: true }], [{ picks: [10, 1], other: 'TV' }])).toEqual([
+      '\t',
+      '\t',
+      '2',
+      ...down(9),
+      '\r',
+      ...down(2),
+      '\r',
+      paste('TV'),
+      '\r',
+      '\t',
+      '\r',
+    ]);
+  });
+});
+
+describe("Antigravity's question picker", () => {
+  const { keys } = questionPickerOf('antigravity');
+
+  it('answers one choice by number or in words, with no review after the last', () => {
+    expect(keys([scope, scope], [pick(1), word('Only icons')])).toEqual([
+      '2',
+      '4',
+      paste('Only icons'),
+      '\r',
+    ]);
+  });
+
+  // What breaks this: a second Enter after the words, which answers the next
+  // question with whatever its cursor is on.
+  it('sends the ticks with one Enter, the words’ own when there are some', () => {
+    expect(keys([platforms], [pick(0, 2)])).toEqual(['1', '3', '\r']);
+    expect(keys([platforms], [{ picks: [0], other: 'TV' }])).toEqual(['1', '4', paste('TV'), '\r']);
+  });
+
+  // What breaks this: a row past the ninth typed as two digits, the first of
+  // which picks another option, or walked to from wherever the person left the
+  // cursor in the terminal.
+  it('walks to a row that has no number', () => {
+    expect(keys([dozen], [word('TV')])).toEqual([...up(12), ...down(12), '\r', paste('TV'), '\r']);
+    expect(keys([{ ...dozen, multiSelect: true }], [pick(10, 1)])).toEqual([
+      ...up(12),
+      '2',
+      ...down(9),
+      ' ',
+      '\r',
+    ]);
+  });
+});
+
+describe('questionPickerOf', () => {
+  it('answers any agent without a picker of its own as Claude Code', () => {
+    const claude = questionPickerOf('claude-code');
+    expect(claude).toEqual({ keys: questionKeys, gapMs: 120 });
+    expect(questionPickerOf(null)).toBe(claude);
+    expect(questionPickerOf('grok')).toBe(claude);
+    expect(questionPickerOf('toString')).toBe(claude);
   });
 });
 

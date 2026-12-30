@@ -167,6 +167,13 @@ export class WorkSessionOrmEntity {
   stoppedAt!: Date | null;
 
   /**
+   * Since when a stop is owed to the host: one the API recorded and the host
+   * has not been seen to carry out. A hello and a heartbeat send it again.
+   */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  stopOwedSince!: Date | null;
+
+  /**
    * Where the agent is launched: inside that checkout, with the others as
    * siblings. Null starts it in the session directory with every checkout a peer.
    * A boolean on the checkout row could only express the first.
@@ -289,14 +296,14 @@ export class WorkSessionOrmEntity {
    * The pull requests the agent asked to be woken by (`SessionWatchedPull[]`),
    * folded from `pull.watched`; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   watchedPulls!: unknown;
 
   /**
    * The files the agent shared (`SessionSharedFile[]`), folded from
    * `file.shared`, the last 20; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   sharedFiles!: unknown;
 
   /**

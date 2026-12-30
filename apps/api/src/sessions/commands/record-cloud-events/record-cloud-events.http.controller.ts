@@ -54,6 +54,7 @@ export class RecordCloudEventsHttpController {
     description: 'The session with that id is not a Claude Code cloud session',
     code: 'SESSIONS_054',
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async record(
     @CurrentAccessScope() scope: AccessScope,

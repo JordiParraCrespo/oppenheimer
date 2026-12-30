@@ -5,7 +5,7 @@ import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
-} from '../../../bots/application/turn-credentials.port';
+} from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import { BOT_ENGINE } from '../../bots-chat.di-tokens';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';

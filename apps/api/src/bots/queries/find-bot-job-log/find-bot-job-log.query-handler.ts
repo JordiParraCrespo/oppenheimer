@@ -1,6 +1,6 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotComputerFileResponse } from '@oppenheimer/shared';
-import { BotComputerResolver } from '../../application/bot-computer.resolver';
+import { BotComputerResolver } from '../../application/home/bot-computer.resolver';
 import { FindBotJobLogQuery } from './find-bot-job-log.query';
 
 /** The end of one job's log, read off the bot's host now. */

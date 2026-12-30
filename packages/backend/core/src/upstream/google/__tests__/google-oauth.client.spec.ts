@@ -122,7 +122,10 @@ describe.each(INTEGRATIONS)('GoogleOAuthClient for $system', (integration) => {
       answers = [refusal('userRateLimitExceeded'), json(200, {})];
       const google = client();
 
-      await expect(read(google)).rejects.toMatchObject({ ...paused, detail: 'Quota exceeded' });
+      await expect(read(google)).rejects.toMatchObject({
+        ...paused,
+        detail: expect.stringContaining('asked us to slow down'),
+      });
       await expect(read(google)).rejects.toMatchObject(paused);
       await expect(read(google, BEN)).resolves.toMatchObject({ status: 200 });
       expect(received).toHaveLength(2);

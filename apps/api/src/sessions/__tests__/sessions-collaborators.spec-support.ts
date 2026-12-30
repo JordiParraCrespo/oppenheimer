@@ -8,14 +8,14 @@ import { hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
 import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
-import { CloudTaskFactory } from '../application/cloud-task.factory';
-import { RepositoryTokenFactory } from '../application/repository-token.factory';
-import { SessionConversationResolver } from '../application/session-conversation.resolver';
-import { SessionLaunchSpecFactory } from '../application/session-launch.factory';
-import { SessionLaunchCredentials } from '../application/session-launch-credentials.resolver';
-import { SessionNamingResolver } from '../application/session-naming.resolver';
+import { CloudTaskFactory } from '../application/cloud/cloud-task.factory';
+import { RepositoryTokenFactory } from '../application/launch/repository-token.factory';
+import { SessionLaunchSpecFactory } from '../application/launch/session-launch.factory';
+import { SessionLaunchCredentials } from '../application/launch/session-launch-credentials.resolver';
+import { SessionPlanFactory } from '../application/launch/session-plan.factory';
+import { SessionConversationResolver } from '../application/naming/session-conversation.resolver';
+import { SessionNamingResolver } from '../application/naming/session-naming.resolver';
 import { SessionOwnerGithubResolver } from '../application/session-owner-github.resolver';
-import { SessionPlanFactory } from '../application/session-plan.factory';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
 import {
   cloudFilesFake,

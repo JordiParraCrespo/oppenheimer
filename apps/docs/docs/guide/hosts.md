@@ -110,7 +110,7 @@ A host is **Offline** when its runner is not connected: the machine is off or as
 - After a **reboot**, sessions come back stopped; opening one restarts it in the same worktree, and its **Restart** button does the same. A session marked kept (`runner sessions keep`, run from inside it) restarts on its own.
 - Automations defer runs aimed at an offline host; bots check that a host is online before starting work.
 
-When a terminal says the host is offline, **How to fix** gives the commands to run on the host (`oppenheimer-runner status`, the log, a reinstall) and a troubleshooting prompt you can hand to an agent there.
+When a host stays offline or misbehaves, see [When a host is not well](host-problems.md).
 
 ## Removing a host
 

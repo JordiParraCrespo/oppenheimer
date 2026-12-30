@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredential } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import { expectVoiceError } from '../../__tests__/voice-errors.spec-support';
 import { elevenlabsSpeechFake, openAiSpeechFake } from '../../__tests__/voice-ports.spec-support';
 import { VoiceErrors } from '../../domain/voice.errors';
-import { ElevenlabsSynthesisResolver } from '../elevenlabs-synthesis.resolver';
-import { OpenAiSynthesisResolver } from '../openai-synthesis.resolver';
+import { ElevenlabsSynthesisResolver } from '../synthesis/elevenlabs-synthesis.resolver';
+import { OpenAiSynthesisResolver } from '../synthesis/openai-synthesis.resolver';
 import { VoiceSynthesisNotConfiguredError } from '../voice-errors.factory';
 
 /**

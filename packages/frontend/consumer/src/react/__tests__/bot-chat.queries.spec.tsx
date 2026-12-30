@@ -17,6 +17,7 @@ import {
 } from '../../modules/bots';
 import { BotApprovalEntity } from '../../modules/bots/bot-conversation.entity';
 import { useBotLive } from '../bot-chat.queries';
+import { botsKeys } from '../bots.keys';
 import { fakeKernel } from './fake-kernel';
 
 const CONVERSATION = ['bots', 'detail', 'bot-1', 'conversation'];
@@ -141,6 +142,21 @@ describe('useBotLive', () => {
     expect(chat.order).toEqual(['onStatus', 'onEvent', 'open']);
     unmount();
     expect(chat.stream.dispose).toHaveBeenCalled();
+  });
+
+  it('closes one bot’s stream and opens the next’s when the chat shows another', () => {
+    const chat = setup();
+    chat.queryClient.setQueryData(botsKeys.conversation('bot-2'), read('running'));
+    const { rerender } = renderHook(({ id }) => useBotLive(id), {
+      wrapper: chat.wrapper,
+      initialProps: { id: 'bot-1' },
+    });
+    rerender({ id: 'bot-1' });
+    expect(chat.openStream).toHaveBeenCalledTimes(1);
+
+    rerender({ id: 'bot-2' });
+    expect(chat.stream.dispose).toHaveBeenCalledTimes(1);
+    expect(chat.openStream).toHaveBeenLastCalledWith('bot-2');
   });
 
   it('reads the conversation, the goal, the loop, the follow-ups and the card again each time the stream comes up', async () => {

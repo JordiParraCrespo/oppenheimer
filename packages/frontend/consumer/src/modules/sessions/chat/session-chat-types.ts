@@ -78,6 +78,13 @@ export interface ChatToolCall {
   /** What `AskUserQuestion` asks, in order. */
   questions: ChatQuestion[] | null;
   /**
+   * The agent whose own dialog asks `questions`, which says the keys that
+   * answer it (`questionPickerOf`). The host names it, so a guest of a shared
+   * session, who is not told the agent, answers it right too. None for Claude
+   * Code's, whose transcript names no dialog.
+   */
+  dialog: string | null;
+  /**
    * The answers, by question, once they are in: read off the result's text,
    * since the host sends the words and not the CLI's own record of them.
    * Empty when the text could not be read; none while it waits.

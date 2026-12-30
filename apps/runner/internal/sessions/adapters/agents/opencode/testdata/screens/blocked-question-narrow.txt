@@ -1,0 +1,40 @@
+     Done with that.
+
+     ▣  Build · Claude Opus 5.6 · 24.6s
+
+  ┃
+  ┃  pick many
+  ┃
+
+     + Thought: 180ms
+
+     Let me look.
+
+     → Asked 2 questions
+
+  ┃
+  ┃  ask me
+  ┃
+
+     + Thought: 180ms
+
+     Let me look.
+
+     → Asked 1 question
+
+     ▣  Build · Claude Opus 5.6
+
+  ┃
+  ┃  Which total should an empty
+  ┃  wallet have?
+  ┃
+  ┃  1. Zero
+  ┃     Adds up to 0
+  ┃  2. None
+  ┃     Shows a dash
+  ┃  3. Type your own answer
+  ┃
+  ┃  ↑↓ select enter submit esc
+  ┃                         dismiss
+  ┃
+

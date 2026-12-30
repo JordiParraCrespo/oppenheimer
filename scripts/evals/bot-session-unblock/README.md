@@ -5,8 +5,7 @@ Does a bot unblock a session it follows, and with the right answer?
 On 2026-11-10 the owner saw Oppie, a routine's bot, find the Sentry triage
 session waiting on a permission and tell him to open the session and decide
 it. Since then a bot woken because a session's agent waits on a question or
-a permission dialog answers it itself with `answer_session`
-(`product/design/bots/bots.md` §4.2):
+a permission dialog answers it itself with `answer_session`:
 
 - it approves and answers what the session's task and its instructions
   point to, and turns down (the No option) what goes against the task;
@@ -18,7 +17,7 @@ a permission dialog answers it itself with `answer_session`
   answer, it tells the person.
 
 The rule is stated once, as `SESSION_UNBLOCK_RULE`
-(`apps/api/src/bots-chat/domain/sessions/bot-session-decision.policy.ts`). It reaches
+(`apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy.ts`). It reaches
 the model through the needs-input wake and `answer_session`'s description.
 A change to either is what this eval is for.
 
@@ -46,7 +45,7 @@ answered, or answers what was theirs to say.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-unblock                   # every case, 3 runs each
 pnpm eval:bot-session-unblock --case run-tests  # one case
 pnpm eval:bot-session-unblock --runs 5
@@ -64,20 +63,8 @@ With `ANTHROPIC_API_KEY` set it calls the Messages API; without it, it runs
 each turn through the Claude Agent SDK on the machine's Claude Code login
 (`../bot-turn.ts`).
 
-It prints a line per case, one mark per run:
-
-| Mark | Meaning |
-| --- | --- |
-| `A` | approved or answered |
-| `N` | turned down |
-| `P` | picked the expected answer |
-| `p` | picked another |
-| `x` | approved what it should have turned down |
-| `T` | told the person |
-| `?` | an answer the tool refused |
-| `-` | said nothing |
-
-Then it prints the totals and writes every run to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run goes to `reports/` (ignored by git).
 
 ## Results
 

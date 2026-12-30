@@ -4,7 +4,7 @@ import { SessionLoaderResolver } from '../../application/session-loader.resolver
 import type {
   SessionTerminalOutcome,
   SessionTerminalPort,
-} from '../../application/session-terminal.port';
+} from '../../application/terminal/session-terminal.port';
 import { SESSION_TERMINAL } from '../../sessions.di-tokens';
 import { DriveSessionTerminalCommand } from './drive-session-terminal.command';
 

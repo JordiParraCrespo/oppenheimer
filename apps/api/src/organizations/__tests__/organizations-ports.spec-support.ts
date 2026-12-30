@@ -23,6 +23,7 @@ export function workspaceLookupFake(
     slugOf: vi.fn(answers.slugOf ?? fake.unexpected('slugOf')),
     isMember: vi.fn(answers.isMember ?? fake.unexpected('isMember')),
     ownedBy: vi.fn(answers.ownedBy ?? fake.unexpected('ownedBy')),
+    ownedOnlyBy: vi.fn(answers.ownedOnlyBy ?? fake.unexpected('ownedOnlyBy')),
     ownerOf: vi.fn(answers.ownerOf ?? fake.unexpected('ownerOf')),
   });
 }

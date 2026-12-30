@@ -1,0 +1,40 @@
+
+  Done: sum starts at 0.
+
+  Explored 1 file · 0s (↑4 ↓13)
+
+┃ Explain
+
+  Sentence 0 says a distinct thing about
+  reduce. Sentence 1 says a distinct thing
+  about reduce. Sentence 2 says a distinct
+  thing about reduce. Sentence 3 says a
+  distinct thing about reduce. Sentence 4
+  says a distinct thing about reduce.
+  Sentence 5 says a distinct thing about
+  reduce. Sentence 6 says a distinct thing
+  about reduce. Sentence 7 says a distinct
+  thing about reduce. Sentence 8 says a
+  distinct thing about reduce. Sentence 9
+  says a distinct thing about reduce.
+
+┃ And then this
+
+┃ Tidy
+
+● Running rm -rf build
+
+────────────────────────────────────────────
+  Permission needed · Choose one   Command
+
+  Would you like to run the following comman
+  Reason: command may remove files forcefull
+  $ # runs in your shell (/bin/bash)
+    rm -rf build
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for this exa
+    3. No
+
+────────────────────────────────────────────
+enter confirm    esc cancel

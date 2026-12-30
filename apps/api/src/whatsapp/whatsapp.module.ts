@@ -40,15 +40,22 @@ import { UpdateWhatsappAccountCommandHandler } from './commands/update-whatsapp-
 import { UpdateWhatsappAccountHttpController } from './commands/update-whatsapp-account/update-whatsapp-account.http.controller';
 import { UpdateWhatsappChatGrantCommandHandler } from './commands/update-whatsapp-chat-grant/update-whatsapp-chat-grant.command-handler';
 import { UpdateWhatsappChatGrantHttpController } from './commands/update-whatsapp-chat-grant/update-whatsapp-chat-grant.http.controller';
+import { WhatsappAccountMapper } from './database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from './database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from './database/whatsapp-account.repository';
+import { WhatsappChatGrantMapper } from './database/whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from './database/whatsapp-chat-grant.orm-entity';
 import { WhatsappChatGrantRepository } from './database/whatsapp-chat-grant.repository';
 import { WhatsappChatRouteRepository } from './database/whatsapp-chat-route.repository';
+import { WhatsappKnownChatMapper } from './database/whatsapp-known-chat.mapper';
 import { WhatsappKnownChatOrmEntity } from './database/whatsapp-known-chat.orm-entity';
 import { WhatsappKnownChatRepository } from './database/whatsapp-known-chat.repository';
+import { WhatsappMessageMapper } from './database/whatsapp-message.mapper';
 import { WhatsappMessageOrmEntity } from './database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from './database/whatsapp-message.repository';
+import { WhatsappSendClaimOrmEntity } from './database/whatsapp-send-claim.orm-entity';
+import { WhatsappAccountResponseMapper } from './dtos/whatsapp-account-response.mapper';
+import { WhatsappChatGrantResponseMapper } from './dtos/whatsapp-chat-grant-response.mapper';
 import { OggOpusVoiceNoteDecoderAdapter } from './infrastructure/ogg-opus-voice-note-decoder.adapter';
 import { RelayWhatsappDeviceAdapter } from './infrastructure/relay-whatsapp-device.adapter';
 import { FindWhatsappAccountsHttpController } from './queries/find-whatsapp-accounts/find-whatsapp-accounts.http.controller';
@@ -71,10 +78,6 @@ import {
   WHATSAPP_MESSAGE_REPOSITORY,
 } from './whatsapp.di-tokens';
 import { WhatsappResource } from './whatsapp.resource';
-import { WhatsappAccountMapper } from './whatsapp-account.mapper';
-import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
-import { WhatsappKnownChatMapper } from './whatsapp-known-chat.mapper';
-import { WhatsappMessageMapper } from './whatsapp-message.mapper';
 
 const httpControllers = [
   FindWhatsappAccountsHttpController,
@@ -155,6 +158,7 @@ const queryHandlers: Provider[] = [
     TypeOrmModule.forFeature([
       WhatsappAccountOrmEntity,
       WhatsappMessageOrmEntity,
+      WhatsappSendClaimOrmEntity,
       WhatsappChatGrantOrmEntity,
       WhatsappKnownChatOrmEntity,
     ]),
@@ -165,8 +169,10 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     WhatsappAccountMapper,
+    WhatsappAccountResponseMapper,
     WhatsappMessageMapper,
     WhatsappChatGrantMapper,
+    WhatsappChatGrantResponseMapper,
     WhatsappKnownChatMapper,
     WhatsappChatResolver,
     WhatsappChatRoutesResolver,

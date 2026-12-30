@@ -1,0 +1,40 @@
+
+                                                                                                                      ▲
+   read it
+
+
+
+   + Thought
+
+   Let me look.
+
+   Read wallet.js
+
+   Done with that.
+
+
+
+   patch it                                                                                                           █
+                                                                                                                      █
+                                                                                                                      █
+                                                                                                                      █
+   + Thought                                                                                                          █
+                                                                                                                      █
+   Let me look.                                                                                                       █
+                                                                                                                      █
+   Edit wallet.js                                                                                                     █
+                                                                                                                      █
+                                                                                                                      ▼
+
+ ┌─Approval required: Edit────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                                                                                                    │
+ │ Tool has side effects and requires approval                                                                        │
+ │ {"file_path":"/tmp/zc/app/wallet.js","old_string":"a + b)","new_string":"a + b, 0)","replace_all":false}           │
+ │   Allow once                                                                                                       │
+ │   Always allow in this project                                                                                     │
+ │ > Deny                                                                                                             │
+ │ Up/Down choose, Enter confirms, Esc denies                                                                         │
+ │                                                                                                                    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+

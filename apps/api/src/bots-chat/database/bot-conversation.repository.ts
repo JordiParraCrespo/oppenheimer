@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
-import { type BotConversationChatRecord, BotConversationMapper } from '../bot-conversation.mapper';
 import {
   type ChannelConversationStart,
   channelConversationFor,
 } from '../domain/channels/bot-channel-turn.policy';
+import { type BotConversationChatRecord, BotConversationMapper } from './bot-conversation.mapper';
 import type {
   BotChannelChat,
   BotConversationRepositoryPort,

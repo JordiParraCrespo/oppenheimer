@@ -6,28 +6,29 @@ problems), then dropped into `apps/api/src/` for `pnpm check:api-structure`,
 `pnpm --filter @oppenheimer/api arch` and `tsc --noEmit`. The only compile
 error was the one a real module fixes in `packages/shared`: `bookmarks:read`
 and `bookmarks:write` are not in the scope catalog, and `renameBookmarkSchema`
-has to be written there. Replace the names; keep the shape.
+has to be written there. `scripts/practices/samples.test.mjs` runs the
+practices over them all. Replace the names; keep the shape.
 
 It shows the four pieces the generator most often gets wrong:
 
 - a **paginated read the module owns**: the list is declared on the module's
   own repository port, bounded by `page` and `limit`, read through the
-  request's `AccessScope`, and answered as a `PaginatedResponseDto` with
+  request's `AccessScope`, and answered as a `pageSchema` with
   `meta.total`;
 - a **repository port and its adapter**: tenant-scoped, so the port does not
   extend `RepositoryPort` and the adapter extends `ScopedRepositoryBase`; the
   write is versioned;
 - a **command** that answers only the id, with the controller reading the
   result back through a query;
-- a **mapper limited to translation**: domain ↔ ORM ↔ response, and the page
-  envelope. No rule, no domain event, no default the domain decides.
+- two **mappers limited to translation**, each in the layer it serves: rows ↔
+  domain in `database/`, the answer and its page envelope in `dtos/`. No rule,
+  no domain event, no default the domain decides.
 
 ```
 bookmarks/
 ├── bookmarks.module.ts
 ├── bookmarks.di-tokens.ts
 ├── bookmarks.resource.ts
-├── bookmark.mapper.ts
 ├── domain/
 │   ├── bookmark.entity.ts
 │   ├── bookmarks.errors.ts
@@ -35,10 +36,12 @@ bookmarks/
 ├── application/
 │   └── bookmark-errors.factory.ts
 ├── database/
+│   ├── bookmark.mapper.ts
 │   ├── bookmark.orm-entity.ts
 │   ├── bookmark.repository.port.ts
 │   └── bookmark.repository.ts
 ├── commands/rename-bookmark/
+│   ├── __tests__/rename-bookmark.command-handler.spec.ts
 │   ├── rename-bookmark.command.ts
 │   ├── rename-bookmark.command-handler.ts
 │   ├── rename-bookmark.http.controller.ts
@@ -51,7 +54,12 @@ bookmarks/
 ├── queries/find-bookmark/            # no controller: the rename's read-back
 │   ├── find-bookmark.query.ts
 │   └── find-bookmark.query-handler.ts
-└── dtos/bookmark.response.dto.ts
+├── dtos/
+│   ├── bookmark.response.dto.ts
+│   └── bookmark-response.mapper.ts
+└── __tests__/
+    ├── bookmark.entity.spec.ts
+    └── bookmarks-ports.spec-support.ts   # the port's fake, for every handler's spec
 ```
 
 Not shown, because they are not the module's code: the migration
@@ -286,9 +294,9 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService, Paginated, writeVersioned } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
-import { BookmarkMapper } from '../bookmark.mapper';
 import { BookmarkResource } from '../bookmarks.resource';
 import type { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkMapper } from './bookmark.mapper';
 import { BookmarkOrmEntity } from './bookmark.orm-entity';
 import type { BookmarkRepositoryPort, FindBookmarksParams } from './bookmark.repository.port';
 
@@ -342,23 +350,19 @@ export class BookmarkRepository
 }
 ```
 
-## The mapper: `bookmark.mapper.ts`
+## The mapper between rows and the domain: `database/bookmark.mapper.ts`
 
-Field-for-field translation and the page envelope, and nothing else. It is where a response DTO is built: a controller that writes `new BookmarkResponseDto()` or `as BookmarkResponseDto` fails `response-dto-outside-mapper`. A rule (a cursor codec, a default, the events a write owes) is a `domain/*.policy.ts` or `*.factory.ts`, and a mapper that imports a `*.domain-event.ts` fails `mapper-imports-domain-event`.
+Field-for-field translation for the repository beside it, and nothing else. A rule (a cursor codec, a default, the events a write owes) is a `domain/*.policy.ts` or `*.factory.ts`, and a mapper that imports a `*.domain-event.ts` fails `mapper-imports-domain-event`. It names nothing of `dtos/` (`database-knows-no-response`).
 
 ```typescript
 import { Injectable } from '@nestjs/common';
-import { toPageMeta } from '@oppenheimer/backend-core';
-import type { Mapper, Paginated } from '@oppenheimer/backend-ddd';
-import { BookmarkOrmEntity } from './database/bookmark.orm-entity';
-import { BookmarkEntity } from './domain/bookmark.entity';
-import { BookmarkPageResponseDto, BookmarkResponseDto } from './dtos/bookmark.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkOrmEntity } from './bookmark.orm-entity';
 
 /** Translation only: no rule, no default the domain decides, no domain event. */
 @Injectable()
-export class BookmarkMapper
-  implements Mapper<BookmarkEntity, BookmarkOrmEntity, BookmarkResponseDto>
-{
+export class BookmarkMapper implements PersistenceMapper<BookmarkEntity, BookmarkOrmEntity> {
   toPersistence(entity: BookmarkEntity): BookmarkOrmEntity {
     const record = new BookmarkOrmEntity();
     record.id = entity.id;
@@ -377,14 +381,79 @@ export class BookmarkMapper
       props: { organizationId: record.organizationId, title: record.title, url: record.url },
     });
   }
+}
+```
 
+## The answer: `packages/api-contracts/src/bookmarks/bookmark.response.schema.ts`
+
+The answer is a Zod schema. `.meta({ id })` is the name the OpenAPI document and the generated client give it. An instant is an ISO string (`instantSchema`). The folder's `index.ts` exports the file (`export * from './bookmark.response.schema.js';`), and the API reads it as `@oppenheimer/api-contracts/bookmarks`.
+
+```typescript
+import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
+import { z } from 'zod';
+import { pageSchema } from '../common/index.js';
+
+export const bookmarkResponseSchema = z
+  .object({
+    id: uuidSchema,
+    title: z.string(),
+    url: z.string(),
+    createdAt: instantSchema,
+    updatedAt: instantSchema,
+  })
+  .meta({ id: 'BookmarkResponseDto' });
+
+export const bookmarkPageMetaSchema = z
+  .object({
+    total: z.number().meta({ description: 'Bookmarks that match, across all pages.' }),
+    page: z.number().meta({ description: '1-based page number.' }),
+    limit: z.number().meta({ description: 'Bookmarks per page.' }),
+    totalPages: z.number(),
+  })
+  .meta({ id: 'BookmarkPageMetaDto' });
+
+export const bookmarkPageResponseSchema = pageSchema(
+  bookmarkResponseSchema,
+  bookmarkPageMetaSchema,
+).meta({ id: 'BookmarkPageResponseDto' });
+```
+
+## Its classes: `dtos/bookmark.response.dto.ts`
+
+One line for each schema a route names. A class with fields of its own fails `hand-written-response`.
+
+```typescript
+import {
+  bookmarkPageResponseSchema,
+  bookmarkResponseSchema,
+} from '@oppenheimer/api-contracts/bookmarks';
+import { createZodDto } from 'nestjs-zod';
+
+export class BookmarkResponseDto extends createZodDto(bookmarkResponseSchema) {}
+
+export class BookmarkPageResponseDto extends createZodDto(bookmarkPageResponseSchema) {}
+```
+
+## The mapper that builds the answer: `dtos/bookmark-response.mapper.ts`
+
+The fields a client is shown, and the page envelope. It is the one place a response DTO is built: a controller that writes `new BookmarkResponseDto()` or `as BookmarkResponseDto` fails `response-dto-outside-mapper`. It is handed the entity and never sees the ORM record (`orm-entity-stays-in-database`).
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated, ResponseMapper } from '@oppenheimer/backend-ddd';
+import type { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkPageResponseDto, BookmarkResponseDto } from './bookmark.response.dto';
+
+@Injectable()
+export class BookmarkResponseMapper implements ResponseMapper<BookmarkEntity, BookmarkResponseDto> {
   toResponse(entity: BookmarkEntity): BookmarkResponseDto {
     const dto = new BookmarkResponseDto();
     dto.id = entity.id;
     dto.title = entity.title;
     dto.url = entity.url;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -395,51 +464,6 @@ export class BookmarkMapper
     return dto;
   }
 }
-```
-
-## The response: `dtos/bookmark.response.dto.ts`
-
-The page DTO extends `PaginatedResponseDto`, so the OpenAPI schema and the client type keep the module's name. It may live in its own `dtos/paginated-bookmarks.response.dto.ts`, as `users` does.
-
-```typescript
-import { ApiProperty } from '@nestjs/swagger';
-import { PaginatedResponseDto } from '@oppenheimer/backend-core';
-
-export class BookmarkResponseDto {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
-
-  @ApiProperty()
-  title!: string;
-
-  @ApiProperty()
-  url!: string;
-
-  @ApiProperty()
-  createdAt!: Date;
-
-  @ApiProperty()
-  updatedAt!: Date;
-}
-
-export class BookmarkPageMetaDto {
-  @ApiProperty({ description: 'Bookmarks that match, across all pages.' })
-  total!: number;
-
-  @ApiProperty({ description: '1-based page number.' })
-  page!: number;
-
-  @ApiProperty({ description: 'Bookmarks per page.' })
-  limit!: number;
-
-  @ApiProperty()
-  totalPages!: number;
-}
-
-export class BookmarkPageResponseDto extends PaginatedResponseDto(
-  BookmarkResponseDto,
-  BookmarkPageMetaDto,
-) {}
 ```
 
 ## The paginated read: `queries/find-bookmarks/find-bookmarks.request.dto.ts`
@@ -519,9 +543,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BookmarkMapper } from '../../bookmark.mapper';
 import type { BookmarkEntity } from '../../domain/bookmark.entity';
 import { BookmarkPageResponseDto } from '../../dtos/bookmark.response.dto';
+import { BookmarkResponseMapper } from '../../dtos/bookmark-response.mapper';
 import { FindBookmarksQuery } from './find-bookmarks.query';
 import { FindBookmarksRequest } from './find-bookmarks.request.dto';
 
@@ -534,14 +558,17 @@ import { FindBookmarksRequest } from './find-bookmarks.request.dto';
 export class FindBookmarksHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BookmarkMapper,
+    private readonly mapper: BookmarkResponseMapper,
   ) {}
 
   @Get()
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Bookmark' })
   @RequireScopes('bookmarks:read')
-  @ApiOperation({ summary: 'One page of the bookmarks in the caller’s workspace, newest first' })
+  @ApiOperation({
+    summary: 'One page of the bookmarks in the caller’s workspace',
+    description: 'Newest first. A page past the last one is empty, and `total` counts them all.',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default 1)' })
   @ApiQuery({
     name: 'limit',
@@ -676,7 +703,7 @@ export class RenameBookmarkCommandHandler
       });
     } catch (error) {
       if (error instanceof VersionConflictException) {
-        throw new BookmarkChangedMeanwhileError();
+        throw new BookmarkChangedMeanwhileError({ cause: error });
       }
       throw error;
     }
@@ -719,9 +746,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BookmarkMapper } from '../../bookmark.mapper';
 import type { BookmarkEntity } from '../../domain/bookmark.entity';
 import { BookmarkResponseDto } from '../../dtos/bookmark.response.dto';
+import { BookmarkResponseMapper } from '../../dtos/bookmark-response.mapper';
 import { FindBookmarkQuery } from '../../queries/find-bookmark/find-bookmark.query';
 import { RenameBookmarkCommand } from './rename-bookmark.command';
 import { RenameBookmarkRequest } from './rename-bookmark.request.dto';
@@ -736,14 +763,18 @@ export class RenameBookmarkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BookmarkMapper,
+    private readonly mapper: BookmarkResponseMapper,
   ) {}
 
   @Patch(':id')
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'Bookmark' })
   @RequireScopes('bookmarks:write')
-  @ApiOperation({ summary: 'Rename a bookmark' })
+  @ApiOperation({
+    summary: 'Rename a bookmark',
+    description:
+      'Only the title changes: the address stays. Answers with the bookmark as it is now.',
+  })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })
   @ApiProblemResponse({
@@ -769,20 +800,21 @@ export class RenameBookmarkHttpController {
 
 ## Wiring: `bookmarks.module.ts`
 
-Handlers, the mapper, and the port bound to its adapter. A tenant-scoped module registers its resource with the authorization kernel (`AuthzKernelModule.forFeature`, as `projects` and `hosts` do); without it the resource is missing from the authorization catalog. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
+Handlers, the two mappers, and the port bound to its adapter. A tenant-scoped module registers its resource with the authorization kernel (`AuthzKernelModule.forFeature`, as `projects` and `hosts` do); without it the resource is missing from the authorization catalog. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
 
 ```typescript
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
-import { BookmarkMapper } from './bookmark.mapper';
 import { BOOKMARK_REPOSITORY } from './bookmarks.di-tokens';
 import { BookmarkResource } from './bookmarks.resource';
 import { RenameBookmarkCommandHandler } from './commands/rename-bookmark/rename-bookmark.command-handler';
 import { RenameBookmarkHttpController } from './commands/rename-bookmark/rename-bookmark.http.controller';
+import { BookmarkMapper } from './database/bookmark.mapper';
 import { BookmarkOrmEntity } from './database/bookmark.orm-entity';
 import { BookmarkRepository } from './database/bookmark.repository';
+import { BookmarkResponseMapper } from './dtos/bookmark-response.mapper';
 import { FindBookmarkQueryHandler } from './queries/find-bookmark/find-bookmark.query-handler';
 import { FindBookmarksHttpController } from './queries/find-bookmarks/find-bookmarks.http.controller';
 import { FindBookmarksQueryHandler } from './queries/find-bookmarks/find-bookmarks.query-handler';
@@ -801,8 +833,118 @@ const queryHandlers: Provider[] = [FindBookmarksQueryHandler, FindBookmarkQueryH
     ...commandHandlers,
     ...queryHandlers,
     BookmarkMapper,
+    BookmarkResponseMapper,
     { provide: BOOKMARK_REPOSITORY, useClass: BookmarkRepository },
   ],
 })
 export class BookmarksModule {}
+```
+
+## The port's fake: `__tests__/bookmarks-ports.spec-support.ts`
+
+One for each port, listing every method. A spec gives the answers it expects, and any other call throws, where a port cast from `{}` answers `undefined` (`testing-backend.md`, "Tiers").
+
+```typescript
+import { vi } from 'vitest';
+import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BookmarkRepositoryPort } from '../database/bookmark.repository.port';
+
+export function bookmarkRepositoryFake(
+  answers: Partial<BookmarkRepositoryPort> = {},
+): PortFake<BookmarkRepositoryPort> {
+  const fake = fakeOf<BookmarkRepositoryPort>('BookmarkRepositoryPort');
+  return fake.track({
+    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
+    save: vi.fn(answers.save ?? fake.unexpected('save')),
+  });
+}
+```
+
+## The aggregate's spec: `__tests__/bookmark.entity.spec.ts`
+
+A rule in `domain/` has a spec of its own: the entity, no container and no fake.
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { BookmarkEntity } from '../domain/bookmark.entity';
+
+function bookmark(): BookmarkEntity {
+  return BookmarkEntity.create({
+    id: 'bookmark-1',
+    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+  });
+}
+
+/** What a rename changes, what it tells the rest of the product, and what it refuses. */
+describe('BookmarkEntity', () => {
+  it('tells of a new title once, and of the one it has not at all', () => {
+    const renamed = bookmark();
+    renamed.rename('Runbook');
+    expect(renamed.domainEvents).toEqual([]);
+
+    renamed.rename('Deploys');
+    expect(renamed.title).toBe('Deploys');
+    expect(renamed.domainEvents).toEqual([expect.objectContaining({ title: 'Deploys' })]);
+  });
+
+  it('refuses a title of nothing but spaces', () => {
+    const refused = { code: 'GENERIC.ARGUMENT_INVALID' };
+    expect(() => bookmark().rename('  ')).toThrow(expect.objectContaining(refused));
+  });
+});
+```
+
+## The handler's spec: `commands/rename-bookmark/__tests__/rename-bookmark.command-handler.spec.ts`
+
+The handler made with `new` over the fake: what it does when the port says no.
+
+```typescript
+import type { AccessScope } from '@oppenheimer/backend-authz';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import { None, Some } from 'oxide.ts';
+import { describe, expect, it } from 'vitest';
+import { bookmarkRepositoryFake } from '../../../__tests__/bookmarks-ports.spec-support';
+import { BookmarkEntity } from '../../../domain/bookmark.entity';
+import { RenameBookmarkCommand } from '../rename-bookmark.command';
+import { RenameBookmarkCommandHandler } from '../rename-bookmark.command-handler';
+
+const scope: AccessScope = {
+  userId: 'user-1',
+  organizationId: 'org-1',
+  teamIds: [],
+  grants: new Map(),
+  bypass: false,
+};
+const rename = new RenameBookmarkCommand({ scope, bookmarkId: 'bookmark-1', title: 'Deploys' });
+
+const stored = () =>
+  BookmarkEntity.create({
+    id: 'bookmark-1',
+    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+  });
+
+/** What the caller is told when the bookmark is not theirs, or someone else keeps writing it. */
+describe('RenameBookmarkCommandHandler', () => {
+  it('reports a bookmark outside the scope as missing', async () => {
+    const bookmarks = bookmarkRepositoryFake({ findOneById: async () => None });
+
+    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+
+    await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_001' });
+  });
+
+  it('says the bookmark changed when it loses on the retry too, and keeps why for the log', async () => {
+    const conflict = new VersionConflictException('stale');
+    const bookmarks = bookmarkRepositoryFake({
+      findOneById: async () => Some(stored()),
+      save: () => Promise.reject(conflict),
+    });
+
+    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+
+    await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_002', cause: conflict });
+    expect(bookmarks.save).toHaveBeenCalledTimes(2);
+  });
+});
 ```

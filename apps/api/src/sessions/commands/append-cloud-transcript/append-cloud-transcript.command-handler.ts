@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
 import { SessionCloudChatSessionNotFoundError } from '../../application/session-errors.factory';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { AppendCloudTranscriptCommand } from './append-cloud-transcript.command';
 

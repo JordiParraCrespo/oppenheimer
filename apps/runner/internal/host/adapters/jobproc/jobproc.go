@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // wrapper runs the job, then writes its exit code atomically. It takes the
@@ -50,7 +51,7 @@ func (p Processes) Start(argv []string, dir string, env []string, logPath, exitP
 	}
 	pid := cmd.Process.Pid
 	// Reaped here while this runner lives; after a restart it is init's.
-	go func() { _ = cmd.Wait() }()
+	crash.Go("waiting for a job", func() { _ = cmd.Wait() })
 	return pid, nil
 }
 

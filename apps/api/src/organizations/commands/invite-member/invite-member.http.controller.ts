@@ -46,7 +46,10 @@ export class InviteMemberHttpController {
   @CheckPolicies({ action: 'create', subject: 'Invitation' })
   // Every call sends an email, to an address the caller chooses.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Invite a member to an organization' })
+  @ApiOperation({
+    summary: 'Invite a member to an organization',
+    description: 'Emails a link that works for two days. The person joins when they accept it.',
+  })
   @ApiResponse({ status: 201, type: InvitationResponseDto })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async invite(

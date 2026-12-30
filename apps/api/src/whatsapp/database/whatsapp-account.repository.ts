@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
+import { OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WHATSAPP_OWNER_CODE_ATTEMPTS } from '../domain/whatsapp-owner-code.policy';
 import { WhatsappResource } from '../whatsapp.resource';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
+import { WhatsappAccountMapper } from './whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from './whatsapp-account.orm-entity';
 import type { WhatsappAccountRepositoryPort } from './whatsapp-account.repository.port';
 
@@ -23,6 +23,7 @@ export class WhatsappAccountRepository
     @InjectRepository(WhatsappAccountOrmEntity)
     protected readonly repository: Repository<WhatsappAccountOrmEntity>,
     private readonly mapper: WhatsappAccountMapper,
+    private readonly outbox: OutboxService,
   ) {
     super();
   }
@@ -81,22 +82,24 @@ export class WhatsappAccountRepository
       ownerMovedToldAt: _ownerMovedToldAt,
       ...changes
     } = this.mapper.toPersistence(account);
-    await this.repository.update(
-      { id, organizationId, userId },
-      account.ownerForgotten
-        ? {
-            ...changes,
-            ownerPhone: null,
-            ownerPendingPhone: null,
-            ownerCodeHash: null,
-            ownerCodeExpiresAt: null,
-            ownerCodeAttempts: 0,
-            ownerConfirmedAt: null,
-            ownerMovedAt: null,
-            ownerMovedToldAt: null,
-          }
-        : changes,
-    );
+    await this.outbox.writeWithEvents([account], async (manager) => {
+      await manager.getRepository(WhatsappAccountOrmEntity).update(
+        { id, organizationId, userId },
+        account.ownerForgotten
+          ? {
+              ...changes,
+              ownerPhone: null,
+              ownerPendingPhone: null,
+              ownerCodeHash: null,
+              ownerCodeExpiresAt: null,
+              ownerCodeAttempts: 0,
+              ownerConfirmedAt: null,
+              ownerMovedAt: null,
+              ownerMovedToldAt: null,
+            }
+          : changes,
+      );
+    });
   }
 
   async saveRepair(account: WhatsappAccountEntity): Promise<void> {

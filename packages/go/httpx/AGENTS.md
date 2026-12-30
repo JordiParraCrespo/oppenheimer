@@ -7,7 +7,7 @@
 
 ## Where things go
 
-- A new middleware is a `Middleware` in its own file, added to the chain in the composition root, never inside a handler.
+- A new middleware is a `Middleware` in its own file, added to the chain where the router is built (`apps/runner/internal/daemon/socket.go`), never inside a handler.
 - Handlers return errors; `Recover` and the problem writer render them. Do not write a status code by hand.
 - Anything a second service would copy belongs here; anything one service
   owns stays in that service under `internal/`.
@@ -23,8 +23,8 @@ pnpm --filter @oppenheimer/runner test   # the runner's boundary test still pass
 ## Patterns agents get wrong
 
 - Importing another module's internals instead of its exported type. The
-  modules depend on each other only through what they export: `core` under
-  everything, `auth` on `core` and `httpx`, `ws` on `auth`.
+  modules depend on each other only through what they export: `httpx` on
+  `core`, the rest on none.
 - Hand-writing a JSON error body. Every failure is an RFC 7807 problem
   document from `core/problem`, rendered by the `httpx` router.
 - Reaching for a framework. Standard `net/http`, `slog`, interfaces as

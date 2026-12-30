@@ -5,7 +5,7 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { sessionAutomation, sessionRevision } from './automation-rows.spec-support';
 import {

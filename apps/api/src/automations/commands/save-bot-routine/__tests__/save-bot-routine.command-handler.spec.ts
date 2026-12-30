@@ -8,10 +8,10 @@ import { MailErrors } from '../../../../mail/domain/mail.errors';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { automationRepositoryFake } from '../../../__tests__/automations-ports.spec-support';
 import { AutomationPlanFactory } from '../../../application/automation-plan.factory';
-import { BotRoutineResolver } from '../../../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../../../application/routines/bot-routine.resolver';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
 import { AutomationEntity } from '../../../domain/automation.entity';
-import { triggerFromInput } from '../../../domain/trigger-config.policy';
+import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { SaveBotRoutineCommand } from '../save-bot-routine.command';
 import { SaveBotRoutineCommandHandler } from '../save-bot-routine.command-handler';
 

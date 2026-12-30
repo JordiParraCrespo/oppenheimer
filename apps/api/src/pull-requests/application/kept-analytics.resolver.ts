@@ -4,7 +4,7 @@ import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type {
   CountedPullRequest,
   WorkspaceRepository,
-} from '../../github/application/pull-request-access.port';
+} from '../../github/application/pull-requests/pull-request-access.port';
 import type {
   SessionEnding,
   SessionPullActivityReader,
@@ -15,16 +15,29 @@ import type {
   ReviewSessionRepositoryPort,
   ReviewSessionStart,
 } from '../database/review-session.repository.port';
-import { type AnalyticsWindow, agentFunnelOf } from '../domain/pull-request-analytics.policy';
+import type { CiFindingEntity } from '../domain/ci-finding.entity';
 import {
+  type AgentFunnel,
+  type AnalyticsWindow,
+  agentFunnelOf,
+  type CiDiagnosisTally,
   KEPT_LATEST,
-  type KeptPullRequestAnalytics,
-  PullRequestKeptAnalyticsMapper,
-} from '../pull-request-kept-analytics.mapper';
+  type SessionEndingFact,
+} from '../domain/pull-request-analytics.policy';
 import { CI_FINDING_REPOSITORY, REVIEW_SESSION_REPOSITORY } from '../pull-requests.di-tokens';
 
 /** How many review sessions one batch reads, newest first; the walk reads every batch. */
 const REVIEW_BATCH = 500;
+
+/** What Oppenheimer keeps over a period and its repositories, before it is drawn. */
+export interface KeptAnalyticsFacts {
+  tallies: readonly CiDiagnosisTally[];
+  latestFindings: readonly CiFindingEntity[];
+  repositories: readonly WorkspaceRepository[];
+  funnel: AgentFunnel;
+  reviews: readonly ReviewSessionStart[];
+  endings: readonly SessionEndingFact[];
+}
 
 type KeptRows = Awaited<ReturnType<KeptAnalyticsResolver['read']>>;
 
@@ -45,11 +58,18 @@ export class KeptAnalyticsResolver {
     private readonly reviews: ReviewSessionRepositoryPort,
     @Inject(SESSION_PULL_ACTIVITY_READER)
     private readonly sessions: SessionPullActivityReader,
-    private readonly mapper: PullRequestKeptAnalyticsMapper,
   ) {}
 
-  empty(): KeptPullRequestAnalytics {
-    return this.mapper.toEmpty();
+  /** A period over no repository: nothing kept was read, and nothing measured. */
+  empty(): KeptAnalyticsFacts {
+    return {
+      tallies: [],
+      latestFindings: [],
+      repositories: [],
+      funnel: { followed: 0, merged: 0, closed: 0, notClosed: 0, mergedShare: null },
+      reviews: [],
+      endings: [],
+    };
   }
 
   /** The stops are read by the review sessions each batch named, batch by batch. */
@@ -120,11 +140,14 @@ export class KeptAnalyticsResolver {
     rows: KeptRows,
     repositories: readonly WorkspaceRepository[],
     closed: readonly CountedPullRequest[],
-  ): KeptPullRequestAnalytics {
-    return this.mapper.toKept({
-      ...rows,
+  ): KeptAnalyticsFacts {
+    return {
+      tallies: rows.tallies,
+      latestFindings: rows.latestFindings,
       repositories,
       funnel: agentFunnelOf(rows.followed, closed),
-    });
+      reviews: rows.reviews,
+      endings: rows.endings,
+    };
   }
 }

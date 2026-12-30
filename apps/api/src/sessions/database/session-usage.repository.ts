@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { SessionUsageMapper } from '../session-usage.mapper';
 import { SessionTurnOrmEntity } from './session-turn.orm-entity';
+import { SessionUsageMapper } from './session-usage.mapper';
 import type {
   SessionUsageReader,
   SessionUsageWeek,

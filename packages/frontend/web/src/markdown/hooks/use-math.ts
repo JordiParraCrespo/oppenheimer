@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 type Typeset = (tex: string, display: boolean) => string | null;
 
@@ -21,8 +21,10 @@ function load(): void {
   );
 }
 
+/** A formula on screen; the first one fetches KaTeX. */
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
+  if (!loaded) load();
   return () => listeners.delete(listener);
 }
 
@@ -31,14 +33,9 @@ function subscribe(listener: () => void): () => void {
  * TeX until then. Every formula on the page shares one load.
  */
 export function useMath(): Typeset | null {
-  const typeset = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
     () => loaded,
     () => null,
   );
-  // KaTeX, a library outside React, is fetched on the first formula drawn.
-  useEffect(() => {
-    if (!loaded) load();
-  }, []);
-  return typeset;
 }

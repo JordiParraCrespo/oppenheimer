@@ -16,8 +16,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import { TelegramOwnerLinkResponseDto } from '../../dtos/telegram-owner-link.response.dto';
-import { TelegramAccountMapper } from '../../telegram-account.mapper';
 import {
   type OpenedTelegramOwnerLink,
   OpenTelegramOwnerLinkCommand,
@@ -32,7 +32,7 @@ import {
 export class OpenTelegramOwnerLinkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: TelegramAccountMapper,
+    private readonly mapper: TelegramAccountResponseMapper,
   ) {}
 
   @Post('accounts/:id/owner-link')

@@ -1,0 +1,40 @@
+fd not found. Offline mode enabled, skipping download.
+
+ pi v0.73.1
+ escape interrupt · ctrl+c/ctrl+d clear/exit · / commands · ! bash · ctrl+o more
+ Press ctrl+o to show full startup help and loaded resources.
+
+ Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.
+
+
+ Warning: No models available. Use /login to log into a provider via OAuth or API key. See:
+   /usr/lib/node_modules/@mariozechner/pi-coding-agent/docs/providers.md
+   /usr/lib/node_modules/@mariozechner/pi-coding-agent/docs/models.md
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ Select provider to configure:
+
+>
+
+ → Amazon Bedrock • unconfigured
+   Anthropic (Claude Pro/Max) • unconfigured
+   Azure OpenAI Responses • unconfigured
+   Cerebras • unconfigured
+   Cloudflare AI Gateway • unconfigured
+   Cloudflare Workers AI • unconfigured
+   DeepSeek • unconfigured
+   Fireworks • unconfigured
+   (1/29)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/pi/work/app (master)
+0.0%/0 (auto)                                                                                                    unknown
+
+
+
+
+
+
+
+

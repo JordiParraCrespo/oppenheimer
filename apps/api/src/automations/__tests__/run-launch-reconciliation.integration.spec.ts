@@ -21,29 +21,29 @@ import { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-se
 import { StartCloudSessionCommandHandler } from '../../sessions/commands/start-cloud-session/start-cloud-session.command-handler';
 import { SessionCheckoutOrmEntity } from '../../sessions/database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../../sessions/database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../../sessions/database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../../sessions/database/work-session.orm-entity';
 import { WorkSessionRepository } from '../../sessions/database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../../sessions/database/work-session-event.orm-entity';
-import { WorkSessionMapper } from '../../sessions/work-session.mapper';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import { RunDispatchResolver } from '../application/run-dispatch.resolver';
-import { AutomationMapper } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationRunTargetRegistry } from '../application/runs/automation-run-target.registry';
+import { RunDispatchResolver } from '../application/runs/run-dispatch.resolver';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
+import { AutomationMapper } from '../database/automation.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 import { AutomationTriggerOrmEntity } from '../database/automation-trigger.orm-entity';
 import { AutomationTriggerSubjectOrmEntity } from '../database/automation-trigger-subject.orm-entity';
 import { AutomationWebhookOrmEntity } from '../database/automation-webhook.orm-entity';
 import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { AutomationRunChangedDomainEvent } from '../domain/events/automation-run-changed.domain-event';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
 import { automationSettingsRepositoryFake } from './automations-ports.spec-support';
@@ -144,7 +144,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
       dataSource.getRepository(AutomationOrmEntity),
       dataSource,
       outbox,
-      new AutomationMapper(runMapper),
+      new AutomationMapper(),
       runMapper,
     );
     runs = new AutomationRunRepository(

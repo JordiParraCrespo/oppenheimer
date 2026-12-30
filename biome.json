@@ -59,6 +59,7 @@
       "!**/.expo",
       "!**/.turbo",
       "!**/.docusaurus",
+      "!**/.astro",
       "!**/coverage",
       "!**/playwright-report",
       "!**/blob-report",
@@ -87,6 +88,14 @@
     ]
   },
   "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" }
+        }
+      }
+    },
     {
       "includes": [
         "packages/frontend/*/src/**",
@@ -125,37 +134,10 @@
         "apps/*/lib/**",
         "packages/frontend/*/src/**",
         "!**/hooks/**",
-        "!packages/frontend/*/src/react/**"
+        "!packages/frontend/*/src/react/**",
+        "biome-plugins/fixtures/**"
       ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "react": {
-                    "importNames": ["useMemo", "useCallback", "memo"],
-                    "message": "The React Compiler memoises components at build time. Remove the manual memo; a hook that must hand a library a stable identity lives in a hooks/ file, where this is allowed."
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "apps/*/src/**",
-        "apps/*/app/**",
-        "apps/*/features/**",
-        "apps/*/lib/**",
-        "packages/frontend/*/src/**",
-        "!**/hooks/**",
-        "!apps/*/app/**/_layout.tsx",
-        "!packages/frontend/*/src/react/**"
-      ],
+      "plugins": ["./biome-plugins/react-through-its-namespace.grit"],
       "linter": {
         "rules": {
           "style": {
@@ -171,7 +153,7 @@
                       "useCallback",
                       "memo"
                     ],
-                    "message": "An effect synchronises with something outside React and lives in a hooks/ file (features/<module>/hooks/ or a kit concern's hooks/), with a comment naming that system. Deriving state, resetting on a prop change, chaining updates or fetching are never effects. Manual memo is the compiler's job. See .agents/rules/frontend-architecture.md."
+                    "message": "No effects: derive the value in render, act in the event handler, or call a shared hook (\"No effects\" in .agents/rules/frontend-architecture.md says which); in the phone app an effect lives in a hooks/ file and names its system. Manual memo is the compiler's job."
                   }
                 }
               }

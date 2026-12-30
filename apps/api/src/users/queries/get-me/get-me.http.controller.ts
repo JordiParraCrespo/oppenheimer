@@ -8,7 +8,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { UserEntity } from '../../domain/user.entity';
 import { UserResponseDto } from '../../dtos/user.response.dto';
-import { UserMapper } from '../../user.mapper';
+import { UserResponseMapper } from '../../dtos/user-response.mapper';
 import { FindUserByIdQuery } from '../find-user-by-id/find-user-by-id.query';
 
 @ApiTags('Users')
@@ -19,14 +19,18 @@ import { FindUserByIdQuery } from '../find-user-by-id/find-user-by-id.query';
 export class GetMeHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: UserMapper,
+    private readonly mapper: UserResponseMapper,
   ) {}
 
   @Get('me')
   @NoPolicy('returns the caller’s own profile')
   @Version('1')
   @RequireScopes('profile:read')
-  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiOperation({
+    summary: 'Get current user profile',
+    description:
+      'The account the credential acts as. `GET /v1/profile` answers the same person with the fields they can edit.',
+  })
   @ApiResponse({ status: 200, type: UserResponseDto })
   async me(@CurrentUser('id') userId: string): Promise<UserResponseDto> {
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(

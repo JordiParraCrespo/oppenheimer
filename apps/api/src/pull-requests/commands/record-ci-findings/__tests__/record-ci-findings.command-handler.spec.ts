@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
-import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
 import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
 import type { CiFindingEntity } from '../../../domain/ci-finding.entity';
 import { type CiFindingInput, RecordCiFindingsCommand } from '../record-ci-findings.command';

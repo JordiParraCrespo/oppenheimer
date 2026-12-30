@@ -39,10 +39,15 @@ import { AuthzModule } from './authz/authz.module';
 import { AutomationsModule } from './automations/automations.module';
 import { BotsModule } from './bots/bots.module';
 import { BotsChatModule } from './bots-chat/bots-chat.module';
+import { BotMailModule } from './bots-chat/modules/mail/mail.module';
+import { PlacesModule } from './bots-chat/modules/places/places.module';
+import { WebModule } from './bots-chat/modules/web/web.module';
+import { BotWorkModule } from './bots-chat/modules/work/work.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
 import {
+  adminConfig,
   appConfig,
   automationsConfig,
   botsConfig,
@@ -92,6 +97,9 @@ import { REDIS_CLIENT } from './redis/redis.di-tokens';
 import { RedisModule } from './redis/redis.module';
 import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
+import { HostAccessModule } from './sessions/modules/host-access/host-access.module';
+import { PreviewsModule } from './sessions/modules/previews/previews.module';
+import { SharingModule } from './sessions/modules/sharing/sharing.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -109,6 +117,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     ConfigModule.forRoot({
       isGlobal: true,
       load: [
+        adminConfig,
         appConfig,
         databaseConfig,
         redisConfig,
@@ -296,6 +305,9 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     FeatureFlagsModule,
     ProjectsModule,
     SessionsModule,
+    HostAccessModule,
+    PreviewsModule,
+    SharingModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
@@ -310,6 +322,10 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     PullRequestsModule,
     BotsModule,
     BotsChatModule,
+    BotMailModule,
+    PlacesModule,
+    WebModule,
+    BotWorkModule,
     VoiceModule,
     InboxModule,
     ArtifactsModule,

@@ -95,7 +95,10 @@ describe('betterAuthInvoker', () => {
     return CATALOG.NOT_FOUND;
   };
 
-  const invoke = betterAuthInvoker(mapper);
+  const invoke = betterAuthInvoker(
+    mapper,
+    (definition, options) => new AppError(definition, options),
+  );
 
   it('returns the value from a successful call', async () => {
     await expect(invoke(() => Promise.resolve('ok'))).resolves.toBe('ok');
@@ -113,7 +116,8 @@ describe('betterAuthInvoker', () => {
     expect(err.code).toBe('ORG_002');
     expect(err.title).toBe('That organization slug is already taken');
     expect(err.getStatus()).toBe(409);
-    expect(err.detail).toBe('Organization slug already taken');
+    expect(err.detail).toBeUndefined();
+    expect(err.upstreamMessage).toBe('Organization slug already taken');
     expect(err.extensions).toEqual({ upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN' });
   });
 

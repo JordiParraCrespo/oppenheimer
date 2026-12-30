@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
-import type { SessionIdleCheck } from '../application/session-idle-checks.port';
+import type { SessionIdleCheck } from '../application/activity/session-idle-checks.port';
 import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-session-idle.command';
 import { CHECK_SESSION_IDLE_JOB } from './outbox-session-idle-checks.adapter';
 

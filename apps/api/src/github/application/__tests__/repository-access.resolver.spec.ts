@@ -8,7 +8,7 @@ import {
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import type { GithubAppPort } from '../../infrastructure/github-app.port';
-import { RepositoryAccessResolver } from '../repository-access.resolver';
+import { RepositoryAccessResolver } from '../repositories/repository-access.resolver';
 
 /**
  * A repository token is the one credential this platform hands to a machine it

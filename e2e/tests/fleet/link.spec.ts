@@ -4,8 +4,8 @@ import { attach, pairedHosts, type Terminal } from '../../support/fleet';
 import { connectInstallation, createSession } from '../../support/sessions';
 
 /**
- * One link per host, however many sessions it runs (`product/design/foundations/protocol.md`, "Parties and
- * sockets"): ten sessions attached at once ride the runner's one connection,
+ * One link per host, however many sessions it runs:
+ * ten sessions attached at once ride the runner's one connection,
  * which it opened once and never had to open again.
  *
  * Counted where the runner says so — its log names every link it brings up —

@@ -1,7 +1,7 @@
 import { BotEntity, type BotProps } from '../../bots/domain/bot.entity';
 import { ProjectEntity, type ProjectProps } from '../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../projects/domain/project-repositories.policy';
-import type { SessionTurnFold } from '../../sessions/domain/session-turn.policy';
+import type { SessionTurnFold } from '../../sessions/domain/transcript/session-turn.policy';
 import {
   WorkSessionEntity,
   type WorkSessionProps,
@@ -9,7 +9,7 @@ import {
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../domain/subscriptions/bot-subscription.entity';
+} from '../modules/work/domain/subscriptions/bot-subscription.entity';
 
 /**
  * The entities a bots-chat unit spec has its doubles answer: each is the real

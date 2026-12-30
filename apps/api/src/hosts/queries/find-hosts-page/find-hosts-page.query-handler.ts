@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
 import { hostCursor } from '../../application/host-list-cursor.policy';
-import { type HostRead, HostReadResolver } from '../../application/host-read.resolver';
+import { type HostRead, HostReadResolver } from '../../application/overview/host-read.resolver';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { FindHostsPageQuery } from './find-hosts-page.query';

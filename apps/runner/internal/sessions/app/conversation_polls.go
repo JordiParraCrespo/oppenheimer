@@ -24,7 +24,7 @@ func (s *Service) FindTeleported() {
 	}
 	s.mu.Lock()
 	var waiting []domain.Session
-	for _, session := range s.sessions {
+	for _, session := range s.recordsLocked() {
 		if session.State.Live() && session.Launch.Teleport != "" && session.Launch.Conversation == "" {
 			waiting = append(waiting, session.Clone())
 		}
@@ -64,7 +64,7 @@ func (s *Service) FindServedConversations(ctx context.Context) {
 	}
 	s.mu.Lock()
 	var served []domain.Session
-	for _, session := range s.sessions {
+	for _, session := range s.recordsLocked() {
 		if session.State.Live() && session.Agent.ServesConversation() && session.Launch.Server != nil {
 			served = append(served, session.Clone())
 		}
@@ -107,7 +107,7 @@ func (s *Service) FindReportedConversations() {
 	}
 	s.mu.Lock()
 	var named []domain.Session
-	for _, session := range s.sessions {
+	for _, session := range s.recordsLocked() {
 		if session.State.Live() && session.Launch.Conversation != "" {
 			named = append(named, session.Clone())
 		}

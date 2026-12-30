@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { TurnOrigin, TurnState } from '../session-turn.policy';
+import type { TurnOrigin, TurnState } from '../transcript/session-turn.policy';
 
 /**
  * Raised when a session's turn moved state — opened, started, waiting, or

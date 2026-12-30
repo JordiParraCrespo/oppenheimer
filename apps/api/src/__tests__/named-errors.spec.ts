@@ -6,8 +6,9 @@ import {
   type ErrorDefinition,
   type NamedAppErrorClass,
 } from '@oppenheimer/backend-core';
-import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { moduleOf as moduleAt } from './api-modules.spec-support';
+import { mayRaisePlainly, plainRaisesIn } from './raised-errors.spec-support';
 
 /**
  * A module names each catalog entry it raises as a class (`*-errors.factory.ts`, or the
@@ -28,19 +29,21 @@ function filesUnder(directory: string): string[] {
 }
 
 const FILES = filesUnder(SRC);
-const moduleOf = (file: string) => relative(SRC, file).split('/')[0];
+const moduleOf = (file: string) => moduleAt(`src/${relative(SRC, file)}`) ?? '';
 
-/** A module that raises another module's catalog as its own: the bots' chat is half of the bots. */
-const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };
+/** A module that raises another module's catalog as its own: the bots' chat is half of the bots, and a part shares the one around it. */
+const ADOPTED: Readonly<Record<string, string>> = {
+  'bots-chat': 'bots',
+  'bots-chat/modules/places': 'bots',
+  'sessions/modules/host-access': 'sessions',
+  'sessions/modules/previews': 'sessions',
+  'sessions/modules/sharing': 'sessions',
+};
 
-const NAMED_IN =
-  /(-errors\.factory|admin-error\.util|organization-error\.util|profile-error\.mapper)\.ts$/;
+const NAMED_IN = /-(errors\.factory|error\.util)\.ts$/;
 
-/** An entry the raising code is handed and cannot name: GitHub's own refusal, and a default. */
-const PLAIN_BY_DESIGN = [
-  'auth/infrastructure/better-auth.util.ts definition',
-  'pull-requests/application/app-address.policy.ts app.error',
-];
+/** An entry the raising code is handed and cannot name: GitHub's own refusal. */
+const PLAIN_BY_DESIGN = ['pull-requests/application/app-address.policy.ts app.error'];
 
 type Catalog = Readonly<Record<string, ErrorDefinition>>;
 
@@ -125,52 +128,50 @@ describe('named errors', () => {
 
   it('raises a plain AppError only for a code another module owns', () => {
     const plain: string[] = [];
-    // Parsing every file of the API outlasts the test's time on a busy machine.
-    const raisers = ['AppError', ...Object.keys(RAISES_FOR_ITS_CALLER), ...UPLOAD_REFUSALS];
     for (const file of FILES) {
       const text = readFileSync(file, 'utf8');
-      if (!raisers.some((name) => text.includes(name))) continue;
-      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      // Parsing every file of the API outlasts the test's time on a busy machine.
+      if (!mayRaisePlainly(text)) continue;
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
-      const visit = (node: ts.Node): void => {
-        const raised = plainlyRaised(node);
-        const owner = raised && catalogs.get(raised.split('.')[0])?.module;
-        if (raised && (!owner || owner === own)) plain.push(`${relative(SRC, file)} ${raised}`);
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
+      for (const raised of plainRaisesIn(text)) {
+        const owner = catalogs.get(raised.split('.')[0])?.module;
+        if (!owner || owner === own) plain.push(`${relative(SRC, file)} ${raised}`);
+      }
     }
     expect(plain.sort()).toEqual(PLAIN_BY_DESIGN);
   });
+
+  // Regression: a helper was handed its entry by a condition, by the bare key or by a constant, and
+  // went by, since only `XErrors.KEY` was read.
+  it.each([
+    ['requireFound(row, HostErrors.GONE)', ['HostErrors.GONE']],
+    [
+      'requireFound(row, isRun ? RunErrors.GONE : HostErrors.GONE)',
+      ['RunErrors.GONE', 'HostErrors.GONE'],
+    ],
+    ['requireFound(row, NOT_FOUND)', ['NOT_FOUND']],
+    [
+      'const missing = isRun ? RunErrors.GONE : HostErrors.GONE;\nrequireFound(row, missing)',
+      ['RunErrors.GONE', 'HostErrors.GONE'],
+    ],
+    ['new AppError(HostErrors.GONE)', ['HostErrors.GONE']],
+    [
+      'uploadInterceptor({ tooLarge: HostErrors.TOO_LARGE, missing: NO_FILE })',
+      ['HostErrors.TOO_LARGE', 'NO_FILE'],
+    ],
+    [
+      'const missing = HostErrors.NO_FILE;\nuploadInterceptor({ tooLarge: HostTooLargeError, missing })',
+      ['HostErrors.NO_FILE'],
+    ],
+    ['requireFound(row, isRun ? GONE : LOST)', ['GONE', 'LOST']],
+    [
+      'const missing = HostErrors.GONE;\nrequireFound(row, isRun ? missing : RunGoneError)',
+      ['HostErrors.GONE'],
+    ],
+    ['uploadInterceptor({ tooLarge: isBig ? TOO_LARGE : HostTooLargeError })', ['TOO_LARGE']],
+    ['requireFound(row, HostGoneError)', []],
+    ['const missing = isRun ? RunGoneError : HostGoneError;\nrequireFound(row, missing)', []],
+  ])('finds the entries that %s raises plainly', (text, raised) => {
+    expect(plainRaisesIn(text)).toEqual(raised);
+  });
 });
-
-/** Where a helper that raises for its caller takes the class, by argument position. */
-const RAISES_FOR_ITS_CALLER: Record<string, number> = {
-  requireFound: 1,
-  UpstreamLimiter: 1,
-  upstreamRateLimited: 0,
-  appErrorOf: 0,
-};
-
-/** The options of the shared upload interceptor that take one. */
-const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
-
-/**
- * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
- * handed a class, or anything but a catalog entry, is not one.
- */
-function plainlyRaised(node: ts.Node): string | null {
-  if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
-    return entryIn(node.initializer);
-  }
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
-  const raiser = node.expression.getText();
-  if (raiser === 'AppError') return node.arguments?.[0]?.getText() ?? null;
-  const position = RAISES_FOR_ITS_CALLER[raiser];
-  return position === undefined ? null : entryIn(node.arguments?.[position]);
-}
-
-function entryIn(node: ts.Expression | undefined): string | null {
-  const text = node?.getText() ?? '';
-  return /^\w+Errors\.\w+$/.test(text) ? text : null;
-}

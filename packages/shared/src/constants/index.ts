@@ -41,6 +41,22 @@ export const ROLES = {
 } as const;
 
 /**
+ * The roles an account holds on the whole deployment (`user.role`): what Better
+ * Auth's admin plugin knows and `/admin` may give. The subset of {@link ROLES}
+ * without `owner`, which exists only inside an organization.
+ */
+export const PLATFORM_ROLES = {
+  SUPERADMIN: ROLES.SUPERADMIN,
+  ADMIN: ROLES.ADMIN,
+  USER: ROLES.USER,
+} as const;
+
+export type PlatformRole = (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES];
+
+/** The platform roles that administer the deployment. */
+export const PLATFORM_ADMIN_ROLES = [PLATFORM_ROLES.SUPERADMIN, PLATFORM_ROLES.ADMIN] as const;
+
+/**
  * Roles seeded by the platform. System roles cannot be renamed or deleted
  * through the API so the application's own authorization keeps working.
  */

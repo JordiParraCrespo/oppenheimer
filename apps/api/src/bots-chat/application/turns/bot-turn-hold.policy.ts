@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotProvider, BotTurnOrigin } from '@oppenheimer/shared';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';

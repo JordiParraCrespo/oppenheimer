@@ -4,10 +4,10 @@ import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { BotPermission } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { BotGroupNotFoundError, BotNotFoundError } from '../../application/bot-errors.factory';
-import { NewBotProviderResolver } from '../../application/new-bot-provider.resolver';
+import { NewBotProviderResolver } from '../../application/model-access/new-bot-provider.resolver';
 import { BOT_GROUP_REPOSITORY, BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotCreatorCheck, BotRepositoryPort } from '../../database/bot.repository.port';
 import type { BotGroupRepositoryPort } from '../../database/bot-group.repository.port';
@@ -16,13 +16,13 @@ import { userActor } from '../../domain/bot.types';
 import {
   BotLooserThanCreatorException,
   permissionForBotMadeBy,
-} from '../../domain/bot-creation.policy';
-import { BotDocumentEntity } from '../../domain/bot-document.entity';
-import { avatarColorFor, nameForNewBot } from '../../domain/bot-naming.policy';
+} from '../../domain/creation/bot-creation.policy';
+import { avatarColorFor, nameForNewBot } from '../../domain/creation/bot-naming.policy';
+import { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { CreateBotCommand, firstDocumentsOf } from './create-bot.command';
 
 /**
- * A blank bot: named by `nameForNewBot`, on the next avatar colour, last in its group, in
+ * A blank bot: named by `nameForNewBot`, on the colour `avatarColorFor` gives, last in its group, in
  * the sections named, born with a `SOUL.md` that says its name and an empty
  * `INSTRUCTIONS.md`, both at revision 1, so its history starts with its creation. A home
  * host, when given, is one the caller may use. The optional fields set what the form does
@@ -59,12 +59,13 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     const homeHostId = input.homeHostId ?? null;
     if (homeHostId) await this.hosts.assertUsable(scope, homeHostId);
     const taken = await this.bots.namesIn(scope);
+    const name = nameForNewBot(input.name, taken);
     const bot = BotEntity.createNew({
       organizationId: scope.organizationId,
       createdByUserId: scope.userId,
-      name: nameForNewBot(input.name, taken),
+      name,
       description: input.description ?? '',
-      avatarColor: input.avatarColor ?? avatarColorFor(taken.length),
+      avatarColor: input.avatarColor ?? avatarColorFor(name, taken.length),
       groupId,
       homeHostId,
       provider: await this.providers.providerFor(scope, input.provider, command.model),

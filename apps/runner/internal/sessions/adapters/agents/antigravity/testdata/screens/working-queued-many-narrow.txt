@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.6.4
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)
+   ▄▀▀    ▀▀▄     /tmp/vfag/work/app
+  ▄▀▀      ▀▀▄
+
+───────────────────────────────────────────────
+> Longthink
+⣾ Think about it.... 18s
+▸ a queued message that has...
+▸ queued 3 with words
+▸ queued 4 with words
+▸ queued 5 with words
+▸ queued 6 with words
+▸ queued 7 with words
+▸ queued 8 with words
+▸ queued 9 with words (alt+m to send immediately)
+──────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────
+  Press up to edit queued messages
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

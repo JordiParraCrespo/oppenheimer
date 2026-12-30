@@ -1,5 +1,5 @@
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
-import type { ActivitySession } from '../domain/session-activity.policy';
+import type { ActivitySession } from '../domain/activity/session-activity.policy';
 
 /** One person's range in one workspace, cut into days of `timeZone`. */
 export interface SessionAnalyticsRange {

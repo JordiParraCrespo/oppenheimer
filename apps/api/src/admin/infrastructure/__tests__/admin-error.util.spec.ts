@@ -35,7 +35,8 @@ describe('mapAdminError', () => {
     expect(map('YOU_ARE_NOT_ALLOWED_TO_BAN_USERS', 403)).toBe(AdminErrors.NOT_ALLOWED);
     expect(map('YOU_CANNOT_BAN_YOURSELF', 400)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
     expect(map('YOU_CANNOT_REMOVE_YOURSELF', 400)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
-    expect(map('YOU_CANNOT_IMPERSONATE_ADMINS', 403)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
+    // Another administrator is not oneself.
+    expect(map('YOU_CANNOT_IMPERSONATE_ADMINS', 403)).toBe(AdminErrors.NOT_ALLOWED);
   });
 
   it('collapses the YOU_ARE_NOT_ALLOWED_TO_* family onto NOT_ALLOWED', () => {
@@ -145,7 +146,8 @@ describe('invokeAdminApi', () => {
     expect(error.code).toBe(definition.code);
     expect(error.getStatus()).toBe(definition.httpStatus);
     expect(error.title).toBe(definition.message);
-    expect(error.detail).toBe(`Better Auth says ${code}`);
+    expect(error.detail).toBeUndefined();
+    expect(error.upstreamMessage).toBe(`Better Auth says ${code}`);
     expect(error.extensions).toEqual({ upstreamCode: code });
     expect(error.cause).toBe(upstream);
   });
@@ -180,7 +182,6 @@ describe('invokeAdminApi', () => {
       const plain = new AppError(
         mapAdminError({ upstreamCode: code, status: upstream.statusCode }),
         {
-          detail: `Better Auth says ${code}`,
           extensions: { upstreamCode: code },
           cause: upstream,
         },

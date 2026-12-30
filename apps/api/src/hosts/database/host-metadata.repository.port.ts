@@ -7,7 +7,7 @@ import type {
   StoredHostInventory,
   StoredHostTimelineEntry,
   TimelineCursor,
-} from '../domain/host-metadata.types';
+} from '../domain/inventory/host-metadata.types';
 
 /** What the side tables hold for one host, read together. */
 export interface HostMetadata {

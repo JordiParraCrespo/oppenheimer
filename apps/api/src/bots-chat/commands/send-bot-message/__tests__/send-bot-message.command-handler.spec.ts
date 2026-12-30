@@ -8,7 +8,7 @@ import {
   providerKeySealerFake,
 } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-access/model-provider-credential.entity';
 import {
   botApprovalRepositoryFake,
   botAttachmentRepositoryFake,

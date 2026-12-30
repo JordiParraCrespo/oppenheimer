@@ -6,7 +6,7 @@ import {
   sessionSharedFilesFake,
 } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { SessionSharedPreviewOutcome } from '../../../application/session-shared-files.port';
+import type { SessionSharedPreviewOutcome } from '../../../application/transcript/session-shared-files.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionSharedPreviewQuery } from '../find-session-shared-preview.query';

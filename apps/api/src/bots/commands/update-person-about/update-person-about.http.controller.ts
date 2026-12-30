@@ -2,7 +2,7 @@ import { Body, Controller, Put, UseGuards, UseInterceptors, Version } from '@nes
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { PersonAbout } from '../../domain/bot.types';
 import { PersonAboutResponseDto } from '../../dtos/person-memory.response.dto';
-import { PersonMemoryMapper } from '../../person-memory.mapper';
+import { PersonMemoryResponseMapper } from '../../dtos/person-memory-response.mapper';
 import { FindPersonAboutQuery } from '../../queries/find-person-about/find-person-about.query';
 import { UpdatePersonAboutCommand } from './update-person-about.command';
 import { UpdatePersonAboutRequest } from './update-person-about.request.dto';
@@ -26,7 +26,7 @@ export class UpdatePersonAboutHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: PersonMemoryMapper,
+    private readonly mapper: PersonMemoryResponseMapper,
   ) {}
 
   @Put('person/about')
@@ -39,6 +39,7 @@ export class UpdatePersonAboutHttpController {
       'In the system prompt of every bot you made in the workspace. Your bots read it and never change it; an empty text clears it.',
   })
   @ApiResponse({ status: 200, type: PersonAboutResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdatePersonAboutRequest,

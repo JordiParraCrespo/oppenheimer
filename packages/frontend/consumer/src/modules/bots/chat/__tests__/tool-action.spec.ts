@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { botMessage, botStep } from '../../../../testing';
+import { runningStep, sharedKind, toolAction } from '../tool-action';
+
+const call = (name: string, input: Record<string, unknown> = {}) => ({ name, input });
+
+describe('toolAction', () => {
+  it('reads a web search with its query, from either engine', () => {
+    expect(toolAction(call('WebSearch', { query: ' bun vs node ' }))).toEqual({
+      kind: 'search',
+      query: 'bun vs node',
+    });
+    expect(toolAction(call('web_search', {}))).toEqual({ kind: 'search', query: undefined });
+  });
+
+  it('reads the to-do list as the plan, and any other tool by its name in words', () => {
+    expect(toolAction(call('TodoWrite', { todos: [] }))).toEqual({ kind: 'plan' });
+    expect(toolAction(call('delegate', { tasks: [{ task: 'a' }, { task: 'b' }] }))).toEqual({
+      kind: 'delegate',
+      tasks: 2,
+    });
+    expect(toolAction(call('mcp__oppenheimer__read_document', { name: 'notes.md' }))).toEqual({
+      kind: 'tool',
+      label: 'Read document',
+      target: 'notes.md',
+    });
+  });
+});
+
+describe('runningStep', () => {
+  const activity = (outputs: (string | null)[]) =>
+    botMessage({
+      role: 'activity',
+      steps: outputs.map((output, index) => botStep({ callId: String(index), output })),
+    });
+
+  it('is the last call with no output yet, across the turn’s runs, and nothing once all answered', () => {
+    const running = runningStep([activity(['ok']), activity(['ok', null])]);
+    expect(running?.callId).toBe('1');
+    expect(runningStep([activity(['ok', ''])])).toBeUndefined();
+    expect(runningStep([botMessage({ role: 'assistant' })])).toBeUndefined();
+  });
+});
+
+describe('sharedKind', () => {
+  it('names the kind a run shares, and nothing for a mix, so a mixed group takes the tool glyph', () => {
+    const search = { kind: 'search', query: 'x' } as const;
+    expect(sharedKind([search, search])).toBe('search');
+    expect(sharedKind([search, { kind: 'plan' }])).toBeUndefined();
+  });
+});

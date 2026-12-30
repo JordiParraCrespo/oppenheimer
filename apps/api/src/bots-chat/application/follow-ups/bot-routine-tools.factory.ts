@@ -24,13 +24,12 @@ import {
 import type { AutomationEntity } from '../../../automations/domain/automation.entity';
 import type { AutomationListing } from '../../../automations/domain/automation-read.types';
 import { FindEveryBotRoutineQuery } from '../../../automations/queries/find-every-bot-routine/find-every-bot-routine.query';
-import { describeAccount } from '../../bot-mail-tool.mapper';
-import { GMAIL_TRACK_RECONCILE_DAYS_DEFAULT, routineTriggers } from '../../bot-routine-tool.mapper';
 import { ROUTINE_ACTIONS, routineCallAsks } from '../../domain/follow-ups/bot-routine.policy';
+import { describeAccount } from '../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
 import { cut, formatToolList, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -39,6 +38,10 @@ import {
   defineBotTool,
 } from '../tools/bot-tool.factory';
 import { describeTrigger } from './bot-automation-tools.factory';
+import {
+  GMAIL_TRACK_RECONCILE_DAYS_DEFAULT,
+  routineTriggers,
+} from './bot-routine-triggers.factory';
 
 const PROMPT_MAX = 8_000;
 const NAME_MAX = 200;
@@ -307,7 +310,7 @@ export class BotRoutineToolsFactory implements BotToolArea {
         if (call.action === 'create') {
           const named = await this.accountNames(call, context);
           const when = (call.triggers ?? [])
-            .map((trigger) => describeCall(trigger, named))
+            .map((trigger) => describeCall(trigger, named, context.timeZone))
             .join(' or ');
           return `Save routine "${call.name}": ${when}. ${cut(call.prompt ?? '', 160)}`;
         }
@@ -477,6 +480,7 @@ function webhookUrlState(
 function describeCall(
   trigger: NonNullable<RoutineCall['triggers']>[number],
   accounts: ReadonlyMap<string, string>,
+  timeZone: string,
 ): string {
   if (trigger.source === 'gmail') {
     const account = accounts.get(trigger.account) ?? trigger.account;
@@ -499,14 +503,16 @@ function describeCall(
     const replies = trigger.thread_replies ? ', thread replies too' : '';
     return `new Slack messages in ${trigger.channels.join(', ')}${who}${replies}`;
   }
+  // The zone it is saved in, so a yes to 09:00 is a yes to whose 09:00.
+  const zone = trigger.timezone ?? timeZone;
   if (trigger.frequency === 'cron') {
     // The owner approves words, never the raw fields.
-    return cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule';
+    return `${cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule'} (${zone})`;
   }
   const at = `${String(trigger.hour).padStart(2, '0')}:${String(trigger.minute).padStart(2, '0')}`;
   return trigger.frequency === 'hourly'
     ? `hourly at minute ${trigger.minute}`
-    : `${trigger.frequency} at ${at}`;
+    : `${trigger.frequency} at ${at} (${zone})`;
 }
 
 /** The action a raw call names, before the schema has read it. */

@@ -3,8 +3,8 @@ import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
-import type { OpenPullRequestStretch } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
+import type { OpenPullRequestStretch } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-requests/pull-request-listing.port';
 import {
   pullRequestRepositoryFake,
   watchedRepositoryRepositoryFake,
@@ -18,8 +18,6 @@ import {
 } from '../../../__tests__/stored-pull-request.spec-support';
 import { RepositoryWalkResolver } from '../../../application/repository-walk.resolver';
 import { IDLE_WALK, type RepositoryWalk } from '../../../domain/pull-request-sync.policy';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
 import { ReconcilePullRequestsCommand } from '../reconcile-pull-requests.command';
 import { ReconcilePullRequestsCommandHandler } from '../reconcile-pull-requests.command-handler';
 
@@ -81,7 +79,6 @@ function setup(
     pullRequestRepositoryFake(pulls),
     pullRequestDirectoryFake(directory),
     new RepositoryWalkResolver(pullRequestListingFake(listings)),
-    new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const run = () =>
     handler.execute(new ReconcilePullRequestsCommand({ organizationId: ORG, githubRepoId: REPO }));

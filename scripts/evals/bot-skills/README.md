@@ -2,8 +2,7 @@
 
 Does a bot save, leave alone and fix its skills at the right times?
 
-Since 2026-11-09 a bot learns on its own (`product/design/bots/bots.md`
-§4.1, "The bot learns on its own"):
+Since 2026-11-09 a bot learns on its own:
 
 - **It saves unasked** after a task that took real work and is likely to
   come again, the person saying it comes back being reason enough: never
@@ -58,7 +57,7 @@ Add a case whenever a bot saves, fixes or leaves a skill when it should not.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-skills                        # every case, 3 runs each
 pnpm eval:bot-skills --case weekly-report   # one case
 pnpm eval:bot-skills --runs 5
@@ -97,13 +96,9 @@ turn through the Claude Agent SDK on the machine's Claude Code login, with
 the tools served the way the Claude bot engine serves them. The transport is
 `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case, one mark per run: `U` used a skill, `S` saved a
-new one, `R` replaced one, `P` patched one, `x` a save or patch the tool
-refused, `D` a delete, `!` after a save or patch that set `asked_by_person`,
-`^` when the reminder was due, `-` no skill call. Then the totals: runs
-right, runs that set `asked_by_person` when the person had not asked, runs
-that saved when they should not, and runs that did not save when they
-should. Every run's calls and answer go to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run's calls
+and answer go to `reports/` (ignored by git).
 
 ## Results
 

@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
-import type { HostPairingTokenEntity } from '../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
 
 export interface MintFence {
   /** How many spendable tokens one person may hold. */

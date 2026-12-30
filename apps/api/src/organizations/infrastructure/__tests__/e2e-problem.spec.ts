@@ -36,14 +36,15 @@ describe('façade failure → problem document', () => {
       ),
     ).catch((e: unknown) => e);
 
-    expect(render(err)).toMatchObject({
+    const problem = render(err);
+    // Better Auth's wording stays out of what a client reads.
+    expect(problem).not.toHaveProperty('detail');
+    expect(problem).toMatchObject({
       // Dereferenceable: the anchor exists in apps/docs/docs/errors.md.
       type: 'https://oppenheimer.dev/errors#org_002',
       title: 'That organization slug is already taken',
       status: 409,
-      // Better Auth's wording survives as the per-occurrence detail...
-      detail: 'Organization slug already taken',
-      // ...its code as a diagnostic extension, and ours as the contract.
+      // Its code is a diagnostic extension, and ours the contract.
       code: 'ORG_002',
       upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN',
       instance: '/api/v1/organizations',

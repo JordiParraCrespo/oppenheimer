@@ -6,7 +6,7 @@ import type {
 import type { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { SlackAccessLostPausesRoutinesDomainEventHandler } from '../application/event-handlers/slack-access-lost.domain-event-handler';
 import { AutomationEntity } from '../domain/automation.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import { automationRepositoryFake } from './automations-ports.spec-support';
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostStatusOf } from '../domain/host-status.policy';
+import { hostStatusOf } from '../domain/presence/host-status.policy';
 
 describe('hostStatusOf', () => {
   it('reads an online host with a session up as running', () => {

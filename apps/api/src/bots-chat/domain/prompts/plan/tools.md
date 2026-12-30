@@ -1,4 +1,4 @@
-<!-- What the plan tools tell a model: each tool's description (named for the tool, its first line the index line), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-plan-tools.factory.ts`, `bot-plan-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the plan tools tell a model: each tool's description (named for the tool, its first line the index line), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-plan-tools.factory.ts`, `bot-plan-text.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: list-projects -->
 

@@ -20,7 +20,7 @@ import type {
   AutomationTriggerProps,
   SessionRevisionProps,
 } from './automation.types';
-import { nextFireOf } from './trigger-config.policy';
+import { nextFireOf } from './triggers/trigger-config.policy';
 
 export interface AutomationProps {
   organizationId: string;

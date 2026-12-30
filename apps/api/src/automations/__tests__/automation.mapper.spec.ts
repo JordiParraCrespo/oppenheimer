@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AutomationMapper } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationMapper } from '../database/automation.mapper';
 import type { AutomationOrmEntity } from '../database/automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
+import { AutomationResponseMapper } from '../dtos/automation-response.mapper';
+import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
 import {
   CREATED,
   repositories,
@@ -24,7 +25,8 @@ import {
  * the SQL that writes and reads the rows is the integration suite's.
  */
 
-const mapper = () => new AutomationMapper(new AutomationRunMapper());
+const mapper = () => new AutomationMapper();
+const responses = () => new AutomationResponseMapper(new AutomationRunResponseMapper());
 
 /** The answer as it goes over the wire: its keys, their order and their values. */
 const wire = (value: unknown) => JSON.stringify(value, null, 2);
@@ -206,7 +208,7 @@ describe('an automation written to its rows', () => {
 
 describe('what the console reads of an automation', () => {
   it('answers a running one whole, with its revision, triggers and last runs', () => {
-    const answer = mapper().toResponse(sessionAutomation(), 'user-1', {
+    const answer = responses().toResponse(sessionAutomation(), 'user-1', {
       running: true,
       runCount: 12,
       lastRuns: [run()],
@@ -253,6 +255,7 @@ describe('what the console reads of an automation', () => {
             "position": 0,
             "source": "schedule",
             "event": "schedule",
+            "nextFireAt": "2026-12-03T08:00:00.000Z",
             "schedule": {
               "frequency": "weekly",
               "hour": 9,
@@ -262,14 +265,14 @@ describe('what the console reads of an automation', () => {
                 5
               ],
               "timezone": "Europe/Madrid"
-            },
-            "nextFireAt": "2026-12-03T08:00:00.000Z"
+            }
           },
           {
             "id": "t-github",
             "position": 1,
             "source": "github",
             "event": "pr_opened",
+            "nextFireAt": null,
             "repositories": [
               "101",
               "102"
@@ -277,8 +280,7 @@ describe('what the console reads of an automation', () => {
             "filter": {
               "op": "equals",
               "value": "main"
-            },
-            "nextFireAt": null
+            }
           }
         ],
         "overlap": "queue",
@@ -302,23 +304,23 @@ describe('what the console reads of an automation', () => {
 
   it('answers a paused one with no next run, and one somebody else owns as theirs', () => {
     const paused = sessionAutomation({ pausedAt: UPDATED, pausedReason: 'host_unpaired' });
-    const answer = mapper().toResponse(paused, 'user-2', undefined);
+    const answer = responses().toResponse(paused, 'user-2', undefined);
     expect(answer).toMatchObject({
       ownedByMe: false,
       status: 'paused',
-      pausedAt: UPDATED,
+      pausedAt: UPDATED.toISOString(),
       pausedReason: 'host_unpaired',
       nextRunAt: null,
       runCount: 0,
       lastRuns: [],
     });
-    expect(mapper().toResponse(sessionAutomation(), 'user-1', undefined).status).toBe('active');
+    expect(responses().toResponse(sessionAutomation(), 'user-1', undefined).status).toBe('active');
   });
 
   it('reads as running while a run of a paused one is still live', () => {
     const paused = sessionAutomation({ pausedAt: UPDATED, pausedReason: 'user' });
     const digest = { running: true, runCount: 1, lastRuns: [] };
-    expect(mapper().toResponse(paused, 'user-1', digest)).toMatchObject({
+    expect(responses().toResponse(paused, 'user-1', digest)).toMatchObject({
       status: 'running',
       nextRunAt: null,
     });
@@ -332,7 +334,7 @@ describe('what the console reads of an automation', () => {
       routineTrace: { said: true, noticeSent: false, noticeFailed: true },
     });
     const earlier = run({ id: 'run-0', status: 'skipped', skipReason: 'paused' });
-    const answer = mapper().toRoutineResponse(
+    const answer = responses().toRoutineResponse(
       routine(),
       { running: false, runCount: 2, lastRuns: [last, earlier] },
       webhookView({ lastReceivedAt: UPDATED }),
@@ -352,6 +354,7 @@ describe('what the console reads of an automation', () => {
             "position": 0,
             "source": "schedule",
             "event": "schedule",
+            "nextFireAt": "2026-12-03T08:00:00.000Z",
             "schedule": {
               "frequency": "weekly",
               "hour": 9,
@@ -361,14 +364,14 @@ describe('what the console reads of an automation', () => {
                 5
               ],
               "timezone": "Europe/Madrid"
-            },
-            "nextFireAt": "2026-12-03T08:00:00.000Z"
+            }
           },
           {
             "id": "t-github",
             "position": 1,
             "source": "github",
             "event": "pr_opened",
+            "nextFireAt": null,
             "repositories": [
               "101",
               "102"
@@ -376,14 +379,14 @@ describe('what the console reads of an automation', () => {
             "filter": {
               "op": "equals",
               "value": "main"
-            },
-            "nextFireAt": null
+            }
           },
           {
             "id": "t-gmail",
             "position": 2,
             "source": "gmail",
             "event": "mail_received",
+            "nextFireAt": null,
             "connectionId": "connection-1",
             "query": "from:bank",
             "track": {
@@ -393,21 +396,20 @@ describe('what the console reads of an automation', () => {
                 "delivered"
               ],
               "reconcileDays": 5
-            },
-            "nextFireAt": null
+            }
           },
           {
             "id": "t-slack",
             "position": 3,
             "source": "slack",
             "event": "channel_message",
+            "nextFireAt": null,
             "channels": [
               "C1",
               "C2"
             ],
             "author": "U1",
-            "threadReplies": true,
-            "nextFireAt": null
+            "threadReplies": true
           },
           {
             "id": "t-webhook",
@@ -467,7 +469,7 @@ describe('what the console reads of an automation', () => {
         { ...slack, config: { ...slack.config, filter: { op: 'any' }, threadReplies: false } },
       ],
     });
-    expect(wire(mapper().toRoutineResponse(open, undefined, null))).toMatchInlineSnapshot(`
+    expect(wire(responses().toRoutineResponse(open, undefined, null))).toMatchInlineSnapshot(`
       "{
         "id": "routine-1",
         "botId": "bot-1",
@@ -482,23 +484,23 @@ describe('what the console reads of an automation', () => {
             "position": 2,
             "source": "gmail",
             "event": "mail_received",
+            "nextFireAt": null,
             "connectionId": "connection-1",
             "query": null,
-            "track": null,
-            "nextFireAt": null
+            "track": null
           },
           {
             "id": "t-slack",
             "position": 3,
             "source": "slack",
             "event": "channel_message",
+            "nextFireAt": null,
             "channels": [
               "C1",
               "C2"
             ],
             "author": null,
-            "threadReplies": false,
-            "nextFireAt": null
+            "threadReplies": false
           }
         ],
         "lastRun": null,
@@ -511,10 +513,10 @@ describe('what the console reads of an automation', () => {
   });
 
   it('answers a routine asked for as a session automation as not found, and the reverse', () => {
-    expect(() => mapper().toResponse(routine(), 'user-1', undefined)).toThrow(
+    expect(() => responses().toResponse(routine(), 'user-1', undefined)).toThrow(
       expect.objectContaining({ code: 'AUTOMATIONS_001' }),
     );
-    expect(() => mapper().toRoutineResponse(sessionAutomation(), undefined, null)).toThrow(
+    expect(() => responses().toRoutineResponse(sessionAutomation(), undefined, null)).toThrow(
       expect.objectContaining({ code: 'AUTOMATIONS_001' }),
     );
   });

@@ -7,4 +7,6 @@ export interface ChatGalleryImage {
   src?: string;
   /** The bytes could not be read: the tile says so and does not open. */
   failed?: boolean;
+  /** On its way: the tile breathes, and still opens. */
+  pending?: boolean;
 }

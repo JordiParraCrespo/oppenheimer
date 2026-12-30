@@ -104,8 +104,8 @@ each is its own pull request. **Undo them in the order the Rollback column
 gives**: stage 3 before stage 2, and stage 5 before stage 4. A string arrives in a new optional field
 beside the number (`costUsdDecimal` beside `costUsd`), so a reader that does not
 know it is never broken, and no writer drops a number before every reader has
-moved. No existing field changes type. For the runner that is the link's rule
-(`product/design/foundations/protocol.md`), but no spec holds it here:
+moved. No existing field changes type. For the runner that is the link's rule,
+but no spec holds it here:
 `released.schema.json` does not describe the payload of a `turn.ended` event, so
 stage 2 starts by adding one that does.
 
@@ -136,7 +136,7 @@ stage 1 each part of a sum was a number, so a part of more than 15 digits had
 lost some before it was added: $19,900,129.306541355 and $6,405,831.458458645 are
 exactly $26,305,960.765, which rounds to `.77`, and `v1` has always answered
 `.76`. Compatibility won: `sumCosts`, `shareCost` and `compareCosts`
-(`apps/api/src/sessions/domain/session-cost.policy.ts`) read each cost through
+(`apps/api/src/sessions/domain/usage/session-cost.policy.ts`) read each cost through
 its number, and the specs above pin that cent. It takes a figure of 16 digits:
 $1,000,000 at the nine decimals tokens are priced to, $1,000,000,000 at the six
 a turn's cost is stored with. Below that every sum is exact. Stage 4's strings

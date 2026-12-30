@@ -201,4 +201,7 @@ type Status struct {
 	Kind      Kind   `json:"kind"`
 	Path      string `json:"path,omitempty"`
 	Detail    string `json:"detail,omitempty"`
+	// StopsAtLogout says the init system ends the runner when its user logs
+	// out: systemd without lingering.
+	StopsAtLogout bool `json:"stopsAtLogout,omitempty"`
 }

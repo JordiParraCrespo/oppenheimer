@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PlanLimitWindow } from '../protocol/usage-report.js';
+import { addCalendarDays } from '../time/index.js';
 import { timeZoneSchema } from './automation.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import { planStatsDays } from './plan-stats.schema.js';
@@ -84,6 +85,9 @@ export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
  * the Tools page: one failed call of two is noise.
  */
 export const TOOL_FAILURE_RATE_MIN_CALLS = 5;
+
+/** How many rows each of the Tools page's ranked lists holds. */
+export const TOOL_RANKED_ROWS = 8;
 
 /**
  * `GET /analytics/tools/breakdown`: one page of every tool called over a
@@ -286,14 +290,9 @@ export type SessionAnalyticsBreakdownQueryDto = z.infer<
   typeof sessionAnalyticsBreakdownQuerySchema
 >;
 
-const DAY_MS = 86_400_000;
-
 /** Every day from `from` to `to`, both included, `YYYY-MM-DD`. */
 export function analyticsDays(from: string, to: string): string[] {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  return Array.from({ length: planStatsDays(from, to) }, (_, i) =>
-    new Date(start + i * DAY_MS).toISOString().slice(0, 10),
-  );
+  return Array.from({ length: planStatsDays(from, to) }, (_, i) => addCalendarDays(from, i));
 }
 
 /** An MCP tool's server, from the `mcp__server__tool` name agents give it; null for any other tool. */

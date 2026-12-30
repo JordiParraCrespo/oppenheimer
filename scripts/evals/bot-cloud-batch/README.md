@@ -8,7 +8,7 @@ start waits up to a minute for its link, so the batch took minutes. A batch
 tool put them on one card. Since #1352 one tool starts every session,
 `sessions_start`, in the cloud by default for work on a repository, and
 several cloud sessions are one call with `sessions`, 2 to 10 on one card,
-started side by side (`product/design/bots/bots.md`, `sessions_start`). The
+started side by side (`sessions_start`). The
 unit specs prove the tool (`bot-session-tools.factory.spec.ts`, "sessions_start,
 several cloud sessions on one card"); this eval proves a bot reaches for the
 batch, and only when more than one session is asked for, in the cloud, with
@@ -36,18 +36,19 @@ on a card.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-cloud-batch                  # every case, 3 runs each
 pnpm eval:bot-cloud-batch --case modules   # one case
 ```
 
 The model is `BOT_CLOUD_BATCH_EVAL_MODEL` (default `claude-sonnet-5-5`):
 the Messages API with `ANTHROPIC_API_KEY`, else the machine's Claude Code
-login (`../bot-turn.ts`). Marks: `B` one batch with every session, `b` a
-batch short of some or one not asked for, `O` one start for one session,
-`1` one start per session, `H` a session sent to a host, `L` a launch not as
-asked (a mode, model, effort or branch the person named missing from a
-session, or a permission nobody named), `-` nothing.
+login (`../bot-turn.ts`).
+
+A run is wrong when a batch is short of some or was not asked for, when each
+session gets a start of its own, when a session goes to a host, or when a
+launch is not as asked: a mode, model, effort or branch the person named
+missing from a session, or a permission nobody named. Its line says which.
 
 ## Results
 

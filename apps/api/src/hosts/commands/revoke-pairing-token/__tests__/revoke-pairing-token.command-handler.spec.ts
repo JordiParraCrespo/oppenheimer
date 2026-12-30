@@ -3,7 +3,7 @@ import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
-import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
+import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
 import { RevokePairingTokenCommand } from '../revoke-pairing-token.command';
 import { RevokePairingTokenCommandHandler } from '../revoke-pairing-token.command-handler';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GithubInstallationMapper } from '../github-installation.mapper';
-import { GithubTokenMapper } from '../github-token.mapper';
+import { GithubInstallationResponseMapper } from '../dtos/github-installation-response.mapper';
+import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import type { GithubBranch, GithubRepository } from '../infrastructure/github-app.port';
 import { listed } from './github-ports.spec-support';
 
@@ -28,7 +28,7 @@ function branch(name: string): GithubBranch {
   return { name, commitSha: `sha-${name}`, protected: false };
 }
 
-const mapper = new GithubInstallationMapper();
+const mapper = new GithubInstallationResponseMapper();
 
 const REPOSITORIES = listed([
   repository(1, 'acme/api'),
@@ -124,12 +124,14 @@ describe('a page of the repositories a person’s tokens read', () => {
       tokenId: 'token-1',
       pinned: false,
     }));
-    const tokens = new GithubTokenMapper();
+    const tokens = new GithubTokenResponseMapper();
 
-    const pages = [1, 2, 3].map((page) => tokens.toReadsPage(stored, { page, limit: 100 }));
+    const pages = [1, 2, 3].map((page) =>
+      tokens.toReadsPage(listed(stored, true), { page, limit: 100 }),
+    );
 
     const walked = pages.flatMap((page) => page.data.map((row) => row.fullName));
     expect(walked).toEqual(stored.map((row) => row.fullName).reverse());
-    expect(pages[0].meta).toMatchObject({ total: 250, totalPages: 3 });
+    expect(pages[0].meta).toMatchObject({ total: 250, totalPages: 3, stoppedShort: true });
   });
 });

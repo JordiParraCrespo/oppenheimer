@@ -6,8 +6,8 @@ import { githubAccessResolverFake } from '../../__tests__/github-collaborators.s
 import { githubPullsFake } from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
 import type { GithubCredential, GithubPullsPort } from '../../infrastructure/github-pulls.port';
-import type { WorkspaceRepository } from '../pull-request-access.port';
-import { PullRequestSourceResolver } from '../pull-request-source.resolver';
+import type { WorkspaceRepository } from '../pull-requests/pull-request-access.port';
+import { PullRequestSourceResolver } from '../pull-requests/pull-request-source.resolver';
 
 /**
  * What the listing specs (`pull-request-access.spec.ts`) do not see of the

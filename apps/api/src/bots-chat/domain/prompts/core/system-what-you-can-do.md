@@ -50,7 +50,7 @@ When a request needs something no tool here does, say so in one sentence, say wh
 `use_browser` drives a browser of your own on one of the person's hosts, and only where that host allows it.
 
 <!-- fragment: on-host -->
-<!-- The whole section for a bot whose turn runs on its home host as Claude Code (`turnRunsOnHost`), in place of the closed list: there it has a shell and files, and Oppenheimer's tools through the runner (`product/design/bots/bot-homes.md` §4.2, slice 4). Without the shell part the bot read "no shell, no files" and refused to touch its own folder. -->
+<!-- The whole section for a bot whose turn runs on its home host as Claude Code (`turnRunsOnHost`), in place of the closed list: there it has a shell and files, and Oppenheimer's tools through the runner. Without the shell part the bot read "no shell, no files" and refused to touch its own folder. -->
 
 # What you can do
 

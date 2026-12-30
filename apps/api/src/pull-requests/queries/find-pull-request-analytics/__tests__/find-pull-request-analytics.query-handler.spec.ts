@@ -6,8 +6,8 @@ import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
-import type { WorkspaceRepository } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
+import type { WorkspaceRepository } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-requests/pull-request-listing.port';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';
@@ -19,9 +19,8 @@ import {
 } from '../../../__tests__/pull-requests-ports.spec-support';
 import { KeptAnalyticsResolver } from '../../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../../application/project-repositories.resolver';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestKeptAnalyticsMapper } from '../../../pull-request-kept-analytics.mapper';
-import { PullRequestLiveAnalyticsMapper } from '../../../pull-request-live-analytics.mapper';
+import { PullRequestKeptAnalyticsResponseMapper } from '../../../dtos/pull-request-kept-analytics-response.mapper';
+import { PullRequestLiveAnalyticsResponseMapper } from '../../../dtos/pull-request-live-analytics-response.mapper';
 import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.query';
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
@@ -128,13 +127,13 @@ function handlerWith({
       anyWatched: vi.fn().mockResolvedValue(watched.length > 0),
       watched: vi.fn().mockResolvedValue(watched),
     }),
-    new PullRequestLiveAnalyticsMapper(new PullRequestMapper()),
+    new PullRequestLiveAnalyticsResponseMapper(),
+    new PullRequestKeptAnalyticsResponseMapper(),
     new ProjectRepositoriesResolver(projectLookupFake({ findOneById })),
     new KeptAnalyticsResolver(
       ciFindingRepositoryFake(findings),
       reviewSessionRepositoryFake(reviews),
       sessions,
-      new PullRequestKeptAnalyticsMapper(),
     ),
   );
   return { handler, listings, findOneById, findings, reviews, sessions };

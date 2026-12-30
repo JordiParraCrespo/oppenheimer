@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { HostRead } from '../../application/host-read.resolver';
+import type { HostRead } from '../../application/overview/host-read.resolver';
 import { HostResponseDto } from '../../dtos/host.response.dto';
-import { HostMapper } from '../../host.mapper';
+import { HostResponseMapper } from '../../dtos/host-response.mapper';
 import { FindHostQuery } from '../../queries/find-host/find-host.query';
 import { RenameHostCommand } from './rename-host.command';
 import { RenameHostRequest } from './rename-host.request.dto';
@@ -35,7 +35,7 @@ export class RenameHostHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: HostMapper,
+    private readonly mapper: HostResponseMapper,
   ) {}
 
   @Patch(':id')

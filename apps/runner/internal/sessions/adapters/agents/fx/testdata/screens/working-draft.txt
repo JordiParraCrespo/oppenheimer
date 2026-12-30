@@ -1,0 +1,40 @@
+𝒇x v0.0.21 · Run /help for commands
+
+┃ Fix the wallet
+
+● Read README.md
+
+  Done: sum starts at 0.
+
+  Explored 1 file · 13s (↑4 ↓13)
+
+┃ Explain
+
+  Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+  distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+  reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce.
+
+• Generating (5s) (↑2 ↓91)
+
+┃ line 1
+┃ line 2
+┃ line 3
+┃
+
+ask · stand-in
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

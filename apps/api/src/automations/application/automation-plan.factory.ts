@@ -4,9 +4,9 @@ import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { AutomationRepositoryInputDto, TriggerInputDto } from '@oppenheimer/shared';
 import { type AutomationPlace, automationPlaceFits } from '@oppenheimer/shared/automations';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import type { GmailConnectionEntity } from '../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../mail/domain/mail.errors';
@@ -27,7 +27,7 @@ import {
   slackAccountOf,
   slackChannelsOf,
   triggerFromInput,
-} from '../domain/trigger-config.policy';
+} from '../domain/triggers/trigger-config.policy';
 import {
   AutomationAgentUnsupportedError,
   AutomationMailAccountUnavailableError,

@@ -40,7 +40,7 @@ Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailur
 <!-- fragment: repositories-installation-cut-short -->
 <!-- GitHub listed more repositories than one read takes: the rest are neither shown nor searched. -->
 
-Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.
+Installation {{id}} ({{accountLogin}}) covers more repositories than one read takes: only the first {{read}} were looked through. That is a limit of this read, not a missing permission. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository, and do not send the person to change access.
 
 <!-- fragment: repositories-none-match -->
 
@@ -150,6 +150,10 @@ Findings already recorded on this head ({{untrustedNote}}):
 
 ({{filesShown}} of {{valueCount}} files shown; the rest are on GitHub.)
 
+<!-- fragment: files-cut-short -->
+
+(GitHub gave only the first {{read}} files: this pull request can change more, and those are not counted here. Do not say it leaves a file alone because it is missing above.)
+
 <!-- fragment: conversation-unread -->
 
 Conversation: could not be read. {{describeToolFailure}}
@@ -158,6 +162,11 @@ Conversation: could not be read. {{describeToolFailure}}
 
 (Latest {{latestCount}} of {{valueCount}} conversation entries shown.)
 
+<!-- fragment: conversation-cut-short -->
+<!-- GitHub gives the oldest first, so what a read leaves out is the newest. -->
+
+(Only the oldest {{read}} conversation entries could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the pull request on GitHub.)
+
 <!-- fragment: line-comments-unread -->
 
 Line comments: could not be read. {{describeToolFailure}}
@@ -165,6 +174,10 @@ Line comments: could not be read. {{describeToolFailure}}
 <!-- fragment: line-comments-latest-shown -->
 
 (Latest {{latestCount}} of {{valueCount}} line comments shown.)
+
+<!-- fragment: line-comments-cut-short -->
+
+(Only the oldest {{read}} line comments could be read, and the last of those are shown: newer ones are missing.)
 
 <!-- fragment: conversation-and-line-comments -->
 
@@ -178,6 +191,10 @@ Conversation: no comments, reviews or events yet.
 <!-- fragment: issue-comments-unread -->
 
 Comments: could not be read. {{describeToolFailure}}
+
+<!-- fragment: issue-comments-cut-short -->
+
+(Only the oldest {{read}} comments could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the issue on GitHub.)
 
 <!-- fragment: issue-comments-latest-shown -->
 

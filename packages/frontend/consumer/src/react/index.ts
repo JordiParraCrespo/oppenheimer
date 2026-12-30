@@ -210,6 +210,7 @@ export { useHostDesktop } from './hosts.desktop';
 export { type HostFolderPicker, useHostFolderPicker } from './hosts.folder-picker';
 export { type HostPairingFlow, useHostPairing } from './hosts.pairing';
 export {
+  useHostDiagnosis,
   useHostFolders,
   useHostPresence,
   useHosts,
@@ -282,8 +283,9 @@ export {
   useUpdateUtilityModel,
 } from './model-providers.queries';
 export {
+  type AddressStatus,
   type ClaimPersonalWorkspaceVariables,
-  useCheckSlug,
+  useAddressCheck,
   useClaimPersonalWorkspace,
   useOrganizations,
 } from './organizations.queries';
@@ -404,11 +406,8 @@ export {
 } from './slack.queries';
 export {
   type BoardColumnRead,
-  HOST_HOME,
-  type HostHomeSessionInput,
   type LinkTaskSessionVariables,
   type MoveTaskVariables,
-  type StartTaskSessionVariables,
   type UpdateMilestoneVariables,
   type UpdateTaskVariables,
   /** @public The phone's board. */

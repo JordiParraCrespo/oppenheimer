@@ -305,6 +305,13 @@ function SearchableFacetSelect({
   );
 }
 
+/** The rows a set checks: the picked options, or the unset one while nothing is picked. */
+function checkedValues(picked: readonly FacetOption[], unset: FacetOption | undefined): string[] {
+  if (picked.length) return picked.map((o) => o.value);
+  if (unset) return [unset.value];
+  return [];
+}
+
 /**
  * SearchableFacetMultiSelect — `SearchableFacetSelect` over a set: Plan's
  * Project, where a reader follows several projects at once. Its rows are
@@ -352,7 +359,7 @@ function SearchableFacetMultiSelect({
         )
       }
       set={picked.length > 0}
-      checked={picked.length ? picked.map((o) => o.value) : unset ? [unset.value] : []}
+      checked={checkedValues(picked, unset)}
       onPick={(option, selected) => {
         if (option === unset) return onValuesChange([]);
         const rest = values.filter((value) => value !== option.value);

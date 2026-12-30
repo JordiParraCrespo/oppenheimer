@@ -15,7 +15,7 @@ import {
 import { HostEntity } from '../../domain/host.entity';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';
 import type { LegacyReplayMarkerPort } from '../../infrastructure/legacy-replay-marker.port';
-import { HostAssertionResolver } from '../host-assertion.resolver';
+import { HostAssertionResolver } from '../credentials/host-assertion.resolver';
 
 /**
  * The host credential, end to end minus Redis and Postgres.

@@ -1,0 +1,13 @@
+---
+interface Props {
+  title: string;
+  body?: string;
+}
+
+const { title, body } = Astro.props;
+---
+
+<div>
+  <h2 class="font-display text-h2 font-semibold text-pretty sm:text-h1">{title}</h2>
+  {body ? <p class="mt-4 max-w-xl text-lg text-pretty text-fg-muted">{body}</p> : null}
+</div>

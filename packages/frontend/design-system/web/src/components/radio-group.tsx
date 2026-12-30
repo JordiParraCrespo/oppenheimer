@@ -6,6 +6,12 @@ import type * as React from 'react';
 
 import { cn } from '../lib/utils';
 
+function layoutOf(columns: 2 | 3 | undefined): string {
+  if (columns === 2) return 'grid grid-cols-2 gap-2';
+  if (columns === 3) return 'grid grid-cols-3 gap-2';
+  return 'flex flex-col gap-1';
+}
+
 /**
  * RadioGroup — one value out of a few, each a row that says what it does: a
  * review's verdict (Comment; Approve and merge; Request changes). A row is
@@ -32,11 +38,7 @@ function RadioGroup({
       value={value}
       onValueChange={(next) => onValueChange(String(next))}
       className={cn(
-        columns === 2
-          ? 'grid grid-cols-2 gap-2'
-          : columns === 3
-            ? 'grid grid-cols-3 gap-2'
-            : 'flex flex-col gap-1',
+        layoutOf(columns),
         className,
       )}
       {...props}

@@ -1,5 +1,5 @@
 import { accountStorage } from '@oppenheimer/frontend-core';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /** Anything unreadable, or storage switched off, is false. */
 function storedBoolean(key: string): boolean {
@@ -11,18 +11,21 @@ function storedBoolean(key: string): boolean {
 }
 
 /**
- * A boolean kept on this device under `key`, like `useStoredList` for a list:
- * a toggle that outlives a reload. Private browsing or a full quota keep it
- * until the page reloads.
+ * A boolean kept on this device under `key`: a toggle that outlives a reload.
+ * Private browsing or a full quota keep it until the page reloads.
  */
 export function useStoredBoolean(key: string) {
   const [value, setValue] = useState(() => storedBoolean(key));
 
-  useEffect(() => {
-    try {
-      accountStorage.setItem(key, String(value));
-    } catch {}
-  }, [key, value]);
+  const store = useCallback(
+    (next: boolean) => {
+      setValue(next);
+      try {
+        accountStorage.setItem(key, String(next));
+      } catch {}
+    },
+    [key],
+  );
 
-  return [value, setValue] as const;
+  return [value, store] as const;
 }

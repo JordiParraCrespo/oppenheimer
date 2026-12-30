@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
-import { HostReadResolver } from '../application/host-read.resolver';
-import { HostUsageRegistry } from '../application/host-usage.registry';
+import { HostReadResolver } from '../application/overview/host-read.resolver';
+import { HostUsageRegistry } from '../application/overview/host-usage.registry';
 import { presenceOf } from './host-rows.spec-support';
 
 /**

@@ -6,8 +6,8 @@ import { AutomationNotFoundError } from '../../application/automation-errors.fac
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
-import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { manualFiring } from '../../domain/run-launch.policy';
+import { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
+import { manualFiring } from '../../domain/runs/run-launch.policy';
 import { RunAutomationCommand } from './run-automation.command';
 
 /**

@@ -20,11 +20,11 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { WhatsappAccountNotFoundError } from '../../application/whatsapp-errors.factory';
 import { WhatsappAccountResponseDto } from '../../dtos/whatsapp-account.response.dto';
+import { WhatsappAccountResponseMapper } from '../../dtos/whatsapp-account-response.mapper';
 import {
   FindWhatsappAccountsQuery,
   type WhatsappAccountView,
 } from '../../queries/find-whatsapp-accounts/find-whatsapp-accounts.query';
-import { WhatsappAccountMapper } from '../../whatsapp-account.mapper';
 import { TrustWhatsappOwnerCommand } from './trust-whatsapp-owner.command';
 
 @ApiTags('WhatsApp')
@@ -37,7 +37,7 @@ export class TrustWhatsappOwnerHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappAccountMapper,
+    private readonly mapper: WhatsappAccountResponseMapper,
   ) {}
 
   @Post('accounts/:id/owner/trust')
@@ -71,6 +71,6 @@ export class TrustWhatsappOwnerHttpController {
     );
     // Removed since it was written.
     if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
-    return this.mapper.toResponse(view.account, view.hostOnline);
+    return this.mapper.toResponse(view.account, view.hostOnline, new Date());
   }
 }

@@ -3,8 +3,7 @@
 "@oppenheimer/shared": patch
 ---
 
-Bots save and fix their own skills, from Hermes Agent's learning loop
-(`product/design/bots/bots.md` §4.1, Skills).
+Bots save and fix their own skills, from Hermes Agent's learning loop.
 
 - `@oppenheimer/api`: the prompt says when to save a skill unasked; a turn
   someone waits on that has run 6 tool calls with no skill used or saved is

@@ -1,0 +1,6 @@
+{
+  "apps/api/src/feature-flags/database/feature-flag.repository.ts": 1,
+  "apps/api/src/feature-flags/database/flag-segment.repository.ts": 1,
+  "apps/api/src/github/database/github-token.repository.ts": 1,
+  "apps/api/src/tasks/database/milestone.repository.ts": 1
+}

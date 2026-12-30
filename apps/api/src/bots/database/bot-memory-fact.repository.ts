@@ -11,9 +11,9 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
-import { BotMemoryFactMapper } from '../bot-memory-fact.mapper';
 import { BotResource } from '../bots.resource';
-import type { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './bot-memory-fact.orm-entity';
 import type { BotMemoryFactRepositoryPort } from './bot-memory-fact.repository.port';
 

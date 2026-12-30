@@ -132,7 +132,7 @@ function CalendarAccountRow({
           <button
             type="button"
             onClick={onReconnect}
-            className="mt-0.5 self-start text-[12px] text-link outline-none hover:underline focus-visible:underline"
+            className="mt-0.5 self-start text-[12px] text-link hover:underline focus-visible:underline rounded-xs"
           >
             {labels?.reconnect ?? 'Reconnect'}
           </button>
@@ -160,7 +160,7 @@ function CalendarAccountAdd({ className, children = 'Add account', ...props }: R
       type="button"
       data-slot="calendar-account-add"
       className={cn(
-        'flex h-10 items-center gap-2.5 px-3 text-left text-[13px] text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:bg-hover-surface',
+        'flex h-10 items-center gap-2.5 px-3 text-left text-[13px] text-fg transition-colors duration-fast hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:-outline-offset-2',
         className,
       )}
       {...props}

@@ -9,7 +9,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
-import { InboxReportMapper } from '../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../dtos/inbox-report-response.mapper';
 import { FindInboxReportQuery } from './find-inbox-report.query';
 
 @ApiTags('Inbox')
@@ -20,7 +20,7 @@ import { FindInboxReportQuery } from './find-inbox-report.query';
 export class FindInboxReportHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxReportMapper,
+    private readonly mapper: InboxReportResponseMapper,
   ) {}
 
   @Get('reports/:id')

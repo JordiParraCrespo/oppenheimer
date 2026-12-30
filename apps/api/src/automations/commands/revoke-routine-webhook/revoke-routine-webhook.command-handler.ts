@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotRoutineResolver } from '../../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_WEBHOOK_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationWebhookRepositoryPort } from '../../database/automation-webhook.repository.port';
 import { RevokeRoutineWebhookCommand } from './revoke-routine-webhook.command';

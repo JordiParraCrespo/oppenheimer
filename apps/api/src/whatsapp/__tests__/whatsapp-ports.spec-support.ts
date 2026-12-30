@@ -56,7 +56,8 @@ export function whatsappMessageRepositoryFake(
     findSwitchedBot: vi.fn(answers.findSwitchedBot ?? fake.unexpected('findSwitchedBot')),
     findStored: vi.fn(answers.findStored ?? fake.unexpected('findStored')),
     findUnanswered: vi.fn(answers.findUnanswered ?? fake.unexpected('findUnanswered')),
-    countBotSendsSince: vi.fn(answers.countBotSendsSince ?? fake.unexpected('countBotSendsSince')),
+    claimBotSend: vi.fn(answers.claimBotSend ?? fake.unexpected('claimBotSend')),
+    releaseBotSend: vi.fn(answers.releaseBotSend ?? fake.unexpected('releaseBotSend')),
   });
 }
 

@@ -10,7 +10,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotGoalMapper } from '../../bot-goal.mapper';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
@@ -46,7 +45,6 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
   const factory = new BotGoalToolsFactory(
     botGoalRepositoryFake(goals),
     botGoalResolverFake(goalsOf),
-    new BotGoalMapper(),
   );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),

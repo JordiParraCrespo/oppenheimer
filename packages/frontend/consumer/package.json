@@ -42,13 +42,14 @@
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@oppenheimer/api-client": "workspace:*",
     "@oppenheimer/frontend-core": "workspace:*",
     "@oppenheimer/shared": "workspace:*",
-    "inversify": "^8.2.3"
+    "inversify": "^8.2.3",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",

@@ -5,12 +5,12 @@ import {
   GithubInstallationAlreadyConnectedError,
   GithubInstallationNotFoundError,
 } from '../../application/github-errors.factory';
-import { InstallStateResolver } from '../../application/install-state.resolver';
-import { InstallationClaimResolver } from '../../application/installation-claim.resolver';
+import { InstallStateResolver } from '../../application/installations/install-state.resolver';
+import { InstallationClaimResolver } from '../../application/installations/installation-claim.resolver';
+import { refreshPropsOf } from '../../application/installations/installation-refresh.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubInstallationClaim } from '../../infrastructure/github-app.port';
 import { ConnectInstallationCommand } from './connect-installation.command';
 
@@ -32,7 +32,6 @@ export class ConnectInstallationCommandHandler
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
     private readonly installations: GithubInstallationRepositoryPort,
-    private readonly mapper: GithubInstallationMapper,
     private readonly installState: InstallStateResolver,
     private readonly claims: InstallationClaimResolver,
   ) {}
@@ -83,7 +82,7 @@ export class ConnectInstallationCommandHandler
     command: ConnectInstallationCommand,
     askedAt: Date,
   ): Promise<AggregateID> {
-    const props = this.mapper.toRefreshProps(claim, command.userId);
+    const props = refreshPropsOf(claim, command.userId);
     const from = installation.deletedAt === null ? 'live' : 'disconnected';
     installation.reconnect(props);
     if (await this.installations.saveReconnect(installation, { from, askedAt })) {

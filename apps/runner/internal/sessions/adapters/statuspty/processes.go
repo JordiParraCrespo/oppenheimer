@@ -180,7 +180,9 @@ func (r *Reports) table(ctx context.Context) ([]process, error) {
 func parseTable(out string, uid int) []process {
 	var table []process
 	for _, line := range strings.Split(out, "\n") {
-		fields := strings.Fields(line)
+		// Split as the args are cut below, on spaces and tabs alone: a process
+		// writes its own arguments, and they may hold any other blank.
+		fields := strings.FieldsFunc(line, func(r rune) bool { return r == ' ' || r == '\t' })
 		if len(fields) < 5 {
 			continue
 		}

@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../hosts/domain/hosts.errors';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { BotGroupNotFoundError, BotNotFoundError } from '../../application/bot-errors.factory';
@@ -17,13 +17,17 @@ import type { BotDocumentRepositoryPort } from '../../database/bot-document.repo
 import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
 import { BotEntity } from '../../domain/bot.entity';
 import { userActor } from '../../domain/bot.types';
-import { BotDocumentEntity } from '../../domain/bot-document.entity';
-import { avatarColorFor, soulForDuplicate, uniqueBotName } from '../../domain/bot-naming.policy';
+import {
+  avatarColorFor,
+  soulForDuplicate,
+  uniqueBotName,
+} from '../../domain/creation/bot-naming.policy';
+import { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { DuplicateBotCommand } from './duplicate-bot.command';
 
 /**
  * A copy of a bot, right after it in its group: its name numbered ("Feynman 2"),
- * on the next avatar colour, with its description, face, home host (while the
+ * on the colour `avatarColorFor` gives, with its description, face, home host (while the
  * caller may still use it), engine, level, learning and sections, its `SOUL.md` and `INSTRUCTIONS.md` as they are
  * now (each at revision 1, written by the caller), its skills, and its own tool
  * decisions and approval rules, so the copy asks wherever the source asks. Its chat,
@@ -57,11 +61,12 @@ export class DuplicateBotCommandHandler
       this.skills.findAll(scope, source.id),
       this.bots.namesIn(scope),
     ]);
+    const copyName = uniqueBotName(source.name, taken);
     const copy = BotEntity.duplicateOf(source, {
       createdByUserId: scope.userId,
       homeHostId: await this.usableHost(scope, source.homeHostId),
-      name: uniqueBotName(source.name, taken),
-      avatarColor: avatarColorFor(taken.length),
+      name: copyName,
+      avatarColor: avatarColorFor(copyName, taken.length),
     });
     const contentOf = (name: string) =>
       documents.find((document) => document.name === name)?.content;

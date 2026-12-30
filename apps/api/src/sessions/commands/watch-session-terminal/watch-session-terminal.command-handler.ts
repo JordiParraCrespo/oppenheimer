@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import {
   SessionNotFoundError,
   SessionTerminalPatternInvalidError,
@@ -12,7 +12,7 @@ import type { SessionTerminalWatchRepositoryPort } from '../../database/session-
 import {
   SESSION_TERMINAL_WATCHES_MAX,
   SessionTerminalWatchEntity,
-} from '../../domain/session-terminal-watch.entity';
+} from '../../domain/terminal/session-terminal-watch.entity';
 import { SESSION_DISPATCH, SESSION_TERMINAL_WATCH_REPOSITORY } from '../../sessions.di-tokens';
 import {
   WatchSessionTerminalCommand,

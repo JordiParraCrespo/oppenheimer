@@ -5,8 +5,10 @@
 package domain
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,8 +34,17 @@ const (
 	UrgentDelay = 15 * time.Minute
 	// BootDeadline is how long the new binary has to come up.
 	BootDeadline = 60 * time.Second
-	// HealthGate is how long it must stay up before the update counts.
+	// HealthGate is how long it must stay up before the update counts. It
+	// must have reached the control plane as well: a host nobody can reach is
+	// not a healthy one, however long its process lives.
 	HealthGate = 5 * time.Minute
+	// UnlinkedInterval is how often a new binary that stayed up but has not
+	// reached the control plane looks again.
+	UnlinkedInterval = time.Minute
+	// MaxLinkFaults is how many times in a row a new binary may fail to link
+	// on its own account, refused by the control plane or by a bug, before the
+	// runner goes back to the version before.
+	MaxLinkFaults = 5
 	// MaxAttempts is how many times a pending update may boot, without being
 	// asked to stop, before the runner decides the new version is the problem
 	// and rolls back.
@@ -221,6 +232,10 @@ const (
 	PhaseRolled  Phase = "rolled-back"
 )
 
+// RolledBackByHand is State.Error for a version a person put back
+// (`runner update --rollback`), which nothing was wrong with.
+const RolledBackByHand = "asked for"
+
 // State is update.json: what the last update did, and how many times the new
 // binary has tried to boot. It is the only thing standing between a bad
 // release and a host that flaps forever.
@@ -288,8 +303,27 @@ func Compare(a, b string) int {
 	case bPre == "":
 		return -1
 	default:
-		return strings.Compare(aPre, bPre)
+		return comparePrerelease(aPre, bPre)
 	}
+}
+
+// comparePrerelease goes part by part, numbers as numbers: beta.10 is newer
+// than beta.9.
+func comparePrerelease(a, b string) int {
+	return slices.CompareFunc(strings.Split(a, "."), strings.Split(b, "."), func(a, b string) int {
+		aNumber, aErr := strconv.Atoi(a)
+		bNumber, bErr := strconv.Atoi(b)
+		switch {
+		case aErr == nil && bErr == nil:
+			return cmp.Compare(aNumber, bNumber)
+		case aErr == nil:
+			return -1
+		case bErr == nil:
+			return 1
+		default:
+			return strings.Compare(a, b)
+		}
+	})
 }
 
 func split(v string) (parts [3]int, prerelease string, ok bool) {

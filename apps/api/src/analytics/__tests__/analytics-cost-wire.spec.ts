@@ -1,8 +1,7 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
-import { AnalyticsMapper } from '../analytics.mapper';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { breakdownPage, breakdownRows } from '../domain/analytics-breakdown.policy';
 import {
   type AnalyticsSources,
@@ -13,6 +12,7 @@ import {
 } from '../domain/analytics-report.policy';
 import { type BotTabUsage, botTab } from '../domain/bot-tab.policy';
 import { sessionTabBreakdown, sessionTabRows } from '../domain/session-tab.policy';
+import { AnalyticsResponseMapper } from '../dtos/analytics-response.mapper';
 
 /**
  * Whole Analytics responses, from token counts to the JSON sent. The snapshots
@@ -95,8 +95,8 @@ const EVERYDAY = sources({
     spent(TINIER, 'claude-haiku-5-5', { cacheReadTokens: 1 }),
     spent(TINY, 'claude-haiku-5-5', { inputTokens: 3, cacheReadTokens: 3 }),
     spent(MIXED, 'claude-sonnet-4-5', { outputTokens: 67_000, cacheWriteTokens: 1 }),
-    spent(MIXED, 'gpt-5.3-codex', { inputTokens: 10, outputTokens: 5 }),
-    spent(UNPRICED, 'gpt-5.3-codex', { inputTokens: 100, outputTokens: 50 }),
+    spent(MIXED, 'gpt-5.3-codex-spark', { inputTokens: 10, outputTokens: 5 }),
+    spent(UNPRICED, 'gpt-5.3-codex-spark', { inputTokens: 100, outputTokens: 50 }),
   ],
   bots: {
     usage: [
@@ -110,7 +110,7 @@ const EVERYDAY = sources({
 /** A range where nothing that spent tokens has a price. */
 const NO_PRICE = sources({
   attention: [opened(IDLE, 30)],
-  tokens: [spent(UNPRICED, 'gpt-5.3-codex', { inputTokens: 100 })],
+  tokens: [spent(UNPRICED, 'gpt-5.3-codex-spark', { inputTokens: 100 })],
   bots: { usage: [], tools: [] },
 });
 
@@ -150,7 +150,7 @@ const SUMS_PAST_DOUBLE = sources({
 
 const overview = (current: AnalyticsSources, previous: AnalyticsSources | null) =>
   wireLines(
-    new AnalyticsMapper().toResponse({
+    new AnalyticsResponseMapper().toResponse({
       range: RANGE,
       botsLeftOut: false,
       days: DAYS,
@@ -182,7 +182,7 @@ const named = {
 const breakdown = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) => {
   const { sessions } = analyticsPeriod(read, DAYS, null);
   return wireLines(
-    new AnalyticsMapper().toBreakdownResponse({
+    new AnalyticsResponseMapper().toBreakdownResponse({
       ...named,
       group,
       page: breakdownPage(breakdownRows(group, sessions, TASKS_OF), 1, 25),
@@ -218,7 +218,7 @@ const sessionsTable = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) =
     TASKS_OF,
   );
   return wireLines(
-    new AnalyticsMapper().toSessionBreakdownResponse({
+    new AnalyticsResponseMapper().toSessionBreakdownResponse({
       ...named,
       group,
       page: breakdownPage(sessionTabBreakdown(group, rows), 1, 25),
@@ -235,18 +235,18 @@ describe('GET /analytics, its costs on the wire', () => {
       projectId: null
       days: ["2026-12-04","2026-12-05"]
       totals: {"attendedSeconds":90,"openSeconds":90,"tokens":112175,"costUsd":1.23,"unpricedTokens":172,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":2}
-      bySource: {"sessions":{"tokens":97168,"inputTokens":30113,"outputTokens":67055,"cacheReadTokens":4,"cacheWriteTokens":1,"costUsd":1.16,"unpricedTokens":165,"messages":7,"toolCalls":0,"tokensByDay":[82168,15000],"costByDay":[1.08,0.08]},"bots":{"tokens":15007,"inputTokens":15000,"outputTokens":7,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0.08,"unpricedTokens":7,"messages":2,"toolCalls":2,"tokensByDay":[15000,7],"costByDay":[0.08,0]}}
       botsLeftOut: false
+      bySource: {"sessions":{"tokens":97168,"inputTokens":30113,"outputTokens":67055,"cacheReadTokens":4,"cacheWriteTokens":1,"unpricedTokens":165,"messages":7,"toolCalls":0,"tokensByDay":[82168,15000],"costUsd":1.16,"costByDay":[1.08,0.08]},"bots":{"tokens":15007,"inputTokens":15000,"outputTokens":7,"cacheReadTokens":0,"cacheWriteTokens":0,"unpricedTokens":7,"messages":2,"toolCalls":2,"tokensByDay":[15000,7],"costUsd":0.08,"costByDay":[0.08,0]}}
       openByDay: [90,0]
       attendedByDay: [90,0]
       tokensByDay: [97168,15007]
       costByDay: [1.16,0.08]
       messagesByHour: [0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0]
-      unpricedModels: ["gpt-5.3-codex","some-new-model"]
+      unpricedModels: ["gpt-5.3-codex-spark","some-new-model"]
       models:
         {"model":"claude-sonnet-4-5","inputTokens":0,"outputTokens":67000,"cacheReadTokens":0,"cacheWriteTokens":1,"tokens":67000,"tokensByDay":[67000,0],"messages":1,"costUsd":1.01,"costByDay":[1.01,0],"sources":{"sessions":{"tokens":67000,"messages":1,"costUsd":1.01},"bots":{"tokens":0,"messages":0,"costUsd":null}},"cacheHitByDay":[0,null],"sessions":1,"agents":["claude-code"],"bots":0}
         {"model":"claude-opus-4-5","inputTokens":45000,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"tokens":45000,"tokensByDay":[30000,15000],"messages":2,"costUsd":0.23,"costByDay":[0.15,0.08],"sources":{"sessions":{"tokens":30000,"messages":2,"costUsd":0.15},"bots":{"tokens":15000,"messages":1,"costUsd":0.08}},"cacheHitByDay":[0,0],"sessions":1,"agents":["claude-code"],"bots":1}
-        {"model":"gpt-5.3-codex","inputTokens":110,"outputTokens":55,"cacheReadTokens":0,"cacheWriteTokens":0,"tokens":165,"tokensByDay":[165,0],"messages":2,"costUsd":null,"costByDay":[0,0],"sources":{"sessions":{"tokens":165,"messages":2,"costUsd":null},"bots":{"tokens":0,"messages":0,"costUsd":null}},"cacheHitByDay":[0,null],"sessions":2,"agents":["claude-code"],"bots":0}
+        {"model":"gpt-5.3-codex-spark","inputTokens":110,"outputTokens":55,"cacheReadTokens":0,"cacheWriteTokens":0,"tokens":165,"tokensByDay":[165,0],"messages":2,"costUsd":null,"costByDay":[0,0],"sources":{"sessions":{"tokens":165,"messages":2,"costUsd":null},"bots":{"tokens":0,"messages":0,"costUsd":null}},"cacheHitByDay":[0,null],"sessions":2,"agents":["claude-code"],"bots":0}
         {"model":"some-new-model","inputTokens":0,"outputTokens":7,"cacheReadTokens":0,"cacheWriteTokens":0,"tokens":7,"tokensByDay":[0,7],"messages":0,"costUsd":null,"costByDay":[0,0],"sources":{"sessions":{"tokens":0,"messages":0,"costUsd":null},"bots":{"tokens":7,"messages":1,"costUsd":null}},"cacheHitByDay":[null,null],"sessions":0,"agents":[],"bots":1}
         {"model":"claude-haiku-5-5","inputTokens":3,"outputTokens":0,"cacheReadTokens":4,"cacheWriteTokens":0,"tokens":3,"tokensByDay":[3,0],"messages":2,"costUsd":0,"costByDay":[0,0],"sources":{"sessions":{"tokens":3,"messages":2,"costUsd":0},"bots":{"tokens":0,"messages":0,"costUsd":null}},"cacheHitByDay":[0.5714,null],"sessions":2,"agents":["claude-code"],"bots":0}
       tools:
@@ -265,8 +265,8 @@ describe('GET /analytics, its costs on the wire', () => {
       projectId: null
       days: ["2026-12-04","2026-12-05"]
       totals: {"attendedSeconds":0,"openSeconds":0,"tokens":0,"costUsd":0,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0}
-      bySource: {"sessions":{"tokens":0,"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0,"unpricedTokens":0,"messages":0,"toolCalls":0,"tokensByDay":[0,0],"costByDay":[0,0]},"bots":null}
       botsLeftOut: false
+      bySource: {"sessions":{"tokens":0,"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"unpricedTokens":0,"messages":0,"toolCalls":0,"tokensByDay":[0,0],"costUsd":0,"costByDay":[0,0]},"bots":null}
       openByDay: [0,0]
       attendedByDay: [0,0]
       tokensByDay: [0,0]
@@ -291,8 +291,8 @@ describe('GET /analytics, its costs on the wire', () => {
       projectId: null
       days: ["2026-12-04","2026-12-05"]
       totals: {"attendedSeconds":0,"openSeconds":0,"tokens":5368709120199,"costUsd":224289720.55,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0}
-      bySource: {"sessions":{"tokens":5368709120199,"inputTokens":0,"outputTokens":5368709120199,"cacheReadTokens":9007199254743492,"cacheWriteTokens":0,"costUsd":224289720.55,"unpricedTokens":0,"messages":3,"toolCalls":0,"tokensByDay":[5368709120199,0],"costByDay":[134217728.01,90071992.55]},"bots":null}
       botsLeftOut: false
+      bySource: {"sessions":{"tokens":5368709120199,"inputTokens":0,"outputTokens":5368709120199,"cacheReadTokens":9007199254743492,"cacheWriteTokens":0,"unpricedTokens":0,"messages":3,"toolCalls":0,"tokensByDay":[5368709120199,0],"costUsd":224289720.55,"costByDay":[134217728.01,90071992.55]},"bots":null}
       openByDay: [0,0]
       attendedByDay: [0,0]
       tokensByDay: [5368709120199,0]

@@ -9,10 +9,10 @@ import type {
   FiringContext,
   TriggerCandidate,
 } from '../../database/automation.repository.port';
-import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { firstRefusal, missedSlotGuard, rateGuard } from '../../domain/fire-guard.policy';
-import { scheduleCauseSummary } from '../../domain/run-launch.policy';
-import { nextFireOf } from '../../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
+import { firstRefusal, missedSlotGuard, rateGuard } from '../../domain/runs/fire-guard.policy';
+import { scheduleCauseSummary } from '../../domain/runs/run-launch.policy';
+import { nextFireOf } from '../../domain/triggers/trigger-config.policy';
 import { FireDueSchedulesCommand } from './fire-due-schedules.command';
 
 /**

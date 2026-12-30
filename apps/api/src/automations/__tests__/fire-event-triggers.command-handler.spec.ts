@@ -5,12 +5,12 @@ import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
+import { BranchSessionBotsResolver } from '../application/triggers/branch-session-bots.resolver';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
 import { AutomationEntity } from '../domain/automation.entity';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import { storedEvent } from './automation-rows.spec-support';
 import {
   automationRepositoryFake,

@@ -102,7 +102,9 @@ export type CreateTaskDto = z.infer<typeof createTaskSchema>;
  * `PATCH /tasks/{id}`. Every field optional; `null` clears. The status is not
  * here: a column change is a move, which also says where in the column.
  * Changing the project drops a milestone of another project; choosing a milestone moves
- * the task to the milestone's project.
+ * the task to the milestone's project. A due time sent alone is of the day the
+ * task has, which the server checks; sent with that day, it would undo a move
+ * made meanwhile.
  */
 export const updateTaskSchema = z
   .object({
@@ -125,7 +127,7 @@ export const updateTaskSchema = z
     blockedReason: blockedReasonSchema.nullable().optional(),
     expectedVersion: expectedVersionSchema.optional(),
   })
-  .refine(dueTimeHasDate, { path: ['dueTime'] });
+  .refine((value) => value.dueDate === undefined || dueTimeHasDate(value), { path: ['dueTime'] });
 
 export type UpdateTaskDto = z.infer<typeof updateTaskSchema>;
 

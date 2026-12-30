@@ -8,7 +8,7 @@
 > [`archive/reuse-gha-runner.md`](../archive/reuse-gha-runner.md) and
 > [`archive/sleep-wake-and-pricing.md`](../archive/sleep-wake-and-pricing.md) for
 > VMs and cloud hosts,
-> [`design/foundations/scope.md`](../design/foundations/scope.md) for what the
+> [`design/foundations/scope.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/scope.md) for what the
 > MVP runs, and [`roadmap.md`](../roadmap.md), where
 > VMs are not yet placed in the order after the MVP. Its
 > cross-references (`design/runner/runner.md` §14, `design/foundations/control-plane.md` §Cloud hosts and the like) point at
@@ -36,7 +36,7 @@ login gap, and the order of work — AWS first, Oracle second while the
 $300 trial is live, Alibaba when somebody needs it. The decisions it
 led to live in the MVP design notes that own them, not here: the port,
 the routes and the pause, resume, delete policy in
-[`design/foundations/control-plane.md`](../design/foundations/control-plane.md) §Cloud hosts,
+[`design/foundations/control-plane.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/control-plane.md) §Cloud hosts,
 the tables in `design/foundations/api-modules-and-data-model.md`, the wire and the runner in
 `design/foundations/protocol.md` and `design/runner/runner.md`, the screens in `design/console/screens.md`, the cloud-init path
 in `design/runner/runner-install-and-update.md`.

@@ -26,7 +26,11 @@ export class ListWorkspaceMembersHttpController {
   @Version('1')
   @RequireScopes('workspaces:read')
   @CheckPolicies({ action: 'read', subject: 'Workspace' })
-  @ApiOperation({ summary: 'List members of a workspace' })
+  @ApiOperation({
+    summary: 'List members of a workspace',
+    description:
+      'Who is in the workspace, by user id. Their names and roles are the organization’s, at `GET /v1/organizations/{orgId}/members`.',
+  })
   // Bounded: a team's members are among its organization's, at most 100 (membershipLimit)
   @ApiResponse({ status: 200, type: [WorkspaceMemberResponseDto] })
   listMembers(

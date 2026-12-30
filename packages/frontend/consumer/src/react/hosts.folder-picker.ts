@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/frontend-core';
+import { useTimeout } from '@oppenheimer/frontend-core/react';
 import { expandPath, folderSearchTerm, HOME, parseFolderInput } from '@oppenheimer/shared/sessions';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useHostFolderSearch, useHostFolders, useHosts } from './hosts.queries';
 
 /** The host's answers that mean "there is no folder there", not "the host could not say". */
@@ -45,7 +46,7 @@ export function useHostFolderPicker(
   const listing = useHostFolders(hostId, absolute ?? null);
 
   const term = folderSearchTerm(input);
-  const asked = useSettled(term, SEARCH_PAUSE_MS);
+  const asked = useSettledTerm(term);
   const search = useHostFolderSearch(hostId, asked);
   const settled = term !== null && asked === term;
   const unsupported = search.error instanceof AppError && search.error.code === UNSUPPORTED;
@@ -72,12 +73,10 @@ export function useHostFolderPicker(
 
 export type HostFolderPicker = ReturnType<typeof useHostFolderPicker>;
 
-/** `value`, once it has held still for `ms`. */
-function useSettled<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
+/** `term`, once it has held still for the pause. */
+function useSettledTerm(term: string | null): string | null {
+  const [settled, setSettled] = useState(term);
+  // No term settles too: the same one typed again waits out its own pause.
+  useTimeout(term ?? '', SEARCH_PAUSE_MS, () => setSettled(term));
   return settled;
 }

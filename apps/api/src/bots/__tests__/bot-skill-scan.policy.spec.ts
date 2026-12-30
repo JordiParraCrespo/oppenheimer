@@ -1,5 +1,6 @@
 import { botSkillInstallNeedsAcceptance, botSkillTrustOf } from '@oppenheimer/shared';
-import { BOT_SKILL_FINDINGS_KEPT, scanSkillFiles } from '../domain/bot-skill-scan.policy';
+import { cpuMillisOf } from '../../__tests__/cpu-time.spec-support';
+import { BOT_SKILL_FINDINGS_KEPT, scanSkillFiles } from '../domain/skills/bot-skill-scan.policy';
 
 /**
  * The scan before a skill written elsewhere is installed, and the policy the
@@ -149,10 +150,11 @@ describe('scanSkillFiles', () => {
     ['repeated dd', 'dd '.repeat(80_000)],
     ['a comment on every line', '<!---->\n'.repeat(32_000)],
   ])('scans %s at the size limit in well under a second', (_, content) => {
-    const started = performance.now();
-    scanSkillFiles([{ path: 'SKILL.md', content }]);
+    const millis = cpuMillisOf(() => {
+      scanSkillFiles([{ path: 'SKILL.md', content }]);
+    });
 
-    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(millis).toBeLessThan(1_000);
   });
 
   it('says where each finding is: the file, the line, the line itself', () => {

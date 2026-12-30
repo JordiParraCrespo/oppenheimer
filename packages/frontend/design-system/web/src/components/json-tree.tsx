@@ -75,6 +75,10 @@ function childPath(path: string, key: string, inArray: boolean): string {
   return plain ? `${path}.${key}` : `${path}[${JSON.stringify(key)}]`;
 }
 
+function emptyBrackets(plan: ContainerPlan): string {
+  return plan.inArray ? '[]' : '{}';
+}
+
 function Leaf({ value }: { value: JsonValue }) {
   if (value === null) return <span className="text-fg-subtle italic">null</span>;
   const text = typeof value === 'string' ? JSON.stringify(value) : String(value);
@@ -149,7 +153,7 @@ function JsonNode({
   const [open, setOpen] = React.useState(plan?.open ?? false);
   const row = 'flex min-w-0 items-baseline gap-1.5 rounded-xs pr-1 hover:bg-hover-surface';
   if (!plan || plan.entries.length === 0) {
-    const empty = plan ? (plan.inArray ? '[]' : '{}') : null;
+    const empty = plan ? emptyBrackets(plan) : null;
     const note = plan ? null : options.annotate?.(value, path);
     return (
       <span data-slot="json-tree-row" title={path} className={cn(row, 'pl-5')}>

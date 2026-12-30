@@ -8,10 +8,11 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { CreateBotSkillCommand } from '../../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { BotSkillEntity } from '../../../../bots/domain/skills/bot-skill.entity';
 import { botSkillReviewResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotSkillReviewResolver } from '../../../application/skills/bot-skill-review.resolver';
 import type { SkillReviewPlan } from '../../../domain/skills/bot-skill-review.policy';
@@ -78,6 +79,14 @@ describe('ReviewBotSkillsCommandHandler', () => {
     const { handler, bus } = setup(patch, [skill('user')]);
     await handler.execute(command);
     expect(bus.execute).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a fix lost to a person's edit failing the job, which asks the model again.
+  it('drops a fix whose skill changed as it was written', async () => {
+    const { handler, bus } = setup(patch, [skill('bot')]);
+    bus.execute.mockRejectedValue(new VersionConflictException('changed'));
+    await expect(handler.execute(command)).resolves.toBeUndefined();
+    expect(bus.execute).toHaveBeenCalledTimes(1);
   });
 
   it('saves a new skill as the bot', async () => {

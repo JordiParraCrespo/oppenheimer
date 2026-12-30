@@ -6,19 +6,22 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
 import { githubUserTokenKeyOf } from '../config/github.config';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
-import { GithubAccessResolver } from './application/github-access.resolver';
-import { GithubTokenResolver } from './application/github-token.resolver';
-import { GithubUserGrantResolver } from './application/github-user-grant.resolver';
-import { InstallStateResolver } from './application/install-state.resolver';
-import { InstallationClaimResolver } from './application/installation-claim.resolver';
-import { IssueAccessResolver } from './application/issue-access.resolver';
-import { PullRequestDirectoryResolver } from './application/pull-request-directory.resolver';
-import { PullRequestListingResolver } from './application/pull-request-listing.resolver';
-import { PullRequestReadResolver } from './application/pull-request-read.resolver';
-import { PullRequestSnapshotResolver } from './application/pull-request-snapshot.resolver';
-import { PullRequestSourceResolver } from './application/pull-request-source.resolver';
-import { PullRequestWriteResolver } from './application/pull-request-write.resolver';
-import { RepositoryAccessResolver } from './application/repository-access.resolver';
+import { OrganizationsModule } from '../organizations/organizations.module';
+import { UsersModule } from '../users/user.module';
+import { GithubAccessResolver } from './application/credentials/github-access.resolver';
+import { GithubTokenResolver } from './application/credentials/github-token.resolver';
+import { GithubUserGrantResolver } from './application/credentials/github-user-grant.resolver';
+import { InstallStateResolver } from './application/installations/install-state.resolver';
+import { InstallationAccountHold } from './application/installations/installation-account-hold.resolver';
+import { InstallationClaimResolver } from './application/installations/installation-claim.resolver';
+import { IssueAccessResolver } from './application/issues/issue-access.resolver';
+import { PullRequestDirectoryResolver } from './application/pull-requests/pull-request-directory.resolver';
+import { PullRequestListingResolver } from './application/pull-requests/pull-request-listing.resolver';
+import { PullRequestReadResolver } from './application/pull-requests/pull-request-read.resolver';
+import { PullRequestSnapshotResolver } from './application/pull-requests/pull-request-snapshot.resolver';
+import { PullRequestSourceResolver } from './application/pull-requests/pull-request-source.resolver';
+import { PullRequestWriteResolver } from './application/pull-requests/pull-request-write.resolver';
+import { RepositoryAccessResolver } from './application/repositories/repository-access.resolver';
 import { AddAppIssueCommentCommandHandler } from './commands/add-app-issue-comment/add-app-issue-comment.command-handler';
 import { AddGithubTokenCommandHandler } from './commands/add-github-token/add-github-token.command-handler';
 import { AddGithubTokenHttpController } from './commands/add-github-token/add-github-token.http.controller';
@@ -42,6 +45,7 @@ import { StartInstallationCommandHandler } from './commands/start-installation/s
 import { StartInstallationHttpController } from './commands/start-installation/start-installation.http.controller';
 import { UnpinGithubTokenCommandHandler } from './commands/unpin-github-token/unpin-github-token.command-handler';
 import { UnpinGithubTokenHttpController } from './commands/unpin-github-token/unpin-github-token.http.controller';
+import { GithubInstallationMapper } from './database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from './database/github-installation.orm-entity';
 import { GithubInstallationRepository } from './database/github-installation.repository';
 import { GithubTokenOrmEntity } from './database/github-token.orm-entity';
@@ -49,6 +53,8 @@ import { GithubTokenRepository } from './database/github-token.repository';
 import { GithubTokenPinOrmEntity } from './database/github-token-pin.orm-entity';
 import { GithubUserGrantOrmEntity } from './database/github-user-grant.orm-entity';
 import { GithubUserGrantRepository } from './database/github-user-grant.repository';
+import { GithubInstallationResponseMapper } from './dtos/github-installation-response.mapper';
+import { GithubTokenResponseMapper } from './dtos/github-token-response.mapper';
 import {
   GITHUB_APP,
   GITHUB_INSTALLATION_REPOSITORY,
@@ -66,8 +72,6 @@ import {
   USER_TOKEN_SEALER,
 } from './github.di-tokens';
 import { InstallationResource } from './github.resource';
-import { GithubInstallationMapper } from './github-installation.mapper';
-import { GithubTokenMapper } from './github-token.mapper';
 
 import { GithubEventSource } from './infrastructure/github-event-source.adapter';
 import { GithubHttp } from './infrastructure/github-http.adapter';
@@ -157,7 +161,11 @@ const queryHandlers: Provider[] = [
   ListRepositoryBranchesQueryHandler,
 ];
 
-const mappers: Provider[] = [GithubInstallationMapper, GithubTokenMapper];
+const mappers: Provider[] = [
+  GithubInstallationMapper,
+  GithubInstallationResponseMapper,
+  GithubTokenResponseMapper,
+];
 
 const adapters: Provider[] = [
   { provide: GITHUB_INSTALLATION_REPOSITORY, useClass: GithubInstallationRepository },
@@ -211,12 +219,15 @@ const adapters: Provider[] = [
       GithubTokenPinOrmEntity,
     ]),
     AuthzKernelModule.forFeature([InstallationResource]),
+    OrganizationsModule,
+    UsersModule,
     // The hub its non-installation deliveries go to, and the registry this
     // module contributes its event source to.
     InboundEventsModule,
   ],
   controllers: [...httpControllers],
   providers: [
+    ...UsersModule.contributeAccountHolds([InstallationAccountHold]),
     ...commandHandlers,
     ...queryHandlers,
     ...mappers,

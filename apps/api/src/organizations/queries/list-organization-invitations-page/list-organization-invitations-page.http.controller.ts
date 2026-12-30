@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -13,7 +13,7 @@ import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.
 import { OrganizationInvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
 import type { Invitation } from '../../domain/invitation.types';
 import { InvitationPageResponseDto } from '../../dtos/organization.response.dto';
-import { OrganizationMapper } from '../../organization.mapper';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import { ListOrganizationInvitationsPageQuery } from './list-organization-invitations-page.query';
 
 @ApiTags('Organization invitations')
@@ -37,6 +37,11 @@ export class ListOrganizationInvitationsPageHttpController {
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'The caller is not a member of the organization',
+    code: 'ORG_003',
+  })
   async find(
     @Param('orgId', ParseUUIDPipe) organizationId: string,
     @CurrentUser('id') userId: string,
@@ -46,6 +51,6 @@ export class ListOrganizationInvitationsPageHttpController {
       ListOrganizationInvitationsPageQuery,
       ListPage<Invitation>
     >(new ListOrganizationInvitationsPageQuery({ organizationId, userId, page: query }));
-    return OrganizationMapper.toInvitationPage(page, query.limit);
+    return OrganizationResponseMapper.toInvitationPage(page, query.limit);
   }
 }

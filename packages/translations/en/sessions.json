@@ -452,7 +452,6 @@
     "inviteSubmit": "Invite",
     "inviting": "Inviting…",
     "inviteNarrows": "Inviting someone limits the link to the people you invite.",
-    "live": "Shared",
     "generalAccess": "General access",
     "audiencesShort": {
       "people": "Invited only",
@@ -528,7 +527,8 @@
     },
     "loading": {
       "title": "Loading conversation",
-      "lead": "The agent's history is on its way from the host."
+      "lead": "The agent's history is on its way from the host.",
+      "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
     },
     "empty": {
       "title": "Nothing said yet",
@@ -657,6 +657,12 @@
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read"
     },
+    "terminalWait": {
+      "title": "{{agent}} is waiting for you",
+      "description": "The chat can't show what it asks. Read it and answer in the terminal.",
+      "open": "Open Terminal",
+      "dismiss": "Keep writing here"
+    },
     "permission": {
       "command": "Run this command?",
       "edit": "Make this edit?",
@@ -668,6 +674,7 @@
       "deny": "Deny",
       "denyHint": "Stop, and tell {{agent}} what to do instead",
       "keys": "{{first}}–{{last}} to choose · Esc to deny",
+      "keysBack": "{{first}}–{{last}} to choose · Esc to go back",
       "withNote": "Deny with a note",
       "note": "What should {{agent}} do instead?",
       "noteLabel": "Your note for {{agent}}",

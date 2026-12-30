@@ -1,4 +1,5 @@
-import { createContext, use, useEffect } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { createContext, use } from 'react';
 
 /** Counts a placeholder in; the function it returns counts it out. */
 export type RegisterPlaceholder = () => () => void;
@@ -13,7 +14,6 @@ export const LoadingAnnouncerContext = createContext<RegisterPlaceholder | null>
  */
 export function useLoadingAnnouncement(active = true): boolean {
   const register = use(LoadingAnnouncerContext);
-  // Synchronises with the announcer's live region, which sits outside this subtree.
-  useEffect(() => (register && active ? register() : undefined), [register, active]);
+  useSubscription(active ? register : null, () => register?.());
   return register !== null;
 }

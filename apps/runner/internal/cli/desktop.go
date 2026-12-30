@@ -18,7 +18,7 @@ type DesktopOptions struct {
 // DesktopShow prints whether and how this host shares its screen
 // (`runner desktop`).
 func (a *App) DesktopShow(out io.Writer) error {
-	settings, err := a.Desktop.Settings()
+	settings, err := a.Desktop.Service.Settings()
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (a *App) DesktopShow(out io.Writer) error {
 // It does not start a screen-sharing server: macOS Screen Sharing, TigerVNC
 // or x11vnc, listening on the loopback, is the owner's to run.
 func (a *App) DesktopOn(out io.Writer, opts DesktopOptions) error {
-	settings, err := a.Desktop.Settings()
+	settings, err := a.Desktop.Service.Settings()
 	if err != nil {
 		return err
 	}
@@ -63,7 +63,7 @@ func (a *App) DesktopOn(out io.Writer, opts DesktopOptions) error {
 		}
 		settings.PasswordFile = path
 	}
-	if err := a.Desktop.SetSettings(settings); err != nil {
+	if err := a.Desktop.Service.SetSettings(settings); err != nil {
 		return err
 	}
 	return a.DesktopShow(out)
@@ -73,12 +73,12 @@ func (a *App) DesktopOn(out io.Writer, opts DesktopOptions) error {
 // desktop open in a browser now closes within a couple of seconds, when the
 // daemon reads the choice again (desktop/adapters/linkhandler); the settings stay for `on`.
 func (a *App) DesktopOff(out io.Writer) error {
-	settings, err := a.Desktop.Settings()
+	settings, err := a.Desktop.Service.Settings()
 	if err != nil {
 		return err
 	}
 	settings.Enabled = false
-	if err := a.Desktop.SetSettings(settings); err != nil {
+	if err := a.Desktop.Service.SetSettings(settings); err != nil {
 		return err
 	}
 	return a.DesktopShow(out)

@@ -22,7 +22,7 @@ export class AutomationAccountErasure implements AccountErasurePort {
   ) {}
 
   async eraseFor(userId: string): Promise<void> {
-    for (const workspaceId of await this.workspaces.ownedBy(userId)) {
+    for (const workspaceId of await this.workspaces.ownedOnlyBy(userId)) {
       await this.automations.eraseWorkspace(workspaceId);
     }
   }

@@ -1,23 +1,24 @@
 ---
 name: scaffold-module
-description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`) and the dependency-cruiser boundary rules.
+description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`), the dependency-cruiser boundary rules and the practices (`pnpm check:practices`).
 ---
 
 # Scaffold an API module (Domain-Driven Hexagon)
 
 Generate a module under `apps/api/src/<module>/` that satisfies the **module
-contract** in `apps/api/ARCHITECTURE.md`. Two checks hold it, and a scaffold
-that does not pass both is not done:
+contract** in `apps/api/ARCHITECTURE.md`. Three checks hold it, and a scaffold
+that does not pass them all is not done:
 
 ```bash
 pnpm check:api-structure                # where a file may live, what it may be called
 pnpm --filter @oppenheimer/api arch     # what it is then allowed to import
+pnpm check:practices                    # how the code in it is written, as far as a script can see
 ```
 
 `references/templates.md` is a whole module, `bookmarks`, written file by file
-and run through both checks and the compiler: a paginated read the module
-owns, a tenant-scoped repository port and its adapter, a command, and a mapper
-that only translates. Start from it. In the codebase, `users/` is the
+and run through all three and the compiler: a paginated read the module
+owns, a tenant-scoped repository port and its adapter, a command, and mappers
+that only translate. Start from it. In the codebase, `users/` is the
 reference for a non-tenant aggregate, `projects/` and `hosts/` for tenant-scoped
 ones. A module that wraps an external system it does not own (Better Auth,
 here) follows the same contract with a port and gateway in `infrastructure/`:
@@ -27,7 +28,9 @@ here) follows the same contract with a port and gateway in `infrastructure/`:
 
 Ask for / infer:
 
-1. **Module name** and, if there is one, the **aggregate** name.
+1. **Module name** and, if there is one, the **aggregate** name. A part of a module
+   too large to read goes in the `modules/` of that one, is generated alike, and
+   goes by its path (`<module>/modules/<part>`) in `module-graph.json`.
 2. The **aggregate fields** and their types (which become `<Name>Props`).
 3. The **use cases**: which are commands (writes) and which are queries (reads).
    One use case is one directory — name each after what it does, verb first.
@@ -45,7 +48,7 @@ Ask for / infer:
 **Do not work from a copy of it.** The closed set of layer directories and the
 file names each admits live in `apps/api/ARCHITECTURE.md`, and
 `pnpm check:api-structure` (`scripts/check-api-structure.mjs`, its `LAYERS`
-table) is that table executable. Read the page, generate, then run both
+table) is that table executable. Read the page, generate, then run the three
 checks — they will name anything the skeleton got wrong, in the words the
 contract uses.
 
@@ -76,7 +79,8 @@ else under a layer fails `layer-dir-not-admitted`, inside a slice
 
 | Under                   | May nest                                   | Holding                                                   |
 | ----------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| the module root         | the layer directories, and `__tests__/`    | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| the module root         | the layer directories, `__tests__/` and `modules/` | the root itself holds only `*.module.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| `modules/`              | one directory per smaller module           | a whole module each, with no `modules/` of its own; no loose file in `modules/` |
 | `commands/`, `queries/` | one directory per use case, kebab-case     | the slice's files; no loose file in `commands/` or `queries/` |
 | a use-case slice        | `__tests__/` only                          | `*.spec.ts`                                               |
 | `domain/`               | `value-objects/`, `events/`, `prompts/`, `__tests__/`, and capability folders (below) | `*.value-object.ts`, `*.domain-event.ts`, `*.md` + `prompts.gen.ts`, `*.spec.ts`; a capability folder holds what `domain/` itself holds, `*.data.ts` (a table of facts, no rule in it) included |
@@ -107,21 +111,31 @@ there; do not lean on the check to catch it.
 - `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (a cursor policy also
   `@oppenheimer/backend-ddd/paging`; the package root for types alone, because it
   loads TypeORM), `@oppenheimer/backend-authz` and `@oppenheimer/shared`, plus
-  another module's `domain/` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
-  no `express`.
-- Handlers inject the **port** via its DI token — never a `*.repository.ts`,
+  another module's `domain/` and the part of node core that does no input or output,
+  which the import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a
+  few more). No `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
+- Handlers and guards inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`. Every adapter you generate gets a
   `*.port.ts` and a token beside it; a class registered directly in the module
   is the mistake this contract exists to stop.
 - Only `database/` references the `*.orm-entity.ts`, and only `database/` and
-  `infrastructure/` name TypeORM.
-- A controller dispatches on the bus and maps; it never touches `database/`.
+  `infrastructure/` name TypeORM or run a statement. A port hands out the domain
+  entity, or a record that it declares itself. A use case hands the `manager` of its
+  transaction on to its ports, and runs nothing on it.
+- A command, a query and their handlers name no controller, request DTO, guard,
+  decorator or interceptor and nothing of Express, not even with `import type`.
+  Neither does `application/`, which names no response DTO and imports no handler
+  either. `database/` and `infrastructure/` import no handler, and name no controller
+  or request DTO either.
+- A controller dispatches on the bus and maps; it calls no handler, injects no port and
+  never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.
   Dispatching another slice's `*.command.ts` / `*.query.ts` is fine.
 - Another module's internals are off limits: what it publishes is its
-  `domain/`, `dtos/`, ports, DI tokens, bus messages and inbound adapters. An
-  import from another module (other than the `auth` and `authz` kernels) is an
-  edge in `apps/api/module-graph.json`.
+  `domain/`, `dtos/`, ports, DI tokens, bus messages, inbound adapters, resources
+  and ORM entities. An import from another module (other than the `auth` and
+  `authz` kernels) is an edge in `apps/api/module-graph.json`. No module imports a
+  file at the root of `src/`.
 - **Caps:** a controller is 110 lines, a handler 120, a mapper 300.
 
 ## The four pieces, as the checks hold them
@@ -132,7 +146,7 @@ there; do not lean on the check to catch it.
   own repository port, bounded by its arguments (`findPage(scope, { page,
   limit })` answering `Paginated<Entity>`); the base port has no list. The
   request DTO extends `paginationSchema`, the handler only asks the port, and
-  the controller answers a `PaginatedResponseDto` subclass whose `meta` comes
+  the controller answers a DTO over a `pageSchema` whose `meta` comes
   from `toPageMeta`. The order ends on the id so pages walk a total order. A
   `@Get` that answers a bare array fails `list-route-unbounded` unless a
   `// Bounded: <why>` line among its decorators names what keeps it small.
@@ -149,11 +163,14 @@ there; do not lean on the check to catch it.
   loads through the port, calls a domain method, saves through the port and
   answers the id (`AggregateID`). The controller reads the result back with a
   query and maps it.
-- **A mapper limited to translation.** `<module>.mapper.ts` at the root,
-  `implements Mapper<Entity, OrmEntity, ResponseDto>`: `toPersistence`,
-  `toDomain`, `toResponse`, and methods for other shapes it translates (the
-  page envelope, an adapter's shape into domain props). It is the one place a
-  response DTO is built (`response-dto-outside-mapper`); it imports no domain
+- **Mappers limited to translation, each in the layer it serves.**
+  `database/<module>.mapper.ts` (`implements PersistenceMapper<Entity,
+  OrmEntity>`: `toPersistence`, `toDomain`), and
+  `dtos/<module>-response.mapper.ts` (`implements ResponseMapper<Entity,
+  ResponseDto>`: `toResponse`, the page envelope), the one place a response DTO
+  is built (`response-dto-outside-mapper`). What a vendor answers is read by an
+  `infrastructure/*.mapper.ts`. None is at the module root
+  (`mapper-at-module-root`); none imports a domain
   event (`mapper-imports-domain-event`); a rule, a default or a cursor codec is
   `domain/`. One mapper per aggregate: a `*.mappers.ts` fails.
 
@@ -168,6 +185,7 @@ there; do not lean on the check to catch it.
 │   └── <module>.errors.ts             # AppError catalog: { code: '<MOD>_001', message, httpStatus }
 ├── database/
 │   ├── <module>.orm-entity.ts         # @Entity TypeORM persistence model; dates are TIMESTAMP_COLUMN_TYPE
+│   ├── <module>.mapper.ts             # implements PersistenceMapper<Entity, OrmEntity>; translation only
 │   ├── <module>.repository.port.ts    # non-tenant: extends RepositoryPort<Entity>; tenant: every read takes an AccessScope. Finds return Option<T>; a list is declared here, bounded
 │   ├── <module>.repository.ts         # @Injectable adapter: extends TypeOrmRepositoryBase (non-tenant) or ScopedRepositoryBase (tenant); multi-statement writes use outbox.transaction
 │   └── migrations/                    # pnpm migration:new <module> <PascalName>
@@ -184,8 +202,9 @@ there; do not lean on the check to catch it.
 ├── application/
 │   ├── <module>-errors.factory.ts     # namedCatalogErrors: the classes this module throws, never a plain AppError of its own catalog
 │   └── event-handlers/                # <event>.domain-event-handler.ts (only if there are any)
-├── dtos/<module>.response.dto.ts      # @ApiProperty fields, and the PaginatedResponseDto subclass a list answers; never expose sensitive data
-├── <module>.mapper.ts                 # implements Mapper<Entity, OrmEntity, ResponseDto>; translation only
+├── dtos/
+│   ├── <module>.response.dto.ts       # createZodDto(schema from @oppenheimer/api-contracts/<module>), a page's too; never expose sensitive data
+│   └── <module>-response.mapper.ts    # implements ResponseMapper<Entity, ResponseDto>; translation only
 ├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … }), registered by the module
 ├── <module>.di-tokens.ts              # export const <MODULE>_REPOSITORY = Symbol('<MODULE>_REPOSITORY')
 └── <module>.module.ts                 # CqrsModule + TypeOrmModule.forFeature([OrmEntity]) (+ AuthzKernelModule.forFeature([Resource]) when tenant-scoped); register handlers; bind the port
@@ -217,8 +236,9 @@ and do not leave empty directories behind. Generate instead:
 │   └── <external>-<module>.gateway.ts # @Injectable adapter implementing the port
 ├── commands/<use-case>/ …             # one slice per operation, as above
 ├── queries/<use-case>/ …
-├── dtos/<module>.response.dto.ts
-├── <module>.mapper.ts                 # normalizes the external shape into the DTO
+├── dtos/
+│   ├── <module>.response.dto.ts
+│   └── <module>-response.mapper.ts    # normalizes what the gateway answers into the DTO
 ├── <module>.di-tokens.ts              # <MODULE>_GATEWAY = Symbol('<MODULE>_GATEWAY')
 └── <module>.module.ts                 # binds { provide: <MODULE>_GATEWAY, useClass: … }
 ```
@@ -238,7 +258,7 @@ reason to have a port, not a reason to skip the contract.
   controllers: [/* static routes (e.g. me) before parameterized (:id) */],
   providers: [
     ...commandHandlers, ...queryHandlers, ...eventHandlers,
-    <Module>Mapper,
+    <Module>Mapper, <Module>ResponseMapper,
     { provide: <MODULE>_REPOSITORY, useClass: <Module>Repository },
   ],
   exports: [/* what another module injects: its ports by their tokens */],
@@ -263,4 +283,5 @@ TypeORM CLI and the seed find it by its path, `database/*.orm-entity.ts`.
 4. If endpoints changed: `pnpm generate:api-client`.
 5. Add a changeset: `pnpm changeset`.
 6. Verify: `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch`,
-   `pnpm --filter @oppenheimer/api lint`, `pnpm --filter @oppenheimer/api test`.
+   `pnpm check:practices`, `pnpm --filter @oppenheimer/api lint`,
+   `pnpm --filter @oppenheimer/api test`.

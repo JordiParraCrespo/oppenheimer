@@ -2,8 +2,8 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { TelegramDevicePort } from '../../application/telegram-device.port';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
+import { botReportOf } from '../../domain/telegram-bot-report.factory';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_DEVICE } from '../../telegram.di-tokens';
-import { TelegramAccountMapper } from '../../telegram-account.mapper';
 import { RecordTelegramStateCommand } from './record-telegram-state.command';
 
 /** What a host may hold a bot's token in: the control plane unlinks one it no longer knows. */
@@ -26,7 +26,6 @@ export class RecordTelegramStateCommandHandler
     private readonly accounts: TelegramAccountRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
-    private readonly mapper: TelegramAccountMapper,
   ) {}
 
   async execute({ hostId, report }: RecordTelegramStateCommand): Promise<void> {
@@ -42,7 +41,7 @@ export class RecordTelegramStateCommandHandler
       return;
     }
     const account = found.unwrap();
-    account.report(this.mapper.toReport(report));
+    account.report(botReportOf(report));
     await this.accounts.save(account);
   }
 }

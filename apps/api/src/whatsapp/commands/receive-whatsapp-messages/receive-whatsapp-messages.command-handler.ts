@@ -6,8 +6,8 @@ import { WhatsappAnswerResolver } from '../../application/whatsapp-answer.resolv
 import { whatsappAnsweringFailedLog } from '../../application/whatsapp-delivery-log.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
+import { receivedDraftOf } from '../../domain/whatsapp-message-draft.factory';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../../whatsapp.di-tokens';
-import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { ReceiveWhatsappMessagesCommand } from './receive-whatsapp-messages.command';
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
@@ -41,7 +41,6 @@ export class ReceiveWhatsappMessagesCommandHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_MESSAGE_REPOSITORY)
     private readonly messages: WhatsappMessageRepositoryPort,
-    private readonly mapper: WhatsappMessageMapper,
     private readonly answers: WhatsappAnswerResolver,
   ) {}
 
@@ -52,7 +51,7 @@ export class ReceiveWhatsappMessagesCommandHandler
     const account = found.unwrap();
     const batch = await this.answers.decide(
       account,
-      messages.map((message) => this.mapper.fromInbound(account, message)),
+      messages.map((message) => receivedDraftOf(account, message)),
     );
     const stored = await this.messages.insertMany(batch.drafts, this.answers.owed(account, batch));
     const ref = { organizationId: account.organizationId, accountId: account.id };

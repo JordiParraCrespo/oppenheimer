@@ -1,17 +1,18 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { uuidSchema } from '@oppenheimer/shared';
-import {
-  ORGANIZATION_PARAM_KEY,
-  type OrganizationScope,
-} from '../decorators/organization-scoped.decorator';
 import type { RequestTenant } from '../domain/request-tenant.types';
 import { pinnedOrganizationIdOf, type ScopeContext } from '../domain/scope-context.types';
 import {
   AuthRouteOrganizationInvalidError,
   AuthRouteOrganizationMissingError,
 } from './auth-errors.factory';
-import type { RequestTenantPort, TenantSourceRequest } from './request-tenant.port';
+import {
+  ORGANIZATION_PARAM_KEY,
+  type OrganizationScope,
+  type RequestTenantPort,
+  type TenantSourceRequest,
+} from './request-tenant.port';
 
 /** The same check `ParseUUIDPipe` makes, before anything reaches Postgres. */
 const ORGANIZATION_ID = uuidSchema;

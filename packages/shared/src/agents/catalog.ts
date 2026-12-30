@@ -295,7 +295,7 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'opencode',
     label: 'OpenCode',
     command: 'opencode',
-    input: TYPED_INPUT,
+    input: Object.freeze({ ...TYPED_INPUT, stopAgainMs: 200 }),
     // OpenCode is not one vendor: `opencode auth login` signs in to whichever
     // provider is picked, so it prints OpenCode Zen's own login or that
     // provider's — Anthropic's, OpenAI's, or GitHub Copilot's device flow.
@@ -516,6 +516,11 @@ export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
 }
 
+/** How long after the first `agent` takes the second key that stops it (`CodingAgentInput.stopAgainMs`). */
+export function stopAgainMsOf(agent: string): number | undefined {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopAgainMs : undefined;
+}
+
 /** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */
 export function bracketedOf(agent: string): boolean {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.bracketed === true : false;
@@ -551,6 +556,28 @@ export function isHostCloudAgent(value: unknown): value is HostCloudAgentId {
  */
 export function canTeleport(agent: unknown): agent is CodingAgentId {
   return isCodingAgentId(agent) && CODING_AGENTS[agent].launch.teleport !== undefined;
+}
+
+/** The model a session of `agent` runs when nobody picks one: the default, else its first. The blank terminal has none. */
+export function defaultModelFor(agent: CodingAgentId): string | null {
+  const { models } = CODING_AGENTS[agent];
+  return (models.find((model) => model.default) ?? models[0])?.id ?? null;
+}
+
+/**
+ * Whether a session on `agent` receives the task it starts with: on its
+ * command line (Qwen Code's inside its `--prompt-interactive=`), or as the
+ * blank terminal's note. Muse and ZCode take none, so the task's work would
+ * never reach them.
+ */
+export function agentTakesTask(agent: CodingAgentId): boolean {
+  const { launch } = CODING_AGENTS[agent];
+  return Boolean(launch.prompt || launch.taskIsNote);
+}
+
+/** Whether `agent` is launched at a permission level the person picks. The blank terminal takes none. */
+export function agentTakesPermission(agent: CodingAgentId): boolean {
+  return CODING_AGENTS[agent].launch.permission !== undefined;
 }
 
 /**

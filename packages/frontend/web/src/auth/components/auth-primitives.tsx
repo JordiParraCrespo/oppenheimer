@@ -136,11 +136,14 @@ export function AuthField({
         <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
       )}
       {children}
-      {error ? (
-        <FieldError errors={[error]} />
-      ) : hint ? (
-        <FieldDescription>{hint}</FieldDescription>
-      ) : null}
+      <AuthFieldNote hint={hint} error={error} />
     </Field>
   );
+}
+
+/** The line under the control: the error, or the hint while there is none. */
+function AuthFieldNote({ hint, error }: { hint?: React.ReactNode; error?: { message?: string } }) {
+  if (error) return <FieldError errors={[error]} />;
+  if (hint) return <FieldDescription>{hint}</FieldDescription>;
+  return null;
 }

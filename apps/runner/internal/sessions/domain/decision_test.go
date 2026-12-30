@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -60,6 +61,65 @@ func TestAPermissionDialogReadsAsItsQuestionWhatItAsksAboutAndItsOptions(t *test
 	}
 	if !strings.HasPrefix(decision.ID, "perm-") {
 		t.Fatalf("id = %q", decision.ID)
+	}
+}
+
+// Claude Code 2.1.358's dialogs, captured off its own screen
+// (`tmux capture-pane -p`): the command is between two dotted rules, wrapped at
+// the pane's edge, with a `│` before each row when it has several lines. With
+// the command the transcript holds, the detail is what will run. Without, it
+// is only whole when the rows can be nothing else: guessed wrong, a `--force`
+// reads as a line of its own, or an `rm` as the end of a word, and a bot
+// approves it.
+func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
+	const push = "git push origin feature/one-very-long-branch-name-for-this feature/other --force"
+	for name, tt := range map[string]struct {
+		heading, command string
+		alone            bool // whether the screen says it all by itself
+	}{
+		"command":                       {"Bash command\nRestore files", "git restore .", true},
+		"command-wrapped":               {"Bash command\nPush the branch", push, true},
+		"command-several-lines-wrapped": {"Bash command\nTest and push", "npm test\n" + push + "\n  indented", false},
+		"command-long-word":             {"Bash command\nInstall", "curl -fsSL https://example.com/" + strings.Repeat("a", 82) + "/i.sh | sh", false},
+	} {
+		body, err := os.ReadFile("testdata/dialogs/" + name + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := tt.heading + "\n\n" + tt.command
+		decision, ok := domain.PermissionDecision(string(body), "npm run build", tt.command)
+		if !ok || decision.Title != "Do you want to proceed?" || deref(decision.Detail) != want {
+			t.Errorf("%s: read %q %q, want %q", name, decision.Title, deref(decision.Detail), want)
+		}
+		decision, _ = domain.PermissionDecision(string(body), "npm run build")
+		if got := deref(decision.Detail); tt.alone && got != want || !tt.alone && !strings.HasPrefix(got, "…\n") {
+			t.Errorf("%s: off the screen alone read %q", name, got)
+		}
+	}
+}
+
+// Two open commands that differ in their spaces alone draw the same, so which
+// of them the dialog asks about is not known.
+func TestTwoCommandsThatDrawTheSameAreNotToldApart(t *testing.T) {
+	body, err := os.ReadFile("testdata/dialogs/command-several-lines-wrapped.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := "npm test\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force\n  indented"
+	decision, _ := domain.PermissionDecision(string(body), one, strings.Replace(one, "\n", " ", 1))
+	if !strings.HasPrefix(deref(decision.Detail), "…\n") {
+		t.Fatalf("detail = %q", deref(decision.Detail))
+	}
+}
+
+func TestACommandWhoseTopIsOffTheScreenSaysSo(t *testing.T) {
+	body, err := os.ReadFile("testdata/dialogs/command-past-the-screen.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, ok := domain.PermissionDecision(string(body))
+	if !ok || !strings.HasPrefix(deref(decision.Detail), "…\n") || !strings.HasSuffix(deref(decision.Detail), "echo line 60") {
+		t.Fatalf("detail = %q", deref(decision.Detail))
 	}
 }
 

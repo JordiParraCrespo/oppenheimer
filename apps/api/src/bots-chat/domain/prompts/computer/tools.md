@@ -1,4 +1,4 @@
-<!-- What `use_computer` tells a model: its description (its line, what it does, when to use it, its limits), its parameters' (the tool, then the parameter), and its answers and refusals, in the pattern of issue #1352, from `bot-computer-tools.factory.ts` and `bot-computer.policy.ts` (`product/design/bots/bots.md` §4.2, "Using a computer"). -->
+<!-- What `use_computer` tells a model: its description (its line, what it does, when to use it, its limits), its parameters' (the tool, then the parameter), and its answers and refusals, in the pattern of issue #1352, from `bot-computer-tools.factory.ts` and `bot-computer.policy.ts`. -->
 
 <!-- fragment: use-computer -->
 

@@ -7,10 +7,10 @@ import {
   BotChatgptSignInOnlyError,
   BotProviderKeyNotFoundError,
 } from '../../application/bot-errors.factory';
-import { ModelProviderResolver } from '../../application/model-provider.resolver';
+import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import { keyHintOf } from '../../domain/model-provider-credential.entity';
+import { keyHintOf } from '../../domain/model-access/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { ReplaceModelProviderKeyCommand } from './replace-model-provider-key.command';
 

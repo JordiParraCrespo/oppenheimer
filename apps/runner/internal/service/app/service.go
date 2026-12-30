@@ -10,7 +10,7 @@ import (
 type Options struct {
 	Manager Manager
 	// Unit is the unit this host would install: built once by the
-	// composition root, which is the only place that knows the paths.
+	// composition root, since no context knows the runner's paths.
 	Unit domain.Unit
 }
 

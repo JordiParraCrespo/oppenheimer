@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import { toolDecision } from '../../domain/approvals/bot-tool-permission.policy';
 import {

@@ -27,12 +27,25 @@ function ChatMarkdown({ children, className }: { children: string; className?: s
   );
 }
 
+type HeadingLevel = 1 | 2 | 3;
+
+const HEADING_SIZE: Record<HeadingLevel, string> = {
+  1: 'text-lg',
+  2: 'text-base',
+  3: 'text-sm',
+};
+
 type MarkdownBlock =
-  | { type: 'heading'; level: 1 | 2 | 3; text: string }
+  | { type: 'heading'; level: HeadingLevel; text: string }
   | { type: 'paragraph'; text: string }
   | { type: 'quote'; text: string }
   | { type: 'code'; text: string }
   | { type: 'list'; ordered: boolean; items: string[] };
+
+function headingLevel(hashes: string): HeadingLevel {
+  if (hashes.length === 1) return 1;
+  return hashes.length === 2 ? 2 : 3;
+}
 
 function parseBlocks(source: string): MarkdownBlock[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -63,7 +76,7 @@ function parseBlocks(source: string): MarkdownBlock[] {
     if (heading) {
       blocks.push({
         type: 'heading',
-        level: heading[1]?.length === 1 ? 1 : heading[1]?.length === 2 ? 2 : 3,
+        level: headingLevel(heading[1] ?? ''),
         text: heading[2] ?? '',
       });
       i += 1;
@@ -120,7 +133,7 @@ function Block({ block }: { block: MarkdownBlock }) {
           aria-level={String(block.level)}
           className={cn(
             'font-semibold text-ink-900',
-            block.level === 1 ? 'text-lg' : block.level === 2 ? 'text-base' : 'text-sm',
+            HEADING_SIZE[block.level],
           )}
         >
           <Inline text={block.text} />

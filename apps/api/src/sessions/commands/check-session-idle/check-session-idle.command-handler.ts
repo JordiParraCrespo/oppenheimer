@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { SessionIdleChecksPort } from '../../application/session-idle-checks.port';
+import type { SessionIdleChecksPort } from '../../application/activity/session-idle-checks.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import {
+  idleCheckRetryAt,
+  sessionIdleCheckAt,
+} from '../../domain/activity/session-unattended.policy';
 import { SessionUnattendedDomainEvent } from '../../domain/events/session-unattended.domain-event';
-import { idleCheckRetryAt, sessionIdleCheckAt } from '../../domain/session-unattended.policy';
 import {
   SESSION_IDLE_CHECKS,
   SESSION_UNATTENDED_AFTER_MINUTES,

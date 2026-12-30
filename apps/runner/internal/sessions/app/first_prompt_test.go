@@ -41,6 +41,8 @@ func (t *typedTranscripts) OpenQuestion(domain.Agent, string) (domain.Decision, 
 	return domain.Decision{}, false
 }
 
+func (t *typedTranscripts) OpenCommands(domain.Agent, string) []string { return nil }
+
 func (t *typedTranscripts) Teleported(domain.Agent, string, time.Time) string { return "" }
 
 func (t *typedTranscripts) ServedConversation(context.Context, domain.Session) string { return "" }
@@ -150,7 +152,7 @@ func (h *promptHarness) poll(t *testing.T) {
 // reported once, however many polls see it, and not again by a runner that
 // restarts on the same session map, read back from disk.
 func TestTheFirstMessageTypedIntoTheAgentIsReportedOnce(t *testing.T) {
-	store := state.New(t.TempDir())
+	store := state.New(state.Options{Dir: t.TempDir()})
 	h := newPromptHarness(t, store, &promptRecorder{})
 	h.open(t, domain.Launch{Conversation: conversation})
 
@@ -177,7 +179,7 @@ func TestTheFirstMessageTypedIntoTheAgentIsReportedOnce(t *testing.T) {
 // Two passes at once (a slow tick overlapping the next) see the same
 // waiting session; only one reports it.
 func TestPassesAtOnceReportTheFirstMessageOnce(t *testing.T) {
-	h := newPromptHarness(t, state.New(t.TempDir()), &promptRecorder{hold: 20 * time.Millisecond})
+	h := newPromptHarness(t, state.New(state.Options{Dir: t.TempDir()}), &promptRecorder{hold: 20 * time.Millisecond})
 	h.open(t, domain.Launch{Conversation: conversation})
 	h.transcripts.typeInto("Fix the repo picker")
 	var passes sync.WaitGroup
@@ -198,7 +200,7 @@ func TestPassesAtOnceReportTheFirstMessageOnce(t *testing.T) {
 // runner updated itself, the host rebooted — is offered again by the next
 // runner. Within one process it is offered once, and marked once acked.
 func TestAMessageLostBeforeItsAckIsReportedAgain(t *testing.T) {
-	store := state.New(t.TempDir())
+	store := state.New(state.Options{Dir: t.TempDir()})
 	h := newPromptHarness(t, store, &promptRecorder{unacked: true})
 	h.open(t, domain.Launch{Conversation: conversation})
 	h.transcripts.typeInto("Fix the repo picker")
@@ -232,7 +234,7 @@ func TestAStoppedSessionStillReportsItsFirstMessage(t *testing.T) {
 	transcripts := &typedTranscripts{typed: map[string]string{}}
 	svc, err := app.New(app.Options{
 		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
-		Store: state.New(t.TempDir()), Publisher: link, Transcripts: transcripts,
+		Store: state.New(state.Options{Dir: t.TempDir()}), Publisher: link, Transcripts: transcripts,
 		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
 	})
 	if err != nil {
@@ -256,7 +258,7 @@ func TestAStoppedSessionStillReportsItsFirstMessage(t *testing.T) {
 // The composer's task is already the log's `prompt.first`, written by the
 // control plane; a second one from the host would be a duplicate.
 func TestALaunchThatCarriedATaskReportsNothing(t *testing.T) {
-	h := newPromptHarness(t, state.New(t.TempDir()), &promptRecorder{})
+	h := newPromptHarness(t, state.New(state.Options{Dir: t.TempDir()}), &promptRecorder{})
 	h.open(t, domain.Launch{Conversation: conversation, Prompt: "Fix the repo picker"})
 	h.transcripts.typeInto("Fix the repo picker")
 	h.poll(t)
@@ -268,7 +270,7 @@ func TestALaunchThatCarriedATaskReportsNothing(t *testing.T) {
 // Before the link exists there is nobody to tell, so nothing is marked
 // reported: the first poll with a link still sends it.
 func TestWithoutALinkTheFirstMessageWaits(t *testing.T) {
-	store := state.New(t.TempDir())
+	store := state.New(state.Options{Dir: t.TempDir()})
 	unlinked := newPromptHarness(t, store, app.NopPublisher{})
 	unlinked.open(t, domain.Launch{Conversation: conversation})
 	unlinked.transcripts.typeInto("Fix the repo picker")
@@ -284,7 +286,7 @@ func TestWithoutALinkTheFirstMessageWaits(t *testing.T) {
 
 // `prompt.first` carries at most 2 KB, and a cut never splits a character.
 func TestALongFirstMessageIsCutToTheCap(t *testing.T) {
-	h := newPromptHarness(t, state.New(t.TempDir()), &promptRecorder{})
+	h := newPromptHarness(t, state.New(state.Options{Dir: t.TempDir()}), &promptRecorder{})
 	h.open(t, domain.Launch{Conversation: conversation})
 	h.transcripts.typeInto(strings.Repeat("é", domain.FirstPromptMaxBytes))
 	h.poll(t)

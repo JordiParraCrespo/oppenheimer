@@ -6,8 +6,8 @@ import type {
   HostTranscriptPage,
   SessionTranscriptOutcome,
   SessionTranscriptPort,
-} from '../../../application/session-transcript.port';
-import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
+} from '../../../application/transcript/session-transcript.port';
+import { SessionCloudRunEntity } from '../../../domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionTranscriptQuery } from '../find-session-transcript.query';
@@ -20,7 +20,7 @@ import { FindSessionTranscriptQueryHandler } from '../find-session-transcript.qu
  * what comes back has its secrets taken out, its cursor continues where the
  * host said, and every way of not reading says so instead of an empty page.
  * The wire is the relay adapter's spec; the runner's half is
- * `apps/runner/internal/cli/link_transcript_test.go`.
+ * `apps/runner/internal/daemon/link_transcript_test.go`.
  */
 
 const SCOPE = {
@@ -327,7 +327,7 @@ describe('FindSessionTranscriptQueryHandler', () => {
   /**
    * A long reply as a runner that sends it whole puts it on the wire: in
    * pieces across entries of the same line, each after the first starting with
-   * the byte of the text it starts at (`claude_page.go`).
+   * the byte of the text it starts at (`agents/claude/page.go`).
    */
   function pieces(text: string, at: number[], uuid = 'u-1'): string[] {
     const bytes = Buffer.from(text, 'utf8');

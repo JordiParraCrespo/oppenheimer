@@ -7,7 +7,7 @@ import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact.repository.port';
 import { userActor } from '../../domain/bot.types';
-import { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { CreateBotMemoryFactCommand } from './create-bot-memory-fact.command';
 
 /**

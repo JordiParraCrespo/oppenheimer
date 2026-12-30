@@ -11,7 +11,7 @@ import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_SKILL_REPOSITORY } from '../../bots.di-tokens';
 import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
 import { type BotActor, userActor } from '../../domain/bot.types';
-import { BotSkillEntity } from '../../domain/bot-skill.entity';
+import { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { CreateBotSkillCommand } from './create-bot-skill.command';
 
 /** A new skill, while the bot has room for one and no other skill has its name. */

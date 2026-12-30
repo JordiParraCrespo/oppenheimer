@@ -2,7 +2,7 @@ import { parse } from 'yaml';
 import {
   readSkillPackage as readWith,
   type SkillPackageEntry,
-} from '../domain/bot-skill-package.policy';
+} from '../domain/skills/bot-skill-package.policy';
 
 /**
  * Reading a skill folder written elsewhere: the Agent Skills layout, read

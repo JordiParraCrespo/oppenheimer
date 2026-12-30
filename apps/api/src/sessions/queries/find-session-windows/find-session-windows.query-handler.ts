@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { SessionWindowsResponse } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import type { SessionWindowsPort } from '../../application/session-windows.port';
-import { SessionWindowMapper } from '../../session-window.mapper';
+import { sessionWindowOf } from '../../application/terminal/session-window.factory';
+import type { SessionWindowsPort } from '../../application/terminal/session-windows.port';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { FindSessionWindowsQuery } from './find-session-windows.query';
 
@@ -38,7 +38,7 @@ export class FindSessionWindowsQueryHandler
     const outcome = await this.windows.list(session.hostId, session.id);
     switch (outcome.kind) {
       case 'listed':
-        return { state: 'listed', windows: outcome.windows.map(SessionWindowMapper.toResponse) };
+        return { state: 'listed', windows: outcome.windows.map(sessionWindowOf) };
       case 'host_offline':
       case 'not_supported':
         return { state: outcome.kind, windows: [] };

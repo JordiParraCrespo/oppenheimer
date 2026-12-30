@@ -9,7 +9,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FeatureFlagSegmentNotFoundError } from '../../application/feature-flag-errors.factory';
 import { FlagSegmentResponseDto } from '../../dtos/flag-segment.response.dto';
-import { FlagSegmentMapper } from '../../flag-segment.mapper';
+import { FlagSegmentResponseMapper } from '../../dtos/flag-segment-response.mapper';
 import {
   FindFlagSegmentsQuery,
   type FlagSegmentView,
@@ -26,7 +26,7 @@ export class CreateFlagSegmentHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: FlagSegmentMapper,
+    private readonly mapper: FlagSegmentResponseMapper,
   ) {}
 
   @Post('segments')
@@ -41,6 +41,11 @@ export class CreateFlagSegmentHttpController {
   })
   @ApiResponse({ status: 201, type: FlagSegmentResponseDto })
   @ApiProblemResponse({ status: 409, description: 'Segment key taken', code: 'FLAG_005' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'Someone deleted the segment as it was made',
+    code: 'FLAG_004',
+  })
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })
   async createFlagSegment(
     @Body() body: CreateFlagSegmentRequest,

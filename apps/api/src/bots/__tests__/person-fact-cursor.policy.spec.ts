@@ -2,7 +2,7 @@ import { CursorCodec } from '@oppenheimer/backend-ddd';
 import {
   decodePersonFactCursor,
   encodePersonFactCursor,
-} from '../domain/person-fact-cursor.policy';
+} from '../domain/memory/person-fact-cursor.policy';
 
 /**
  * The cursor a walk of the facts about the caller hands back: it carries

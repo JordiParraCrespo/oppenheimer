@@ -120,9 +120,11 @@ var (
 	ErrNotTerminal = problem.New("EXEC_007", http.StatusConflict, "The session is not a blank terminal")
 )
 
-// Sentinels a Places adapter answers with; the use case maps them onto the
+// Sentinels a Places or Worktrees adapter answers with; the use case maps them onto the
 // catalog.
 var (
+	// ErrHasWork is a worktree that would take somebody's work with it.
+	ErrHasWork = errors.New("the worktree has work in it")
 	// ErrNoSuchFolder is a path with nothing at it.
 	ErrNoSuchFolder = errors.New("no such folder")
 	// ErrNotADirectory is a path with something other than a directory at it.

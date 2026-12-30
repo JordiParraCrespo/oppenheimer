@@ -5,12 +5,13 @@ import { botDefaultModel } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
-} from '../../../bots/application/turn-credentials.port';
+} from '../../../bots/application/model-access/turn-credentials.port';
 import { BOT_REPOSITORY, TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotsChatNotFoundError } from '../bots-chat-errors.factory';
+import type { BotFinderPort } from './bot-finder.port';
 
 /** What a call for a bot runs on: a provider, a model, and the credential its provider takes. */
 export type BotModelTarget = Pick<
@@ -27,7 +28,7 @@ export type BotModelTarget = Pick<
  * they are now, its default model when it has picked none (`ownModel`).
  */
 @Injectable()
-export class BotModelAccessResolver {
+export class BotModelAccessResolver implements BotFinderPort {
   constructor(
     @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
     @Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort,

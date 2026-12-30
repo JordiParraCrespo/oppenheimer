@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotsLandingScreen } from '@/features/bots/screens/bots-landing';
+import { BotsLandingScreen } from '@/bots/screens/bots-landing/bots-landing';
 
 /**
  * `/bots`, the rail's Employees: the first bot's chat when the workspace

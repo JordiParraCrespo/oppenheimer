@@ -1,0 +1,40 @@
+> Euro
+
+  Euro it is.
+
+────────────────────────────────────────────────────────────
+> Explain
+
+────────────────────────────────────────────────────────────
+> Watch the readme
+
+  Watching it.
+
+● Ran (tail -f README.md) (ctrl+o to expand)
+
+────────────────────────────────────────────────────────────
+> Tidy up
+
+● Ran (rm -rf build) (ctrl+o to expand)
+
+────────────────────────────────────────────────────────────
+> Ask me again
+
+? Which currency first?
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which currency first?
+
+  1. Euro
+  2. Dollar
+> 3. Write-in...
+
+  Your answer:
+
+
+
+
+  enter Submit · esc Back
+esc to cancel                                                        Gemini 4 Neon · high · ⚑ 1 needs you · alt+[ agents

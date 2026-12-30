@@ -1,0 +1,40 @@
+
+      ████████████
+         ██  ██       ▄▀▀▄ █▀▄▀▄ █▀▀▄
+         ██  ██       ▀▄▄▀ █ █ █ █▄▄▀
+         ▒▒  ██                  █
+             ██       v19.8.14
+
+
+ Fix the wallet
+
+
+ ✓ Read README.md
+
+ Done: sum starts at 0.
+
+
+ Explain
+
+
+ Sentence 0 says a distinct thing about
+ reduce. Sentence 1 says a distinct thing
+ about reduce. Sentence 2 says a distinct
+ thing about reduce. Sentence 3 says a
+ distinct thing about reduce. Sentence 4
+ says a distinct thing about reduce.
+ Sentence 5 says a distinct thing about
+ reduce. Sentence 6 says a distinct thing
+ about reduce. Sentence 7 says a distin
+
+  ⎋ Working…
+ ⡆ 6s > ◒ stand-in > 🗑️  …/app ▶─8%───╎┃128K─
+╰─
+
+
+
+
+
+
+
+

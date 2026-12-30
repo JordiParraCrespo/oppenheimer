@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationMapper } from '../../automation.mapper';
 import type { AutomationDetail } from '../../domain/automation-read.types';
 import { AutomationResponseDto } from '../../dtos/automation.response.dto';
+import { AutomationResponseMapper } from '../../dtos/automation-response.mapper';
 import { FindAutomationQuery } from '../../queries/find-automation/find-automation.query';
 import { PauseAutomationCommand } from './pause-automation.command';
 
@@ -34,7 +34,7 @@ export class PauseAutomationHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationMapper,
+    private readonly mapper: AutomationResponseMapper,
   ) {}
 
   @Post(':id/pause')
@@ -48,6 +48,11 @@ export class PauseAutomationHttpController {
       'Triggers are ignored until it is resumed; Run now still works. Its schedule stops firing now.',
   })
   @ApiResponse({ status: 200, type: AutomationResponseDto })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'Someone else changed the automation',
+    code: 'AUTOMATIONS_003',
+  })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   async handle(
     @CurrentAccessScope() scope: AccessScope,

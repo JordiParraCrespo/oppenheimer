@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
 } from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import { BotEntity } from '../../../domain/bot.entity';
-import { BotGroupEntity } from '../../../domain/bot-group.entity';
+import { BotGroupEntity } from '../../../domain/sidebar/bot-group.entity';
 import { UpdateBotCommand } from '../update-bot.command';
 import { UpdateBotCommandHandler } from '../update-bot.command-handler';
 

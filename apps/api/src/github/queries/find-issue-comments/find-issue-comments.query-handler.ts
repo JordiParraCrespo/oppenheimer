@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { IssueAccessPort } from '../../application/issue-access.port';
+import type { IssueAccessPort } from '../../application/issues/issue-access.port';
 import { ISSUE_ACCESS } from '../../github.di-tokens';
 import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type { GithubIssueComment } from '../../infrastructure/github-issues.port';

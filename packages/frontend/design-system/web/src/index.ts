@@ -3,6 +3,8 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelHead,
+  ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
@@ -10,7 +12,7 @@ export {
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';
-export { AgentMark } from './components/agent-mark';
+export { AgentMark, ClaudeCodeMascot } from './components/agent-mark';
 export type {
   AgentModel,
   AgentModelEffort,
@@ -27,25 +29,19 @@ export {
   AlertTitle,
 } from './components/alert';
 export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
-export type { AvatarGradient, AvatarRadius } from './components/avatar';
+export type { AvatarRadius } from './components/avatar';
 export {
-  AVATAR_GRADIENTS,
   Avatar,
-  AvatarBadge,
   AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
   AvatarImage,
 } from './components/avatar';
 export type {
   AvatarColor,
   AvatarOption,
-  BotFaceParts,
   BotFaceSpec,
 } from './components/avatar-picker';
-export { AvatarColorPicker, AvatarPicker, BotAvatar } from './components/avatar-picker';
+export { AvatarPicker, BotAvatar, BotCharacterPicker } from './components/avatar-picker';
 export { Badge, badgeVariants } from './components/badge';
-export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
@@ -65,7 +61,6 @@ export type { CalloutTone } from './components/callout';
 export { Callout } from './components/callout';
 export {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -168,6 +163,8 @@ export {
   ChatImageViewer,
   ChatImageViewerImage,
 } from './components/chat-image';
+export type { ChatNavigatorItem } from './components/chat-navigator';
+export { ChatNavigator, ChatNavigatorPreview } from './components/chat-navigator';
 export type { ChatErrorLabels } from './components/chat-status';
 export {
   ChatErrorAction,
@@ -250,7 +247,6 @@ export {
   CommandItem,
   CommandItemIcon,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 } from './components/command';
 export type { CommandRowSurface } from './components/command-row';
@@ -278,8 +274,6 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogHero,
-  DialogHeroPlate,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
@@ -298,7 +292,6 @@ export type {
 } from './components/drag';
 export {
   DragProvider,
-  DropSlot,
   dragIgnore,
   SortableGroup,
   SortableItem,
@@ -319,7 +312,6 @@ export {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPaneItem,
-  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -372,8 +364,8 @@ export {
   FigureTableRowSkeleton,
 } from './components/figure-table';
 export { FileIcon } from './components/file-icon';
-export type { HostCardOffline, HostCardStatus } from './components/host-card';
-export { HostCard, HostCardSkeleton } from './components/host-card';
+export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
+export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';
 export type { HostLinkForm, HostLinkLabels, HostLinkPhase } from './components/host-link';
 export { HostLinkChrome } from './components/host-link';
 export type { IconButtonProps } from './components/icon-button';
@@ -400,7 +392,6 @@ export {
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
   InboxSnoozedRow,
   type InboxSwipe,
@@ -426,6 +417,8 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
+export type { MascotMood, MascotName } from './components/mascot';
+export { Mascot, MascotFace } from './components/mascot';
 export type {
   MilestoneTimelineControls,
   TimelineMilestone,
@@ -537,6 +530,7 @@ export {
   SettingsGroup,
   SettingsHeading,
   SettingsListRow,
+  SettingsListRowOpen,
   SettingsListRowSkeleton,
   SettingsRow,
   SettingsSaveRow,
@@ -561,22 +555,14 @@ export {
   SidebarEmptyRow,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
-  SidebarGroupCount,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarListHead,
   SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProjectGroup,
   SidebarProjectHeader,
   SidebarProvider,
@@ -647,7 +633,9 @@ export { useControlled } from './hooks/use-controlled';
 export { useCopy } from './hooks/use-copy';
 export { useDebouncedCallback } from './hooks/use-debounced-callback';
 export { useDebouncedValue } from './hooks/use-debounced-value';
+export { useElement } from './hooks/use-element';
 export { useFileDrag } from './hooks/use-file-drag';
+export { useGlobalEvent } from './hooks/use-global-event';
 export { useIsMobile } from './hooks/use-mobile';
 export { useNow } from './hooks/use-now';
 export { useRowMenu } from './hooks/use-row-menu';

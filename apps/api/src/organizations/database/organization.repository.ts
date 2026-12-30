@@ -9,7 +9,7 @@ import {
   readListPage,
 } from '../../config/list-page';
 import type { Organization, Workspace, WorkspaceMember } from '../domain/organization.types';
-import { OrganizationMapper } from '../organization.mapper';
+import { OrganizationMapper } from './organization.mapper';
 import { OrganizationOrmEntity } from './organization.orm-entity';
 import type {
   OrganizationReader,

@@ -29,6 +29,7 @@ export {
 } from './auth.queries';
 export { useDeploymentCapabilities } from './capabilities.queries';
 export { OppenheimerProvider, useOppenheimerApp } from './context';
+export { useLatest, useOncePer, useOnUnmount, useSubscription, useTimeout } from './effects';
 export { type ResolvedErrorMessage, useErrorMessage } from './error-message';
 export { useCaptureError, useReportError } from './error-reporting.hooks';
 export {

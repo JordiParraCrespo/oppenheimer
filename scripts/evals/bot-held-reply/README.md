@@ -15,7 +15,6 @@ owner's own chat:
 - its delivery sends the held answer first, as it was, unless it was
   replaced, then its own (`releasedHeldReplies`), the mark off.
 
-The design is `product/design/channels/answering-on-telegram-and-whatsapp.md` §4.
 The unit specs (`deliver-channel-reply.command-handler.spec.ts`) and the
 integration cases in `bot-whatsapp-wake.integration.spec.ts` prove the
 plumbing: which answer is held, for which turn, and what the phone gets for
@@ -40,24 +39,22 @@ The turn has no tools: what is measured is the decision, not the work. A run
 is scored on what the phone gets, through production's
 `releasedHeldReplies`, `replacesHeld` and `withoutHeldMark`.
 
-Marks: `R` replaced a correction, `K` kept the held answer for an unrelated
-message, `r` kept it when it should have replaced it (two answers, the
-stale one first), `k` replaced it when it should have kept it (an answer
-lost), `-` the turn failed.
+A miss says which way it went: a correction that kept the held answer (the
+phone gets two, the stale one first), or an unrelated message that replaced
+it (an answer lost). A run whose model could not be reached is unsure.
 
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-held-reply                               # every case, 3 runs each
 pnpm eval:bot-held-reply --case corrected-entrance     # one case
 pnpm eval:bot-held-reply --control                     # without the held-reply line
 ```
 
 `BOT_HELD_REPLY_EVAL_MODEL` picks the model (default `claude-sonnet-5-5`).
-It passes when every case is right on a majority of its runs, and prints
-the corrections and the unrelated messages apart, so a bot that always
-replaces (or never does) cannot pass. Each run goes to `reports/`.
+It passes when every case is right on a majority of its runs, so a bot that
+always replaces (or never does) cannot pass. Each run goes to `reports/`.
 
 ## Cases
 

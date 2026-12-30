@@ -8,7 +8,7 @@
 ---
 
 Answer a session's question or permission from anywhere but its terminal
-(the server half of the Inbox's slice 4, `inbox.md`).
+(the server half of the Inbox's slice 4).
 
 - `@oppenheimer/shared`: `SessionDecision` (a `question` from
   `AskUserQuestion`, or a `permission` dialog), the `agent.decision` payload,

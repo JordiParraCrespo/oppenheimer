@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AnalyticsMapper } from '../analytics.mapper';
 import type { AnalyticsBreakdownRow } from '../domain/analytics-breakdown.policy';
+import { AnalyticsResponseMapper } from '../dtos/analytics-response.mapper';
 
 const row = (over: Partial<AnalyticsBreakdownRow>): AnalyticsBreakdownRow => ({
   id: 'p1',
@@ -18,7 +18,7 @@ const row = (over: Partial<AnalyticsBreakdownRow>): AnalyticsBreakdownRow => ({
 });
 
 const costs = (values: (string | null)[]) =>
-  new AnalyticsMapper()
+  new AnalyticsResponseMapper()
     .toBreakdownResponse({
       group: 'projects',
       page: { rows: values.map((costUsd) => row({ costUsd })), total: 1, page: 1, limit: 25 },
@@ -27,7 +27,7 @@ const costs = (values: (string | null)[]) =>
     })
     .data.map((dto) => dto.costUsd);
 
-describe('AnalyticsMapper, cents', () => {
+describe('AnalyticsResponseMapper, cents', () => {
   // The wire keeps a number of cents, or null for no price. Regression: 1.005
   // times 100 is 100.49999999999999, so a half cent went down.
   it('rounds a half cent up, and keeps no price apart from zero', () => {

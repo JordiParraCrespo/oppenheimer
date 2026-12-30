@@ -3,24 +3,24 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
-import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import { cloudLaunchOf, launchedRunOf } from '../../application/cloud/cloud-launch.factory';
+import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
 import {
   SessionNoActiveOrganizationError,
   SessionNotFoundError,
 } from '../../application/session-errors.factory';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { cloudSessionIdOf } from '../../domain/cloud-session-id.policy';
+import { cloudSessionIdOf } from '../../domain/cloud/cloud-session-id.policy';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import {
   cloudRequestEntries,
   cloudRunEntries,
   firstPromptKey,
 } from '../../domain/session-log-entry.factory';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionCloudRunMapper } from '../../session-cloud-run.mapper';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { StartCloudSessionCommand } from './start-cloud-session.command';
 
@@ -69,7 +69,7 @@ export class StartCloudSessionCommandHandler
       command.idempotencyKey,
       command.origin === 'automation' ? null : input,
     );
-    const launch = SessionCloudRunMapper.toLaunch(id, input, source);
+    const launch = cloudLaunchOf(id, input, source);
     const launched = command.recoverOnly
       ? await this.runs.find(owner, input.provider, id)
       : await this.runs.launch(owner, input.provider, launch);
@@ -79,7 +79,7 @@ export class StartCloudSessionCommandHandler
     const agent = CLOUD_PROVIDER_AGENT[input.provider];
     const session = WorkSessionEntity.requestCloud({
       id,
-      cloudRun: SessionCloudRunMapper.toLaunched(
+      cloudRun: launchedRunOf(
         { id, organizationId: scope.organizationId },
         input,
         launched,

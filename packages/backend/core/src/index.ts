@@ -11,8 +11,8 @@ export {
   ApiAuthProblemResponses,
   ApiProblemResponse,
   type ApiProblemResponseOptions,
+  GUARD_FORBIDDEN,
 } from './decorators/api-problem-response.decorator';
-export { nullableEnum } from './decorators/nullable-enum';
 export { ProblemDetailsDto } from './dtos/problem-details.dto';
 export {
   AppError,
@@ -56,7 +56,6 @@ export { SanitizePipe } from './pipes/sanitize.pipe';
 export { requestMemo } from './requests/request-memo';
 export { NDJSON_CONTENT_TYPE, ndjsonLines } from './responses/ndjson';
 export { type PageMeta, toPageMeta } from './responses/page-meta';
-export { PaginatedResponseDto } from './responses/paginated-response.dto';
 export {
   CapabilitiesService,
   type CapabilityMap,
@@ -76,6 +75,7 @@ export {
   type GoogleQuota,
   googleBucketsOf,
 } from './upstream/google/google-quota';
+export { untilAborted } from './upstream/until-aborted';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
 export {
   fetchUpstream,

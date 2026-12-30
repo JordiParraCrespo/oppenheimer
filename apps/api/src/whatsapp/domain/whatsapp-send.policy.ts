@@ -1,25 +1,4 @@
-import type { WhatsappAccountStatus } from '@oppenheimer/shared';
 import type { WhatsappChat } from './whatsapp-message.types';
-
-/** Why a bot's message cannot go now; null when it can. */
-export type WhatsappSendRefusal = 'not_connected' | 'limit_reached' | null;
-
-/**
- * Whether a bot may send from a number now: only while its device is
- * connected, and only under the day's share (`WHATSAPP_SENDS_PER_DAY`). The
- * host keeps a budget of its own on top, per minute and per day, because a
- * linked device has no published limit and the cost of going over is the
- * number (OpenClaw keeps none; we keep both).
- */
-export function whatsappSendRefusal(
-  status: WhatsappAccountStatus,
-  sentToday: number,
-  perDay: number,
-): WhatsappSendRefusal {
-  if (status !== 'connected') return 'not_connected';
-  if (sentToday >= perDay) return 'limit_reached';
-  return null;
-}
 
 /**
  * The one chat a bot means: its id exactly, or else the one chat whose name

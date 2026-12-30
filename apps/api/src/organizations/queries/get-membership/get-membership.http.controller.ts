@@ -10,6 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { Membership } from '../../domain/membership.types';
 import { MemberResponseDto } from '../../dtos/organization.response.dto';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import { GetMembershipQuery } from './get-membership.query';
 
 @ApiTags('Organization members')
@@ -35,16 +36,20 @@ export class GetMembershipHttpController {
   @RequireScopes('members:read')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Member' })
-  @ApiOperation({ summary: "Get the caller's own membership in an organization" })
+  @ApiOperation({
+    summary: "Get the caller's own membership in an organization",
+    description:
+      'The caller’s role in the organization the path names, which need not be the active one.',
+  })
   @ApiResponse({ status: 200, type: MemberResponseDto })
   async getMembership(
     // Already checked: `@OrganizationScoped` refuses a malformed id (AUTHZ_003).
     @Param('orgId') orgId: string,
     @CurrentUser('id') userId: string,
   ): Promise<MemberResponseDto> {
-    // The read model is the response shape: nothing to map.
-    return this.queryBus.execute<GetMembershipQuery, Membership>(
+    const membership = await this.queryBus.execute<GetMembershipQuery, Membership>(
       new GetMembershipQuery({ organizationId: orgId, userId }),
     );
+    return OrganizationResponseMapper.toMember(membership);
   }
 }

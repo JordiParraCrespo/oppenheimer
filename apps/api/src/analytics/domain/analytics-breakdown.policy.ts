@@ -1,5 +1,5 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
-import { compareCosts } from '../../sessions/domain/session-cost.policy';
+import { compareCosts } from '../../sessions/domain/usage/session-cost.policy';
 import { type AnalyticsSessionRow, type AnalyticsTotals, rollUp } from './analytics-report.policy';
 
 /** One row of a breakdown: a session, a task or a project, and its figures. */

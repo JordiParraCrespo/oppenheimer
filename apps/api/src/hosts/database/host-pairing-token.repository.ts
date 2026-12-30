@@ -9,9 +9,9 @@ import {
   type ListPageRequest,
   readListPage,
 } from '../../config/list-page';
-import type { HostPairingTokenEntity } from '../domain/host-pairing-token.entity';
-import { HostPairingTokenMapper } from '../host-pairing-token.mapper';
+import type { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
 import { HostResource } from '../hosts.resource';
+import { HostPairingTokenMapper } from './host-pairing-token.mapper';
 import { HostPairingTokenOrmEntity } from './host-pairing-token.orm-entity';
 import type {
   HostPairingTokenRepositoryPort,

@@ -309,8 +309,6 @@ func (t *Terminals) Launch(_ context.Context, target, dir, command string) error
 	return nil
 }
 
-// Paste implements app.Terminals by appending to the screen and recording
-// the paste, so a test can tell it from typed keys.
 // PastesSoFar is a copy of Pastes, safe to read while pastes are running.
 func (t *Terminals) PastesSoFar() []string {
 	t.mu.Lock()
@@ -318,6 +316,8 @@ func (t *Terminals) PastesSoFar() []string {
 	return append([]string(nil), t.Pastes...)
 }
 
+// Paste implements app.Terminals by appending to the screen and recording
+// the paste, so a test can tell it from typed keys.
 func (t *Terminals) Paste(_ context.Context, target, _ string, text string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -542,6 +542,14 @@ func (w *Worktrees) Remove(_ context.Context, _ domain.Repository, path string, 
 	}
 	delete(w.Paths, path)
 	return nil
+}
+
+// RemoveUnfinished implements app.Worktrees.
+func (w *Worktrees) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, _, _ string) error {
+	if work, _ := w.Dirty(ctx, path); work {
+		return domain.ErrHasWork
+	}
+	return w.Remove(ctx, repo, path, false)
 }
 
 // Exists implements app.Worktrees.

@@ -34,6 +34,8 @@ export class ListWorkspacesHttpController {
   @CheckPolicies({ action: 'read', subject: 'Workspace' })
   @ApiOperation({
     summary: "List an organization's workspaces (defaults to the active org)",
+    description:
+      'Those of the organization that `organizationId` names, or of the active one without it.',
   })
   @ApiQuery({ name: 'organizationId', required: false, type: String })
   @ApiResponse({ status: 200, type: [WorkspaceResponseDto] })

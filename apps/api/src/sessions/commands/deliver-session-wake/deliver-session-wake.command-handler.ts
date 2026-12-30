@@ -1,8 +1,8 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { SessionPromptTyperResolver } from '../../application/session-prompt-typer.resolver';
-import type { SessionWakesPort } from '../../application/session-wakes.port';
+import type { SessionWakesPort } from '../../application/activity/session-wakes.port';
+import { SessionPromptTyperResolver } from '../../application/terminal/session-prompt-typer.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { SESSION_WAKES, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { DeliverSessionWakeCommand } from './deliver-session-wake.command';

@@ -1,0 +1,24 @@
+{
+  "name": "@oppenheimer/mascots",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The bots' eight plush characters: their stills, where their clips are, and the Blender scripts that make them",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets/*": "./assets/*"
+  },
+  "scripts": {
+    "clips": "node scripts/sync-clips.mjs",
+    "generate": "node scripts/index-files.mjs",
+    "lint": "biome check src/ scripts/",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/index-files.mjs --check && vitest run"
+  },
+  "devDependencies": {
+    "@oppenheimer/tsconfig": "workspace:^",
+    "@types/node": "^22.20.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.0"
+  }
+}

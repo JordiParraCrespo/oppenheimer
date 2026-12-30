@@ -239,6 +239,76 @@ describe('the fold as a property', () => {
   });
 });
 
+/** What the API stopped and no host was seen to stop, and what brings such a session back. */
+describe('the stop the fold keeps owed', () => {
+  const stopped = () => entry(SESSION_EVENT_KINDS.STOPPED, { requestedBy: 'api', owed: true });
+  const requested = () => entry(SESSION_EVENT_KINDS.REQUESTED);
+  const started = () => entry(SESSION_EVENT_KINDS.STARTED);
+
+  it('owes the API’s stop until the host is seen without the session', () => {
+    const owed = foldSessionLog([requested(), started(), stopped()]);
+    expect(owed.stopOwedSince).toEqual(owed.stoppedAt);
+
+    const confirmed = foldSessionLog([entry(SESSION_EVENT_KINDS.STOP_CONFIRMED)], owed);
+    expect(confirmed.stopOwedSince).toBeNull();
+    expect(confirmed.stoppedAt).toEqual(owed.stoppedAt);
+  });
+
+  it('owes nothing for a stop the host itself reported', () => {
+    const fold = foldSessionLog([
+      requested(),
+      started(),
+      entry(SESSION_EVENT_KINDS.STOPPED, { source: 'host' }),
+    ]);
+    expect(fold.stoppedAt).not.toBeNull();
+    expect(fold.stopOwedSince).toBeNull();
+  });
+
+  it('keeps a session stopped when its host says it started before the stop reached it', () => {
+    const fold = foldSessionLog([requested(), stopped(), started()]);
+    expect(fold.state).toBe('open');
+    expect(fold.stoppedAt).not.toBeNull();
+    expect(fold.stopOwedSince).not.toBeNull();
+  });
+
+  it('launches a session stopped before it started once a restart is asked for', () => {
+    const asked = foldSessionLog([
+      requested(),
+      stopped(),
+      entry(SESSION_EVENT_KINDS.RESTART_REQUESTED),
+    ]);
+    // `starting` and not stopped is what the hello reconciliation launches.
+    expect(asked).toMatchObject({ state: 'starting', stoppedAt: null, stopOwedSince: null });
+  });
+
+  it('opens on the host’s answer to a restart asked for after the stop', () => {
+    const fold = foldSessionLog([
+      requested(),
+      started(),
+      stopped(),
+      entry(SESSION_EVENT_KINDS.RESTART_REQUESTED),
+      entry(SESSION_EVENT_KINDS.RESTARTED),
+    ]);
+    expect(fold).toMatchObject({ state: 'open', stoppedAt: null, stopOwedSince: null });
+  });
+
+  it('lets a failed start be tried again after a stop', () => {
+    const fold = foldSessionLog([
+      requested(),
+      stopped(),
+      entry(SESSION_EVENT_KINDS.FAILED),
+      entry(SESSION_EVENT_KINDS.RETRY_REQUESTED),
+    ]);
+    expect(fold).toMatchObject({ state: 'starting', stoppedAt: null, stopOwedSince: null });
+  });
+
+  it('is not sent for ever to a host that refuses it, unless it only came too early', () => {
+    const refused = () => entry(SESSION_EVENT_KINDS.COMMAND_FAILED, { command: 'session.stop' });
+    expect(foldSessionLog([requested(), started(), stopped(), refused()]).stopOwedSince).toBeNull();
+    expect(foldSessionLog([requested(), stopped(), refused()]).stopOwedSince).not.toBeNull();
+  });
+});
+
 /**
  * The close a session is owed: what the hello reconciliation sends again and the
  * console draws as deleting. A request, so it is owed until the host answers or the

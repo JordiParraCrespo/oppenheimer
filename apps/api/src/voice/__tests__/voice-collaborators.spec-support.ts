@@ -2,10 +2,10 @@ import { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
-import { PolishModelResolver } from '../application/polish-model.resolver';
-import { SpeechProviderRegistry } from '../application/speech-provider.registry';
-import { VoicePolishResolver } from '../application/voice-polish.resolver';
-import { VoiceTranscriptionResolver } from '../application/voice-transcription.resolver';
+import { PolishModelResolver } from '../application/polish/polish-model.resolver';
+import { VoicePolishResolver } from '../application/polish/voice-polish.resolver';
+import { SpeechProviderRegistry } from '../application/transcription/speech-provider.registry';
+import { VoiceTranscriptionResolver } from '../application/transcription/voice-transcription.resolver';
 import { polishLlmFake } from './voice-ports.spec-support';
 
 /**

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotComputerScreen } from '@/features/bots/screens/bot-computer';
+import { BotComputerScreen } from '@/bots/screens/bot-computer/bot-computer';
 
 export const Route = createFileRoute('/_authenticated/bots_/$botId/settings/computer')({
   component: BotComputerRoute,

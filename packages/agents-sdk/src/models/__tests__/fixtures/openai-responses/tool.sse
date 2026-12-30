@@ -26,5 +26,5 @@ event: response.output_item.done
 data: {"type":"response.output_item.done","sequence_number":8,"output_index":1,"item":{"id":"fc_1","type":"function_call","status":"completed","arguments":"{\"city\":\"Paris\"}","call_id":"call_paris","name":"get_weather"}}
 
 event: response.completed
-data: {"type":"response.completed","sequence_number":9,"response":{"id":"resp_2","status":"completed","usage":{"input_tokens":120,"input_tokens_details":{"cached_tokens":64},"output_tokens":30,"total_tokens":150}}}
+data: {"type":"response.completed","sequence_number":9,"response":{"id":"resp_2","status":"completed","usage":{"input_tokens":120,"input_tokens_details":{"cached_tokens":64,"cache_write_tokens":32},"output_tokens":30,"total_tokens":150}}}
 

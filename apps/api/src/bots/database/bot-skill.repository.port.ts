@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotAuthor } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { BotSkillEntity } from '../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
 export interface BotSkillRepositoryPort {
   /** A bot's skills, by name, archived ones included (Settings lists them with Restore). */
@@ -27,10 +27,10 @@ export interface BotSkillRepositoryPort {
      * given), and, with `unusedSince`, has not been used at or after that
      * instant: what a writer that read it unattended (the skill review, the
      * curator) decided on. Otherwise nothing is written and the answer is
-     * `missing`.
+     * `changed`.
      */
     expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
-  ): Promise<'saved' | 'taken' | 'missing'>;
+  ): Promise<'saved' | 'taken' | 'missing' | 'changed'>;
   /**
    * Notes that the skill of that name was used at `at` (`use_skill` read it,
    * a slash command ran it): what the curator reads as unused. Never moves

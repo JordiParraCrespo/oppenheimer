@@ -27,10 +27,10 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AvatarFileInterceptor } from '../../interceptors/file-upload.interceptor';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { ProfileMapper } from '../../profile.mapper';
 import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
 import { UploadAvatarCommand } from './upload-avatar.command';
 
@@ -43,7 +43,7 @@ export class UploadAvatarHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
     @Inject(AVATAR_STORAGE)
     private readonly avatars: AvatarStoragePort,
   ) {}
@@ -64,7 +64,11 @@ export class UploadAvatarHttpController {
       required: ['file'],
     },
   })
-  @ApiOperation({ summary: 'Upload the current user’s avatar' })
+  @ApiOperation({
+    summary: 'Upload the current user’s avatar',
+    description:
+      'A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.',
+  })
   @ApiResponse({ status: 201, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

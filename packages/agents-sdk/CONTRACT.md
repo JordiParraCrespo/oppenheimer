@@ -59,8 +59,7 @@ These are read from the source and not pinned:
 §5 describes the host as the API is today. Only the last spec above runs
 the API's engine, and none tests the rest of the host, so §5 is not pinned.
 
-It describes the code as it stands. It decides nothing:
-`product/design/bots/engine.md` is where the engine's design is decided.
+It describes the code as it stands. It decides nothing.
 
 ## 1. Event ordering
 

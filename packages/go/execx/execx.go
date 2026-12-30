@@ -52,6 +52,11 @@ type Spec struct {
 	// it started go too. It is a no-op where there are no process groups.
 	// Leave it off for a command that starts a daemon meant to outlive it.
 	KillGroup bool
+	// Grace, with KillGroup, is how long the group has to end on its own once
+	// the context does: it is asked first (SIGTERM), so a command that cleans
+	// up after itself can, and what is left after Grace is killed. Zero kills
+	// at once.
+	Grace time.Duration
 	// ReapGroup, with KillGroup, also kills whatever is left in the group
 	// once the command exits on its own: a background child it started does
 	// not outlive the call. Leave it off when the leftovers are wanted.
@@ -137,12 +142,14 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 	cmd := exec.CommandContext(runCtx, spec.Name, spec.Args...) //nolint:gosec // running the caller's command is this package's purpose
 	cmd.Dir = spec.Dir
 	cmd.Env = spec.Env
-	if spec.KillGroup {
-		killGroupOnCancel(cmd)
-	}
 	cmd.WaitDelay = spec.WaitDelay
 	if cmd.WaitDelay <= 0 {
 		cmd.WaitDelay = DefaultWaitDelay
+	}
+	if spec.KillGroup {
+		// WaitDelay runs from the cancel, so the grace comes on top of it.
+		cmd.WaitDelay += spec.Grace
+		defer killGroupOnCancel(cmd, spec.Grace)()
 	}
 
 	out, stderr := &tail{limit: spec.Limit}, &tail{limit: spec.Limit}

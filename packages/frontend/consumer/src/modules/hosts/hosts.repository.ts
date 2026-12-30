@@ -1,5 +1,5 @@
 import { type HostResponseDto, heyApiSdk } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core/kernel';
+import { AppError, callApi } from '@oppenheimer/frontend-core/kernel';
 import type {
   HostPreferencesChangeDto,
   HostPreferencesDto,
@@ -8,6 +8,7 @@ import { injectable } from 'inversify';
 import { readEvery } from '../read-every';
 import {
   HostEntity,
+  type HostFinding,
   type HostFolderSearch,
   type HostFolders,
   type HostPairing,
@@ -167,6 +168,29 @@ export class HostsRepository {
         restarting: data.restarting,
       };
     });
+  }
+
+  /**
+   * What the host's runner finds on it now, or `null` from a runner too old to
+   * be asked, which is no fault of the host. It can take ten seconds.
+   */
+  async diagnosis(id: string): Promise<HostFinding[] | null> {
+    try {
+      return await callApi(HostsErrors.FETCH_DIAGNOSIS_FAILED, async (api) => {
+        const data = await api.body(heyApiSdk.findHostDiagnosis({ path: { id } }));
+        return data.findings.map((finding) => ({
+          check: finding.check,
+          status: finding.status,
+          code: finding.code,
+          says: finding.says,
+          fix: finding.fix,
+          since: finding.since ? new Date(finding.since) : null,
+        }));
+      });
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'HOSTS_011') return null;
+      throw error;
+    }
   }
 
   /** Changes the host's settings; the answer is what its runner saved, and whether it restarts. */

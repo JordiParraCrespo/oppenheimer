@@ -2,8 +2,9 @@
 /**
  * What a model is told is prose in `domain/prompts/`, not a string in the code
  * (`apps/api/AGENTS.md`, "What a model is told is prose"). This holds it: in
- * an API module that has prompt files, a sentence written as a string literal
- * fails, unless the ledger below says why it is not for a model.
+ * an API module that has prompt files, and in those inside it, a sentence
+ * written as a string literal fails, unless the ledger below says why it is
+ * not for a model.
  *
  * A sentence is a literal (a string, a template, or a list of them joined by
  * a literal) whose own words number at least four and its characters at
@@ -27,6 +28,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const API_SRC = join(root, 'apps/api/src');
@@ -50,12 +52,12 @@ export const LEDGER = [
     why: "a log record's message, for whoever reads the API's log",
   },
   {
-    file: 'sessions/application/cloud-reply-log.factory.ts',
+    file: 'sessions/application/cloud/cloud-reply-log.factory.ts',
     starts: 'A host could not send a cloud reply',
     why: "a log record's message, for whoever reads the API's log",
   },
   {
-    file: 'bots-chat/domain/places/spanish-municipalities.data.ts',
+    file: 'bots-chat/modules/places/domain/spanish-municipalities.data.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
   {
@@ -131,27 +133,27 @@ export const LEDGER = [
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',
     starts: 'that follow-up never reached the host',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the pending decision was answered',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the agent no longer waits on a decision',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/sessions/bot-session-wait.policy.ts',
+    file: 'bots-chat/modules/work/domain/sessions/bot-session-wait.policy.ts',
     starts: 'had its task expire',
     why: 'one phrase of a table of short ones for how a task ended; the table stays whole',
   },
   {
-    file: 'bots-chat/application/sessions/bot-session-search.policy.ts',
+    file: 'bots-chat/modules/work/application/sessions/bot-session-search.policy.ts',
     starts: 'question or permission asked',
     why: "one of a table of short labels for a session's activity",
   },
@@ -191,37 +193,37 @@ export const LEDGER = [
     why: "a storage error's message",
   },
   {
-    file: 'bots-chat/application/sessions/bot-cloud-session.policy.ts',
+    file: 'bots-chat/modules/work/application/sessions/bot-cloud-session.policy.ts',
     starts: 'Start a   cloud session',
     why: "the line on the person's approval card for a cloud session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/modules/work/application/sessions/bot-session-text.policy.ts',
     starts: ', and hear back when it ends',
     why: "part of the line on the person's approval card for a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/modules/work/application/sessions/bot-session-text.policy.ts',
     starts: ', even with work never pushed',
     why: "part of the line on the person's approval card for closing a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/modules/work/application/sessions/bot-session-text.policy.ts',
     starts: 'Close the session "',
     why: "the line on the person's approval card for closing a session",
   },
   {
-    file: 'sessions/application/cloud-follow-up.resolver.ts',
+    file: 'sessions/application/cloud/cloud-follow-up.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/session-prompt-typer.resolver.ts',
+    file: 'sessions/application/terminal/session-prompt-typer.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/require-launchable-host.policy.ts',
+    file: 'sessions/application/launch/require-launchable-host.policy.ts',
     why: 'why a host cannot start a session, in the refusal the console shows',
   },
   {
@@ -233,23 +235,23 @@ export const LEDGER = [
     why: "the reason in a runner's acknowledgement, read by the runner's code",
   },
   {
-    file: 'sessions/domain/session-decision.policy.ts',
+    file: 'sessions/domain/transcript/session-decision.policy.ts',
     why: "refusals of an answer to a session's decision, for the person or client who sent it",
   },
   {
-    file: 'sessions/domain/session-prompt.policy.ts',
+    file: 'sessions/domain/terminal/session-prompt.policy.ts',
     why: 'why a prompt cannot be sent now, in the refusal its sender gets',
   },
   {
-    file: 'sessions/domain/session-terminal-watch.entity.ts',
+    file: 'sessions/domain/terminal/session-terminal-watch.entity.ts',
     why: "why a watch's pattern is refused, for the client that set it",
   },
   {
-    file: 'sessions/domain/session-transcript.policy.ts',
+    file: 'sessions/domain/transcript/session-transcript.policy.ts',
     why: 'what each redaction rule catches, a description for whoever reads the table',
   },
   {
-    file: 'sessions/domain/session-wake.policy.ts',
+    file: 'sessions/domain/activity/session-wake.policy.ts',
     starts: 'gh pr view',
     why: 'a shell command the wake hands the agent, filled into its prompt, not a sentence',
   },
@@ -503,23 +505,21 @@ export function check(files, ledger = LEDGER) {
   return { outstanding, stale: ledger.filter((entry) => !used.has(entry)) };
 }
 
-/** The API modules that keep their words for a model in prompt files. */
-function modulesWithPrompts() {
-  return readdirSync(API_SRC, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(join(API_SRC, name, 'domain/prompts')))
-    .sort();
+/** The modules of `src` that keep their words for a model in prompt files. */
+const modulesWithPrompts = (src) =>
+  modulesIn(src).filter((name) => existsSync(join(src, name, 'domain/prompts')));
+
+/** The files of those modules under `src`. One in a module inside another is among both's, and comes once. */
+export function filesToRead(src) {
+  const paths = modulesWithPrompts(src).flatMap((name) => filesOf(join(src, name)));
+  return [...new Set(paths)].map((path) => relative(src, path));
 }
 
 function main() {
-  const modules = modulesWithPrompts();
-  const files = modules.flatMap((name) =>
-    filesOf(join(API_SRC, name)).map((path) => ({
-      file: relative(API_SRC, path),
-      text: readFileSync(path, 'utf8'),
-    })),
-  );
+  const files = filesToRead(API_SRC).map((file) => ({
+    file,
+    text: readFileSync(join(API_SRC, file), 'utf8'),
+  }));
   if (process.argv.includes('--excused')) {
     for (const { file, text } of files) {
       for (const { line, place, text: words } of excusedIn(text, file)) {
@@ -533,7 +533,7 @@ function main() {
   const { outstanding, stale } = check(files);
   if (!outstanding.length && !stale.length) {
     console.log(
-      `Prompt strings: ${files.length} files of ${modules.join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
+      `Prompt strings: ${files.length} files of ${modulesWithPrompts(API_SRC).join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
     );
     return;
   }

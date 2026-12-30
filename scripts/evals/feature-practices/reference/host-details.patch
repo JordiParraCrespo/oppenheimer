@@ -1,0 +1,1110 @@
+diff --git a/.changeset/host-details.md b/.changeset/host-details.md
+new file mode 100644
+index 000000000..0d4080fa2
+--- /dev/null
++++ b/.changeset/host-details.md
+@@ -0,0 +1,7 @@
++---
++'@oppenheimer/web': minor
++'@oppenheimer/frontend-consumer': minor
++'@oppenheimer/translations': minor
++---
++
++A host's menu on Settings has Details: what the host has reported about its machine and connection, and the sessions running on it, each one a link.
+diff --git a/apps/docs/docs/guide/hosts.md b/apps/docs/docs/guide/hosts.md
+index c5017a45d..902d7c5f6 100644
+--- a/apps/docs/docs/guide/hosts.md
++++ b/apps/docs/docs/guide/hosts.md
+@@ -58,6 +58,8 @@ Each host is a card with:
+ - the city and country of its connecting address;
+ - a status: **Running · N sessions**, **Idle** or **Offline**, with "connected" or "last seen …".
+ 
++**Details** in the card's menu opens what the host has told us, online or not: system and architecture, processors and memory, the city and network it connects from, the link's round trip, the runner's version, the Claude account and when it was last seen. A fact the host has not reported reads **Not reported**. Below are the sessions running on it, newest first; each opens its session. It keeps up while it is open.
++
+ The card's menu also has **Update runner**, **Open terminal** (a blank terminal in your home directory on that host, as a session) and **Remove host**.
+ 
+ An online host's card also has **Desktop**, which opens the host's own screen (below).
+diff --git a/apps/docs/docs/guide/overview.md b/apps/docs/docs/guide/overview.md
+index a9770bfaa..3896439f9 100644
+--- a/apps/docs/docs/guide/overview.md
++++ b/apps/docs/docs/guide/overview.md
+@@ -46,7 +46,7 @@ You can drag the rail items into another order; the order is kept on that device
+ | --- | --- |
+ | Profile | Change your name, picture, username, email, password, signed-in devices, or delete the account. |
+ | Memory | Write **About you**, which every bot reads, and see, edit or forget what your bots learned about you. |
+-| Hosts | See, rename, update and remove hosts; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |
++| Hosts | See, rename, update and remove hosts; a host's **Details** shows its machine, connection and running sessions; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |
+ | Watched repositories | Pick repositories whose pull requests Analytics' GitHub tab counts. |
+ | Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles** picks the model that names sessions: Automatic (the server's), one of your providers on your key, so your prompts go only to it, or Off, which sends nothing. |
+ | Cloud agents | Connect a Cursor API key to run sessions in Cursor's cloud. |
+diff --git a/apps/web/src/hosts/__tests__/host-details.spec.tsx b/apps/web/src/hosts/__tests__/host-details.spec.tsx
+new file mode 100644
+index 000000000..50b684c82
+--- /dev/null
++++ b/apps/web/src/hosts/__tests__/host-details.spec.tsx
+@@ -0,0 +1,197 @@
++import { type HostDetails, HostEntity, type SessionEntity } from '@oppenheimer/frontend-consumer';
++import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
++import type { OppenheimerApp } from '@oppenheimer/frontend-core';
++import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
++import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
++import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
++import type { ReactNode } from 'react';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { HostList } from '../screens/hosts-settings/host-list';
++
++/**
++ * A host's Details, opened from its menu in the real list, over a fake API:
++ * every fact has a row whether or not the host has reported it, an offline
++ * host's are the last it gave, and the dialog follows the reads behind it.
++ * What breaks it is a fact dropped or drawn blank, a dialog that keeps the
++ * host it opened on, or sessions that could not be read shown as none.
++ */
++
++vi.mock('react-i18next', () => ({
++  useTranslation: () => ({
++    t: (key: string, options?: object) => (options ? `${key}:${JSON.stringify(options)}` : key),
++    i18n: { language: 'en', resolvedLanguage: 'en' },
++  }),
++  initReactI18next: { type: '3rdParty', init: () => {} },
++}));
++
++vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
++  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
++  // The row's Desktop button reads its flag; it is not this spec's.
++  useFeatureFlag: () => false,
++}));
++
++vi.mock('@tanstack/react-router', () => ({
++  Link: ({ children, params }: { children?: ReactNode; params?: { sessionId?: string } }) => (
++    <a href={`/sessions/${params?.sessionId}`}>{children}</a>
++  ),
++}));
++
++afterEach(cleanup);
++
++const SEEN = new Date('2026-09-26T10:00:00Z');
++
++function silentHost(): HostEntity {
++  return new HostEntity('h1', 'build-02', false, null, null, null, null, null, SEEN);
++}
++
++function reportedHost(online: boolean, details: Partial<HostDetails> = {}): HostEntity {
++  return new HostEntity('h1', 'build-02', online, null, 'linux', 'arm64', '0.14.2', SEEN, SEEN, {
++    ...silentHost().details,
++    osName: 'Ubuntu 24.04',
++    cpuCount: 32,
++    memoryTotalBytes: 64 * 1024 ** 3,
++    city: 'Madrid',
++    countryCode: 'ES',
++    asnOrg: 'Example Fibre',
++    roundTripMillis: 41,
++    claudeAccount: 'sam@example.com',
++    ...details,
++  });
++}
++
++/** Settings → Hosts over one host, with Details picked from its menu. */
++async function openDetails(
++  host: HostEntity,
++  findSessions: () => Promise<SessionEntity[]> = async () => [],
++) {
++  const hosts = { findAll: async () => [host] };
++  const sessions = { findAll: findSessions };
++  const services: Record<string, unknown> = { HostsRepository: hosts, SessionsService: sessions };
++  const app = {
++    container: { get: (token: symbol) => services[token.description ?? ''] },
++    errors: { capture: () => {} },
++  } as unknown as OppenheimerApp;
++  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
++  render(
++    <QueryClientProvider client={client}>
++      <OppenheimerProvider app={app}>
++        <HostList />
++      </OppenheimerProvider>
++    </QueryClientProvider>,
++  );
++  fireEvent.click(await screen.findByRole('button', { name: /hosts\.settings\.actions/ }));
++  fireEvent.click(await screen.findByRole('menuitem', { name: 'hosts.details.menu' }));
++  const dialog = within(await screen.findByRole('dialog'));
++
++  return {
++    dialog,
++    /** What a fact's row says, without its label. */
++    fact: (name: string) => {
++      const label = dialog.getByText(`hosts.details.${name}`);
++      return label.nextElementSibling?.textContent;
++    },
++    /** The API answers otherwise from now on, and the console reads it again. */
++    refresh: async (answers: {
++      hosts?: () => Promise<HostEntity[]>;
++      sessions?: () => Promise<SessionEntity[]>;
++    }) => {
++      if (answers.hosts) hosts.findAll = answers.hosts;
++      if (answers.sessions) sessions.findAll = answers.sessions;
++      await act(() => client.refetchQueries());
++    },
++  };
++}
++
++const unread = () => Promise.reject(new Error('network down'));
++const running = (id: string, createdAt = SEEN) =>
++  sessionEntity({ id, hostId: 'h1', name: `name of ${id}`, createdAt });
++
++describe('a host’s Details: the facts', () => {
++  it('gives each fact an online host reported', async () => {
++    const { fact } = await openDetails(reportedHost(true));
++
++    expect(fact('system')).toBe('Ubuntu 24.04');
++    expect(fact('architecture')).toBe('arm64');
++    expect(fact('processors')).toBe('hosts.settings.meta.cpus:{"count":32}');
++    expect(fact('memory')).toBe('64 GB');
++    expect(fact('connectsFrom')).toBe('Madrid, ES');
++    expect(fact('network')).toBe('Example Fibre');
++    expect(fact('roundTrip')).toBe('41 ms');
++    expect(fact('runnerVersion')).toBe('0.14.2');
++    expect(fact('claudeAccount')).toBe('sam@example.com');
++    expect(fact('lastSeen')).toBe('hosts.details.now');
++  });
++
++  it('marks an offline host’s round trip as the last connection’s, and dates it', async () => {
++    const { fact } = await openDetails(reportedHost(false));
++
++    expect(fact('roundTrip')).toBe('hosts.details.lastRoundTrip:{"value":"41 ms"}');
++    expect(fact('lastSeen')).toMatch(/ago|20\d\d/);
++  });
++
++  it('says so for each fact a host never reported', async () => {
++    const { dialog, fact } = await openDetails(silentHost());
++
++    expect(dialog.getAllByText('hosts.details.notReported')).toHaveLength(9);
++    expect(fact('lastSeen')).toBe('hosts.details.neverConnected');
++  });
++
++  it('follows the host while it is open', async () => {
++    const { fact, refresh } = await openDetails(reportedHost(true));
++
++    await refresh({ hosts: async () => [reportedHost(true, { roundTripMillis: 95 })] });
++    await waitFor(() => expect(fact('roundTrip')).toBe('95 ms'));
++  });
++
++  it('keeps the facts when asking again fails, and says so over the page', async () => {
++    const { dialog, fact, refresh } = await openDetails(reportedHost(true));
++
++    await refresh({ hosts: unread });
++    expect(await dialog.findByRole('alert')).toBeTruthy();
++    expect(fact('roundTrip')).toBe('41 ms');
++  });
++});
++
++describe('a host’s Details: its sessions', () => {
++  it('links each running session, newest first', async () => {
++    const { dialog } = await openDetails(reportedHost(true), async () => [
++      running('older'),
++      running('newer', new Date(SEEN.getTime() + 60_000)),
++      sessionEntity({ id: 'elsewhere', hostId: 'h2' }),
++    ]);
++
++    const links = await dialog.findAllByRole('link');
++    expect(links.map((link) => link.getAttribute('href'))).toEqual([
++      '/sessions/newer',
++      '/sessions/older',
++    ]);
++    expect(links[0]?.textContent).toContain('name of newer');
++    expect(dialog.queryByText(/offlineSessions/)).toBeNull();
++  });
++
++  it('says an offline host’s states are the last it reported', async () => {
++    const { dialog } = await openDetails(reportedHost(false), async () => [running('s1')]);
++
++    expect(await dialog.findByText(/hosts\.details\.offlineSessions/)).toBeTruthy();
++  });
++
++  it('says none are running only once the read has answered', async () => {
++    const { dialog, refresh } = await openDetails(reportedHost(true), unread);
++
++    const retry = await dialog.findByRole('button', { name: 'common.retry' });
++    expect(dialog.queryByText('hosts.details.noSessions')).toBeNull();
++
++    await refresh({ sessions: async () => [] });
++    fireEvent.click(retry);
++    expect(await dialog.findByText('hosts.details.noSessions')).toBeTruthy();
++  });
++
++  it('keeps the sessions on screen when reading them again fails, and says so', async () => {
++    const { dialog, refresh } = await openDetails(reportedHost(true), async () => [running('s1')]);
++    await dialog.findByRole('link');
++
++    await refresh({ sessions: unread });
++    expect(await dialog.findByRole('alert')).toBeTruthy();
++    expect(dialog.getByRole('link').getAttribute('href')).toBe('/sessions/s1');
++  });
++});
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx
+new file mode 100644
+index 000000000..cc0eb7f5c
+--- /dev/null
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx
+@@ -0,0 +1,50 @@
++import {
++  Dialog,
++  DialogBody,
++  DialogContent,
++  DialogHeader,
++  DialogTitle,
++} from '@oppenheimer/design-system-web';
++import type { HostEntity } from '@oppenheimer/frontend-consumer';
++import { QueryState } from '@oppenheimer/frontend-web';
++import { useTranslation } from 'react-i18next';
++import { HostFacts } from './host-facts';
++import { HostSessions } from './host-sessions';
++import { HostSessionsSkeleton } from './host-sessions-skeleton';
++
++/**
++ * A host's Details, over Settings → Hosts: what it has told us about itself,
++ * then the sessions running on it. Online or not, since both come from the
++ * control plane and nothing is asked of the host.
++ */
++export function HostDetailsDialog({ host, onClose }: { host: HostEntity; onClose: () => void }) {
++  const { t } = useTranslation();
++  return (
++    <Dialog open onOpenChange={(open) => !open && onClose()}>
++      <DialogContent size="form" closeLabel={t('common.close')}>
++        <DialogHeader>
++          <DialogTitle>{t('hosts.details.title', { name: host.name })}</DialogTitle>
++        </DialogHeader>
++        <DialogBody>
++          <div className="flex flex-col gap-4 pb-2">
++            <HostFacts host={host} />
++            <section className="flex flex-col gap-1.5">
++              <h3 className="m-0 px-1 text-13 font-medium text-fg-muted">
++                {t('hosts.details.sessions')}
++              </h3>
++              <QueryState>
++                <QueryState.Pending>
++                  <HostSessionsSkeleton />
++                </QueryState.Pending>
++                <QueryState.Error fallback={t('hosts.details.sessionsFailed')} />
++                <QueryState.Data>
++                  <HostSessions host={host} />
++                </QueryState.Data>
++              </QueryState>
++            </section>
++          </div>
++        </DialogBody>
++      </DialogContent>
++    </Dialog>
++  );
++}
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx
+new file mode 100644
+index 000000000..7c1f3e936
+--- /dev/null
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx
+@@ -0,0 +1,78 @@
++import { SummaryCard, SummaryRow } from '@oppenheimer/design-system-web';
++import type { HostEntity } from '@oppenheimer/frontend-consumer';
++import { useHostPresence } from '@oppenheimer/frontend-consumer/react';
++import { ErrorAlert, fileSize, RelativeTime, useLocale } from '@oppenheimer/frontend-web';
++import type { ReactNode } from 'react';
++import { useTranslation } from 'react-i18next';
++import { placeOf } from '../../lib/host-place';
++
++/** Read only for the poll's failure: the facts themselves are the row's host. */
++const nothing = () => null;
++
++/**
++ * What the host has told us, one row per fact; one it has not reported says
++ * so. The values are the row's host, which the list's presence poll keeps
++ * current; a poll that fails is said here, over the last answer, since the
++ * list's own alert is behind the dialog.
++ */
++export function HostFacts({ host }: { host: HostEntity }) {
++  const { t } = useTranslation();
++  const locale = useLocale();
++  // The list behind the dialog does the polling.
++  const { error } = useHostPresence({ watching: false, select: nothing });
++  const { details } = host;
++
++  const roundTrip = () => {
++    if (details.roundTripMillis === null) return null;
++    const value = new Intl.NumberFormat(locale, { style: 'unit', unit: 'millisecond' }).format(
++      details.roundTripMillis,
++    );
++    // Offline, the number is the last link's, not a connection there is now.
++    return host.online ? value : t('hosts.details.lastRoundTrip', { value });
++  };
++
++  const lastSeen = () => {
++    if (host.online) return t('hosts.details.now');
++    if (!host.lastSeenAt) return t('hosts.details.neverConnected');
++    return (
++      <RelativeTime date={host.lastSeenAt}>{(when) => when ?? t('hosts.details.now')}</RelativeTime>
++    );
++  };
++
++  /** A thing (mono), as the host reported it, or the words for not having. */
++  const fact = (label: string, value: ReactNode) => (
++    <SummaryRow
++      label={label}
++      mono={Boolean(value)}
++      title={typeof value === 'string' ? value : undefined}
++    >
++      {value || <span className="text-fg-subtle">{t('hosts.details.notReported')}</span>}
++    </SummaryRow>
++  );
++
++  return (
++    <div className="flex flex-col gap-2">
++      <ErrorAlert error={error} fallback={t('settings.hosts.failed')} />
++      <SummaryCard data-testid="host-facts">
++        {fact(t('hosts.details.system'), details.osName ?? host.os)}
++        {fact(t('hosts.details.architecture'), host.arch)}
++        {fact(
++          t('hosts.details.processors'),
++          details.cpuCount ? t('hosts.settings.meta.cpus', { count: details.cpuCount }) : null,
++        )}
++        {fact(
++          t('hosts.details.memory'),
++          details.memoryTotalBytes ? fileSize(details.memoryTotalBytes, locale) : null,
++        )}
++        {fact(t('hosts.details.connectsFrom'), placeOf(host))}
++        {fact(t('hosts.details.network'), details.asnOrg)}
++        {fact(t('hosts.details.roundTrip'), roundTrip())}
++        {fact(t('hosts.details.runnerVersion'), host.runnerVersion)}
++        {fact(t('hosts.details.claudeAccount'), details.claudeAccount)}
++        <SummaryRow label={t('hosts.details.lastSeen')} mono={false}>
++          {lastSeen()}
++        </SummaryRow>
++      </SummaryCard>
++    </div>
++  );
++}
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions-skeleton.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions-skeleton.tsx
+new file mode 100644
+index 000000000..25a10537e
+--- /dev/null
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions-skeleton.tsx
+@@ -0,0 +1,13 @@
++import { SettingsGroup, SettingsListRowSkeleton } from '@oppenheimer/design-system-web';
++import { LoadingStatus } from '@oppenheimer/frontend-web';
++
++/** The running sessions before they answer: two rows of the list's own shape. */
++export function HostSessionsSkeleton() {
++  return (
++    <SettingsGroup aria-busy>
++      <LoadingStatus />
++      <SettingsListRowSkeleton />
++      <SettingsListRowSkeleton />
++    </SettingsGroup>
++  );
++}
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+new file mode 100644
+index 000000000..e842702ef
+--- /dev/null
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+@@ -0,0 +1,59 @@
++import { AgentMark, SettingsGroup, SettingsListRow, useNow } from '@oppenheimer/design-system-web';
++import { type HostEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
++import { useSuspenseHostSessions } from '@oppenheimer/frontend-consumer/react';
++import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
++import { ErrorAlert, formatRelativeTime, useLocale } from '@oppenheimer/frontend-web';
++import { Link } from '@tanstack/react-router';
++import { useTranslation } from 'react-i18next';
++
++/**
++ * The sessions running on the host now, newest first, each a link to its
++ * page. An offline host's are listed with a line saying their states are the
++ * last it reported. Read under Suspense, in the dialog's `QueryState`.
++ */
++export function HostSessions({ host }: { host: HostEntity }) {
++  const { t } = useTranslation();
++  const locale = useLocale();
++  const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
++  const { data: sessions, error } = useSuspenseHostSessions(host.id);
++
++  const startedAt = (createdAt: Date) => {
++    const when = formatRelativeTime(createdAt, locale, new Date(now));
++    return when ? t('hosts.details.started', { when }) : t('hosts.details.startedNow');
++  };
++
++  return (
++    <div className="flex flex-col gap-2">
++      <ErrorAlert error={error} fallback={t('hosts.details.sessionsFailed')} />
++      {!host.online && sessions.length > 0 ? (
++        <p className="m-0 px-1 text-13 text-fg-muted">
++          {t('hosts.details.offlineSessions', { name: host.name })}
++        </p>
++      ) : null}
++      <SettingsGroup>
++        {sessions.length === 0 ? (
++          <SettingsListRow>{t('hosts.details.noSessions')}</SettingsListRow>
++        ) : (
++          sessions.map((session) => (
++            <SettingsListRow
++              key={session.id}
++              data-testid="host-session"
++              className="relative hover:bg-hover-surface"
++              meta={`${t(`sessions.session.state.${stateWordFor(session)}`)} · ${startedAt(session.createdAt)}`}
++            >
++              {/* The link covers the row, so the whole of it opens the session. */}
++              <Link
++                to="/sessions/$sessionId"
++                params={{ sessionId: session.id }}
++                className="flex items-center gap-2 break-all after:absolute after:inset-0"
++              >
++                <AgentMark agent={session.agent} />
++                {session.name}
++              </Link>
++            </SettingsListRow>
++          ))
++        )}
++      </SettingsGroup>
++    </div>
++  );
++}
+diff --git a/apps/web/src/hosts/lib/host-place.ts b/apps/web/src/hosts/lib/host-place.ts
+new file mode 100644
+index 000000000..f8d5658c4
+--- /dev/null
++++ b/apps/web/src/hosts/lib/host-place.ts
+@@ -0,0 +1,9 @@
++import type { HostEntity } from '@oppenheimer/frontend-consumer';
++
++/**
++ * The city and country code the API placed the host's connecting address in
++ * ("Madrid, ES"), or an empty string when it placed neither.
++ */
++export function placeOf(host: HostEntity): string {
++  return [host.details.city, host.details.countryCode].filter(Boolean).join(', ');
++}
+diff --git a/apps/web/src/hosts/screens/hosts-settings/host-actions-menu.tsx b/apps/web/src/hosts/screens/hosts-settings/host-actions-menu.tsx
+index 1e8b3bbf0..b4be75929 100644
+--- a/apps/web/src/hosts/screens/hosts-settings/host-actions-menu.tsx
++++ b/apps/web/src/hosts/screens/hosts-settings/host-actions-menu.tsx
+@@ -10,8 +10,8 @@ import { Ellipsis } from '@oppenheimer/design-system-web/icons';
+ import { useTranslation } from 'react-i18next';
+ 
+ /**
+- * The ellipsis on a host card: Rename, Settings… and Update runner, then
+- * Remove host.
++ * The ellipsis on a host card: Details, Rename, Settings… and Update runner,
++ * then Remove host.
+  * The frame's Copy host ID is left out for now (decided 2026-09-26). Update
+  * runner and Settings go down the host's link, so they are off while the host
+  * is offline.
+@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
+ export function HostActionsMenu({
+   name,
+   online,
++  onDetails,
+   onRename,
+   onSettings,
+   onUpdate,
+@@ -27,6 +28,7 @@ export function HostActionsMenu({
+ }: {
+   name: string;
+   online: boolean;
++  onDetails: () => void;
+   onRename: () => void;
+   onSettings: () => void;
+   onUpdate: () => void;
+@@ -47,6 +49,7 @@ export function HostActionsMenu({
+         <Ellipsis />
+       </DropdownMenuTrigger>
+       <DropdownMenuContent align="end" sideOffset={6}>
++        <DropdownMenuItem onClick={onDetails}>{t('hosts.details.menu')}</DropdownMenuItem>
+         <DropdownMenuItem onClick={onRename}>{t('hosts.settings.rename')}</DropdownMenuItem>
+         <DropdownMenuItem disabled={!online} onClick={onSettings}>
+           {t('hosts.preferences.menu')}
+diff --git a/apps/web/src/hosts/screens/hosts-settings/host-row.tsx b/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
+index a0d98c76b..fd2bc2d44 100644
+--- a/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
++++ b/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
+@@ -5,6 +5,7 @@ import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
+ import { Link } from '@tanstack/react-router';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { HostDetailsDialog } from '../../dialogs/host-details-dialog/host-details-dialog';
+ import { HostPreferencesDialog } from '../../dialogs/host-preferences-dialog/host-preferences-dialog';
+ import { RemoveHostDialog } from '../../dialogs/remove-host';
+ import { UpdateRunnerDialog } from '../../dialogs/update-runner';
+@@ -27,12 +28,13 @@ import { RenameHostForm } from './rename-host';
+  * Update runner asks first, in its own dialog; the row's runner version moves
+  * once the runner reconnects on the new release, through the presence poll.
+  *
+- * The row owns what its menu opens — the inline rename and the three dialogs —
++ * The row owns what its menu opens — the inline rename and the four dialogs —
+  * because the menu's content unmounts when it closes, and nothing above a row
+  * reads either.
+  */
+ export function HostRow({ host }: { host: HostEntity }) {
+   const { t } = useTranslation();
++  const [detailing, setDetailing] = useState(false);
+   const [removing, setRemoving] = useState(false);
+   const [updating, setUpdating] = useState(false);
+   const [configuring, setConfiguring] = useState(false);
+@@ -117,6 +119,7 @@ export function HostRow({ host }: { host: HostEntity }) {
+             <HostActionsMenu
+               name={host.name}
+               online={host.online}
++              onDetails={() => setDetailing(true)}
+               onRename={rename.start}
+               onSettings={() => setConfiguring(true)}
+               onUpdate={() => setUpdating(true)}
+@@ -125,6 +128,7 @@ export function HostRow({ host }: { host: HostEntity }) {
+           </span>
+         }
+       />
++      {detailing ? <HostDetailsDialog host={host} onClose={() => setDetailing(false)} /> : null}
+       {configuring ? (
+         <HostPreferencesDialog host={host} onClose={() => setConfiguring(false)} />
+       ) : null}
+diff --git a/apps/web/src/hosts/screens/hosts-settings/lib/host-card.ts b/apps/web/src/hosts/screens/hosts-settings/lib/host-card.ts
+index 2e3e12414..0ac1eebb9 100644
+--- a/apps/web/src/hosts/screens/hosts-settings/lib/host-card.ts
++++ b/apps/web/src/hosts/screens/hosts-settings/lib/host-card.ts
+@@ -1,5 +1,6 @@
+ import type { HostCardStatus } from '@oppenheimer/design-system-web';
+ import type { HostEntity } from '@oppenheimer/frontend-consumer';
++import { placeOf } from '../../../lib/host-place';
+ 
+ /**
+  * How a host reads on its Settings card, as data: the card's dot, and the
+@@ -34,7 +35,7 @@ export function metaPartsOf(host: HostEntity): MetaPart[] {
+   const os = details.osName ?? host.os;
+   if (os) parts.push({ kind: 'text', value: os });
+   if (details.cpuCount) parts.push({ kind: 'cpus', count: details.cpuCount });
+-  const place = [details.city, details.countryCode].filter(Boolean).join(', ');
++  const place = placeOf(host);
+   if (place) parts.push({ kind: 'text', value: place });
+   // The account a Claude Code cloud session started here runs on.
+   if (details.claudeAccount) parts.push({ kind: 'claude', account: details.claudeAccount });
+diff --git a/apps/web/units.cjs b/apps/web/units.cjs
+index fd99d3801..df88cb4f4 100644
+--- a/apps/web/units.cjs
++++ b/apps/web/units.cjs
+@@ -180,6 +180,9 @@ module.exports = {
+   'cloud-agents/screens/cloud-agents-settings': {
+     reads: ['cloud-agent-providers'],
+   },
++  'hosts/dialogs/host-details-dialog': {
++    reads: ['host-facts', 'host-sessions'],
++  },
+   'hosts/dialogs/host-preferences-dialog': {
+     reads: ['host-preferences'],
+   },
+diff --git a/e2e/tests/web/settings-hosts.spec.ts b/e2e/tests/web/settings-hosts.spec.ts
+index a03ff7b4e..dfede49c8 100644
+--- a/e2e/tests/web/settings-hosts.spec.ts
++++ b/e2e/tests/web/settings-hosts.spec.ts
+@@ -48,6 +48,16 @@ test('lists, renames and removes a host from Settings', async ({ page }) => {
+   expect(update.status()).toBe(409);
+   expect(((await update.json()) as { code: string }).code).toBe('HOSTS_008');
+ 
++  // ── Details, offline too ─────────────────────────────────────────────────
++  // What the control plane holds about a host no runner has dialled in for.
++  await page.getByRole('menuitem', { name: 'Details' }).click();
++  const details = page.getByRole('dialog', { name: 'build-02 details' });
++  await expect(details.getByTestId('host-facts')).toContainText('Never connected');
++  await expect(details).toContainText('No sessions are running on this host.');
++  await page.keyboard.press('Escape');
++  await expect(details).toBeHidden();
++  await card.getByRole('button', { name: 'build-02 actions' }).click();
++
+   // ── Rename in place ──────────────────────────────────────────────────────
+   await page.getByRole('menuitem', { name: 'Rename' }).click();
+   const input = card.getByRole('textbox', { name: 'Host name' });
+diff --git a/packages/frontend/consumer/src/modules/sessions/__tests__/host-sessions.spec.ts b/packages/frontend/consumer/src/modules/sessions/__tests__/host-sessions.spec.ts
+new file mode 100644
+index 000000000..561e8602e
+--- /dev/null
++++ b/packages/frontend/consumer/src/modules/sessions/__tests__/host-sessions.spec.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from 'vitest';
++import { sessionEntity } from '../../../testing';
++import { runningSessionsOn } from '../host-sessions';
++
++const at = (hour: number) => new Date(Date.UTC(2026, 8, 26, hour));
++
++describe('runningSessionsOn', () => {
++  // Regression: a list that disagrees with the card's "Running · N sessions",
++  // or one in the order the API happened to page it.
++  it('keeps this host’s sessions that are being started or open and not stopped, newest first', () => {
++    const sessions = [
++      sessionEntity({ id: 'open', hostId: 'h1', lifecycle: 'open', createdAt: at(1) }),
++      sessionEntity({ id: 'starting', hostId: 'h1', lifecycle: 'starting', createdAt: at(3) }),
++      sessionEntity({ id: 'stopped', hostId: 'h1', lifecycle: 'open', stoppedAt: at(4) }),
++      sessionEntity({ id: 'failed', hostId: 'h1', lifecycle: 'failed' }),
++      sessionEntity({ id: 'resolved', hostId: 'h1', lifecycle: 'resolved' }),
++      sessionEntity({ id: 'elsewhere', hostId: 'h2', lifecycle: 'open' }),
++    ];
++
++    expect(runningSessionsOn(sessions, 'h1').map((s) => s.id)).toEqual(['starting', 'open']);
++  });
++});
+diff --git a/packages/frontend/consumer/src/modules/sessions/host-sessions.ts b/packages/frontend/consumer/src/modules/sessions/host-sessions.ts
+new file mode 100644
+index 000000000..e8a804338
+--- /dev/null
++++ b/packages/frontend/consumer/src/modules/sessions/host-sessions.ts
+@@ -0,0 +1,21 @@
++import type { SessionEntity } from './session.entity';
++
++/**
++ * The sessions running on one host, newest first. "Running" as the host's own
++ * count means it (`runningSessionCount`): being started or open, and not
++ * stopped, so a list and the count beside it name the same sessions. A session
++ * that is up but idle, or waiting on you, is one of them.
++ */
++export function runningSessionsOn(
++  sessions: readonly SessionEntity[],
++  hostId: string,
++): SessionEntity[] {
++  return sessions
++    .filter(
++      (session) =>
++        session.hostId === hostId &&
++        (session.lifecycle === 'starting' || session.lifecycle === 'open') &&
++        session.stoppedAt === null,
++    )
++    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
++}
+diff --git a/packages/frontend/consumer/src/react/__tests__/sessions.queries.spec.tsx b/packages/frontend/consumer/src/react/__tests__/sessions.queries.spec.tsx
+index 8d0ab577e..99f0cd772 100644
+--- a/packages/frontend/consumer/src/react/__tests__/sessions.queries.spec.tsx
++++ b/packages/frontend/consumer/src/react/__tests__/sessions.queries.spec.tsx
+@@ -22,6 +22,7 @@ import {
+   useSessionsById,
+   useSessionWindows,
+   useSetSessionsHidden,
++  useSuspenseHostSessions,
+   useSuspenseSession,
+   watchSessionStart,
+ } from '../sessions.queries';
+@@ -77,6 +78,30 @@ function setup(
+ 
+ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+ 
++describe('useSuspenseHostSessions', () => {
++  // Regression: a host's Details showing the sessions as they were when it
++  // opened, when nothing in the list is starting and no stream is up.
++  it('reads the list again while mounted, so a session started elsewhere shows', async () => {
++    vi.useFakeTimers({ shouldAdvanceTime: true });
++    try {
++      const first = sessionEntity({ id: 'a' });
++      let onHost = [first];
++      const findAll = vi.fn(async () => onHost);
++      const { suspended } = setup({ findAll });
++      const { result } = renderHook(() => useSuspenseHostSessions('host-1'), {
++        wrapper: suspended,
++      });
++      await waitFor(() => expect(result.current?.data.map((s) => s.id)).toEqual(['a']));
++
++      onHost = [first, sessionEntity({ id: 'b', createdAt: new Date() })];
++      await vi.advanceTimersByTimeAsync(15_000);
++      await waitFor(() => expect(result.current?.data.map((s) => s.id)).toEqual(['b', 'a']));
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++});
++
+ describe('useSuspenseSession', () => {
+   it('reads a starting session again until the host has opened it, then stops', async () => {
+     const findById = vi.fn().mockResolvedValueOnce(starting).mockResolvedValue(open);
+diff --git a/packages/frontend/consumer/src/react/index.ts b/packages/frontend/consumer/src/react/index.ts
+index e4fb5918e..c00b780b4 100644
+--- a/packages/frontend/consumer/src/react/index.ts
++++ b/packages/frontend/consumer/src/react/index.ts
+@@ -381,6 +381,7 @@ export {
+   useSetSessionsHidden,
+   useStartCloudSession,
+   useStopSessionShare,
++  useSuspenseHostSessions,
+   useSuspenseSession,
+   useSuspenseSessionPorts,
+   useSuspenseSessionPreview,
+diff --git a/packages/frontend/consumer/src/react/live-poll.ts b/packages/frontend/consumer/src/react/live-poll.ts
+index 5cc16fa95..134a74914 100644
+--- a/packages/frontend/consumer/src/react/live-poll.ts
++++ b/packages/frontend/consumer/src/react/live-poll.ts
+@@ -58,6 +58,11 @@ import { useStreamCovers } from './workspace-stream-status';
+  * - `hostPresence`: a host going on or offline (Settings → Hosts), or coming
+  *   back while a session's terminal waits on it. A reader who left the tab is
+  *   redialled by the terminal's own visibility wake, so it still pauses.
++ * - `hostSessions`: the sessions running on a host, while its Details are
++ *   open. It stands down while the workspace stream announces every session's
++ *   change; without the stream, one started or stopped elsewhere shows within
++ *   this. It asks for nothing in the background, but it shares the session
++ *   list's query, whose own polls do ({@link eitherPoll}).
+  * - `cloudSession`: the session list while a cloud session's run is working
+  *   at its vendor, for minutes. A list read is what asks the vendor (a few
+  *   sessions, none more than once in thirty seconds, whatever this asks), so
+@@ -80,6 +85,7 @@ export const LIVE_POLL = {
+   whatsappPairing: { interval: 2000, inBackground: true },
+   telegramConnecting: { interval: 2000, inBackground: false },
+   hostPresence: { interval: 15_000, inBackground: false },
++  hostSessions: { interval: 15_000, inBackground: false, streamCanCover: true },
+   cloudSession: { interval: 5000, inBackground: true },
+   sessionPorts: { interval: 3000, inBackground: false },
+   sessionWindows: { interval: 10_000, inBackground: false },
+diff --git a/packages/frontend/consumer/src/react/sessions.queries.ts b/packages/frontend/consumer/src/react/sessions.queries.ts
+index 10d4aa86c..a31229f71 100644
+--- a/packages/frontend/consumer/src/react/sessions.queries.ts
++++ b/packages/frontend/consumer/src/react/sessions.queries.ts
+@@ -20,6 +20,7 @@ import {
+ } from '@tanstack/react-query';
+ import { useRef } from 'react';
+ import { missingProjectIds } from '../modules/projects/project.entity';
++import { runningSessionsOn } from '../modules/sessions/host-sessions';
+ import type {
+   CreateSessionInput,
+   OpenedSessionWindow,
+@@ -192,6 +193,24 @@ export function useSuspenseSessionsSidebar() {
+   };
+ }
+ 
++/**
++ * The sessions running on one host, newest first, under a Suspense
++ * `QueryState`: a host's Details. Read again each time it opens, and polled
++ * while it is mounted (`hostSessions`) so one started or stopped elsewhere
++ * shows, beside what the list already polls for.
++ */
++export function useSuspenseHostSessions(hostId: string) {
++  const list = useSessionListQuery();
++  const moving = useSessionListPoll();
++  const open = usePollWhile<SessionEntity[]>('hostSessions', list.queryKey, true);
++  return useSuspenseQuery<SessionEntity[], Error, SessionEntity[]>({
++    ...list,
++    ...eitherPoll(moving, open),
++    refetchOnMount: 'always',
++    select: (sessions) => runningSessionsOn(sessions, hostId),
++  });
++}
++
+ /** The sessions read, for both hooks over it: the key, and a fetch that fills each detail. */
+ export function useSessionListQuery() {
+   const app = useConsumerApp();
+diff --git a/packages/shared/src/guide/guide-pages.gen.ts b/packages/shared/src/guide/guide-pages.gen.ts
+index 0954662ef..0aa1caf8c 100644
+--- a/packages/shared/src/guide/guide-pages.gen.ts
++++ b/packages/shared/src/guide/guide-pages.gen.ts
+@@ -9,7 +9,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "overview",
+     title: "Overview",
+     description: "Start here. What Oppenheimer is, its parts (workspace, hosts, sessions, projects, tasks, bots, automations, inbox) and how they fit, and a map of the console's sections and Settings pages.",
+-    body: "Oppenheimer is a browser console for running coding agents on machines you own. You connect a machine (a **host**), and Oppenheimer starts **sessions** on it: each session is a terminal on that host, usually in a fresh git worktree, with a coding agent (Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse or Qwen Code) or a plain shell running in it. The terminal is streamed to your browser, so you can watch and type from a laptop or a phone, and the agent keeps working when you close the tab.\n\nAround sessions sit the things that organise and automate the work: **projects** and **tasks** to plan it, **automations** that start sessions on a schedule or a GitHub event, **bots** (shown in the console as **Employees**) that you chat with and that can start and follow sessions for you, and an **Inbox** that collects everything waiting on you.\n\n## The parts\n\n| Part | What it is | Read |\n| --- | --- | --- |\n| Workspace | Your personal space: hosts, projects, sessions, bots and history. One person per workspace; there are no teams, members or invitations. | this page |\n| Host | A macOS, Debian or Ubuntu machine you own, running the `runner` agent. Nothing on it is exposed to the internet: the runner dials out to Oppenheimer. | [Hosts](./hosts.md) |\n| Session | A terminal on a host, in a new git worktree, in a folder already on the host, or in a vendor's cloud. Window 0 runs the agent. | [Sessions](./sessions.md) |\n| Project | A saved scope: a name, repositories with their branches, a default host and agent. Sessions, tasks and automations are filed under one. | [Projects and tasks](./projects-and-tasks.md) |\n| Task | A card on Plan's board. A task can start a session or link existing ones. | [Projects and tasks](./projects-and-tasks.md) |\n| Bot | An LLM worker you chat with. It runs inside Oppenheimer (not on a host), has no shell, and does code work by starting sessions on your hosts. | [Bots](./bots.md) |\n| Routine and watch | How a bot works without being written to: on a schedule, on an event, or when a session or pull request it follows changes. | [Routines and watches](./routines-and-watches.md) |\n| Automation | A saved prompt with a project, host, agent and triggers. Each run is an ordinary session. | [Automations](./automations.md) |\n| Inbox | One list of what needs you: waiting sessions, bot approvals, pull requests, failed runs, notices. | [Inbox](./inbox.md) |\n| GitHub | The Oppenheimer GitHub App gives sessions access to your repositories; Analytics counts the pull requests of the repositories you watch. | [GitHub](./github.md) |\n| CLI and MCP | `opp` and an MCP server drive the same things from scripts and other agents. | [CLI and MCP](./cli-and-mcp.md) |\n\nHow they fit: a session always runs somewhere you own (a host) or at a vendor you hold a key for. A person, a task, an automation, a bot or `opp` can start it, and it is the same kind of session in every case. Bots and automations never get more access than you have: they act as you.\n\n## The console\n\nThe console is a rail of sections on the left, a sidebar for the section you are in, and the main pane.\n\n| Rail item | What it holds |\n| --- | --- |\n| **Inbox** | What needs you, one card at a time. It has no sidebar. |\n| **Employees** | Your bots: a sidebar of bots in groups, a chat with each, and each bot's settings. |\n| **Sessions** | New session, and the sidebar of your sessions grouped by project, with Pinned at the top. |\n| **Automations** | The automations list by project, their runs and run history. |\n| **Plan** | Tasks (the board), TODO, Milestones, Calendar and Projects. |\n\nYou can drag the rail items into another order; the order is kept on that device. The console opens on the **Inbox** unless you dragged another item to the top, in which case it opens on that one. Sessions, Automations and Plan can also list bots you place there, under a Bots heading in their sidebar; clicking one opens its chat without leaving the section.\n\n**Settings** opens from the account menu and has these pages:\n\n| Page | Use it to |\n| --- | --- |\n| Profile | Change your name, picture, username, email, password, signed-in devices, or delete the account. |\n| Memory | Write **About you**, which every bot reads, and see, edit or forget what your bots learned about you. |\n| Hosts | See, rename, update and remove hosts; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |\n| Watched repositories | Pick repositories whose pull requests Analytics' GitHub tab counts. |\n| Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles** picks the model that names sessions: Automatic (the server's), one of your providers on your key, so your prompts go only to it, or Off, which sends nothing. |\n| Cloud agents | Connect a Cursor API key to run sessions in Cursor's cloud. |\n| Mail | Connect Gmail accounts your bots may read and, with your approval, send from. |\n| WhatsApp | Link a spare WhatsApp number on a host so bots can read and send messages. |\n| Telegram | Connect a Telegram bot you made with @BotFather on a host so your bots can read and answer its chats. |\n| About | The versions of the console and the API. |\n\nA command palette (\"Search pages and actions…\") jumps to pages and actions. Prose fields (the new-session box, a bot's composer, review comments) have a microphone button for dictation when the deployment has a speech provider set up.\n\n## Getting started\n\nSigning up (GitHub, Google, or email and password) opens a short first-run flow:\n\n1. **Name your workspace** and pick its address. The name can change later; the address is permanent.\n2. **Connect GitHub**: install the Oppenheimer GitHub App on your account or an organization, with all or selected repositories. You can skip this and do it later from a repository picker.\n3. **Add your first host**: copy a prompt for a coding agent already on that machine, or run the install command yourself. You can skip this too.\n4. **You're all set**: a summary of the workspace, GitHub and host, then Go to the console.\n\nAfter that, a typical first hour is: open **Sessions → New session**, pick the host, a repository and an agent, describe the task and send. Sign the agent in once in its terminal if the host has never used it. Then try a bot in **Employees**: create one, tell it its job in one message, and it writes its own instructions.\n\n## What Oppenheimer does not do yet\n\n- No virtual machines or containers: sessions run directly on your hosts, as your user.\n- No teams: one person per workspace, and no way to invite others except sharing a single session's terminal.\n- Bots cannot run commands or read files themselves; they delegate to sessions.\n- No Slack integration, and no channel through which other people write to a bot.",
++    body: "Oppenheimer is a browser console for running coding agents on machines you own. You connect a machine (a **host**), and Oppenheimer starts **sessions** on it: each session is a terminal on that host, usually in a fresh git worktree, with a coding agent (Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi, Antigravity, ZCode, fx, Hermes, Muse or Qwen Code) or a plain shell running in it. The terminal is streamed to your browser, so you can watch and type from a laptop or a phone, and the agent keeps working when you close the tab.\n\nAround sessions sit the things that organise and automate the work: **projects** and **tasks** to plan it, **automations** that start sessions on a schedule or a GitHub event, **bots** (shown in the console as **Employees**) that you chat with and that can start and follow sessions for you, and an **Inbox** that collects everything waiting on you.\n\n## The parts\n\n| Part | What it is | Read |\n| --- | --- | --- |\n| Workspace | Your personal space: hosts, projects, sessions, bots and history. One person per workspace; there are no teams, members or invitations. | this page |\n| Host | A macOS, Debian or Ubuntu machine you own, running the `runner` agent. Nothing on it is exposed to the internet: the runner dials out to Oppenheimer. | [Hosts](./hosts.md) |\n| Session | A terminal on a host, in a new git worktree, in a folder already on the host, or in a vendor's cloud. Window 0 runs the agent. | [Sessions](./sessions.md) |\n| Project | A saved scope: a name, repositories with their branches, a default host and agent. Sessions, tasks and automations are filed under one. | [Projects and tasks](./projects-and-tasks.md) |\n| Task | A card on Plan's board. A task can start a session or link existing ones. | [Projects and tasks](./projects-and-tasks.md) |\n| Bot | An LLM worker you chat with. It runs inside Oppenheimer (not on a host), has no shell, and does code work by starting sessions on your hosts. | [Bots](./bots.md) |\n| Routine and watch | How a bot works without being written to: on a schedule, on an event, or when a session or pull request it follows changes. | [Routines and watches](./routines-and-watches.md) |\n| Automation | A saved prompt with a project, host, agent and triggers. Each run is an ordinary session. | [Automations](./automations.md) |\n| Inbox | One list of what needs you: waiting sessions, bot approvals, pull requests, failed runs, notices. | [Inbox](./inbox.md) |\n| GitHub | The Oppenheimer GitHub App gives sessions access to your repositories; Analytics counts the pull requests of the repositories you watch. | [GitHub](./github.md) |\n| CLI and MCP | `opp` and an MCP server drive the same things from scripts and other agents. | [CLI and MCP](./cli-and-mcp.md) |\n\nHow they fit: a session always runs somewhere you own (a host) or at a vendor you hold a key for. A person, a task, an automation, a bot or `opp` can start it, and it is the same kind of session in every case. Bots and automations never get more access than you have: they act as you.\n\n## The console\n\nThe console is a rail of sections on the left, a sidebar for the section you are in, and the main pane.\n\n| Rail item | What it holds |\n| --- | --- |\n| **Inbox** | What needs you, one card at a time. It has no sidebar. |\n| **Employees** | Your bots: a sidebar of bots in groups, a chat with each, and each bot's settings. |\n| **Sessions** | New session, and the sidebar of your sessions grouped by project, with Pinned at the top. |\n| **Automations** | The automations list by project, their runs and run history. |\n| **Plan** | Tasks (the board), TODO, Milestones, Calendar and Projects. |\n\nYou can drag the rail items into another order; the order is kept on that device. The console opens on the **Inbox** unless you dragged another item to the top, in which case it opens on that one. Sessions, Automations and Plan can also list bots you place there, under a Bots heading in their sidebar; clicking one opens its chat without leaving the section.\n\n**Settings** opens from the account menu and has these pages:\n\n| Page | Use it to |\n| --- | --- |\n| Profile | Change your name, picture, username, email, password, signed-in devices, or delete the account. |\n| Memory | Write **About you**, which every bot reads, and see, edit or forget what your bots learned about you. |\n| Hosts | See, rename, update and remove hosts; a host's **Details** shows its machine, connection and running sessions; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |\n| Watched repositories | Pick repositories whose pull requests Analytics' GitHub tab counts. |\n| Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles** picks the model that names sessions: Automatic (the server's), one of your providers on your key, so your prompts go only to it, or Off, which sends nothing. |\n| Cloud agents | Connect a Cursor API key to run sessions in Cursor's cloud. |\n| Mail | Connect Gmail accounts your bots may read and, with your approval, send from. |\n| WhatsApp | Link a spare WhatsApp number on a host so bots can read and send messages. |\n| Telegram | Connect a Telegram bot you made with @BotFather on a host so your bots can read and answer its chats. |\n| About | The versions of the console and the API. |\n\nA command palette (\"Search pages and actions…\") jumps to pages and actions. Prose fields (the new-session box, a bot's composer, review comments) have a microphone button for dictation when the deployment has a speech provider set up.\n\n## Getting started\n\nSigning up (GitHub, Google, or email and password) opens a short first-run flow:\n\n1. **Name your workspace** and pick its address. The name can change later; the address is permanent.\n2. **Connect GitHub**: install the Oppenheimer GitHub App on your account or an organization, with all or selected repositories. You can skip this and do it later from a repository picker.\n3. **Add your first host**: copy a prompt for a coding agent already on that machine, or run the install command yourself. You can skip this too.\n4. **You're all set**: a summary of the workspace, GitHub and host, then Go to the console.\n\nAfter that, a typical first hour is: open **Sessions → New session**, pick the host, a repository and an agent, describe the task and send. Sign the agent in once in its terminal if the host has never used it. Then try a bot in **Employees**: create one, tell it its job in one message, and it writes its own instructions.\n\n## What Oppenheimer does not do yet\n\n- No virtual machines or containers: sessions run directly on your hosts, as your user.\n- No teams: one person per workspace, and no way to invite others except sharing a single session's terminal.\n- Bots cannot run commands or read files themselves; they delegate to sessions.\n- No Slack integration, and no channel through which other people write to a bot.",
+   },
+   {
+     id: "accounts",
+@@ -21,7 +21,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "hosts",
+     title: "Hosts",
+     description: "Connecting a machine you own as a host (supported systems, pairing, the install, the user service, automatic updates), the Settings → Hosts page, agent CLIs on a host, what offline means, and removing or uninstalling a host.",
+-    body: "A **host** is a machine you own that runs Oppenheimer's host agent, the `runner`. Every session that is not a cloud session runs on a host, as your user, with the host's own tools and logins. A host belongs to you, not to a workspace.\n\nThe runner holds one outbound connection to Oppenheimer. It opens no port, and nothing on the host is reachable from the internet. The console reaches the terminal through that connection, or, when the network allows it, through a direct encrypted browser-to-host channel that falls back to the relay.\n\n## What a host needs\n\n| Requirement | Detail |\n| --- | --- |\n| System | macOS, Debian or Ubuntu, on arm64 or amd64. Nothing else is supported. |\n| User | An ordinary user account. The installer refuses to run as root. |\n| Tools | `git` and `tmux`. The installer offers to install them with Homebrew or apt, but only on a typed yes; without them it stops before using the token. |\n| A lasting machine | The runner refuses machines that look temporary (Docker or Podman containers, CI, Codespaces, dev containers, Kubernetes pods). |\n| Agent CLIs | Optional at install: Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi (`omp`, which needs Bun), Antigravity (`agy`), Vercel's fx, Muse (Meta's Muse Code), Qwen Code (`qwen`, from npm, which needs Node.js 22) and GitHub's `gh`. The default is Claude Code and `gh`. ZCode is not offered: Z.ai publishes no terminal release to install, so install it yourself and the runner finds `zcode` on your PATH. Hermes is not installed for you either: run Nous Research's installer on the host. |\n\nSessions are capped at 20 per host by default.\n\n## Adding a host\n\nOpen **Add host** from **Settings → Hosts**, from the host picker in New session (Add host…), or during first-run. Each opens a **one-hour, single-use registration token**. You can hold at most five unspent tokens; **New token** replaces the one on screen and the old one stops working at once. On a deployment that sends email, a registration token needs a verified email address: until you open the link in the verification email, it is refused with \"Verify your email address first\" and a **Resend verification email** button, for when the first link has expired (after an hour) or never arrived.\n\nThere are two ways to use it:\n\n- **Copy prompt** (the default): paste the prompt into a coding agent (Claude Code, Codex) already running on the machine you want. The agent first checks it is on the right machine and asks you where session code should live and which agent CLIs to install, then runs the install and reads back `runner status`.\n- **Install manually instead**: run the one-line `curl … install.sh | … sh` command in a terminal on the machine yourself. The token rides in the environment, not as an argument. The installer's SHA-256 is shown under the command if you want to download and check it first. Settings' Add a host page offers both as an Install format choice, Command or Agent prompt.\n\nThe **Connection** list then moves from \"Runner installed\" to \"Host connected\", and the host appears in Settings → Hosts. Every pairing also emails you the machine's name and the start of its key fingerprint, so you notice a pairing you did not make.\n\nWhat the installer does, in order: checks the system, asks its questions up front, downloads the release and verifies its checksum (and its signature where OpenSSL 3 is present), places the binary under `~/.oppenheimer/bin` with an `oppenheimer-runner` command in `~/.local/bin`, registers the host, installs the user service, installs the chosen agent CLIs, and prints `runner status`. Re-running the same command repairs a half-finished install instead of adding a second host.\n\n## The service\n\n- **macOS**: a launchd user agent that starts at login and is kept alive.\n- **Linux**: a systemd user unit with lingering enabled, so it survives logout and starts at boot.\n\nSessions live in a dedicated tmux server, not in the runner process, so restarting or updating the runner does not interrupt an agent.\n\n## Where things live on a host\n\n| Place | Holds |\n| --- | --- |\n| `~/.oppenheimer/` | The runner's identity, key, binaries, logs and state. Never where an agent works. |\n| `~/oppenheimer/` (the work folder, chosen at install) | Repository stores and session checkouts, under your account and workspace. |\n\n`oppenheimer-runner workspaces --set DIR` moves the work folder for new sessions; it refuses while a session's checkout is still in the old one. Uninstalling never touches the work folder.\n\n## Settings → Hosts\n\nEach host is a card with:\n\n- its name (Rename in its menu; the name is display only);\n- platform, CPU count, runner version, and the Claude account its Claude Code is signed in to, when it reports one;\n- the city and country of its connecting address;\n- a status: **Running · N sessions**, **Idle** or **Offline**, with \"connected\" or \"last seen …\".\n\nThe card's menu also has **Update runner**, **Open terminal** (a blank terminal in your home directory on that host, as a session) and **Remove host**.\n\nAn online host's card also has **Desktop**, which opens the host's own screen (below).\n\n## A host's desktop\n\nYou can watch and drive a host's own screen from the console: from **Settings → Hosts → Desktop** on the host's card, or from a session's preview pane (the panel button in the session's bar), in its **Desktop** tab, which shows the screen of the session's host.\n\nThe host's owner decides whether its screen is shared, on the host itself:\n\n- `runner desktop on` shares it; `runner desktop off` stops, and closes a desktop already open in the console within a couple of seconds; `runner desktop` says how it stands. Nothing in the console turns it on.\n- The runner does not start a screen: it uses the screen-sharing server the machine already runs on its loopback, `127.0.0.1:5900` unless `--port` names another. On a Mac that is **Screen Sharing** (System Settings → General → Sharing); on Linux a VNC server such as TigerVNC or x11vnc listening on `127.0.0.1`.\n- If the server asks for a password, give the runner a file holding it, readable by that account only: `runner desktop on --password-file <file>`. macOS Screen Sharing signs in a macOS account: add `--username <account>`. The password stays on the host; the browser is never asked for one.\n\nThe desktop opens **watching**: you see the screen, and your clicks and keys reach nothing. **Take control** lets them through, until **Stop controlling**; the host itself drops your input while you only watch. Your session on the screen is shared, so watching never disconnects anyone else using it. **Full screen** gives the desktop the whole window; Escape leaves it. While you watch a Mac with one display, its own pointer is drawn where it is on the screen, so you can follow what the agent or the person at the machine points at; once you take control, your pointer is the host's. A Linux host's screen-sharing server shows its own pointer, or none.\n\nIn the console you open a desktop as yourself. An [API token](./cli-and-mcp.md) needs the **Host desktops** permission (`host-desktops:write`), which no other permission includes: a token that manages hosts (`hosts:write`) cannot open their screens.\n\nWhen the desktop cannot open, it says why: the host does not share its desktop (with the command to run there), no screen-sharing server answers on the host, or the server refused the host's sign-in. Fix it on the host, then **Try again**. An offline host's desktop comes back when the host reconnects.\n\n\n## Agents on a host\n\nEach agent runs from the host's own installation and its own login. You sign in once per host by starting a session with that agent and following its sign-in in the terminal; a sign-in link the agent prints becomes a button. Oppenheimer never stores an agent's credentials.\n\nFrom the host you can install more later: `oppenheimer-runner agents install claude` (or `codex`, `opencode`, `grok`, `pi`, `omp`, `antigravity`, `muse`, `qwen`), and `oppenheimer-runner tools install gh`. These install in your home directory without sudo. `git` and `tmux` stay with your package manager. The runner updates installed agent CLIs on its own about hourly unless you turn that off in the host's **Settings…**, except Qwen Code: the runner does not update it, and `agents install qwen` leaves one already installed alone, so update it on the host with `npm install --global --prefix ~/.local @qwen-code/qwen-code@latest`. `oppenheimer-runner tools` lists what is installed.\n\n## Letting bots use the screen\n\nA bot can look at a host's screen and use its mouse and keyboard once it is turned on: ask the bot to turn it on, or run `runner computer on` on that host. The same goes for what a bot may run there (`runner exec`): ask the bot, and it changes it for you. What it needs on a Mac and on Linux, and how a bot uses it, is [Bots using a computer](./computer-use.md).\n\nA bot can also drive a browser of its own on a host, once you ask it to turn that on or run `runner browser on` there: [Bots using a browser](./browser-use.md).\n\n## Reaching sessions from the Claude app\n\nTurn on **Show sessions in the Claude app** in Settings, Agents, Claude Code, and every host's Claude Code sessions also open in the Claude app, under the claude.ai account its `claude` is signed in as, from their next start or restart. It needs a claude.ai login, not an API key.\n\n## Updates\n\nThe runner keeps itself on the current signed release. It checks at boot and every six hours, then waits for a quiet moment (no agent working, no terminal attached) for up to 24 hours before updating; urgent updates apply within 15 minutes. A new version that will not stay up is rolled back automatically. Sessions keep running through an update; open terminals reconnect in a few seconds.\n\nTo update now, use **Update runner** in the host's menu (only while the host is online), or `oppenheimer-runner update` on the host. `oppenheimer-runner update --pin VERSION` freezes a host on a version; a pinned host refuses Update runner until `--unpin`. A bot can ask for the same update with its `update_host_runner` tool, after your approval.\n\n## What offline means\n\nA host is **Offline** when its runner is not connected: the machine is off or asleep, the network is down, or the runner stopped.\n\n- Sessions already running keep running in tmux on the host if only the connection is lost. The terminal shows \"Host offline\" and reconnects on its own, catching up on output.\n- A session you start on an offline host waits as **Queued** and starts when the runner reconnects.\n- After a **reboot**, sessions come back stopped; opening one restarts it in the same worktree, and its **Restart** button does the same. A session marked kept (`runner sessions keep`, run from inside it) restarts on its own.\n- Automations defer runs aimed at an offline host; bots check that a host is online before starting work.\n\nWhen a terminal says the host is offline, **How to fix** gives the commands to run on the host (`oppenheimer-runner status`, the log, a reinstall) and a troubleshooting prompt you can hand to an agent there.\n\n## Removing a host\n\n**Remove host** in Settings → Hosts stops every session running on it (their logs are kept), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.\n\nOn the host, `oppenheimer-runner uninstall` stops the service, unpairs the host and erases its identity. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.\n\nTo pair the same machine again, use Add host. If a host key may have been stolen, remove the host and pair it again.",
++    body: "A **host** is a machine you own that runs Oppenheimer's host agent, the `runner`. Every session that is not a cloud session runs on a host, as your user, with the host's own tools and logins. A host belongs to you, not to a workspace.\n\nThe runner holds one outbound connection to Oppenheimer. It opens no port, and nothing on the host is reachable from the internet. The console reaches the terminal through that connection, or, when the network allows it, through a direct encrypted browser-to-host channel that falls back to the relay.\n\n## What a host needs\n\n| Requirement | Detail |\n| --- | --- |\n| System | macOS, Debian or Ubuntu, on arm64 or amd64. Nothing else is supported. |\n| User | An ordinary user account. The installer refuses to run as root. |\n| Tools | `git` and `tmux`. The installer offers to install them with Homebrew or apt, but only on a typed yes; without them it stops before using the token. |\n| A lasting machine | The runner refuses machines that look temporary (Docker or Podman containers, CI, Codespaces, dev containers, Kubernetes pods). |\n| Agent CLIs | Optional at install: Claude Code, Codex, OpenCode, Grok, Pi, Oh My Pi (`omp`, which needs Bun), Antigravity (`agy`), Vercel's fx, Muse (Meta's Muse Code), Qwen Code (`qwen`, from npm, which needs Node.js 22) and GitHub's `gh`. The default is Claude Code and `gh`. ZCode is not offered: Z.ai publishes no terminal release to install, so install it yourself and the runner finds `zcode` on your PATH. Hermes is not installed for you either: run Nous Research's installer on the host. |\n\nSessions are capped at 20 per host by default.\n\n## Adding a host\n\nOpen **Add host** from **Settings → Hosts**, from the host picker in New session (Add host…), or during first-run. Each opens a **one-hour, single-use registration token**. You can hold at most five unspent tokens; **New token** replaces the one on screen and the old one stops working at once. On a deployment that sends email, a registration token needs a verified email address: until you open the link in the verification email, it is refused with \"Verify your email address first\" and a **Resend verification email** button, for when the first link has expired (after an hour) or never arrived.\n\nThere are two ways to use it:\n\n- **Copy prompt** (the default): paste the prompt into a coding agent (Claude Code, Codex) already running on the machine you want. The agent first checks it is on the right machine and asks you where session code should live and which agent CLIs to install, then runs the install and reads back `runner status`.\n- **Install manually instead**: run the one-line `curl … install.sh | … sh` command in a terminal on the machine yourself. The token rides in the environment, not as an argument. The installer's SHA-256 is shown under the command if you want to download and check it first. Settings' Add a host page offers both as an Install format choice, Command or Agent prompt.\n\nThe **Connection** list then moves from \"Runner installed\" to \"Host connected\", and the host appears in Settings → Hosts. Every pairing also emails you the machine's name and the start of its key fingerprint, so you notice a pairing you did not make.\n\nWhat the installer does, in order: checks the system, asks its questions up front, downloads the release and verifies its checksum (and its signature where OpenSSL 3 is present), places the binary under `~/.oppenheimer/bin` with an `oppenheimer-runner` command in `~/.local/bin`, registers the host, installs the user service, installs the chosen agent CLIs, and prints `runner status`. Re-running the same command repairs a half-finished install instead of adding a second host.\n\n## The service\n\n- **macOS**: a launchd user agent that starts at login and is kept alive.\n- **Linux**: a systemd user unit with lingering enabled, so it survives logout and starts at boot.\n\nSessions live in a dedicated tmux server, not in the runner process, so restarting or updating the runner does not interrupt an agent.\n\n## Where things live on a host\n\n| Place | Holds |\n| --- | --- |\n| `~/.oppenheimer/` | The runner's identity, key, binaries, logs and state. Never where an agent works. |\n| `~/oppenheimer/` (the work folder, chosen at install) | Repository stores and session checkouts, under your account and workspace. |\n\n`oppenheimer-runner workspaces --set DIR` moves the work folder for new sessions; it refuses while a session's checkout is still in the old one. Uninstalling never touches the work folder.\n\n## Settings → Hosts\n\nEach host is a card with:\n\n- its name (Rename in its menu; the name is display only);\n- platform, CPU count, runner version, and the Claude account its Claude Code is signed in to, when it reports one;\n- the city and country of its connecting address;\n- a status: **Running · N sessions**, **Idle** or **Offline**, with \"connected\" or \"last seen …\".\n\n**Details** in the card's menu opens what the host has told us, online or not: system and architecture, processors and memory, the city and network it connects from, the link's round trip, the runner's version, the Claude account and when it was last seen. A fact the host has not reported reads **Not reported**. Below are the sessions running on it, newest first; each opens its session. It keeps up while it is open.\n\nThe card's menu also has **Update runner**, **Open terminal** (a blank terminal in your home directory on that host, as a session) and **Remove host**.\n\nAn online host's card also has **Desktop**, which opens the host's own screen (below).\n\n## A host's desktop\n\nYou can watch and drive a host's own screen from the console: from **Settings → Hosts → Desktop** on the host's card, or from a session's preview pane (the panel button in the session's bar), in its **Desktop** tab, which shows the screen of the session's host.\n\nThe host's owner decides whether its screen is shared, on the host itself:\n\n- `runner desktop on` shares it; `runner desktop off` stops, and closes a desktop already open in the console within a couple of seconds; `runner desktop` says how it stands. Nothing in the console turns it on.\n- The runner does not start a screen: it uses the screen-sharing server the machine already runs on its loopback, `127.0.0.1:5900` unless `--port` names another. On a Mac that is **Screen Sharing** (System Settings → General → Sharing); on Linux a VNC server such as TigerVNC or x11vnc listening on `127.0.0.1`.\n- If the server asks for a password, give the runner a file holding it, readable by that account only: `runner desktop on --password-file <file>`. macOS Screen Sharing signs in a macOS account: add `--username <account>`. The password stays on the host; the browser is never asked for one.\n\nThe desktop opens **watching**: you see the screen, and your clicks and keys reach nothing. **Take control** lets them through, until **Stop controlling**; the host itself drops your input while you only watch. Your session on the screen is shared, so watching never disconnects anyone else using it. **Full screen** gives the desktop the whole window; Escape leaves it. While you watch a Mac with one display, its own pointer is drawn where it is on the screen, so you can follow what the agent or the person at the machine points at; once you take control, your pointer is the host's. A Linux host's screen-sharing server shows its own pointer, or none.\n\nIn the console you open a desktop as yourself. An [API token](./cli-and-mcp.md) needs the **Host desktops** permission (`host-desktops:write`), which no other permission includes: a token that manages hosts (`hosts:write`) cannot open their screens.\n\nWhen the desktop cannot open, it says why: the host does not share its desktop (with the command to run there), no screen-sharing server answers on the host, or the server refused the host's sign-in. Fix it on the host, then **Try again**. An offline host's desktop comes back when the host reconnects.\n\n\n## Agents on a host\n\nEach agent runs from the host's own installation and its own login. You sign in once per host by starting a session with that agent and following its sign-in in the terminal; a sign-in link the agent prints becomes a button. Oppenheimer never stores an agent's credentials.\n\nFrom the host you can install more later: `oppenheimer-runner agents install claude` (or `codex`, `opencode`, `grok`, `pi`, `omp`, `antigravity`, `muse`, `qwen`), and `oppenheimer-runner tools install gh`. These install in your home directory without sudo. `git` and `tmux` stay with your package manager. The runner updates installed agent CLIs on its own about hourly unless you turn that off in the host's **Settings…**, except Qwen Code: the runner does not update it, and `agents install qwen` leaves one already installed alone, so update it on the host with `npm install --global --prefix ~/.local @qwen-code/qwen-code@latest`. `oppenheimer-runner tools` lists what is installed.\n\n## Letting bots use the screen\n\nA bot can look at a host's screen and use its mouse and keyboard once it is turned on: ask the bot to turn it on, or run `runner computer on` on that host. The same goes for what a bot may run there (`runner exec`): ask the bot, and it changes it for you. What it needs on a Mac and on Linux, and how a bot uses it, is [Bots using a computer](./computer-use.md).\n\nA bot can also drive a browser of its own on a host, once you ask it to turn that on or run `runner browser on` there: [Bots using a browser](./browser-use.md).\n\n## Reaching sessions from the Claude app\n\nTurn on **Show sessions in the Claude app** in Settings, Agents, Claude Code, and every host's Claude Code sessions also open in the Claude app, under the claude.ai account its `claude` is signed in as, from their next start or restart. It needs a claude.ai login, not an API key.\n\n## Updates\n\nThe runner keeps itself on the current signed release. It checks at boot and every six hours, then waits for a quiet moment (no agent working, no terminal attached) for up to 24 hours before updating; urgent updates apply within 15 minutes. A new version that will not stay up is rolled back automatically. Sessions keep running through an update; open terminals reconnect in a few seconds.\n\nTo update now, use **Update runner** in the host's menu (only while the host is online), or `oppenheimer-runner update` on the host. `oppenheimer-runner update --pin VERSION` freezes a host on a version; a pinned host refuses Update runner until `--unpin`. A bot can ask for the same update with its `update_host_runner` tool, after your approval.\n\n## What offline means\n\nA host is **Offline** when its runner is not connected: the machine is off or asleep, the network is down, or the runner stopped.\n\n- Sessions already running keep running in tmux on the host if only the connection is lost. The terminal shows \"Host offline\" and reconnects on its own, catching up on output.\n- A session you start on an offline host waits as **Queued** and starts when the runner reconnects.\n- After a **reboot**, sessions come back stopped; opening one restarts it in the same worktree, and its **Restart** button does the same. A session marked kept (`runner sessions keep`, run from inside it) restarts on its own.\n- Automations defer runs aimed at an offline host; bots check that a host is online before starting work.\n\nWhen a terminal says the host is offline, **How to fix** gives the commands to run on the host (`oppenheimer-runner status`, the log, a reinstall) and a troubleshooting prompt you can hand to an agent there.\n\n## Removing a host\n\n**Remove host** in Settings → Hosts stops every session running on it (their logs are kept), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.\n\nOn the host, `oppenheimer-runner uninstall` stops the service, unpairs the host and erases its identity. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.\n\nTo pair the same machine again, use Add host. If a host key may have been stolen, remove the host and pair it again.",
+   },
+   {
+     id: "sessions",
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 69dba8181..2d57a5c77 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -4294,6 +4294,30 @@
+       "telegram": "Telegram",
+       "search": "Search",
+       "noMatch": "Nothing matches “{{query}}”."
++    },
++    "details": {
++      "menu": "Details",
++      "title": "{{name}} details",
++      "system": "System",
++      "architecture": "Architecture",
++      "processors": "Processors",
++      "memory": "Memory",
++      "connectsFrom": "Connects from",
++      "network": "Network",
++      "roundTrip": "Round trip",
++      "lastRoundTrip": "{{value}} on the last connection",
++      "runnerVersion": "Runner version",
++      "claudeAccount": "Claude account",
++      "lastSeen": "Last seen",
++      "now": "Now",
++      "neverConnected": "Never connected",
++      "notReported": "Not reported",
++      "sessions": "Running sessions",
++      "noSessions": "No sessions are running on this host.",
++      "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
++      "sessionsFailed": "Couldn’t read the sessions.",
++      "started": "started {{when}}",
++      "startedNow": "started just now"
+     }
+   },
+   "inbox": {
+diff --git a/packages/translations/en/hosts.json b/packages/translations/en/hosts.json
+index 6dfbe471d..a23db83ca 100644
+--- a/packages/translations/en/hosts.json
++++ b/packages/translations/en/hosts.json
+@@ -156,5 +156,29 @@
+     "telegram": "Telegram",
+     "search": "Search",
+     "noMatch": "Nothing matches “{{query}}”."
++  },
++  "details": {
++    "menu": "Details",
++    "title": "{{name}} details",
++    "system": "System",
++    "architecture": "Architecture",
++    "processors": "Processors",
++    "memory": "Memory",
++    "connectsFrom": "Connects from",
++    "network": "Network",
++    "roundTrip": "Round trip",
++    "lastRoundTrip": "{{value}} on the last connection",
++    "runnerVersion": "Runner version",
++    "claudeAccount": "Claude account",
++    "lastSeen": "Last seen",
++    "now": "Now",
++    "neverConnected": "Never connected",
++    "notReported": "Not reported",
++    "sessions": "Running sessions",
++    "noSessions": "No sessions are running on this host.",
++    "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
++    "sessionsFailed": "Couldn’t read the sessions.",
++    "started": "started {{when}}",
++    "startedNow": "started just now"
+   }
+ }
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index 778ef71db..f6d9d9700 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -4294,6 +4294,30 @@
+       "telegram": "Telegram",
+       "search": "Search",
+       "noMatch": "Nothing matches “{{query}}”."
++    },
++    "details": {
++      "menu": "Details",
++      "title": "{{name}} details",
++      "system": "System",
++      "architecture": "Architecture",
++      "processors": "Processors",
++      "memory": "Memory",
++      "connectsFrom": "Connects from",
++      "network": "Network",
++      "roundTrip": "Round trip",
++      "lastRoundTrip": "{{value}} on the last connection",
++      "runnerVersion": "Runner version",
++      "claudeAccount": "Claude account",
++      "lastSeen": "Last seen",
++      "now": "Now",
++      "neverConnected": "Never connected",
++      "notReported": "Not reported",
++      "sessions": "Running sessions",
++      "noSessions": "No sessions are running on this host.",
++      "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
++      "sessionsFailed": "Couldn’t read the sessions.",
++      "started": "started {{when}}",
++      "startedNow": "started just now"
+     }
+   },
+   "inbox": {
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index ef893591b..365ec49f7 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -4408,6 +4408,30 @@
+       "telegram": "Telegram",
+       "search": "Buscar",
+       "noMatch": "Nada coincide con «{{query}}»."
++    },
++    "details": {
++      "menu": "Detalles",
++      "title": "Detalles de {{name}}",
++      "system": "Sistema",
++      "architecture": "Arquitectura",
++      "processors": "Procesadores",
++      "memory": "Memoria",
++      "connectsFrom": "Se conecta desde",
++      "network": "Red",
++      "roundTrip": "Ida y vuelta",
++      "lastRoundTrip": "{{value}} en la última conexión",
++      "runnerVersion": "Versión del runner",
++      "claudeAccount": "Cuenta de Claude",
++      "lastSeen": "Visto por última vez",
++      "now": "Ahora",
++      "neverConnected": "Nunca se ha conectado",
++      "notReported": "Sin datos",
++      "sessions": "Sesiones en marcha",
++      "noSessions": "No hay sesiones en marcha en este host.",
++      "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
++      "sessionsFailed": "No se pudieron leer las sesiones.",
++      "started": "iniciada {{when}}",
++      "startedNow": "iniciada ahora mismo"
+     }
+   },
+   "inbox": {
+diff --git a/packages/translations/es/hosts.json b/packages/translations/es/hosts.json
+index f71ec5cdc..b3fdcf384 100644
+--- a/packages/translations/es/hosts.json
++++ b/packages/translations/es/hosts.json
+@@ -159,5 +159,29 @@
+     "telegram": "Telegram",
+     "search": "Buscar",
+     "noMatch": "Nada coincide con «{{query}}»."
++  },
++  "details": {
++    "menu": "Detalles",
++    "title": "Detalles de {{name}}",
++    "system": "Sistema",
++    "architecture": "Arquitectura",
++    "processors": "Procesadores",
++    "memory": "Memoria",
++    "connectsFrom": "Se conecta desde",
++    "network": "Red",
++    "roundTrip": "Ida y vuelta",
++    "lastRoundTrip": "{{value}} en la última conexión",
++    "runnerVersion": "Versión del runner",
++    "claudeAccount": "Cuenta de Claude",
++    "lastSeen": "Visto por última vez",
++    "now": "Ahora",
++    "neverConnected": "Nunca se ha conectado",
++    "notReported": "Sin datos",
++    "sessions": "Sesiones en marcha",
++    "noSessions": "No hay sesiones en marcha en este host.",
++    "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
++    "sessionsFailed": "No se pudieron leer las sesiones.",
++    "started": "iniciada {{when}}",
++    "startedNow": "iniciada ahora mismo"
+   }
+ }
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 024b87953..42d3547d9 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -4408,6 +4408,30 @@
+       "telegram": "Telegram",
+       "search": "Buscar",
+       "noMatch": "Nada coincide con «{{query}}»."
++    },
++    "details": {
++      "menu": "Detalles",
++      "title": "Detalles de {{name}}",
++      "system": "Sistema",
++      "architecture": "Arquitectura",
++      "processors": "Procesadores",
++      "memory": "Memoria",
++      "connectsFrom": "Se conecta desde",
++      "network": "Red",
++      "roundTrip": "Ida y vuelta",
++      "lastRoundTrip": "{{value}} en la última conexión",
++      "runnerVersion": "Versión del runner",
++      "claudeAccount": "Cuenta de Claude",
++      "lastSeen": "Visto por última vez",
++      "now": "Ahora",
++      "neverConnected": "Nunca se ha conectado",
++      "notReported": "Sin datos",
++      "sessions": "Sesiones en marcha",
++      "noSessions": "No hay sesiones en marcha en este host.",
++      "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
++      "sessionsFailed": "No se pudieron leer las sesiones.",
++      "started": "iniciada {{when}}",
++      "startedNow": "iniciada ahora mismo"
+     }
+   },
+   "inbox": {
+diff --git a/product/brief.html b/product/brief.html
+index 77a76a43b..410d793cc 100644
+--- a/product/brief.html
++++ b/product/brief.html
+@@ -551,7 +551,7 @@ td.num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;c
+   <span class="k">sign in</span><span>GitHub, Google, or email and password. Connect GitHub is its own step: the App install, on the account or an organization, with all or selected repositories; only that account, or an owner of the organization, can connect it (2026-11-27). Onboarding is four numbered steps and a landing &mdash; sign in, name the workspace, connect GitHub, add a host, then Ready, whose one button opens the console with New session's chips prefilled. It is walked once: the landing and the add-a-host step turn away anyone who did not walk to them, while connect GitHub stays reachable for good, because New session's repository chip links at it.</span>
+   <span class="k">sidebar</span><span>A rail switches the console between three places, each item naming itself and its count on hover: sessions, with a state dot, name and age, grouped by project with the workspace's Unassigned project first until the reader drags the projects and sessions into an order of their own, New session on top, each row renamed, moved to any other project, or closed (a close its host has not carried out keeps the row as Deleting… and is sent again when the host reconnects, and one the host refused says so), the open sessions read whole and the deleted ones never listed (a folded Deleted section held them from 2026-12-19 to 2026-12-20); the projects, milestones and bots the sidebars and pickers show are paged and searched on the API since 2026-12-20, a picker asking as the name is typed and saying how many more match, and a sidebar walking at most a thousand and saying when it stopped short; and automations, grouped by project, with the overview as a page behind it and the editor as a dialog over it (automations are in the MVP: a schedule, a GitHub event or Run now starts a session as the automation's owner, opened beside the automations list, which the API pages, filters and counts since 2026-12-19, its runs answered a page at a time in the same shape since 2026-12-20; the headless drive is the next slice, <code>design/automations/automations-architecture.md</code>). The third is Plan (in the MVP since 2026-10-05, <code>design/plan/plan.md</code>): a board of tasks filtered by project and milestone, each column read 50 cards at a time from the API with its total in its head and Load more after its last card, the header's counts counted by the API against the reader's day (since 2026-12-19, <code>design/plan/plan-product.md</code> §2), and since the same day no screen reading the whole task list: <code>GET /v1/tasks</code> answers a page by a cursor, narrowed by project, milestone, due window, columns, blocked, awaiting triage or a TODO day, and each screen (the filter counts, the timeline, TODO, the calendar, the Inbox, a project's page, the task dialog, the phone's board) asks for what it draws, saying so when a read stopped short (since 2026-12-20 the console and <code>opp</code> walk the pages by one shared walk, a TODO day's tasks are decided by one rule the API's read is held to, and a project's page reads its blocked and in-progress tasks in one walk), each task with an optional priority (Urgent, High, Medium or Low) that never reorders a column, where a task starts a session, named after the task and prompted with its title and notes (2026-12-19), or links existing ones and moves from Not started to In progress when it does (a task a bot works names that bot in its dialog, with Open chat to its chat, since 2026-11-30), a timeline of each project's milestones, each a diamond on its end day and, since 2026-12-03, a band back to its start day when it has one, a day's TODO list of what the reader means to work on (what they put on that day, what is due, and unfinished work from earlier days, which stays until it is done; a TODO day apart from the due date, moved from the row, and a Remove that keeps a task off every day, its due date included, until it gets a TODO day again or its due date changes), one list whose rows stay where they were first drawn until dragged, a task an agent is working on showing its session's state and the others with sessions saying why they need you (waiting on you, failed, ready to review, agent stopped), a task an agent made waiting in the Inbox until the person gives it a TODO day, starts it or dismisses it, and a calendar by day, week or month of task due dates, automation runs, personal events and a read-only Google Calendar whose video meetings join from the calendar, filtered by kind, project, task status and who added a task. The account menu sits at the foot. The console opens on the rail's first item, Employees until the reader drags another to the top. The sidebar is the whole navigation inside the console: no profile page, and with no session open the pane is New session; an open session has a bar over its terminal with its name, its state on a dot, Terminal / Chat and Share; Settings is a page of its own beside it, from the account menu. Hosts are paired in onboarding, in the Add a host dialog from New session's host chip, or on the Add a host page in Settings, which lists them.</span>
+   <span class="k">session</span><span>Terminal full-bleed and bottom-anchored, so the agent's prompt sits on the last rows, tabs as tmux windows in one tmux session per session, a thin status line with host, repo, branch, agent. Login URLs become a button; a pasted or dropped screenshot reaches the agent.</span>
+-  <span class="k">settings</span><span>A page beside the console, from the account menu: Profile (picture, name, username, email, password, signed-in devices, delete account), and Hosts. Each host shows a status word &mdash; running with its session count, idle, offline &mdash; and is renamed, set up or removed: its Settings&hellip; chooses idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel on the host itself, a variable in its runner's environment still winning (2026-11-29); removing a host stops the sessions running on it and keeps their logs, or, with its box ticked, closes them all and deletes their worktrees for a fresh start. Add host opens a page inside Settings: the install command and a one-hour single-use token, plus the same steps as a prompt you can paste into an agent already running on that machine. No ports on the host, ever: the runner dials out, the control plane relays.</span>
++  <span class="k">settings</span><span>A page beside the console, from the account menu: Profile (picture, name, username, email, password, signed-in devices, delete account), and Hosts. Each host shows a status word &mdash; running with its session count, idle, offline &mdash; opens its Details (the machine, its connection and the sessions running on it), and is renamed, set up or removed: its Settings&hellip; chooses idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel on the host itself, a variable in its runner's environment still winning (2026-11-29); removing a host stops the sessions running on it and keeps their logs, or, with its box ticked, closes them all and deletes their worktrees for a fresh start. Add host opens a page inside Settings: the install command and a one-hour single-use token, plus the same steps as a prompt you can paste into an agent already running on that machine. No ports on the host, ever: the runner dials out, the control plane relays.</span>
+ </div>
+ 
+ <div class="grid2">
+diff --git a/product/decisions.md b/product/decisions.md
+index 40ed12f0c..8760dc71e 100644
+--- a/product/decisions.md
++++ b/product/decisions.md
+@@ -3075,6 +3075,7 @@ one its decision belongs to:
+ - 2026-12-19: **Every bot tool is named for its area, and the tools that did one thing two ways are one** (`design/bots/bots.md` §4.2, `design/channels/mail.md`, issue #1352). `sessions_start` replaces `start_session`, `start_cloud_session` and `start_cloud_sessions`: a cloud session is the default for work on a repository, `where: host` (or a folder, an agent only a host runs, full access) puts it on a host, several sessions are several calls in one turn, each its own card, and `task_id` links the session to a plan task as the console's Link session does. `sessions_list` takes `list_sessions` and `search_sessions` (a `query` searches), `sessions_read` takes `read_session` and `read_session_transcript` (`from: transcript | log`, the transcript by default, the transcript's own start now `position`), `mail_send` takes `send_mail` and `send_draft` (`draft_id`), and `plan_watch` / `plan_unwatch` take the four project and milestone watches (`scope`). Rows stored under an old name move with migration `RenameBotTools`; a card whose input changed shape runs as its new tool through `currentToolCalls`.
+ - 2026-12-24: **Sentry gets no error message from the API** (`design/automations/sentry.md`, Loop 1): a message can quote a prompt, a provider's answer or a key, and no pattern tells those from other text, so an exception's, its causes', the event's and a breadcrumb's are withheld, with free text in extras. The type, the stack, the tags and the correlation id still go. Before, only fields with a secret's name were scrubbed.
+ - 2026-12-24: **A start that was asked to stop is not a failed update, and a rolled-back release waits for a person or a newer one** (`design/runner/runner-install-and-update.md` §5): every boot inside the health gate counted, so one restart in the first five minutes undid a good release, and now that a rolled-back release is skipped it would have stayed undone. A process ended by a signal takes its count back; a crash still counts. A person asking (`runner update --force`, Update runner) may try the release again. An update the control plane requires skips a pin as well as the quiet moment, but not a rollback.
++- 2026-12-26: **A host's menu has Details** (`design/runner/hosts-settings.md`, "Details"): people asked for more about a host than its card says. It shows what the control plane holds about the machine and its link, and the sessions running on it. The link's round trip, open since 2026-09-26, is one of the facts, and an offline host's is marked as its last connection's.
+ 
+ ## The roadmap
+ 
+diff --git a/product/design/console/screens.md b/product/design/console/screens.md
+index 7e9632500..e49824350 100644
+--- a/product/design/console/screens.md
++++ b/product/design/console/screens.md
+@@ -458,7 +458,7 @@
+   `session.image`). The status bar says while it travels; a refusal
+   stays on screen until dismissed.
+ - Settings → Hosts (above): each host a card with its status and running
+-  session count, rename, copy ID, and a remove dialog that names what
++  session count, Details, rename, and a remove dialog that names what
+   removal stops — built, its backend is `../runner/hosts-settings.md`. The install command and the
+   agent prompt are the pairing page's; the preflight result (git, tmux,
+   claude) comes with the slice that needs it. Accounts arrive with the
+diff --git a/product/design/runner/hosts-settings.md b/product/design/runner/hosts-settings.md
+index 68896c52a..d63bba763 100644
+--- a/product/design/runner/hosts-settings.md
++++ b/product/design/runner/hosts-settings.md
+@@ -29,7 +29,7 @@ already on the wire for it.
+ | Token countdown, "single use", New token | `expiresAt`, `replaces` | built |
+ | "Listening for this host…" → the host | `GET /hosts/pairing/{id}` | **added** (planned in `../foundations/api-modules-and-data-model.md`, never built) |
+ | "Ubuntu 24.04", "git, tmux, claude ready" | the paired host's `os`, `capabilities.tools` | built, now in one read |
+-| "echo 41 ms" | the link's round trip | open, question 2 |
++| "echo 41 ms" | `vitals.roundTripMillis` (`host-metadata.md`) | **in Details**, decided 2026-12-26 |
+ 
+ ## Decided
+ 
+@@ -133,8 +133,20 @@ already on the wire for it.
+   the console's to do or not.
+ - **Copy host ID is left out for now.** The frame shows `h_7f3a` beside
+   it, but the id is the row's 36-character UUID, and no short form exists
+-  to show. Decided 2026-09-26: the menu holds Rename and Remove host until
+-  there is a reason to hand the id to someone.
++  to show. Decided 2026-09-26: the menu goes without it until there is a
++  reason to hand the id to someone.
++
++## Details (2026-12-26)
++
++People asked for more than the card says, so its menu opens **Details**
++first, for a host online or not: system, architecture, processors, memory,
++the city, country and network it connects from, the link's round trip, the
++runner version, the Claude account and when it was last seen, each saying
++"Not reported" where the host has not said; then the sessions running on it,
++newest first, each opening its page. "Running" is the count's own meaning
++above. An offline host's round trip and session states are marked as the
++last it reported. It reads only what `GET /hosts` and `GET /sessions`
++already answer.
+ 
+ ## Open questions
+ 
+@@ -144,12 +156,10 @@ already on the wire for it.
+    known, and nothing when the address is private or the database is
+    absent. The frame's "eu-west" and "local" are not facts a runner has;
+    a cloud region can come with VMs, where it is ours to know.
+-2. **"echo 41 ms".** The link's liveness is ping/pong (`../foundations/protocol.md`), so the relay
+-   could keep the last round trip per host in memory and a host read
+-   could carry it. It would only be true on the replica holding the
+-   link, which is the same limit `online` avoided by deriving from a
+-   column. Keep it on the pairing read only, where the host has just
+-   connected, or leave it out?
++2. ~~**"echo 41 ms".**~~ Settled 2026-12-26: the replica holding the link
++   stores the round trip with each heartbeat (`host-metadata.md`), so every
++   host read carries it. Details shows it, an offline host's as the last
++   connection's; the card does not.
+ 3. **Routines "targeting it are paused".** The remove dialog says so for
+    a host with nothing running. Routines are not built; when they are,
+    pausing them is a second `HostUnpairedDomainEvent` listener in that

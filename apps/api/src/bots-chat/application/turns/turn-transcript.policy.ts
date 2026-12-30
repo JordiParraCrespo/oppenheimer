@@ -7,13 +7,12 @@ import {
   type BotTurnFailure,
 } from '@oppenheimer/shared';
 import { BotErrors } from '../../../bots/domain/bots.errors';
-import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
 import {
   ALLOWED_BY_DATA_KEY,
   BOT_ALLOWED_BY_MAX,
 } from '../../domain/approvals/bot-approval.policy';
 import { QUIET_DATA_KEY, QuietTurn } from '../../domain/follow-ups/bot-routine.policy';
-import { toMailDraft } from '../../domain/mail/bot-mail-draft.policy';
+import { MAIL_DRAFT_DATA_KEY, toMailDraft } from '../../domain/messages/bot-mail-draft.policy';
 import {
   BOT_TOOL_OUTPUT_MAX,
   BotMessageEntity,
@@ -74,7 +73,7 @@ export interface TranscriptOutcome {
   /**
    * The latest moment a system asked us to wait until: one its tools called,
    * or the model provider that refused the turn for a limit
-   * (`providerLimitOf`); null when none did.
+   * (`providerResetOf`); null when none did.
    */
   limited: BotRateLimit | null;
 }

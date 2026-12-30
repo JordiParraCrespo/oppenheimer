@@ -27,8 +27,8 @@ import {
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { Placement } from './bot.types';
-import { BOT_DEFAULT_PERMISSION } from './bot-creation.policy';
 import { resolveBotEngine } from './bot-launch.policy';
+import { BOT_DEFAULT_PERMISSION } from './creation/bot-creation.policy';
 
 export interface BotProps {
   organizationId: string;
@@ -41,7 +41,7 @@ export interface BotProps {
   name: string;
   description: string;
   avatarColor: BotAvatarColor;
-  /** The face its owner picked; null (or absent) wears the one its id picks. */
+  /** The drawn face picked before bots were characters; kept for the clients that send it. */
   avatarFace?: BotFace | null;
   /** The sidebar group it sits in; null is ungrouped. */
   groupId: string | null;

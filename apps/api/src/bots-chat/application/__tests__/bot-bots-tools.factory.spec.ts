@@ -6,8 +6,8 @@ import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec
 import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
 import { BotEntity } from '../../../bots/domain/bot.entity';
-import { BotGroupEntity } from '../../../bots/domain/bot-group.entity';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
+import { BotGroupEntity } from '../../../bots/domain/sidebar/bot-group.entity';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';

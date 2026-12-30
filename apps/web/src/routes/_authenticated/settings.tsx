@@ -14,8 +14,8 @@ import {
 } from '@oppenheimer/design-system-web/icons';
 import { SettingsSidebar } from '@oppenheimer/frontend-web';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { HostCount } from '@/features/hosts/sections/host-count';
-import { WatchedCount } from '@/features/pull-requests/sections/watched-count';
+import { HostCount } from '@/hosts/host-count/host-count';
+import { WatchedCount } from '@/pull-requests/watched-count/watched-count';
 
 /**
  * Settings: its own chrome beside the console. Under `_authenticated` for its
@@ -27,6 +27,13 @@ export const Route = createFileRoute('/_authenticated/settings')({
   component: SettingsLayout,
   staticData: { shell: 'own' },
 });
+
+/** The rows with a number: each reads its list itself, so a change re-renders the count and not the nav. */
+function countOf(to: string) {
+  if (to === '/settings/hosts') return <HostCount />;
+  if (to === '/settings/repositories') return <WatchedCount />;
+  return undefined;
+}
 
 function SettingsLayout() {
   return (
@@ -62,15 +69,7 @@ function SettingsLayout() {
             ],
           },
         ]}
-        // The rows with a number: a section of their own, so the list each
-        // reads re-renders the count and not the nav.
-        renderCount={(to) =>
-          to === '/settings/hosts' ? (
-            <HostCount />
-          ) : to === '/settings/repositories' ? (
-            <WatchedCount />
-          ) : undefined
-        }
+        renderCount={countOf}
       />
       <SettingsMain>
         <SettingsContent>

@@ -36,5 +36,13 @@ module lacks the call), signed-in browsers on Settings → Profile (the
 `profile` / `sessions` naming trap), pausing a routine (no API at all), and
 the planted devices page, which now also has to move into Settings.
 
+## The unit layout (2026-12)
+
+The expectations name the console's modules and units, `callApi`, `QueryState`
+and the kernel's `useSuspense…` hooks. Two scenarios asked for what the console
+has since, and ask for something it lacks instead: a confirmation before one of
+the signed-in browsers is signed out (Settings → Profile lists them already),
+and pausing a host, which no endpoint does (a routine can be paused today).
+
 No round has been run against this repository yet. The first one should
 compare this skill with the lone SKILL.md it replaced.

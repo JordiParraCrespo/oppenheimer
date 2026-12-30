@@ -233,9 +233,19 @@ function systemSteps(raw: string, id: string, at: Date | null): ChatStep[] | nul
  * `<synthetic>`, the name it gives a line it wrote itself (an API error, a
  * stop), which is no model the agent moved to.
  */
-function modelOf(value: unknown): string | null {
+export function modelOf(value: unknown): string | null {
   const model = text(value);
   return model && !model.startsWith('<') ? model : null;
+}
+
+/** The list a call carries: none yet for one task's change, the whole list for a todo call. */
+function todosHeld(
+  kind: ChatToolCall['kind'],
+  task: ChatToolCall['task'],
+  input: Loose,
+): ChatToolCall['todos'] {
+  if (task) return [];
+  return kind === 'todo' ? todosOf(input.todos) : null;
 }
 
 function toolCall(block: Loose): ChatToolCall {
@@ -257,10 +267,11 @@ function toolCall(block: Loose): ChatToolCall {
     diff: edits ? diffOf(edits) : null,
     edits,
     editsTruncated: block.truncated === true,
-    todos: task ? [] : kind === 'todo' ? todosOf(input.todos) : null,
+    todos: todosHeld(kind, task, input),
     task,
     plan: kind === 'plan' ? fieldOf(input, ['plan']) : null,
     questions: kind === 'question' ? questionsOf(input.questions) : null,
+    dialog: kind === 'question' ? text(input.dialog) : null,
     answers: null,
     images: null,
     truncated: block.truncated === true,
@@ -337,13 +348,31 @@ function questionsOf(value: unknown): ChatQuestion[] {
   });
 }
 
+/** A tool's result read as JSON, or none when it is not (or was cut short). */
+function parsed(output: string): Loose | null {
+  try {
+    return record(JSON.parse(output));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The answers in an `AskUserQuestion` result: Claude Code words them as
  * `"<question>"="<answer>"` pairs, several picks joined by commas. A
- * question with a quote in it can defeat this; it is then left out.
+ * question with a quote in it can defeat this; it is then left out. An agent
+ * that keeps its answers as data (Qwen) has them as `{"answers": {"<question>":
+ * "<answer>"}}`, as its host's reader words them.
  */
 export function answersOf(output: string | null): Record<string, string> {
   const answers: Record<string, string> = {};
+  const kept = output?.startsWith('{"answers":') ? record(parsed(output)?.answers) : null;
+  if (kept) {
+    for (const [question, answer] of Object.entries(kept)) {
+      if (typeof answer === 'string') answers[question] = answer;
+    }
+    return answers;
+  }
   for (const match of (output ?? '').matchAll(/"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g)) {
     const [, question, answer] = match;
     if (question !== undefined && answer !== undefined) answers[question] = answer;

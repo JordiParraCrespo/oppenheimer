@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { SessionWake } from '../../application/session-wakes.port';
+import type { SessionWake } from '../../application/activity/session-wakes.port';
 
 export class DeliverSessionWakeCommand extends CommandBase {
   readonly wake: SessionWake;

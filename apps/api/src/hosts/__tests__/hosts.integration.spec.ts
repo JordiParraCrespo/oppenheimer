@@ -13,8 +13,8 @@ import { useTestDatabase, useTestRedis } from '../../__tests__/integration-servi
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
-import type { HostClaudeAccountsPort } from '../application/host-claude-accounts.port';
-import type { HostPresencePort } from '../application/host-presence.port';
+import type { HostClaudeAccountsPort } from '../application/claude-accounts/host-claude-accounts.port';
+import type { HostPresencePort } from '../application/presence/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';

@@ -171,6 +171,12 @@ export interface BotTurnRepositoryPort {
    */
   findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null>;
   /**
+   * The time zone of the newest message this person sent any of their bots
+   * with one, no later than `until`. Only messages: a wake keeps the zone of
+   * the turn that set it, which may be the UTC of one that had none.
+   */
+  findLastTimeZone(organizationId: string, userId: string, until: Date): Promise<string | null>;
+  /**
    * What a heartbeat's scheduled beat is decided on (`routineIsIdle`): when
    * the routine whose turns begin with `routinePrefix` last queued one, other
    * than this run's own (`ownSourceKey`, already queued when a dispatch is
@@ -220,9 +226,9 @@ export interface BotTurnRepositoryPort {
   finish(turn: BotTurnEntity, correlationId: string | null): Promise<boolean>;
 
   /**
-   * Steer (`BotSteerPolicy`): under the bot's lock, every waiting steer of
+   * Steer (`takesSteer`): under the bot's lock, every waiting steer of
    * the bot that `takes` allows, oldest first, moved into `running`: its
-   * message onto the running turn at `BOT_STEER_HELD_POSITION`, its queued
+   * message onto the running turn after its last one, its queued
    * turn deleted (ended instead when it has a source key, so a channel's
    * message delivered twice stays one turn), in one transaction, so a Stop,
    * an edit or the worker that would run it sees it either waiting or gone. The message becomes the

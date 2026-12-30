@@ -13,7 +13,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import type { TokenRepository } from '../../domain/github-token.types';
 import { GithubTokenReadsPageResponseDto } from '../../dtos/github-token.response.dto';
-import { GithubTokenMapper } from '../../github-token.mapper';
+import { GithubTokenResponseMapper } from '../../dtos/github-token-response.mapper';
+import type { GithubListRead } from '../../infrastructure/github-app.port';
 import { FindGithubTokenReadsPageQuery } from './find-github-token-reads-page.query';
 import { FindGithubTokenReadsPageRequest } from './find-github-token-reads-page.request.dto';
 
@@ -27,7 +28,7 @@ import { FindGithubTokenReadsPageRequest } from './find-github-token-reads-page.
 export class FindGithubTokenReadsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubTokenMapper,
+    private readonly mapper: GithubTokenResponseMapper,
   ) {}
 
   @Get('repositories/page')
@@ -58,7 +59,7 @@ export class FindGithubTokenReadsPageHttpController {
   ): Promise<GithubTokenReadsPageResponseDto> {
     const repositories = await this.queryBus.execute<
       FindGithubTokenReadsPageQuery,
-      TokenRepository[]
+      GithubListRead<TokenRepository>
     >(new FindGithubTokenReadsPageQuery({ userId: scope.userId }));
     return this.mapper.toReadsPage(repositories, query);
   }

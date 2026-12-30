@@ -166,6 +166,10 @@
         "more": "Más emoji",
         "yourReaction": "Tu reacción: {{emoji}}",
         "reactFailed": "No se pudo guardar la reacción"
+      },
+      "navigator": {
+        "label": "Mensajes de este chat",
+        "working": "Trabajando en ello"
       }
     },
     "search": {
@@ -382,6 +386,8 @@
       "USER_001": "No se ha encontrado ese usuario.",
       "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
       "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
+      "USER_004": "Esta cuenta aún no se puede eliminar: un espacio de trabajo de otra persona conserva sesiones o una conexión de GitHub que dependen de ella.",
+      "USER_005": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "TOKEN_001": "No se ha encontrado ese token de API.",
       "TOKEN_002": "No puedes conceder a un token más acceso del que tienes tú.",
       "TOKEN_003": "Ese token de API no es válido o ha caducado.",
@@ -412,6 +418,7 @@
       "ORG_014": "Esta organización ha alcanzado uno de sus límites.",
       "ORG_015": "No se ha podido completar esa solicitud.",
       "ORG_016": "Las organizaciones no están disponibles temporalmente. Inténtalo de nuevo.",
+      "ORG_017": "Esta organización todavía tiene sesiones, así que no se puede eliminar.",
       "ADMIN_001": "No se ha encontrado ese usuario.",
       "ADMIN_002": "Ya existe un usuario con ese correo electrónico.",
       "ADMIN_003": "Tu cuenta no puede realizar esa acción administrativa.",
@@ -420,6 +427,7 @@
       "ADMIN_006": "Ese usuario está baneado.",
       "ADMIN_007": "No se ha podido completar esa solicitud.",
       "ADMIN_008": "La administración de usuarios no está disponible temporalmente. Inténtalo de nuevo.",
+      "ADMIN_010": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "INVALID_EMAIL_OR_PASSWORD": "Correo electrónico o contraseña incorrectos.",
       "INVALID_EMAIL": "Esa dirección de correo electrónico no es válida.",
       "INVALID_PASSWORD": "Esa contraseña no es correcta.",
@@ -438,6 +446,7 @@
       "ROLE_006": "Ese rol pertenece a otra organización.",
       "ROLE_007": "A esta instalación le falta un rol de sistema que necesita. Ejecuta las migraciones de la base de datos.",
       "ROLE_008": "Cambia a una organización para crear un rol en ella.",
+      "ROLE_009": "Solo un superadministrador puede cambiar el rol de superadministrador.",
       "AUTHZ_002": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",
       "AUTHZ_003": "El identificador de esa organización no es válido.",
       "AUTHZ_004": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",
@@ -536,9 +545,11 @@
       "SESSIONS_019": "Un archivo adjunto caducó antes de que empezara la sesión. Vuelve a enviar para subirlo de nuevo.",
       "SESSIONS_020": "Tienes demasiados archivos en espera. Envía o quita alguno y vuelve a adjuntar.",
       "HOSTS_007": "No hay ningún archivo esperando para esa orden.",
-      "HOSTS_008": "El host no está conectado, así que su runner no se puede actualizar ahora. Busca actualizaciones por su cuenta al volver a conectarse.",
+      "HOSTS_008": "El host no está conectado ahora mismo. Su runner busca actualizaciones por su cuenta al volver a conectarse.",
       "HOSTS_009": "Alguien cambió este host mientras lo guardabas. Vuelve a cargarlo e inténtalo de nuevo.",
       "HOSTS_010": "No se pudo abrir el escritorio ahora mismo. Vuelve a intentarlo en un momento.",
+      "HOSTS_011": "El runner de este host es demasiado antiguo para comprobarlo. Actualiza el runner y vuelve a intentarlo.",
+      "HOSTS_012": "El host no respondió a la comprobación. Vuelve a intentarlo en un momento.",
       "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
       "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
       "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
@@ -1534,7 +1545,6 @@
       "inviteSubmit": "Invitar",
       "inviting": "Invitando…",
       "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-      "live": "Compartida",
       "generalAccess": "Acceso general",
       "audiencesShort": {
         "people": "Solo invitados",
@@ -1610,7 +1620,8 @@
       },
       "loading": {
         "title": "Cargando la conversación",
-        "lead": "El historial del agente está llegando desde el host."
+        "lead": "El historial del agente está llegando desde el host.",
+        "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",
@@ -1754,6 +1765,12 @@
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta"
       },
+      "terminalWait": {
+        "title": "{{agent}} te está esperando",
+        "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+        "open": "Abrir Terminal",
+        "dismiss": "Seguir escribiendo aquí"
+      },
       "permission": {
         "command": "¿Ejecutar este comando?",
         "edit": "¿Hacer este cambio?",
@@ -1765,6 +1782,7 @@
         "deny": "Denegar",
         "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
         "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+        "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
         "withNote": "Denegar con una nota",
         "note": "¿Qué debería hacer {{agent}} en su lugar?",
         "noteLabel": "Tu nota para {{agent}}",
@@ -2551,43 +2569,10 @@
         "waiting_one": "{{count}} novedad, cuando termines",
         "waiting_other": "{{count}} novedades, cuando termines",
         "waiting_many": "{{count}} novedades, cuando termines",
-        "activity": "Actividad · último día",
-        "nothingToday": "Nada en el último día",
-        "merged_one": "{{count}} pull request fusionada",
-        "merged_other": "{{count}} pull requests fusionadas",
-        "merged_many": "{{count}} pull requests fusionadas",
-        "pullRequests_one": "{{count}} novedad de pull request",
-        "pullRequests_other": "{{count}} novedades de pull requests",
-        "pullRequests_many": "{{count}} novedades de pull requests",
-        "sessionsDone_one": "{{count}} sesión terminada",
-        "sessionsDone_other": "{{count}} sesiones terminadas",
-        "sessionsDone_many": "{{count}} sesiones terminadas",
-        "sessionsNeedInput_one": "{{count}} sesión te necesita",
-        "sessionsNeedInput_other": "{{count}} sesiones te necesitan",
-        "sessionsNeedInput_many": "{{count}} sesiones te necesitan",
-        "checkBacks_one": "{{count}} revisión",
-        "checkBacks_other": "{{count}} revisiones",
-        "checkBacks_many": "{{count}} revisiones",
-        "jobsDone_one": "{{count}} trabajo terminado",
-        "jobsDone_other": "{{count}} trabajos terminados",
-        "jobsDone_many": "{{count}} trabajos terminados",
-        "jobsFailed_one": "{{count}} trabajo falló",
-        "jobsFailed_other": "{{count}} trabajos fallaron",
-        "jobsFailed_many": "{{count}} trabajos fallaron",
-        "routineRuns_one": "{{count}} ejecución de rutina",
-        "routineRuns_other": "{{count}} ejecuciones de rutinas",
-        "routineRuns_many": "{{count}} ejecuciones de rutinas",
-        "other_one": "{{count}} otra novedad",
-        "other_other": "{{count}} otras novedades",
-        "other_many": "{{count}} otras novedades",
         "watching": "Siguiendo",
         "watchingMore_one": "{{count}} más",
         "watchingMore_other": "{{count}} más",
         "watchingMore_many": "{{count}} más",
-        "routines": "Rutinas",
-        "routinesMore_one": "{{count}} más",
-        "routinesMore_other": "{{count}} más",
-        "routinesMore_many": "{{count}} más",
         "paused": "En pausa",
         "feed": {
           "title": "Actividad",
@@ -2608,8 +2593,53 @@
           "loop": "Ejecución {{run}} del bucle",
           "goal": "Objetivo: continuación {{step}}"
         },
-        "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
-      }
+        "loadFailed": "No se pudo cargar la actividad del bot.",
+        "sessionsMore_one": "Mostrar {{count}} más",
+        "sessionsMore_other": "Mostrar {{count}} más",
+        "edit": "Editar {{name}}",
+        "tabs": {
+          "label": "Qué mostrar del bot",
+          "activity": "Actividad",
+          "permissions": "Permisos",
+          "memory": "Memoria",
+          "skills": "Habilidades"
+        },
+        "state": {
+          "working": "Trabajando",
+          "connected": "Conectado",
+          "offline": "Su equipo está desconectado"
+        },
+        "allRoutines": "Ver todas las rutinas",
+        "latest": "Lo último",
+        "allActivity": "Ver toda la actividad",
+        "changePermissions": "Cambiar permisos",
+        "noFacts": "Nada todavía. Dile en el chat algo que deba recordar.",
+        "addedByYou": "Añadido por ti",
+        "learned": "Aprendido por el bot",
+        "openMemory": "Abrir la memoria",
+        "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
+        "openSkills": "Abrir las habilidades",
+        "sessionCount_one": "{{count}} sesión",
+        "sessionCount_other": "{{count}} sesiones",
+        "sessionCount_many": "{{count}} sesiones",
+        "facts_one": "{{count}} cosa que recuerda",
+        "facts_other": "{{count}} cosas que recuerda",
+        "facts_many": "{{count}} cosas que recuerda",
+        "skills_one": "{{count}} habilidad",
+        "skills_other": "{{count}} habilidades",
+        "skills_many": "{{count}} habilidades",
+        "sessionsMore_many": "Mostrar {{count}} más",
+        "routines": "Rutinas"
+      },
+      "sessionLine_one": "{{count}} sesión",
+      "sessionLine_other": "{{count}} sesiones",
+      "sessionBeside": {
+        "label": "Sesión",
+        "back": "Volver a la actividad",
+        "close": "Cerrar la sesión lateral",
+        "openFull": "Abrir en su propia página"
+      },
+      "sessionLine_many": "{{count}} sesiones"
     },
     "settings": {
       "back": "Volver al chat",
@@ -2632,43 +2662,7 @@
         "name": "Nombre",
         "description": "Descripción",
         "descriptionPlaceholder": "Qué hace, en una línea",
-        "color": "Color",
-        "colors": {
-          "mint": "Menta",
-          "tangerine": "Mandarina",
-          "snow": "Nieve",
-          "sky": "Cielo",
-          "lilac": "Lila",
-          "lemon": "Limón",
-          "coral": "Coral",
-          "moss": "Musgo"
-        },
-        "face": "Cara",
-        "faceHat": "Sombrero",
-        "faceEyes": "Ojos",
-        "faceMouth": "Boca",
-        "faceReset": "Usar su propia cara",
-        "faces": {
-          "hat": {
-            "fedora": "Fedora",
-            "porkpie": "Porkpie",
-            "bowler": "Bombín",
-            "tophat": "Chistera",
-            "cap": "Gorra",
-            "beanie": "Gorro"
-          },
-          "eyes": {
-            "dots": "Puntos",
-            "happy": "Contentos",
-            "wink": "Guiño",
-            "big": "Grandes"
-          },
-          "mouth": {
-            "smile": "Sonrisa",
-            "grin": "Risa",
-            "o": "Sorpresa"
-          }
-        },
+        "character": "Personaje",
         "group": "Grupo de la barra lateral",
         "groupHint": "Dónde aparece en la barra lateral de Empleados",
         "newGroup": "Nuevo grupo en la barra lateral",
@@ -2835,7 +2829,6 @@
           "count_many": "Integradas · {{count}}",
           "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
           "meta": "Integrada en Oppenheimer",
-          "view": "Ver {{name}}",
           "readOnly": "Integrada en Oppenheimer, solo lectura"
         },
         "dialog": {
@@ -3210,7 +3203,6 @@
         "jobFailedWith": "Falló, código {{code}}",
         "jobStarted": "Empezó hace {{age}}",
         "jobStartedNow": "Empezó hace un momento",
-        "openLog": "Abrir registro",
         "homeFolder": "Casa",
         "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
         "fileOf": "Leyendo el archivo en el host del bot…",
@@ -3665,9 +3657,9 @@
     },
     "runClosed": {
       "title": "El turno de esta ejecución ha terminado",
-      "description": "Su trabajo está en {{branch}}. Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "descriptionNoBranch": "Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "open": "Abrir en el terminal",
+      "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "open": "Abrir sesión",
       "opening": "Abriendo",
       "backToAutomation": "Volver a la automatización"
     },
@@ -4408,6 +4400,49 @@
       "telegram": "Telegram",
       "search": "Buscar",
       "noMatch": "Nada coincide con «{{query}}»."
+    },
+    "problems": {
+      "failed": "No se pudo comprobar este host. Vuelve a intentarlo en un momento.",
+      "checkAgain": "Comprobar de nuevo",
+      "checking": "Comprobando…",
+      "severity": {
+        "fail": "Problema",
+        "warn": "Aviso"
+      },
+      "title": {
+        "DOCTOR_001": "No se pudo hacer una comprobación",
+        "DOCTOR_011": "Sigue en marcha un runner anterior",
+        "DOCTOR_012": "El runner no volverá a arrancar por su cuenta",
+        "DOCTOR_013": "El servicio del runner está parado",
+        "DOCTOR_014": "El runner se para cuando cierras la sesión del equipo",
+        "DOCTOR_015": "El runner falló esta semana",
+        "DOCTOR_030": "El runner no puede funcionar en este equipo",
+        "DOCTOR_031": "Falta una herramienta que todas las sesiones necesitan",
+        "DOCTOR_032": "No hay ningún agente de programación instalado",
+        "DOCTOR_033": "El disco está casi lleno",
+        "DOCTOR_034": "Las sesiones no tienen carpeta donde trabajar",
+        "DOCTOR_040": "Las sesiones no se están guardando",
+        "DOCTOR_041": "El archivo de una sesión estaba dañado",
+        "DOCTOR_042": "El runner no puede usar su propia carpeta",
+        "DOCTOR_050": "La última actualización falló",
+        "DOCTOR_051": "La última actualización se deshizo"
+      },
+      "fix": {
+        "DOCTOR_011": "En el equipo, ejecuta `oppenheimer-runner install` para pasar a la versión instalada.",
+        "DOCTOR_012": "En el equipo, ejecuta `oppenheimer-runner install`.",
+        "DOCTOR_013": "En el equipo, ejecuta `oppenheimer-runner install` para arrancarlo.",
+        "DOCTOR_014": "En el equipo, ejecuta `sudo loginctl enable-linger $USER`.",
+        "DOCTOR_015": "Se reinició y funciona. Para ayudar a corregir el fallo, ejecuta `oppenheimer-runner doctor --report informe.txt` en el equipo y envía el archivo.",
+        "DOCTOR_030": "Ejecútalo con un usuario normal en macOS, Debian o Ubuntu.",
+        "DOCTOR_032": "Inicia una sesión con el agente que quieras: te ofrece instalarlo.",
+        "DOCTOR_033": "Cierra las sesiones que ya no necesites o libera espacio en el equipo.",
+        "DOCTOR_034": "Da permiso de escritura en ella al usuario del runner, o elige otra carpeta con `oppenheimer-runner workspaces --set <carpeta>`.",
+        "DOCTOR_040": "Libera espacio y comprueba que el usuario del runner puede escribir ahí. Mientras no guarde, un reinicio olvida lo que cambió.",
+        "DOCTOR_041": "Comprueba que no falta ninguna de tus sesiones. El archivo dañado se conserva en el equipo.",
+        "DOCTOR_042": "Da al usuario del runner permiso para leer y escribir ahí.",
+        "DOCTOR_050": "La versión anterior sigue en marcha. Actualiza el runner desde el menú de este host para intentarlo otra vez.",
+        "DOCTOR_051": "La versión anterior está en marcha, y la próxima se instala sola."
+      }
     }
   },
   "inbox": {
@@ -4463,7 +4498,8 @@
       "session": "Sesiones",
       "run": "Automatizaciones",
       "report": "Informes",
-      "task": "Tareas"
+      "task": "Tareas",
+      "connection": "Conexiones"
     },
     "project": {
       "all": "Todos los proyectos",
@@ -4485,7 +4521,9 @@
       "run": "Automatización",
       "botNotice": "Bot",
       "report": "Informe",
-      "task": "Tarea"
+      "task": "Tarea",
+      "whatsapp": "WhatsApp",
+      "gmail": "Gmail"
     },
     "session": {
       "blockedShort": "{{name}} te está esperando",
@@ -4609,6 +4647,17 @@
       "start": "Empezar sesión",
       "today": "Poner para hoy",
       "planning": "Poniéndola para hoy…"
+    },
+    "whatsapp": {
+      "title": "{{name}} se ha desconectado de WhatsApp",
+      "body": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Escanea un código nuevo desde Ajustes.",
+      "bodyHostOffline": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Su host está desconectado: enciéndelo primero y luego escanea un código nuevo desde Ajustes.",
+      "open": "Emparejar de nuevo en Ajustes"
+    },
+    "gmail": {
+      "title": "{{name}} se ha desconectado de Gmail",
+      "body": "Google ya no acepta su acceso, así que tus bots no pueden leer ni enviar su correo. Vuelve a conectarla para devolverles el acceso.",
+      "open": "Abrir ajustes de correo"
     },
     "question": {
       "step": "Pregunta {{n}} de {{total}}",
@@ -5225,7 +5274,7 @@
       "split": "Sesiones {{sessions}} · Bots {{bots}}",
       "botsLeftOut": "Los bots no tienen proyecto: quedan fuera.",
       "leftOut": "Fuera",
-      "percent": "{{value}} %",
+      "percent": "{{value}} %",
       "botTool": "{{tool}} · bot",
       "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
       "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
@@ -5238,10 +5287,18 @@
         "cacheHit": "Aciertos de caché",
         "cacheHitDetail": "Lecturas de caché como parte de la entrada",
         "perMessage": "Tokens por mensaje",
-        "perMessageDetail": "Entrada, caché y salida por respuesta del modelo en sesiones",
-        "botMessages": "Mensajes de bots",
-        "botMessagesDetail": "Mensajes en los chats de los bots. No son respuestas del modelo, así que se cuentan aparte.",
-        "notMeasured": "Sin medir"
+        "perMessageDetail": "Media por respuesta del modelo en sesiones",
+        "notMeasured": "Sin medir",
+        "shareOfInput": "Parte de la entrada",
+        "cacheHits": "En caché",
+        "none": "Ninguna sesión ni bot informó de tokens en este periodo.",
+        "restOfInput": "El resto de la entrada",
+        "part": {
+          "cached": "Leído de caché",
+          "written": "Escrito en caché",
+          "fresh": "Entrada nueva",
+          "output": "Salida"
+        }
       },
       "models": {
         "loadFailed": "No se pudieron cargar las cifras de los modelos. Recarga la página para intentarlo de nuevo.",
@@ -5812,7 +5869,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-        "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
         "goneTitle": "Este número ya no está vinculado.",
@@ -6102,38 +6158,16 @@
       "legalNavigation": "Información legal",
       "operator": "Operado por el propietario del espacio de trabajo."
     },
-    "home": {
-      "cta": "Entrar al espacio de trabajo",
-      "description": "Invita a compañeros, define roles y permisos y conecta las herramientas que usáis, todo desde un espacio de trabajo seguro.",
-      "eyebrow": "Espacio de trabajo para equipos",
-      "featuresTitle": "Lo que el espacio de trabajo aporta a tu equipo",
-      "google": {
-        "body": "Cuando inicias sesión con Google, usamos tu información básica de perfil para autenticarte y crear o vincular tu cuenta.",
-        "eyebrow": "Uso claro de los datos de Google",
-        "scope": "El inicio de sesión con Google solo solicita tu nombre, dirección de correo y foto de perfil. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google requieren una autorización separada y explícita.",
-        "title": "El acceso con Google solo sirve para tu cuenta."
-      },
-      "privacyCta": "Cómo protegemos los datos",
-      "title": "Un espacio de trabajo para tu equipo, con el acceso adecuado para cada persona.",
-      "features": {
-        "team": {
-          "title": "Gestión del equipo",
-          "body": "Invita a miembros, ve quién está activo y mantén la plantilla en un solo sitio."
-        },
-        "access": {
-          "title": "Roles y permisos",
-          "body": "Da a cada rol exactamente lo que necesita y cámbialo sin desplegar nada."
-        },
-        "api": {
-          "title": "Acceso por API",
-          "body": "Crea claves de API con permisos acotados para que tus herramientas y automatizaciones trabajen junto al equipo."
-        }
-      }
-    },
     "navigation": {
+      "createAccount": "Crear cuenta",
+      "guide": "Guía de uso",
       "home": "Inicio",
+      "learn": "Aprender",
       "privacy": "Política de privacidad",
+      "product": "Producto",
+      "roadmap": "Hoja de ruta",
       "signIn": "Iniciar sesión",
+      "source": "Código en GitHub",
       "terms": "Términos del servicio"
     },
     "privacy": {
@@ -6485,5 +6519,20 @@
       "connectTitle": "Conectar con Oppenheimer",
       "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
     }
+  },
+  "desktop": {
+    "file": "Archivo",
+    "view": "Ver",
+    "newWindow": "Nueva ventana de consola",
+    "offline": "No se pudo conectar con la consola de Oppenheimer",
+    "retry": "Reintentar",
+    "close": "Cerrar",
+    "ready": "Oppenheimer {{version}} está listo",
+    "restartWarning": "Al reiniciar se cerrarán todas las ventanas de la consola. Guarda tu trabajo antes de continuar.",
+    "restart": "Reiniciar e instalar",
+    "later": "Más tarde",
+    "emailOnly": "Usa tu correo y contraseña en la aplicación de escritorio",
+    "browserOnly": "Puedes acceder con Google y GitHub en la consola web. Iniciar sesión allí no abrirá una sesión aquí.",
+    "openBrowser": "Abrir consola web"
   }
 }

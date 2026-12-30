@@ -1,6 +1,6 @@
 /**
- * Skills written elsewhere and installed into a bot
- * (`product/design/bots/installed-skills.md`): a `SKILL.md` folder from
+ * Skills written elsewhere and installed into a bot:
+ * a `SKILL.md` folder from
  * GitHub, a hub or an upload, read within limits and scanned before it is
  * installed. The API applies these; the console draws the same trust and
  * the same limits.

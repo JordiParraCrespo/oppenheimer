@@ -144,6 +144,12 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     truncated: true,
     failed: true,
   },
+  'attachment.input.received': {
+    type: 'attachment.input.received',
+    attachmentId: 7,
+    bytes: 42,
+    resumed: true,
+  },
   'device.attach': { type: 'device.attach', commandId, sessionId, attachmentId: 9 },
   'device.info': {
     type: 'device.info',
@@ -526,6 +532,22 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     whatsapp: 'off',
     releaseChannel: 'beta',
     remoteControl: 'on',
+  },
+  'host.diagnose': { type: 'host.diagnose', commandId },
+  'host.diagnosis': {
+    type: 'host.diagnosis',
+    commandId,
+    findings: [
+      { check: 'pairing', status: 'ok', says: 'account acct_1 is paired' },
+      {
+        check: 'disk',
+        status: 'fail',
+        code: 'DOCTOR_033',
+        says: '1.2 GiB free where sessions live, under the 2.0 GiB a new one needs',
+        fix: 'Free some space: close sessions you are done with, whose checkouts go with them',
+        since: '2026-12-27T03:12:00.123Z',
+      },
+    ],
   },
   'host.settings': {
     type: 'host.settings',

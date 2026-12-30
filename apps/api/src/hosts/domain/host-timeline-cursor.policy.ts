@@ -1,4 +1,4 @@
-import type { TimelineCursor } from './host-metadata.types';
+import type { TimelineCursor } from './inventory/host-metadata.types';
 
 /**
  * `next` on the wire: opaque base64url of `<occurredAt ISO>|<id>`, so the

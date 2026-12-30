@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
+import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { PullRequestNoActiveOrganizationError } from '../../application/pull-request-errors.factory';
 import type {
@@ -9,7 +9,7 @@ import type {
 } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
 import type { PullRequestQueueResponseDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
+import { PullRequestQueueResponseMapper } from '../../dtos/pull-request-queue-response.mapper';
 import {
   PULL_REQUEST_REPOSITORY,
   WATCHED_REPOSITORY_REPOSITORY,
@@ -35,7 +35,7 @@ export class FindPullRequestsQueryHandler
     private readonly watches: WatchedRepositoryRepositoryPort,
     @Inject(PULL_REQUEST_REPOSITORY)
     private readonly pulls: PullRequestRepositoryPort,
-    private readonly mapper: PullRequestQueueMapper,
+    private readonly mapper: PullRequestQueueResponseMapper,
   ) {}
 
   async execute({ scope, filter }: FindPullRequestsQuery): Promise<PullRequestQueueResponseDto> {

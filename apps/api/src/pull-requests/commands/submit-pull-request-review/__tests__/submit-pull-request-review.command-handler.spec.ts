@@ -3,8 +3,8 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { SubmitPullRequestReviewDto } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { pullRequestWriteFake } from '../../../../github/__tests__/github-ports.spec-support';
-import type { PullRequestAddress } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestWritePort } from '../../../../github/application/pull-request-write.port';
+import type { PullRequestAddress } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestWritePort } from '../../../../github/application/pull-requests/pull-request-write.port';
 import { GithubErrors } from '../../../../github/domain/github.errors';
 import {
   pullRequestRepositoryFake,

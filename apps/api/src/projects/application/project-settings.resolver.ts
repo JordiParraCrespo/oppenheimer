@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import {
   type ProjectRepositoryProps,

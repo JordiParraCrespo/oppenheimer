@@ -3,9 +3,9 @@ import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException, VersionConflictException } from '@oppenheimer/backend-ddd';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import {
   BotSkillCurationResolver,
   type SkillCuration,
@@ -85,7 +85,11 @@ export class CurateBotSkillsCommandHandler
       return true;
     } catch (error) {
       // A pin since (the entity refuses to archive a pinned skill), or a change since.
-      if (!(error instanceof AppError) && !(error instanceof ArgumentInvalidException)) throw error;
+      const refused =
+        error instanceof AppError ||
+        error instanceof ArgumentInvalidException ||
+        error instanceof VersionConflictException;
+      if (!refused) throw error;
       this.logger.log(skillCurationWriteRefusedLog({ botId: skill.botId, skillId: skill.id }));
       return false;
     }

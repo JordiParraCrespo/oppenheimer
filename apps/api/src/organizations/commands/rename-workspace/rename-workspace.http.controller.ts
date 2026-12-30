@@ -41,7 +41,10 @@ export class RenameWorkspaceHttpController {
   @Version('1')
   @RequireScopes('workspaces:write')
   @CheckPolicies({ action: 'update', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Rename a workspace' })
+  @ApiOperation({
+    summary: 'Rename a workspace',
+    description: 'Changes the name alone; its members stay as they are.',
+  })
   @ApiResponse({ status: 200, type: WorkspaceResponseDto })
   async update(
     @Req() req: Request,

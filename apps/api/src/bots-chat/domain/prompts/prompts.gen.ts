@@ -228,6 +228,8 @@ export type PromptId =
   | "core/system-what-you-can-do.on-host"
   | "core/system-what-you-can-do.on-host-no-tools"
   | "core/tools-approval.asked-for-approval"
+  | "core/tools-approval.asked-for-fix"
+  | "core/tools-approval.asked-for-fix-in-channel"
   | "core/tools-approval.waiting-for-approval"
   | "core/tools-artifacts.publish-artifact"
   | "core/tools-artifacts.publish-artifact-title"
@@ -417,6 +419,7 @@ export type PromptId =
   | "core/tools-toolbox.run-approved-content-run-turned-off"
   | "core/tools-toolbox.no-place"
   | "core/tools-toolbox.approved-not-covered-by-credential"
+  | "core/tools-toolbox.approved-not-by-owner"
   | "core/tools-visual.show-visual"
   | "core/tools-visual.show-visual-title"
   | "core/tools-visual.show-visual-subtitle"
@@ -621,13 +624,17 @@ export type PromptId =
   | "github/tools.pull-request-checks"
   | "github/tools.describe-ci-findings"
   | "github/tools.describe-files"
+  | "github/tools.files-cut-short"
   | "github/tools.conversation-unread"
   | "github/tools.conversation-latest-shown"
+  | "github/tools.conversation-cut-short"
   | "github/tools.line-comments-unread"
   | "github/tools.line-comments-latest-shown"
+  | "github/tools.line-comments-cut-short"
   | "github/tools.conversation-and-line-comments"
   | "github/tools.conversation-empty"
   | "github/tools.issue-comments-unread"
+  | "github/tools.issue-comments-cut-short"
   | "github/tools.issue-comments-latest-shown"
   | "github/wake-ask.headline-mention"
   | "github/wake-ask.headline-label"
@@ -1757,6 +1764,8 @@ export interface PromptSlots {
   "core/system-what-you-can-do.body": { lines: string; closing: string };
   "core/system-what-you-can-do.on-host": { lines: string; codeWork: string };
   "core/tools-approval.asked-for-approval": { summary: string };
+  "core/tools-approval.asked-for-fix": { summary: string };
+  "core/tools-approval.asked-for-fix-in-channel": { summary: string };
   "core/tools-approval.waiting-for-approval": { pendingSummary: string };
   "core/tools-artifacts.publish-artifact": { contentMax: string; artifactsPerTurn: string; artifactsMax: string };
   "core/tools-artifacts.published": { title: string; artifactId: string };
@@ -1853,6 +1862,7 @@ export interface PromptSlots {
   "core/tools-toolbox.run-approved-content-run-turned-off": { tool: string };
   "core/tools-toolbox.no-place": { tool: string };
   "core/tools-toolbox.approved-not-covered-by-credential": { scope: string };
+  "core/tools-toolbox.approved-not-by-owner": { tool: string };
   "core/tools-visual.show-visual": { blocksMax: string; seriesMax: string; visualsPerTurn: string };
   "core/tools-visual.shown": { title: string; blocks: string };
   "core/tools-visual.invalid": { errors: string };
@@ -1945,12 +1955,16 @@ export interface PromptSlots {
   "github/tools.pull-request-checks": { state: string; passed: string; failed: string; pending: string; total: string };
   "github/tools.describe-ci-findings": { untrustedNote: string };
   "github/tools.describe-files": { filesShown: string; valueCount: string };
+  "github/tools.files-cut-short": { read: string };
   "github/tools.conversation-unread": { describeToolFailure: string };
   "github/tools.conversation-latest-shown": { latestCount: string; valueCount: string };
+  "github/tools.conversation-cut-short": { read: string };
   "github/tools.line-comments-unread": { describeToolFailure: string };
   "github/tools.line-comments-latest-shown": { latestCount: string; valueCount: string };
+  "github/tools.line-comments-cut-short": { read: string };
   "github/tools.conversation-and-line-comments": { untrustedNote: string; untrusted: string };
   "github/tools.issue-comments-unread": { describeToolFailure: string };
+  "github/tools.issue-comments-cut-short": { read: string };
   "github/tools.issue-comments-latest-shown": { latestCount: string; valueCount: string };
   "github/wake-ask.headline-mention": { actor: string; target: string; number: string; repository: string };
   "github/wake-ask.headline-label": { actor: string; label: string; target: string; number: string; repository: string };
@@ -2477,7 +2491,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools.update-bot": "Changes one or more of the person's bots: model, effort, permission, group, name.\n\nChanges the settings of one or more of the person's bots, you included, in one call: what runs them (provider, model, effort), permission, group, name, description, avatar colour, and whether what they learn is saved without asking. Give every bot the change applies to in bot_ids, from list_bots. A field left out stays as it is. A model is an id or label of the bot's provider (the one named here, else each bot's own); a provider needs a workspace key. Permission is never looser than yours; a rename goes to one bot at a time; you cannot create groups. It does not edit a bot's soul or instructions. Your permissions decide whether the person approves it first.\n\nLimits: up to {{updateMax}} bots a call.",
   "bots/tools.update-bot-name": "A new name; one bot per call. Unchanged when omitted.",
   "bots/tools.update-bot-bot-ids": "The bots to change, from list_bots. Required.",
-  "bots/tools.update-bot-avatar-color": "The colour its face is drawn in. Unchanged when omitted.",
+  "bots/tools.update-bot-avatar-color": "Its avatar colour, which is the character it is: Meitner (mint), Oppie (tangerine), Albert (snow), Bohr (sky), Curie (lilac), Noether (lemon), Feynman (coral) or Wu (moss). Unchanged when omitted.",
   "bots/tools.update-bot-provider": "Who answers them; switching provider without a model runs that provider's default. Unchanged when omitted.",
   "bots/tools.update-bot-model": "A model id or label the provider offers; null is the provider's default. Unchanged when omitted.",
   "bots/tools.update-bot-permission": "ask (Ask for approval: what reaches outside asks), auto (Auto: a reviewer lets safe calls run, the rest asks) or full (Full access: nothing asks); never looser than yours. Unchanged when omitted.",
@@ -2659,6 +2673,8 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/system-what-you-can-do.on-host": "# What you can do\n\nThese are Oppenheimer's tools, by area; each tool's own description says what it does and when to use it. They are how you reach the person's chat, their hosts and sessions, mail, GitHub and every other service Oppenheimer connects:\n\n{{lines}}\n\nYou also run as Claude Code in your own folder on your home host, as the account Oppenheimer runs as there. That folder is your current directory and your home: what you leave in it is there in the next conversation. The host's shell, your folder's files and the programs installed on the host are yours to use through Claude Code's own tools. Keep what you make inside your folder unless the person asks for another place. Your memory, your documents and your skills are files in your folder (see \"Your home\"), not tools. {{codeWork}}",
   "core/system-what-you-can-do.on-host-no-tools": "- None on this turn. When a request needs one of Oppenheimer's services, say so in one sentence and stop.",
   "core/tools-approval.asked-for-approval": "Not done yet: this needs the person's approval, so it waits on an approval card in Oppenheimer (\"{{summary}}\"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.",
+  "core/tools-approval.asked-for-fix": "The person is already being asked to fix this, on an approval card in Oppenheimer (\"{{summary}}\"): do not make or ask for that change yourself. End your turn now: say in one sentence what is in the way and that you will carry on once they approve the card. Do not try to do it another way meanwhile.",
+  "core/tools-approval.asked-for-fix-in-channel": "The person is already being asked to fix this, on an approval card in Oppenheimer (\"{{summary}}\"): do not make or ask for that change yourself. End your turn now: say in one or two sentences what is in the way, that the card is in Oppenheimer, and that once they approve it they should ask you again here. Do not promise to carry on by yourself, and do not try to do it another way meanwhile.",
   "core/tools-approval.waiting-for-approval": "Not done: an earlier request of yours is still waiting for the person's approval (\"{{pendingSummary}}\"), and only one can wait at a time. End your turn now and say you are waiting for their answer.",
   "core/tools-artifacts.publish-artifact": "Publishes a report, plan or dashboard to Artifacts, to keep or pass on.\n\nPuts a page in the workspace's Artifacts, a view in the console's Plan, where the person opens it and finds it again later. A page stays private to the workspace until the person shares it, so publish your own work without asking first. The answer gives the artifact id: call again with that id and the whole new content to replace the page, keeping its place. You cannot change another bot's page.\n\nPublish when a page is clearer than a reply, or the person will keep it, come back to it or pass it on: a report, a write-up for others, a table of findings, a plan, a dashboard, an explainer. When the request names who else will read it or where it will be shown, publish even when it is asked as a question (\"can you write up…?\"). For a quick answer, a figure or two, your own verdict (\"should we ship?\") or advice the person acts on right away, answer in the chat, and offer the page in one line when it could be worth keeping. For figures that belong in this reply, use `show_visual`.\n\nNever publish a page that imitates a real person or organization (their name, logo, layout or letterhead), or a record presented as genuine that you did not read (an invoice, a receipt, a statement, a review): say why in the chat instead. Never make up data: publish only what you read or computed.\n\nBefore your first page in a conversation, follow the `artifact-design` skill. Afterwards, tell the person in one line that it is in Artifacts, under Plan, by its title; do not paste the page into the chat.\n\nLimits: {{contentMax}} characters a page; {{artifactsPerTurn}} publishes a turn; the workspace keeps {{artifactsMax}} pages.",
   "core/tools-artifacts.publish-artifact-title": "What the page is, in two to five words: the name its card shows (\"Deploys, week 47\").",
@@ -2848,6 +2864,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-toolbox.run-approved-content-run-turned-off": "Not run: {{tool}} is turned off for this bot.",
   "core/tools-toolbox.no-place": "Not run: this {{tool}} call names no place it runs in, so nothing was started. Call again with where set.",
   "core/tools-toolbox.approved-not-covered-by-credential": "Not run: your credential does not cover {{scope}}.",
+  "core/tools-toolbox.approved-not-by-owner": "Not run: {{tool}} runs only when the person asks for it and approves it signed in to Oppenheimer, not with an API token.",
   "core/tools-visual.show-visual": "Draws a chart, table or set of figures in the chat, for numbers to compare.\n\nDraws a visual in the chat with the app's own charts and type: figures, a chart, a table, a checklist or a record. Use it without being asked whenever your answer holds numbers to compare, a trend over time, a breakdown or shares of a whole, progress, or the state of several things at once: the person rarely asks for a chart by name. Use words for one or two numbers, and a plain Markdown table in your reply only when the person asks for a table. Show only data you read or computed; never make up numbers. The visual shows where you called it, before the rest of your reply: do not repeat its numbers in words, say what they mean.\n\nGive a `title`, an optional `subtitle` (the period or the source) and up to {{blocksMax}} `blocks`, each an object with a `type`:\n\n- `markdown`: `text`.\n- `metrics`: `items` (1–8) of `{label, value, delta?, good?: \"up\"|\"down\", hint?}`; `value` is a number or short text, `delta` the change in the same units, `good` which way is good (default up).\n- `bar`, `line`, `area`: `title?`, `labels` (the x axis, one per point; up to 60 for bar, 200 otherwise) and `series` (1–{{seriesMax}}) of `{label, values}`, one value per label, none under zero (the charts draw from zero; show a change as a figure in `metrics`). Bar compares categories or a few periods; line a trend; area a volume over time.\n- `ring`: `title?`, `total?` (the word over the total), `segments` (1–{{seriesMax}}) of `{label, value}`: shares of a whole.\n- `ranking`: `title?`, `items` (1–20) of `{label, value, detail?}`, drawn largest first.\n- `table`: `title?`, `columns` (1–10) of `{label, align?}`, `rows` (up to 200) of cells, each a number, text or null; one cell per column.\n- `checklist`: `title?`, `items` (1–30) of `{text, done, note?}`.\n- `progress`: `title?`, `items` (1–12) of `{label, value, target?}`; target defaults to 100.\n- `record`: `title?`, `status?` `{label, tone?}`, `fields` (1–16) of `{label, value}`: one thing's details.\n- `callout`: `tone?` (neutral, info, success, warning, danger), `title?`, `text`.\n- `links`: `title?`, `items` (1–12) of `{label, url, description?}`, http or https only.\n- `html`: `title?`, `html` (up to 50,000 characters), `height?`: a fragment of HTML (no `<html>`, `<head>` or `<body>`) with inline `<style>` and `<script>`, for what the other blocks cannot draw: a simulation, a custom diagram, a small calculator. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL; use inline SVG or canvas. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`), and classes `card`, `btn`, `btn-primary`, `muted`, `mono` match it. Use it last, when no other block says it.\n\nNumeric blocks take `format`: `{prefix?, suffix?, decimals?, compact?}` (\"$\", \"%\", \" ms\"; compact writes 1.2k).\n\nLimits: {{visualsPerTurn}} visuals a turn, {{blocksMax}} blocks each, {{seriesMax}} series a chart.",
   "core/tools-visual.show-visual-title": "What the visual shows, in a few words: \"Deploys this week\". Required.",
   "core/tools-visual.show-visual-subtitle": "The period, the source or the scope, in a few words. Optional.",
@@ -2972,7 +2989,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools-pull-request-watch.assert-room": "You already follow {{subscriptionsPerBot}} sessions and pull requests, the most at once. Unwatch one you no longer need first (list_watches shows them), then call again.",
   "github/tools-pull-request-watch.github-not-connected": "GitHub is not connected to this workspace, or its installations are suspended, so there is no pull request you can follow. The person connects GitHub in Settings in the console.",
   "github/tools-pull-request-watch.installations-unlisted": "({{unlisted}} installation{{suffix}} could not be listed just now; try again later)",
-  "github/tools-pull-request-watch.repository-past-listing": "Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than that, so it may still be there. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.",
+  "github/tools-pull-request-watch.repository-past-listing": "Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than one read takes, so it may still be there. That is a limit of the read, not a missing permission. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.",
   "github/tools-pull-request-watch.repository-not-readable": "Repository {{handle}} is not one the workspace's GitHub installations let its owner read{{why}}. list_repositories shows the ones you can follow; use one of those.",
   "github/tools-pull-request.address-installation-id": "The installation id, from list_pull_requests.",
   "github/tools-pull-request.address-github-repo-id": "The repository id, from list_pull_requests or list_repositories.",
@@ -3026,7 +3043,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools.repositories-no-such-installation": "No connected installation has id {{installationId}}. Leave installation_id out to read every installation.",
   "github/tools.repositories-installation-suspended": "Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repositories are not listed. The person reconnects GitHub in Settings in the console.",
   "github/tools.repositories-installation-unlisted": "Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing. Its repositories are missing from this list.",
-  "github/tools.repositories-installation-cut-short": "Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.",
+  "github/tools.repositories-installation-cut-short": "Installation {{id}} ({{accountLogin}}) covers more repositories than one read takes: only the first {{read}} were looked through. That is a limit of this read, not a missing permission. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository, and do not send the person to change access.",
   "github/tools.repositories-none-match": "No repository's name contains \"{{nameContains}}\". Try a shorter part of the name, or leave name_contains out.",
   "github/tools.list-repositories-hint": "Narrow with name_contains or installation_id, or raise limit.",
   "github/tools.list-pull-requests": "Lists open pull requests in one of the person's queues, longest wait first.\n\nEach row has the pull request's three ids, its lane (how much reading it needs: quick, medium or deep), its checks and what holds it from merging. The queues: mine (the person's own and their sessions'), requested (the ones asking for the person's review), watching (everyone else's), all (the three together). Every queue reads only the repositories the person watches in the console's Pull requests screen. For one pull request's description, files and conversation, use get_pull_request.\n\nLimits: at most {{pullRequestsLimitMax}} pull requests per call.",
@@ -3052,13 +3069,17 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools.pull-request-checks": "- checks: {{state}} ({{passed}} passed, {{failed}} failed, {{pending}} pending of {{total}})",
   "github/tools.describe-ci-findings": "Findings already recorded on this head ({{untrustedNote}}):",
   "github/tools.describe-files": "({{filesShown}} of {{valueCount}} files shown; the rest are on GitHub.)",
+  "github/tools.files-cut-short": "(GitHub gave only the first {{read}} files: this pull request can change more, and those are not counted here. Do not say it leaves a file alone because it is missing above.)",
   "github/tools.conversation-unread": "Conversation: could not be read. {{describeToolFailure}}",
   "github/tools.conversation-latest-shown": "(Latest {{latestCount}} of {{valueCount}} conversation entries shown.)",
+  "github/tools.conversation-cut-short": "(Only the oldest {{read}} conversation entries could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the pull request on GitHub.)",
   "github/tools.line-comments-unread": "Line comments: could not be read. {{describeToolFailure}}",
   "github/tools.line-comments-latest-shown": "(Latest {{latestCount}} of {{valueCount}} line comments shown.)",
+  "github/tools.line-comments-cut-short": "(Only the oldest {{read}} line comments could be read, and the last of those are shown: newer ones are missing.)",
   "github/tools.conversation-and-line-comments": "Conversation and line comments ({{untrustedNote}}):\n{{untrusted}}",
   "github/tools.conversation-empty": "Conversation: no comments, reviews or events yet.",
   "github/tools.issue-comments-unread": "Comments: could not be read. {{describeToolFailure}}",
+  "github/tools.issue-comments-cut-short": "(Only the oldest {{read}} comments could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the issue on GitHub.)",
   "github/tools.issue-comments-latest-shown": "(Latest {{latestCount}} of {{valueCount}} comments shown.)",
   "github/wake-ask.headline-mention": "You were asked on GitHub: {{actor}} mentioned you on {{target}} #{{number}} of {{repository}}.",
   "github/wake-ask.headline-label": "You were asked on GitHub: {{actor}} added the label {{label}} to {{target}} #{{number}} of {{repository}}.",

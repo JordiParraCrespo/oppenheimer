@@ -26,6 +26,7 @@ import {
 import { missingProjectIds } from '../modules/projects/project.entity';
 import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
+import { inHostHome, type StartTaskSessionVariables } from '../modules/tasks/start-task-session';
 import {
   type MilestoneEntity,
   type MilestoneInput,
@@ -35,7 +36,7 @@ import {
   type TaskMove,
 } from '../modules/tasks/task.entity';
 import type { TaskBreakdown, TaskWalk } from '../modules/tasks/task-list';
-import type { StartedTaskSession, StartTaskSessionInput } from '../modules/tasks/tasks.repository';
+import type { StartedTaskSession } from '../modules/tasks/tasks.repository';
 import type {
   WorkAnalytics,
   WorkAnalyticsQuery,
@@ -849,31 +850,6 @@ export const useDeleteTask = mutation<void, string>({
   run: (app, id) => app.tasks.remove(id),
   update: (queryClient, _data, id) => settleTask(queryClient, id, null),
 });
-
-/**
- * A start's folder that is the host's home: only the host can say its path,
- * so the start asks it before posting. A marker, never a path, so it cannot
- * reach the API as one.
- */
-export const HOST_HOME = Symbol('host home');
-
-type HostSession = Extract<StartTaskSessionInput, { session: unknown }>['session'];
-
-/** New session's folder session, in the host's home before the host has named it. */
-export type HostHomeSessionInput = Omit<Extract<HostSession, { folder: string }>, 'folder'> & {
-  folder: typeof HOST_HOME;
-};
-
-type HostHomeStart = Omit<StartTaskSessionInput, 'session' | 'cloud'> & {
-  session: HostHomeSessionInput;
-  cloud?: never;
-};
-
-export type StartTaskSessionVariables = { id: string } & (StartTaskSessionInput | HostHomeStart);
-
-function inHostHome(input: StartTaskSessionInput | HostHomeStart): input is HostHomeStart {
-  return input.session?.folder === HOST_HOME;
-}
 
 /**
  * The home each start resolved, by its idempotency key: a retry of the same

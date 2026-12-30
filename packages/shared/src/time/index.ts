@@ -1,3 +1,4 @@
+export { addCalendarDays, calendarDaysBetween, mondayOf } from './calendar-day.js';
 export { Clock, FakeClock, systemClock } from './clock.js';
 export { Duration } from './duration.js';
 export { TimeArgumentError, type TimeErrorFactory, throwTimeErrorsAs } from './errors.js';

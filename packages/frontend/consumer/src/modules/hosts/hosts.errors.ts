@@ -46,4 +46,8 @@ export const HostsErrors = {
     code: 'HOSTS_CLIENT_011',
     message: "Failed to change the host's settings",
   },
+  FETCH_DIAGNOSIS_FAILED: {
+    code: 'HOSTS_CLIENT_012',
+    message: 'Failed to check the host',
+  },
 } as const satisfies Record<string, ErrorDefinition>;

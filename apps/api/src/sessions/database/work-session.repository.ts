@@ -17,9 +17,10 @@ import {
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import { type ConversationMark, conversationRenameDue } from '../domain/session-name.policy';
+import type { RecentFolder } from '../application/recent-folders.port';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
+import { type ConversationMark, conversationRenameDue } from '../domain/naming/session-name.policy';
 import {
   groupSessionHits,
   SESSION_NAME_HIT,
@@ -31,27 +32,25 @@ import {
   SESSION_EVENT_KINDS,
   type SessionFold,
 } from '../domain/session-state.policy';
-import type { SessionTurnFold } from '../domain/session-turn.policy';
+import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import {
   payloadBytes,
   SESSION_EVENT_PAYLOAD_MAX_BYTES,
   type WorkSessionEventEntity,
 } from '../domain/work-session-event.entity';
-import { HostFoldersMapper } from '../host-folders.mapper';
 import { SessionResource } from '../sessions.resource';
-import { WorkSessionMapper } from '../work-session.mapper';
-import { WorkSessionEventMapper } from '../work-session-event.mapper';
+import { HostFoldersMapper } from './host-folders.mapper';
 import { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
 import { SessionCheckoutRepository } from './session-checkout.repository';
 import { SessionCloudRunOrmEntity } from './session-cloud-run.orm-entity';
 import { SessionCloudRunRepository } from './session-cloud-run.repository';
 import { SessionTurnRepository } from './session-turn.repository';
+import { WorkSessionMapper } from './work-session.mapper';
 import { WorkSessionOrmEntity } from './work-session.orm-entity';
 import type {
   HostSessionRow,
   NewSessionEvent,
-  RecentFolder,
   SessionAppendOutcome,
   SessionAttachRow,
   SessionCreateOutcome,
@@ -63,6 +62,7 @@ import type {
   SessionSearchMatch,
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
+import { WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventRepository } from './work-session-event.repository';
 
 /** Sessions the system's own reads load at a time (`inBatches`). */
@@ -282,6 +282,18 @@ export class WorkSessionRepository
     return outcome;
   }
 
+  whileStopOwed(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<boolean>,
+  ): Promise<boolean> {
+    return this.outbox.transaction(async (manager) => {
+      const locked = await this.lock(manager, session.id);
+      const owed = locked ? this.mapper.foldOf(locked).stopOwedSince : null;
+      return owed?.getTime() === since.getTime() ? send() : false;
+    });
+  }
+
   async appendConversationName(
     session: WorkSessionEntity,
     event: NewSessionEvent,
@@ -472,8 +484,9 @@ export class WorkSessionRepository
       eventSince = `AND e."occurredAt" >= $${values.length}`;
       nameSince = `AND COALESCE(s."lastEventAt", s."createdAt") >= $${values.length}`;
     }
-    // Literals, not parameters: the planner proves the partial index's
-    // predicate from them. They are the policy's own constants.
+    // The kinds are literals: they prove the partial index's predicate in any
+    // plan, a bound value only in one made for that value. They are the
+    // policy's own constants.
     const kinds = SESSION_SEARCH_KINDS.map((kind) => `'${kind.replace(/'/g, "''")}'`).join(', ');
     const words = `websearch_to_tsquery('simple', $${at + 1})`;
     const eventWords = `work_session_event_search_vector(e."kind", e."payload")`;
@@ -643,6 +656,28 @@ export class WorkSessionRepository
     });
   }
 
+  async findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]> {
+    const records = await this.unscopedQuery(
+      'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
+    )
+      .where('session.hostId = :hostId', { hostId })
+      // The states spelled as the hello's read spells them, so it is the same index.
+      .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
+      .andWhere(
+        `(session.stopOwedSince IS NOT NULL OR
+          (session.state = 'open' AND session.stoppedAt IS NOT NULL AND session.id = ANY(:held)))`,
+        { held: [...heldSessionIds] },
+      )
+      .orderBy('session.createdAt', 'ASC')
+      .getMany();
+    if (records.length === 0) return [];
+    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
+    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  }
+
   findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.running(
@@ -737,6 +772,19 @@ export class WorkSessionRepository
     return this.running('a host asking for a child proved the parent runs on it; this is a count')
       .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
       .getCount();
+  }
+
+  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+    const [row]: { held: boolean }[] = await this.dataSource.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM "work_session"
+          WHERE ("createdByUserId" = $1
+                 OR "hostId" IN (SELECT "id" FROM "host" WHERE "ownerUserId" = $1))
+            AND NOT ("organizationId" = ANY($2::uuid[]))
+       ) AS "held"`,
+      [userId, organizationIds],
+    );
+    return row.held;
   }
 
   async eraseWorkspace(organizationId: string): Promise<void> {
@@ -896,7 +944,7 @@ export class WorkSessionRepository
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
                 "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
                 "lastActivityAt" = $31, "lastActivitySeq" = $32,
-                "launchRemoteProject" = $33,
+                "launchRemoteProject" = $33, "stopOwedSince" = $34,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -933,6 +981,7 @@ export class WorkSessionRepository
           record.lastActivityAt,
           record.lastActivitySeq,
           record.launchRemoteProject,
+          record.stopOwedSince,
         ],
       );
       await this.turns.writeChanged(manager, session);

@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { adminConfig } from '../admin.config';
 import { retentionConfig } from '../retention.config';
 import { throttlingConfig } from '../throttling.config';
 
@@ -7,7 +8,7 @@ import { throttlingConfig } from '../throttling.config';
  * them: each factory parsed against an empty environment, so a spec asserts
  * against the real defaults instead of repeating their numbers.
  */
-const factories = { retention: retentionConfig, throttling: throttlingConfig };
+const factories = { admin: adminConfig, retention: retentionConfig, throttling: throttlingConfig };
 
 type Sections = { [K in keyof typeof factories]: ReturnType<(typeof factories)[K]> };
 
@@ -17,6 +18,7 @@ export function configDefaults(): Sections {
   process.env = {};
   try {
     return {
+      admin: factories.admin(),
       retention: factories.retention(),
       throttling: factories.throttling(),
     };
@@ -29,6 +31,7 @@ export function configDefaults(): Sections {
 export function configStub(overrides: { [K in keyof Sections]?: Partial<Sections[K]> } = {}) {
   const defaults = configDefaults();
   return new ConfigService({
+    admin: { ...defaults.admin, ...overrides.admin },
     retention: { ...defaults.retention, ...overrides.retention },
     throttling: { ...defaults.throttling, ...overrides.throttling },
   });

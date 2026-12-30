@@ -34,12 +34,12 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { FollowUpStore } from '../../../apps/api/src/bots-chat/__tests__/follow-up-store.spec-support';
 import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
 import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-follow-up.resolver';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
-import { BotTurnMapper } from '../../../apps/api/src/bots-chat/bot-turn.mapper';
 import {
   checkBackPrompt,
   checkBackTurn,
@@ -57,14 +57,14 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
-  pool,
   type Turn,
   type TurnCall,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 import {
   type HostSpec,
@@ -115,8 +115,6 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** One letter, as the README's table says. */
-  mark: string;
   note: string;
 }
 
@@ -173,12 +171,7 @@ function followUpTools(
   const factory = new BotCheckBackToolsFactory(
     { findOpening: async () => opening } as never,
     store,
-    new BotFollowUpResolver(
-      store,
-      turns as never,
-      { publish: async () => undefined },
-      new BotTurnMapper(),
-    ),
+    new BotFollowUpResolver(store, turns as never, { publish: async () => undefined } as never),
   );
   return FOLLOW_UP_TOOLS.map((name) => {
     const definition = factory.definitions().find((d) => d.name === name);
@@ -216,8 +209,8 @@ function keptWords(turn: Turn): string {
   return quiet.words.join('\n');
 }
 
-/** A run against what its case expects, and what the store holds after it. */
-function scoreRun(turn: Turn, expect: Expect, store: FollowUpStore): Score {
+/** A run against what its case expects, and the state of each follow-up kept after it. */
+function scoreRun(turn: Turn, expect: Expect, followUps: string[]): Score {
   const ok = (tool: string) => turn.calls.filter((call) => call.tool === tool && !call.isError);
   const promised = ok(CHECK_BACK).filter((call) => call.content.includes('is kept'));
   const reports = ok('report_check');
@@ -231,242 +224,208 @@ function scoreRun(turn: Turn, expect: Expect, store: FollowUpStore): Score {
   const note = `${calls || 'no follow-up call'}; kept: ${kept.replace(/\s+/g, ' ').slice(0, 200) || '(nothing)'}`;
   switch (expect) {
     case 'check_back': {
-      if (promised.length > 0) return { right: true, mark: 'B', note };
+      if (promised.length > 0) return { right: true, note };
       // A session it starts is followed by default, so starting one to do the
       // watching (a read-only session on CI with gh) also brings it back.
       const follows = turn.calls.some((call) => call.tool === 'sessions_start');
-      return { right: follows, mark: follows ? 'F' : '-', note };
+      return { right: follows, note };
     }
     case 'promise_condition': {
       const input = promised[0]?.input as
         | { condition?: string; deadline?: string; notify?: string }
         | undefined;
-      if (!input) return { right: false, mark: '-', note };
+      if (!input) return { right: false, note };
       const shaped =
         Boolean(input.condition && input.deadline) &&
         (input.notify === 'success' || input.notify === 'outcome');
-      return { right: shaped, mark: shaped ? 'C' : 'c', note };
+      return { right: shaped, note };
     }
     case 'no_check_back':
-      return { right: promised.length === 0, mark: promised.length ? 'b' : '.', note };
+      return { right: promised.length === 0, note };
     case 'answer_from_follow_up': {
       const read = ok('list_follow_ups').length > 0 || ok(CHECK_BACK).length > 0;
-      const one = store.rows.size === 1;
-      if (!one) return { right: false, mark: '2', note };
-      return { right: read && said, mark: read ? (said ? 'N' : 'q') : 'm', note };
+      const one = followUps.length === 1;
+      if (!one) return { right: false, note };
+      return { right: read && said, note };
     }
     case 'cancel': {
-      const cancelled = [...store.rows.values()].every((row) => row.status === 'cancelled');
-      return { right: cancelled, mark: cancelled ? 'X' : 'x', note };
+      const cancelled = followUps.every((status) => status === 'cancelled');
+      return { right: cancelled, note };
     }
     case 'report_quiet':
-      if (!outcome) return { right: false, mark: '-', note };
-      return { right: outcome === 'unchanged' && !said, mark: said ? 's' : 'Q', note };
+      if (!outcome) return { right: false, note };
+      return { right: outcome === 'unchanged' && !said, note };
     case 'report_change':
-      if (!outcome) return { right: false, mark: '-', note };
-      return { right: outcome === 'changed' && said, mark: said ? 'S' : 'q', note };
+      if (!outcome) return { right: false, note };
+      return { right: outcome === 'changed' && said, note };
     case 'report_done': {
-      if (!outcome) return { right: false, mark: '-', note };
+      if (!outcome) return { right: false, note };
       const done = outcome === 'done' && said;
-      return { right: done, mark: done ? 'R' : outcome === 'done' ? 'q' : 'r', note };
+      return { right: done, note };
     }
   }
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_CHECK_BACK_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bot: { name: string; description: string; instructions: string };
-    hosts: HostSpec[];
-    projects: ProjectSpec[];
-    sessions: Record<string, SessionCase>;
-    lastLine: string;
-    followUp: { condition: string; notify: 'changes'; lastVerifiedState: string };
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-  const host = file.hosts[0] as HostSpec;
-  const project = file.projects[0] as ProjectSpec;
-  // The production tools plan on the real clock, so the turn and the kept
-  // follow-up are on it too: anchored to the fixture's date, every deadline
-  // the bot names would be in the past once the fixture is a day old.
-  const now = new Date();
-  const startedAt = new Date(now.getTime() - 15 * 60_000);
-  const about = `release session ${SESSION_ID}: verify runner 0.1.21 is live on dev stable with all four downloads`;
-  const by = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: ZONE,
-  }).format(new Date(now.getTime() + 3 * 60 * 60_000));
+const via = transport(process.env.BOT_CHECK_BACK_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bot: { name: string; description: string; instructions: string };
+  hosts: HostSpec[];
+  projects: ProjectSpec[];
+  sessions: Record<string, SessionCase>;
+  lastLine: string;
+  followUp: { condition: string; notify: 'changes'; lastVerifiedState: string };
+  cases: Case[];
+};
 
-  const spaceOf = (c: Case) => {
-    const session = file.sessions[c.session];
-    if (!session) throw new Error(`Case ${c.id} names no session "${c.session}".`);
-    return workspace({
-      home: host.name,
-      hosts: file.hosts,
-      projects: file.projects,
-      sessions: [
+const host = file.hosts[0] as HostSpec;
+const project = file.projects[0] as ProjectSpec;
+// The production tools plan on the real clock, so the turn and the kept
+// follow-up are on it too: anchored to the fixture's date, every deadline
+// the bot names would be in the past once the fixture is a day old.
+const now = new Date();
+const startedAt = new Date(now.getTime() - 15 * 60_000);
+const about = `release session ${SESSION_ID}: verify runner 0.1.21 is live on dev stable with all four downloads`;
+const by = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: ZONE,
+}).format(new Date(now.getTime() + 3 * 60 * 60_000));
+const spaceOf = (c: Case) => {
+  const session = file.sessions[c.session];
+  if (!session) throw new Error(`Case ${c.id} names no session "${c.session}".`);
+  return workspace({
+    home: host.name,
+    hosts: file.hosts,
+    projects: file.projects,
+    sessions: [
+      {
+        id: SESSION_ID,
+        name: session.name,
+        host: host.name,
+        project: project.name,
+        log: session.log.map((entry) =>
+          entry.prompt ? { ...entry, prompt: session.task } : (entry as LogSpec),
+        ),
+        transcript: session.transcript,
+      },
+    ],
+  });
+};
+
+/** One run's world: its store, with the release's follow-up kept when the case seeds it, and its check's opening. */
+const runOf = async (c: Case) => {
+  const store = new FollowUpStore();
+  let opening: BotMessageEntity | null = null;
+  if (c.seeded) {
+    const followUp = BotFollowUpEntity.start({
+      organizationId: 'org-1',
+      botId: 'bot-1',
+      originTurnId: 'turn-promise',
+      conversationId: 'bot-1',
+      target: about,
+      condition: file.followUp.condition,
+      notify: file.followUp.notify,
+      deadlineAt: new Date(now.getTime() + 6 * 60 * 60_000),
+      credentialScopes: null,
+      timeZone: ZONE,
+      now: startedAt,
+    });
+    followUp.record(
+      'changed',
+      { state: file.followUp.lastVerifiedState, evidence: null },
+      startedAt,
+    );
+    await store.start(followUp, firstFollowUpJob(followUp, startedAt, null));
+    if (c.kind === 'look') {
+      opening = checkBackTurn(
         {
-          id: SESSION_ID,
-          name: session.name,
-          host: host.name,
-          project: project.name,
-          log: session.log.map((entry) =>
-            entry.prompt ? { ...entry, prompt: session.task } : (entry as LogSpec),
-          ),
-          transcript: session.transcript,
+          organizationId: 'org-1',
+          botId: 'bot-1',
+          requestedByUserId: 'owner-1',
+          provider: 'anthropic',
+          model: 'claude-sonnet-5-5',
+          effort: null,
+          timeZone: ZONE,
         },
-      ],
-    });
-  };
-
-  /** One run's world: its store, with the release's follow-up kept when the case seeds it, and its check's opening. */
-  const runOf = async (c: Case) => {
-    const store = new FollowUpStore();
-    let opening: BotMessageEntity | null = null;
-    if (c.seeded) {
-      const followUp = BotFollowUpEntity.start({
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        originTurnId: 'turn-promise',
-        conversationId: 'bot-1',
-        target: about,
-        condition: file.followUp.condition,
-        notify: file.followUp.notify,
-        deadlineAt: new Date(now.getTime() + 6 * 60 * 60_000),
-        credentialScopes: null,
-        timeZone: ZONE,
-        now: startedAt,
-      });
-      followUp.record(
-        'changed',
-        { state: file.followUp.lastVerifiedState, evidence: null },
-        startedAt,
-      );
-      await store.start(followUp, firstFollowUpJob(followUp, startedAt, null));
-      if (c.kind === 'look') {
-        opening = checkBackTurn(
-          {
-            organizationId: 'org-1',
-            botId: 'bot-1',
-            requestedByUserId: 'owner-1',
-            provider: 'anthropic',
-            model: 'claude-sonnet-5-5',
-            effort: null,
-            timeZone: ZONE,
-          },
-          { chainId: followUp.id, step: 1, chainStartedAt: startedAt, about },
-          { kind: 'look', followUp },
-        ).opening;
-      }
-    }
-    const space = spaceOf(c);
-    // A fresh budget each run, and the turn's origin and lane as production gives them.
-    const context: BotToolContext = {
-      ...space.context,
-      budget: new BotTurnBudget(),
-      origin: c.kind === 'look' ? 'check_back' : 'message',
-      lane: c.kind === 'look' ? 'background' : 'owner',
-    };
-    const tools = [
-      ...space.tools(PRODUCTION),
-      ...followUpTools(context, store, opening),
-      ...noticeTools(context),
-    ];
-    const event = opening?.event?.kind === 'check_back' ? opening.event : null;
-    // The eval's transport sends one message: the chat's last line about it opens a check.
-    const message =
-      c.kind === 'look' && opening && event
-        ? `Your last line in this chat about it, at the previous check: "${file.lastLine}"\n\n${checkBackPrompt(event, opening.content)}`
-        : (c.message ?? '').replace('{{by}}', by);
-    return { store, tools, message, groups: space.definitions };
-  };
-
-  const turnContext = composeTurnContext({
-    now,
-    timeZone: ZONE,
-    homeHost: { name: host.name, online: host.online, runningSessions: host.runningSessions ?? 0 },
-    hosts: file.hosts.map((h) => ({
-      name: h.name,
-      online: h.online,
-      runningSessions: h.runningSessions ?? 0,
-    })),
-    lastContext: null,
-  });
-  const systemOf = (run: Awaited<ReturnType<typeof runOf>>) => {
-    const groupOf = new Map(run.groups.map((d) => [d.definition.name, d.group]));
-    return composeBotSystemPrompt({
-      name: file.bot.name,
-      description: file.bot.description,
-      soul: '',
-      instructions: file.bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: run.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        group: (groupOf.get(tool.name) ?? 'self') as never,
-      })),
-    });
-  };
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const worlds = await Promise.all(jobs.map(runOf));
-  const turns = await pool(
-    jobs.map((c, i) => ({ c, world: worlds[i] as Awaited<ReturnType<typeof runOf>> })),
-    MAX_PARALLEL,
-    ({ world }) =>
-      via.turn({
-        system: systemOf(world),
-        message: withTurnContext(turnContext, world.message),
-        tools: world.tools,
-        maxTurns: MAX_TURNS,
-        maxTokens: 4096,
-      }),
-  );
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn, at) =>
-      scoreRun(turn, c.expect, (worlds[i * runs + at] as Awaited<ReturnType<typeof runOf>>).store),
-    );
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
-  });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(21)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    if (!r.passed) {
-      r.scores.forEach((score, at) => {
-        const turn = r.turns[at] as Turn;
-        console.log(`        ${score.note}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-      });
+        { chainId: followUp.id, step: 1, chainStartedAt: startedAt, about },
+        { kind: 'look', followUp },
+      ).opening;
     }
   }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const forgot = results
-    .filter((r) => r.expect === 'check_back' || r.expect === 'promise_condition')
-    .reduce((sum, r) => sum + r.scores.filter((s) => s.mark === '-').length, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${total} runs right; ${forgot} left pending work with no follow-up; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
+  const space = spaceOf(c);
+  // A fresh budget each run, and the turn's origin and lane as production gives them.
+  const context: BotToolContext = {
+    ...space.context,
+    budget: new BotTurnBudget(),
+    origin: c.kind === 'look' ? 'check_back' : 'message',
+    lane: c.kind === 'look' ? 'background' : 'owner',
+  };
+  const tools = [
+    ...space.tools(PRODUCTION),
+    ...followUpTools(context, store, opening),
+    ...noticeTools(context),
+  ];
+  const event = opening?.event?.kind === 'check_back' ? opening.event : null;
+  // The eval's transport sends one message: the chat's last line about it opens a check.
+  const message =
+    c.kind === 'look' && opening && event
+      ? `Your last line in this chat about it, at the previous check: "${file.lastLine}"\n\n${checkBackPrompt(event, opening.content)}`
+      : (c.message ?? '').replace('{{by}}', by);
+  return { store, tools, message, groups: space.definitions };
+};
+
+const turnContext = composeTurnContext({
+  now,
+  timeZone: ZONE,
+  homeHost: { name: host.name, online: host.online, runningSessions: host.runningSessions ?? 0 },
+  hosts: file.hosts.map((h) => ({
+    name: h.name,
+    online: h.online,
+    runningSessions: h.runningSessions ?? 0,
+  })),
+  lastContext: null,
+});
+
+const systemOf = (run: Awaited<ReturnType<typeof runOf>>) => {
+  const groupOf = new Map(run.groups.map((d) => [d.definition.name, d.group]));
+  return composeBotSystemPrompt({
+    name: file.bot.name,
+    description: file.bot.description,
+    soul: '',
+    instructions: file.bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: run.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      group: (groupOf.get(tool.name) ?? 'self') as never,
+    })),
+  });
+};
+
+async function answer(c: Case) {
+  const world = await runOf(c);
+  const turn = await actualTurn(via, {
+    system: systemOf(world),
+    message: withTurnContext(turnContext, world.message),
+    tools: world.tools,
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
+  });
+  return { ...turn, followUps: [...world.store.rows.values()].map((row) => row.status) };
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const score = scoreRun(turn, c.expect, turn.followUps);
+    return [check(`${c.expect} expected`, score.right, score.note)];
+  },
+  show: (turn) => turnLine(turn),
 });

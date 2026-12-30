@@ -30,18 +30,12 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
-// Started is the cloud session `claude --cloud` made.
-type Started struct {
-	// ID is the cloud session's id, `session_…`.
-	ID string
-	// URL is its page on claude.ai/code.
-	URL string
-	// Title is the name Claude Code gave it, when it printed one.
-	Title string
-}
+// Started is the cloud session a start made.
+type Started = domain.CloudStarted
 
 // Starter runs `claude --cloud`. The zero value runs `claude` from PATH with
 // a two-minute limit.
@@ -171,10 +165,10 @@ func (s Starter) Start(ctx context.Context, dir, prompt string, flags []string) 
 
 	out := &transcript{}
 	copied := make(chan struct{})
-	go func() {
+	crash.Go("reading a cloud start", func() {
+		defer close(copied)
 		_, _ = io.Copy(out, term)
-		close(copied)
-	}()
+	})
 
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
@@ -228,10 +222,10 @@ func startProcess(cmd *exec.Cmd) (*process, *os.File, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	go func() {
+	crash.Go("waiting for a cloud start", func() {
+		defer close(p.exited)
 		p.err = cmd.Wait()
-		close(p.exited)
-	}()
+	})
 	return p, term, nil
 }
 

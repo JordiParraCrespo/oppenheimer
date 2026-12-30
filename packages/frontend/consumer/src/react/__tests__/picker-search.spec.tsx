@@ -56,6 +56,14 @@ describe('useSettledSearch', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(result.current.term).toBe('wallet');
   });
+
+  it('leaves no timer behind when the picker goes', () => {
+    const { result, unmount } = renderHook(() => useSettledSearch());
+    act(() => result.current.search('web'));
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe('pickerReadOf', () => {

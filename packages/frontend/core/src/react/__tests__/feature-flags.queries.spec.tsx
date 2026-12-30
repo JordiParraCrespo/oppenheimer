@@ -78,6 +78,18 @@ describe('useFeatureFlag', () => {
     await waitFor(() => expect(recordExposure).toHaveBeenCalledWith('api_token_creation', false));
     expect(recordExposure).not.toHaveBeenCalledWith('api_token_creation', true);
   });
+
+  it('reports a value a refetch changed, and each value once however often it renders', async () => {
+    const { wrapper, get, recordExposure, queryClient } = setup({ api_token_creation: false });
+    const { rerender } = renderHook(() => useFeatureFlag('api_token_creation'), { wrapper });
+    await waitFor(() => expect(recordExposure).toHaveBeenCalledTimes(1));
+    rerender();
+
+    get.mockResolvedValue({ version: 'v2', flags: { api_token_creation: true } });
+    await act(() => queryClient.invalidateQueries({ queryKey: featureFlagKeys.all }));
+    await waitFor(() => expect(recordExposure).toHaveBeenCalledTimes(2));
+    expect(recordExposure.mock.calls.map(([, value]) => value)).toEqual([false, true]);
+  });
 });
 
 describe('sticky reads', () => {

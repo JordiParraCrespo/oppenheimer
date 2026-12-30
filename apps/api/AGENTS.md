@@ -15,8 +15,9 @@ to get wrong.
 **Any operation that shapes, normalizes, or builds a data structure belongs in a
 mapper — not inline in a service, handler, or controller.** This includes:
 
-- Domain ↔ ORM ↔ response-DTO conversion (`Mapper<Domain, Orm, Response>`:
-  `toPersistence` / `toDomain` / `toResponse`).
+- Domain ↔ ORM conversion (`toPersistence` / `toDomain`, in `database/`) and
+  domain → response DTO (`toResponse`, in `dtos/`). Where each mapper goes is
+  `ARCHITECTURE.md`, "Mapper".
 - Building a props object for a domain method (e.g. a `toSyncProps(data)` that
   assembles the fields for `entity.sync(props)`).
 - Normalizing an external API result into a DTO (coercion, date parsing,
@@ -39,31 +40,38 @@ helper, so callers pass values cast-free. Never write `x as unknown as { ... }`
 double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts
-// GOOD — mapper narrows once; the service is cast-free
-export function mapMember(input: unknown): MemberResponseDto {
-  const m = asRecord(input);
-  return {
-    id: String(m.id),
-    userId: String(m.userId),
-    role: String(m.role) /* ... */,
-  };
+// GOOD — the mapper narrows once; the gateway is cast-free
+export class OrganizationAuthMapper {
+  static toMember(input: unknown): MemberResponseDto {
+    const m = asRecord(input);
+    return {
+      id: String(m.id),
+      userId: String(m.userId),
+      role: String(m.role) /* ... */,
+    };
+  }
 }
-// service:  return mapMember(unwrap(result, 'member'));
+// gateway:  return OrganizationAuthMapper.toMember(unwrap(result, 'member'));
 
-// BAD — dirty casts leaking into the service
+// BAD — dirty casts leaking into the gateway
 const member =
   (result as unknown as { member?: Raw }).member ?? (result as unknown as Raw);
 ```
 
-Shared shaping helpers (`asRecord`, `asArray`, `unwrap`, `unwrapArray`) live in
-`src/auth/infrastructure/better-auth.util.ts`.
+For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
+`unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
+`infrastructure/` and the two mappers that the import rule
+`better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
+is not narrowed with them: where a helper for that goes is "Reuse" in
+`.agents/rules/readable-code.md`.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the
-plural name. Array and envelope mappers belong on the aggregate's mapper beside
-the scalar ones, as methods. Where Better Auth owns the record and there is no
-aggregate, the same holds: `admin-user.mapper.ts` and `organization.mapper.ts`
-are one class each, a static method per shape the plugin returns.
+plural name. Array and envelope mappers belong on the aggregate's response mapper
+beside the scalar ones, as methods. Where Better Auth owns the record and there is no
+aggregate, the same holds: `infrastructure/admin-user.mapper.ts` and
+`infrastructure/organization-auth.mapper.ts` are one class each, a static method
+per shape the plugin returns.
 
 ## What a model is told is prose, in `domain/prompts/`
 
@@ -116,11 +124,11 @@ prompt, or raise the number and say why. The same spec fails a prompt no
 source file reads.
 
 `pnpm check:prompt-strings` holds the other side: in a module that has
-prompt files, a sentence written as a string literal fails (four words and
-28 characters or more; an exception's message, a log line and a query are
-not counted). Text that is not for a model (shown to the person, stored as
-state) is listed in the check's ledger with why; `--excused` lists every
-sentence it passes over and the place that excuses it.
+prompt files, and in those inside it, a sentence written as a string literal
+fails (four words and 28 characters or more; an exception's message, a log
+line and a query are not counted). Text that is not for a model (shown to the
+person, stored as state) is listed in the check's ledger with why; `--excused`
+lists every sentence it passes over and the place that excuses it.
 
 ## Delegating façades (organizations, admin)
 
@@ -212,11 +220,12 @@ copy of every row it deletes. The handlers of `update-user`, `delete-user`,
 are the worked examples.
 
 **Wrap every `auth.api.*` call in the module's own invoker** —
-`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`)
-or `invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`), both built
-with `betterAuthInvoker` and kept beside the gateways that call them. They fold Better Auth's `APIError` onto the module's error
-catalog so the response is a proper problem document with an `ORG_*`/`ADMIN_*`
-code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
+`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`),
+`invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`) or `invokeProfileApi`
+(`profile/infrastructure/profile-error.util.ts`), each built
+with `betterAuthInvoker` and kept beside the gateways that call it. They fold Better Auth's `APIError` onto the module's error
+catalog so the response is a proper problem document with an `ORG_*`,
+`ADMIN_*` or `PROFILE_*` code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 `HttpException` here loses the code entirely — see "Structured errors" in
 `.agents/rules/nestjs-architecture.md`.
 
@@ -273,7 +282,7 @@ pnpm --filter @oppenheimer/api arch               # dependency-cruiser boundary 
 pnpm --filter @oppenheimer/api test               # unit tests
 pnpm --filter @oppenheimer/api test:integration   # needs Docker (Postgres + Redis)
 pnpm --filter @oppenheimer/api test:relay-e2e     # the real Go runner against the relay (go, tmux, git, network)
-pnpm migration:new <module> <PascalName>          # start a migration: src/<module>/database/migrations/<now>-<Name>.ts (`shared` when it spans modules: src/database/migrations/)
+pnpm migration:new <module> <PascalName>          # start a migration: src/<module>/database/migrations/<now>-<Name>.ts (<module>/modules/<part> for one inside another, `shared` when it spans modules: src/database/migrations/)
 pnpm --filter @oppenheimer/api migration:generate -- src/<module>/database/migrations/<Name>  # diff entities against a database (foreign keys are not in the entities)
 pnpm --filter @oppenheimer/api migration:run
 pnpm --filter @oppenheimer/api generate:openapi   # emit openapi.json

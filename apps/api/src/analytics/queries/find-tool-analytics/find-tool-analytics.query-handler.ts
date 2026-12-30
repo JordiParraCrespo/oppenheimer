@@ -2,7 +2,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { ToolSourcesResolver } from '../../application/tool-sources.resolver';
 import type { ToolAnalyticsResponseDto } from '../../dtos/tool-analytics.response.dto';
-import { ToolAnalyticsMapper } from '../../tool-analytics.mapper';
+import { ToolAnalyticsResponseMapper } from '../../dtos/tool-analytics-response.mapper';
 import { FindToolAnalyticsQuery } from './find-tool-analytics.query';
 
 /**
@@ -17,7 +17,7 @@ export class FindToolAnalyticsQueryHandler
 {
   constructor(
     private readonly sources: ToolSourcesResolver,
-    private readonly mapper: ToolAnalyticsMapper,
+    private readonly mapper: ToolAnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, range }: FindToolAnalyticsQuery): Promise<ToolAnalyticsResponseDto> {

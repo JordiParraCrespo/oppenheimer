@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { RepositoryAccessPort } from '../../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../../github/github.di-tokens';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
-import type { HostKeyPort } from '../../../hosts/application/host-key.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
+import type { HostKeyPort } from '../../../hosts/application/credentials/host-key.port';
 import { HOST_ACCESS, HOST_KEY } from '../../../hosts/hosts.di-tokens';
-import { RepositoryTokenFactory } from '../../application/repository-token.factory';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import { RepositoryTokenFactory } from '../../application/launch/repository-token.factory';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import { SESSION_DISPATCH } from '../../sessions.di-tokens';
 import { PrepareSessionCommand } from './prepare-session.command';

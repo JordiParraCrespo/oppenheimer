@@ -18,3 +18,5 @@ export const HostFileNotParkedError = classes.FILE_NOT_PARKED;
 export const HostOfflineError = classes.OFFLINE;
 export const HostChangedConcurrentlyError = classes.CHANGED_CONCURRENTLY;
 export const HostDesktopTicketUnavailableError = classes.DESKTOP_TICKET_UNAVAILABLE;
+export const HostDiagnosisUnsupportedError = classes.DIAGNOSIS_UNSUPPORTED;
+export const HostDiagnosisUnansweredError = classes.DIAGNOSIS_UNANSWERED;

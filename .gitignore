@@ -10,6 +10,8 @@ apps/mobile/ios/
 apps/mobile/android/
 packages/frontend/design-system/mobile/assets/icons/nanoicons/
 .docusaurus/
+.astro/
+.tanstack/
 *.tsbuildinfo
 node-compile-cache/
 
@@ -72,6 +74,8 @@ go.work.sum
 .stack/
 # What the bot evals checked (scripts/evals/bot-turn.ts, .agents/hooks/verification.mjs)
 /.evals/
+# The briefs of a practice review, what was found and its record (scripts/practice-review.mjs)
+.practices/
 
 # Local storage (STORAGE_PROVIDER=local, UPLOAD_DIR=./uploads): avatars and
 # chat images the API and the e2e suite write, which otherwise stop the next
@@ -85,3 +89,6 @@ e2e/tests/screens/local/
 
 # IP databases fetched by scripts/geoip/fetch-dbip.mjs
 .data/
+
+# The mascots' clips: rendered here, served from R2 (packages/mascots/README.md)
+packages/mascots/assets/*/*.mp4

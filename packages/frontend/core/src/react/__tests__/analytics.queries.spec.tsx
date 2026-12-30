@@ -139,6 +139,14 @@ describe('usePageView', () => {
 
     await waitFor(() => expect(pageView).toHaveBeenCalledWith('/settings'));
     expect(pageView).toHaveBeenCalledTimes(2);
+
+    // Going back to a page is a view of it too.
+    rerender({ path: '/dashboard' });
+    expect(pageView.mock.calls.map(([path]) => path)).toEqual([
+      '/dashboard',
+      '/settings',
+      '/dashboard',
+    ]);
   });
 
   it('does not re-record when the path is unchanged', async () => {

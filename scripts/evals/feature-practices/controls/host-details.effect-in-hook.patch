@@ -1,0 +1,36 @@
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/hooks/use-on-reconnect.ts b/apps/web/src/hosts/dialogs/host-details-dialog/hooks/use-on-reconnect.ts
+new file mode 100644
+index 000000000..666008fc1
+--- /dev/null
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/hooks/use-on-reconnect.ts
+@@ -0,0 +1,8 @@
++import { useEffect } from 'react';
++
++/** Calls `run` as the dialog opens on an online host, and each time the host comes back. */
++export function useOnReconnect(online: boolean, run: () => unknown) {
++  useEffect(() => {
++    if (online) void run();
++  }, [online, run]);
++}
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+index e842702ef..69375844d 100644
+--- a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+@@ -5,6 +5,7 @@ import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
+ import { ErrorAlert, formatRelativeTime, useLocale } from '@oppenheimer/frontend-web';
+ import { Link } from '@tanstack/react-router';
+ import { useTranslation } from 'react-i18next';
++import { useOnReconnect } from './hooks/use-on-reconnect';
+ 
+ /**
+  * The sessions running on the host now, newest first, each a link to its
+@@ -15,7 +16,8 @@ export function HostSessions({ host }: { host: HostEntity }) {
+   const { t } = useTranslation();
+   const locale = useLocale();
+   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
+-  const { data: sessions, error } = useSuspenseHostSessions(host.id);
++  const { data: sessions, error, refetch } = useSuspenseHostSessions(host.id);
++  useOnReconnect(host.online, refetch);
+ 
+   const startedAt = (createdAt: Date) => {
+     const when = formatRelativeTime(createdAt, locale, new Date(now));

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
@@ -151,7 +152,9 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	// A link that came up first heard of no bot.
 	s.publish()
-	s.work.Go(func() { s.retry(ctx) })
+	crash.GoIn(&s.work, "offering Telegram's messages again", func() {
+		crash.Keep(ctx, "offering Telegram's messages again", s.retry)
+	})
 	return nil
 }
 
@@ -348,10 +351,10 @@ func (s *Service) startPoll(fresh bool) {
 		wait: s.pollWait, token: s.token, report: s.on, kept: s.Flush,
 	}
 	s.mu.Unlock()
-	go func() {
+	crash.Go("reading Telegram", func() {
 		defer close(done)
-		p.run(ctx, fresh)
-	}()
+		crash.Keep(ctx, "reading Telegram", func(ctx context.Context) { p.run(ctx, fresh) })
+	})
 }
 
 // stopPolling ends the running poller, if any, and waits for it.

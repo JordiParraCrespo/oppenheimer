@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { RunnerSessionEvent } from '../../application/record-session-events.port';
+import type { RunnerSessionEvent } from '../../application/runner-events/record-session-events.port';
 
 /**
  * A runner's batch for one session's log.

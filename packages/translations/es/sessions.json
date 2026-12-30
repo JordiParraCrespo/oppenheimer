@@ -459,7 +459,6 @@
     "inviteSubmit": "Invitar",
     "inviting": "Invitando…",
     "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-    "live": "Compartida",
     "generalAccess": "Acceso general",
     "audiencesShort": {
       "people": "Solo invitados",
@@ -535,7 +534,8 @@
     },
     "loading": {
       "title": "Cargando la conversación",
-      "lead": "El historial del agente está llegando desde el host."
+      "lead": "El historial del agente está llegando desde el host.",
+      "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
     },
     "empty": {
       "title": "Todavía no se ha dicho nada",
@@ -679,6 +679,12 @@
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta"
     },
+    "terminalWait": {
+      "title": "{{agent}} te está esperando",
+      "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+      "open": "Abrir Terminal",
+      "dismiss": "Seguir escribiendo aquí"
+    },
     "permission": {
       "command": "¿Ejecutar este comando?",
       "edit": "¿Hacer este cambio?",
@@ -690,6 +696,7 @@
       "deny": "Denegar",
       "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
       "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+      "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
       "withNote": "Denegar con una nota",
       "note": "¿Qué debería hacer {{agent}} en su lugar?",
       "noteLabel": "Tu nota para {{agent}}",

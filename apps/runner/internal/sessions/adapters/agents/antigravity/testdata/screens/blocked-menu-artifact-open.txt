@@ -1,0 +1,40 @@
+ wallet_plan.md
+>   1      Wallet plan
+    2
+    3     1. Start sum at 0.
+    4     2. Say it in the README.
+
+  c comment · ctrl+g editor · t outline · l hide lines · / search · g/G top/bottom · ctrl+u/ctrl+d half page
+  esc close
+                                                                                          Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

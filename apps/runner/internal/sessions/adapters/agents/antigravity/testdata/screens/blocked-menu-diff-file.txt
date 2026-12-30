@@ -1,0 +1,40 @@
+README.md  +2                                                                            change 1/1 · file 1/3
+
+  1     # Wallet
+> 2  +
+  3  +  Adds up what you have.
+
+  n/N next/prev diff · / search · ←/→ cycle file · f full file · c comment · d delete comment · esc back
+                                                                                          Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

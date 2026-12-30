@@ -1,7 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
+import { GithubTokenResolver } from '../../application/credentials/github-token.resolver';
 import { githubTokenCursor } from '../../application/github-list-cursor.policy';
-import { GithubTokenResolver } from '../../application/github-token.resolver';
 import { FindGithubTokensPageQuery, type ListedGithubToken } from './find-github-tokens-page.query';
 
 /** One page of the caller’s own GitHub tokens. */

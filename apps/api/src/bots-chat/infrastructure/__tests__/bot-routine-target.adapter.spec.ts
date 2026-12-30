@@ -1,14 +1,14 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import type { RunTargetContext } from '../../../automations/application/automation-run-target.port';
+import type { RunTargetContext } from '../../../automations/application/runs/automation-run-target.port';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
 import {
   DEFAULT_PLATFORM_LIMITS,
   resolveAutomationLimits,
 } from '../../../automations/domain/automation-limits.policy';
-import { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
-import { triggerFromInput } from '../../../automations/domain/trigger-config.policy';
+import { AutomationRunEntity } from '../../../automations/domain/runs/automation-run.entity';
+import { triggerFromInput } from '../../../automations/domain/triggers/trigger-config.policy';
 import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../../slack/domain/slack-channel-watch.policy';

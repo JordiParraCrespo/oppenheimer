@@ -5,8 +5,8 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
-import { ArtifactMapper } from '../../artifact.mapper';
 import { SharedArtifactResponseDto } from '../../dtos/artifact.response.dto';
+import { ArtifactResponseMapper } from '../../dtos/artifact-response.mapper';
 import { FindSharedArtifactQuery, type SharedArtifactRead } from './find-shared-artifact.query';
 import { FindSharedArtifactRequest } from './find-shared-artifact.request.dto';
 
@@ -22,7 +22,7 @@ import { FindSharedArtifactRequest } from './find-shared-artifact.request.dto';
 export class FindSharedArtifactHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ArtifactMapper,
+    private readonly mapper: ArtifactResponseMapper,
   ) {}
 
   @Post('lookup')

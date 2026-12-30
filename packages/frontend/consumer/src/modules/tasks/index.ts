@@ -2,7 +2,6 @@ export {
   afterTaskIdFor,
   type BoardCounts,
   type BoardFilter,
-  columnOf,
   filingOf,
   soleProjectOf,
   type TaskColumnPage,
@@ -14,8 +13,21 @@ export type {
   PlanStatsTotals,
 } from './plan-stats';
 export {
-  comparePriority,
-  compareRank,
+  placeAgentFor,
+  type StartHold,
+  type StartPlace,
+  type StartRepository,
+  type StartSessionValues,
+  startDefaults,
+  startReadiness,
+  startRepositories,
+  toStartSession,
+} from './start-session';
+export type {
+  HostHomeSessionInput,
+  StartTaskSessionVariables,
+} from './start-task-session';
+export {
   type MilestoneEntity,
   type MilestoneInput,
   type MilestoneListFilter,
@@ -28,9 +40,16 @@ export {
   type TaskSessionLink,
 } from './task.entity';
 export { cardView, dueDayLabel, type TaskCardView, type TaskDueTone } from './task-card';
+export {
+  newTaskValues,
+  type TaskFormOutput,
+  type TaskFormValues,
+  taskChangesOf,
+  taskInputOf,
+  taskValues,
+} from './task-draft';
 export type { TaskBreakdown, TaskListPage, TaskTally, TaskWalk } from './task-list';
 export {
-  mostUrgent,
   type SessionLine,
   sessionLineOf,
   sessionStateOf,
@@ -44,6 +63,24 @@ export {
   type StartTaskSessionInput,
   TasksRepository,
 } from './tasks.repository';
+export {
+  type AddFilter,
+  addableCounts,
+  addableTasks,
+  heldByDeadline,
+  isOpenStatus,
+  NO_ADD_FILTER,
+  OPEN_STATUSES,
+  type OpenStatus,
+  type TodoEntry,
+  type TodoMark,
+  type TodoOptions,
+  type TodoPlace,
+  todoCounts,
+  todoDay,
+  todoEntries,
+  todoPlaceOf,
+} from './todo-day';
 export type {
   WorkAnalytics,
   WorkAnalyticsQuery,
@@ -56,3 +93,4 @@ export type {
   WorkStageWeek,
   WorkTodoDay,
 } from './work-analytics';
+export { botsWorking } from './worked-by';

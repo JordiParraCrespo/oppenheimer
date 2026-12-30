@@ -12,6 +12,7 @@ func root() *Command {
 			install(),
 			uninstall(),
 			status(),
+			doctor(),
 			update(),
 			workspaces(),
 			sessions(),
@@ -30,7 +31,6 @@ func root() *Command {
 			pty(),
 			statusLine(),
 			selfCheck(),
-			serve(),
 			version(),
 		},
 	}

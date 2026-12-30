@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// ServerOptions are the knobs config exposes for the listener.
+// ServerOptions are where Serve listens and its time limits.
 type ServerOptions struct {
 	Addr string
 	// Listener, when set, is served instead of dialing Addr. It is how a

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PullRequestSnapshot } from '../../github/application/pull-request-access.port';
+import type { PullRequestSnapshot } from '../../github/application/pull-requests/pull-request-access.port';
 import type { GithubPullRequestReview } from '../../github/infrastructure/github-pulls.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
-import { PullRequestMapper } from '../pull-request.mapper';
-import { PullRequestLiveAnalyticsMapper } from '../pull-request-live-analytics.mapper';
+import { PullRequestLiveAnalyticsResponseMapper } from '../dtos/pull-request-live-analytics-response.mapper';
+import { PullRequestResponseMapper } from '../dtos/pull-request-response.mapper';
 
 /**
  * A part GitHub did not give is not an empty part: unread files are not a
@@ -66,8 +66,8 @@ function snapshot(missing: Part[]): PullRequestSnapshot {
 }
 
 describe('a pull request read in part', () => {
-  const mapper = new PullRequestMapper();
-  const live = new PullRequestLiveAnalyticsMapper(mapper);
+  const mapper = new PullRequestResponseMapper();
+  const live = new PullRequestLiveAnalyticsResponseMapper();
 
   it('says which parts are unread and never puts unread files in the quick lane', () => {
     const row = mapper.toRow(snapshot(['files', 'reviews']), 'ana', NOW);
@@ -175,8 +175,8 @@ describe('a pull request read in part', () => {
 
 /** The whole answer as the wire carries it, so a figure that moves owner keeps its value. */
 describe('the JSON the console reads', () => {
-  const mapper = new PullRequestMapper();
-  const live = new PullRequestLiveAnalyticsMapper(mapper);
+  const mapper = new PullRequestResponseMapper();
+  const live = new PullRequestLiveAnalyticsResponseMapper();
   const pullOf = (number: number, over: Partial<PullRequestSnapshot['pull']>) => ({
     ...snapshot([]).pull,
     number,
@@ -456,7 +456,7 @@ describe('the JSON the console reads', () => {
  * precedence the reviewer policy owns, read through the mapper that draws it.
  */
 describe('the reviewers a briefing names', () => {
-  const mapper = new PullRequestMapper();
+  const mapper = new PullRequestResponseMapper();
   const open = (
     reviews: Pick<GithubPullRequestReview, 'login' | 'state'>[] | null,
     requestedReviewers: string[] = [],

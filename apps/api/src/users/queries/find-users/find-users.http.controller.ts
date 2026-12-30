@@ -9,7 +9,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { UserEntity } from '../../domain/user.entity';
 import { PaginatedUsersResponseDto } from '../../dtos/paginated-users.response.dto';
-import { UserMapper } from '../../user.mapper';
+import { UserResponseMapper } from '../../dtos/user-response.mapper';
 import { FindUsersQuery } from './find-users.query';
 import { FindUsersRequest } from './find-users.request.dto';
 
@@ -21,7 +21,7 @@ import { FindUsersRequest } from './find-users.request.dto';
 export class FindUsersHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: UserMapper,
+    private readonly mapper: UserResponseMapper,
   ) {}
 
   @Get()
@@ -34,7 +34,11 @@ export class FindUsersHttpController {
   // /v1/organizations/:orgId/members`), not the global user table.
   @CheckPolicies({ action: 'manage', subject: 'User' })
   @RequireScopes('users:read')
-  @ApiOperation({ summary: 'List all users (admin)' })
+  @ApiOperation({
+    summary: 'List all users (admin)',
+    description:
+      'Every account on this deployment, a page at a time, whatever organization it belongs to. `role` and `search` narrow the list.',
+  })
   @ApiQuery({
     name: 'page',
     required: false,

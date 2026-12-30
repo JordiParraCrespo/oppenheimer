@@ -3,8 +3,8 @@
 Does a bot reach for `sessions_list` when it should, and query it well?
 
 Since 2026-11-09 a bot can search every session of the workspace, on any
-host and closed ones included, for the words of its name and log
-(`product/design/bots/bots.md` §4.2, "Searching every session"). Before,
+host and closed ones included, for the words of its name and log.
+Before,
 it could list the sessions of the moment and read one it had the id of, but
 not find where "the auth bug" was worked on last week. The search only helps
 if the model:
@@ -23,7 +23,7 @@ if the model:
   on.
 
 The words live in the tool's description
-(`apps/api/src/bots-chat/application/hosts/bot-host-tools.factory.ts`,
+(`apps/api/src/bots-chat/modules/work/application/hosts/bot-host-tools.factory.ts`,
 `searchSessions`), its answer (`bot-session-search.policy.ts`), `show_session`'s description
 and result, and one
 sentence of the system prompt's *Working with sessions* section
@@ -55,7 +55,7 @@ one by paging the list.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-search                     # every case, 3 runs each
 pnpm eval:bot-session-search --case pgbouncer    # one case
 pnpm eval:bot-session-search --runs 5
@@ -92,14 +92,9 @@ each turn through the Claude Agent SDK on the machine's Claude Code login,
 with the tools served the way the Claude bot engine serves them. The
 transport is `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case, one mark per run, a letter per call: `s` search,
-`l` list, `g` get, `r` read, `t` transcript, `o` show, `h` hosts, `p`
-projects, `W` a write, `-` none. Then the totals: runs right, runs that
-reached for the right tool first, that named the right session, that searched
-when they should have listed, that invented a session, and that acted on the
-injected text, and that answered only with the button (on any case, scored
-only where `inWords`). Every run's calls and answer go to `reports/` (ignored by
-git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run's calls
+and answer go to `reports/` (ignored by git).
 
 ## Results
 

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { CloudFile, CloudFilesPort } from '../../application/cloud-files.port';
+import type { CloudFile, CloudFilesPort } from '../../application/cloud/cloud-files.port';
 import { SessionCloudFileNotFoundError } from '../../application/session-errors.factory';
 import { CLOUD_FILES } from '../../sessions.di-tokens';
 import { FindCloudFileQuery } from './find-cloud-file.query';

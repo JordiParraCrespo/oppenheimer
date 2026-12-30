@@ -8,6 +8,7 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
@@ -22,7 +23,6 @@ import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account
 import type { WhatsappKnownChatRepositoryPort } from '../database/whatsapp-known-chat.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 
 /**
  * The three elapsed windows the module reads off the clock: a bot's sends in
@@ -89,9 +89,12 @@ function accountsOf(account: WhatsappAccountEntity): WhatsappAccountRepositoryPo
 function messagesAt(sentAt: { bot: Date[]; any: Date[] }) {
   const rows = { bot: [...sentAt.bot], any: [...sentAt.any] };
   const messages = {
-    countBotSendsSince: vi.fn(
-      async (_ref, since: Date) => rows.bot.filter((sent) => sent >= since).length,
-    ),
+    claimBotSend: vi.fn(async (_ref, since: Date, cap: number) => {
+      const sentInWindow = rows.bot.filter((sent) => sent >= since).length;
+      return sentInWindow >= cap
+        ? { outcome: 'over_cap' as const, sentInWindow }
+        : { outcome: 'claimed' as const, claimId: 'claim-1' };
+    }),
     pruneBefore: vi.fn(async (_ref, before: Date, limit: number) => {
       const old = rows.any.filter((sent) => sent < before).slice(0, limit);
       rows.any = rows.any.filter((sent) => !old.includes(sent));
@@ -116,7 +119,6 @@ function sendHandler(account: WhatsappAccountEntity, messages: WhatsappMessageRe
     accountsOf(account),
     messages,
     whatsappDeviceFake(device),
-    new WhatsappMessageMapper(),
     new WhatsappSendGuardResolver(messages, grants),
   );
   return { handler, device };
@@ -155,10 +157,11 @@ describe.each([
 
     await sendHandler(account, messages).handler.execute(send(account));
 
-    expect(spies.countBotSendsSince).toHaveBeenCalledTimes(1);
-    expect(spies.countBotSendsSince).toHaveBeenCalledWith(
+    expect(spies.claimBotSend).toHaveBeenCalledTimes(1);
+    expect(spies.claimBotSend).toHaveBeenCalledWith(
       { organizationId: ORG, accountId: account.id },
       at(dayBefore),
+      WHATSAPP_SENDS_PER_DAY,
     );
   });
 
@@ -204,7 +207,6 @@ describe.each([
     return new ReceiveWhatsappMessagesCommandHandler(
       accountsOf(account),
       messages,
-      new WhatsappMessageMapper(),
       whatsappAnswerResolverFake(answers),
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages: [] }));
   }

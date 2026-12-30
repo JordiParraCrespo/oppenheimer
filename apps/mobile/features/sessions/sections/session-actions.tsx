@@ -4,6 +4,7 @@ import { Ellipsis } from '@oppenheimer/design-system-mobile/icons';
 import { type SessionEntity, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
 import { useCloseSession } from '@oppenheimer/frontend-consumer/react';
 import { useRouter } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Alert, Share, View } from 'react-native';
 
@@ -24,14 +25,7 @@ export function SessionActions({ session, webUrl }: { session: SessionEntity; we
   const confirmDelete = () =>
     Alert.alert(
       t('sessions.deleteSession.title', { name: session.name }),
-      session.isFolder
-        ? t('sessions.deleteSession.descriptionFolder')
-        : session.isCloud
-          ? // An alert draws plain text: the console's link markup goes.
-            t('sessions.deleteSession.descriptionCloud', {
-              agent: sessionAgentLabel(session.agent),
-            }).replace(/<\/?archive>/g, '')
-          : t('sessions.deleteSession.description'),
+      deleteDescription(session, t),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -73,4 +67,16 @@ export function SessionActions({ session, webUrl }: { session: SessionEntity; we
       </View>
     </MenuView>
   );
+}
+
+/** What deleting this session takes with it, in the console's words. */
+function deleteDescription(session: SessionEntity, t: TFunction): string {
+  if (session.isFolder) return t('sessions.deleteSession.descriptionFolder');
+  if (session.isCloud) {
+    // An alert draws plain text: the console's link markup goes.
+    return t('sessions.deleteSession.descriptionCloud', {
+      agent: sessionAgentLabel(session.agent),
+    }).replace(/<\/?archive>/g, '');
+  }
+  return t('sessions.deleteSession.description');
 }

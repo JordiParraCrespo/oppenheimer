@@ -1,0 +1,40 @@
+  Hello. What shall I do?
+
+────────────────────────────────────────────────────────────
+> Fix the wallet
+
+▸ Thought for 1s
+
+  I'll look at the wallet first.
+
+● Explored 1 file (wallet.js)
+● Ran (node -e "require('./src/missing')") failed
+● Edited 3 files (wallet.js, README.md, empty.js) (ctrl+o to expand)
+
+  Done: sum starts at 0, so an empty wallet adds up.
+
+────────────────────────────────────────────────────────────
+> Ask me
+
+? Which currency first?
+> Euro
+
+  Euro it is.
+
+────────────────────────────────────────────────────────────
+> Explain
+
+────────────────────────────────────────────────────────────
+> Watch the readme
+
+  Watching it.
+
+● Running (tail -f README.md) (ctrl+o to expand)
+⣽ Running command... 2s
+└ Tip: Start your message with ! to run a shell command.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+esc to cancel                                                                                       Gemini 4 Neon · high
+
+

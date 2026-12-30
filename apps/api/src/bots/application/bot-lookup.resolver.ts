@@ -5,7 +5,7 @@ import type { BotDocumentName } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../bots.di-tokens';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import type { BotEntity } from '../domain/bot.entity';
-import { isBotDocumentName } from '../domain/bot-document.entity';
+import { isBotDocumentName } from '../domain/documents/bot-document.entity';
 import { BotDocumentNotFoundError, BotNotFoundError } from './bot-errors.factory';
 import type { BotLookupPort } from './bot-lookup.port';
 

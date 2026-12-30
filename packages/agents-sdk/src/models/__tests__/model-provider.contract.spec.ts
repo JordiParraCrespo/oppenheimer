@@ -666,7 +666,11 @@ describe('the recorded event stream', () => {
       text: 'The user asks for weather in Paris.',
       replay: { wire: 'openai-responses' },
     });
-    expect(done.usage).toMatchObject({ inputTokens: 120, cacheReadTokens: 64 });
+    expect(done.usage).toMatchObject({
+      inputTokens: 120,
+      cacheReadTokens: 64,
+      cacheWriteTokens: 32,
+    });
   });
 
   it("reads Gemini's parallel calls sent without an index as separate calls, each with its signature", async () => {

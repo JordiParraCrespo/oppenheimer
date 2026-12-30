@@ -280,7 +280,7 @@ function ChatTab({
         aria-current={render && active ? 'page' : undefined}
         render={render}
         nativeButton={render === undefined}
-        className="flex h-full min-w-0 flex-1 items-center gap-2 text-current no-underline outline-none focus-visible:underline"
+        className="flex h-full min-w-0 flex-1 items-center gap-2 text-current no-underline focus-visible:underline focus-visible:-outline-offset-2"
         {...props}
         {...sortable?.control}
       >
@@ -316,7 +316,7 @@ function ChatTab({
           aria-label={closeLabel}
           onClick={onClose}
           {...(sortable ? dragIgnore : {})}
-          className="hidden group-focus-within/tab:flex group-hover/tab:flex group-data-active/tab:flex focus-visible:ring-2 focus-visible:ring-ring"
+          className="hidden group-focus-within/tab:flex group-hover/tab:flex group-data-active/tab:flex"
         >
           <XIcon />
         </IconButton>

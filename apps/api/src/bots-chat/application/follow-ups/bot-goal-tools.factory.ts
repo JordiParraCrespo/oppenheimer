@@ -5,7 +5,6 @@ import {
   BOT_GOAL_TOKEN_BUDGET_MIN,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { BotGoalMapper } from '../../bot-goal.mapper';
 import { BOT_GOAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
@@ -13,6 +12,7 @@ import { goalPauseLine } from '../../domain/follow-ups/bot-goal.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';
 import { BotGoalResolver } from './bot-goal.resolver';
+import { goalSetText } from './bot-goal-text.policy';
 
 /** The longest reason end_goal takes. */
 const END_GOAL_REASON_MAX = 1_000;
@@ -34,7 +34,6 @@ export class BotGoalToolsFactory implements BotToolArea {
   constructor(
     @Inject(BOT_GOAL_REPOSITORY) private readonly goals: BotGoalRepositoryPort,
     private readonly goalsOf: BotGoalResolver,
-    private readonly mapper: BotGoalMapper,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -74,7 +73,7 @@ export class BotGoalToolsFactory implements BotToolArea {
           timeZone: context.timeZone,
         });
         const replaced = await this.goalsOf.set(goal);
-        return this.mapper.toSetAnswer(goal, replaced);
+        return goalSetText(goal, replaced);
       },
     });
   }

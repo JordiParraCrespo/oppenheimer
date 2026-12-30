@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type BotEngine, engineLlm } from '@oppenheimer/backend-agents';
 import { LlmService } from '@oppenheimer/backend-llm';
 import { botDefaultModel } from '@oppenheimer/shared';
-import type { PolishModel } from '../application/speech-provider.port';
+import type { PolishModel } from '../application/transcription/speech-provider.port';
 import { VOICE_POLISH_ENGINE } from '../voice.di-tokens';
 import type { PolishLlmPort } from './polish-llm.port';
 

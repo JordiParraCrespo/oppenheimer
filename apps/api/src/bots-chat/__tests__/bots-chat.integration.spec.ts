@@ -9,30 +9,30 @@ import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-sup
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { TurnCredentialsResolver } from '../../bots/application/turn-credentials.resolver';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { TurnCredentialsResolver } from '../../bots/application/model-access/turn-credentials.resolver';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../../bots/database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotMemoryFactMapper } from '../../bots/database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../../bots/database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../../bots/database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from '../../bots/database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../../bots/database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../../bots/database/model-provider-credential.repository';
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
-import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
-import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
+import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.entity';
+import { ModelProviderCredentialEntity } from '../../bots/domain/model-access/model-provider-credential.entity';
+import { BotSkillEntity } from '../../bots/domain/skills/bot-skill.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
-import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
@@ -44,33 +44,29 @@ import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
 import { failureKindOf, TurnTranscript } from '../application/turns/turn-transcript.policy';
 import { TurnWriteFactory } from '../application/turns/turn-write.factory';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotAttachmentMapper } from '../bot-attachment.mapper';
-import { BotConversationMapper } from '../bot-conversation.mapper';
-import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
-import { BotFormMapper } from '../bot-form.mapper';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotQuestionMapper } from '../bot-question.mapper';
-import { BotSubscriptionMapper } from '../bot-subscription.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import { WakeOnTelegramCommand } from '../commands/wake-on-telegram/wake-on-telegram.command';
 import { WakeOnTelegramCommandHandler } from '../commands/wake-on-telegram/wake-on-telegram.command-handler';
+import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
+import { BotAttachmentMapper } from '../database/bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from '../database/bot-attachment.orm-entity';
 import { BotAttachmentRepository } from '../database/bot-attachment.repository';
+import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
+import { BotConversationSummaryMapper } from '../database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from '../database/bot-conversation-summary.repository';
+import { BotFormMapper } from '../database/bot-form.mapper';
 import { BotFormOrmEntity } from '../database/bot-form.orm-entity';
 import { BotFormRepository } from '../database/bot-form.repository';
+import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
 import { BotGoalRepository } from '../database/bot-goal.repository';
+import { BotLoopMapper } from '../database/bot-loop.mapper';
 import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import {
   BotMessageRepository,
@@ -79,10 +75,11 @@ import {
 } from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
+import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotQuestionRepository } from '../database/bot-question.repository';
-import { BotSubscriptionOrmEntity } from '../database/bot-subscription.orm-entity';
-import { BotSubscriptionRepository } from '../database/bot-subscription.repository';
+import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotUsageRepository } from '../database/bot-usage.repository';
@@ -111,16 +108,19 @@ import { botApprovalListCursor } from '../domain/messages/bot-list-cursor.policy
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
-import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
+import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
+import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
+import { BotSubscriptionOrmEntity } from '../modules/work/database/bot-subscription.orm-entity';
+import { BotSubscriptionRepository } from '../modules/work/database/bot-subscription.repository';
+import { BotSubscriptionEntity } from '../modules/work/domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   type SessionWake,
   sessionWakeTurn,
-} from '../domain/subscriptions/bot-subscription.policy';
-import { takesSteer } from '../domain/turns/bot-steer.policy';
-import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
-import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-checks.adapter';
-import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
+} from '../modules/work/domain/subscriptions/bot-subscription.policy';
+import { OutboxBotStallChecksAdapter } from '../modules/work/infrastructure/outbox-bot-stall-checks.adapter';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
 import { botStreamFake } from './bot-chat-ports.spec-support';
@@ -630,6 +630,45 @@ describe('bots chat (integration)', () => {
     expect(read?.sql).toMatch(/LIMIT 1$/);
   });
 
+  // What breaks this: a wake's stored UTC read as where the person is, another
+  // person's zone, or a zone they moved to after the turn that asks.
+  it('reads the zone of the last message a person sent any of their bots with one', async () => {
+    const bot = await create('Console Bot');
+    const other = await create('Phone Bot');
+    const queue = async (props: Partial<Parameters<typeof BotTurnEntity.queue>[0]>, at: string) => {
+      const turn = BotTurnEntity.queue({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        requestedByUserId: userId,
+        provider: 'glm',
+        model: 'glm-5.3',
+        effort: null,
+        ...props,
+      });
+      const message = BotMessageEntity.createNew({
+        organizationId: bot.organizationId,
+        botId: turn.botId,
+        turnId: turn.id,
+        role: 'user',
+        content: 'Hi',
+        steps: [],
+        position: 0,
+      });
+      await turns.enqueue(turn, message, null);
+      await dataSource.query(`UPDATE bot_turn SET "createdAt" = $2 WHERE id = $1`, [turn.id, at]);
+    };
+    await queue({ timeZone: 'Europe/Madrid' }, '2126-01-01T10:00:00Z');
+    await queue({ botId: other.id }, '2126-01-01T11:00:00Z');
+    await queue({ timeZone: 'UTC', origin: 'check_back' }, '2126-01-01T12:00:00Z');
+    await queue({ timeZone: 'Asia/Tokyo' }, '2126-01-02T10:00:00Z');
+
+    const zone = (until: string, who = userId) =>
+      turns.findLastTimeZone(bot.organizationId, who, new Date(until));
+    expect(await zone('2126-01-01T13:00:00Z')).toBe('Europe/Madrid');
+    expect(await zone('2126-01-03T00:00:00Z')).toBe('Asia/Tokyo');
+    expect(await zone('2126-01-03T00:00:00Z', randomUUID())).toBeNull();
+  });
+
   // What breaks this: a heartbeat that reads its own turns, another routine's
   // or a loop's as activity (so it never idles), misses another bot's ask (so
   // it sleeps through it), reads another bot's turns, or takes a retried
@@ -997,7 +1036,7 @@ describe('bots chat (integration)', () => {
     expect(await bots.delete(bot)).toBe('deleted');
   });
 
-  describe('answering on Telegram (answering-on-telegram-and-whatsapp.md)', () => {
+  describe('answering on Telegram', () => {
     const chatId = '123456789';
     let bot: BotEntity;
     let accountId: string;
@@ -1220,7 +1259,7 @@ describe('bots chat (integration)', () => {
     });
   });
 
-  describe('a WhatsApp chat as a channel (answering-on-telegram-and-whatsapp.md)', () => {
+  describe('a WhatsApp chat as a channel', () => {
     /** A linked number of the test's person, on a host of theirs. */
     async function insertWhatsappAccount(): Promise<string> {
       const hostId = randomUUID();
@@ -1887,7 +1926,6 @@ describe('bots chat (integration)', () => {
         messages,
         attachments,
         files,
-        new BotAttachmentMapper(),
         new BotOpeningMediaResolver(messages, attachments, files, []),
       ),
       botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
@@ -3395,7 +3433,7 @@ describe('bots chat (integration)', () => {
     expect(lastMessagePreview).toBe('Show me a chart');
   });
 
-  describe('subscriptions (bot-subscriptions.md)', () => {
+  describe('subscriptions', () => {
     const SESSION = '7b1c4f9e-0000-4000-8000-0000000000aa';
 
     function watching(
@@ -3790,7 +3828,7 @@ describe('bots chat (integration)', () => {
   // What breaks this: a turn's cache tokens lost on the way to the row; a
   // queued turn that never ran counted; a sum read as a string; what a goal
   // review spent missing from /usage, or outliving the chat it was for.
-  describe('usage (bots.md §4.1, /usage)', () => {
+  describe('usage (/usage)', () => {
     it('sums the turns that ran by model, and the calls outside them by purpose', async () => {
       const bot = await create('Spender');
       const ran = await runningTurn(bot);
@@ -3878,7 +3916,7 @@ describe('bots chat (integration)', () => {
     });
   });
 
-  describe('goals (bots.md §4.1)', () => {
+  describe('goals', () => {
     function goalFor(bot: BotEntity, originTurnId: string, objective = 'Ship it') {
       return BotGoalEntity.set({
         organizationId: bot.organizationId,
@@ -4306,7 +4344,7 @@ describe('bots chat (integration)', () => {
       expect(await goals.findForBot(bot.organizationId, bot.id)).toBeNull();
     });
   });
-  describe('loops (bots.md §4.1, /loop)', () => {
+  describe('loops (/loop)', () => {
     function loopFor(bot: BotEntity, originTurnId: string, intervalMinutes: number | null = 5) {
       return BotLoopEntity.set(
         {

@@ -9,7 +9,6 @@ import {
   botSkillRepositoryFake,
   turnCredentialsFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
-import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { abilityFactoryFake } from '../../roles/__tests__/roles-collaborators.spec-support';
 import { BotApprovalRequestFactory } from '../application/approvals/bot-approval-request.factory';
@@ -23,29 +22,22 @@ import { BotVoiceReplyResolver } from '../application/channels/bot-voice-reply.r
 import { BotGoalResolver } from '../application/follow-ups/bot-goal.resolver';
 import { BotGoalReviewResolver } from '../application/follow-ups/bot-goal-review.resolver';
 import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
-import { BotGithubAskResolver } from '../application/github/bot-github-ask.resolver';
-import { BotRepositoryLookupResolver } from '../application/github/bot-repository-lookup.resolver';
-import { BotMailAccountsResolver } from '../application/mail/bot-mail-accounts.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
 import { BotChatImageResolver } from '../application/messages/bot-chat-image.resolver';
 import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
 import { BotSuggestionResolver } from '../application/messages/bot-suggestion.resolver';
-import { BotUrgentNoticeResolver } from '../application/notices/bot-urgent-notice.resolver';
 import { BotPeerImagesResolver } from '../application/peers/bot-peer-images.resolver';
-import { BotPlanWatchResolver } from '../application/projects/bot-plan-watch.resolver';
-import { BotSessionWatchResolver } from '../application/sessions/bot-session-watch.resolver';
 import { BotSkillCurationResolver } from '../application/skills/bot-skill-curation.resolver';
 import { BotSkillReviewResolver } from '../application/skills/bot-skill-review.resolver';
 import { BotSkillReviewTriggerPolicy } from '../application/skills/bot-skill-review-trigger.policy';
+import { BotMailAccountsResolver } from '../application/tools/bot-mail-accounts.resolver';
 import { BotCompletionResolver } from '../application/turns/bot-completion.resolver';
 import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../application/turns/bot-owner-scope.resolver';
 import { BotSubagentRunnerFactory } from '../application/turns/bot-subagent-runner.factory';
 import { BotTurnAftermathPolicy } from '../application/turns/bot-turn-aftermath.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
-import { BotAttachmentMapper } from '../bot-attachment.mapper';
-import { BotSubscriptionMapper } from '../bot-subscription.mapper';
 import {
   botApprovalRepositoryFake,
   botAttachmentFilesFake,
@@ -60,9 +52,7 @@ import {
   botPermissionRuleRepositoryFake,
   botQuestionRepositoryFake,
   botSkillReviewsFake,
-  botStallChecksFake,
   botStreamFake,
-  botSubscriptionRepositoryFake,
   botToolPermissionRepositoryFake,
   botTurnRepositoryFake,
   botUsageRepositoryFake,
@@ -101,28 +91,6 @@ export function botOwnerScopeResolverFake(answers: Partial<BotOwnerScopeResolver
     Object.assign(new BotOwnerScopeResolver(scopeResolverFake(), workspaceLookupFake()), {
       resolve: vi.fn(answers.resolve ?? fake.unexpected('resolve')),
     }),
-  );
-}
-
-export function botSessionWatchResolverFake(answers: Partial<BotSessionWatchResolver> = {}) {
-  const fake = fakeOf<BotSessionWatchResolver>('BotSessionWatchResolver');
-  return fake.track(
-    Object.assign(
-      new BotSessionWatchResolver(
-        botSubscriptionRepositoryFake(),
-        botStallChecksFake(),
-        queryBusFake(),
-        commandBusFake(),
-        new BotSubscriptionMapper(),
-      ),
-      {
-        follow: vi.fn(answers.follow ?? fake.unexpected('follow')),
-        stageLooks: vi.fn(answers.stageLooks ?? fake.unexpected('stageLooks')),
-        watch: vi.fn(answers.watch ?? fake.unexpected('watch')),
-        watchTerminal: vi.fn(answers.watchTerminal ?? fake.unexpected('watchTerminal')),
-        release: vi.fn(answers.release ?? fake.unexpected('release')),
-      },
-    ),
   );
 }
 
@@ -166,26 +134,6 @@ export function botLoopResolverFake(answers: Partial<BotLoopResolver> = {}) {
         runProps: vi.fn(answers.runProps ?? fake.unexpected('runProps')),
       },
     ),
-  );
-}
-
-export function botUrgentNoticeResolverFake(answers: Partial<BotUrgentNoticeResolver> = {}) {
-  const fake = fakeOf<BotUrgentNoticeResolver>('BotUrgentNoticeResolver');
-  return fake.track(
-    Object.assign(new BotUrgentNoticeResolver(queryBusFake(), commandBusFake()), {
-      send: vi.fn(answers.send ?? fake.unexpected('send')),
-    }),
-  );
-}
-
-export function botPlanWatchResolverFake(answers: Partial<BotPlanWatchResolver> = {}) {
-  const fake = fakeOf<BotPlanWatchResolver>('BotPlanWatchResolver');
-  return fake.track(
-    Object.assign(new BotPlanWatchResolver(botSubscriptionRepositoryFake(), queryBusFake()), {
-      watch: vi.fn(answers.watch ?? fake.unexpected('watch')),
-      unwatch: vi.fn(answers.unwatch ?? fake.unexpected('unwatch')),
-      nameOf: vi.fn(answers.nameOf ?? fake.unexpected('nameOf')),
-    }),
   );
 }
 
@@ -321,7 +269,6 @@ export function botTurnOpeningResolverFake(answers: Partial<BotTurnOpeningResolv
         botMessageRepositoryFake(),
         botAttachmentRepositoryFake(),
         botAttachmentFilesFake(),
-        new BotAttachmentMapper(),
         botOpeningMediaResolverFake(),
       ),
       {
@@ -412,38 +359,6 @@ export function botPeerImagesResolverFake(answers: Partial<BotPeerImagesResolver
       ),
       {
         copy: vi.fn(answers.copy ?? fake.unexpected('copy')),
-      },
-    ),
-  );
-}
-
-export function botRepositoryLookupResolverFake(
-  answers: Partial<BotRepositoryLookupResolver> = {},
-) {
-  const fake = fakeOf<BotRepositoryLookupResolver>('BotRepositoryLookupResolver');
-  return fake.track(
-    Object.assign(new BotRepositoryLookupResolver(queryBusFake(), repositoryAccessFake()), {
-      find: vi.fn(answers.find ?? fake.unexpected('find')),
-    }),
-  );
-}
-
-export function botGithubAskResolverFake(answers: Partial<BotGithubAskResolver> = {}) {
-  const fake = fakeOf<BotGithubAskResolver>('BotGithubAskResolver');
-  return fake.track(
-    Object.assign(
-      new BotGithubAskResolver(
-        workspaceLookupFake(),
-        botOwnerScopeResolverFake(),
-        queryBusFake(),
-        botRepositoryLookupResolverFake(),
-      ),
-      {
-        owner: vi.fn(answers.owner ?? fake.unexpected('owner')),
-        botsAsked: vi.fn(answers.botsAsked ?? fake.unexpected('botsAsked')),
-        installationCovering: vi.fn(
-          answers.installationCovering ?? fake.unexpected('installationCovering'),
-        ),
       },
     ),
   );

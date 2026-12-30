@@ -11,12 +11,12 @@ import { AutomationEntity } from '../../../automations/domain/automation.entity'
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { routineTriggers } from '../../bot-routine-tool.mapper';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { routineTriggers } from '../follow-ups/bot-routine-triggers.factory';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
@@ -153,6 +153,23 @@ describe('update_routine', () => {
       }),
     );
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: "daily at 09:00" is approved as the person's 09:00 when
+  // it is saved in another zone's.
+  it('says whose clock a schedule is on in what it asks', async () => {
+    const asked = async (trigger: Record<string, unknown>) => {
+      const { call, approvals } = setup();
+      await call({ ...create, triggers: [{ source: 'schedule', ...trigger }] });
+      return approvals.request.mock.calls[0][0].summary;
+    };
+    expect(await asked({ frequency: 'daily', hour: 9, minute: 0 })).toContain(
+      'daily at 09:00 (Europe/Madrid)',
+    );
+    expect(
+      await asked({ frequency: 'daily', hour: 9, minute: 0, timezone: 'Asia/Tokyo' }),
+    ).toContain('daily at 09:00 (Asia/Tokyo)');
+    expect(await asked({ frequency: 'cron', cron: '0 9,18 * * *' })).toContain('(Europe/Madrid)');
   });
 
   it('asks before saving a mail routine, storing the account by its id and naming its address', async () => {

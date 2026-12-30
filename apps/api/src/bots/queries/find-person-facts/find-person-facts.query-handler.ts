@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact.repository.port';
-import { decodePersonFactCursor } from '../../domain/person-fact-cursor.policy';
+import { decodePersonFactCursor } from '../../domain/memory/person-fact-cursor.policy';
 import { FindPersonFactsQuery, type PersonFactPage } from './find-person-facts.query';
 
 /**

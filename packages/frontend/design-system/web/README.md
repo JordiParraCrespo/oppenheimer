@@ -44,7 +44,7 @@ Wire the styles into the app's CSS entry alongside Tailwind:
   knows about the product or fetches.
 - `src/components/drag.tsx` — the drag layer every surface that moves
   things composes (`DragProvider`, `useDraggable`, `useDroppable`,
-  `SortableGroup`, `SortableItem`, `useSortableGroups`, `DropSlot`), over
+  `SortableGroup`, `SortableItem`, `useSortableGroups`), over
   `@dnd-kit/core` and `@dnd-kit/sortable`, with the motion built in.
 - `src/components/diff-view.tsx` — one file's diff, over `@pierre/diffs`
   (Shiki highlighting), themed to the tokens; `file-icon.tsx` draws

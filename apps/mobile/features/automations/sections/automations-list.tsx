@@ -111,28 +111,42 @@ function AutomationRows() {
           </Link>
         ))}
       </ListGroup>
-      {automations.moreError ? (
-        <View className="items-start gap-3 px-5 pt-4">
-          <Text variant="body" tone="destructive">
-            {t('automations.sidebar.moreFailed')}
-          </Text>
-          <Button variant="outline" onPress={automations.loadMore}>
-            <Text>{t('common.retry')}</Text>
-          </Button>
-        </View>
-      ) : automations.hasMore ? (
-        <View className="items-start px-5 pt-4">
-          <Button variant="ghost" disabled={automations.loadingMore} onPress={automations.loadMore}>
-            <Text>
-              {automations.loadingMore
-                ? t('automations.sidebar.loadingMore')
-                : t('automations.sidebar.loadMore', {
-                    count: automations.total - rows.length,
-                  })}
-            </Text>
-          </Button>
-        </View>
-      ) : null}
+      <MoreAutomations automations={automations} />
+    </View>
+  );
+}
+
+/** Under the card: the next page's button, or why it could not be read. */
+function MoreAutomations({
+  automations,
+}: {
+  automations: ReturnType<typeof useSuspenseAutomationFeed>;
+}) {
+  const { t } = useTranslation();
+  if (automations.moreError) {
+    return (
+      <View className="items-start gap-3 px-5 pt-4">
+        <Text variant="body" tone="destructive">
+          {t('automations.sidebar.moreFailed')}
+        </Text>
+        <Button variant="outline" onPress={automations.loadMore}>
+          <Text>{t('common.retry')}</Text>
+        </Button>
+      </View>
+    );
+  }
+  if (!automations.hasMore) return null;
+  return (
+    <View className="items-start px-5 pt-4">
+      <Button variant="ghost" disabled={automations.loadingMore} onPress={automations.loadMore}>
+        <Text>
+          {automations.loadingMore
+            ? t('automations.sidebar.loadingMore')
+            : t('automations.sidebar.loadMore', {
+                count: automations.total - automations.rows.length,
+              })}
+        </Text>
+      </Button>
     </View>
   );
 }

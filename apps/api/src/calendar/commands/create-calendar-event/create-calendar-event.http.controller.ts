@@ -2,7 +2,7 @@ import { Body, Controller, Post, UseGuards, UseInterceptors, Version } from '@ne
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -10,9 +10,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarEventMapper } from '../../calendar-event.mapper';
 import type { CalendarEventEntity } from '../../domain/calendar-event.entity';
 import { CalendarEventResponseDto } from '../../dtos/calendar-event.response.dto';
+import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { FindCalendarEventQuery } from '../../queries/find-calendar-event/find-calendar-event.query';
 import { CreateCalendarEventCommand } from './create-calendar-event.command';
 import { CreateCalendarEventRequest } from './create-calendar-event.request.dto';
@@ -27,7 +27,7 @@ export class CreateCalendarEventHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarEventMapper,
+    private readonly mapper: CalendarEventResponseMapper,
   ) {}
 
   @Post('events')
@@ -40,6 +40,7 @@ export class CreateCalendarEventHttpController {
       'One day: all day, or from a start to a later end on it. Wall-clock, like a task’s due date.',
   })
   @ApiResponse({ status: 201, type: CalendarEventResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: string,

@@ -1,9 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import {
-  BotFollowUpResolver,
-  type CheckBot,
-} from '../../application/follow-ups/bot-follow-up.resolver';
+import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
 import { BOT_FOLLOW_UP_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -14,6 +11,7 @@ import {
   followUpJobAction,
   nextFollowUpJob,
 } from '../../domain/follow-ups/bot-follow-up.policy';
+import type { WakeBot } from '../../domain/turns/bot-wake-turn.factory';
 import { WakeOnFollowUpCommand } from './wake-on-follow-up.command';
 
 /** How many times a due job decides again after another writer moved the row first. */
@@ -72,7 +70,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     followUp: BotFollowUpEntity,
     action: Exclude<ReturnType<typeof followUpJobAction>, 'skip'>,
     job: WakeOnFollowUpCommand['job'],
-    bot: CheckBot,
+    bot: WakeBot,
     ownerUserId: string,
     metadata: WakeOnFollowUpCommand['metadata'],
   ): Promise<boolean> {

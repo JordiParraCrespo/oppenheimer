@@ -11,7 +11,7 @@ The one catch-up here. It took over `ketchup` (adapted from poteto's
 reads it in seconds. `recall` rebuilds the last week across their sessions
 in a longer brief. The product's bots and the agents in
 Oppenheimer's sessions end their tasks the same way
-(`product/design/bots/bots.md`, the runner's session note): one shape,
+(the runner's session note): one shape,
 everywhere they read a finished task.
 
 Write in the `bro` voice. Keep the turn read-only: what the recap suggests,

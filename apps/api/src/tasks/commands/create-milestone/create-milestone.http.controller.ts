@@ -22,7 +22,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { MilestoneWithProgress } from '../../database/milestone.repository.port';
 import { userActor } from '../../domain/plan-change.types';
 import { MilestoneResponseDto } from '../../dtos/milestone.response.dto';
-import { MilestoneMapper } from '../../milestone.mapper';
+import { MilestoneResponseMapper } from '../../dtos/milestone-response.mapper';
 import { FindMilestoneQuery } from '../../queries/find-milestone/find-milestone.query';
 import { CreateMilestoneCommand } from './create-milestone.command';
 import { CreateMilestoneRequest } from './create-milestone.request.dto';
@@ -37,7 +37,7 @@ export class CreateMilestoneHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: MilestoneMapper,
+    private readonly mapper: MilestoneResponseMapper,
   ) {}
 
   @Post()
@@ -50,6 +50,7 @@ export class CreateMilestoneHttpController {
       'A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.',
   })
   @ApiResponse({ status: 201, type: MilestoneResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({
     status: 409,
     description: 'Project archived or missing',

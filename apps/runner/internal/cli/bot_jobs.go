@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
@@ -19,66 +19,6 @@ import (
 // the bot's turn and its jobs run with OPPENHEIMER_BOT naming the home, so a
 // job is always its own bot's. Anything that can reach the socket runs as
 // the runner's account already, as a turn does.
-
-// jobStartRequest is `opp job start`'s body.
-type jobStartRequest struct {
-	Bot     string   `json:"bot"`
-	Turn    string   `json:"turn,omitempty"`
-	Name    string   `json:"name"`
-	Command []string `json:"command"`
-	Publish []string `json:"publish,omitempty"`
-}
-
-// jobLogMax is how much of a job's log `opp job logs` prints, from the end.
-const jobLogMax = 64 * 1024
-
-// botJobRoutes mounts `opp job`'s routes on the local socket.
-func (a *App) botJobRoutes(router *httpx.Router) {
-	router.HandleFunc("POST /v1/bots/{home}/jobs", func(w http.ResponseWriter, r *http.Request) error {
-		var in jobStartRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		job, err := a.Host.StartJob(r.Context(), hostdomain.BotJobStart{
-			Home: r.PathValue("home"), Bot: in.Bot, Turn: in.Turn, Name: in.Name, Command: in.Command, Publish: in.Publish,
-		})
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusCreated, job)
-	})
-	router.HandleFunc("GET /v1/bots/{home}/jobs", func(w http.ResponseWriter, r *http.Request) error {
-		jobs, err := a.Host.Jobs(r.PathValue("home"))
-		if err != nil {
-			return err
-		}
-		if jobs == nil {
-			jobs = []hostdomain.BotJob{}
-		}
-		return httpx.WriteJSON(w, http.StatusOK, map[string]any{"jobs": jobs})
-	})
-	router.HandleFunc("GET /v1/bots/{home}/jobs/{id}", func(w http.ResponseWriter, r *http.Request) error {
-		job, err := a.Host.Job(r.PathValue("home"), r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, job)
-	})
-	router.HandleFunc("GET /v1/bots/{home}/jobs/{id}/log", func(w http.ResponseWriter, r *http.Request) error {
-		log, err := a.Host.JobLog(r.PathValue("home"), r.PathValue("id"), jobLogMax)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, map[string]string{"log": log})
-	})
-	router.HandleFunc("POST /v1/bots/{home}/jobs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) error {
-		job, err := a.Host.CancelJob(r.PathValue("home"), r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, job)
-	})
-}
 
 // BotJobs is `opp job …` from inside a bot's turn or job.
 type BotJobs struct {
@@ -104,7 +44,7 @@ func (b BotJobs) path(rest string) string {
 // Start starts a job and says how to follow it.
 func (b BotJobs) Start(ctx context.Context, name string, publish, command []string) error {
 	var job hostdomain.BotJob
-	err := b.call(ctx, http.MethodPost, b.path(""), jobStartRequest{
+	err := b.call(ctx, http.MethodPost, b.path(""), localapi.JobStartRequest{
 		Bot: b.Bot, Turn: b.Turn, Name: name, Command: command, Publish: publish,
 	}, &job)
 	if err != nil {

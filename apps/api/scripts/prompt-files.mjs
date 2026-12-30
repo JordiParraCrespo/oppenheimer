@@ -22,8 +22,9 @@
  * words it is about (at the top of the file, or right under a marker) and is
  * never sent.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { modulesIn } from '@oppenheimer/tsconfig/depcruise/api-modules.cjs';
 
 const FILE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.md$/;
 const FOLDER_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -31,6 +32,12 @@ const MARKER = /<!--\s*fragment:\s*([^>]*?)\s*-->/g;
 const FRAGMENT_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const LEADING_NOTE = /^\s*<!--[\s\S]*?-->/;
 const SLOT = /\{\{([a-zA-Z][a-zA-Z0-9]*)\}\}/g;
+
+/** The `domain/prompts` of every module of `src` that has one. */
+export const promptDirsIn = (src) =>
+  modulesIn(src)
+    .map((module) => join(src, module, 'domain', 'prompts'))
+    .filter((dir) => existsSync(dir));
 
 /** A chunk's words: the notes above them dropped, the blank lines around them cut. */
 function wordsOf(chunk, where) {

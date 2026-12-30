@@ -556,6 +556,26 @@ function BotExchangeFoldTurn({
 
 // Proposed instructions
 
+/** One `span` while it waits and once decided, so the outcome is announced where the actions were. */
+function ProposedFileEnd({
+  settled,
+  outcome,
+  actions,
+}: {
+  settled: boolean;
+  outcome: React.ReactNode;
+  actions: React.ReactNode;
+}) {
+  if (settled) {
+    return (
+      <span role="status" className="flex min-h-7 items-center pr-1.5 text-[12.5px] text-fg-muted">
+        {outcome}
+      </span>
+    );
+  }
+  return actions ? <span className="flex min-h-7 items-center gap-0.5">{actions}</span> : null;
+}
+
 /**
  * ProposedFile — a file a bot proposes for itself (its INSTRUCTIONS.md), on
  * a 12px card: the file's glyph and mono name, a "Proposed by" pill, the
@@ -603,13 +623,7 @@ function ProposedFile({
           <span className="figures font-mono text-[12px] text-success">+{additions}</span>
         ) : null}
         <span className="flex-1" />
-        {settled ? (
-          <span role="status" className="flex min-h-7 items-center pr-1.5 text-[12.5px] text-fg-muted">
-            {outcome}
-          </span>
-        ) : actions ? (
-          <span className="flex min-h-7 items-center gap-0.5">{actions}</span>
-        ) : null}
+        <ProposedFileEnd settled={settled} outcome={outcome} actions={actions} />
       </div>
       <pre className="m-0 border-t border-border-subtle px-4 pt-2.5 pb-3.5 font-mono text-[12.5px] leading-[1.65] break-words whitespace-pre-wrap transition-opacity duration-base group-data-settled/file:opacity-55">
         {children}

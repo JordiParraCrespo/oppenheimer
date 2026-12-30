@@ -5,6 +5,7 @@ import type {
   MergeMethod,
   PullRequestAnalyticsRange,
   PullRequestLane,
+  PullRequestMergeBlocker,
   PullRequestQueueName,
   PullRequestScope,
 } from '@oppenheimer/shared/schemas/pull-request';
@@ -54,15 +55,7 @@ export interface UnreadableRepository {
 }
 
 /** What holds a pull request, the first that applies; null when it can merge. */
-export type PullRequestBlocker =
-  | 'draft'
-  | 'conflicts'
-  | 'checks_failing'
-  | 'checks_running'
-  | 'checks_unavailable'
-  | 'changes_requested'
-  | 'behind'
-  | 'approval_required';
+export type PullRequestBlocker = PullRequestMergeBlocker;
 
 /** Why the lane policy put it where it is; the console words it. */
 export type LaneReason =
@@ -154,10 +147,6 @@ export class PullRequestEntity {
 
   get canMerge(): boolean {
     return this.blocker === null;
-  }
-
-  get hasConflicts(): boolean {
-    return this.blocker === 'conflicts' || !this.mergeable;
   }
 }
 

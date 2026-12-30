@@ -8,12 +8,17 @@
  * required only once it has something to hold, but what it may hold, and what
  * that file may be called, is fixed.
  *
- *  - a module's root carries its wiring and nothing else: the module, its
- *    mappers, its DI tokens, its CASL resource
+ *  - a module's root carries its wiring and nothing else: the module, its DI
+ *    tokens, its CASL resource
+ *  - a mapper is in the layer it serves: the one that reads and writes rows in
+ *    database/, the one that builds the answer in dtos/, a vendor's in
+ *    infrastructure/
+ *  - a module too large to read holds smaller ones in its `modules/`, each cut
+ *    like any other and holding none itself
  *  - every other file lives in one of the layer directories below, and its
  *    name says which layer it is in
  *  - a use case is a directory under commands/ or queries/, and every file in
- *    it is named after it
+ *    it is named after it, and so is its controller's class
  *  - there is no services/ bucket: a thing is domain logic, a port, an
  *    adapter, or a use case
  *  - an HTTP route is declared in a use-case controller, never anywhere else
@@ -24,12 +29,15 @@
  *    casts a value into one
  *  - a GET that answers a bare array names what keeps it small; a list the
  *    workspace grows is paged
+ *  - time is worked out with `Time` and `Duration`: a raw `Date.now()` is read
+ *    only in the files named here, and never added to or subtracted from
  *
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INNER, modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
 // checkout under a directory with a space in it resolves to `/Macintosh%20SSD/...`
@@ -53,15 +61,11 @@ let reportRoot = root;
 let errors = [];
 const fail = (path, kind, message) => errors.push({ path, kind, message });
 
-/**
- * Directories under `apps/api/src` that are not modules: configuration, the
- * seed, the schema history, and the test suites that span modules.
- */
-const NON_MODULES = new Set(['config', 'database', '__tests__']);
-
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
 const MAPPER_LINE_CAP = 300;
+/** The mapper of a layer that sends no answer. Its name says so: an answer's is in dtos/. */
+const OWN_MAPPER = /(?<!-response)\.mapper\.ts$/;
 
 /**
  * A response DTO assembled where it is not mapped: `new FooResponseDto()`, or a
@@ -78,9 +82,10 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned, except in a `grouped` layer: that one may also sort
- * its files into folders named for a capability, one level deep, each holding
- * what the layer itself may hold.
+ * contract is concerned (but `modules/`, which holds modules and no layer:
+ * `checkInner`), except in a `grouped` layer: that one may also sort its files
+ * into folders named for a capability, one level deep, each holding what the
+ * layer itself may hold.
  */
 const LAYERS = {
   domain: {
@@ -111,8 +116,8 @@ const LAYERS = {
     },
   },
   database: {
-    what: 'persistence: the ORM model, the repository port and its TypeORM adapter',
-    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/],
+    what: 'persistence: the ORM model, the repository port, its TypeORM adapter, and the *.mapper.ts between rows and the domain',
+    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, OWN_MAPPER],
     dirs: {
       __tests__: { files: [/\.spec\.ts$/] },
       // The module's own migrations (apps/api/src/config/migration-paths.ts).
@@ -123,11 +128,12 @@ const LAYERS = {
     },
   },
   infrastructure: {
-    what: 'outbound adapters for everything that is not the database: the port, its adapter, and the wiring that external system needs',
+    what: 'outbound adapters for everything that is not the database: the port, its adapter, the *.mapper.ts that reads what the other system answers, and the wiring it needs',
     files: [
       /\.port\.ts$/,
       /\.adapter\.ts$/,
       /\.gateway\.ts$/,
+      OWN_MAPPER,
       /\.processor\.ts$/,
       /\.config\.ts$/,
       /\.util\.ts$/,
@@ -150,8 +156,8 @@ const LAYERS = {
     },
   },
   dtos: {
-    what: 'the response contracts this module publishes',
-    files: [/\.response\.dto\.ts$/],
+    what: 'the response contracts this module publishes, and the *-response.mapper.ts that builds them',
+    files: [/\.response\.dto\.ts$/, /-response\.mapper\.ts$/],
     dirs: {},
   },
   guards: {
@@ -183,7 +189,6 @@ const LAYERS = {
 
 const ROOT_FILES = [
   { pattern: /\.module\.ts$/, what: 'the NestJS module' },
-  { pattern: /\.mapper\.ts$/, what: 'a mapper between domain, persistence and response' },
   { pattern: /\.di-tokens\.ts$/, what: 'the injection tokens the ports are bound to' },
   { pattern: /\.resource\.ts$/, what: 'the CASL resource this module owns' },
 ];
@@ -216,6 +221,15 @@ const DISSOLVED_DIRS = {
 
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
 
+const CONTROLLER_CLASS = /^@Controller\([\s\S]*?^export class (\w+)/m;
+
+/**
+ * Whether a controller has the words of its slice in their order. Where another module took that
+ * name, it has its own module's in it: `FindAuthzCatalogHttpController` in `find-catalog`.
+ */
+const isNamedAfterSlice = (name, slice) =>
+  new RegExp(`^${slice.replaceAll('-', '.*')}.*HttpController$`, 'i').test(name);
+
 /** A response declared as a bare array: `type: [FooResponseDto]`. */
 const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
 const DECLARES_ARRAY = /\btype:\s*\[|\bisArray:\s*true\b|\btype:\s*['"]array['"]/;
@@ -225,7 +239,7 @@ const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
 /**
  * A `@Get` route that answers a bare array, and does not say why it cannot grow.
  *
- * A list the workspace grows is paged by the API (`PaginatedResponseDto`: a
+ * A list the workspace grows is paged by the API (`pageSchema`: a
  * limit and a page or cursor in, `meta.total` out). A bare array is right only
  * when something keeps it small, and the route names it on a
  * `// Bounded: <why>` line among its decorators: a cap enforced on write, a
@@ -302,7 +316,7 @@ const LEDGER = [
     reason: `pending cards are one per bot, but any other status is a history cut at WORKSPACE_BOT_APPROVALS_MAX and the older ones cannot be listed${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
+    path: 'apps/api/src/bots-chat/modules/work/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
     kind: 'list-route-unbounded',
     reason: `one notice per bot, and a workspace's bots are not capped${LIST_DEBT}`,
   },
@@ -417,15 +431,61 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
 ];
+
+/**
+ * The files that read `Date.now()`, each with why `Time` is not the better
+ * read there. A file is listed for reading an instant, never for arithmetic.
+ */
+const IN_MEMORY = 'epoch numbers it keeps in memory and compares';
+const HANDS_ON = 'reads one instant and hands it to a rule that takes `now` as a number';
+const CLOCK_READS = {
+  'analytics/application/session-tab-sources.resolver.ts': HANDS_ON,
+  'analytics/queries/find-limit-analytics/find-limit-analytics.query-handler.ts': HANDS_ON,
+  'auth/infrastructure/better-auth-session-cache.adapter.ts':
+    'one instant shared by a comparison and a `Time` made from it',
+  'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',
+  'bots-chat/modules/work/application/sessions/bot-session-watch.resolver.ts':
+    'one instant shared by the watch and a `Time` made from it',
+  'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
+  'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
+  'feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts':
+    "stands in for an event's missing epoch timestamp",
+  'github/application/credentials/github-user-grant.resolver.ts': 'compares an expiry',
+  'github/infrastructure/github-rest.adapter.ts':
+    "a JWT's claims and GitHub's `expires_in` are in seconds",
+  'outbox/infrastructure/backlog-metrics.adapter.ts': 'Prometheus takes epoch seconds',
+  'queue/infrastructure/bull-board.util.ts': IN_MEMORY,
+  'relay/infrastructure/browser-attach.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/coalescing-sender.util.ts': IN_MEMORY,
+  'relay/infrastructure/preview-proxy.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/telegram-link.processor.ts': IN_MEMORY,
+  'relay/infrastructure/whatsapp-link.processor.ts': IN_MEMORY,
+  'sessions/application/activity/session-interaction.resolver.ts': IN_MEMORY,
+  'sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts': HANDS_ON,
+  'throttling/infrastructure/redis-auth-failure-limiter.adapter.ts': IN_MEMORY,
+};
+
+const CLOCK_READ = String.raw`(?:Date\s*\.\s*now\s*\(\s*\)|new\s+Date\s*(?:\(\s*\))?\s*\.\s*(?:getTime|valueOf)\s*\(\s*\))`;
+/** Dividing by a thousand is how epoch seconds are written, so it is no arithmetic. */
+const CLOCK_ARITHMETIC = new RegExp(
+  String.raw`${CLOCK_READ}\s*(?:[-+*%]|/(?!\s*1_?000\b))|[-+*/%]\s*${CLOCK_READ}`,
+);
+const CLOCK_READS_ONE = new RegExp(CLOCK_READ);
+
+/** Blank comments: prose may name `Date.now()`, and ` * Date.now()` is no product. */
+const withoutComments = (source) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
 const tsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
 const subDirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
 const lineCount = (path) => readFileSync(path, 'utf8').split('\n').length;
 const rel = (path) => relative(reportRoot, path);
 
-function* walk(dir) {
+function* walk(dir, leftOut) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
+    if (path === leftOut) continue;
+    if (entry.isDirectory()) yield* walk(path, leftOut);
     else yield path;
   }
 }
@@ -644,9 +704,36 @@ function checkMapper(file) {
   }
 }
 
+/** Whether the module of this name is inside another one, and so holds none itself. */
+const isInner = (name) => name.includes(`/${INNER}/`);
+
+/** The `modules/` of a module: what is in it is a module, and is checked as one. */
+function checkInner(dir, label, holder) {
+  if (isInner(holder)) {
+    fail(
+      label,
+      'module-too-deep',
+      `${label}: a module inside another holds none itself. Put it beside this one, in the ${INNER}/ around both`,
+    );
+    return;
+  }
+  if (!requireNonEmpty(dir, label)) return;
+  for (const { name } of tsFiles(dir)) {
+    fail(
+      `${label}/${name}`,
+      'loose-file-among-modules',
+      `${label}/${name}: ${INNER}/ holds modules, one directory each, and no files`,
+    );
+  }
+}
+
+/**
+ * Checks one module, by its path under `src/`. What another module inside it holds is that one's.
+ */
 function checkModule(name) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
+  const inner = join(moduleDir, INNER);
 
   // Root: the module's wiring, and nothing that belongs to a layer.
   const rootFiles = tsFiles(moduleDir).map((e) => e.name);
@@ -655,7 +742,7 @@ function checkModule(name) {
     fail(
       label,
       'no-module-file',
-      `${label}: no *.module.ts — a directory under src/ is a module or it is not a directory`,
+      `${label}: no *.module.ts — a directory under src/ or in a module's ${INNER}/ is a module or it is not a directory`,
     );
   } else if (moduleFiles.length > 1) {
     fail(
@@ -665,13 +752,20 @@ function checkModule(name) {
     );
   }
   for (const file of rootFiles) {
-    if (file.endsWith('.mapper.ts')) checkMapper(join(moduleDir, file));
+    if (file.endsWith('.mapper.ts')) {
+      fail(
+        `${label}/${file}`,
+        'mapper-at-module-root',
+        `${label}/${file}: a mapper is in the layer it serves. The one between rows and the domain is database/*.mapper.ts, the one that builds the answer is dtos/*-response.mapper.ts, and the one that reads a vendor's answer is infrastructure/*.mapper.ts`,
+      );
+      continue;
+    }
     if (ROOT_FILES.some(({ pattern }) => pattern.test(file))) continue;
     if (file.endsWith('.mappers.ts')) {
       fail(
         `${label}/${file}`,
         'plural-mappers-file',
-        `${label}/${file}: one mapper per aggregate, named for it — ${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
+        `${label}/${file}: one mapper per aggregate, named for it and in the layer it serves — database/${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
       );
     } else if (file.endsWith('.service.ts')) {
       fail(
@@ -696,6 +790,10 @@ function checkModule(name) {
 
   for (const sub of subDirs(moduleDir)) {
     const subLabel = `${label}/${sub.name}`;
+    if (sub.name === INNER) {
+      checkInner(inner, subLabel, name);
+      continue;
+    }
     const dissolved = DISSOLVED_DIRS[sub.name];
     if (dissolved) {
       fail(subLabel, 'dissolved-directory', `${subLabel}: ${dissolved}`);
@@ -706,7 +804,7 @@ function checkModule(name) {
       fail(
         subLabel,
         'not-a-layer',
-        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}`,
+        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}${isInner(name) ? '' : `, and smaller modules in ${INNER}/`}`,
       );
       continue;
     }
@@ -716,8 +814,9 @@ function checkModule(name) {
   }
 
   // Routes, and the caps that keep a controller a controller.
-  for (const file of walk(moduleDir)) {
+  for (const file of walk(moduleDir, inner)) {
     if (!file.endsWith('.ts')) continue;
+    if (file.endsWith('.mapper.ts')) checkMapper(file);
     const source = readFileSync(file, 'utf8');
     if (!MAY_BUILD_RESPONSE.test(file) && RESPONSE_DTO_BUILT.test(source)) {
       fail(
@@ -728,12 +827,20 @@ function checkModule(name) {
     }
     const inSlice = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/.test(file);
     if (inSlice) {
+      const name = source.match(CONTROLLER_CLASS)?.[1];
+      if (name && !isNamedAfterSlice(name, basename(file, '.http.controller.ts'))) {
+        fail(
+          rel(file),
+          'controller-not-named-after-slice',
+          `${rel(file)}: its class is called ${name}. The generated client names the operation after the class, so it has the words of its slice: FindHostsHttpController in find-hosts`,
+        );
+      }
       for (const route of unboundedListRoutes(source)) {
         fail(
           rel(file),
           'list-route-unbounded',
           route.reason === null
-            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (PaginatedResponseDto: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
+            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (pageSchema: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
             : `${rel(file)}:${route.line}: \`// Bounded: ${route.reason}\` names no reason; say what keeps the array small`,
         );
       }
@@ -770,13 +877,50 @@ function checkModule(name) {
 }
 
 /**
+ * Arithmetic on a raw epoch number mixes units and says nothing of what it
+ * means, so a file that reads the clock that way is named in `CLOCK_READS`,
+ * and even there the reading is not added to. What a listed file does with a
+ * `now` it kept is a reviewer's to judge.
+ */
+function checkClock(dir, reads) {
+  const unread = new Set(Object.keys(reads));
+  for (const file of walk(dir)) {
+    if (!file.endsWith('.ts') || /\/__tests__\/|\.spec\.ts$|\/migrations\//.test(file)) continue;
+    const source = withoutComments(readFileSync(file, 'utf8'));
+    if (!CLOCK_READS_ONE.test(source)) continue;
+    const name = relative(dir, file);
+    if (CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-arithmetic',
+        `${rel(file)}: arithmetic on Date.now(). Use \`Time.now().add(Duration.…)\` or \`.since(…)\`, and performance.now() for time that passes inside the process`,
+      );
+    }
+    if (!unread.delete(name) && !CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-read-unlisted',
+        `${rel(file)}: reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/check-api-structure.mjs`,
+      );
+    }
+  }
+  for (const name of unread) {
+    fail(
+      `${rel(dir)}/${name}`,
+      'stale-clock-read',
+      `CLOCK_READS: ${name} no longer reads Date.now() — delete its entry in scripts/check-api-structure.mjs`,
+    );
+  }
+}
+
+/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
  * only way to assert on a violation the repository does not currently have.
  *
  * @param {string} dir the `src` directory to check
- * @param {{ root?: string, ledger?: Array<{path: string, kind: string}> }} [options]
+ * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, clockReads?: Record<string, string> }} [options]
  */
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
@@ -784,11 +928,9 @@ export function checkApiStructure(dir, options = {}) {
   reportRoot = options.root ?? root;
   errors = [];
 
-  const modules = readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !NON_MODULES.has(e.name))
-    .map((e) => e.name)
-    .sort();
+  const modules = modulesIn(dir);
   for (const name of modules) checkModule(name);
+  checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

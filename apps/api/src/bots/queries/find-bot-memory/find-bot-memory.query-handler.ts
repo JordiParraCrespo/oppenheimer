@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact.repository.port';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { FindBotMemoryQuery } from './find-bot-memory.query';
 
 /** Settings → Memory: everything the bot remembers, newest first. */

@@ -1,7 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { GithubTokenResolver } from '../../application/github-token.resolver';
+import { GithubTokenResolver } from '../../application/credentials/github-token.resolver';
 import type { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { GithubTokenMapper } from '../../github-token.mapper';
+import { GithubTokenResponseMapper } from '../../dtos/github-token-response.mapper';
 import { FindGithubTokensQuery } from './find-github-tokens.query';
 
 @QueryHandler(FindGithubTokensQuery)
@@ -10,7 +10,7 @@ export class FindGithubTokensQueryHandler
 {
   constructor(
     private readonly tokens: GithubTokenResolver,
-    private readonly mapper: GithubTokenMapper,
+    private readonly mapper: GithubTokenResponseMapper,
   ) {}
 
   async execute({ userId }: FindGithubTokensQuery): Promise<GithubTokenResponseDto[]> {

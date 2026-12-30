@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
-import { ChatgptCredentialResolver } from '../application/chatgpt-credential.resolver';
-import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
+import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
+import {
+  chatgptSecretOf,
+  chatgptTokensOf,
+} from '../application/model-access/chatgpt-sign-in.factory';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,
@@ -23,7 +26,6 @@ import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-p
  */
 const organizationId = randomUUID();
 const now = new Date('2026-10-15T12:00:00.000Z');
-const mapper = new ChatgptSignInMapper();
 const sealer: ProviderKeySealerPort = {
   isConfigured: () => true,
   seal: (plaintext) => Buffer.from(plaintext),
@@ -41,7 +43,7 @@ const credentialOf = (tokens: ChatgptTokens) =>
   ModelProviderCredentialEntity.createNew({
     organizationId,
     provider: 'chatgpt',
-    sealedKey: sealer.seal(mapper.toSecret(tokens)),
+    sealedKey: sealer.seal(chatgptSecretOf(tokens)),
     keyHint: tokens.accountId.slice(-4),
     updatedByUserId: randomUUID(),
   });
@@ -72,7 +74,6 @@ function setup(
     chatgptAuthFake(auth),
     sealer,
     modelProviderCredentialRepositoryFake(credentials),
-    mapper,
     cache,
   );
   return { resolver, credentials, auth, cache };
@@ -103,8 +104,8 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
     expect(auth.refresh).toHaveBeenCalledWith('refresh-a');
     const [read, sealedKey, keyHint] = vi.mocked(credentials.replaceSecretIfUnchanged).mock
       .calls[0];
-    expect(mapper.tokensOf(sealer.open(read.sealedKey))?.refreshToken).toBe('refresh-a');
-    expect(mapper.tokensOf(sealer.open(sealedKey))).toEqual(fresh);
+    expect(chatgptTokensOf(sealer.open(read.sealedKey))?.refreshToken).toBe('refresh-a');
+    expect(chatgptTokensOf(sealer.open(sealedKey))).toEqual(fresh);
     expect(keyHint).toBe('nt-b');
     const [[lock, holder]] = vi.mocked(cache.setIfAbsent).mock.calls;
     expect(lock).toBe(`bots:chatgpt:refresh:${organizationId}`);

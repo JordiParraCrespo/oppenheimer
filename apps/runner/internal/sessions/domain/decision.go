@@ -116,6 +116,9 @@ var (
 	permissionOption = regexp.MustCompile(`^(\d)[.)]\s+(\S.*)$`)
 	// cursorMark is what Claude Code draws before the option under the cursor.
 	cursorMark = regexp.MustCompile(`^[❯›>▶➤]\s*`)
+	// dottedRule is the line Claude Code draws over and under a command or a
+	// diff, which bounds nothing: the dialog's heading is above it.
+	dottedRule = regexp.MustCompile(`^\s*[╌┄┈]{8,}\s*$`)
 )
 
 // PermissionDecision reads Claude Code's permission dialog off the bottom of
@@ -125,8 +128,10 @@ var (
 // differently (esc)`). A box's borders and the cursor are not part of any of
 // them. Fewer than two options, numbered from 1 in order, is no dialog. The
 // id is a hash of what the dialog says, so it keeps its id while it is on the
-// screen and the next dialog gets another.
-func PermissionDecision(body string) (Decision, bool) {
+// screen and the next dialog gets another. commands are those the agent's own
+// transcript says it asked to run and got no result for: the one on the screen
+// is told as it was written there, which a pane's wrapped rows do not say.
+func PermissionDecision(body string, commands ...string) (Decision, bool) {
 	lines := strings.Split(strings.TrimRight(body, "\n "), "\n")
 	if len(lines) > permissionLines {
 		lines = lines[len(lines)-permissionLines:]
@@ -161,13 +166,7 @@ func PermissionDecision(body string) (Decision, bool) {
 	}
 	title := clip(cleaned[titleAt], DecisionTitleMax)
 
-	var detail []string
-	for i := titleAt - 1; i >= 0 && !rules[i] && len(detail) < permissionDetailLines; i-- {
-		if cleaned[i] == "" && i > 0 && cleaned[i-1] == "" {
-			break
-		}
-		detail = append([]string{cleaned[i]}, detail...)
-	}
+	detail := dialogDetail(lines, cleaned, rules, titleAt, commands)
 	text := clip(strings.TrimSpace(strings.Join(detail, "\n")), DecisionDetailMax)
 
 	decision := Decision{Kind: DecisionPermissionKind, Title: title, Detail: optional(text)}
@@ -179,6 +178,93 @@ func PermissionDecision(body string) (Decision, bool) {
 	}
 	decision.ID = "perm-" + hex.EncodeToString(hash.Sum(nil))[:24]
 	return decision, true
+}
+
+// dialogDetail is what a dialog asks about: the lines over its question, up to
+// the rule or the gap that starts it. Claude Code draws a command between two
+// dotted rules, which bound nothing: the dialog's heading is over them. A
+// detail whose top was not reached, or whose command cannot be told for sure,
+// starts with an ellipsis.
+func dialogDetail(lines, cleaned []string, rules []bool, titleAt int, commands []string) []string {
+	var detail []string
+	whole := true
+	i := titleAt - 1
+	for ; i >= 0 && !rules[i]; i-- {
+		if dottedRule.MatchString(lines[i]) {
+			open := i - 1
+			for open >= 0 && !dottedRule.MatchString(lines[open]) {
+				open--
+			}
+			block := cleaned[open+1 : i]
+			if strings.HasSuffix(cleaned[titleAt], "proceed?") {
+				read, sure := commandLines(lines[open+1:i], commands)
+				block, whole = read, whole && sure
+			}
+			detail = append(append([]string{}, block...), detail...)
+			if open < 0 {
+				whole = false
+				break
+			}
+			i = open
+			continue
+		}
+		if cleaned[i] == "" && i > 0 && cleaned[i-1] == "" && !dottedRule.MatchString(lines[i-1]) {
+			break
+		}
+		detail = append([]string{cleaned[i]}, detail...)
+	}
+	if over := len(detail) - permissionDetailLines; over > 0 {
+		detail, whole = detail[over:], false
+	}
+	if !whole {
+		detail = append([]string{ellipsis}, detail...)
+	}
+	return detail
+}
+
+// commandLines is the command drawn on rows, as it was written: the one of
+// commands that reads the same but for its spaces, which are all that wrapping
+// changes. With none, or two that differ, the rows have to do. Claude Code
+// draws `│` before each row of a command of several lines or with a word longer
+// than a row, and then the screen does not say which rows were one line: not
+// sure. Without it they are one line, wrapped at the spaces the rows start with.
+func commandLines(rows, commands []string) (lines []string, sure bool) {
+	var texts []string
+	oneLine := true
+	for i, row := range rows {
+		text := strings.TrimPrefix(strings.TrimRight(row, " "), " ")
+		marked, ok := strings.CutPrefix(text, "│")
+		if ok {
+			text = strings.TrimPrefix(marked, " ")
+		}
+		if ok || i > 0 && !strings.HasPrefix(text, " ") {
+			oneLine = false
+		}
+		texts = append(texts, text)
+	}
+	drawn := withoutSpaces(strings.Join(texts, ""))
+	written := ""
+	for _, command := range commands {
+		if withoutSpaces(command) != drawn || command == written {
+			continue
+		}
+		if written != "" {
+			return texts, false
+		}
+		written = command
+	}
+	switch {
+	case written != "":
+		return strings.Split(written, "\n"), true
+	case oneLine:
+		return []string{strings.Join(texts, "")}, true
+	default:
+		return texts, len(texts) == 1
+	}
+}
+
+func withoutSpaces(text string) string {
+	return strings.Join(strings.Fields(text), "")
 }
 
 // dialogOptions reads the options from the line holding option 1: each next

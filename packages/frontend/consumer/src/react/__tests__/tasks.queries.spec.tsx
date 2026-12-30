@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { HostsRepository } from '../../modules/hosts/hosts.repository';
+import { HOST_HOME, type StartTaskSessionVariables } from '../../modules/tasks/start-task-session';
 import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
@@ -13,8 +14,6 @@ import { taskEntity } from '../../testing';
 import { useMilestones } from '../milestones.queries';
 import { tasksKeys } from '../tasks.keys';
 import {
-  HOST_HOME,
-  type StartTaskSessionVariables,
   useBoardColumn,
   useCreateTask,
   useDeleteTask,

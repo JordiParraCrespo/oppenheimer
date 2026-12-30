@@ -1,5 +1,4 @@
-import { useActiveAccount, useOppenheimerApp } from '@oppenheimer/frontend-core/react';
-import { useEffect } from 'react';
+import { useActiveAccount, useOncePer, useOppenheimerApp } from '@oppenheimer/frontend-core/react';
 import { notifyNotice } from '../../forms';
 
 const TOAST = {
@@ -19,9 +18,9 @@ export function useAccountNotice(): void {
   const app = useOppenheimerApp();
   const { notice } = useActiveAccount();
 
-  useEffect(() => {
+  useOncePer(notice, () => {
     if (!notice) return;
     notifyNotice(TOAST[notice.kind], { email: notice.account.email });
     app.activeAccount.dismissNotice();
-  }, [app, notice]);
+  });
 }

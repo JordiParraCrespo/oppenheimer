@@ -58,6 +58,12 @@ function MonthGrid({
  */
 const TODAY_MARK = 'bg-primary font-medium text-primary-foreground';
 
+function numberTone({ marked, filled, inMonth }: { marked: boolean; filled: boolean; inMonth: boolean }): string {
+  if (marked) return TODAY_MARK;
+  if (filled) return 'bg-fg font-medium text-background';
+  return inMonth ? 'text-fg' : 'text-fg-subtle';
+}
+
 /**
  * A day's number. Outside the month it is muted in both faces. In the
  * calendar, today is the filled circle; in the picker, the picked day is
@@ -88,7 +94,7 @@ function DayNumber({
       className={cn(
         'figures inline-flex items-center justify-center rounded-pill',
         face === 'picker' ? 'size-[34px] text-xs' : 'h-6 min-w-6 px-1.5 text-xs',
-        marked ? TODAY_MARK : filled ? 'bg-fg font-medium text-background' : day.inMonth ? 'text-fg' : 'text-fg-subtle',
+        numberTone({ marked, filled, inMonth: day.inMonth }),
         face === 'picker' && today && !selected && !marked && 'shadow-[inset_0_0_0_1.5px_var(--fg-muted)]',
         className,
       )}

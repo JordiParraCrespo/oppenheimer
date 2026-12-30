@@ -24,7 +24,6 @@ import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
 import { BotFollowUpResolver } from '../../../application/follow-ups/bot-follow-up.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../../bot-turn.mapper';
 import { BotFollowUpEntity } from '../../../domain/follow-ups/bot-follow-up.entity';
 import {
   type FollowUpJob,
@@ -69,7 +68,7 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
     store,
     botModelAccessResolverFake(access),
     botOwnerScopeResolverFake(owners),
-    new BotFollowUpResolver(store, turns, stream, new BotTurnMapper()),
+    new BotFollowUpResolver(store, turns, stream),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));
 

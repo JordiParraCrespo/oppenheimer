@@ -22,16 +22,16 @@ import type {
   GithubPullRequestFile,
   GithubPullsPort,
 } from '../../infrastructure/github-pulls.port';
-import { GithubAccessResolver } from '../github-access.resolver';
-import type { GithubTokenResolver } from '../github-token.resolver';
-import type { GithubUserGrantResolver } from '../github-user-grant.resolver';
-import type { WorkspaceRepository } from '../pull-request-access.port';
-import { PullRequestDirectoryResolver } from '../pull-request-directory.resolver';
-import { PullRequestListingResolver } from '../pull-request-listing.resolver';
-import { PullRequestReadResolver } from '../pull-request-read.resolver';
-import { PullRequestSnapshotResolver } from '../pull-request-snapshot.resolver';
-import { PullRequestSourceResolver } from '../pull-request-source.resolver';
-import { PullRequestWriteResolver } from '../pull-request-write.resolver';
+import { GithubAccessResolver } from '../credentials/github-access.resolver';
+import type { GithubTokenResolver } from '../credentials/github-token.resolver';
+import type { GithubUserGrantResolver } from '../credentials/github-user-grant.resolver';
+import type { WorkspaceRepository } from '../pull-requests/pull-request-access.port';
+import { PullRequestDirectoryResolver } from '../pull-requests/pull-request-directory.resolver';
+import { PullRequestListingResolver } from '../pull-requests/pull-request-listing.resolver';
+import { PullRequestReadResolver } from '../pull-requests/pull-request-read.resolver';
+import { PullRequestSnapshotResolver } from '../pull-requests/pull-request-snapshot.resolver';
+import { PullRequestSourceResolver } from '../pull-requests/pull-request-source.resolver';
+import { PullRequestWriteResolver } from '../pull-requests/pull-request-write.resolver';
 
 /**
  * The regression: one repository's checks refused with a 403 took the whole

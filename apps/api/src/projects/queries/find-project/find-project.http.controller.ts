@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
-import { ProjectMapper } from '../../project.mapper';
+import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
 import { FindProjectQuery } from './find-project.query';
 
 @ApiTags('Projects')
@@ -31,7 +31,7 @@ import { FindProjectQuery } from './find-project.query';
 export class FindProjectHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProjectMapper,
+    private readonly mapper: ProjectResponseMapper,
   ) {}
 
   /**

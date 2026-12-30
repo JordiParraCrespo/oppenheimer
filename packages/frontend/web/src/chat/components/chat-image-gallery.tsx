@@ -1,6 +1,7 @@
 import {
   ChatImage,
   ChatImageButton,
+  ChatImageRemove,
   ChatImageViewer,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web';
@@ -13,28 +14,31 @@ import type { ChatGalleryImage } from '../lib/chat-images';
  * press on one opens it whole in the viewer over the page, and ← and → go
  * through the others of the same message, the way Claude's own chat shows
  * them. An image still loading holds its tile, breathing; one that could
- * not be read says so on it and does not open.
+ * not be read says so on it and does not open. With `remove`, each tile
+ * carries the cross that takes it off, for a composer's images.
  */
 export function ChatImageGallery({
   images,
   size = 'lg',
+  remove,
 }: {
   images: readonly ChatGalleryImage[];
   size?: 'md' | 'lg';
+  remove?: { label: (name: string) => string; onRemove: (key: string) => void };
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<number | null>(null);
   const shown = open === null ? undefined : images[open];
   return (
     <>
-      {images.map((image, index) =>
-        image.src ? (
+      {images.map((image, index) => {
+        const tile = image.src ? (
           <ChatImageButton
             key={image.key}
             label={t('common.chat.images.open', { name: image.name })}
             onClick={() => setOpen(index)}
           >
-            <ChatImage src={image.src} alt={image.name} size={size} />
+            <ChatImage src={image.src} alt={image.name} size={size} pending={image.pending} />
           </ChatImageButton>
         ) : (
           <ChatImage
@@ -44,8 +48,18 @@ export function ChatImageGallery({
             title={image.failed ? t('common.chat.images.unavailable') : image.name}
             pending={!image.failed}
           />
-        ),
-      )}
+        );
+        if (!remove) return tile;
+        return (
+          <span key={image.key} className="relative inline-flex">
+            {tile}
+            <ChatImageRemove
+              label={remove.label(image.name)}
+              onClick={() => remove.onRemove(image.key)}
+            />
+          </span>
+        );
+      })}
       <ChatImageViewer
         open={shown !== undefined}
         onOpenChange={(next) => {

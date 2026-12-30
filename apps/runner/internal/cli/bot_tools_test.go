@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
 )
 
 // `runner mcp --bot <home>` is the turn's Oppenheimer tools as Claude Code
@@ -25,7 +27,7 @@ func TestTheBotMCPServerOffersTheTurnsToolsAndCarriesItsCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var calls []toolCallRequest
+	var calls []localapi.ToolCallRequest
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/bots/juno/tools/list", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"tools":[` +
@@ -33,7 +35,7 @@ func TestTheBotMCPServerOffersTheTurnsToolsAndCarriesItsCalls(t *testing.T) {
 			`{"name":"read_mail","description":"Read mail.","inputSchema":"{\"type\":\"object\"}","readOnly":true}]}`))
 	})
 	mux.HandleFunc("POST /v1/bots/juno/tools/call", func(w http.ResponseWriter, r *http.Request) {
-		var in toolCallRequest
+		var in localapi.ToolCallRequest
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		mu.Lock()
 		calls = append(calls, in)
@@ -99,7 +101,7 @@ func TestTheBotMCPServerOffersTheTurnsToolsAndCarriesItsCalls(t *testing.T) {
 	if reacted.IsError || len(reacted.Content) != 2 || reacted.Content[0].Text != "Reacted." || reacted.Content[1].Type != "image" || reacted.Content[1].Data != "aGk=" {
 		t.Fatalf("react = %+v", reacted)
 	}
-	var first toolCallRequest
+	var first localapi.ToolCallRequest
 	mu.Lock()
 	for _, call := range calls {
 		if call.Name == "react" {

@@ -285,6 +285,8 @@ type Session struct {
 	// Dirty records that the worktree had uncommitted changes when it was
 	// closed, so the console can say so instead of silently dropping work.
 	Dirty bool `json:"dirty,omitempty"`
+	// Unpushed records that closing the session could not push its branch.
+	Unpushed bool `json:"unpushed,omitempty"`
 	// PromptReported records that the first message was read off the
 	// agent's transcript and handed to the link as `prompt.first`, so a
 	// runner that restarts never reports it a second time.
@@ -315,6 +317,9 @@ type Unfinished struct {
 	// Files are the paths of the first task's files, already on this host:
 	// the control plane hands each over once.
 	Files []string `json:"files,omitempty"`
+	// Stopped is set by a stop: the create sent again, by a control plane that
+	// has not heard of it yet, makes nothing. Only a restart does.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Source is what one checkout is fetched from and cut from.
@@ -450,18 +455,6 @@ func (s Session) Window(index int) (Window, bool) {
 	return Window{}, false
 }
 
-// NextWindow is the index a new tab gets: one past the highest, so closing a
-// tab never makes a later one reuse its number while a client is attached.
-func (s Session) NextWindow() int {
-	next := 0
-	for _, w := range s.Windows {
-		if w.Index >= next {
-			next = w.Index + 1
-		}
-	}
-	return next
-}
-
 // Clone returns a session that shares nothing with this one. Copying the
 // struct alone would hand the caller the same Windows backing array, and a
 // caller that appended or edited a window would be editing the service's own
@@ -471,12 +464,6 @@ func (s Session) Clone() Session {
 	if s.More != nil {
 		s.More = append([]Checkout(nil), s.More...)
 	}
-	return s
-}
-
-// WithState returns a copy in a new state, stamped.
-func (s Session) WithState(state State, now time.Time) Session {
-	s.State, s.Updated = state, now
 	return s
 }
 

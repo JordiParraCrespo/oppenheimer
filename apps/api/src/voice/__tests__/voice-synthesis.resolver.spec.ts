@@ -1,8 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
 import type { SynthesisProvider } from '@oppenheimer/shared';
-import type { Synthesizer } from '../application/synthesis-provider.port';
-import { SynthesisProviderRegistry } from '../application/synthesis-provider.registry';
-import { VoiceSynthesisResolver } from '../application/voice-synthesis.resolver';
+import type { Synthesizer } from '../application/synthesis/synthesis-provider.port';
+import { SynthesisProviderRegistry } from '../application/synthesis/synthesis-provider.registry';
+import { VoiceSynthesisResolver } from '../application/synthesis/voice-synthesis.resolver';
 import { VoiceErrors } from '../domain/voice.errors';
 import type { SpokenAudioPort } from '../infrastructure/spoken-audio.port';
 import { oggOpus } from './ogg-opus.spec-support';

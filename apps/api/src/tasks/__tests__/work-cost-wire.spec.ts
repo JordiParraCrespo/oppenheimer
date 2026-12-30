@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
 import { sessionMeasures, type WorkEvent, workReport } from '../domain/work-analytics.policy';
-import { WorkAnalyticsMapper } from '../work-analytics.mapper';
+import { WorkAnalyticsResponseMapper } from '../dtos/work-analytics-response.mapper';
 
 /**
  * The Work tab's whole response, from its sessions' token counts to the JSON
@@ -48,7 +48,7 @@ const respond = (input: {
 }) => {
   const milestones = [{ id: 'milestone-1', name: 'Launch', projectId: 'web' }];
   return wireLines(
-    new WorkAnalyticsMapper().toResponse({
+    new WorkAnalyticsResponseMapper().toResponse({
       from: '2026-12-04',
       to: '2026-12-05',
       timeZone: 'UTC',
@@ -94,8 +94,8 @@ describe('GET /plan/analytics/work, its costs on the wire', () => {
           spent('s1', 'web', 'claude-opus-4-5', { inputTokens: 10_000 }),
           spent('s2', 'web', 'claude-opus-4-5', { inputTokens: 10_000 }),
           spent('s3', 'web', 'claude-opus-4-5', { inputTokens: 1_000 }),
-          spent('s3', 'web', 'gpt-5.3-codex', { outputTokens: 5 }),
-          spent('s4', 'docs', 'gpt-5.3-codex', { inputTokens: 100 }),
+          spent('s3', 'web', 'gpt-5.3-codex-spark', { outputTokens: 5 }),
+          spent('s4', 'docs', 'gpt-5.3-codex-spark', { inputTokens: 100 }),
           // $0.00000001.
           spent('s5', 'tiny', 'claude-haiku-5-5', { cacheReadTokens: 1 }),
         ],
@@ -139,7 +139,7 @@ describe('GET /plan/analytics/work, its costs on the wire', () => {
     expect(
       respond({
         events: [completed('task-1', 'docs')],
-        tokens: [spent('s1', 'docs', 'gpt-5.3-codex', { inputTokens: 100 })],
+        tokens: [spent('s1', 'docs', 'gpt-5.3-codex-spark', { inputTokens: 100 })],
         links: [{ taskId: 'task-1', sessionId: 's1', milestoneId: null }],
       }),
     ).toMatchInlineSnapshot(`

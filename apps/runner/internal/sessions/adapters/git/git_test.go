@@ -33,6 +33,9 @@ func hermetic(m *testing.M) int {
 	if err := os.Setenv("GIT_CONFIG_GLOBAL", empty.Name()); err != nil {
 		panic(err)
 	}
+	if os.Getenv(addAndDie) != "" {
+		return addUntilKilled()
+	}
 	return m.Run()
 }
 
@@ -77,7 +80,8 @@ func git(t *testing.T, dir string, args ...string) string {
 
 func client(t *testing.T) (*gitadapter.Client, domain.Layout) {
 	t.Helper()
-	layout := domain.Layout{Root: t.TempDir()}
+	// A person names this folder, so its name may read as a pattern.
+	layout := domain.Layout{Root: filepath.Join(t.TempDir(), "work [old]")}
 	c := gitadapter.New(gitadapter.Options{Layout: layout})
 	t.Cleanup(c.Wait)
 	return c, layout

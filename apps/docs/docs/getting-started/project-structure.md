@@ -9,8 +9,10 @@ oppenheimer/
 ├── apps/
 │   ├── api/              # NestJS REST API (the control plane)
 │   ├── cli/              # `opp`, the command line over the API
+│   ├── desktop/          # The console in an Electron window, released like the runner
 │   ├── docs/             # Docusaurus documentation
 │   ├── extension/        # Chrome extension for Claude Code cloud sessions
+│   ├── landing/          # The landing page: a static Astro site
 │   ├── mcp/              # MCP server over the API
 │   ├── mobile/           # Expo app
 │   ├── runner/           # Go host agent
@@ -29,8 +31,10 @@ oppenheimer/
 │   │   ├── i18n/         # Server-side copy and formatting (@oppenheimer/backend-i18n)
 │   │   ├── llm/          # One interface over LLM providers (@oppenheimer/backend-llm)
 │   │   └── storage/      # File storage Local/S3 (@oppenheimer/backend-storage)
+│   ├── api-contracts/    # Zod schemas of what the API answers (@oppenheimer/api-contracts)
 │   ├── auth/             # Shared Better Auth config (@oppenheimer/auth)
 │   ├── env/              # Root .env loader (@oppenheimer/env)
+│   ├── evals-sdk/        # Cases, checks and judges for what a model does (@oppenheimer/evals-sdk)
 │   ├── frontend/
 │   │   ├── core/         # Kernel every app loads: session, users, settings, DI (@oppenheimer/frontend-core)
 │   │   ├── consumer/     # The console's domain: sessions, hosts, account (@oppenheimer/frontend-consumer)
@@ -40,6 +44,7 @@ oppenheimer/
 │   │   └── design-system/ # Tokens + components, web/ and mobile/ (@oppenheimer/design-system-*)
 │   ├── go/               # Shared Go modules (@oppenheimer/go-*)
 │   ├── http-client/      # The transport cli and mcp call the API through (@oppenheimer/http-client)
+│   ├── mascots/          # The bots' plush characters: stills, Blender scripts, the list of their clips (@oppenheimer/mascots)
 │   ├── math/             # Exact decimals and money (@oppenheimer/math)
 │   ├── shared/           # Zod schemas, types, permissions
 │   ├── translations/     # Shared i18n JSON files
@@ -54,23 +59,26 @@ oppenheimer/
 
 ```
 packages/tsconfig         → all apps and packages (tsconfig extends)
-packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}
+packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}, api-contracts
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/agents-sdk       → backend/agents
+packages/mascots          → frontend/design-system/web
+packages/api-contracts    → api
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
+packages/evals-sdk        → scripts/evals
 packages/backend/core     → api, other backend packages
 packages/backend/email    → api
 packages/backend/cache    → api
 packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → api (email copy), web, mobile, extension, frontend/{web,mobile}
-packages/frontend/design-system/web    → web, web-showcase, extension, frontend/web
+packages/translations     → api (email copy), web, landing, mobile, extension, desktop, frontend/{web,mobile}
+packages/frontend/design-system/web    → web, web-showcase, landing, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile
 packages/frontend/web         → web
-packages/go/core              → packages/go auth, health, httpx and ws, and runner
+packages/go/core              → packages/go/httpx, runner
 ```

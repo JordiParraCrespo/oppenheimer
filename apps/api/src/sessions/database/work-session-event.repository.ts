@@ -1,11 +1,11 @@
 import { type EntityManager, In } from 'typeorm';
-import type { SessionLaunchFile } from '../domain/session-launch-file.types';
+import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
+import { type ConversationMark, conversationMarkOf } from '../domain/naming/session-name.policy';
 import { readFirstPrompt } from '../domain/session-log-entry.factory';
-import { type ConversationMark, conversationMarkOf } from '../domain/session-name.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
-import { type AppendedEventRow, WorkSessionEventMapper } from '../work-session-event.mapper';
 import type { NewSessionEvent, SessionEventPage } from './work-session.repository.port';
+import { type AppendedEventRow, WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventOrmEntity } from './work-session-event.orm-entity';
 
 /**

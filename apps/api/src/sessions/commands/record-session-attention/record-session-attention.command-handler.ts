@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { SessionNotFoundError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionAttentionRepositoryPort } from '../../database/session-attention.repository.port';
-import { attentionBuckets } from '../../domain/session-attention.policy';
+import { attentionBuckets } from '../../domain/activity/session-attention.policy';
 import { SESSION_ATTENTION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordSessionAttentionCommand } from './record-session-attention.command';
 

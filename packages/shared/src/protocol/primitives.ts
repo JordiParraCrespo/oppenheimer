@@ -36,6 +36,9 @@ export const checkoutIdSchema = wireUuid();
  */
 export const commandIdSchema = wireUuid();
 
+/** A code of an error catalog (`SESS_003`, `DOCTOR_033`), so a client can word it. */
+export const catalogCodeSchema = z.string().min(1).max(32);
+
 /**
  * An **attachment** is one PTY on one window for one browser connection. It is
  * the unit of streaming, of flow control and of resize, and it is what a binary

@@ -20,19 +20,15 @@ const ChangesReadTime = 12 * time.Second
 // edits not committed yet. A folder session has no checkouts and answers
 // none.
 //
-// The session is held only while its record is read, not for the git that
-// follows: a read on a large tree must not keep the session's other
-// commands waiting.
+// It takes no turn on the session: a read on a large tree must not keep the
+// session's commands waiting, nor wait for one.
 //
 // Each checkout names at most bounds.Files files and counts the rest. Patches
 // are read in order until the read's patch bytes or its time run out; a file
 // whose patch is longer than one file's bound, or past either, keeps its
 // counts and says its patch was left out.
 func (s *Service) ReadChanges(ctx context.Context, id string, uncommitted bool, bounds domain.ChangesBounds) ([]domain.CheckoutChanges, error) {
-	session, err := func() (domain.Session, error) {
-		defer s.hold(id)()
-		return s.recorded(id)
-	}()
+	session, err := s.recorded(id)
 	if err != nil {
 		return nil, err
 	}

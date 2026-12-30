@@ -1,12 +1,9 @@
 # @oppenheimer/runner
 
-The host agent from `product/design/runner/runner.md`: one static Go
+The host agent: one static Go
 binary that will own the worktrees, the tmux sessions and the PTY stream on
 a host you own. The NestJS API is the control plane; this service is the
 thing that runs on the machine.
-
-How it is installed on that machine and how it updates itself afterwards are
-`product/design/runner/runner-install-and-update.md`.
 
 **What works today**: a macOS, Debian or Ubuntu machine pairs with a
 workspace, installs itself as a user service, keeps itself on the current
@@ -27,15 +24,14 @@ typed into it, is stopped (never closed) to free its processes. Working,
 blocked, attached (from the console or a tmux client on the host) and kept
 sessions are never stopped this way, nor a child whose parent is live, nor a
 parent with a child that is not idle too. `RUNNER_IDLE_STOP` sets the window (`90m`, `4h`)
-or turns it `off` (`product/design/runner/runner.md` §5).
+or turns it `off`.
 
 `runner run` holds one outbound WebSocket to the control plane: sessions are
 driven from the console over it, and the git credential helper answers with
 installation tokens the control plane mints on it. `runner sessions …` drives
 the same lifecycle from the host itself.
 
-A bot can run one program on the host over the link (`host.exec`,
-`product/design/bots/bots.md` §4.2, "Commands on a host"), but only what
+A bot can run one program on the host over the link (`host.exec`), but only what
 `runner exec` allows here: off by default, an allowlist of programs, or
 everything. The policy lives in `~/.oppenheimer/exec.json` and is read on every
 call. It is written here, or by a bot over the link when the person asked it
@@ -45,7 +41,7 @@ bot can also drive a blank-terminal session (`terminal.drive`): type into
 it and read its screen back.
 
 A bot can use the host's screen, mouse and keyboard over the link too
-(`computer.act`, `product/design/bots/bots.md` §4.2, "Using a computer"), only after `runner
+(`computer.act`), only after `runner
 computer on` here: a second switch, in `~/.oppenheimer/computer.json`, off by
 default. On a Mac it drives the main
 screen through `screencapture` and `osascript` (the runner needs Screen
@@ -54,8 +50,7 @@ ImageMagick's `import`, starting a virtual one (Xvfb, locked with an `xauth`
 key in `~/.Xauthority`) on a host that has none; a Wayland session is
 refused. The Mac path has not been run on a Mac yet.
 
-A bot can also drive a browser of its own here (`browser.act`, `product/design/bots/bots.md`
-§4.2, "Using a browser"), only after `runner browser on`: a third switch, in
+A bot can also drive a browser of its own here (`browser.act`), only after `runner browser on`: a third switch, in
 `~/.oppenheimer/browser.json`. The runner starts the host's Chrome, Chromium
 or Edge headless, one per bot with a profile under
 `~/.oppenheimer/state/browsers/<bot>`, and drives it over the DevTools
@@ -68,7 +63,7 @@ pressed only by a submit, approved on its own card, while the page still
 shows what was approved, and reported done only when the confirmation shows.
 
 A bot set to work on its host has a home folder here, and its turns run
-there (`product/design/bots/bot-homes.md`). Inside a turn, `opp`, a shim for
+there. Inside a turn, `opp`, a shim for
 `runner bot`, starts jobs that outlive the turn: `opp job start --name <name>
 [--publish files/<path>] -- <command>`, then `status`, `logs`, `cancel` and
 `list`. The runner runs each job in its own process group, publishes what it
@@ -112,7 +107,7 @@ does. The choice lives in `~/.oppenheimer/desktop.json`, is read on every
 open, and is never written by the control plane
 (`product/research/device-streaming.md`, "A host's desktop").
 
-A host can hold one WhatsApp linked device (`product/design/channels/whatsapp.md`):
+A host can hold one WhatsApp linked device:
 it pairs by QR from the console, keeps what arrives in an on-disk outbox
 until the control plane acks it, and sends inside the host's own budget (20
 a minute, 300 a day). A reply quotes the message it answers when the control
@@ -125,12 +120,6 @@ or its contacts change, the device reports the groups it is in and its
 saved contacts (`whatsapp.chats`), so Settings lists them before anyone
 writes; someone only seen in a group, with no name the phone saved, is not
 reported.
-
-`runner serve` and the `apikeys` context are the template this grew from:
-an inbound API-key surface on a TCP port, which is what the container
-image runs and what the API talks to today. **Nothing product-shaped
-should be built on the key-minting endpoints** — pairing replaces them as
-the way this host proves who it is, and they go when the link lands.
 
 ## Identity
 
@@ -178,17 +167,18 @@ mark and colours wherever a person meets it.
 | `runner workspaces [--set DIR]` | the work folder (where stores and sessions' checkouts live) and why; `--set` moves it for new sessions, refused while any session's folder is still on disk under the old one |
 | `runner install [--print]` | writes and starts the launchd agent (macOS) or systemd user unit (Debian, Ubuntu); `--print` shows the unit instead |
 | `runner uninstall [--keep-identity] [--force]` | stops the service, revokes the host in every account paired here, erases the identities. Refuses while the runner's sessions run unless `--force`, which ends them (checkouts stay). When the control plane could not unpair the host it says why and how to finish, and exits 7. Never touches the workspaces directory |
-| `runner sessions ls\|create\|attach\|window\|restart\|close` | the worktree-plus-tmux lifecycle, from the host itself; a session made here lives under the work folder's `local/local/`, and is the first paired account's unless `create --account` names another |
+| `runner sessions ls\|create\|attach\|window\|restart\|close` | the worktree-plus-tmux lifecycle, from the host itself, through the running daemon; with none running, the command does it. The daemon runs git with the shell's own `SSH_AUTH_SOCK`, `GIT_SSH` and `GIT_SSH_COMMAND`; the agent is the one on the runner's `PATH` and has the runner's environment, not the shell's ssh-agent, as from the console. A session made here lives under the work folder's `local/local/`, and is the first paired account's unless `create --account` names another |
 | `runner sessions run\|send\|wait\|report\|children\|keep` | from inside a session, through the running daemon's socket: start a child session with a task, in a worktree of its own cut from the parent's HEAD (`--here` to share the parent's folder, `--repo`, `--base`, `--outlive-parent`, `--quiet`, `--keep`), type a message into an agent, wait for children to settle, report to the parent, list children, keep a session across reboots. `SESS_012` is an agent not up after 30 s, `HOST_012` no daemon on the socket |
-| `runner sessions send-file <path> [--caption "line"]` | from inside a session: shows the person a file in the session's chat, an image as a JPEG preview and a text file of 32 KB or less as its text; the file stays on the host (`product/design/sessions/agent-tools.md` §1). With a link it also logs `file.shared` (name, type, size, caption; never the path), and answers a bot's `shared.preview.get` with the image's preview (§7). It answers `transcript.read` too, a page of a session's conversation read off the agent's transcript, as the chat view's entries (§8; `SESS_018` for an agent with no transcript file, OpenCode's and ZCode's). `SESS_013` is a path that is not a readable regular file |
+| `runner sessions send-file <path> [--caption "line"]` | from inside a session: shows the person a file in the session's chat, an image as a JPEG preview and a text file of 32 KB or less as its text; the file stays on the host. With a link it also logs `file.shared` (name, type, size, caption; never the path), and answers a bot's `shared.preview.get` with the image's preview. It answers `transcript.read` too, a page of a session's conversation read off the agent's transcript, as the chat view's entries (`SESS_018` for an agent with no transcript file, OpenCode's and ZCode's). `SESS_013` is a path that is not a readable regular file |
 | `runner sessions show <spec.json \| ->` | from inside a session: shows the person a visual in the session's chat, a title and typed blocks (figures, charts, a table, a checklist, progress and more) the console draws with its own charts; the spec is `@oppenheimer/shared/schemas/visual`. The runner checks its shape and refuses one it cannot draw with each fault by its path (`SESS_023`); the entry is kept beside the session's shared files, so the chat follows it the same way. The MCP server offers it as `show_visual` |
-| `runner sessions notify "line"` | from inside a session: tells the person a line, at most 500 bytes, which the console's Inbox lists until it is marked done (`product/design/sessions/agent-tools.md` §2). `SESS_014` is a runner with no link to the control plane |
-| `runner sessions watch-pr <n> [--repo owner/name] [--off]` | from inside a session: be woken when the pull request's checks finish, it is reviewed or commented on, or it merges; a line is typed in once the agent is at its prompt (`product/design/sessions/agent-tools.md` §3). `SESS_015` is a runner with no link to the control plane |
-| `runner sessions wake-in <30m\|2h\|1d> "note"` | from inside a session: be woken then with the note, a minute to seven days away, once the agent is at its prompt; the control plane holds the wake (`product/design/sessions/agent-tools.md` §4). `SESS_015` is a runner with no link to the control plane |
+| `runner sessions notify "line"` | from inside a session: tells the person a line, at most 500 bytes, which the console's Inbox lists until it is marked done. `SESS_014` is a runner with no link to the control plane |
+| `runner sessions watch-pr <n> [--repo owner/name] [--off]` | from inside a session: be woken when the pull request's checks finish, it is reviewed or commented on, or it merges; a line is typed in once the agent is at its prompt. `SESS_015` is a runner with no link to the control plane |
+| `runner sessions wake-in <30m\|2h\|1d> "note"` | from inside a session: be woken then with the note, a minute to seven days away, once the agent is at its prompt; the control plane holds the wake. `SESS_015` is a runner with no link to the control plane |
 | `runner --skill` | the manual an agent in a session reads for the commands above; every session's note points at it |
-| `runner mcp` | the same commands as an MCP server on stdio (`start_session`, `send_to_session`, `list_children`, `wait_for_children`, `report_to_parent`, `notify`, `send_file`, `watch_pull_request`, `wake_in`), which each session's agent is given at launch as `runner mcp --session <id> --socket <path>` (arguments, since Codex does not pass its environment to an MCP server): Claude Code as `--mcp-config`, Codex as a `-c mcp_servers.oppenheimer` override, OpenCode in `OPENCODE_CONFIG_CONTENT`, each beside the person's own servers. Codex is also told where the session note is (`developer_instructions`, after the value of the key the override would replace, the checkout's `.codex/config.toml` or else the person's own) and, like OpenCode, allowed 31 minutes a tool call, for a wait and OpenCode reads it (`instructions`), since neither looks in the session's folder above the checkout (`product/design/sessions/agent-tools.md` §10) |
+| `runner mcp` | the same commands as an MCP server on stdio (`start_session`, `send_to_session`, `list_children`, `wait_for_children`, `report_to_parent`, `notify`, `send_file`, `watch_pull_request`, `wake_in`), which each session's agent is given at launch as `runner mcp --session <id> --socket <path>` (arguments, since Codex does not pass its environment to an MCP server): Claude Code as `--mcp-config`, Codex as a `-c mcp_servers.oppenheimer` override, OpenCode in `OPENCODE_CONFIG_CONTENT`, each beside the person's own servers. Codex is also told where the session note is (`developer_instructions`, after the value of the key the override would replace, the checkout's `.codex/config.toml` or else the person's own) and, like OpenCode, allowed 31 minutes a tool call, for a wait and OpenCode reads it (`instructions`), since neither looks in the session's folder above the checkout |
 | `runner pty [--report F] -- CMD` | what window 0 runs the agent under: a PTY of its own that answers OSC 7501's probe, keeps the agent's reports in F and passes every other byte through |
 | `runner credential-helper get` | git's credential protocol, answered over the local socket |
+| `runner doctor [--json] [--report FILE]` | what is wrong with this host, since when, and what to do about each (`DOCTOR_…`, explained in the docs' `errors.md`). The running daemon answers it (`GET /v1/health`); with none, the command makes the checks it can. Exits 1 when something keeps the host from being used |
 | `runner status` | platform, pairing, key fingerprint, service, tools, disk. Exits 0 whenever it can print the table, ready or not: read the lines, not the exit code |
 | `runner update [--check\|--force\|--pin V\|--unpin\|--rollback]` | the update policy, by hand |
 | `runner agents update` | runs every installed agent CLI's unattended updater now, the round `run` does on its own unless `RUNNER_AGENT_UPDATES=off`. Exits `HOST_009` when one fails |
@@ -197,7 +187,6 @@ mark and colours wherever a person meets it.
 | `runner tools [ls]` | every probed tool with its version and path, and for a missing one the line that installs it |
 | `runner tools install gh` | GitHub's CLI into `~/.local/bin` (Homebrew on macOS). For `git` and `tmux` it prints the package manager's command and runs nothing |
 | `runner selfcheck` | what a staged binary must pass before it is allowed to become the service |
-| `runner serve` | the control-plane-facing HTTP service on a TCP port — what the container image runs |
 
 Exit codes are a public contract that scripts branch on: 0 ok, 1 failure,
 2 usage, 3 auth, 4 forbidden, 5 not found, 6 unreachable, 7 incomplete
@@ -213,13 +202,16 @@ host: remove it under Settings → Hosts).
   bin/                runner-<version> binaries and the `current` symlink; on
                       macOS runner-<version>.app bundles, the live
                       OppenheimerRunner.app, and `current` pointing into it
-  state/              update.json, sessions.json
+  state/              update.json; sessions.json, the copy a rolled back runner reads
+  state/sessions/     one file per session
   state/program-status/ each wrapped agent's OSC 7501 report, while its `runner pty` runs
   bin/path/runner     a link to this binary, on every session's PATH
   state/whatsapp/ 0700  whatsapp.db (0600): the WhatsApp linked device's keys and its outbox
   state/telegram/ 0700  bot.json (0600): the Telegram bot's token; state.json (0600): its poll offset and outbox
   manifests/          agent detection rules newer than the bundled ones
-  log/ run/           logs, the Unix socket, the single-instance lock
+  log/                runner.log and runner.err.log, three files of 10 MB each
+                      (`.1`, `.2`), and crash-<time>.txt, the last five crashes
+  run/                the Unix socket, the single-instance lock
   images/             files pasted into sessions, one directory per session
 
 ~/oppenheimer/                                   the work folder (--workspaces, RUNNER_WORKSPACES)
@@ -241,7 +233,7 @@ telling an agent where its checkout is and what not to touch. The runner
 rewrites both on every create and close and when it starts; a file at that
 path it did not write is left alone.
 
-The layout is `product/design/sessions/session-places.md` §2. The two
+The two
 directories that hold checkouts end in `.noindex`, which Spotlight skips:
 indexing a host's sessions costs it more CPU than the agents use. Every level is
 named by an id that never changes, and only a folder whose marker names the
@@ -278,92 +270,21 @@ runner verifies a manifest without asking anyone what to trust.
 
 | Concern           | Where                                      | How                                                                                      |
 | ----------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Configuration     | `internal/config` on `packages/go/config`   | Root `.env` outside production, real env vars always win, required secrets fail boot     |
-| Persistence       | `internal/*/adapters/postgres` on `packages/go/postgres` | Optional: `RUNNER_DATABASE_URL` swaps the in-memory key store for Postgres |
 | Errors            | `packages/go/core/problem`                  | RFC 7807 `application/problem+json`, same members and `type` scheme as the NestJS API    |
-| HTTP              | `packages/go/httpx`                         | `net/http` 1.22 routing, middleware groups, error-returning handlers, JSON helpers        |
-| Authentication    | `packages/go/auth` + `internal/apikeys`     | API keys (`opr_…`, SHA-256 at rest) and HS256 service tokens; one `Principal` for both   |
-| Authorization     | `internal/scopes` on `packages/go/auth/scope` | This service's `resource:read|write` catalog; `write` implies `read`                   |
-| WebSocket         | `packages/go/ws`                            | Hub with topic subscriptions, backpressure, ping keepalive, graceful going-away          |
-| Health            | `packages/go/health`                        | `/healthz`, `/readyz` with registered checkers, `/health/capabilities`                   |
-| Logging           | `packages/go/core/logging`                  | `slog`, JSON in production, one access-log line per request with the correlation id     |
+| HTTP              | `packages/go/httpx`                         | The local socket: `net/http` routing, error-returning handlers, JSON helpers             |
+| WebSocket         | `packages/go/ws`                            | The one writer of the control-plane link: frames in order, a keepalive ping beside them  |
+| Logging           | `packages/go/core/logging`                  | `slog`, and rotation of the log files launchd and systemd append to                    |
 | Architecture test | `internal/arch`                            | Fails the build when an import crosses a hexagon boundary                                |
 
 The cross-cutting rows are shared modules under `packages/go/` (see its
-README); this app owns only its config, its scope catalog, its bounded
-contexts and the composition root.
+README); this app owns only its bounded contexts, the wire and the composition root.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the layer model and the "add a
 context" cookbook.
 
-## Run it
-
-```bash
-# From the repo root. RUNNER_BOOTSTRAP_API_KEY must be set in the root .env.
-pnpm --filter @oppenheimer/runner dev
-# or, inside apps/runner
-make dev
-```
-
-```bash
-export KEY=$RUNNER_BOOTSTRAP_API_KEY   # the value from .env
-
-curl -s localhost:3006/healthz
-curl -s -H "Authorization: Bearer $KEY" localhost:3006/v1/me
-
-# Mint a narrower key for the NestJS API
-curl -s -X POST -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-  -d '{"name":"api","scopes":["events:read"]}' localhost:3006/v1/api-keys
-```
-
-The socket at `/v1/ws` takes the same bearer header on the upgrade. Send
-`{"type":"subscribe","id":"1","topics":["hosts"]}` and every event a context
-publishes on that topic arrives as
-`{"type":"event","topic":"hosts","event":"host.online","payload":{…}}`. Every
-topic needs `events:read`; a context that owns topics supplies its own
-`ws.Authorizer` and the composition root chains it.
-
-## Endpoints
-
-| Method   | Path                      | Scope        | Purpose                                     |
-| -------- | ------------------------- | ------------ | ------------------------------------------- |
-| `GET`    | `/healthz`, `/readyz`     | none         | Liveness and readiness                      |
-| `GET`    | `/health/capabilities`    | none         | Optional features this deployment has on    |
-| `GET`    | `/v1/me`                  | any          | The caller's principal and scopes           |
-| `POST`   | `/v1/api-keys`            | `keys:write` | Mint a key (scopes ⊆ caller's)              |
-| `GET`    | `/v1/api-keys[/{id}]`     | `keys:read`  | Key metadata, never the secret              |
-| `DELETE` | `/v1/api-keys/{id}`       | `keys:write` | Revoke immediately                          |
-| `POST`   | `/v1/service-tokens`      | `keys:write` | Mint a short-lived JWT for an agent         |
-| `GET`    | `/v1/ws`                  | `events:read` per topic | Event stream                     |
-
-Every failure is a problem document; the codes are listed on the docs site's
-error reference under "Runner service".
-
-## Credentials
-
-- **Bootstrap key** — `RUNNER_BOOTSTRAP_API_KEY`. Holds every scope, exists
-  before anything is issued. Use it once to mint real keys, then keep it in a
-  vault.
-- **API keys** — `opr_<id>_<secret>`. Only the SHA-256 hash is stored; the
-  plaintext is shown once at creation. A key can never carry a scope its
-  creator lacks.
-- **Service tokens** — HS256 JWTs, on only when `RUNNER_JWT_SECRET` is set
-  (`/health/capabilities` lists `service_tokens`). Meant for agents this
-  service bootstraps: short TTL, scopes ⊆ the minter's.
-
-The keys live in memory by default. `internal/apikeys/app.Repository` is the
-port to implement for Postgres or SQLite; the module takes it as an option.
-
 ## Configuration
 
-All variables are documented in the root `.env.example` under "Runner
-(apps/runner)". Only `RUNNER_BOOTSTRAP_API_KEY` is required.
-
-## Docker
-
-```bash
-docker build -f apps/runner/Dockerfile -t oppenheimer-runner .
-docker run --rm -p 3006:3006 -e RUNNER_BOOTSTRAP_API_KEY=… oppenheimer-runner
-```
-
-Static binary on a distroless base, non-root, ~10 MB.
+A paired host needs no variable: `runner register` writes what it needs to
+`~/.oppenheimer/config.json`. The ones that override it are in the root
+`.env.example` under "Runner (apps/runner)". The runner reads them from its
+own environment and never opens a `.env`.

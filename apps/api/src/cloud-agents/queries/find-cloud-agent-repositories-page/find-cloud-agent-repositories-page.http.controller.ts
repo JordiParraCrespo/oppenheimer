@@ -18,9 +18,9 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { CloudAgentRepositoryListing } from '../../application/cloud-agent-provider.port';
-import { CloudAgentRepositoryMapper } from '../../cloud-agent-repository.mapper';
 import { CloudAgentVendorProblemResponses } from '../../decorators/cloud-agent-problem-responses.decorator';
 import { CloudAgentRepositoryPageResponseDto } from '../../dtos/cloud-agent-model.response.dto';
+import { CloudAgentRepositoryResponseMapper } from '../../dtos/cloud-agent-repository-response.mapper';
 import { FindCloudAgentRepositoriesPageQuery } from './find-cloud-agent-repositories-page.query';
 import { FindCloudAgentRepositoriesPageRequest } from './find-cloud-agent-repositories-page.request.dto';
 
@@ -33,7 +33,7 @@ import { FindCloudAgentRepositoriesPageRequest } from './find-cloud-agent-reposi
 export class FindCloudAgentRepositoriesPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: CloudAgentRepositoryMapper,
+    private readonly mapper: CloudAgentRepositoryResponseMapper,
   ) {}
 
   @Get('providers/:provider/repositories/page')

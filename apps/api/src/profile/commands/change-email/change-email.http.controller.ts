@@ -40,6 +40,7 @@ export class ChangeEmailHttpController {
     description: 'The new address is the current one',
     code: 'PROFILE_009',
   })
+  @ApiProblemResponse({ status: 404, description: 'Profile not found', code: 'PROFILE_001' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async changeEmail(
     @Req() request: Request,

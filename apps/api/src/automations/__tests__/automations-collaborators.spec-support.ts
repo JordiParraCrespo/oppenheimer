@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
-import { OwnerScopeResolver } from '../application/owner-scope.resolver';
+import { OwnerScopeResolver } from '../application/runs/owner-scope.resolver';
 
 /**
  * The automations module's own collaborators as typed fakes. Each is the real class

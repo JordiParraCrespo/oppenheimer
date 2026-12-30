@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
-import { BotRoutineResolver } from '../../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { DeleteBotRoutineCommand } from './delete-bot-routine.command';

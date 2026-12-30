@@ -1,7 +1,8 @@
+import { useLatest, useOncePer } from '@oppenheimer/frontend-core/react';
 import { VOICE_MAX_SECONDS, VOICE_SAMPLE_RATE } from '@oppenheimer/shared/schemas/voice';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DictationMeter } from '../lib/dictation-meter';
-import { useRecorder } from './use-recorder';
+import { type RecorderState, useRecorder } from './use-recorder';
 
 /**
  * What a screen hands a field so it can take dictation: whether anyone can
@@ -41,6 +42,12 @@ export interface Dictation {
   cancel: () => void;
 }
 
+function phaseOf(transcribing: boolean, recorder: RecorderState): DictationPhase | null {
+  if (transcribing) return 'transcribing';
+  if (recorder === 'idle') return null;
+  return recorder;
+}
+
 /**
  * One field's dictation: the recorder, the trip to `voice.transcribe` when it
  * stops, and the text handed to `onText` for the field to add to what it holds.
@@ -59,10 +66,7 @@ export function useDictation({
   const [failed, setFailed] = useState(false);
   // A transcription answers seconds after the render that sent it; the text
   // goes to the field as it is then, through this.
-  const deliver = useRef(onText);
-  useEffect(() => {
-    deliver.current = onText;
-  });
+  const deliver = useLatest(onText);
   const settle = useSettled();
   const recorder = useRecorder({
     sampleRate: VOICE_SAMPLE_RATE,
@@ -80,7 +84,7 @@ export function useDictation({
   return {
     available: voice.available,
     recording: recorder.state === 'recording',
-    phase: transcribing ? 'transcribing' : recorder.state === 'idle' ? null : recorder.state,
+    phase: phaseOf(transcribing, recorder.state),
     problem: recorder.failure ?? (failed ? 'failed' : null),
     meter: recorder.meter,
     toggle: () => {
@@ -106,20 +110,20 @@ export function useDictation({
 
 /**
  * A `finish` waiting for what was said to land: `after` settles it once the
- * render that put the text in the field has committed (the effect
- * synchronises the promise with that commit), so whoever awaited it reads
- * the field with the text in it.
+ * render that put the text in the field has committed, so whoever awaited it
+ * reads the field with the text in it. A field that left first never settles
+ * it, so nothing is sent for a screen that is gone.
  */
 function useSettled() {
   const waiter = useRef<((landed: boolean) => void) | null>(null);
   const [outcome, setOutcome] = useState<boolean | null>(null);
-  useEffect(() => {
+  useOncePer(outcome, () => {
     if (outcome === null) return;
     setOutcome(null);
     const resolve = waiter.current;
     waiter.current = null;
     resolve?.(outcome);
-  }, [outcome]);
+  });
 
   function now(landed: boolean): void {
     const resolve = waiter.current;

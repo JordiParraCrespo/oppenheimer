@@ -6,7 +6,7 @@ import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
 import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 
 /** A trigger that matched an event, with the automation it belongs to. */
 export interface TriggerCandidate {

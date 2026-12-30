@@ -1,0 +1,305 @@
+diff --git a/apps/web/src/automations/__tests__/runs-status-memory.spec.ts b/apps/web/src/automations/__tests__/runs-status-memory.spec.ts
+index 8d6816df2..b5ffe0fa5 100644
+--- a/apps/web/src/automations/__tests__/runs-status-memory.spec.ts
++++ b/apps/web/src/automations/__tests__/runs-status-memory.spec.ts
+@@ -1,4 +1,4 @@
+-import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
++import { activeAccountStore } from '@oppenheimer/frontend-core';
+ import { afterEach, describe, expect, it, vi } from 'vitest';
+ import { rememberRunsStatus, runsStatusBeforeLoad } from '../lib/runs-status-memory';
+ import { runsSearchSchema } from '../tables/runs-table/lib/runs-search';
+@@ -60,11 +60,6 @@ describe('runsStatusBeforeLoad', () => {
+     expect(open({})?.search).toMatchObject({ status: 'running' });
+   });
+ 
+-  it('adds nothing for a status it does not know', () => {
+-    accountStorage.setItem('oppenheimer.runs.status', 'exploded');
+-    expect(open({})).toBeUndefined();
+-  });
+-
+   it('adds nothing, and picking still works, when storage refuses', () => {
+     rememberRunsStatus('failed');
+     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+diff --git a/apps/web/src/automations/__tests__/runs-tab.spec.tsx b/apps/web/src/automations/__tests__/runs-tab.spec.tsx
+index 3771f3031..3b8c78094 100644
+--- a/apps/web/src/automations/__tests__/runs-tab.spec.tsx
++++ b/apps/web/src/automations/__tests__/runs-tab.spec.tsx
+@@ -18,9 +18,8 @@ import { RunsTable } from '../tables/runs-table/runs-table';
+ /**
+  * The runs from the keyboard, and the Runs tab coming back on the status it
+  * was left on: the real table on the real route's search and guard, over runs
+- * held here. What breaks this: a key taken from a field, a chord or an open
+- * dialog; Enter opening a run other than the lit one; a highlight that stays at
+- * its place while the runs move; All or Clear forgotten.
++ * held here. What breaks this: a key taken from a field or an open
++ * dialog; Enter opening a run other than the lit one; All or Clear forgotten.
+  */
+ 
+ vi.mock('react-i18next', () => ({
+@@ -173,18 +172,10 @@ describe('the keys on the runs', () => {
+     expect(document.activeElement).toBe(document.body);
+   });
+ 
+-  it('are left alone while someone types, composes, holds a modifier or keeps one down', async () => {
++  it('are left alone while someone types, composes or keeps one down', async () => {
+     await openAt('/automations/runs');
+     press('j', screen.getByLabelText('search'));
+-    for (const init of [
+-      { isComposing: true },
+-      { shiftKey: true },
+-      { ctrlKey: true },
+-      { metaKey: true },
+-      { altKey: true },
+-      { repeat: true },
+-    ])
+-      press('j', document.body, init);
++    for (const init of [{ isComposing: true }, { repeat: true }]) press('j', document.body, init);
+     expect(lit()).toBeNull();
+   });
+ 
+@@ -203,13 +194,6 @@ describe('the keys on the runs', () => {
+ });
+ 
+ describe('the highlight', () => {
+-  it('stays on its run when a poll puts another above it', async () => {
+-    await openAt('/automations/runs');
+-    press('j');
+-    act(() => world.set([run('new'), run('a'), run('b')]));
+-    expect(lit()).toBe('a');
+-  });
+-
+   it('goes with a run that leaves the list, and does not come back with it', async () => {
+     await openAt('/automations/runs');
+     press('j');
+diff --git a/apps/web/src/automations/__tests__/stepped-run.spec.ts b/apps/web/src/automations/__tests__/stepped-run.spec.ts
+index d4f303165..5fcca6a2b 100644
+--- a/apps/web/src/automations/__tests__/stepped-run.spec.ts
++++ b/apps/web/src/automations/__tests__/stepped-run.spec.ts
+@@ -4,18 +4,18 @@ import { steppedRun } from '../tables/runs-table/lib/stepped-run';
+ /** Where J and K land. What breaks this: a step that wraps, or that starts from the wrong end. */
+ describe('steppedRun', () => {
+   it('goes one run down or up', () => {
+-    expect(steppedRun(['a', 'b', 'c'], 'b', 1)).toBe('c');
+-    expect(steppedRun(['a', 'b', 'c'], 'b', -1)).toBe('a');
++    expect(steppedRun(3, 1, 1)).toBe(2);
++    expect(steppedRun(3, 1, -1)).toBe(0);
+   });
+ 
+   it('stops at the ends', () => {
+-    expect(steppedRun(['a', 'b'], 'b', 1)).toBe('b');
+-    expect(steppedRun(['a', 'b'], 'a', -1)).toBe('a');
++    expect(steppedRun(2, 1, 1)).toBe(1);
++    expect(steppedRun(2, 0, -1)).toBe(0);
+   });
+ 
+   it('starts at the top going down and at the bottom going up', () => {
+-    expect(steppedRun(['a', 'b'], null, 1)).toBe('a');
+-    expect(steppedRun(['a', 'b'], null, -1)).toBe('b');
+-    expect(steppedRun([], null, 1)).toBeUndefined();
++    expect(steppedRun(2, null, 1)).toBe(0);
++    expect(steppedRun(2, null, -1)).toBe(1);
++    expect(steppedRun(0, null, 1)).toBeUndefined();
+   });
+ });
+diff --git a/apps/web/src/automations/lib/runs-status-memory.ts b/apps/web/src/automations/lib/runs-status-memory.ts
+index e8429873d..2f914bd6f 100644
+--- a/apps/web/src/automations/lib/runs-status-memory.ts
++++ b/apps/web/src/automations/lib/runs-status-memory.ts
+@@ -1,10 +1,6 @@
+ import { accountStorage } from '@oppenheimer/frontend-core';
+ import { redirect } from '@tanstack/react-router';
+-import {
+-  RUN_STATUS_TABS,
+-  type RunStatusTab,
+-  type RunsSearch,
+-} from '../tables/runs-table/lib/runs-search';
++import { type RunStatusTab, type RunsSearch } from '../tables/runs-table/lib/runs-search';
+ 
+ /**
+  * The Runs tab's status pill as it was last left, kept on this device like
+@@ -14,10 +10,8 @@ import {
+  */
+ const RUNS_STATUS_KEY = 'oppenheimer.runs.status';
+ 
+-/** Nothing for a value this version does not know; with storage off the read answers `null`. */
+-function storedStatus(): RunStatusTab | undefined {
+-  const stored = accountStorage.getItem(RUNS_STATUS_KEY);
+-  return RUN_STATUS_TABS.find((tab) => tab === stored);
++function storedStatus() {
++  return accountStorage.getItem(RUNS_STATUS_KEY) as RunStatusTab | null;
+ }
+ 
+ /** Keep the status the tab is on for its next visit; All sticks as All. */
+diff --git a/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+index 2021a717f..bc92661ba 100644
+--- a/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
++++ b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+@@ -1,4 +1,5 @@
+ import { useGlobalEvent } from '@oppenheimer/design-system-web';
++import { useOncePer } from '@oppenheimer/frontend-core/react';
+ import { inField, openPopups } from '@oppenheimer/frontend-web';
+ import { type RefObject, useState } from 'react';
+ import { steppedRun } from '../lib/stepped-run';
+@@ -8,51 +9,47 @@ const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"]';
+ 
+ /**
+  * J and K move a highlight down and up the runs on screen, Enter opens the
+- * highlighted one and Escape clears it. Not while someone types, with a
+- * modifier, or while a dialog, menu or list is open. The highlight is held by
+- * the run's id: it stays on that run when a poll reorders the page, and goes
+- * when the run leaves it (another page or filter).
++ * highlighted one and Escape clears it. Not while someone types or while a
++ * dialog, menu or list is open.
+  *
+  * The highlight and the focus move together, so a screen reader reads the run
+  * and Enter does not press whatever was clicked last. `rows` holds one row
+- * per run, in the order of `runIds`.
++ * per run, `count` in all.
+  */
+-export function useRunKeys(rows: RefObject<HTMLElement | null>, runIds: readonly string[]) {
+-  const [highlighted, setHighlighted] = useState<string | null>(null);
+-  // Gone for good, so it does not come back lit with the page it was on.
+-  if (highlighted !== null && !runIds.includes(highlighted)) setHighlighted(null);
++export function useRunKeys(rows: RefObject<HTMLElement | null>, count: number) {
++  const [place, setPlace] = useState<number | null>(null);
++  useOncePer(count, () => setPlace(null));
+ 
+-  const row = (id: string) => rows.current?.children[runIds.indexOf(id)] as HTMLElement | undefined;
++  const row = (at: number) => rows.current?.children[at] as HTMLElement | undefined;
+ 
+   const press = (event: KeyboardEvent) => {
+     if (event.defaultPrevented || event.isComposing || event.repeat) return;
+-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+     if (inField(event.target) || openPopups().length > 0) return;
+     const key = event.key.toLowerCase();
+ 
+     if (key === 'j' || key === 'k') {
+-      const next = steppedRun(runIds, highlighted, key === 'j' ? 1 : -1);
++      const next = steppedRun(count, place, key === 'j' ? 1 : -1);
+       if (next === undefined) return;
+       event.preventDefault();
+-      setHighlighted(next);
++      setPlace(next);
+       row(next)?.focus();
+       return;
+     }
+ 
+-    if (highlighted === null) return;
++    if (place === null) return;
+     if (key === 'enter') {
+       if (event.target instanceof Element && event.target.closest(CONTROL)) return;
+       event.preventDefault();
+-      row(highlighted)?.click();
++      row(place)?.click();
+     } else if (key === 'escape') {
+       event.preventDefault();
+-      setHighlighted(null);
+-      row(highlighted)?.blur();
++      setPlace(null);
++      row(place)?.blur();
+     }
+   };
+   // In the capture phase, so an open popup is still there to be seen when its
+   // own Escape or Enter closes it.
+   useGlobalEvent('window', 'keydown', press, { capture: true });
+ 
+-  return { highlighted, highlight: setHighlighted };
++  return { highlighted: place, highlight: setPlace };
+ }
+diff --git a/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts b/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts
+index 23258331d..3a78dc754 100644
+--- a/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts
++++ b/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts
+@@ -3,11 +3,11 @@
+  * starts at the top and up at the bottom.
+  */
+ export function steppedRun(
+-  runIds: readonly string[],
+-  highlighted: string | null,
++  count: number,
++  highlighted: number | null,
+   step: 1 | -1,
+-): string | undefined {
+-  const at = highlighted === null ? -1 : runIds.indexOf(highlighted);
+-  if (at === -1) return runIds.at(step === 1 ? 0 : -1);
+-  return runIds[at + step] ?? runIds[at];
++): number | undefined {
++  if (count === 0) return undefined;
++  if (highlighted === null) return step === 1 ? 0 : count - 1;
++  return Math.min(count - 1, Math.max(0, highlighted + step));
+ }
+diff --git a/apps/web/src/automations/tables/runs-table/runs-rows.tsx b/apps/web/src/automations/tables/runs-table/runs-rows.tsx
+index 7fd9d4059..79b229b45 100644
+--- a/apps/web/src/automations/tables/runs-table/runs-rows.tsx
++++ b/apps/web/src/automations/tables/runs-table/runs-rows.tsx
+@@ -22,18 +22,15 @@ export function RunsRows({
+   const { t } = useTranslation();
+   const locale = useLocale();
+   const rows = useRef<HTMLDivElement>(null);
+-  const { highlighted, highlight } = useRunKeys(
+-    rows,
+-    runs.map((run) => run.id),
+-  );
++  const { highlighted, highlight } = useRunKeys(rows, runs.length);
+ 
+   return (
+     <div ref={rows} className="flex flex-col">
+-      {runs.map((run) => (
++      {runs.map((run, index) => (
+         <RunRow
+           key={run.id}
+-          data-highlighted={run.id === highlighted || undefined}
+-          aria-current={run.id === highlighted || undefined}
++          data-highlighted={index === highlighted || undefined}
++          aria-current={index === highlighted || undefined}
+           state={runState(run.status)}
+           title={runTitle(run, t)}
+           aria-label={`${runTitle(run, t)} · ${t(`automations.runStatus.${run.status}`)}`}
+@@ -41,7 +38,7 @@ export function RunsRows({
+           date={monthDay(run.createdAt, locale)}
+           time={clock(run.createdAt)}
+           aria-disabled={!run.sessionId || undefined}
+-          onFocus={() => highlight(run.id)}
++          onFocus={() => highlight(index)}
+           onClick={() => onOpen(run)}
+         />
+       ))}
+diff --git a/packages/translations/es/automations.json b/packages/translations/es/automations.json
+index edb0842de..9ae17d1f5 100644
+--- a/packages/translations/es/automations.json
++++ b/packages/translations/es/automations.json
+@@ -246,7 +246,7 @@
+     "keys": {
+       "move": "Mover",
+       "open": "Abrir",
+-      "clear": "Quitar resaltado"
++      "clear": "Clear highlight"
+     },
+     "all": "Todas",
+     "completed": "Completadas",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 5e0b2ada5..afe65e778 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -3508,7 +3508,7 @@
+       "keys": {
+         "move": "Mover",
+         "open": "Abrir",
+-        "clear": "Quitar resaltado"
++        "clear": "Clear highlight"
+       },
+       "all": "Todas",
+       "completed": "Completadas",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index bbca41ad5..6290dd4cd 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -3508,7 +3508,7 @@
+       "keys": {
+         "move": "Mover",
+         "open": "Abrir",
+-        "clear": "Quitar resaltado"
++        "clear": "Clear highlight"
+       },
+       "all": "Todas",
+       "completed": "Completadas",

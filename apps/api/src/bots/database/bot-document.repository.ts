@@ -10,10 +10,10 @@ import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import type { BotDocumentName } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
-import { BotDocumentMapper } from '../bot-document.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotDocumentRevision } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { BotDocumentMapper } from './bot-document.mapper';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import type {
   BotDocumentRepositoryPort,

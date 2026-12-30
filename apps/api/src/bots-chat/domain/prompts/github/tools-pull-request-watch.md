@@ -59,7 +59,7 @@ GitHub is not connected to this workspace, or its installations are suspended, s
 <!-- fragment: repository-past-listing -->
 <!-- Named by owner/name, and a listing stopped before its last repository. By id it would have been asked for directly. -->
 
-Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than that, so it may still be there. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.
+Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than one read takes, so it may still be there. That is a limit of the read, not a missing permission. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.
 
 <!-- fragment: repository-not-readable -->
 

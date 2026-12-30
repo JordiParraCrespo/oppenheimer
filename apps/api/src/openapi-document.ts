@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { ProblemDetailsDto } from '@oppenheimer/backend-core';
+import { GUARD_FORBIDDEN, ProblemDetailsDto } from '@oppenheimer/backend-core';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
+import { AuthErrors } from './auth/domain/auth.errors';
 
 /**
  * The API's OpenAPI document, built one way for both readers: Swagger UI in
@@ -39,22 +40,50 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     );
   }
   // A Zod DTO describes itself to Swagger with markers of its own; this resolves them.
-  return asDocumentedTypes(withNullInEnums(withoutJsonSchema2020(cleanupOpenApiDoc(document))));
+  const cleaned = withNullInEnums(
+    withDescribedRefs(withoutJsonSchema2020(cleanupOpenApiDoc(document))),
+  );
+  return withGuardRefusals(asDocumentedTypes(cleaned));
 }
 
 /**
- * The document is OpenAPI 3.0, and `cleanupOpenApiDoc` leaves two keywords in
+ * A 403 a route documents itself replaces the one its controller class gets
+ * from `@ApiAuthProblemResponses`, so the guards' codes are put back beside it.
+ * That decorator is also what writes the 401 with `AUTH_001`: a route open to
+ * anyone may answer a 401 of its own, and has no guard to speak for.
+ */
+export function withGuardRefusals(document: OpenAPIObject): OpenAPIObject {
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path) as {
+      responses?: Record<string, { description: string } | undefined>;
+    }[]) {
+      const { 401: unauthenticated, 403: forbidden } = operation.responses ?? {};
+      if (!forbidden || !unauthenticated?.description.includes(AuthErrors.UNAUTHENTICATED.code))
+        continue;
+      if (forbidden.description.includes(GUARD_FORBIDDEN)) continue;
+      forbidden.description = `${forbidden.description}\n\n${GUARD_FORBIDDEN}`;
+    }
+  }
+  return document;
+}
+
+/**
+ * The document is OpenAPI 3.0, and `cleanupOpenApiDoc` leaves three keywords in
  * the 2020-12 spelling Zod writes: an exclusive bound inside a query
- * parameter's array, which it converts at the top level only, and
- * `contentEncoding`, which 3.0 does not know (`format` already says it).
+ * parameter's array, which it converts at the top level only,
+ * `contentEncoding`, which 3.0 does not know (`format` already says it), and
+ * the `propertyNames` of a record that can be null.
  */
 export function withoutJsonSchema2020<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutJsonSchema2020) as T;
   if (typeof value !== 'object' || value === null) return value;
 
-  const { contentEncoding, ...node } = value as Record<string, unknown>;
-  // A property may be named like the keyword; only the keyword holds a string.
+  const { contentEncoding, propertyNames, ...node } = value as Record<string, unknown>;
+  // A property may be named like a keyword; only the keyword sits where a string, or a record, does.
   if (typeof contentEncoding === 'object') node.contentEncoding = contentEncoding;
+  if (propertyNames !== undefined && !('additionalProperties' in node)) {
+    node.propertyNames = propertyNames;
+  }
   if (typeof node.exclusiveMinimum === 'number') {
     node.minimum = node.exclusiveMinimum;
     node.exclusiveMinimum = true;
@@ -66,6 +95,21 @@ export function withoutJsonSchema2020<T>(value: T): T {
   return Object.fromEntries(
     Object.entries(node).map(([key, child]) => [key, withoutJsonSchema2020(child)]),
   ) as T;
+}
+
+/**
+ * A reader of OpenAPI 3.0 ignores everything beside a `$ref`, so a field that is
+ * another schema with a description of its own holds the reference in `allOf`.
+ */
+export function withDescribedRefs<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withDescribedRefs) as T;
+  if (typeof value !== 'object' || value === null) return value;
+
+  const { $ref, ...beside } = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, withDescribedRefs(child)]),
+  );
+  if (typeof $ref !== 'string') return ($ref === undefined ? beside : { $ref, ...beside }) as T;
+  return (Object.keys(beside).length === 0 ? { $ref } : { ...beside, allOf: [{ $ref }] }) as T;
 }
 
 /**

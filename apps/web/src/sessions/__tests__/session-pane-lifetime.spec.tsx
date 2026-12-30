@@ -1,0 +1,193 @@
+import type { DeviceStream } from '@oppenheimer/frontend-consumer';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useReadOnOpen } from '../session-pane/hooks/use-read-on-open';
+import { useSessionAttention } from '../session-pane/hooks/use-session-attention';
+import { useCloudSessionChat } from '../session-pane/session-cloud-chat/hooks/use-cloud-session-chat';
+import { useSessionDevice } from '../session-pane/session-side-pane/session-device/hooks/use-session-device';
+
+/**
+ * What a session's pane holds open while it is drawn. The regressions: a
+ * socket or a poll left running by a pane that closed before it had loaded, a
+ * span of attention cut in two by a changed setting or lost at the end, and a
+ * finished turn read behind the reader's back.
+ */
+
+const record = vi.fn(async (..._args: unknown[]) => {});
+const acknowledge = vi.fn();
+let openDevice: () => Promise<DeviceStream>;
+let openCloudChat: () => Promise<{ start: () => () => void }>;
+vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+  useRecordSessionAttention: () => record,
+  useAcknowledgeSessionReport: () => ({ mutate: acknowledge }),
+  useSessionDeviceStream: () => openDevice,
+  useCloudChatFeed: () => openCloudChat,
+}));
+let attentionIdleSeconds: number;
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
+  useUserSettings: () => ({ data: { attentionIdleSeconds } }),
+}));
+
+let visibility: DocumentVisibilityState;
+const turnTab = (next: DocumentVisibilityState) => {
+  visibility = next;
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+};
+
+beforeEach(() => {
+  visibility = 'visible';
+  attentionIdleSeconds = 60;
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  record.mockClear();
+  acknowledge.mockClear();
+});
+
+describe('useReadOnOpen', () => {
+  const at = (ms: number) =>
+    sessionEntity({ id: 's1', state: 'ready-for-review', lastEventAt: new Date(ms) });
+
+  it('waits for the reader to come back to the tab, and tries once per return', () => {
+    visibility = 'hidden';
+    const { rerender, unmount } = renderHook(({ session }) => useReadOnOpen(session), {
+      initialProps: { session: at(1) },
+    });
+    expect(acknowledge).not.toHaveBeenCalled();
+    turnTab('visible');
+    expect(acknowledge).toHaveBeenCalledTimes(1);
+    rerender({ session: at(1) });
+    expect(acknowledge).toHaveBeenCalledTimes(1);
+    rerender({ session: at(2) });
+    expect(acknowledge).toHaveBeenCalledTimes(2);
+    turnTab('hidden');
+    turnTab('visible');
+    expect(acknowledge).toHaveBeenCalledTimes(3);
+    unmount();
+    turnTab('hidden');
+    turnTab('visible');
+    expect(acknowledge).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('useSessionAttention', () => {
+  it('counts one span under a changed threshold, and sends the rest as the pane goes', () => {
+    vi.useFakeTimers({ now: new Date('2026-01-01T10:00:00Z') });
+    const { rerender, unmount } = renderHook(() => useSessionAttention('s1'));
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(record).toHaveBeenCalledTimes(1);
+    attentionIdleSeconds = 5;
+    rerender();
+    // Typing the terminal keeps from bubbling still counts as input.
+    const terminal = document.body.appendChild(document.createElement('div'));
+    terminal.addEventListener('keydown', (event) => event.stopPropagation());
+    terminal.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+    act(() => vi.advanceTimersByTime(20_000));
+    unmount();
+    terminal.remove();
+    expect(record).toHaveBeenCalledTimes(2);
+    const [first, last] = record.mock.calls;
+    expect(last[1]).toBe(first[1]);
+    expect(last[2]).toMatchObject([{ openSeconds: 50, attendedSeconds: 35 }]);
+    expect(last[3]).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(record).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a new span for another session, and counts nothing when told not to', () => {
+    vi.useFakeTimers({ now: new Date('2026-01-01T10:00:00Z') });
+    const { rerender } = renderHook(({ id, on }) => useSessionAttention(id, on), {
+      initialProps: { id: 's1', on: true },
+    });
+    act(() => vi.advanceTimersByTime(10_000));
+    rerender({ id: 's2', on: true });
+    act(() => vi.advanceTimersByTime(10_000));
+    rerender({ id: 's2', on: false });
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(record.mock.calls.map(([id]) => id)).toEqual(['s1', 's2']);
+    expect(record.mock.calls[0][1]).not.toBe(record.mock.calls[1][1]);
+  });
+});
+
+describe('useSessionDevice', () => {
+  function fakeDevice() {
+    let onFrame: (frame: Blob, drawn: () => void) => void = () => {};
+    const stream = {
+      onStatus: () => () => {},
+      onDevice: () => () => {},
+      onFrame: (listener: typeof onFrame) => {
+        onFrame = listener;
+        return () => {};
+      },
+      input: vi.fn(),
+      select: vi.fn(),
+      refresh: vi.fn(),
+      dispose: vi.fn(),
+    };
+    return {
+      stream: stream as unknown as DeviceStream & { dispose: typeof stream.dispose },
+      frame: (credit: () => void) => act(() => onFrame(new Blob(), credit)),
+    };
+  }
+
+  it('disposes a stream that arrives after the pane closed', async () => {
+    const { stream } = fakeDevice();
+    openDevice = async () => stream;
+    const { unmount } = renderHook(() => useSessionDevice('s1'));
+    unmount();
+    await act(async () => {});
+    expect(stream.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('credits every frame once and revokes each picture it made', async () => {
+    let made = 0;
+    const live = new Set<string>();
+    URL.createObjectURL = () => {
+      made += 1;
+      live.add(`blob:${made}`);
+      return `blob:${made}`;
+    };
+    URL.revokeObjectURL = (url) => void live.delete(url);
+    const { stream, frame } = fakeDevice();
+    openDevice = async () => stream;
+    const { result, unmount } = renderHook(() => useSessionDevice('s1'));
+    await act(async () => {});
+    const credits = [vi.fn(), vi.fn(), vi.fn()];
+    frame(credits[0]);
+    act(() => result.current.frame?.drawn());
+    frame(credits[1]);
+    frame(credits[2]);
+    expect(credits.map((credit) => credit.mock.calls.length)).toEqual([1, 1, 0]);
+    expect([...live]).toEqual(['blob:1', 'blob:3']);
+    unmount();
+    expect(live.size).toBe(0);
+    expect(stream.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useCloudSessionChat', () => {
+  it('starts one feed, stops it with the pane, and never starts one that loads too late', async () => {
+    const stop = vi.fn();
+    const start = vi.fn(() => stop);
+    openCloudChat = async () => ({ start });
+    const late = renderHook(() => useCloudSessionChat('c1'));
+    late.unmount();
+    await act(async () => {});
+    expect(start).not.toHaveBeenCalled();
+
+    const pane = renderHook(() => useCloudSessionChat('c1'));
+    await act(async () => {});
+    pane.rerender();
+    await act(async () => {});
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    pane.unmount();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+});

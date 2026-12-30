@@ -71,6 +71,7 @@ describe('GitHub tokens schema (integration)', () => {
       private: true,
       archived: false,
     })),
+    stoppedShort: false,
     checkedAt: new Date(),
   });
 
@@ -125,6 +126,16 @@ describe('GitHub tokens schema (integration)', () => {
 
     await tokens.delete(ANA, wide);
     expect(await tokens.findPins(ANA)).toEqual([]);
+  });
+
+  it('keeps whether GitHub held more than a check reads, until a check says otherwise', async () => {
+    const saved = await tokens.insert({ ...token(ANA, 'cut'), stoppedShort: true });
+    if (saved === 'label_taken') throw new Error('label taken');
+    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(true);
+
+    await tokens.recordCheck(ANA, saved.id, token(ANA, 'cut'));
+
+    expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(false);
   });
 
   it('clears a refusal when a check succeeds', async () => {

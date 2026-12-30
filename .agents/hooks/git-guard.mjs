@@ -18,27 +18,39 @@
 // - `git add` of an env file: `.env`, `.env.local`, `.env.<anything>`, except
 //   the committed `.env.example`, which documents them.
 //
-// `.claude/settings.json` denies the same force-push, reset, branch-delete
-// and remote-delete commands, but its rules are glob prefixes over the raw
-// command line: `git -C repo push --force`, `git -c k=v push`, a quoted
-// argument or a second command after `&&` slips past them. They stay as the
-// first line; this hook is the precise check. It parses the command the way
-// a shell splits it (quotes, escapes, `&&` `||` `;` `|` `&`, newlines,
-// subshells, `$(...)`), skips leading `VAR=value` words and wrappers such as
-// `env` or `command`, then git's global options (`-C <path>`, `-c <k=v>`,
-// `--git-dir=…`, `--no-pager`, …) to find the subcommand, and honours `--`.
-// The parser is shared: `screenshot-guard.mjs` reads pushes and `gh pr`
-// commands, and the checkout each runs in, through `gitInvocation`,
-// `ghInvocation` and `located`. `.agents/hooks/git-guard.test.mjs` holds the
-// cases.
+// `.claude/settings.json` denies most of these commands too, but its rules are
+// glob prefixes over the raw command line: `git -C repo push --force`, `git -c
+// k=v push`, a quoted argument or a second command after `&&` slips past them.
+// They stay as the first line; this hook is the precise check. It parses the
+// command the way a shell splits it (quotes, escapes, `&&` `||` `;` `|` `&`,
+// newlines, subshells, `$(...)`, here-documents), skips leading `VAR=value`
+// words and what runs the command after it, such as `env`, `timeout 60` or the
+// `do` of a loop, then git's global options
+// (`-C <path>`, `-c <k=v>`, `--git-dir=…`, `--no-pager`, …) to find the
+// subcommand, and honours `--`. The parser is shared: with it
+// `screenshot-guard.mjs` finds the pushes and the `gh pr` commands of a line and
+// the checkout each runs in, for both push guards, and `rules-first.mjs` the
+// documents that a line prints.
+// `.agents/hooks/git-guard.test.mjs` holds the cases.
 
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 
 const SEPARATORS = new Set(['&&', '||', ';', '|', '&', '\n', '(', ')', '$(', '`']);
-/** Words that run the command after them (and their own options). */
-const WRAPPERS = new Set(['env', 'command', 'exec', 'time', 'nohup', 'nice', 'builtin']);
+/**
+ * Words that run the command after them, the shell's own among them, each with those of its options
+ * that take the next word as their value.
+ */
+const WRAPPERS = new Map([
+  ...['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{'].map((word) => [word, []]),
+  ...['builtin', 'command', 'nohup', 'setsid', 'time'].map((word) => [word, []]),
+  ['env', ['-u', '-C']],
+  ['exec', ['-a']],
+  ['nice', ['-n']],
+  ['sudo', ['-u', '-g', '-h', '-p', '-C', '-D', '-R', '-T', '-U']],
+  ['timeout', ['-k', '-s']],
+]);
 /** git's global options that take the next word as their value. */
 const GLOBAL_WITH_VALUE = new Set([
   '-C',
@@ -105,13 +117,43 @@ export function tokenize(line) {
   return words;
 }
 
-/** The simple commands in `line`, each as its words, separators dropped. */
+/** A here-document: its line from the `<<` on, a quote before the marker, the marker, the text. */
+const HERE_DOCUMENT =
+  /((?<!<)<<-?[ \t]*(['"\\]?)(?<marker>[\w-]+).*\n)((?:.*\n)*?)\t*\k<marker>(?=\n|$)/g;
+
+/** What has a shell run a text that it reads, or that is one of its words. */
+const GIVES_TO_A_SHELL = ['eval', 'source', '.', 'at', 'batch', 'parallel'];
+
+/** Whether `words` run a shell, or give a text or a file to the one that reads them. */
+function runsShell(words) {
+  const program = words[programAt(words)] ?? '';
+  // One that is given by its path or a variable can be a shell, or a script that the line wrote.
+  if (/[/$]/.test(program) || GIVES_TO_A_SHELL.includes(program)) return true;
+  return words.some((word) => /^((ba|c|da|fi|k|s|tc|z)?sh|su)$/.test(basename(word)));
+}
+
+/**
+ * The simple commands in `line`, each as its words, separators dropped. The text
+ * of a here-document is no part of the line: a quote mark in it opens no quotes.
+ * Its commands come after those of the line, where the line runs a shell, and also
+ * where the marker has no quotes: the shell that reads the line runs a `$(…)` in
+ * such a text, so all of its lines count.
+ */
 export function commands(line) {
+  const texts = [];
+  const rest = line.replace(HERE_DOCUMENT, (_, opening, quote, marker, text) => {
+    texts.push({ quote, text });
+    // A shell needs no space before the `<<`: `bash<<EOF` runs `bash`.
+    return ` ${opening}`;
+  });
   const result = [[]];
-  for (const word of tokenize(line)) {
+  for (const word of tokenize(rest)) {
     if (SEPARATORS.has(word)) result.push([]);
     else result.at(-1).push(word);
   }
+  const hasShell = result.some(runsShell);
+  const scripts = texts.filter(({ quote }) => quote === '' || hasShell);
+  result.push(...scripts.flatMap(({ text }) => commands(text)));
   return result.filter((words) => words.length > 0);
 }
 
@@ -120,9 +162,13 @@ function programAt(words) {
   let i = 0;
   for (;;) {
     while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i += 1;
-    if (!WRAPPERS.has(words[i])) break;
+    const withValue = WRAPPERS.get(words[i]);
+    if (!withValue) break;
+    const isTimed = words[i] === 'timeout';
     i += 1;
-    while (i < words.length && words[i].startsWith('-')) i += 1;
+    while (i < words.length && words[i].startsWith('-')) i += withValue.includes(words[i]) ? 2 : 1;
+    // How long comes before the command.
+    if (isTimed) i += 1;
   }
   return i;
 }
@@ -328,4 +374,4 @@ function main() {
   process.exit(0);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

@@ -2,7 +2,11 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { HostEntity } from '../domain/host.entity';
-import type { HostNetwork, HostVitals, StoredHostInventory } from '../domain/host-metadata.types';
+import type {
+  HostNetwork,
+  HostVitals,
+  StoredHostInventory,
+} from '../domain/inventory/host-metadata.types';
 
 /**
  * How long after its last heartbeat a host still counts as attached: twice the

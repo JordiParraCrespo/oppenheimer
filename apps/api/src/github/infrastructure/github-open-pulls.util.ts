@@ -310,10 +310,11 @@ function refusalOfType(type: string | undefined): GithubRefusal {
 /** An answer with something this read cannot place: GitHub failing, so the caller falls back. */
 function unplaced(what: string, errors: GraphError[]): AppError {
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    return new GithubRateLimitedError({ detail: describe(errors) });
+    return new GithubRateLimitedError({ upstreamMessage: describe(errors) });
   }
   return new GithubUpstreamFailedError({
-    detail: `GitHub answered the open pull requests with ${what}: ${describe(errors)}`,
+    detail: `GitHub answered the open pull requests with ${what}.`,
+    upstreamMessage: describe(errors),
     extensions: { upstreamStatus: 200 },
   });
 }
@@ -324,19 +325,20 @@ function describe(errors: GraphError[]): string {
 
 /** A read that came back with no repository, in the codes the REST listing's refusals had. */
 function refusedRead(errors: GraphError[]): AppError {
-  const detail =
-    errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ') ||
-    'GitHub answered with no repository.';
+  const refused = {
+    detail: 'GitHub answered with no repository.',
+    upstreamMessage: errors.length > 0 ? describe(errors) : undefined,
+  };
   const types = errors.map((error) => error.type);
-  if (types.includes('RATE_LIMITED')) return new GithubRateLimitedError({ detail });
+  if (types.includes('RATE_LIMITED')) return new GithubRateLimitedError(refused);
   if (types.includes('NOT_FOUND')) {
     return new GithubPullRequestNotFoundError({
-      detail,
+      ...refused,
       extensions: { upstreamStatus: 404 },
     });
   }
   return new GithubUpstreamFailedError({
-    detail,
+    ...refused,
     extensions: { upstreamStatus: types.includes('FORBIDDEN') ? 403 : 200 },
   });
 }

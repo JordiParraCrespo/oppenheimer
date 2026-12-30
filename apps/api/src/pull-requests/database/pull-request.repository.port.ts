@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { PullRequestLane, PullRequestQueueName, PullRequestScope } from '@oppenheimer/shared';
-import type { ReadGap } from '../../github/application/pull-request-access.port';
+import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 import type { LaneReason } from '../domain/pull-request-lane.policy';
 import type { MergeBlocker, MergeFacts } from '../domain/pull-request-merge.policy';

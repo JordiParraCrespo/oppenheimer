@@ -12,16 +12,18 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
 func TestResolvePathsKeepsTheUsersCodeOutOfTheRunnerHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv(cli.EnvHome, filepath.Join(home, ".oppenheimer"))
-	t.Setenv(cli.EnvWorkspaces, filepath.Join(home, "oppenheimer"))
+	t.Setenv(layout.EnvHome, filepath.Join(home, ".oppenheimer"))
+	t.Setenv(layout.EnvWorkspaces, filepath.Join(home, "oppenheimer"))
 
-	paths, err := cli.ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +48,8 @@ func TestResolvePathsKeepsTheUsersCodeOutOfTheRunnerHome(t *testing.T) {
 
 func TestEnsureCreatesPrivateDirectories(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv(cli.EnvHome, filepath.Join(home, ".oppenheimer"))
-	paths, err := cli.ResolvePaths()
+	t.Setenv(layout.EnvHome, filepath.Join(home, ".oppenheimer"))
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,17 +72,17 @@ func TestEnsureCreatesPrivateDirectories(t *testing.T) {
 func TestLockRefusesASecondRunner(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runner.lock")
 
-	release, err := cli.Lock(path)
+	release, err := layout.Lock(path)
 	if err != nil {
 		t.Fatalf("first lock: %v", err)
 	}
 
-	if _, err := cli.Lock(path); err == nil {
+	if _, err := layout.Lock(path); err == nil {
 		t.Fatal("a second runner must not be able to take the lock")
 	}
 
 	release()
-	release2, err := cli.Lock(path)
+	release2, err := layout.Lock(path)
 	if err != nil {
 		t.Fatalf("lock after release: %v", err)
 	}
@@ -121,7 +123,7 @@ func TestExitCodeIsTheDocumentedContract(t *testing.T) {
 // and the runner keeps nothing to record or forget. None of them may fail the
 // git command.
 func TestCredentialHelperNeverFailsGit(t *testing.T) {
-	t.Setenv(cli.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
+	t.Setenv(layout.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
 	app, err := cli.New("test")
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +151,7 @@ func TestCredentialHelperNeverFailsGit(t *testing.T) {
 // the `current` link, never a versioned binary, or every update would need a
 // unit rewrite and a daemon-reload as well.
 func TestTheServiceRunsTheCurrentLink(t *testing.T) {
-	t.Setenv(cli.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
+	t.Setenv(layout.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
 	app, err := cli.New("test")
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +165,7 @@ func TestTheServiceRunsTheCurrentLink(t *testing.T) {
 }
 
 func TestSelfCheckRunsWhileTheDaemonHoldsTheLock(t *testing.T) {
-	t.Setenv(cli.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
+	t.Setenv(layout.EnvHome, filepath.Join(t.TempDir(), ".oppenheimer"))
 	app, err := cli.New("test")
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +173,7 @@ func TestSelfCheckRunsWhileTheDaemonHoldsTheLock(t *testing.T) {
 	// A staged binary runs `selfcheck` while the live daemon is running.
 	// If it took the lock — or the socket, or the host key — the check
 	// would be a worse failure than the one it exists to catch.
-	release, err := cli.Lock(app.Paths.Lock())
+	release, err := layout.Lock(app.Paths.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,10 +188,10 @@ func TestSelfCheckRunsWhileTheDaemonHoldsTheLock(t *testing.T) {
 	}
 }
 
-func workspacePaths(t *testing.T) cli.Paths {
+func workspacePaths(t *testing.T) layout.Paths {
 	t.Helper()
 	user := t.TempDir()
-	paths := cli.Paths{Home: filepath.Join(user, ".oppenheimer"), UserHome: user}
+	paths := layout.Paths{Home: filepath.Join(user, ".oppenheimer"), UserHome: user}
 	if err := os.MkdirAll(paths.Home, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +201,7 @@ func workspacePaths(t *testing.T) cli.Paths {
 func TestChooseWorkspacesCreatesAPrivateDirectoryAndExpandsTheTilde(t *testing.T) {
 	paths := workspacePaths(t)
 
-	dir, warnings, err := cli.ChooseWorkspaces("~/code/oppenheimer", paths)
+	dir, warnings, err := layout.ChooseWorkspaces("~/code/oppenheimer", paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +217,7 @@ func TestChooseWorkspacesCreatesAPrivateDirectoryAndExpandsTheTilde(t *testing.T
 	// it, and only on macOS; the writability probe is not.
 	entries, _ := os.ReadDir(dir)
 	for _, entry := range entries {
-		if entry.Name() == cli.IndexingOptOut && runtime.GOOS == "darwin" {
+		if entry.Name() == layout.IndexingOptOut && runtime.GOOS == "darwin" {
 			continue
 		}
 		t.Fatalf("the writability probe was left behind: %v", entries)
@@ -228,12 +230,12 @@ func TestChooseWorkspacesKeepsTheDirectoryOutOfTheSearchIndex(t *testing.T) {
 	}
 	paths := workspacePaths(t)
 
-	dir, _, err := cli.ChooseWorkspaces("~/code/oppenheimer", paths)
+	dir, _, err := layout.ChooseWorkspaces("~/code/oppenheimer", paths)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(filepath.Join(dir, cli.IndexingOptOut)); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, layout.IndexingOptOut)); err != nil {
 		t.Fatalf("a chosen workspace root is left to Spotlight: %v", err)
 	}
 }
@@ -246,7 +248,7 @@ func TestChooseWorkspacesRefusesWhatWouldHurt(t *testing.T) {
 		"the root":          "/",
 		"inside the runner": filepath.Join(paths.Home, "workspaces"),
 	} {
-		_, _, err := cli.ChooseWorkspaces(raw, paths)
+		_, _, err := layout.ChooseWorkspaces(raw, paths)
 		var prob *problem.Error
 		if !errors.As(err, &prob) || prob.Code != "HOST_007" {
 			t.Errorf("%s: err = %v, want HOST_007", name, err)
@@ -261,7 +263,7 @@ func TestChooseWorkspacesRefusesWhatWouldHurt(t *testing.T) {
 func TestChooseWorkspacesWarnsAboutASyncedFolder(t *testing.T) {
 	paths := workspacePaths(t)
 
-	_, warnings, err := cli.ChooseWorkspaces(filepath.Join(paths.UserHome, "Dropbox", "code"), paths)
+	_, warnings, err := layout.ChooseWorkspaces(filepath.Join(paths.UserHome, "Dropbox", "code"), paths)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,6 +41,7 @@ export class RevokeAccessGrantHttpController {
       'The grant’s principal loses the records it reached through it; what they reach another way is kept.',
   })
   @ApiResponse({ status: 204, description: 'Revoked' })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 404, description: 'Access grant not found', code: 'GRANT_001' })
   async revoke(
     @CurrentAccessScope() scope: AccessScope,

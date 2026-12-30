@@ -1,0 +1,40 @@
+𝒇x v0.0.21 · Run /help for commands
+
+» session: Interrupted turn · /resume to
+  continue
+
+┃ Edit
+
+────────────────────────────────────────────
+      1 + export const two = 2;
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  Permission needed · Review change
+
+  src/two.js  ·  Apply this change?
+
+  ❯ 1  Apply once
+    2  Apply + allow workspace file access …
+    3  Don't apply
+
+────────────────────────────────────────────
+  enter confirm    esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

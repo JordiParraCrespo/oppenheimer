@@ -72,6 +72,7 @@ import {
   SortableChatTab,
   ThreadFindBar,
 } from '@oppenheimer/design-system-web/chat-header';
+import { ChatNavigator, ChatNavigatorPreview } from '@oppenheimer/design-system-web/chat-navigator';
 import { DragProvider, SortableGroup, useSortableGroups } from '@oppenheimer/design-system-web/drag';
 import {
   ChatErrorAction,
@@ -1113,6 +1114,22 @@ function DemoTabStrip() {
   );
 }
 
+const MESSAGES = [
+  ['Fix the flaky cancel test', 'The test raced the gateway: it read the run before the cancel had landed. It now waits for the event.'],
+  ['Does the relay need the same fix?', 'No. The relay answers from its own log, which is written before the event goes out.'],
+  ['Add a test for a second cancel', 'Added. A second cancel is refused with 409, and the run keeps its first end time.'],
+  ['Now open the pull request', 'Opened, with the report and the two new tests in its description.'],
+].map(([title, answer], at) => ({ id: String(at), label: title, answer }));
+
+function ChatNavigatorBody() {
+  const [current, setCurrent] = React.useState('3');
+  return (
+    <ChatNavigator label="Messages" items={MESSAGES} current={current} onJump={setCurrent}>
+      {(id) => <ChatNavigatorPreview title={MESSAGES[Number(id)].label}>{MESSAGES[Number(id)].answer}</ChatNavigatorPreview>}
+    </ChatNavigator>
+  );
+}
+
 function ChatChromeBody() {
   const [query, setQuery] = React.useState('abort');
   return (
@@ -1144,6 +1161,7 @@ function ChatChromeBody() {
         <ThreadFindBar value="" onValueChange={() => {}} onClose={() => {}} />
         <ThreadFindBar value={query} onValueChange={setQuery} current={2} total={7} onClose={() => setQuery('')} />
       </div>
+      <ChatNavigatorBody />
       <ChatEmptyState
         title="What should the agent work on?"
         tray={
@@ -1328,8 +1346,8 @@ export function ChatSection() {
       <Spec
         id="chatchrome"
         title="Header, find, empty"
-        meta="chat-header.tsx"
-        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat."
+        meta="chat-header.tsx · chat-navigator.tsx"
+        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatNavigator stands in a long chat's margin, a mark per message: pointing at one opens its preview, pressing it goes there. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat."
         code={`<ChatHeader title="Wire run cancel" meta={<ChatHeaderTag icon={<GitBranchIcon />}>acme/cancel-path</ChatHeaderTag>} status={<StatusDot state="running" pulse density="compact">Running</StatusDot>} actions={…} />`}
       >
         <ChatChromeDemo />

@@ -27,3 +27,11 @@ func TestBootTime(t *testing.T) {
 		t.Fatal("no btime line is unknown, not the epoch")
 	}
 }
+
+// The kernel names its boot, and the same one each time it is asked.
+func TestBootID(t *testing.T) {
+	first := BootID(t.Context())
+	if len(first) != 36 || BootID(t.Context()) != first {
+		t.Fatalf("BootID = %q, then %q", first, BootID(t.Context()))
+	}
+}

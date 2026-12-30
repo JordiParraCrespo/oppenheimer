@@ -1,5 +1,5 @@
 <!-- fragment: home -->
-<!-- The home's sections of AGENTS.md (bot-homes.md §3.2), for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs (§4.3) since slice 3b: an ordinary command ends with the turn, so work that outlives it is `opp job start`. -->
+<!-- The home's sections of AGENTS.md, for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs since slice 3b: an ordinary command ends with the turn, so work that outlives it is `opp job start`. -->
 
 # Your home
 
@@ -55,7 +55,7 @@ At the start of a turn, read `SOUL.md`, `INSTRUCTIONS.md`, `USER.md` and `MEMORY
 - While `INSTRUCTIONS.md` is empty you have no job yet: ask the person what they want you for, then write it there in their words.
 
 <!-- fragment: user-file -->
-<!-- USER.md (bot-homes.md §3.2): About you, then the facts the person shares with every bot. Capped at 4,000 characters by the policy, newest facts first kept. -->
+<!-- USER.md: About you, then the facts the person shares with every bot. Capped at 4,000 characters by the policy, newest facts first kept. -->
 
 # About you
 

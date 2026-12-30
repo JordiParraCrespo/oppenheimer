@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.6.4
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)
+   ▄▀▀    ▀▀▄     /home/dev/src/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> hi there
+
+  Hello. What shall I do?
+
+────────────────────────────────────────────────────────────
+> Fix the wallet
+
+▸ Thought for 1s
+
+  I'll look at the wallet first.
+
+● Explored 1 file (wallet.js)
+● Ran (node -e "require('./src/missing')") (ctrl+o to expand)
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   node -e "require('./src/missing')"
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'node -e "require('./src/missing')"'
+  3. Yes, and always allow for commands that start with 'node -e "require('./src/missing')"' (Persist to settings.json)
+  4. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                        Gemini 4 Neon · high · ⚑ 1 needs you · alt+[ agents
+
+
+
+

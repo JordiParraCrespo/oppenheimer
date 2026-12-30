@@ -9,7 +9,7 @@
 ---
 
 A Claude Code session read as a chat, a proof of concept behind
-`session_chat_view` (`product/design/sessions/terminal-and-chat.md`).
+`session_chat_view`.
 
 - `@oppenheimer/shared`: `attachment.chat` on the link (capability
   `attachment.chat`, `ChatEntryMaxBytes`, `ChatBatchMaxEntries`), `chat` on

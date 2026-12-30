@@ -44,6 +44,14 @@ function ChatTranscript({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+type UserMessageTone = 'card' | 'wash' | 'accent';
+
+const USER_MESSAGE_FILL: Record<UserMessageTone, string> = {
+  card: 'bg-card',
+  wash: 'bg-chat-wash',
+  accent: 'bg-selected-surface',
+};
+
 function ChatUserMessage({
   time,
   actions,
@@ -66,18 +74,19 @@ function ChatUserMessage({
    * chat on a card-coloured ground, a session's or a bot's, where a card
    * would vanish; `accent` is the selected blue wash.
    */
-  tone?: 'card' | 'wash' | 'accent';
+  tone?: UserMessageTone;
   /** A `ChatReaction`, on the bubble's lower edge, the way a reaction sits on a message. */
   reaction?: React.ReactNode;
 }) {
+  const hasBubble = children != null && children !== false;
   return (
     <div data-slot="chat-user-message" className={cn('group/turn flex flex-col items-end gap-1 pt-2', className)} {...props}>
       {attachments ? <div data-slot="chat-user-message-attachments" className="mb-0.5 flex flex-wrap justify-end gap-1.5">{attachments}</div> : null}
-      {children != null && children !== false ? (
+      {hasBubble ? (
         <div
           className={cn(
             'relative max-w-[80%] rounded-md px-4.5 py-2.5 text-[15px] leading-[1.6] tracking-[-0.011em] whitespace-pre-wrap wrap-anywhere text-pretty text-fg',
-            tone === 'accent' ? 'bg-selected-surface' : tone === 'wash' ? 'bg-chat-wash' : 'bg-card',
+            USER_MESSAGE_FILL[tone],
             reaction ? 'mb-3.5' : null,
           )}
         >
@@ -88,7 +97,8 @@ function ChatUserMessage({
             </span>
           ) : null}
         </div>
-      ) : reaction ? (
+      ) : null}
+      {!hasBubble && reaction ? (
         <span data-slot="chat-user-message-reaction" className="-mt-2.5 mr-3 flex justify-end">
           {reaction}
         </span>
@@ -289,13 +299,16 @@ function TurnHeader({
   const label = { ...TURN_LABELS, ...labels };
   const figure = (value: React.ReactNode) => <span className="tabular-nums">{value}</span>;
   const dot = <span aria-hidden>·</span>;
-  const body =
-    state === 'working' ? (
+  let body: React.ReactNode;
+  if (state === 'working') {
+    body = (
       <span className="inline-flex items-center gap-1.5">
         <span className="motion-safe:animate-shimmer">{label.working}</span>
         {elapsed ? figure(elapsed) : null}
       </span>
-    ) : state === 'resumed' ? (
+    );
+  } else if (state === 'resumed') {
+    body = (
       <>
         <LayersIcon className="size-3.25" aria-hidden />
         <span>
@@ -308,7 +321,9 @@ function TurnHeader({
           ) : null}
         </span>
       </>
-    ) : (
+    );
+  } else {
+    body = (
       <>
         <span>
           {label.worked} {elapsed ? figure(elapsed) : null}
@@ -342,6 +357,7 @@ function TurnHeader({
         ) : null}
       </>
     );
+  }
   const classes = cn(
     'flex w-full items-center gap-1.5 border-b border-border-subtle pb-2.5 text-left text-[14px] text-fg-muted',
     className,

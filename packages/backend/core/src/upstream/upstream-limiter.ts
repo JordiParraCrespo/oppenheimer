@@ -144,12 +144,9 @@ export class UpstreamLimiter {
         bucket,
         status: response.status,
         resetAt: resetAt.toISOString(),
+        said: messageOf(errorBody),
       });
-      throw upstreamRateLimited(this.error, {
-        system: this.system,
-        resetAt,
-        detail: messageOf(errorBody),
-      });
+      throw upstreamRateLimited(this.error, { system: this.system, resetAt });
     }
     if (rate.remaining === 0) await this.pauses.pause(buckets[0], rate.resetAt);
     return { response, errorBody };

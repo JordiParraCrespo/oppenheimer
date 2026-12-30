@@ -2,13 +2,13 @@ import { Logger } from '@nestjs/common';
 import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostClaudeAccountsPort } from '../../../../hosts/application/host-claude-accounts.port';
+import type { HostClaudeAccountsPort } from '../../../../hosts/application/claude-accounts/host-claude-accounts.port';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type {
   CloudSessionReplyOutcome,
   CloudSessionReplyPort,
-} from '../../../application/cloud-session-reply.port';
+} from '../../../application/cloud/cloud-session-reply.port';
 import type {
   CloudChatReply,
   SessionCloudChatRepositoryPort,

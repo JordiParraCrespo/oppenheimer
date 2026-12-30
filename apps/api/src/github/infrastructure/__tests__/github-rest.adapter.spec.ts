@@ -204,12 +204,13 @@ describe('minting a repository token', () => {
     ).rejects.toMatchObject({ code: 'GITHUB_002' });
   });
 
-  it('reports upstream trouble as a 502, with GitHub’s own sentence', async () => {
+  it('reports upstream trouble as a 502, keeping GitHub’s own sentence out of the detail', async () => {
     const { adapter } = build([{ status: 503, body: { message: 'Service unavailable' } }]);
 
     await expect(adapter.mintRepositoryToken(45678901, 831004242)).rejects.toMatchObject({
       code: 'GITHUB_009',
-      detail: 'Service unavailable',
+      detail: 'GitHub answered this request with an error.',
+      upstreamMessage: 'Service unavailable',
     });
   });
 

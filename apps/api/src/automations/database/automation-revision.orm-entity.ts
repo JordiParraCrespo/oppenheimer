@@ -62,7 +62,7 @@ export class AutomationRevisionOrmEntity {
   @Column({ type: 'text' })
   prompt!: string;
 
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   repositories!: unknown;
 
   @Column({ type: 'uuid', nullable: true })

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // directHeld bounds the channel input that may wait for the link to catch up
@@ -149,7 +150,7 @@ func (h *Handler) directInput(att *attachment, bytes []byte) {
 	}
 	frame := append([]byte(nil), bytes...)
 	if !att.path.ChannelInput(frame, directHeld, h.inputQueue(att)) && h.release(att) {
-		go h.closeAttachment(att, "direct input outran the relay")
+		crash.Go("closing a terminal", func() { h.closeAttachment(att, "direct input outran the relay") })
 	}
 }
 

@@ -7,12 +7,12 @@ import {
 } from '@oppenheimer/shared';
 import { CostTally, costWeightOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
-import { compareCosts, sumCosts } from '../../sessions/domain/session-cost.policy';
+import { compareCosts, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import { type HourlyWork, planShares } from './plan-share.policy';
 
 /**
  * The figures as this module computes them: the wire's own, but with each cost
- * the exact decimal string it was summed to. `AnalyticsMapper` makes it the
+ * the exact decimal string it was summed to. `AnalyticsResponseMapper` makes it the
  * number of cents the wire carries.
  */
 export interface AnalyticsTotals extends Omit<WireTotals, 'costUsd'> {

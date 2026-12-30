@@ -1,0 +1,40 @@
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word
+────────────────────────────────────────
+╭───────────────────────────────────────────────────────────────╮
+│ ⚠️   Dangerous Command                                          │
+│                                                               │
+│ rm -rf build                                                  │
+│                                                               │
+│ ❯ 1. Allow once                                               │
+│   2. Allow for this session                                   │
+│   3. Add to permanent allowlist                               │
+│   4. Deny                                                     │
+│                                                               │
+│ recursive delete                                              │
+│ Asked because approvals are set to Manual and no saved        │
+│ approval for this chat or profile covers this. A session      │
+│ approval covers only the chat it was given in.                │
+╰───────────────────────────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to confirm  (299s)
+── ⠼ 💻 rm -rf build · 6s · ↓ 40 tok ───────────────────────────────────────────────────── Fix the wallet #3 ─
+⚠ ❯ /sb
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ /save                      Export the current conversation (bare /save shows usage) (usage: /save <json|...
+ /stop                      Interrupt the running turn and stop this session's background subagents and p...
+ /steer                     Inject a message after the next tool call without interrupting (usage: /steer...
+ /s                         Inject a message after the next tool call without interrupting (alias for /st...
+ /status                    Show session, model, token, and context info
+ /statusbar                 Toggle the context/model status bar (usage: /statusbar [battery [on|off|statu...
+ /sb                        Toggle the context/model status bar (alias for /statusbar)
+ /skin                      Show or change the display skin/theme (usage: /skin [name])
+ /skills                    Search, install, inspect, or manage skills
+ /suggestions               Review suggested automations (accept/dismiss) (usage: /suggestions [accept|di...
+ /suggest                   Review suggested automations (accept/dismiss) (alias for /suggestions)
+ /simplify-code             ⚡ Parallel 4-agent cleanup of recent code changes.
+ ☤ hermes-stand-in · 11.4K/200K pinned · [█░░░░░░░░░] 6% · ◷ 3.2s · ↑ 12 t/s · 58s · ⏱ 5s · …m/app (master)

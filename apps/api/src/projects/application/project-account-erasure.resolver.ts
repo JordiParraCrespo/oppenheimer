@@ -18,7 +18,7 @@ export class ProjectAccountErasure implements AccountErasurePort {
   ) {}
 
   async eraseFor(userId: string): Promise<void> {
-    for (const workspaceId of await this.workspaces.ownedBy(userId)) {
+    for (const workspaceId of await this.workspaces.ownedOnlyBy(userId)) {
       await this.projects.eraseWorkspace(workspaceId);
     }
   }

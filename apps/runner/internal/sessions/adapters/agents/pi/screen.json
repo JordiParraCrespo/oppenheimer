@@ -1,0 +1,60 @@
+{
+  "schema": "oppenheimer.manifest/v1",
+  "agent": "pi",
+  "version": "2026.12.24.1",
+  "minEngine": 1,
+  "notes": "Watched against pi 0.73.1 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: a turn waiting, writing, running a command, queued and stopped, its sign-in from the picker to the key it asks for, a text an extension asks for, and the approval and the question that Pi's own example extensions draw. Pi asks nothing before a tool runs, so a wait comes from an extension or a picker. The spinner stays above an open dialog, so the dialog is read first. A picker with a search line, such as the provider to sign in to, names no keys, so it is read by its heading. The title never changes.",
+  "rules": [
+    {
+      "id": "waiting",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:24",
+      "any": [
+        "(?m)^ {1,2}(↑↓ navigate|enter submit |enter save |Enter to submit •|Tab/←→ navigate •|Enter/Space to change|Type to search ·|enter toggle ·|\\(\\S+ to (cancel|close)).*(\\n[^─\\n].*){0,3}\\n─{8,}(?-m:(\\n[^─\\n].*){0,14}\\s*\\z)",
+        "(?m)^  (Type to search · )?Enter/Space to change · Esc to .*(?-m:(\\n[^─\\n].*){0,4}\\s*\\z)"
+      ],
+      "note": "The keys of an open dialog or picker, in the lines above the rule that closes it: an approval, a question with one answer, several or a written one, a sign-in step, the settings."
+    },
+    {
+      "id": "dialog-moved",
+      "state": "blocked",
+      "priority": 995,
+      "region": "bottom:40",
+      "any": [
+        "(?m)^\\s?[\\x{2801}-\\x{28FF}] \\S.*\\n(.*\\n){0,30}?\\s*(↑↓ navigate\\b|enter submit\\s)(?-m:.*(\\n.*){0,5}\\z)"
+      ],
+      "note": "The same keys near the end of the screen, when a resize has left the rule above them broken. Under the spinner, which stays while a dialog is open, because a reply or a draft can quote them."
+    },
+    {
+      "id": "picker",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:40",
+      "any": [
+        "(?m)^─{8,}\\n(\\s*(Select provider|Only showing models|Model Configuration|Resume Session|Session Tree|All models|Showing).*|.*◉ Current Folder.*|.*○ Current Folder.*)(\\n[^─\\n].*){0,30}\\n─{8,}(?-m:(\\n[^─\\n].*){0,14}\\s*\\z)",
+        "(?m)^  (Session Tree|↑/↓: move)(.*\\n){1,40}─{8,}(?-m:(\\n[^─\\n].*){0,14}\\s*\\z)",
+        "(?m)^› .*\\n(.*\\n){0,20}  Message \\d+ of \\d+\\n─{8,}(?-m:(\\n[^─\\n].*){0,14}\\s*\\z)"
+      ],
+      "note": "The pickers that name no keys: the provider to sign in to, the model, a session to resume, the tree and the message to fork from. Read by their heading."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 970,
+      "region": "bottom:60",
+      "any": ["(?m)^ [\\x{2801}-\\x{28FF}] \\S.*(\\n[^─\\n].*){0,14}\\n─{3}"],
+      "note": "The spinner over the prompt, with a draft of any height under it."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^─{3}(─{5,}| ↑ \\d+ more ).*\\n(.*\\n){0,40}?─{3}(─{5,}| ↓ \\d+ more ).*(?-m:(\\n[^─\\n].*){0,14}\\s*\\z)"
+      ],
+      "note": "The prompt between its two rules, the last thing on the screen but for the status lines. A draft taller than the window has its hidden rows counted in the rules."
+    }
+  ]
+}

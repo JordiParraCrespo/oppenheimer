@@ -1,0 +1,40 @@
+
+                                                                              ▲
+
+
+   + Thought
+
+   Let me look.
+
+   Tool AskUserQuestion pending
+     questions: [1 items]
+
+   Done with that.
+
+
+
+   pick one
+
+
+
+   + Thought
+                                                                              █
+   Let me look.                                                               █
+                                                                              █
+   Tool AskUserQuestion pending                                               █
+     questions: [1 items]                                                     █
+                                                                              █
+                                                                              ▼
+
+ ┌─Question 1/1: Total────────────────────────────────────────────────────────┐
+ │                                                                            │
+ │ >h(*) Zerol-sAddsdupntom0tandakeepshthe?list the same height on every      │
+ │ screen                                                                     │
+ │   ( ) None - Shows a dash so nobody takes it for a wallet that was counted │
+ │   ( ) Message--LSayssinhwords thatuthelwalletiistemptyeandhhowatoifill it  │
+ │   ( ) Other - Type a custom answer                                         │
+ │ Enter answers, s skips, o edits Other, Esc declines                        │
+ │                                                                            │
+ └────────────────────────────────────────────────────────────────────────────┘
+
+

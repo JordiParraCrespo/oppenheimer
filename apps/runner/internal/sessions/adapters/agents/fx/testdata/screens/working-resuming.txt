@@ -1,0 +1,40 @@
+» session resumed: Err500
+
+┃ Err413
+
+▪ Cancelled
+
+┃ Filter
+
+  Some text.
+
+✗ Failed
+
+┃ Filter
+
+✗ Failed
+
+┃ Wait
+
+! fx stopped before this turn finished
+
+» session: Resuming the interrupted request
+
+• Resuming the interrupted request (try 2)
+
+┃
+
+ask · stand-in
+
+
+
+
+
+
+
+
+
+
+
+
+

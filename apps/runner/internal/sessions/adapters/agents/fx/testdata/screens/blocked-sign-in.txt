@@ -1,0 +1,40 @@
+𝒇x v0.0.21 · Run /help for commands
+
+┃
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Welcome to fx
+
+   fx can access AI models with an account, subscription, or API key.
+   Choose a sign-in option below, or add your own API key.
+
+   You can change this anytime with /provider.
+
+   Get started
+   › Sign in with Vercel
+     Sign in with Google (AI Ultra)
+     Gemini API key
+     Sign in with Codex
+     Sign in with Grok
+     Add an API key
+   ⚠︎ Note: fx is experimental and defaults to auto mode. Learn more
+
+
+   esc to set up later · explore all commands with /help
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+auto · gemini-4-neon
+
+
+
+
+
+
+
+
+
+
+
+
+
+

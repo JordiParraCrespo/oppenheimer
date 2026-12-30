@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_STREAM,
@@ -10,10 +9,12 @@ import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.p
 import { checkBackTurn } from '../../domain/follow-ups/bot-check-back.policy';
 import type { BotFollowUpEntity } from '../../domain/follow-ups/bot-follow-up.entity';
 import { followUpKeyPrefix } from '../../domain/follow-ups/bot-follow-up.policy';
+import {
+  followUpReachOf,
+  type WakeBot,
+  wakeTurnOf,
+} from '../../domain/turns/bot-wake-turn.factory';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-
-/** The bot a check's turn is queued on, as the turn mapper reads it. */
-export type CheckBot = Parameters<BotTurnMapper['toCheckBackTurnProps']>[1];
 
 /** How many times a write that lost to another writer is made again on a fresh read. */
 const WRITE_TRIES = 3;
@@ -33,7 +34,6 @@ export class BotFollowUpResolver {
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
-    private readonly mapper: BotTurnMapper,
   ) {}
 
   /**
@@ -44,16 +44,12 @@ export class BotFollowUpResolver {
    */
   async queueCheck(
     followUp: BotFollowUpEntity,
-    check: { bot: CheckBot; ownerUserId: string; step: number; kind: 'look' | 'expired' },
+    check: { bot: WakeBot; ownerUserId: string; step: number; kind: 'look' | 'expired' },
     correlationId: string | null,
   ): Promise<void> {
     const { bot, ownerUserId, step, kind } = check;
     const { turn, opening } = checkBackTurn(
-      this.mapper.toCheckBackTurnProps(
-        BotTurnMapper.toFollowUpTurnReach(followUp),
-        bot,
-        ownerUserId,
-      ),
+      wakeTurnOf(followUpReachOf(followUp), bot, ownerUserId),
       { chainId: followUp.id, step, chainStartedAt: followUp.createdAt, about: followUp.target },
       { kind, followUp },
     );

@@ -6,6 +6,13 @@ import { cn } from '../../lib/utils';
 import { Icon } from './icon';
 import { Text, TextClassContext } from './text';
 
+type ToolCallStatus = 'running' | 'complete' | 'error';
+
+const ToolCallContext = React.createContext<{ status: ToolCallStatus; open: boolean }>({
+  status: 'complete',
+  open: false,
+});
+
 /**
  * ToolCall — one step an assistant took, folded away by default.
  *
@@ -32,13 +39,6 @@ import { Text, TextClassContext } from './text';
  * because the trigger's chevron needs to know which way to point and the
  * primitive exposes no `data-panel-open` for a class to key off.
  */
-type ToolCallStatus = 'running' | 'complete' | 'error';
-
-const ToolCallContext = React.createContext<{ status: ToolCallStatus; open: boolean }>({
-  status: 'complete',
-  open: false,
-});
-
 function ToolCall({
   status = 'complete',
   open: openProp,
@@ -133,6 +133,14 @@ function ToolCallSummary({ className, ...props }: React.ComponentProps<typeof Te
   );
 }
 
+function ToolCallGlyph({ status, tone }: { status: ToolCallStatus; tone: string }) {
+  if (status === 'running') {
+    return <Icon as={Loader2} size={14} className={cn(tone, 'animate-spin')} />;
+  }
+  if (status === 'error') return <Icon as={AlertTriangle} size={14} className={tone} />;
+  return <Icon as={Check} size={14} className="text-status-active" />;
+}
+
 /**
  * The status glyph, read from the root: a spinner while the call is in flight,
  * a tick when it lands, a warning when it fails. Silent by default — pass
@@ -149,13 +157,7 @@ function ToolCallIndicator({
   return (
     <TextClassContext.Provider value={cn('text-xs', tone)}>
       <View className={cn('shrink-0 flex-row items-center gap-1.5', className)} {...props}>
-        {status === 'running' ? (
-          <Icon as={Loader2} size={14} className={cn(tone, 'animate-spin')} />
-        ) : status === 'error' ? (
-          <Icon as={AlertTriangle} size={14} className={tone} />
-        ) : (
-          <Icon as={Check} size={14} className="text-status-active" />
-        )}
+        <ToolCallGlyph status={status} tone={tone} />
         {typeof children === 'string' ? <Text>{children}</Text> : children}
       </View>
     </TextClassContext.Provider>

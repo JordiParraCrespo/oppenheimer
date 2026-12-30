@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import type { HostAccessPort } from '../../application/access/host-access.port';
 import {
   DesktopTicketFactory,
   type IssuedDesktopTicket,
-} from '../../application/desktop-ticket.factory';
-import type { HostAccessPort } from '../../application/host-access.port';
+} from '../../application/desktop/desktop-ticket.factory';
 import { HostNotFoundError } from '../../application/host-errors.factory';
 import { HOST_ACCESS } from '../../hosts.di-tokens';
 import { IssueDesktopTicketCommand } from './issue-desktop-ticket.command';

@@ -1,11 +1,12 @@
 import type { Visual } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
-import { BotMessageMapper } from '../bot-message.mapper';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { toMailDraft } from '../domain/mail/bot-mail-draft.policy';
+import { toMailDraft } from '../domain/messages/bot-mail-draft.policy';
 import { toShownImages } from '../domain/messages/bot-shown-image.policy';
 import { toVisual } from '../domain/messages/bot-visual.policy';
 import { toSubagentRuns } from '../domain/turns/bot-subagent.policy';
+import { BotMessageResponseMapper } from '../dtos/bot-message-response.mapper';
 
 /**
  * What a message holds besides its words, read from jsonb whatever a row
@@ -117,7 +118,9 @@ describe('a stored step', () => {
       resetAt: new Date('2026-12-01T09:00:00.000Z'),
     });
     expect(JSON.stringify(message.steps)).toBe(`[${FULL_STEP_JSON}]`);
-    expect(JSON.stringify(mapper().toResponse(message).steps)).toBe(`[${FULL_STEP_JSON}]`);
+    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message).steps)).toBe(
+      `[${FULL_STEP_JSON}]`,
+    );
     expect(JSON.stringify(mapper().toPersistence(message).steps)).toBe(`[${FULL_STEP_JSON}]`);
   });
 
@@ -135,7 +138,7 @@ describe('a stored step', () => {
     const message = mapper().toDomain(record({ steps: [{}, malformed] }));
     const json = `[${EMPTY_STEP_JSON},${EMPTY_STEP_JSON}]`;
     expect(JSON.stringify(message.steps)).toBe(json);
-    expect(JSON.stringify(mapper().toResponse(message).steps)).toBe(json);
+    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message).steps)).toBe(json);
     expect(JSON.stringify(mapper().toPersistence(message).steps)).toBe(json);
   });
 
@@ -220,9 +223,19 @@ describe('a stored message', () => {
         botReaction: '👀',
       }),
     );
-    expect(JSON.stringify(mapper().toResponse(message))).toBe(
-      '{"id":"message-1","turnId":"turn-1","role":"user","content":"Look","steps":[],"event":null,"attachments":[{"id":"image-1","mimeType":"image/png","sizeBytes":10,"name":"a.png"}],"reaction":"👍","botReaction":"👀","createdAt":"2026-12-01T08:00:00.000Z"}',
-    );
+    const answer = JSON.stringify(new BotMessageResponseMapper().toResponse(message));
+    expect(JSON.parse(answer)).toEqual({
+      id: 'message-1',
+      turnId: 'turn-1',
+      role: 'user',
+      content: 'Look',
+      steps: [],
+      event: null,
+      attachments: [{ id: 'image-1', mimeType: 'image/png', sizeBytes: 10, name: 'a.png' }],
+      reaction: '👍',
+      botReaction: '👀',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    });
   });
 
   it('is written back as it was read, its times left to the database', () => {
@@ -280,7 +293,7 @@ describe('a stored message', () => {
     expect(mapper().toSummarizable(outside, null).turnEnded).toBe(true);
   });
 
-  it('is a channel’s line by who said it, and a steer by the message it came in', () => {
+  it('is a channel’s line by who said it', () => {
     expect(mapper().toChannelTurnLine({ role: 'activity', content: '' })).toEqual({
       role: 'activity',
       content: '',
@@ -289,8 +302,5 @@ describe('a stored message', () => {
       role: 'assistant',
       content: 'x',
     });
-    expect(
-      mapper().toEngineSteer({ turnId: 'turn-2', messageId: 'message-2', text: 'Stop' }),
-    ).toEqual({ id: 'message-2', text: 'Stop' });
   });
 });

@@ -7,7 +7,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
 import { UserUsernameTakenError } from '../application/user-errors.factory';
 import type { UserEntity } from '../domain/user.entity';
-import { UserMapper } from '../user.mapper';
+import { UserMapper } from './user.mapper';
 import { UserOrmEntity } from './user.orm-entity';
 import type { FindUsersParams, UserRepositoryPort } from './user.repository.port';
 

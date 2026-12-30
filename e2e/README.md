@@ -10,10 +10,12 @@ stack. Two projects share one runner:
 
 ## Where it runs
 
-CI runs the **`api` project** on every pull request, in the `End-to-End Tests
-(API)` job: Postgres and Redis as service containers, migrations, the API
-started from its build, then `e2e:api`. No browser is involved, so that job
-needs none.
+`pnpm ci:local` runs the **`api` project** before a branch is pushed, when the
+branch changes the API, a package the API is built from, or this one
+(`scripts/ci/plan.mjs`). The `services` job starts Postgres, Redis and the
+stubs, runs the migrations and starts the API the commit builds, and the `e2e`
+job then runs `e2e:api`. The scheduled workflow does the same on `main` every
+four hours. No browser is involved, so neither needs one.
 
 The **`web` project passes but is not a CI row yet.** Run
 `pnpm --filter @oppenheimer/e2e e2e:web` locally when you touch the browser
@@ -33,7 +35,7 @@ visible caret, or Ink's inverse cell). One more case counts the cursors in
 every painted frame while twenty keys are typed: exactly one, always, so the
 cursor never blinks out as each echo hands it back to the terminal. The one thing it cannot see is the WebGL
 renderer above 1x, which headless Chromium draws blank;
-`apps/web/src/features/sessions/__tests__/typeahead-webgl-baseline.spec.ts`
+`apps/web/src/sessions/__tests__/typeahead-webgl-baseline.spec.ts`
 holds the rule there. It also clicks a URL the terminal printed, with the
 mouse reported as tmux's `mouse on` asks, and expects a new tab
 (`links.spec.ts`). Run it after any change to the session terminal, the
@@ -76,9 +78,9 @@ node --experimental-strip-types e2e/support/namer-stub.ts &       # :4320
 node --experimental-strip-types e2e/support/cursor-stub.ts &      # :4321
 ```
 
-CI does exactly this in the `End-to-End Tests (API)` job, which is why the
-sessions create path runs there now instead of skipping: it needed a connected
-installation, and a deployment with no App has none.
+`stack.mjs up` does the same, and `pnpm ci:local` starts the stack with it,
+which is why the sessions create path runs there instead of skipping: it needs
+a connected installation, and a deployment with no App has none.
 
 The GitHub stub has one endpoint GitHub does not:
 `PUT /__stub/installations/{id}` claims an installation id. Each test claims its
@@ -137,14 +139,11 @@ running (`stack.mjs up --web`) and skip without it. Two things about the hosts a
 
 The container entrypoint's restart loop is a test recipe standing in for
 launchd `KeepAlive` and systemd `Restart=always`, not a third way to run the
-runner; install, the service units and the signed swap are proved on a real OS
-(`product/design/runner/runner-install-and-update.md`). What the fleet covers
-is recorded in `product/design/foundations/api-implementation-plan.md`, slice 6.
+runner; install, the service units and the signed swap are proved on a real OS.
 
 `tests/fleet/inbox-stress.spec.ts` is the Inbox under load (thirty
 sessions in every scenario it reads, ten bots, two readers; about seven
-minutes) and runs only with `INBOX_STRESS=1`. What it covers and what it
-found is `product/design/console/inbox.md`, "Stress test".
+minutes) and runs only with `INBOX_STRESS=1`.
 
 ```bash
 INBOX_STRESS=1 FLEET_HOSTS=local pnpm --filter @oppenheimer/e2e e2e:fleet tests/fleet/inbox-stress.spec.ts
@@ -207,7 +206,7 @@ already listening rather than starting its own.
 
 Overridable via environment: `API_URL` (default `http://localhost:3001`),
 `WEB_URL` (`http://localhost:3000`), `API_LOG` (`.stack/api.log`, where
-`stack.mjs` writes it; CI captures its API elsewhere and says so).
+`stack.mjs` writes it).
 
 Database settings are **not** a separate knob. `support/db.ts` imports
 `@oppenheimer/env/load` and reads the same `DB_HOST` / `DB_PORT` / `DB_USERNAME` /

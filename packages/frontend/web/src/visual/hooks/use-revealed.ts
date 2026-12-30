@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 
 function reducedMotion(): boolean {
   return (
@@ -13,40 +14,39 @@ function reducedMotion(): boolean {
  */
 export function useRevealed(): boolean {
   const [revealed, setRevealed] = useState(reducedMotion);
-  useEffect(() => {
-    if (revealed) return;
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setRevealed(true)));
+  useSubscription(revealed ? null : 'hidden', () => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setRevealed(true));
+    });
     return () => cancelAnimationFrame(frame);
-  }, [revealed]);
+  });
   return revealed;
 }
 
 /**
  * A figure counting up from zero to `target` over `duration`, eased out, the
  * first time it is shown; the target itself after that and for a reader who
- * asked for less motion. A whole target counts in whole steps.
+ * asked for less motion. A whole target counts in whole steps, and one that
+ * changes on the way starts the count again.
  */
 export function useCountUp(target: number, duration = 700): number {
-  const [value, setValue] = useState(() => (reducedMotion() ? target : 0));
-  const [done, setDone] = useState(reducedMotion);
-  useEffect(() => {
-    if (done) {
-      setValue(target);
-      return;
-    }
-    let frame = 0;
+  /** Where the count is; `null` once it is over, or was never to run. */
+  const [count, setCount] = useState<number | null>(() => (reducedMotion() ? null : 0));
+  useSubscription(count === null ? null : `${target}:${duration}`, () => {
     const start = performance.now();
     const whole = Number.isInteger(target);
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - t) ** 3;
-      const next = target * eased;
-      setValue(whole ? Math.round(next) : next);
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else setDone(true);
+      const passed = now - start;
+      if (passed >= duration) {
+        setCount(null);
+        return;
+      }
+      const next = target * (1 - (1 - passed / duration) ** 3);
+      setCount(whole ? Math.round(next) : next);
+      frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    let frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [target, duration, done]);
-  return value;
+  });
+  return count ?? target;
 }

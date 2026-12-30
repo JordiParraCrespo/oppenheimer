@@ -27,8 +27,12 @@ export class CheckSlugHttpController {
   @Version('1')
   @RequireScopes('organizations:read')
   @CheckPolicies({ action: 'read', subject: 'Organization' })
-  @ApiOperation({ summary: 'Check whether an organization slug is available' })
-  @ApiResponse({ status: 200, type: SlugAvailabilityResponseDto })
+  @ApiOperation({
+    summary: 'Check whether an organization slug is available',
+    description:
+      'Asks and reserves nothing: another person can still take the slug before the organization is created.',
+  })
+  @ApiResponse({ status: 201, type: SlugAvailabilityResponseDto })
   checkSlug(
     @Req() req: Request,
     @Body() body: CheckSlugRequest,

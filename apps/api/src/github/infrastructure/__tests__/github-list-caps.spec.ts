@@ -7,6 +7,7 @@ import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubIssuesAdapter } from '../github-issues.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
 import { GithubRestAdapter } from '../github-rest.adapter';
+import { GithubTokensAdapter } from '../github-tokens.adapter';
 
 /**
  * Every listing reads a bounded number of GitHub's pages. The regression: at
@@ -59,6 +60,7 @@ function githubHolding(
     app: new GithubRestAdapter(config, new CapabilitiesService({ github_app: true }), http),
     pulls: new GithubPullsAdapter(http),
     issues: new GithubIssuesAdapter(http),
+    tokens: new GithubTokensAdapter(http),
   };
 }
 
@@ -73,6 +75,15 @@ interface Listing {
 const comment = { id: 1, body: 'nit', user: ana, created_at: AT };
 
 const LISTINGS: Listing[] = [
+  {
+    name: 'what a person’s own token opens',
+    pages: 10,
+    item: { id: 1, name: 'api', full_name: REPO, default_branch: 'main', private: true },
+    read: async ({ tokens }) => {
+      const { repositories, stoppedShort } = await tokens.inspect('github_pat_not_real');
+      return { items: repositories, stoppedShort };
+    },
+  },
   {
     name: 'an installation’s repositories',
     pages: 100,

@@ -35,9 +35,14 @@ rules.
   `foreignKeyViolationOf(error)`, the name of the constraint a refused write
   broke, or `null` when it failed for another reason. A repository compares it
   with the constraint it expects and rethrows the rest.
+- **A limit on sends**: `claimSend` takes a send's place under a limit before it
+  goes, one account at a time, so sends made at once cannot pass it together;
+  `mayHaveGone` says whether a send that ended keeps its place. The claim table
+  is the module's own.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
   `ArgumentOutOfRangeException`.
+- **Share addresses**: `generateShareSlug()`, the unguessable part of a public link.
 - **Transactional outbox**: `OutboxService` (`transaction(fn)` runs a
   multi-statement write and wakes the relay after commit when it staged
   anything; stage domain events / BullMQ jobs in the same transaction as the
@@ -80,7 +85,7 @@ with):
 | --- | --- | --- |
 | `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
-| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
 
 A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a
@@ -95,12 +100,12 @@ entrypoint it came from and `instanceof` holds across them.
 | --- | --- | --- |
 | stores and loads an aggregate, and answers no client from it alone | `PersistenceMapper<Entity, Row>`: `toPersistence`, `toDomain` | `./persistence` |
 | only answers a client | `ResponseMapper<Entity, Response>`: `toResponse` | `./domain` |
-| does all three | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
+| does all three in one class; none in the API does | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
 
 `TypeOrmRepositoryBase` asks for a `PersistenceMapper`, so a repository takes
 a mapper with no `toResponse`, and a whole `Mapper` still fits. The three are
-types: none loads anything. A class that already implements `Mapper` stays as
-it is, and none is split in two to use the narrower ones.
+types: none loads anything. In the API a new aggregate has two classes, one in
+`database/` and one in `dtos/` (`apps/api/ARCHITECTURE.md`, "Mapper").
 
 ```ts
 import type { PersistenceMapper } from "@oppenheimer/backend-ddd/persistence";

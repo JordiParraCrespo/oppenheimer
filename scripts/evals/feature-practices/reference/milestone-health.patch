@@ -1,0 +1,686 @@
+diff --git a/.changeset/a-milestone-says-whether-it-will-make-it.md b/.changeset/a-milestone-says-whether-it-will-make-it.md
+new file mode 100644
+index 000000000..4a430404e
+--- /dev/null
++++ b/.changeset/a-milestone-says-whether-it-will-make-it.md
+@@ -0,0 +1,10 @@
++---
++"@oppenheimer/shared": patch
++"@oppenheimer/web": minor
++"@oppenheimer/frontend-consumer": minor
++"@oppenheimer/translations": minor
++---
++
++Every milestone has a health: Done, No date, Overdue, At risk or On track, shown
++in Edit milestone and beside each milestone on Analytics' Work tab. The rule is
++`milestoneHealthOf` in `@oppenheimer/frontend-consumer`.
+diff --git a/apps/docs/docs/guide/analytics.md b/apps/docs/docs/guide/analytics.md
+index d287d7007..3c7804e17 100644
+--- a/apps/docs/docs/guide/analytics.md
++++ b/apps/docs/docs/guide/analytics.md
+@@ -17,7 +17,7 @@ The **Work** tab shows how tasks, milestones and the To do list moved over the r
+ - **Tiles**: tasks completed and created; the median cycle time (from creation to done) with its 75th percentile under it; reopened; blocked now; on time (completed on or before the due date they had then, out of those that had one); done by agents; and cost per completed task: what the sessions on the completed tasks cost at API prices in those days, divided by the tasks. A tile with nothing behind it says why ("Not reported", "No price") rather than 0.
+ - **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).
+ - **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.
+-- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first, ten at a time.
++- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, its target and its [health](./projects-and-tasks.md#milestones). Late ones come first, ten at a time.
+ - **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. The chart starts on the day moves of a TODO day began to be logged, and says "Measured from" it.
+ - **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.
+ 
+diff --git a/apps/docs/docs/guide/projects-and-tasks.md b/apps/docs/docs/guide/projects-and-tasks.md
+index edecce6e7..a424ad498 100644
+--- a/apps/docs/docs/guide/projects-and-tasks.md
++++ b/apps/docs/docs/guide/projects-and-tasks.md
+@@ -74,6 +74,18 @@ Deleting a task leaves its sessions as they are.
+ 
+ A milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.
+ 
++Every milestone has a health, shown when you edit it and beside its name in **Analytics → Work**. The first that applies:
++
++| Health | When |
++| --- | --- |
++| **Done** | It has tasks and all of them are done. |
++| **No date** | It has no end date. |
++| **Overdue** | Its end date has passed. |
++| **At risk** | Less than a quarter of the time from its start to its end is left and fewer than half of its tasks are done. |
++| **On track** | Otherwise. |
++
++A milestone without a start date counts from the day it was made. Days are read in your time zone, and the health in the dialog is that of the saved milestone.
++
+ ## Analytics: the Work tab
+ 
+ How tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.
+diff --git a/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx b/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
+index b0364eaa0..ae19dce05 100644
+--- a/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
++++ b/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
+@@ -68,6 +68,10 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
+                 projectId: state.projectId,
+                 startDate: null,
+                 targetDate: state.targetDate,
++                createdAt: new Date('2026-01-01T12:00:00Z'),
++                doneCount: 0,
++                totalCount: 2,
++                isComplete: false,
+               },
+               isPending: false,
+             },
+@@ -111,6 +115,25 @@ describe('Edit milestone when a read by id fails', () => {
+   });
+ });
+ 
++/** A regression: Edit milestone said nothing of its health, or New milestone claimed one. */
++describe('The health of the milestone in the dialog', () => {
++  it('is said when one is edited, and follows its end day', () => {
++    const dialog = () => (
++      <MilestoneDialog milestoneId="m-1" onClose={vi.fn()} onDeleted={vi.fn()} />
++    );
++    const { rerender } = render(dialog());
++    expect(screen.getByText('tasks.milestone.health.no_date')).toBeTruthy();
++    state.targetDate = '2020-01-01';
++    rerender(dialog());
++    expect(screen.getByText('tasks.milestone.health.overdue')).toBeTruthy();
++  });
++
++  it('is not said of one being made', () => {
++    render(<MilestoneDialog onClose={vi.fn()} onDeleted={vi.fn()} />);
++    expect(screen.queryByText(/^tasks\.milestone\.health\./)).toBeNull();
++  });
++});
++
+ /**
+  * Regressions: a refetch reset the name being typed, and Save sent the whole
+  * form, which put the old end back over the one someone else had set.
+diff --git a/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx b/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx
+new file mode 100644
+index 000000000..4ba42560f
+--- /dev/null
++++ b/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx
+@@ -0,0 +1,79 @@
++import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { WorkMilestoneList } from '../screens/work-analytics/work-milestones/work-milestone-list';
++
++/**
++ * Each milestone on Work analytics says its own health, read by id beside the
++ * page's rows. A regression would drop it, give a row another milestone's, or
++ * leave a failed read looking like a milestone with none.
++ */
++
++vi.mock('react-i18next', () => ({
++  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
++  initReactI18next: { type: '3rdParty', init: () => {} },
++}));
++
++const refetch = vi.hoisted(() => vi.fn());
++
++vi.mock('@oppenheimer/frontend-consumer/react', () => {
++  const read = (targetDate: string | null) => ({
++    data: {
++      startDate: null,
++      targetDate,
++      createdAt: new Date('2019-12-01T12:00:00Z'),
++      doneCount: 0,
++      totalCount: 2,
++      isComplete: false,
++    },
++    isError: false,
++  });
++  const reads: Record<string, object> = {
++    Past: read('2020-01-01'),
++    Someday: read(null),
++    Loading: { data: undefined, isError: false },
++    Unread: { data: undefined, isError: true, isFetching: false, refetch },
++  };
++  return { useMilestone: (id: string) => reads[id] };
++});
++
++afterEach(cleanup);
++
++const row = (name: string) => ({
++  milestoneId: name,
++  name,
++  projectId: 'p',
++  done: 0,
++  total: 2,
++  targetDate: null,
++  projectedDate: null,
++  late: false,
++  pacePerWeek: 0,
++});
++
++function list(...names: string[]) {
++  render(
++    <WorkMilestoneList
++      page={{ rows: names.map(row), total: names.length, page: 1, limit: 10, pages: 1 }}
++      locale="en"
++      milestoneLink={(_milestone, label) => label}
++      onPage={() => {}}
++    />,
++  );
++  return screen.getAllByRole('listitem').map((item) => within(item));
++}
++
++describe('The health beside each milestone on Work analytics', () => {
++  it('is that milestone’s own', () => {
++    const [past, someday] = list('Past', 'Someday');
++    expect(past?.getByText('tasks.milestone.health.overdue')).toBeTruthy();
++    expect(someday?.getByText('tasks.milestone.health.no_date')).toBeTruthy();
++  });
++
++  it('says in its row that it could not be read, with a way to ask again', () => {
++    const [loading, unread] = list('Loading', 'Unread');
++    expect(loading?.queryByText('analytics.work.milestones.healthFailed')).toBeNull();
++    expect(unread?.getByText('analytics.work.milestones.healthFailed')).toBeTruthy();
++    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
++    expect(refetch).toHaveBeenCalledOnce();
++  });
++});
+diff --git a/apps/web/src/tasks/components/milestone-health-badge.tsx b/apps/web/src/tasks/components/milestone-health-badge.tsx
+new file mode 100644
+index 000000000..c299f51a6
+--- /dev/null
++++ b/apps/web/src/tasks/components/milestone-health-badge.tsx
+@@ -0,0 +1,26 @@
++import { Badge } from '@oppenheimer/design-system-web';
++import {
++  type MilestoneEntity,
++  type MilestoneHealth,
++  milestoneHealthOf,
++} from '@oppenheimer/frontend-consumer';
++import { viewerTimeZone } from '@oppenheimer/frontend-web';
++import type { ComponentProps } from 'react';
++import { useTranslation } from 'react-i18next';
++import { useToday } from '../hooks/use-today';
++
++const TONES: Record<MilestoneHealth, ComponentProps<typeof Badge>['variant']> = {
++  done: 'active',
++  no_date: 'neutral',
++  overdue: 'ended',
++  at_risk: 'paused',
++  on_track: 'draft',
++};
++
++/** Whether the milestone will make its end day, in words, as of the reader's today. */
++export function MilestoneHealthBadge({ milestone }: { milestone: MilestoneEntity }) {
++  const { t } = useTranslation();
++  const today = useToday();
++  const health = milestoneHealthOf(milestone, { today, timeZone: viewerTimeZone() });
++  return <Badge variant={TONES[health]}>{t(`tasks.milestone.health.${health}`)}</Badge>;
++}
+diff --git a/apps/web/src/tasks/dialogs/milestone/milestone.tsx b/apps/web/src/tasks/dialogs/milestone/milestone.tsx
+index 17e9ea745..9e9a2e0d7 100644
+--- a/apps/web/src/tasks/dialogs/milestone/milestone.tsx
++++ b/apps/web/src/tasks/dialogs/milestone/milestone.tsx
+@@ -15,6 +15,7 @@ import { ConfirmDialog, changedFields, notifySuccess } from '@oppenheimer/fronte
+ import type { CreateMilestoneDto } from '@oppenheimer/shared/schemas/task';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { MilestoneHealthBadge } from '../../components/milestone-health-badge';
+ import { useProjectFieldSearch } from '../../hooks/use-project-field-search';
+ import { useToday } from '../../hooks/use-today';
+ import { useMilestoneReads } from './hooks/use-milestone-reads';
+@@ -84,6 +85,7 @@ export function MilestoneDialog({
+           <DialogTitle>
+             {t(milestone ? 'tasks.milestone.editTitle' : 'tasks.milestone.newTitle')}
+           </DialogTitle>
++          {milestone ? <MilestoneHealthBadge milestone={milestone} /> : null}
+         </DialogHeader>
+         <DialogBody>
+           <div className="flex flex-col gap-4 pb-6">
+diff --git a/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx
+new file mode 100644
+index 000000000..5c6fd8934
+--- /dev/null
++++ b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx
+@@ -0,0 +1,24 @@
++import { Button } from '@oppenheimer/design-system-web';
++import { useMilestone } from '@oppenheimer/frontend-consumer/react';
++import { useTranslation } from 'react-i18next';
++import { MilestoneHealthBadge } from '../../../components/milestone-health-badge';
++
++/**
++ * A row's health, from the milestone itself: the analytics row has neither its
++ * start nor the day it was made. Nothing while it loads; a read that failed
++ * says so in the row, with Retry.
++ */
++export function WorkMilestoneHealth({ milestoneId }: { milestoneId: string }) {
++  const { t } = useTranslation();
++  const { data: milestone, isError, isFetching, refetch } = useMilestone(milestoneId);
++  if (milestone) return <MilestoneHealthBadge milestone={milestone} />;
++  if (!isError) return null;
++  return (
++    <span className="flex shrink-0 items-center gap-1 text-xs text-fg-muted">
++      {t('analytics.work.milestones.healthFailed')}
++      <Button variant="ghost" size="xs" disabled={isFetching} onClick={() => void refetch()}>
++        {t('common.retry')}
++      </Button>
++    </span>
++  );
++}
+diff --git a/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-list.tsx b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-list.tsx
+index b976b5b39..d7c6c6b50 100644
+--- a/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-list.tsx
++++ b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-list.tsx
+@@ -4,11 +4,12 @@ import { formatCalendarDay, ListPager, listPageOf } from '@oppenheimer/frontend-
+ import type { ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { shareOf } from '../lib/work-analytics';
++import { WorkMilestoneHealth } from './work-milestone-health';
+ 
+ /**
+  * One page of the open milestones, late ones first, each done against total
+- * with the day it finishes at the last four weeks' pace against its target,
+- * and the pager over all of them ("1–10 of 23"). None open says so.
++ * with its health and the day it finishes at the last four weeks' pace against
++ * its target, and the pager over all of them ("1–10 of 23"). None open says so.
+  */
+ export function WorkMilestoneList({
+   page,
+@@ -42,7 +43,12 @@ export function WorkMilestoneList({
+       <BarList
+         rows={page.rows.map((milestone) => ({
+           key: milestone.milestoneId,
+-          label: milestoneLink(milestone, milestone.name),
++          label: (
++            <span className="flex items-center gap-2">
++              <span className="min-w-0 truncate">{milestoneLink(milestone, milestone.name)}</span>
++              <WorkMilestoneHealth milestoneId={milestone.milestoneId} />
++            </span>
++          ),
+           value: t('analytics.work.milestones.progress', {
+             done: milestone.done,
+             total: milestone.total,
+diff --git a/apps/web/units.cjs b/apps/web/units.cjs
+index 7d39dfe21..3ccb4e60d 100644
+--- a/apps/web/units.cjs
++++ b/apps/web/units.cjs
+@@ -347,7 +347,7 @@ module.exports = {
+     reads: ['work-analytics-overview', 'work-breakdown'],
+   },
+   'tasks/screens/work-analytics/work-milestones': {
+-    reads: ['work-milestones-page'],
++    reads: ['work-milestone-health', 'work-milestones-page'],
+   },
+   'telegram/screens/telegram-settings': {
+     reads: ['telegram-accounts'],
+diff --git a/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts b/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts
+new file mode 100644
+index 000000000..befd7a267
+--- /dev/null
++++ b/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts
+@@ -0,0 +1,66 @@
++import { describe, expect, it } from 'vitest';
++import { milestoneHealthOf } from '../milestone-health';
++import { MilestoneEntity } from '../task.entity';
++
++interface Dates {
++  start?: string | null;
++  end?: string | null;
++  createdAt?: string;
++}
++
++// 2026-03-01 to 2026-03-21 is 20 days, so a quarter is 5 days left (03-16).
++const milestone = (done: number, total: number, dates: Dates = {}) => {
++  const { start = '2026-03-01', end = '2026-03-21', createdAt = '2026-01-01T12:00:00Z' } = dates;
++  return new MilestoneEntity('m', 'p', 'M', start, end, done, total, new Date(createdAt));
++};
++const on = (today: string, timeZone = 'UTC') => ({ today, timeZone });
++
++/**
++ * The web and the phone read a milestone's health here. Each case is a
++ * boundary a regression would move: the order the states win in, the end day,
++ * the quarter, the half, and the day it was made as its reader's calendar has it.
++ */
++describe('milestoneHealthOf', () => {
++  it('is done when every task is, past its end day or without one', () => {
++    expect(milestoneHealthOf(milestone(4, 4), on('2026-04-01'))).toBe('done');
++    expect(milestoneHealthOf(milestone(4, 4, { end: null }), on('2026-04-01'))).toBe('done');
++  });
++
++  it('has no date without an end day, whatever its start', () => {
++    expect(milestoneHealthOf(milestone(1, 4, { end: null }), on('2026-04-01'))).toBe('no_date');
++  });
++
++  it('is overdue from the day after its end day, not on it', () => {
++    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-21'))).toBe('at_risk');
++    expect(milestoneHealthOf(milestone(3, 4), on('2026-03-21'))).toBe('on_track');
++    expect(milestoneHealthOf(milestone(3, 4), on('2026-03-22'))).toBe('overdue');
++  });
++
++  it('is at risk only with less than a quarter of its days left', () => {
++    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-16'))).toBe('on_track');
++    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-17'))).toBe('at_risk');
++  });
++
++  it('is at risk only with fewer than half of its tasks done', () => {
++    expect(milestoneHealthOf(milestone(2, 5), on('2026-03-20'))).toBe('at_risk');
++    expect(milestoneHealthOf(milestone(2, 4), on('2026-03-20'))).toBe('on_track');
++  });
++
++  it('with no tasks is neither done nor at risk, and is overdue past its end', () => {
++    expect(milestoneHealthOf(milestone(0, 0), on('2026-03-20'))).toBe('on_track');
++    expect(milestoneHealthOf(milestone(0, 0), on('2026-03-22'))).toBe('overdue');
++  });
++
++  it('that starts and ends on one day has that whole day', () => {
++    const oneDay = milestone(0, 4, { start: '2026-03-21' });
++    expect(milestoneHealthOf(oneDay, on('2026-03-21'))).toBe('on_track');
++    expect(milestoneHealthOf(oneDay, on('2026-03-22'))).toBe('overdue');
++  });
++
++  it('without a start counts from the day it was made, in the reader’s zone', () => {
++    // Made on 03-01 in UTC and still 02-28 in Honolulu: 20 days or 21, with 5 left.
++    const unstarted = milestone(1, 4, { start: null, createdAt: '2026-03-01T05:00:00Z' });
++    expect(milestoneHealthOf(unstarted, on('2026-03-16'))).toBe('on_track');
++    expect(milestoneHealthOf(unstarted, on('2026-03-16', 'Pacific/Honolulu'))).toBe('at_risk');
++  });
++});
+diff --git a/packages/frontend/consumer/src/modules/tasks/index.ts b/packages/frontend/consumer/src/modules/tasks/index.ts
+index 8dab0ecef..32f8e173b 100644
+--- a/packages/frontend/consumer/src/modules/tasks/index.ts
++++ b/packages/frontend/consumer/src/modules/tasks/index.ts
+@@ -7,6 +7,7 @@ export {
+   soleProjectOf,
+   type TaskColumnPage,
+ } from './board';
++export { type MilestoneHealth, milestoneHealthOf } from './milestone-health';
+ export type {
+   PlanStats,
+   PlanStatsModelTokens,
+diff --git a/packages/frontend/consumer/src/modules/tasks/milestone-health.ts b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+new file mode 100644
+index 000000000..44f9beb5c
+--- /dev/null
++++ b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+@@ -0,0 +1,35 @@
++import { daysBetween } from '@oppenheimer/frontend-core/kernel';
++import { calendarDayIn } from '@oppenheimer/shared/plan';
++import type { MilestoneEntity } from './task.entity';
++
++/** Whether a milestone will make its end day, the same on the web and the phone. */
++export type MilestoneHealth = 'done' | 'no_date' | 'overdue' | 'at_risk' | 'on_track';
++
++/**
++ * A milestone's health, the first that holds:
++ *
++ * - `done`: it has tasks and all of them are done, whatever its dates;
++ * - `no_date`: it has no end day;
++ * - `overdue`: its end day is before today (on the day itself it still has time);
++ * - `at_risk`: less than a quarter of the days from its start to its end are
++ *   left and fewer than half of its tasks are done;
++ * - `on_track`: otherwise. A milestone with no tasks is behind on none.
++ *
++ * Every day is the reader's: `on.today` is theirs (`YYYY-MM-DD`), and one with
++ * no start counts from the day it was made in `on.timeZone`.
++ */
++export function milestoneHealthOf(
++  milestone: Pick<
++    MilestoneEntity,
++    'startDate' | 'targetDate' | 'createdAt' | 'doneCount' | 'totalCount' | 'isComplete'
++  >,
++  on: { today: string; timeZone: string },
++): MilestoneHealth {
++  const { startDate, targetDate, createdAt, doneCount, totalCount } = milestone;
++  if (milestone.isComplete) return 'done';
++  if (targetDate === null) return 'no_date';
++  if (targetDate < on.today) return 'overdue';
++  const start = startDate ?? calendarDayIn(createdAt, on.timeZone);
++  const runningOut = daysBetween(on.today, targetDate) * 4 < daysBetween(start, targetDate);
++  return runningOut && doneCount * 2 < totalCount ? 'at_risk' : 'on_track';
++}
+diff --git a/packages/shared/src/guide/guide-pages.gen.ts b/packages/shared/src/guide/guide-pages.gen.ts
+index 0954662ef..5341ac7f0 100644
+--- a/packages/shared/src/guide/guide-pages.gen.ts
++++ b/packages/shared/src/guide/guide-pages.gen.ts
+@@ -33,7 +33,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "projects-and-tasks",
+     title: "Projects and tasks",
+     description: "Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, Analytics' Work tab, and the Calendar with Google Calendar.",
+-    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
++    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\nEvery milestone has a health, shown when you edit it and beside its name in **Analytics → Work**. The first that applies:\n\n| Health | When |\n| --- | --- |\n| **Done** | It has tasks and all of them are done. |\n| **No date** | It has no end date. |\n| **Overdue** | Its end date has passed. |\n| **At risk** | Less than a quarter of the time from its start to its end is left and fewer than half of its tasks are done. |\n| **On track** | Otherwise. |\n\nA milestone without a start date counts from the day it was made. Days are read in your time zone, and the health in the dialog is that of the saved milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
+   },
+   {
+     id: "bots",
+@@ -117,6 +117,6 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "analytics",
+     title: "Analytics",
+     description: "The Analytics rail item and its tabs, which share one range (today, 7, 30 or 90 days) and one project; the Work tab (tasks, milestones and the To do list), the Sessions tab (how long your agents worked and waited on you, how fast you answered, starts, restarts, where sessions ran, and each session, task and project), and what it does not measure yet; the AI tab (time, tokens and cost of sessions and bots by source, efficiency, and its Models, Tools and Limits pages); where the GitHub tab is described; and the Bots tab (what your bots did on their own, what it cost, how often they needed you, and every automation's runs).",
+-    body: "**Analytics** holds the numbers the product keeps, in tabs listed in its sidebar. Every tab reads the same range, picked at the top: today, 7, 30 or 90 days, ending today in your own calendar. Beside the range, a **Project** picker narrows every tab that has projects to one project; Bots has none, so it shows no picker. The range and the project live in the address, so they survive a reload, and switching tabs keeps them.\n\nThe tabs, in the sidebar's order, are **Work**, **Sessions**, **AI**, **GitHub** and **Bots**.\n\nEach tab opens on a row of tiles, one figure each. A tile's colour and icon say what kind of figure it is: blue for time, teal for what came of the work, violet for counts, green for tokens and cost, amber for the plan's limits. Where the tab reads a figure day by day, a small line beside it draws the range's days; a day not measured (the plan's limits, the time to answer) is a gap, not zero, and a one-day range is a dot. A median, a count of right now or a figure not measured has no line. Tiles do not compare with the range before, except on GitHub and for the tools first used on AI's Tools page.\n\n## Work\n\nThe **Work** tab shows how tasks, milestones and the To do list moved over the range, for every project or the one picked. A project's **Stats** links to it with **Open in Analytics**. Everything is counted from Plan's log of changes, so a task deleted since still counts where it was done.\n\n- **Tiles**: tasks completed and created; the median cycle time (from creation to done) with its 75th percentile under it; reopened; blocked now; on time (completed on or before the due date they had then, out of those that had one); done by agents; and cost per completed task: what the sessions on the completed tasks cost at API prices in those days, divided by the tasks. A tile with nothing behind it says why (\"Not reported\", \"No price\") rather than 0.\n- **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).\n- **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.\n- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first, ten at a time.\n- **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. The chart starts on the day moves of a TODO day began to be logged, and says \"Measured from\" it.\n- **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.\n\n## Sessions\n\nThe **Sessions** tab answers one question: do your agents work, or do they wait for you?\n\nIts figures come from what each session's agent reports about itself: working, blocked on you (a question or a permission), or idle at its prompt. A state lasts until the agent reports another one, or until its session stops, fails or closes. A day is your own midnight to midnight, so a wait that runs past midnight counts in both days.\n\nThe tiles at the top:\n\n- **Waited on you**: how long agents sat blocked, waiting for an answer.\n- **Median answer time**: from an agent becoming blocked to it working again, as a median, with the 75th percentile under it. A wait that ended another way (the agent went idle, or the session stopped) is not an answer.\n- **Agent working time**.\n- **Sessions started**, and how many were active in the range.\n- **Failed starts**: sessions that failed before their agent was seen running. A failed clone, worktree or agent launch counts; a session that failed after its agent reported a state is a failed run. Each retry counts on its own.\n- **Restarts**: an agent started again in the same session.\n- **Sessions per task**, over the tasks that hold a session.\n- **Pull requests followed**: those your agents asked to be woken by.\n\nA session whose agent reported no state (an old runner, a session that never started) is **not reported**, never counted as zero.\n\nUnder the tiles:\n\n- **Agent time**: working, waiting on you and idle hours per day.\n- **Waiting on you**: the median and 75th percentile answer time per day, by the day the wait began, and the hour of the day you answer slowest once there are enough answers.\n- **Starts**: sessions started per day (per week on 30 and 90 days) by who started them (you, an automation, a review or a bot), the failed starts, and the starts per agent.\n- **Where they run**: sessions by place (worktree, folder or cloud) and by host.\n- A table **by session, task or project**: waited on you first, then working time, how long it was open, your own attended time, its cost at API prices, restarts and pull requests followed. A session row opens the session. A session in two tasks counts in both.\n\nOne read takes at most 90 days, and counts every session that lived in them. The table shows ten rows at a time; the page is in the address, so a link opens on it.\n\nWhat the tab does not measure yet:\n\n- **Your prompts.** Typing at a session's terminal is not logged one prompt at a time, so the answer time is read from the agent's states, not from what you typed.\n- **Pushed branches.** The runner does not report a push yet; the tab counts the pull requests a session followed instead.\n- **Host uptime.** Hosts do not log when they connect and disconnect yet.\n- **Previews**, which keep no history.\n\n## AI\n\nThe **AI** tab answers what the AI costs you. It counts the agents in your sessions and your bots together, and splits every figure by where it came from. Its four pages, under **AI** in the sidebar, keep the range and the project.\n\nPicking a project leaves the bots out, as they have none, and the page says so.\n\n### Overview\n\n- **Tiles**: your attended and open time, tokens, cost at API prices, the weekly limit and 5-hour window you used, messages and tool calls. Tokens, cost and tool calls total the sessions and the bots and show each under the figure. Messages are the sessions' model responses; the bots' chat messages are shown beside them, never added, because they are not the same thing.\n- **Cost by source**: the cost per day of the sessions and of the bots.\n- **Efficiency**: the cache hit rate (cache reads as a share of all input, sessions and bots apart), the tokens a session's model response read and wrote, cache included, and the bots' messages.\n- Then a year of activity, the busiest models and hour, time and tokens per day, the tools (a bot's tool is marked as a bot's), and a table by project, task or session.\n\nA bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.\n\n### Models\n\nEach model's tokens and cost per day, the cache hit rate per day of the three busiest models, and a row per model: who ran it (the session agents and how many bots), the sessions' and the bots' tokens apart, messages, cache hit rate and cost.\n\n### Tools\n\nTool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows \"Failures not reported\" (a dash in the table), never 0.\n\n### Limits\n\nThe plan's weekly and 5-hour windows, as Claude Code and Codex report them while a session runs. The bots' readings are not kept, so they are not counted here, and a window belongs to an account, not a project, so the page shows every account whatever project is picked.\n\n- **Tiles**: the weekly limit used, this week's pace in points a day and where the week ends at that pace, the day it runs out at that pace (\"Does not run out at this pace\" when it lasts), and how many weeks and 5-hour windows reached 100%. A figure that cannot be read (no reading or reset time, or a reset since) says why.\n- **Weekly window** and **5-hour window**: each account's use over the range as a curve, each drop to 0 a reset, with the resets, the windows that reached 100% and the day it is measured from listed under it.\n\n## GitHub\n\nThe **GitHub** tab, your review on watched repositories, is described under [GitHub and pull requests](./github.md#analytics).\n\n## Bots\n\nThe **Bots** tab answers: what do my bots do without me, and does it work?\n\nIts figures come from a ledger the bots keep as each turn, card and goal ends: counts and outcomes only, nothing of the conversation. Clearing a bot's chat leaves it whole; deleting the bot removes its history.\n\nThe tiles at the top:\n\n- **Turns**: bot turns that ended in the range, with how many were cancelled and how many failed.\n- **Ended well**: the share of those turns that completed. With no turn ended it says so, not 0%.\n- **Cost at API prices**: what the bots' tokens, in turns and outside them (a goal's review, a summary), would cost at list prices. A model with no price is left out and named as such; if none has a price, the tile says **No price**.\n- **Approvals asked**: the permission cards the bots put to you, with how many you approved and how many questions and forms they asked besides.\n- **Median time to decide**: from a card asked to your answer, with the 75th percentile under it. A card that expired or went with a cleared chat was never decided and is not counted.\n- **Goals met**, out of the goals that ended.\n- **Automation runs**: every automation's runs, those that wake a bot and those that start a session, with the skipped and failed ones.\n- **Artifacts made**: the artifacts made in the range that you still keep; a deleted one is not counted.\n\nUnder the tiles:\n\n- **Why bots woke**: turns per day by what started them: your message, decision or answer, a routine, a subscription, a goal, a loop, a check back, or Telegram, WhatsApp, Slack and GitHub. Everything but what you sent ran without you asking in the moment.\n- **How turns end**: completed, cancelled, and failed by reason (usage limit, credential, context full, and the rest), each reason with what fixes it.\n- **Waiting on you**: what each bot asked you, by tool, most asked first, with how many you approved or answered and your median and 75th percentile time to decide. A permission you approved every time, three times or more, is named a candidate for auto, with a link to that bot's permissions, when it is one you can allow: a tool decided call by call, such as merging a pull request or sending mail, is never named.\n- **Automations**: runs per day, dispatched, skipped and failed, then each automation with why its runs were skipped. A bot's routine opens its bot's routines, a session's automation opens itself. Session runs also show on Sessions, as starts by an automation.\n- A table **by bot**: turns, the share that ended well, tokens, cost, tool calls, cards asked and the median turn time with its 75th percentile. A row opens the bot.\n\nWith no bot yet, the tab says what bots are for and offers **New bot**. With bots but nothing in the range, it says so; pick a longer range to see earlier work. One read covers at most 90 days.",
++    body: "**Analytics** holds the numbers the product keeps, in tabs listed in its sidebar. Every tab reads the same range, picked at the top: today, 7, 30 or 90 days, ending today in your own calendar. Beside the range, a **Project** picker narrows every tab that has projects to one project; Bots has none, so it shows no picker. The range and the project live in the address, so they survive a reload, and switching tabs keeps them.\n\nThe tabs, in the sidebar's order, are **Work**, **Sessions**, **AI**, **GitHub** and **Bots**.\n\nEach tab opens on a row of tiles, one figure each. A tile's colour and icon say what kind of figure it is: blue for time, teal for what came of the work, violet for counts, green for tokens and cost, amber for the plan's limits. Where the tab reads a figure day by day, a small line beside it draws the range's days; a day not measured (the plan's limits, the time to answer) is a gap, not zero, and a one-day range is a dot. A median, a count of right now or a figure not measured has no line. Tiles do not compare with the range before, except on GitHub and for the tools first used on AI's Tools page.\n\n## Work\n\nThe **Work** tab shows how tasks, milestones and the To do list moved over the range, for every project or the one picked. A project's **Stats** links to it with **Open in Analytics**. Everything is counted from Plan's log of changes, so a task deleted since still counts where it was done.\n\n- **Tiles**: tasks completed and created; the median cycle time (from creation to done) with its 75th percentile under it; reopened; blocked now; on time (completed on or before the due date they had then, out of those that had one); done by agents; and cost per completed task: what the sessions on the completed tasks cost at API prices in those days, divided by the tasks. A tile with nothing behind it says why (\"Not reported\", \"No price\") rather than 0.\n- **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).\n- **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.\n- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, its target and its [health](./projects-and-tasks.md#milestones). Late ones come first, ten at a time.\n- **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. The chart starts on the day moves of a TODO day began to be logged, and says \"Measured from\" it.\n- **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.\n\n## Sessions\n\nThe **Sessions** tab answers one question: do your agents work, or do they wait for you?\n\nIts figures come from what each session's agent reports about itself: working, blocked on you (a question or a permission), or idle at its prompt. A state lasts until the agent reports another one, or until its session stops, fails or closes. A day is your own midnight to midnight, so a wait that runs past midnight counts in both days.\n\nThe tiles at the top:\n\n- **Waited on you**: how long agents sat blocked, waiting for an answer.\n- **Median answer time**: from an agent becoming blocked to it working again, as a median, with the 75th percentile under it. A wait that ended another way (the agent went idle, or the session stopped) is not an answer.\n- **Agent working time**.\n- **Sessions started**, and how many were active in the range.\n- **Failed starts**: sessions that failed before their agent was seen running. A failed clone, worktree or agent launch counts; a session that failed after its agent reported a state is a failed run. Each retry counts on its own.\n- **Restarts**: an agent started again in the same session.\n- **Sessions per task**, over the tasks that hold a session.\n- **Pull requests followed**: those your agents asked to be woken by.\n\nA session whose agent reported no state (an old runner, a session that never started) is **not reported**, never counted as zero.\n\nUnder the tiles:\n\n- **Agent time**: working, waiting on you and idle hours per day.\n- **Waiting on you**: the median and 75th percentile answer time per day, by the day the wait began, and the hour of the day you answer slowest once there are enough answers.\n- **Starts**: sessions started per day (per week on 30 and 90 days) by who started them (you, an automation, a review or a bot), the failed starts, and the starts per agent.\n- **Where they run**: sessions by place (worktree, folder or cloud) and by host.\n- A table **by session, task or project**: waited on you first, then working time, how long it was open, your own attended time, its cost at API prices, restarts and pull requests followed. A session row opens the session. A session in two tasks counts in both.\n\nOne read takes at most 90 days, and counts every session that lived in them. The table shows ten rows at a time; the page is in the address, so a link opens on it.\n\nWhat the tab does not measure yet:\n\n- **Your prompts.** Typing at a session's terminal is not logged one prompt at a time, so the answer time is read from the agent's states, not from what you typed.\n- **Pushed branches.** The runner does not report a push yet; the tab counts the pull requests a session followed instead.\n- **Host uptime.** Hosts do not log when they connect and disconnect yet.\n- **Previews**, which keep no history.\n\n## AI\n\nThe **AI** tab answers what the AI costs you. It counts the agents in your sessions and your bots together, and splits every figure by where it came from. Its four pages, under **AI** in the sidebar, keep the range and the project.\n\nPicking a project leaves the bots out, as they have none, and the page says so.\n\n### Overview\n\n- **Tiles**: your attended and open time, tokens, cost at API prices, the weekly limit and 5-hour window you used, messages and tool calls. Tokens, cost and tool calls total the sessions and the bots and show each under the figure. Messages are the sessions' model responses; the bots' chat messages are shown beside them, never added, because they are not the same thing.\n- **Cost by source**: the cost per day of the sessions and of the bots.\n- **Efficiency**: the cache hit rate (cache reads as a share of all input, sessions and bots apart), the tokens a session's model response read and wrote, cache included, and the bots' messages.\n- Then a year of activity, the busiest models and hour, time and tokens per day, the tools (a bot's tool is marked as a bot's), and a table by project, task or session.\n\nA bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.\n\n### Models\n\nEach model's tokens and cost per day, the cache hit rate per day of the three busiest models, and a row per model: who ran it (the session agents and how many bots), the sessions' and the bots' tokens apart, messages, cache hit rate and cost.\n\n### Tools\n\nTool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows \"Failures not reported\" (a dash in the table), never 0.\n\n### Limits\n\nThe plan's weekly and 5-hour windows, as Claude Code and Codex report them while a session runs. The bots' readings are not kept, so they are not counted here, and a window belongs to an account, not a project, so the page shows every account whatever project is picked.\n\n- **Tiles**: the weekly limit used, this week's pace in points a day and where the week ends at that pace, the day it runs out at that pace (\"Does not run out at this pace\" when it lasts), and how many weeks and 5-hour windows reached 100%. A figure that cannot be read (no reading or reset time, or a reset since) says why.\n- **Weekly window** and **5-hour window**: each account's use over the range as a curve, each drop to 0 a reset, with the resets, the windows that reached 100% and the day it is measured from listed under it.\n\n## GitHub\n\nThe **GitHub** tab, your review on watched repositories, is described under [GitHub and pull requests](./github.md#analytics).\n\n## Bots\n\nThe **Bots** tab answers: what do my bots do without me, and does it work?\n\nIts figures come from a ledger the bots keep as each turn, card and goal ends: counts and outcomes only, nothing of the conversation. Clearing a bot's chat leaves it whole; deleting the bot removes its history.\n\nThe tiles at the top:\n\n- **Turns**: bot turns that ended in the range, with how many were cancelled and how many failed.\n- **Ended well**: the share of those turns that completed. With no turn ended it says so, not 0%.\n- **Cost at API prices**: what the bots' tokens, in turns and outside them (a goal's review, a summary), would cost at list prices. A model with no price is left out and named as such; if none has a price, the tile says **No price**.\n- **Approvals asked**: the permission cards the bots put to you, with how many you approved and how many questions and forms they asked besides.\n- **Median time to decide**: from a card asked to your answer, with the 75th percentile under it. A card that expired or went with a cleared chat was never decided and is not counted.\n- **Goals met**, out of the goals that ended.\n- **Automation runs**: every automation's runs, those that wake a bot and those that start a session, with the skipped and failed ones.\n- **Artifacts made**: the artifacts made in the range that you still keep; a deleted one is not counted.\n\nUnder the tiles:\n\n- **Why bots woke**: turns per day by what started them: your message, decision or answer, a routine, a subscription, a goal, a loop, a check back, or Telegram, WhatsApp, Slack and GitHub. Everything but what you sent ran without you asking in the moment.\n- **How turns end**: completed, cancelled, and failed by reason (usage limit, credential, context full, and the rest), each reason with what fixes it.\n- **Waiting on you**: what each bot asked you, by tool, most asked first, with how many you approved or answered and your median and 75th percentile time to decide. A permission you approved every time, three times or more, is named a candidate for auto, with a link to that bot's permissions, when it is one you can allow: a tool decided call by call, such as merging a pull request or sending mail, is never named.\n- **Automations**: runs per day, dispatched, skipped and failed, then each automation with why its runs were skipped. A bot's routine opens its bot's routines, a session's automation opens itself. Session runs also show on Sessions, as starts by an automation.\n- A table **by bot**: turns, the share that ended well, tokens, cost, tool calls, cards asked and the median turn time with its 75th percentile. A row opens the bot.\n\nWith no bot yet, the tab says what bots are for and offers **New bot**. With bots but nothing in the range, it says so; pick a longer range to see earlier work. One read covers at most 90 days.",
+   },
+ ];
+diff --git a/packages/translations/en/analytics.json b/packages/translations/en/analytics.json
+index 1658f61e3..235c187f0 100644
+--- a/packages/translations/en/analytics.json
++++ b/packages/translations/en/analytics.json
+@@ -278,7 +278,8 @@
+       "target": "target {{date}}",
+       "noTarget": "no target",
+       "noPace": "Nothing completed in the last four weeks",
+-      "loadFailed": "Could not load the milestones."
++      "loadFailed": "Could not load the milestones.",
++      "healthFailed": "Could not load its health."
+     },
+     "todo": {
+       "title": "The To do list",
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 69dba8181..60098aebc 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -3841,7 +3841,14 @@
+       "loadFailed": "Could not load this milestone.",
+       "saveFailed": "Couldn’t save the milestone.",
+       "deleteFailed": "Couldn’t delete the milestone.",
+-      "deleting": "Deleting…"
++      "deleting": "Deleting…",
++      "health": {
++        "done": "Done",
++        "overdue": "Overdue",
++        "at_risk": "At risk",
++        "on_track": "On track",
++        "no_date": "No date"
++      }
+     },
+     "dialog": {
+       "offTodo": "Off TODO until it gets a day",
+@@ -4885,7 +4892,8 @@
+         "target": "target {{date}}",
+         "noTarget": "no target",
+         "noPace": "Nothing completed in the last four weeks",
+-        "loadFailed": "Could not load the milestones."
++        "loadFailed": "Could not load the milestones.",
++        "healthFailed": "Could not load its health."
+       },
+       "todo": {
+         "title": "The To do list",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index 778ef71db..1d86c3726 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -3841,7 +3841,14 @@
+       "loadFailed": "Could not load this milestone.",
+       "saveFailed": "Couldn’t save the milestone.",
+       "deleteFailed": "Couldn’t delete the milestone.",
+-      "deleting": "Deleting…"
++      "deleting": "Deleting…",
++      "health": {
++        "done": "Done",
++        "overdue": "Overdue",
++        "at_risk": "At risk",
++        "on_track": "On track",
++        "no_date": "No date"
++      }
+     },
+     "dialog": {
+       "offTodo": "Off TODO until it gets a day",
+@@ -4885,7 +4892,8 @@
+         "target": "target {{date}}",
+         "noTarget": "no target",
+         "noPace": "Nothing completed in the last four weeks",
+-        "loadFailed": "Could not load the milestones."
++        "loadFailed": "Could not load the milestones.",
++        "healthFailed": "Could not load its health."
+       },
+       "todo": {
+         "title": "The To do list",
+diff --git a/packages/translations/en/tasks.json b/packages/translations/en/tasks.json
+index 4a058461c..5780753ec 100644
+--- a/packages/translations/en/tasks.json
++++ b/packages/translations/en/tasks.json
+@@ -95,7 +95,14 @@
+     "loadFailed": "Could not load this milestone.",
+     "saveFailed": "Couldn’t save the milestone.",
+     "deleteFailed": "Couldn’t delete the milestone.",
+-    "deleting": "Deleting…"
++    "deleting": "Deleting…",
++    "health": {
++      "done": "Done",
++      "overdue": "Overdue",
++      "at_risk": "At risk",
++      "on_track": "On track",
++      "no_date": "No date"
++    }
+   },
+   "dialog": {
+     "offTodo": "Off TODO until it gets a day",
+diff --git a/packages/translations/es/analytics.json b/packages/translations/es/analytics.json
+index f2c3a777d..18166b2f7 100644
+--- a/packages/translations/es/analytics.json
++++ b/packages/translations/es/analytics.json
+@@ -289,7 +289,8 @@
+       "target": "objetivo {{date}}",
+       "noTarget": "sin objetivo",
+       "noPace": "Nada completado en las últimas cuatro semanas",
+-      "loadFailed": "No se pudieron cargar los hitos."
++      "loadFailed": "No se pudieron cargar los hitos.",
++      "healthFailed": "No se pudo cargar su estado."
+     },
+     "todo": {
+       "title": "La lista de Por hacer",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index ef893591b..57fec3127 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -3947,7 +3947,14 @@
+       "loadFailed": "No se pudo cargar este hito.",
+       "saveFailed": "No se ha podido guardar el hito.",
+       "deleteFailed": "No se ha podido eliminar el hito.",
+-      "deleting": "Eliminando…"
++      "deleting": "Eliminando…",
++      "health": {
++        "done": "Completado",
++        "overdue": "Vencido",
++        "at_risk": "En riesgo",
++        "on_track": "En plazo",
++        "no_date": "Sin fecha"
++      }
+     },
+     "dialog": {
+       "offTodo": "Fuera de TODO hasta que tenga un día",
+@@ -5021,7 +5028,8 @@
+         "target": "objetivo {{date}}",
+         "noTarget": "sin objetivo",
+         "noPace": "Nada completado en las últimas cuatro semanas",
+-        "loadFailed": "No se pudieron cargar los hitos."
++        "loadFailed": "No se pudieron cargar los hitos.",
++        "healthFailed": "No se pudo cargar su estado."
+       },
+       "todo": {
+         "title": "La lista de Por hacer",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 024b87953..183f9e258 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -3947,7 +3947,14 @@
+       "loadFailed": "No se pudo cargar este hito.",
+       "saveFailed": "No se ha podido guardar el hito.",
+       "deleteFailed": "No se ha podido eliminar el hito.",
+-      "deleting": "Eliminando…"
++      "deleting": "Eliminando…",
++      "health": {
++        "done": "Completado",
++        "overdue": "Vencido",
++        "at_risk": "En riesgo",
++        "on_track": "En plazo",
++        "no_date": "Sin fecha"
++      }
+     },
+     "dialog": {
+       "offTodo": "Fuera de TODO hasta que tenga un día",
+@@ -5021,7 +5028,8 @@
+         "target": "objetivo {{date}}",
+         "noTarget": "sin objetivo",
+         "noPace": "Nada completado en las últimas cuatro semanas",
+-        "loadFailed": "No se pudieron cargar los hitos."
++        "loadFailed": "No se pudieron cargar los hitos.",
++        "healthFailed": "No se pudo cargar su estado."
+       },
+       "todo": {
+         "title": "La lista de Por hacer",
+diff --git a/packages/translations/es/tasks.json b/packages/translations/es/tasks.json
+index a9f5fa10f..8870ab4f0 100644
+--- a/packages/translations/es/tasks.json
++++ b/packages/translations/es/tasks.json
+@@ -96,7 +96,14 @@
+     "loadFailed": "No se pudo cargar este hito.",
+     "saveFailed": "No se ha podido guardar el hito.",
+     "deleteFailed": "No se ha podido eliminar el hito.",
+-    "deleting": "Eliminando…"
++    "deleting": "Eliminando…",
++    "health": {
++      "done": "Completado",
++      "overdue": "Vencido",
++      "at_risk": "En riesgo",
++      "on_track": "En plazo",
++      "no_date": "Sin fecha"
++    }
+   },
+   "dialog": {
+     "offTodo": "Fuera de TODO hasta que tenga un día",
+diff --git a/product/brief.html b/product/brief.html
+index 77a76a43b..90c9dabaa 100644
+--- a/product/brief.html
++++ b/product/brief.html
+@@ -549,7 +549,7 @@ td.num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;c
+ <h3>Screens</h3>
+ <div class="rule">
+   <span class="k">sign in</span><span>GitHub, Google, or email and password. Connect GitHub is its own step: the App install, on the account or an organization, with all or selected repositories; only that account, or an owner of the organization, can connect it (2026-11-27). Onboarding is four numbered steps and a landing &mdash; sign in, name the workspace, connect GitHub, add a host, then Ready, whose one button opens the console with New session's chips prefilled. It is walked once: the landing and the add-a-host step turn away anyone who did not walk to them, while connect GitHub stays reachable for good, because New session's repository chip links at it.</span>
+-  <span class="k">sidebar</span><span>A rail switches the console between three places, each item naming itself and its count on hover: sessions, with a state dot, name and age, grouped by project with the workspace's Unassigned project first until the reader drags the projects and sessions into an order of their own, New session on top, each row renamed, moved to any other project, or closed (a close its host has not carried out keeps the row as Deleting… and is sent again when the host reconnects, and one the host refused says so), the open sessions read whole and the deleted ones never listed (a folded Deleted section held them from 2026-12-19 to 2026-12-20); the projects, milestones and bots the sidebars and pickers show are paged and searched on the API since 2026-12-20, a picker asking as the name is typed and saying how many more match, and a sidebar walking at most a thousand and saying when it stopped short; and automations, grouped by project, with the overview as a page behind it and the editor as a dialog over it (automations are in the MVP: a schedule, a GitHub event or Run now starts a session as the automation's owner, opened beside the automations list, which the API pages, filters and counts since 2026-12-19, its runs answered a page at a time in the same shape since 2026-12-20; the headless drive is the next slice, <code>design/automations/automations-architecture.md</code>). The third is Plan (in the MVP since 2026-10-05, <code>design/plan/plan.md</code>): a board of tasks filtered by project and milestone, each column read 50 cards at a time from the API with its total in its head and Load more after its last card, the header's counts counted by the API against the reader's day (since 2026-12-19, <code>design/plan/plan-product.md</code> §2), and since the same day no screen reading the whole task list: <code>GET /v1/tasks</code> answers a page by a cursor, narrowed by project, milestone, due window, columns, blocked, awaiting triage or a TODO day, and each screen (the filter counts, the timeline, TODO, the calendar, the Inbox, a project's page, the task dialog, the phone's board) asks for what it draws, saying so when a read stopped short (since 2026-12-20 the console and <code>opp</code> walk the pages by one shared walk, a TODO day's tasks are decided by one rule the API's read is held to, and a project's page reads its blocked and in-progress tasks in one walk), each task with an optional priority (Urgent, High, Medium or Low) that never reorders a column, where a task starts a session, named after the task and prompted with its title and notes (2026-12-19), or links existing ones and moves from Not started to In progress when it does (a task a bot works names that bot in its dialog, with Open chat to its chat, since 2026-11-30), a timeline of each project's milestones, each a diamond on its end day and, since 2026-12-03, a band back to its start day when it has one, a day's TODO list of what the reader means to work on (what they put on that day, what is due, and unfinished work from earlier days, which stays until it is done; a TODO day apart from the due date, moved from the row, and a Remove that keeps a task off every day, its due date included, until it gets a TODO day again or its due date changes), one list whose rows stay where they were first drawn until dragged, a task an agent is working on showing its session's state and the others with sessions saying why they need you (waiting on you, failed, ready to review, agent stopped), a task an agent made waiting in the Inbox until the person gives it a TODO day, starts it or dismisses it, and a calendar by day, week or month of task due dates, automation runs, personal events and a read-only Google Calendar whose video meetings join from the calendar, filtered by kind, project, task status and who added a task. The account menu sits at the foot. The console opens on the rail's first item, Employees until the reader drags another to the top. The sidebar is the whole navigation inside the console: no profile page, and with no session open the pane is New session; an open session has a bar over its terminal with its name, its state on a dot, Terminal / Chat and Share; Settings is a page of its own beside it, from the account menu. Hosts are paired in onboarding, in the Add a host dialog from New session's host chip, or on the Add a host page in Settings, which lists them.</span>
++  <span class="k">sidebar</span><span>A rail switches the console between three places, each item naming itself and its count on hover: sessions, with a state dot, name and age, grouped by project with the workspace's Unassigned project first until the reader drags the projects and sessions into an order of their own, New session on top, each row renamed, moved to any other project, or closed (a close its host has not carried out keeps the row as Deleting… and is sent again when the host reconnects, and one the host refused says so), the open sessions read whole and the deleted ones never listed (a folded Deleted section held them from 2026-12-19 to 2026-12-20); the projects, milestones and bots the sidebars and pickers show are paged and searched on the API since 2026-12-20, a picker asking as the name is typed and saying how many more match, and a sidebar walking at most a thousand and saying when it stopped short; and automations, grouped by project, with the overview as a page behind it and the editor as a dialog over it (automations are in the MVP: a schedule, a GitHub event or Run now starts a session as the automation's owner, opened beside the automations list, which the API pages, filters and counts since 2026-12-19, its runs answered a page at a time in the same shape since 2026-12-20; the headless drive is the next slice, <code>design/automations/automations-architecture.md</code>). The third is Plan (in the MVP since 2026-10-05, <code>design/plan/plan.md</code>): a board of tasks filtered by project and milestone, each column read 50 cards at a time from the API with its total in its head and Load more after its last card, the header's counts counted by the API against the reader's day (since 2026-12-19, <code>design/plan/plan-product.md</code> §2), and since the same day no screen reading the whole task list: <code>GET /v1/tasks</code> answers a page by a cursor, narrowed by project, milestone, due window, columns, blocked, awaiting triage or a TODO day, and each screen (the filter counts, the timeline, TODO, the calendar, the Inbox, a project's page, the task dialog, the phone's board) asks for what it draws, saying so when a read stopped short (since 2026-12-20 the console and <code>opp</code> walk the pages by one shared walk, a TODO day's tasks are decided by one rule the API's read is held to, and a project's page reads its blocked and in-progress tasks in one walk), each task with an optional priority (Urgent, High, Medium or Low) that never reorders a column, where a task starts a session, named after the task and prompted with its title and notes (2026-12-19), or links existing ones and moves from Not started to In progress when it does (a task a bot works names that bot in its dialog, with Open chat to its chat, since 2026-11-30), a timeline of each project's milestones, each a diamond on its end day and, since 2026-12-03, a band back to its start day when it has one, and since 2026-12-26 each milestone has a health (Done, No date, Overdue, At risk or On track), shown in Edit milestone and on Analytics' Work tab, a day's TODO list of what the reader means to work on (what they put on that day, what is due, and unfinished work from earlier days, which stays until it is done; a TODO day apart from the due date, moved from the row, and a Remove that keeps a task off every day, its due date included, until it gets a TODO day again or its due date changes), one list whose rows stay where they were first drawn until dragged, a task an agent is working on showing its session's state and the others with sessions saying why they need you (waiting on you, failed, ready to review, agent stopped), a task an agent made waiting in the Inbox until the person gives it a TODO day, starts it or dismisses it, and a calendar by day, week or month of task due dates, automation runs, personal events and a read-only Google Calendar whose video meetings join from the calendar, filtered by kind, project, task status and who added a task. The account menu sits at the foot. The console opens on the rail's first item, Employees until the reader drags another to the top. The sidebar is the whole navigation inside the console: no profile page, and with no session open the pane is New session; an open session has a bar over its terminal with its name, its state on a dot, Terminal / Chat and Share; Settings is a page of its own beside it, from the account menu. Hosts are paired in onboarding, in the Add a host dialog from New session's host chip, or on the Add a host page in Settings, which lists them.</span>
+   <span class="k">session</span><span>Terminal full-bleed and bottom-anchored, so the agent's prompt sits on the last rows, tabs as tmux windows in one tmux session per session, a thin status line with host, repo, branch, agent. Login URLs become a button; a pasted or dropped screenshot reaches the agent.</span>
+   <span class="k">settings</span><span>A page beside the console, from the account menu: Profile (picture, name, username, email, password, signed-in devices, delete account), and Hosts. Each host shows a status word &mdash; running with its session count, idle, offline &mdash; and is renamed, set up or removed: its Settings&hellip; chooses idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel on the host itself, a variable in its runner's environment still winning (2026-11-29); removing a host stops the sessions running on it and keeps their logs, or, with its box ticked, closes them all and deletes their worktrees for a fresh start. Add host opens a page inside Settings: the install command and a one-hour single-use token, plus the same steps as a prompt you can paste into an agent already running on that machine. No ports on the host, ever: the runner dials out, the control plane relays.</span>
+ </div>
+diff --git a/product/decisions.md b/product/decisions.md
+index 40ed12f0c..669b02306 100644
+--- a/product/decisions.md
++++ b/product/decisions.md
+@@ -3075,6 +3075,7 @@ one its decision belongs to:
+ - 2026-12-19: **Every bot tool is named for its area, and the tools that did one thing two ways are one** (`design/bots/bots.md` §4.2, `design/channels/mail.md`, issue #1352). `sessions_start` replaces `start_session`, `start_cloud_session` and `start_cloud_sessions`: a cloud session is the default for work on a repository, `where: host` (or a folder, an agent only a host runs, full access) puts it on a host, several sessions are several calls in one turn, each its own card, and `task_id` links the session to a plan task as the console's Link session does. `sessions_list` takes `list_sessions` and `search_sessions` (a `query` searches), `sessions_read` takes `read_session` and `read_session_transcript` (`from: transcript | log`, the transcript by default, the transcript's own start now `position`), `mail_send` takes `send_mail` and `send_draft` (`draft_id`), and `plan_watch` / `plan_unwatch` take the four project and milestone watches (`scope`). Rows stored under an old name move with migration `RenameBotTools`; a card whose input changed shape runs as its new tool through `currentToolCalls`.
+ - 2026-12-24: **Sentry gets no error message from the API** (`design/automations/sentry.md`, Loop 1): a message can quote a prompt, a provider's answer or a key, and no pattern tells those from other text, so an exception's, its causes', the event's and a breadcrumb's are withheld, with free text in extras. The type, the stack, the tags and the correlation id still go. Before, only fields with a secret's name were scrubbed.
+ - 2026-12-24: **A start that was asked to stop is not a failed update, and a rolled-back release waits for a person or a newer one** (`design/runner/runner-install-and-update.md` §5): every boot inside the health gate counted, so one restart in the first five minutes undid a good release, and now that a rolled-back release is skipped it would have stayed undone. A process ended by a signal takes its count back; a crash still counts. A person asking (`runner update --force`, Update runner) may try the release again. An update the control plane requires skips a pin as well as the quiet moment, but not a rollback.
++- 2026-12-26: **Every milestone has a health: Done, No date, Overdue, At risk or On track** (`design/plan/plan-milestones-stats-accounts.md` §2): progress alone did not say whether a milestone would make its end day. It is shown in Edit milestone and beside each milestone on Analytics' Work tab; one rule in `@oppenheimer/frontend-consumer` serves the console and the phone app, and the API is unchanged.
+ 
+ ## The roadmap
+ 
+diff --git a/product/design/plan/plan-milestones-stats-accounts.md b/product/design/plan/plan-milestones-stats-accounts.md
+index 5a3d44c60..694129a76 100644
+--- a/product/design/plan/plan-milestones-stats-accounts.md
++++ b/product/design/plan/plan-milestones-stats-accounts.md
+@@ -77,6 +77,16 @@ band from its start day to its diamond, and its track begins three weeks
+ before the earliest start. A start change writes no plan event: the log
+ keeps `milestone_retargeted` for the end alone, until a reader needs more.
+ 
++**Health** (2026-12-26). Every milestone has one, the first that applies:
++**Done** (it has tasks and all are done), **No date** (no end day),
++**Overdue** (its end day is before the reader's today), **At risk** (less
++than a quarter of the days from start to end are left, end minus today, and
++fewer than half of its tasks are done), **On track**. Without a start day
++the time starts on the day it was made, in the reader's zone. One pure
++function, `milestoneHealthOf` in `@oppenheimer/frontend-consumer`, for the
++console and the phone app; the API does not change. The console shows it in
++Edit milestone and beside each milestone on Analytics' Work tab.
++
+ ## 3. Needs input, and one owner for the project summary
+ 
+ The overview's tiles and the project manager's answers are the same

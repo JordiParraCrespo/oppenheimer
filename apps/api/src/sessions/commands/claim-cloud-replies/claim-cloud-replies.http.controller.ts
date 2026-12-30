@@ -22,7 +22,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { BrowserCloudReply } from '../../database/session-cloud-chat.repository.port';
 import { ClaimedCloudRepliesResponseDto } from '../../dtos/session-cloud-chat.response.dto';
-import { SessionCloudChatMapper } from '../../session-cloud-chat.mapper';
+import { SessionCloudChatResponseMapper } from '../../dtos/session-cloud-chat-response.mapper';
 import { ClaimCloudRepliesCommand } from './claim-cloud-replies.command';
 import { ClaimCloudRepliesRequest } from './claim-cloud-replies.request.dto';
 
@@ -50,6 +50,7 @@ export class ClaimCloudRepliesHttpController {
       'What the browser extension asks, over and over: every reply the caller typed in a Claude Code cloud session’s chat that nothing has delivered yet, now claimed for the extension to post on claude.ai as the caller. With none waiting, the request waits up to `wait` seconds for one. A reply claude.ai refuses is handed back with `POST /v1/sessions/cloud-replies/{replyId}/release`.',
   })
   @ApiOkResponse({ type: ClaimedCloudRepliesResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async claim(
     @CurrentAccessScope() scope: AccessScope,
@@ -59,6 +60,6 @@ export class ClaimCloudRepliesHttpController {
     const replies = await this.commandBus.execute<ClaimCloudRepliesCommand, BrowserCloudReply[]>(
       new ClaimCloudRepliesCommand({ scope, userId, waitSeconds: body.wait }),
     );
-    return SessionCloudChatMapper.toClaimed(replies);
+    return SessionCloudChatResponseMapper.toClaimed(replies);
   }
 }

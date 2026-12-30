@@ -19,7 +19,10 @@ const BY_UPSTREAM_CODE: Readonly<Record<string, ErrorDefinition>> = {
 
   YOU_CANNOT_BAN_YOURSELF: AdminErrors.SELF_TARGET_FORBIDDEN,
   YOU_CANNOT_REMOVE_YOURSELF: AdminErrors.SELF_TARGET_FORBIDDEN,
-  YOU_CANNOT_IMPERSONATE_ADMINS: AdminErrors.SELF_TARGET_FORBIDDEN,
+  // About somebody else's account, unlike the two above.
+  YOU_CANNOT_IMPERSONATE_ADMINS: AdminErrors.NOT_ALLOWED,
+
+  SUPERADMIN_PROTECTED: AdminErrors.SUPERADMIN_PROTECTED,
 
   INVALID_ROLE_TYPE: AdminErrors.INVALID_ROLE,
   YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE: AdminErrors.INVALID_ROLE,
@@ -71,5 +74,6 @@ export const AdminBannedUserError = ADMIN_ERROR_CLASSES.BANNED_USER;
 export const AdminRequestRejectedError = ADMIN_ERROR_CLASSES.REQUEST_REJECTED;
 export const AdminUpstreamFailedError = ADMIN_ERROR_CLASSES.UPSTREAM_FAILED;
 export const AdminSessionNotFoundError = ADMIN_ERROR_CLASSES.SESSION_NOT_FOUND;
+export const AdminSuperadminProtectedError = ADMIN_ERROR_CLASSES.SUPERADMIN_PROTECTED;
 
 export const invokeAdminApi = betterAuthInvoker(mapAdminError, raise);

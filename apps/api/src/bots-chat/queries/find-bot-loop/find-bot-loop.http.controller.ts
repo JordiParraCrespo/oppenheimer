@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotLoopMapper } from '../../bot-loop.mapper';
 import type { BotLoopEntity } from '../../domain/follow-ups/bot-loop.entity';
 import { BotLoopStateResponseDto } from '../../dtos/bot-loop.response.dto';
+import { BotLoopResponseMapper } from '../../dtos/bot-loop-response.mapper';
 import { FindBotLoopQuery } from './find-bot-loop.query';
 
 @ApiTags('Bots')
@@ -31,7 +31,7 @@ import { FindBotLoopQuery } from './find-bot-loop.query';
 export class FindBotLoopHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotLoopMapper,
+    private readonly mapper: BotLoopResponseMapper,
   ) {}
 
   @Get(':id/loop')

@@ -45,6 +45,16 @@ services.
 
 `pnpm docker:prod:down` stops the stack and keeps its volumes.
 
+#### Run one `api` container
+
+Do not scale the API to a second replica. Which host is linked, the replies a
+request waits for from a host, and what a host last reported are kept in that
+one process's memory (`apps/api/src/links`,
+`apps/api/src/hosts/application/presence`). Behind a load balancer, a second
+replica would show a host linked to the first as offline, and time out on
+replies that reached the first. Running more than one is a code change: that
+state has to move to Redis first.
+
 #### Database connections
 
 Each API replica opens two Postgres pools: TypeORM's for the API's own queries
@@ -61,7 +71,7 @@ replicas × (DB_POOL_MAX + DB_AUTH_POOL_MAX)
 ```
 
 Postgres 16 defaults to `max_connections = 100` with 3 reserved for
-superusers, so at the default 15 per replica six replicas fit comfortably.
+superusers, so the one replica fits with plenty of room at the default 15.
 Raise the pool sizes when requests queue for a connection (they fail with
 "timeout exceeded when trying to connect" after `DB_CONNECTION_TIMEOUT_MS`)
 while Postgres itself has headroom. When the sum no longer fits, add PgBouncer
@@ -97,6 +107,11 @@ SELECT application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2;
 ### 3. Deploy Web
 
 Connect your repo to Vercel or Cloudflare Pages. Set the root directory to `apps/web`.
+
+The bots' characters play their clips from `https://videos.oppenheimer.build`,
+which the Docker image's Content-Security-Policy already allows; a policy of your
+own needs it in `media-src`. A browser that cannot reach that host shows them
+standing still.
 
 ### 4. Deploy Docs
 

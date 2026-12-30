@@ -239,8 +239,9 @@ export type BotEngineEvent =
       outputTokens: number;
       /**
        * How much of `inputTokens` was read from the provider's prompt cache,
-       * and how much was written to it (Anthropic's cache writes; OpenAI's
-       * cache has none). Absent when the provider did not say.
+       * and how much was written to it, which Anthropic and OpenAI (from
+       * GPT-5.6) charge at a rate of its own. Absent when the provider did
+       * not say.
        */
       cacheReadTokens?: number;
       cacheWriteTokens?: number;

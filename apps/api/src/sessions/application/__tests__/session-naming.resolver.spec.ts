@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { LlmError, LlmService } from '@oppenheimer/backend-llm';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
-import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
+import type {
+  UtilityLlm,
+  UtilityLlmPort,
+} from '../../../bots/application/model-access/utility-llm.port';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -16,12 +19,15 @@ import type {
   SessionCloudChatRepositoryPort,
 } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import type { ConversationMark } from '../../domain/session-name.policy';
+import type { ConversationMark } from '../../domain/naming/session-name.policy';
 import type { WorkSessionProps } from '../../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../domain/work-session-event.entity';
-import { SessionConversationResolver } from '../session-conversation.resolver';
-import { SessionNamingResolver } from '../session-naming.resolver';
-import type { SessionTranscriptOutcome, SessionTranscriptPort } from '../session-transcript.port';
+import { SessionConversationResolver } from '../naming/session-conversation.resolver';
+import { SessionNamingResolver } from '../naming/session-naming.resolver';
+import type {
+  SessionTranscriptOutcome,
+  SessionTranscriptPort,
+} from '../transcript/session-transcript.port';
 
 /**
  * Model first, the prompt's own words when the model is not there or not quick:

@@ -8,10 +8,10 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
-import { PlanEventMapper } from '../plan-event.mapper';
-import { SUMMARY_COLUMNS, TaskMapper } from '../task.mapper';
 import { TaskResource } from '../tasks.resource';
+import { PlanEventMapper } from './plan-event.mapper';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
+import { SUMMARY_COLUMNS, TaskMapper } from './task.mapper';
 import { TaskOrmEntity } from './task.orm-entity';
 import type {
   TaskAttachOutcome,
@@ -26,11 +26,14 @@ import type {
   TaskMoveOutcome,
   TaskPlacement,
   TaskRepositoryPort,
+  TaskSaveOutcome,
   TaskWriteOutcome,
 } from './task.repository.port';
 import { narrowToTaskList } from './task-list.repository';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 
+/** A task's milestone, held to the task's project: refused once the milestone moved or went. */
+const MILESTONE_CONSTRAINT = 'FK_task_milestone';
 const RANK_CONSTRAINT = 'UQ_task_rank';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_task_idempotency_key';
 const SESSION_KEY = 'FK_task_session_session';
@@ -218,6 +221,7 @@ export class TaskRepository
       });
       return outcome === 'version-conflict' ? 'placed' : outcome;
     } catch (error) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
       if (!task.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
@@ -231,28 +235,33 @@ export class TaskRepository
     }
   }
 
-  async saveFields(task: TaskEntity): Promise<TaskWriteOutcome> {
-    return this.writing(task, (manager) =>
-      this.writeRow(
-        manager,
-        task,
-        {
-          title: task.title,
-          notes: task.notes,
-          dueDate: task.dueDate,
-          dueTime: task.dueTime,
-          focusDate: task.focusDate,
-          offTodo: task.offTodo,
-          priority: task.priority,
-          projectId: task.projectId,
-          milestoneId: task.milestoneId,
-          blockedReason: task.blockedReason,
-          blockedAt: task.blockedAt,
-          ...triaged(task),
-        },
-        { version: task.expectedVersion ?? task.version, ...task.filingRead },
-      ),
-    );
+  async saveFields(task: TaskEntity): Promise<TaskSaveOutcome> {
+    try {
+      return await this.writing(task, (manager) =>
+        this.writeRow(
+          manager,
+          task,
+          {
+            title: task.title,
+            notes: task.notes,
+            dueDate: task.dueDate,
+            dueTime: task.dueTime,
+            focusDate: task.focusDate,
+            offTodo: task.offTodo,
+            priority: task.priority,
+            projectId: task.projectId,
+            milestoneId: task.milestoneId,
+            blockedReason: task.blockedReason,
+            blockedAt: task.blockedAt,
+            ...triaged(task),
+          },
+          { version: task.expectedVersion ?? task.version, ...task.filingRead },
+        ),
+      );
+    } catch (error) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
+      throw error;
+    }
   }
 
   async saveTriage(task: TaskEntity): Promise<void> {

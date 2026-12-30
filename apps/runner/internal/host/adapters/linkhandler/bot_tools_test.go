@@ -16,6 +16,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
 )
 
 // configReadingTurns holds the turn open and keeps the file its
@@ -87,7 +88,7 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 	bridge := NewToolBridge()
 	handler := New(host, port, nil).WithTools(bridge)
 
-	handler.Handle(toolsTurn(t, "turn-tools"))
+	linktest.Deliver(t, handler, toolsTurn(t, "turn-tools"))
 	<-turns.started
 	turns.mu.Lock()
 	config, args := turns.config, strings.Join(turns.args, " ")
@@ -118,14 +119,14 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 		Type: link.TypeBotToolListed, CommandID: "turn-tools", RequestID: list.RequestID,
 		Tools: []link.BotToolListedTools{{Name: "react", Description: "React to a message.", InputSchema: `{"type":"object"}`}},
 	})
-	handler.Handle(link.Message{Type: link.TypeBotToolListed, Raw: answer})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotToolListed, Raw: answer})
 	if tools := <-listed; len(tools) != 1 || tools[0].Name != "react" {
 		t.Fatalf("listed %#v", tools)
 	}
 
 	// A second turn of the same bot waits for the home and is refused; the
 	// running turn's tools stay its own throughout.
-	handler.Handle(toolsTurn(t, "turn-busy"))
+	linktest.Deliver(t, handler, toolsTurn(t, "turn-busy"))
 	listOn := func() string {
 		t.Helper()
 		before := len(port.messages())
@@ -145,7 +146,7 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 		body, _ := json.Marshal(link.BotToolListed{Type: link.TypeBotToolListed, CommandID: asked.CommandID, RequestID: asked.RequestID})
-		handler.Handle(link.Message{Type: link.TypeBotToolListed, Raw: body})
+		linktest.Deliver(t, handler, link.Message{Type: link.TypeBotToolListed, Raw: body})
 		if err := <-got; err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +156,7 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 		t.Fatalf("while a second turn waits for the home, a list went on %q", on)
 	}
 	busy, _ := json.Marshal(link.BotTurnStop{Type: link.TypeBotTurnStop, CommandID: "turn-busy"})
-	handler.Handle(link.Message{Type: link.TypeBotTurnStop, Raw: busy})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotTurnStop, Raw: busy})
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 		port.mu.Lock()
 		failed := len(port.failed) > 0
@@ -189,7 +190,7 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 		t.Fatalf("call = %#v", call)
 	}
 	stop, _ := json.Marshal(link.BotTurnStop{Type: link.TypeBotTurnStop, CommandID: "turn-tools"})
-	handler.Handle(link.Message{Type: link.TypeBotTurnStop, Raw: stop})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotTurnStop, Raw: stop})
 	select {
 	case err := <-called:
 		if !isProblem(err, domain.ErrBotToolsNoTurn) {

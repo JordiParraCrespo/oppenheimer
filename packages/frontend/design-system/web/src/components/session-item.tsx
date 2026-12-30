@@ -55,6 +55,11 @@ const ATTENTION = {
   unread: { label: 'Unread', className: 'bg-primary' },
 } as const;
 
+function foldOffset(depth: number): string {
+  if (depth === 0) return 'left-1';
+  return depth === 1 ? 'left-5' : 'left-9';
+}
+
 /**
  * SessionItem — the sidebar row for one orchestrated session. There will be
  * hundreds, so the row is a glyph and a name: the branch icon coloured by run
@@ -153,6 +158,33 @@ function SessionItem({
   const withAction = action !== undefined;
   const inRow = withAction || rowProps !== undefined || fold !== undefined || depth > 0;
   const indent = DEPTH_INDENT[Math.min(Math.max(depth, 0), DEPTH_INDENT.length - 1)];
+
+  let trailing: React.ReactNode = null;
+  if (status && !rename) {
+    trailing = (
+      <span
+        className={cn(
+          'shrink-0 text-[11px] text-fg-muted',
+          state === 'failed' && 'text-danger',
+          withAction && META_GIVES_WAY,
+        )}
+      >
+        {status}
+      </span>
+    );
+  } else if (age && !rename) {
+    trailing = (
+      <span
+        className={cn(
+          'figures shrink-0 text-[11px] text-fg opacity-0 transition-opacity duration-fast group-hover/session:opacity-100 group-data-active/session:opacity-100 group-focus-visible/session:opacity-100',
+          withAction && META_GIVES_WAY,
+        )}
+      >
+        {age}
+      </span>
+    );
+  }
+
   const button = (
     <ButtonPrimitive
       data-slot="session-item"
@@ -167,7 +199,7 @@ function SessionItem({
       render={render}
       nativeButton={nativeButton ?? render === undefined}
       className={cn(
-        'group/session flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-selected:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'group/session flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-selected:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}
@@ -241,26 +273,7 @@ function SessionItem({
           )}
         />
       ) : null}
-      {status && !rename ? (
-        <span
-          className={cn(
-            'shrink-0 text-[11px] text-fg-muted',
-            state === 'failed' && 'text-danger',
-            withAction && META_GIVES_WAY,
-          )}
-        >
-          {status}
-        </span>
-      ) : age && !rename ? (
-        <span
-          className={cn(
-            'figures shrink-0 text-[11px] text-fg opacity-0 transition-opacity duration-fast group-hover/session:opacity-100 group-data-active/session:opacity-100 group-focus-visible/session:opacity-100',
-            withAction && META_GIVES_WAY,
-          )}
-        >
-          {age}
-        </span>
-      ) : null}
+      {trailing}
     </ButtonPrimitive>
   );
 
@@ -286,7 +299,7 @@ function SessionItem({
           onClick={() => fold.onOpenChange(!fold.open)}
           className={cn(
             'absolute top-1/2 -translate-y-1/2 rounded-nav focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5',
-            depth === 0 ? 'left-1' : depth === 1 ? 'left-5' : 'left-9',
+            foldOffset(depth),
             fold.open &&
               'opacity-0 group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 focus-visible:opacity-100',
           )}

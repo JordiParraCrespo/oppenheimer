@@ -5,11 +5,11 @@ Does a bot start the session the person asked for? A bot once answered
 its Claude Code is set to." That was true then: `sessions_start` took no
 model. Since 2026-11-10 it takes everything the console's composer offers:
 `model` (a catalog id or a name such as "Opus 5.5"), `effort`, `permission`
-and `base_branch` (`product/design/bots/bots.md`, `sessions_start`).
+and `base_branch` (`sessions_start`).
 
 The unit specs prove the tool does the right thing with those fields
-(`apps/api/src/bots-chat/__tests__/bot-session-launch.policy.spec.ts`,
-`bot-session-tool.mapper.spec.ts`, `bot-session-tools.factory.spec.ts`).
+(`apps/api/src/bots-chat/modules/work/__tests__/bot-session-launch.policy.spec.ts`,
+`bot-session-text.policy.spec.ts`, `bot-session-tools.factory.spec.ts`).
 This eval proves the other half, which only a model can: that a bot,
 reading the person's words through its real prompt and tools, passes them.
 

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // usageEvery is how often ReportUsage measures the sessions: a minute's
@@ -22,6 +24,14 @@ const usageResendAfter = 30 * time.Minute
 // agent's last lines may land after the last pass before it closed.
 const usageAfterClose = 10 * time.Minute
 
+// usageRecheckEvery is the soonest a new link has the sessions' totals sent
+// whole again, so a link that keeps dropping does not send them each time.
+const usageRecheckEvery = time.Hour
+
+// measureWait is how long a stop or a close waits for a session's last
+// measure.
+const measureWait = 5 * time.Second
+
 // usageReports is what ReportUsage keeps between passes.
 type usageReports struct {
 	mu   sync.Mutex
@@ -33,6 +43,10 @@ type usageReports struct {
 	// the pass holds mu.
 	ackMu sync.Mutex
 	acked []func()
+	// relinked, under ackMu too, is whether a link came up since the totals
+	// were last sent whole, at recheckedAt.
+	relinked    bool
+	recheckedAt time.Time
 	// waiting is each session's reports the control plane has not settled
 	// yet. A session with some is not reported again until they settle or
 	// usageResendAfter passes, so an outage queues one copy, not one a pass.
@@ -43,6 +57,16 @@ type usageReports struct {
 type usageWaiting struct {
 	reports int
 	since   time.Time
+}
+
+// UsageLinkUp is told of each new link. The control plane behind it may have
+// been updated: the one before acknowledged a bucket's newer counting
+// without knowing to replace the old one with it, so an acknowledgement
+// holds only for the link it came on.
+func (s *Service) UsageLinkUp() {
+	s.usage.ackMu.Lock()
+	defer s.usage.ackMu.Unlock()
+	s.usage.relinked = true
 }
 
 // ReportUsage is the poll loop's usage pass, at most once every usageEvery:
@@ -63,7 +87,7 @@ func (s *Service) ReportUsage() {
 	reporter, reports := s.publisher.(UsageReporter)
 	var live []domain.Session
 	keep := map[string]bool{}
-	for id, session := range s.sessions {
+	for id, session := range s.recordsLocked() {
 		if session.State != domain.StateClosed || now.Sub(session.Updated) < usageAfterClose {
 			live = append(live, session.Clone())
 			keep[id] = true
@@ -83,12 +107,18 @@ func (s *Service) ReportUsage() {
 	s.usage.ackMu.Lock()
 	acked := s.usage.acked
 	s.usage.acked = nil
+	recheck := s.usage.relinked && now.Sub(s.usage.recheckedAt) >= usageRecheckEvery
+	if recheck {
+		s.usage.relinked, s.usage.recheckedAt = false, now
+	}
 	s.usage.ackMu.Unlock()
 	for _, ack := range acked {
 		ack()
 	}
-	if s.usage.sent == nil {
+	if s.usage.sent == nil || recheck {
 		s.usage.sent = map[string]*domain.UsageSent{}
+	}
+	if s.usage.waiting == nil {
 		s.usage.waiting = map[string]*usageWaiting{}
 	}
 	for id := range s.usage.sent {
@@ -137,5 +167,32 @@ func (s *Service) ReportUsage() {
 				})
 			})
 		}
+	}
+}
+
+// measureServed measures a session whose agent serves its conversation
+// (OpenCode) just before its terminal is ended: unlike a file, it cannot be
+// read once the agent is gone, and the next pass reports what was measured.
+// An agent that does not answer, or a pass waiting on one, holds the end for
+// measureWait at most.
+func (s *Service) measureServed(ctx context.Context, session domain.Session) {
+	if !session.Agent.ServesConversation() || !session.State.Live() {
+		return
+	}
+	meter, ok := s.meterOf(session)
+	if !ok {
+		return
+	}
+	measured := make(chan struct{})
+	crash.Go("measuring a session before it ends", func() {
+		defer close(measured)
+		s.usage.mu.Lock()
+		defer s.usage.mu.Unlock()
+		meter.Usage(session)
+	})
+	select {
+	case <-measured:
+	case <-ctx.Done():
+	case <-time.After(measureWait):
 	}
 }

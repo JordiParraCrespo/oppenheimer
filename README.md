@@ -46,8 +46,7 @@ are still there.
 
 > [!NOTE]
 > Oppenheimer is pre-release and moves fast. What is built, and what is not
-> yet, is written down in [`product/design/`](product/design/README.md); the
-> order of what comes next is the [roadmap](product/roadmap.md).
+> yet, is in the README of each app; the order of what comes next is the [roadmap](product/roadmap.md).
 
 ## Quick start
 
@@ -58,7 +57,7 @@ installs what needs no root and tells you what is left:
 scripts/dev/bootstrap.sh     # check and install the toolchain (mise.toml pins it)
 cp .env.example .env         # one .env, at the repo root
 pnpm docker:dev              # PostgreSQL and Redis
-pnpm dev:mvp                 # the API, the console and a runner
+pnpm dev:mvp                 # the API and the console
 ```
 
 Open **http://localhost:3000**, create an account, and add this machine as a
@@ -71,6 +70,7 @@ with the agent already running.
 | API | http://localhost:3001 · [Swagger](http://localhost:3001/api/docs) |
 | Docs (`pnpm dev`) | http://localhost:3003 |
 | Design system (`pnpm dev`) | http://localhost:3002 |
+| Landing page (`pnpm dev`) | http://localhost:3004 |
 
 ## How it works
 
@@ -147,8 +147,9 @@ opp sessions wait <id>    # until it is through, or needs you
 
 ## Repository
 
-A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API, the console and
-the runner; `pnpm dev` starts every app.
+A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API and the console;
+`pnpm dev` starts every app. Launch the desktop window separately, after the
+console starts.
 
 | Path | What it is |
 | --- | --- |
@@ -158,8 +159,10 @@ the runner; `pnpm dev` starts every app.
 | [`apps/docs`](apps/docs) | Docusaurus docs and the error catalog |
 | [`apps/mobile`](apps/mobile) | The Expo phone app |
 | [`apps/cli`](apps/cli) · [`apps/mcp`](apps/mcp) | `opp` and the MCP server |
+| [`apps/desktop`](apps/desktop) | Electron console with local runner access. Start with `pnpm --filter @oppenheimer/desktop start` |
 | [`apps/extension`](apps/extension) | A Chrome extension that tells you which of your Claude Code cloud sessions need you |
 | [`apps/web-showcase`](apps/web-showcase) | The gallery of the web design system |
+| [`apps/landing`](apps/landing) | The public landing page, a static Astro site |
 | [`packages/`](packages) | Shared schemas and the link protocol, the backend and frontend kits, the design systems, the Go modules |
 | [`e2e`](e2e) | Playwright suites against the real stack |
 
@@ -178,7 +181,7 @@ the runner; `pnpm dev` starts every app.
 <summary><strong>Commands</strong></summary>
 
 ```bash
-pnpm dev:mvp              # the API, the console and a runner
+pnpm dev:mvp              # the API and the console
 pnpm dev                  # every app
 pnpm build                # build everything
 pnpm test                 # unit tests

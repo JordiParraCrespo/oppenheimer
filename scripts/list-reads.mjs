@@ -16,6 +16,7 @@
  *
  * Pure: takes a file's source, answers `{ line, kind, message }` per problem.
  */
+import { isCommentLine } from '../.agents/hooks/file-kinds.mjs';
 
 const FIXED_LIMIT = /\blimit:\s*\d+\b/;
 const BROWSER_PAGING = /\.slice\(\s*[^)]*\b(?:page|offset|pageIndex|pageSize|perPage)\w*\b/i;
@@ -38,7 +39,7 @@ export function listReadProblems(source) {
   const problems = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
+    if (isCommentLine(line)) continue;
     const kind = FIXED_LIMIT.test(line)
       ? 'fixed-limit'
       : BROWSER_PAGING.test(line)

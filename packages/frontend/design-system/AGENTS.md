@@ -1,12 +1,14 @@
 # design-system — Agent Instructions
 
 Shared design system. This directory is a **container for the publishable
-package**, one per platform:
+packages**, one per platform:
 
 - [`web/`](./web) → `@oppenheimer/design-system-web` — Base UI + Tailwind v4 (used by `apps/web`, `apps/web-showcase`, `packages/frontend/web`)
+- [`mobile/`](./mobile) → `@oppenheimer/design-system-mobile` — NativeWind + rn-primitives (used by `apps/mobile`, `packages/frontend/mobile`); its rules are [`mobile/AGENTS.md`](./mobile/AGENTS.md)
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) first. There is no package.json
-> at this level — work inside `web/`.
+> at this level: work inside `web/` or `mobile/`. What follows is written for
+> `web/`, whose component API `mobile/` mirrors.
 
 ## The system
 
@@ -91,7 +93,9 @@ sentence still holds:
   DeepSeek and OpenAI's for ChatGPT (it
   publishes none of its own), in the vendor's colour where it has one
   and the current ink otherwise. An agent with no published mark takes the
-  neutral glyph; never a redrawn imitation.
+  neutral glyph; never a redrawn imitation. `ClaudeCodeMascot`, the
+  character at the head of a Claude Code chat, is the CLI's own block
+  glyphs, quadrant by quadrant.
 - **The composer's foot row reads scope of action, then engine.** Left:
   attach and the `PermissionMenu`. Right: `AgentModelSelect`, one button
   for agent, model and effort (a tab per agent and one of starred
@@ -213,8 +217,8 @@ sentence still holds:
   colour the dot already has.
 - **A section is a `Card`.** `Panel` and `StatCard` compose `Card`; a
   numbered sequence is `Stepper`; a share of a whole is `StatBar`, wherever
-  it sits; a weight in ink (a pull request's lane) is a `Badge` variant (`strong`, `soft`), not a component
-  per meaning.
+  it sits; a weight in ink (the mark on the default model provider) is a
+  `Badge` variant (`strong`, `soft`), not a component per meaning.
 - **Data colours are one set of tones.** Charts, stat bars and fact dots
   take a `DataTone` (`chart-1` to `chart-5`, the status hues, `muted`);
   `--chart-1` to `--chart-3` are a categorical order validated for
@@ -273,8 +277,8 @@ sentence still holds:
   time left in mono, the owner first and fixed, a link a row of its own.
 - **A list page's facet is a `FacetSelect`**, unset on its first option and
   lit on the selected wash once narrowed: `pill` on Plan's board, `labelled`
-  in the pull-request queue. Several facets of one menu stay
-  `DropdownMenuSub`s.
+  where every facet's name stays in sight (a bot's permissions). Several
+  facets of one menu stay `DropdownMenuSub`s.
 - **Time on Plan.** Milestones lie on a `MilestoneTimeline` (diamonds on a
   track per project, today a line through every row), marked elsewhere by
   `MilestoneGlyph`; Stats reports over a `DateRangePicker` period, and
@@ -290,15 +294,16 @@ sentence still holds:
   `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
-  export's portraits are of real people and never ship. Until there is a
-  set we may use, a bot's face is drawn: a hatted face in one of the
-  export's eight colours (`--avatar-*`, the same in both themes), cut out
-  like a sticker on a darker shade of it, the hat, eyes and mouth picked
-  from the bot's id (`internal/bot-face.tsx`). `BotAvatar` and `BotItem`
-  take `face` (the colour, the id and any `parts` its owner picked);
-  without it, the initials. Profile picks the colour with
-  `AvatarColorPicker` and the face with `BotFacePicker` (a row each for
-  hat, eyes and mouth).
+  export's portraits are of real people and never ship. A bot is one of the
+  eight plush scientists of `@oppenheimer/mascots`, one for each of the
+  export's colours (`--avatar-*`, the same in both themes). `BotAvatar` and
+  `BotItem` take `face` (the colour); without it, the initials. Up to 44px
+  that is the character's face, still unless given a `mood`, as a sidebar row
+  gives it; from 56px the whole character moves as `mood` says (`Mascot`),
+  its still in place of the clip under reduced
+  motion. That idle motion is the product's character, picked by its
+  owner; nothing else moves to look alive. Profile picks one with
+  `BotCharacterPicker`.
   A bot's routine is a `RoutineCard`, read and edited in place
   (`RoutineItem` is the workspace's, in the sidebar); records in a settings
   card are `SettingsListRow`s over a `SettingsAddRow`; `SettingsTopBar`

@@ -17,6 +17,19 @@ type InstructionsReader interface {
 	OwnInstructions(dir string) string
 }
 
+// Forgetter drops what the agent keeps about a folder about to be removed that
+// nothing will open again.
+type Forgetter interface {
+	Forget(dir string) error
+}
+
+// CloudSettingsKeeper answers the agent's question about sending this
+// machine's settings to its cloud sessions with a no, unless the person has
+// answered it.
+type CloudSettingsKeeper interface {
+	KeepCloudSettingsLocal() error
+}
+
 // Folders is dir, symlinks resolved, and the repository it is a linked
 // worktree of, when it is one.
 func Folders(dir string) []string {

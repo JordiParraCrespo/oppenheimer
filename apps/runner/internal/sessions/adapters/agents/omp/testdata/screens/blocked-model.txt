@@ -1,0 +1,40 @@
+╭─ Models ───────────────────┬─────────────────────────────────────────────────────────────────────────────────────────╮
+│   ✦ Roles             0/16 │  All available models                                                                   │
+│ ❯ ⬢ All models          64 │  Kind: ◀ all ▶  chat ┆ tiny ┆ image ┆ tts ┆ stt ┆ search ┆ judge ┆ embedding ┆ rerank … │
+│ ────────────────────────── │  🔍 >                                                                                   │
+│   ● Anthropic           23 │                                                                                         │
+│   ● Local models        16 │   Anthropic/claude-haiku-5-5                          🧠 34  ~256t/s  100k ◫  $0.1/0.5█ │
+│   ● Web search engines  25 │   Anthropic/claude-opus-5-6                           🧠 65  ~128t/s    1m ◫     $4/20█ │
+│ ────────────────────────── │   ──────────────────────────────────────────────────────────────────────────────────  █ │
+│   ○ Abliteration           │   Anthropic/claude-sonnet-5-6                         🧠 59  ~170t/s    1m ◫     $2/10█ │
+│   ○ ai&                    │   Anthropic/claude-opus-5-5                           🧠 55  ~120t/s    1m ◫     $4/20█ │
+│   ○ AIML API               │   Anthropic/claude-sonnet-5-5                         🧠 52  ~153t/s    1m ◫     $2/10█ │
+│   ○ Alibaba Coding Plan    │   Anthropic/claude-fable-5-2                          🧠 62  ~109t/s    1m ◫     $8/40█ │
+│   ○ QwenCloud Token Plan   │   Anthropic/claude-mythos-5-2                                           1m ◫     $8/40█ │
+│   ○ Amazon Bedrock         │   Anthropic/claude-fable-5-1                                  ~88t/s    1m ◫    $10/50█ │
+│   ○ Antigravity CLI        │   Anthropic/claude-mythos-5-1                                           1m ◫    $10/50█ │
+│   ○ Azure OpenAI           │   Anthropic/claude-fable-5                                    ~90t/s    1m ◫    $10/50█ │
+│   ○ Baseten                │   Anthropic/claude-mythos-5                                             1m ◫    $10/50█ │
+│   ○ Amazon Bedrock Mantle  │   Anthropic/claude-opus-5                                     ~83t/s    1m ◫     $5/25│ │
+│   ○ Cerebras               │   Anthropic/claude-sonnet-5                                  ~106t/s    1m ◫     $2/10│ │
+│   ○ Charm Hyper            │   Anthropic/claude-opus-4-8                                   ~87t/s    1m ◫     $5/25│ │
+│   ○ Chutes                 │   Anthropic/claude-opus-4-7                                   ~85t/s    1m ◫     $5/25│ │
+│   ○ ClinePass              │   Anthropic/claude-opus-4-6                                   ~53t/s    1m ◫     $5/25│ │
+│   ○ Cloudflare AI Gateway  │   Anthropic/claude-sonnet-4-6                                 ~57t/s    1m ◫     $3/15│ │
+│   ○ Cloudflare Workers AI  │   Anthropic/claude-opus-4-5-20251101                          ~63t/s  200k ◫     $5/25│ │
+│   ○ Command Code           │   Anthropic/claude-haiku-4-5-20251001                                 200k ◫      $1/5│ │
+│   ○ CoralBricks            │   Anthropic/claude-sonnet-4-5-20250929                                200k ◫     $3/15│ │
+│   ○ CoralBricks Subscript… │   Anthropic/claude-haiku-4-5                                          200k ◫      $1/5│ │
+│   ○ CoreWeave Serverless … │   Anthropic/claude-opus-4-5                                   ~63t/s  200k ◫     $5/25│ │
+│   ○ Cursor                 │   Anthropic/claude-sonnet-4-5                                         200k ◫     $3/15│ │
+│   ○ DeepInfra              │   Local models/lfm2.5-350m                                                        free│ │
+│   ○ DeepSeek               │   Local models/lfm2.5-230m                                                        free│ │
+│   ○ Devin                  │   Local models/falcon-h1-90m                                                      free│ │
+│   ○ Fire Pass              │   Local models/phonon-31m                                                         free│ │
+│   ○ Fireworks              │   Local models/gemma-3-1b                                                         free│ │
+│   ○ Fireworks Nexus (Pro,… │                                                                                         │
+│   ○ GitHub Copilot         │   Claude Haiku 5.5 · 100k ctx · 128k out · $0.1/0.5 per M · reasoning · vision · 🧠 34… │
+│   ○ GitLab Duo Non-Agentic │   ○ smol · ○ tiny · ○ memory · ○ widget · ○ judge                                       │
+├────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────┤
+│ ⏎/→ models · ↑/↓ providers · type to search · Alt+←/Alt+→ kind · ⎋ close                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

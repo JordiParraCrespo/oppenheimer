@@ -5,7 +5,7 @@ productivity tools. This note maps five groups against Oppenheimer:
 AI code review, agent consoles, PR workflow and merge, engineering
 analytics, and dev environments. It ends with what to take and where we
 stand. It feeds the Pull requests area
-([`design/pull-requests/pull-requests.md`](../design/pull-requests/pull-requests.md))
+([`design/pull-requests/pull-requests.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/pull-requests/pull-requests.md))
 and `reviewing-at-agent-speed.md`'s lanes, auto-merge and review sessions.
 
 Numbers a vendor published about itself are marked (v). Claims found

@@ -25,9 +25,11 @@ import { UpdateUserSettingsCommandHandler } from './commands/update-user-setting
 import { UpdateUserSettingsHttpController } from './commands/update-user-settings/update-user-settings.http.controller';
 import { UploadAvatarCommandHandler } from './commands/upload-avatar/upload-avatar.command-handler';
 import { UploadAvatarHttpController } from './commands/upload-avatar/upload-avatar.http.controller';
+import { ProfileMapper } from './database/profile.mapper';
 import { SessionRepository } from './database/session.repository';
 import { UserSettingsOrmEntity } from './database/user-settings.orm-entity';
 import { UserSettingsRepository } from './database/user-settings.repository';
+import { ProfileResponseMapper } from './dtos/profile-response.mapper';
 import { AvatarStorageAdapter } from './infrastructure/avatar-storage.adapter';
 import { ProfileAuthGateway } from './infrastructure/profile-auth.gateway';
 import {
@@ -37,7 +39,6 @@ import {
   SESSION_READER,
   USER_SETTINGS_REPOSITORY,
 } from './profile.di-tokens';
-import { ProfileMapper } from './profile.mapper';
 import { FindProfileSessionsHttpController } from './queries/find-sessions/find-sessions.http.controller';
 import { FindSessionsQueryHandler } from './queries/find-sessions/find-sessions.query-handler';
 import { FindProfileSessionsPageHttpController } from './queries/find-sessions-page/find-sessions-page.http.controller';
@@ -113,7 +114,14 @@ const adapters: Provider[] = [
     TypeOrmModule.forFeature([UserSettingsOrmEntity, Session, UserOrmEntity]),
   ],
   controllers: [...httpControllers],
-  providers: [...commandHandlers, ...queryHandlers, ...repositories, ...adapters, ProfileMapper],
+  providers: [
+    ...commandHandlers,
+    ...queryHandlers,
+    ...repositories,
+    ...adapters,
+    ProfileMapper,
+    ProfileResponseMapper,
+  ],
   // `LOCALE_RESOLVER` is what the email worker reads a recipient's language
   // through — the settings row is this module's aggregate. Tokens are exported,
   // never the classes behind them.

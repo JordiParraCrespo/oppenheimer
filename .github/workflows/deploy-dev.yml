@@ -18,6 +18,12 @@ on:
 # keep pushes in order: a newer push's build cancels the older one's, so an
 # older push never reaches the deploy lock after a newer one.
 
+# The two public addresses, baked into the console's and the landing page's
+# pages when their images are built.
+env:
+  CONSOLE_URL: https://dev.oppenheimer.build
+  LANDING_URL: https://oppenheimer.build
+
 jobs:
   build:
     name: Build ${{ matrix.image }}
@@ -42,6 +48,9 @@ jobs:
           - image: web
             context: .
             file: apps/web/Dockerfile
+          - image: landing
+            context: .
+            file: apps/landing/Dockerfile
           # The dump sidecar: Postgres client tools plus age.
           - image: backup
             context: deploy/dev/backup
@@ -74,12 +83,14 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64
           push: true
-          # The console's Sentry settings (apps/web/Dockerfile); every other
+          # Where the console and the landing page link to each other, then
+          # the console's Sentry settings (apps/web/Dockerfile); every other
           # image ignores them. Repository variables, all optional: unset, the
           # console reports nothing. The upload token is a secret, mounted for
           # the build step only and never in an image layer.
           build-args: |
-            VERSION=${{ github.sha }}
+            VITE_LANDING_URL=${{ env.LANDING_URL }}
+            FRONTEND_URL=${{ env.CONSOLE_URL }}
             VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
             VITE_SENTRY_ENVIRONMENT=${{ vars.SENTRY_ENVIRONMENT || 'dev' }}
             VITE_SENTRY_RELEASE=${{ github.sha }}

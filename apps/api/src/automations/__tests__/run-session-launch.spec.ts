@@ -2,10 +2,10 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it } from 'vitest';
 import { CreateSessionCommand } from '../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
-import { toLaunchCommand, toSessionLaunch } from '../application/run-session-launch.factory';
+import { toLaunchCommand, toSessionLaunch } from '../application/runs/run-session-launch.factory';
 import { AutomationEntity, type RevisionInput } from '../domain/automation.entity';
-import { runRefusalOf } from '../domain/run-refusal.policy';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { runRefusalOf } from '../domain/runs/run-refusal.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 
 /**
  * Where a run's session starts (`AUTOMATION_PLACES`): on the host with its

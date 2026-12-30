@@ -59,7 +59,7 @@ endpoint invisible to tokens — it never makes it accidentally reachable.
 
 Organization-bound routes must also declare which parameter carries the
 organization id, or a restricted token could reach another organization. The
-same declaration names the request's tenant (`product/design/foundations/auth.md`).
+same declaration names the request's tenant.
 A route that takes the organization in the query or body says so:
 `@OrganizationScoped('organizationId', 'query')`.
 
@@ -88,6 +88,10 @@ spec refuses to guess.
 A scope is read by the person who grants it: `hosts:write` reads as "edit my
 hosts", not "take control of my desktop".
 
+- **The scope's `description` in the catalog says all that its routes let someone
+  do**: it is what that person reads, on the consent screen and in
+  `opp tokens permissions`. A route that gives a scope more adds its words there in
+  the same change.
 - **A route that hands over control or binds an identity needs a scope of
   its own**, never the area's `:write`. Minting a desktop or terminal ticket, binding a phone as a channel's owner, issuing a credential
   or a delegated session: each is its own catalog entry, named for the power

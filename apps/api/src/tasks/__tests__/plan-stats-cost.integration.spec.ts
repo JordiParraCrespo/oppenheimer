@@ -6,7 +6,7 @@ import { SessionTurnOrmEntity } from '../../sessions/database/session-turn.orm-e
 import { SessionUsageRepository } from '../../sessions/database/session-usage.repository';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { PlanEventRepository } from '../database/plan-event.repository';
-import { PlanStatsMapper } from '../plan-stats.mapper';
+import { PlanStatsResponseMapper } from '../dtos/plan-stats-response.mapper';
 import { FindPlanStatsQuery } from '../queries/find-plan-stats/find-plan-stats.query';
 import { FindPlanStatsQueryHandler } from '../queries/find-plan-stats/find-plan-stats.query-handler';
 
@@ -91,7 +91,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
     handler = new FindPlanStatsQueryHandler(
       new PlanEventRepository(dataSource.getRepository(PlanEventOrmEntity)),
       new SessionUsageRepository(dataSource.getRepository(SessionTurnOrmEntity)),
-      new PlanStatsMapper(),
+      new PlanStatsResponseMapper(),
     );
 
     await dataSource.query(
@@ -147,7 +147,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
       to: "2026-12-20"
       timeZone: "UTC"
       weeks: ["2026-12-07","2026-12-14"]
-      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":2030,"costUsd":9002000002.11,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","total":1030,"byWeek":[1020,10]},{"model":null,"total":1000,"byWeek":[1000,0]}],"costByWeek":[1000001.01,9001000001.1]}
+      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":2030,"costUsd":9002000002.11,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","byWeek":[1020,10],"total":1030},{"model":null,"byWeek":[1000,0],"total":1000}],"costByWeek":[1000001.01,9001000001.1]}
       previous: {"tasksCompleted":0,"tasksCreated":0,"tokens":10,"costUsd":0,"pullRequestsMerged":null}
       previousFrom: "2026-11-23"
       previousTo: "2026-12-06"
@@ -166,7 +166,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
       to: "2026-12-20"
       timeZone: "UTC"
       weeks: ["2026-12-07","2026-12-14"]
-      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":30,"costUsd":2.11,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","total":30,"byWeek":[20,10]}],"costByWeek":[1.01,1.1]}
+      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":30,"costUsd":2.11,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","byWeek":[20,10],"total":30}],"costByWeek":[1.01,1.1]}
       previous: {"tasksCompleted":0,"tasksCreated":0,"tokens":10,"costUsd":0,"pullRequestsMerged":null}
       previousFrom: "2026-11-23"
       previousTo: "2026-12-06"
@@ -182,7 +182,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
       to: "2026-12-20"
       timeZone: "UTC"
       weeks: ["2026-12-07","2026-12-14"]
-      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":0,"costUsd":0.01,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","total":0,"byWeek":[0,0]}],"costByWeek":[0,0.01]}
+      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":0,"costUsd":0.01,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":"claude-opus-4-5","byWeek":[0,0],"total":0}],"costByWeek":[0,0.01]}
       previous: {"tasksCompleted":0,"tasksCreated":0,"tokens":null,"costUsd":null,"pullRequestsMerged":null}
       previousFrom: "2026-11-23"
       previousTo: "2026-12-06"
@@ -198,7 +198,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
       to: "2026-12-20"
       timeZone: "UTC"
       weeks: ["2026-12-07","2026-12-14"]
-      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":2000,"costUsd":0.01,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":null,"total":1000,"byWeek":[1000,0]},{"model":"claude-opus-4-5","total":1000,"byWeek":[1000,0]}],"costByWeek":[0.01,0]}
+      current: {"tasksCompleted":0,"tasksCreated":0,"tokens":2000,"costUsd":0.01,"pullRequestsMerged":null,"completedByWeek":[0,0],"createdByWeek":[0,0],"tokensByModel":[{"model":null,"byWeek":[1000,0],"total":1000},{"model":"claude-opus-4-5","byWeek":[1000,0],"total":1000}],"costByWeek":[0.01,0]}
       previous: {"tasksCompleted":0,"tasksCreated":0,"tokens":null,"costUsd":null,"pullRequestsMerged":null}
       previousFrom: "2026-11-23"
       previousTo: "2026-12-06"

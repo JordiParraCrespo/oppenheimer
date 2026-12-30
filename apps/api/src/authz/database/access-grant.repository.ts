@@ -3,10 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
-import { AccessGrantMapper } from '../authz.mapper';
 import type { AccessGrantEntity } from '../domain/access-grant.entity';
 import { AccessGrantOrmEntity } from './access-grant.orm-entity';
 import type { AccessGrantRepositoryPort } from './access-grant.repository.port';
+import { AccessGrantMapper } from './authz.mapper';
 
 @Injectable()
 export class AccessGrantRepository implements AccessGrantRepositoryPort {

@@ -161,3 +161,27 @@ func TestAStopAskedForWhileStartingIsNotAFailure(t *testing.T) {
 		j.want(t, "start store", "end store", "stop store")
 	})
 }
+
+// One session that trips a bug in the loop reading them all ended the process,
+// and with it every terminal open on the host.
+func TestAPartThatPanicsRunsAgainBesideTheRest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		j, runs := &journal{}, 0
+		loop := Part{Name: "loop", Critical: true, Run: func(ctx context.Context) error {
+			if runs++; runs == 1 {
+				panic("a session with no screen")
+			}
+			<-ctx.Done()
+			return nil
+		}}
+		if err := group(j.part("server"), loop).Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if runs != 2 {
+			t.Fatalf("ran %d times, want once more after the panic", runs)
+		}
+		j.want(t, "start server", "end server", "stop server")
+	})
+}

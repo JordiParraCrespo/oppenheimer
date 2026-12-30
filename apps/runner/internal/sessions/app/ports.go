@@ -126,6 +126,11 @@ type Worktrees interface {
 	// Remove deletes a worktree and prunes the record. A worktree already gone
 	// from disk is only pruned.
 	Remove(ctx context.Context, repo domain.Repository, path string, force bool) error
+	// RemoveUnfinished is Remove for the worktree of a create that was cut
+	// short, made for branch: half written or whole it goes, but for one with
+	// work in it, which is domain.ErrHasWork: a change, or a commit that is
+	// neither on origin nor in from ("" for nothing more).
+	RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error
 	// Exists reports whether a worktree is still on disk. Someone on the host
 	// may have deleted it by hand, and then the session cannot be pushed,
 	// kept or restarted, only closed.
@@ -194,18 +199,30 @@ type Classifier interface {
 	Classify(screen Screen, agent domain.Agent) (domain.State, string)
 }
 
-// Store persists the session map across restarts. It is a cache — the control
+// StoredSession is a session as the store kept it.
+type StoredSession struct {
+	domain.Session
+	// Rebooted says the machine started again after the session was saved: a
+	// session saved live was lost to that reboot, and a kept one is brought
+	// back (RecoverKept).
+	Rebooted bool
+}
+
+// Store persists the sessions across restarts. It is a cache — the control
 // plane is the source of truth and tmux is the live registry — that exists so
 // a runner which boots before the link comes up still knows which tmux
 // session is which.
 type Store interface {
-	Load() ([]domain.Session, error)
+	Load() ([]StoredSession, error)
+	// Save is given every session there is.
 	Save([]domain.Session) error
 }
 
 // Publisher receives state changes; the link forwards them to the control
 // plane.
 type Publisher interface {
+	// SessionChanged carries a session as it now stands. One stopped before it
+	// was made still has its Unfinished.
 	SessionChanged(session domain.Session)
 	// FirstPrompt carries a session's first message, read off the agent's
 	// transcript, to the control plane as `prompt.first`. It
@@ -283,6 +300,9 @@ type ProgramStatus interface {
 	// Read returns what the session's agent last reported, while its
 	// wrapper runs.
 	Read(sessionID string) (domain.ProgramReport, bool)
+	// Moved reports whether any agent may have reported since it was last
+	// asked. It is asked often, so it reads no report.
+	Moved() bool
 	// Forget drops what a session that ended left behind.
 	Forget(sessionID string)
 }
@@ -351,6 +371,10 @@ type Transcripts interface {
 	// in the transcript yet, as the decision it asks; false when there is none,
 	// or no transcript to read.
 	OpenQuestion(agent domain.Agent, conversation string) (domain.Decision, bool)
+	// OpenCommands is the shell commands the agent asked to run that have no
+	// result in the transcript yet, as it wrote them: what a permission dialog
+	// on its screen may be asking about.
+	OpenCommands(agent domain.Agent, conversation string) []string
 	// Teleported is the conversation an agent opened in dir on or after
 	// since, by the name its CLI gave it: what a session that continues a
 	// cloud one reads its transcript by, since the CLI names a teleported

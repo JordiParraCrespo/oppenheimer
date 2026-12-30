@@ -8,13 +8,9 @@ toolchain go1.26.12
 use (
 	./apps/runner
 	./e2e/netsim
-	./packages/go/auth
-	./packages/go/config
 	./packages/go/core
 	./packages/go/execx
-	./packages/go/health
 	./packages/go/httpx
-	./packages/go/postgres
 	./packages/go/selfupdate
 	./packages/go/ws
 )

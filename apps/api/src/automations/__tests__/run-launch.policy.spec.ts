@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventViewOf, webhookEventViewOf } from '../domain/run-launch.policy';
+import { eventViewOf, webhookEventViewOf } from '../domain/runs/run-launch.policy';
 import { routine, storedEvent } from './automation-rows.spec-support';
 
 /**

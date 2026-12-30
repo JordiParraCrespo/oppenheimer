@@ -1,3 +1,4 @@
+export { adminConfig } from './admin.config';
 export { appConfig } from './app.config';
 export { automationsConfig } from './automations.config';
 export { botsConfig } from './bots.config';

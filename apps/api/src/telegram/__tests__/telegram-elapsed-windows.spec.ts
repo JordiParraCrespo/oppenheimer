@@ -17,7 +17,6 @@ import { SendTelegramMessageCommandHandler } from '../commands/send-telegram-mes
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
 
 /**
  * The two elapsed windows the Telegram handlers draw from the clock: a bot's
@@ -82,9 +81,12 @@ function accountsHolding(account: TelegramAccountEntity): TelegramAccountReposit
 function messagesAt(sentAts: Date[]) {
   const rows = [...sentAts];
   const port = {
-    countBotSendsSince: vi.fn(
-      async (_ref, since: Date) => rows.filter((sentAt) => sentAt >= since).length,
-    ),
+    claimBotSend: vi.fn(async (_ref, since: Date, cap: number) => {
+      const sentInWindow = rows.filter((sent) => sent >= since).length;
+      return sentInWindow >= cap
+        ? { outcome: 'over_cap' as const, sentInWindow }
+        : { outcome: 'claimed' as const, claimId: 'claim-1' };
+    }),
     pruneBefore: vi.fn(async (_ref, before: Date, limit: number) => {
       const old = rows.filter((sentAt) => sentAt < before).slice(0, limit);
       for (const sentAt of old) rows.splice(rows.indexOf(sentAt), 1);
@@ -130,7 +132,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
       accountsHolding(account),
       messages.port,
       device,
-      new TelegramMessageMapper(),
     );
     const run = handler.execute(
       new SendTelegramMessageCommand({
@@ -155,9 +156,9 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
 
     await run;
 
-    const since = vi.mocked(messages.port.countBotSendsSince).mock.calls[0]?.[1];
+    const since = vi.mocked(messages.port.claimBotSend).mock.calls[0]?.[1];
     expect(since?.toISOString()).toBe(CUTOFF);
-    expect(messages.port.countBotSendsSince).toHaveBeenCalledTimes(1);
+    expect(messages.port.claimBotSend).toHaveBeenCalledTimes(1);
   });
 
   it(`sends at ${TELEGRAM_SENDS_PER_DAY - 1} sends in the window, and the one a millisecond older does not count`, async () => {
@@ -207,7 +208,6 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
     await new ReceiveTelegramMessagesCommandHandler(
       accountsHolding(connectedAccount()),
       messages.port,
-      new TelegramMessageMapper(),
       answers,
     ).execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [] }));
     return messages;

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 )
 
@@ -28,7 +29,7 @@ func statusHome(t *testing.T) (home, project string) {
 	t.Helper()
 	home = t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv(cli.EnvHome, filepath.Join(home, ".oppenheimer"))
+	t.Setenv(layout.EnvHome, filepath.Join(home, ".oppenheimer"))
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	project = filepath.Join(home, "w", "sessions", "bold-otter")
 	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o700); err != nil {
@@ -51,7 +52,7 @@ func TestTheStatusLineKeepsTheFiguresAndShowsThemWhenThePersonHasNone(t *testing
 	if got := runStatusLine(t, statusPayload(project)); got != "ctx 32% · 5h 23%\n" {
 		t.Fatalf("line = %q", got)
 	}
-	paths, err := cli.ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestTheStatusLineOfASessionsAgentKeepsWhichConversationItIsIn(t *testing.T)
 	if out.String() != "ctx 32% · 5h 23%\n" {
 		t.Fatalf("line = %q", out.String())
 	}
-	paths, err := cli.ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		t.Fatal(err)
 	}

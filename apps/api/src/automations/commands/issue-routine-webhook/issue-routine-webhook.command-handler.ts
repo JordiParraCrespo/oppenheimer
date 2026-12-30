@@ -7,13 +7,16 @@ import {
   AutomationWebhookSigningUnavailableError,
   AutomationWebhookTriggerMissingError,
 } from '../../application/automation-errors.factory';
-import { BotRoutineResolver } from '../../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_WEBHOOK_REPOSITORY, WEBHOOK_SECRET_SEALER } from '../../automations.di-tokens';
 import type {
   AutomationWebhookRepositoryPort,
   RoutineWebhookView,
 } from '../../database/automation-webhook.repository.port';
-import { issueSigningSecret, issueWebhookToken } from '../../domain/routine-webhook.policy';
+import {
+  issueSigningSecret,
+  issueWebhookToken,
+} from '../../domain/routines/routine-webhook.policy';
 import { IssueRoutineWebhookCommand } from './issue-routine-webhook.command';
 
 export interface IssuedWebhook {

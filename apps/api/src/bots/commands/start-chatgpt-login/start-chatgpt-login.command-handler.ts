@@ -1,11 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { ModelProviderResolver } from '../../application/model-provider.resolver';
+import { loginFlowText } from '../../application/model-access/chatgpt-sign-in.factory';
+import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
-import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
-import { chatgptLoginExpiry } from '../../domain/chatgpt-login.policy';
+import { chatgptLoginExpiry } from '../../domain/model-access/chatgpt-login.policy';
 import type { ChatgptLoginResponseDto } from '../../dtos/chatgpt-login.response.dto';
+import { ChatgptSignInResponseMapper } from '../../dtos/chatgpt-sign-in-response.mapper';
 import type { ChatgptAuthPort } from '../../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { StartChatgptLoginCommand } from './start-chatgpt-login.command';
@@ -25,7 +26,7 @@ export class StartChatgptLoginCommandHandler
     private readonly providers: ModelProviderResolver,
     @Inject(CHATGPT_AUTH) private readonly auth: ChatgptAuthPort,
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
-    private readonly mapper: ChatgptSignInMapper,
+    private readonly mapper: ChatgptSignInResponseMapper,
   ) {}
 
   async execute({ scope }: StartChatgptLoginCommand): Promise<ChatgptLoginResponseDto> {
@@ -33,7 +34,7 @@ export class StartChatgptLoginCommandHandler
     this.providers.assertConfigured();
     const code = await this.auth.requestDeviceCode();
     const expiresAt = chatgptLoginExpiry(new Date());
-    const flow = this.mapper.toLoginFlow({
+    const flow = loginFlowText({
       deviceAuthId: code.deviceAuthId,
       userCode: code.userCode,
       organizationId: scope.organizationId,

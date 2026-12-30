@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import { BotMemoryFactNotFoundError } from '../../application/bot-errors.factory';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact.repository.port';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { FindBotMemoryFactQuery } from './find-bot-memory-fact.query';
 
 /** No route of its own: adding and editing a fact read their answer back through it. */

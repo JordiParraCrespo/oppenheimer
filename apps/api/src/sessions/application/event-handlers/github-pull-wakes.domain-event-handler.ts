@@ -3,11 +3,15 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { followedPullEvent } from '../../../github/domain/github-pull-event.policy';
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { githubWakeText, isOwnersOwnWord, wakeIds } from '../../domain/session-wake.policy';
+import {
+  githubWakeText,
+  isOwnersOwnWord,
+  wakeIds,
+} from '../../domain/activity/session-wake.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_WAKES, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
+import type { SessionWakesPort } from '../activity/session-wakes.port';
 import { SessionOwnerGithubResolver } from '../session-owner-github.resolver';
-import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
  * A GitHub event on a pull request: wake the open sessions in its workspace

@@ -1,6 +1,6 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
-import { sumCosts } from '../../sessions/domain/session-cost.policy';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
+import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
 
 /** A session's row on the Sessions tab: its activity, your time on it, its cost, the tasks holding it. */

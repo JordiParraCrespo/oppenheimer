@@ -1,11 +1,12 @@
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
-import { persistedCauseSummaryOf } from '../domain/run-cause.policy';
+import { persistedCauseSummaryOf } from '../domain/runs/run-cause.policy';
 import {
   eventCauseSummary,
   manualCauseSummary,
   webhookCauseSummary,
-} from '../domain/run-launch.policy';
+} from '../domain/runs/run-launch.policy';
+import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
 
 /**
  * A stored run's cause, read back from the `causeSummary` jsonb whatever a
@@ -85,6 +86,7 @@ describe('persistedCauseSummaryOf', () => {
 
 describe('a stored cause through the run mapper', () => {
   const mapper = new AutomationRunMapper();
+  const responseMapper = new AutomationRunResponseMapper();
   const row = (causeSummary: unknown, cause: string, sessionNamed = false) => ({
     id: 'r1',
     automationId: 'a1',
@@ -101,21 +103,21 @@ describe('a stored cause through the run mapper', () => {
   });
 
   it('lists a legacy row with no words instead of failing the runs list', () => {
-    const response = mapper.toResponse(mapper.readModelOf(row(null, 'event')));
+    const response = responseMapper.toResponse(mapper.readModelOf(row(null, 'event')));
     expect({ ...response.causeSummary }).toEqual(LEGACY);
     expect(response.title).toBe('Nightly audit · run');
   });
 
   it("titles a webhook run by its cause's label, and a manual one as a manual run", () => {
     const webhook = mapper.readModelOf(row(webhookCauseSummary(), 'event'));
-    expect(mapper.toSummary(webhook).title).toBe('Nightly audit · webhook');
+    expect(responseMapper.toSummary(webhook).title).toBe('Nightly audit · webhook');
     const manual = mapper.readModelOf(row(manualCauseSummary(), 'manual'));
-    expect(mapper.toResponse(manual).title).toBe('Nightly audit · manual run');
+    expect(responseMapper.toResponse(manual).title).toBe('Nightly audit · manual run');
   });
 
   it('titles a run by the name its session was given, whatever its cause', () => {
     const named = mapper.readModelOf(row(webhookCauseSummary(), 'event', true));
-    expect(mapper.toResponse(named).title).toBe('Fix flaky test');
+    expect(responseMapper.toResponse(named).title).toBe('Fix flaky test');
   });
 
   it('reads the same cause when loading the run aggregate', () => {

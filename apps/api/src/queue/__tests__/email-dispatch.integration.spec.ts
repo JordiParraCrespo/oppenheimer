@@ -17,8 +17,8 @@ import {
 import { EMAIL_JOB_OPTIONS } from '../../config/queue-options.config';
 import { localeResolverFake } from '../../profile/__tests__/profile-collaborators.spec-support';
 import { LOCALE_RESOLVER } from '../../profile/profile.di-tokens';
-import { EmailJobMapper } from '../email-job.mapper';
 import { EmailProcessor } from '../infrastructure/email.processor';
+import { EmailJobMapper } from '../infrastructure/email-job.mapper';
 import { JobFailureReportingAdapter } from '../infrastructure/job-failure-reporting.adapter';
 
 const TO = 'ana.private@example.com';

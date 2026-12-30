@@ -8,6 +8,8 @@ export interface ChatSending {
   text: string;
   /** How many files went with it, already pasted into the prompt; 0 for words alone. */
   files: number;
+  /** The images among them, to draw until the transcript's own previews arrive. */
+  images: readonly File[];
 }
 
 /** What the matching reads of a turn: its id, and the prompt that opened it. */
@@ -91,18 +93,22 @@ export class SentMessages {
    * A message just typed, after the turn `after` (none when the chat has no
    * turn yet). `into` is the step count of that turn when it is still
    * running: the agent takes such a message at its next call, into that
-   * turn, where it opens no prompt, so the turn's next step lets it go.
-   * Its wait starts at the next `pace`.
+   * turn. Claude Code's comes back as a prompt; for one that does not, the
+   * turn's next step lets it go. Its wait starts at the next `pace`.
    */
   start(
     text: string,
     after: string | null,
-    { files = 0, into = null }: { files?: number; into?: number | null } = {},
+    {
+      files = 0,
+      images = [],
+      into = null,
+    }: { files?: number; images?: readonly File[]; into?: number | null } = {},
   ): ChatSending {
     this.ids += 1;
     const id = `sending-${this.ids}`;
     this.anchors.set(id, { after, into, timer: null });
-    return { id, text, files };
+    return { id, text, files, images };
   }
 
   /** Holds every wait while the agent works, and starts them again from nothing once it is free. */

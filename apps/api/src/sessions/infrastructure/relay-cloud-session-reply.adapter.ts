@@ -7,7 +7,7 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   CloudSessionReplyOutcome,
   CloudSessionReplyPort,
-} from '../application/cloud-session-reply.port';
+} from '../application/cloud/cloud-session-reply.port';
 
 /**
  * How long a send may take. The runner gives `claude -p … --cloud` 45 s and

@@ -28,7 +28,11 @@ export class ListMyWorkspacesHttpController {
   @Version('1')
   @RequireScopes('workspaces:read')
   @CheckPolicies({ action: 'read', subject: 'Workspace' })
-  @ApiOperation({ summary: "List the caller's workspaces" })
+  @ApiOperation({
+    summary: "List the caller's workspaces",
+    description:
+      'Across every organization the caller belongs to. A credential restricted to some organizations sees only theirs.',
+  })
   @ApiResponse({ status: 200, type: [WorkspaceResponseDto] })
   listMine(
     @Req() req: Request,

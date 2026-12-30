@@ -27,7 +27,7 @@ This rule covers any code that calls a system we do not run, whether through
 
 ## Before writing the adapter: know the budget
 
-Write these down in the adapter's doc comment, or in the module's product note
+Write these down in the adapter's doc comment, or in the module's README
 when it has one. A reviewer should not have to look them up.
 
 1. **What is counted, and against what.** Per App, per installation, per
@@ -118,10 +118,10 @@ of running into the limit again.
   stacks share one such type, `LlmRateLimitError` (`backend-llm`, which
   `backend-agents` also throws), so a caller handles a model's rate limit
   once whichever stack refused. `agents-sdk`, the bots' own loop,
-  reports one as a `ModelError` of kind `rate_limited` with `resetAt`, one
-  of its six kinds, since its `FailoverPolicy` decides on all of them. What
-  plugs it in behind the `BotEngine` port throws that as
-  `LlmRateLimitError`, so callers still handle one type.
+  reports one as a `ModelError` of kind `rate_limited` with `resetAt`, since
+  its `FailoverPolicy` decides on every kind. What plugs it in behind the
+  `BotEngine` port throws that as `LlmRateLimitError`, so callers still handle
+  one type.
 - **A background job** (BullMQ) does not retry a rate limit on its own
   schedule. When the limit covers the whole provider, the worker holds the
   queue with `queue.rateLimit(ms)` and throws `Worker.RateLimitError()`, which
@@ -129,7 +129,7 @@ of running into the limit again.
   spending an attempt. The email worker is the example. When the limit covers
   one job, move that job to delayed until the reset.
 - **Go** (`apps/runner`) has no shared limiter yet. A runner adapter that
-  calls a third party follows the same five steps.
+  calls a third party follows the same steps.
 
 ## Spend less before you limit more
 

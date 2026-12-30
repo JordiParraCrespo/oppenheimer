@@ -11,9 +11,9 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
+import { HostPairingTokenResponseMapper } from '../../dtos/host-pairing-token-response.mapper';
 import { PairingTokenPageResponseDto } from '../../dtos/pairing-token.response.dto';
-import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { FindPairingTokensPageQuery } from './find-pairing-tokens-page.query';
 
 @ApiTags('Hosts')
@@ -25,7 +25,7 @@ import { FindPairingTokensPageQuery } from './find-pairing-tokens-page.query';
 export class FindPairingTokensPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: HostPairingTokenMapper,
+    private readonly mapper: HostPairingTokenResponseMapper,
   ) {}
 
   @Get('pairing/page')

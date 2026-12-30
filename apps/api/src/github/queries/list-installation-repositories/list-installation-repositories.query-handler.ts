@@ -8,7 +8,7 @@ import {
 import {
   installationRepositoriesKey,
   REPOSITORIES_TTL_SECONDS,
-} from '../../application/repository-cache.policy';
+} from '../../application/repositories/repository-cache.policy';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import type {

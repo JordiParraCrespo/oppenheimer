@@ -8,7 +8,7 @@ import { provisionedUser, reloadFromServer, signInAs } from '../../support/web';
  *
  * One bot's whole life outside the chat: made blank from the Employees
  * sidebar, greeted in its chat (which says its provider needs a key first), renamed and
- * recoloured on Profile, moved into a new sidebar group, its INSTRUCTIONS.md
+ * given another character on Profile, moved into a new sidebar group, its INSTRUCTIONS.md
  * edited and reverted, a fact added, reworded and forgotten, a home host
  * picked and saved, and deleted. The host is paired but no runner dials in:
  * Home host is about what the control plane holds.
@@ -66,15 +66,16 @@ test('a bot from New bot to Delete bot', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Export' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Clear history' })).toBeDisabled();
 
-  // A colour is a draft until Save, then the server's, and still after a reload.
-  await page.getByRole('button', { name: 'Coral' }).click();
-  await expect(page.getByRole('button', { name: 'Coral' })).toHaveAttribute('aria-pressed', 'true');
-  expect((await getBot(owner.api, botId)).avatarColor).not.toBe('coral');
+  // A character (an avatar colour) is a draft until Save, then the server's, and still after a reload.
+  // Oppie, because no bot is named that at random, so none starts as it.
+  await page.getByRole('button', { name: 'Oppie' }).click();
+  await expect(page.getByRole('button', { name: 'Oppie' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await getBot(owner.api, botId)).avatarColor).not.toBe('tangerine');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
-  await expect.poll(async () => (await getBot(owner.api, botId)).avatarColor).toBe('coral');
+  await expect.poll(async () => (await getBot(owner.api, botId)).avatarColor).toBe('tangerine');
   await reloadFromServer(page);
-  await expect(page.getByRole('button', { name: 'Coral' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Oppie' })).toHaveAttribute('aria-pressed', 'true');
 
   // A new group in the sidebar, and the bot moved into it from its row's menu.
   await page.getByRole('link', { name: 'Open chat' }).click();

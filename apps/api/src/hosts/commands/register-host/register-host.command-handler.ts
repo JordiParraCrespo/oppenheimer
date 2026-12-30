@@ -9,8 +9,8 @@ import {
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../domain/host.entity';
-import { hashPairingTokenSecret } from '../../domain/pairing-token-secret.factory';
-import { HostMapper } from '../../host.mapper';
+import { registerPropsOf } from '../../domain/host-registration.factory';
+import { hashPairingTokenSecret } from '../../domain/pairing/pairing-token-secret.factory';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';
 import { RunnerReleaseConfig } from '../../infrastructure/runner-release.config';
@@ -43,7 +43,6 @@ export class RegisterHostCommandHandler
     private readonly hosts: HostRepositoryPort,
     @Inject(HOST_PAIRING_TOKEN_REPOSITORY)
     private readonly tokens: HostPairingTokenRepositoryPort,
-    private readonly mapper: HostMapper,
     private readonly release: RunnerReleaseConfig,
   ) {}
 
@@ -67,7 +66,7 @@ export class RegisterHostCommandHandler
       now: new Date(),
       host: (token) =>
         HostEntity.register(
-          this.mapper.toRegisterProps({
+          registerPropsOf({
             id: token.redeemedHostId,
             ownerUserId: token.ownerUserId,
             // The token named the machine before it existed, which is the whole

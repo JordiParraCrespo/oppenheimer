@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { WorkspaceRepository } from '../../github/application/pull-request-access.port';
-import type { PullRequestDirectoryPort } from '../../github/application/pull-request-directory.port';
+import type { WorkspaceRepository } from '../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestDirectoryPort } from '../../github/application/pull-requests/pull-request-directory.port';
 import { addressKeyOf } from '../../github/domain/repository-address.policy';
 import { PULL_REQUEST_DIRECTORY } from '../../github/github.di-tokens';
 import type { WatchedRepositoryRepositoryPort } from '../database/watched-repository.repository.port';

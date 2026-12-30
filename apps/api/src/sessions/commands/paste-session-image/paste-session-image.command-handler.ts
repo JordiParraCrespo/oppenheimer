@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { sniffSessionFile } from '@oppenheimer/shared/protocol';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import {
   SessionHostCannotTakeFileError,
   SessionHostOfflineError,
@@ -15,7 +15,7 @@ import { PasteSessionImageCommand } from './paste-session-image.command';
 /**
  * Hands a file (an image, a PDF, text) to a session's window: the runner pulls it, saves it on the host and
  * pastes its path into the prompt, because the agent reads its host's clipboard, never
- * the browser's (`product/design/console/screens.md`).
+ * the browser's.
  *
  * **Nothing is appended**: a pasted image is input, like a keystroke. A runner's
  * refusal is the one thing worth writing down, and the relay writes its

@@ -24,9 +24,9 @@ import type {
   SessionLaunchSpec,
   SessionPrepareSpec,
   SessionTerminalWatchSpec,
-} from '../application/session-dispatch.port';
-import { runnerTakesPlace } from '../domain/runner-refusal.policy';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
+} from '../application/launch/session-dispatch.port';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import { runnerTakesPlace } from '../domain/launch/runner-refusal.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 
 const OFFLINE: SessionDispatchOutcome = { delivered: false, hints: ['host_offline'] };

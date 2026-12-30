@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { type KeysetPage, QueryBase } from '@oppenheimer/backend-ddd';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 
 /** One page of the facts about the person, and how many their bots keep in all. */
 export interface PersonFactPage extends KeysetPage<BotMemoryFactEntity> {

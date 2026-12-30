@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { SessionChangesResponse } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import type { SessionChangesPort } from '../../application/session-changes.port';
+import type { SessionChangesPort } from '../../application/checkouts/session-changes.port';
 import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import { SessionChangesMapper } from '../../session-changes.mapper';
+import { SessionChangesResponseMapper } from '../../dtos/session-changes-response.mapper';
 import { SESSION_CHANGES } from '../../sessions.di-tokens';
 import { FindSessionChangesQuery } from './find-session-changes.query';
 
@@ -41,7 +41,7 @@ export class FindSessionChangesQueryHandler
         return {
           state: 'listed',
           scope: query.compare,
-          checkouts: outcome.checkouts.map(SessionChangesMapper.toResponse),
+          checkouts: outcome.checkouts.map(SessionChangesResponseMapper.toResponse),
         };
       case 'host_offline':
       case 'not_supported':

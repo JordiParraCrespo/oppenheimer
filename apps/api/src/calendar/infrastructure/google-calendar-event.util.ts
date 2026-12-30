@@ -1,3 +1,4 @@
+import { addCalendarDays } from '@oppenheimer/shared/time';
 import type { ProviderCalendarEvent } from './calendar-provider.port';
 import { type MeetingLinkSource, meetingUrlOf } from './google-meeting-link.util';
 
@@ -23,12 +24,6 @@ interface GoogleEvent extends MeetingLinkSource {
 function asEvents(input: unknown): GoogleEvent[] {
   const items = (input as { items?: unknown })?.items;
   return Array.isArray(items) ? (items as GoogleEvent[]) : [];
-}
-
-/** The next calendar day of `YYYY-MM-DD`. */
-export function nextDay(date: string): string {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -77,11 +72,11 @@ export function googleEventsToProvider(
       // years would otherwise cost a step per day of its life on every read.
       // Dates are `YYYY-MM-DD`, so they compare as strings; the event's end is
       // exclusive and the range's `to` inclusive.
-      const end = event.end?.date ?? nextDay(event.start.date);
-      const afterRange = nextDay(range.to);
+      const end = event.end?.date ?? addCalendarDays(event.start.date, 1);
+      const afterRange = addCalendarDays(range.to, 1);
       const first = event.start.date > range.from ? event.start.date : range.from;
       const stop = end < afterRange ? end : afterRange;
-      for (let day = first; day < stop; day = nextDay(day)) {
+      for (let day = first; day < stop; day = addCalendarDays(day, 1)) {
         out.push({
           ...base,
           id: `${event.id}:${day}`,

@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotOpenTab } from '@/features/bots/sections/bot-open-tab';
-import { BotSideChat } from '@/features/bots/sections/bot-side-chat';
-import { SessionScreen } from '@/features/sessions/screens/session';
-import { SessionTabs } from '@/features/sessions/sections/session-tabs';
+import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
+import { BotSideChat } from '@/bots/bot-side-chat/bot-side-chat';
+import { SessionScreen } from '@/sessions/screens/session';
+import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
 
 /**
  * One session. The screen owns the pane — a terminal sizes itself from the box
@@ -21,7 +21,7 @@ function SessionRoute() {
   // Keyed by the id: moving between two sessions is a different terminal, a
   // different socket and a different scrollback, not the same component with
   // new props. Without it xterm would keep the previous session's grid.
-  // A bot's chat in the side pane and a bot's tab are the bots feature's, the
+  // A bot's chat in the side pane and a bot's tab are the bots module's, the
   // tabs this one's: the route composes them.
   return (
     <SessionScreen

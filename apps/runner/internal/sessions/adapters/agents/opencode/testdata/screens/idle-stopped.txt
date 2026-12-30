@@ -1,0 +1,40 @@
+     Let me look.
+
+  ┃
+  ┃  # Questions
+  ┃
+  ┃  Which total should an empty wallet have?
+  ┃  Zero
+  ┃
+
+     Done with that.
+
+     ▣  Build · Claude Opus 5.6 · 4.1s
+
+  ┃
+  ┃  wait for it
+  ┃
+
+     + Thought: 179ms
+
+     Let me look.
+
+  ┃
+  ┃  $ sleep 60
+  ┃
+  ┃  (no output)
+  ┃
+  ┃  <shell_metadata>
+  ┃  User aborted the command
+  ┃  </shell_metadata>
+  ┃
+
+     ▣  Build · Claude Opus 5.6 · interrupted
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Claude Opus 5.6 Stand-in
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   /tmp/oc/app                                                                    8.4K (4%)  ctrl+p commands
+

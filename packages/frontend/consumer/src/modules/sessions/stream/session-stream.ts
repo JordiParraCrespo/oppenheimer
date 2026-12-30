@@ -11,6 +11,7 @@ import {
 } from './attach-socket';
 import type { PeerFactory } from './direct-path';
 import { PathSwitch, type RelayPath } from './path-switch';
+import { type InputReceived, joined, type Typed, TypedKeys } from './typed-keys';
 
 /**
  * Which way a terminal's bytes travel: the relay or a direct channel,
@@ -100,8 +101,8 @@ export interface SessionStream {
   /**
    * Skip the rest of the wait before the next reconnect and dial now: the
    * reader pressed Retry, the browser came back online, or the tab became
-   * visible again. Does nothing while a dial is already in flight, once the
-   * stream is live, or once it has ended.
+   * visible again. A dial already in flight goes on, and if it fails the next
+   * one comes soon. Does nothing once the stream is live or has ended.
    */
   reconnectNow(): void;
   dispose(): void;
@@ -180,6 +181,9 @@ function endOfMintFailure(error: unknown): StreamEnd | null {
   }
 }
 
+/** How long an attachment holds before the host's closing it is no longer a pattern. */
+const SETTLED_MS = 10_000;
+
 type DataListener = (chunk: Uint8Array | string, consumed: () => void) => void;
 
 /**
@@ -213,9 +217,18 @@ export class AttachSessionStream implements SessionStream {
   private epoch = 0;
   private socket: WebSocket | null = null;
   private attached = false;
+  /** Attached, and the host has said what it has of the typing: keys go straight out. */
+  private typing = false;
+  /** The host counts the typing, so it can say what a lost path swallowed. */
+  private counted = false;
+  /** What was typed and may not have reached the host. */
+  private readonly keys = new TypedKeys();
   private attempt = 0;
+  /** When the host took this attachment, and how many it closed soon after in a row. */
+  private liveAt = 0;
+  private closedEarly = 0;
   private cancelRetry: (() => void) | null = null;
-  /** Between a failed dial and the next one, the one time `reconnectNow` may act. */
+  /** Between a failed dial and the next one, when `reconnectNow` dials. */
   private waiting = false;
   private viewport: { cols: number; rows: number } | null = null;
   /** The reason a `closed` control frame named, read back when the close follows. */
@@ -232,6 +245,7 @@ export class AttachSessionStream implements SessionStream {
       schedule: this.schedule,
       tell: (message) => this.tell(message),
       deliver: (bytes) => this.emit(bytes, this.epoch),
+      lost: () => this.redial(),
     });
     void this.connect();
   }
@@ -264,9 +278,57 @@ export class AttachSessionStream implements SessionStream {
   }
 
   send(data: string): void {
-    if (!this.attached || this.socket?.readyState !== WebSocket.OPEN || data.length === 0) return;
+    if (this.disposed || data.length === 0) return;
+    const typed = this.keys.typed(data, this.encoder.encode(data));
+    if (this.typing && this.socket?.readyState === WebSocket.OPEN) {
+      for (const frame of typed) this.type([frame], this.socket);
+    } else this.keys.hold(typed);
+  }
+
+  private type(frame: Typed[], socket: WebSocket): void {
+    if (frame.length === 0) return;
+    const bytes = joined(frame);
+    if (bytes.byteLength > 0) this.paths.send(bytes, (onRelay) => socket.send(onRelay));
+    this.keys.record(frame);
+  }
+
+  /** The host took this attachment: what it has not got of the typing goes first. */
+  private resumeTyping(received: InputReceived | null): void {
     const socket = this.socket;
-    this.paths.send(this.encoder.encode(data), (bytes) => socket.send(bytes));
+    if (this.typing || socket?.readyState !== WebSocket.OPEN) return;
+    this.keys.resume(received);
+    this.catchUp(socket, this.epoch);
+  }
+
+  /** Types what is waiting, in order; keys typed meanwhile wait behind it. */
+  private catchUp(socket: WebSocket, thisEpoch: number): void {
+    let wait = this.keys.nextIn();
+    while (wait === 0) {
+      this.type(this.keys.take(), socket);
+      wait = this.keys.nextIn();
+    }
+    if (wait === null) {
+      this.typing = true;
+      return;
+    }
+    this.schedule(() => {
+      // A connection lost meanwhile leaves the rest waiting for the next one.
+      if (thisEpoch !== this.epoch || socket.readyState !== WebSocket.OPEN) return;
+      this.type(this.keys.take(), socket);
+      this.catchUp(socket, thisEpoch);
+    }, wait);
+  }
+
+  /**
+   * A direct path ended under the terminal, with keys on it that may not have
+   * arrived. A new attachment is what asks the host, so it dials one; with
+   * nothing sent, or a host that does not count, the relay carries on.
+   */
+  private redial(): void {
+    if (this.disposed || !this.attached || !this.counted || !this.keys.unsure) return;
+    const old = this.socket;
+    void this.connect();
+    old?.close(1000, 'direct path lost');
   }
 
   askOlderChat(before: number): void {
@@ -289,16 +351,18 @@ export class AttachSessionStream implements SessionStream {
   resize(cols: number, rows: number): void {
     if (cols < 1 || rows < 1) return;
     this.viewport = { cols, rows };
-    this.tell({ type: 'resize', cols, rows, chatTail: true });
+    this.tell({ type: 'resize', cols, rows, chatTail: true, inputStream: this.keys.stream });
   }
 
   reconnectNow(): void {
-    if (this.disposed || !this.waiting) return;
+    if (this.disposed) return;
+    // A fresh start: the reader or the network said now, so the next failure
+    // waits the ladder's first step rather than its thirty seconds. So does
+    // that of a dial in flight, which left before they said it.
+    this.attempt = 0;
+    if (!this.waiting) return;
     this.cancelRetry?.();
     this.waiting = false;
-    // A fresh start: the reader or the network said now, so the next failure
-    // waits the ladder's first step rather than its thirty seconds.
-    this.attempt = 0;
     void this.connect();
   }
 
@@ -312,6 +376,7 @@ export class AttachSessionStream implements SessionStream {
     this.chatListeners.clear();
     this.historyListeners.clear();
     this.paths.dispose();
+    this.keys.clear();
     const open = this.socket;
     this.socket = null;
     if (open && (open.readyState === WebSocket.OPEN || open.readyState === WebSocket.CONNECTING)) {
@@ -340,6 +405,7 @@ export class AttachSessionStream implements SessionStream {
 
   /** Over for good: say why, then say closed, and never dial again. */
   private end(reason: StreamEnd): void {
+    this.keys.clear();
     this.cancelRetry?.();
     this.waiting = false;
     for (const listener of this.endListeners) listener(reason);
@@ -365,7 +431,9 @@ export class AttachSessionStream implements SessionStream {
   private async connect(): Promise<void> {
     if (this.disposed) return;
     const thisEpoch = ++this.epoch;
+    this.keys.away();
     this.attached = false;
+    this.typing = false;
     this.closedReason = null;
     this.paths.reset();
     let ticket: { ticket: string; url: string };
@@ -392,7 +460,7 @@ export class AttachSessionStream implements SessionStream {
       if (thisEpoch !== this.epoch) return;
       // `chatTail`: this stream can ask for a chat's older turns
       // (`askOlderChat`), so its host may send the conversation tail first.
-      if (this.viewport) this.tell({ type: 'resize', ...this.viewport, chatTail: true });
+      if (this.viewport) this.resize(this.viewport.cols, this.viewport.rows);
     };
     ws.onmessage = (event: MessageEvent) => {
       if (thisEpoch !== this.epoch) return;
@@ -411,13 +479,20 @@ export class AttachSessionStream implements SessionStream {
     ws.onclose = (event: CloseEvent) => {
       if (thisEpoch !== this.epoch) return;
       this.socket = null;
+      this.keys.away();
       this.attached = false;
+      this.typing = false;
       this.paths.reset();
       if (this.disposed) return;
       const final = this.closedReason ?? FINAL_CLOSE_CODES.get(event.code);
       if (final) {
         this.end(final);
         return;
+      }
+      if (event.code === ATTACH_CLOSE_CODES.REATTACH) {
+        // One that is closed again each time it opens waits longer each time.
+        this.closedEarly = Date.now() - this.liveAt < SETTLED_MS ? this.closedEarly + 1 : 0;
+        this.attempt = this.closedEarly;
       }
       // Host offline, link lost, a relay restart, a dropped radio: the ladder.
       this.retry(event.code === ATTACH_CLOSE_CODES.HOST_OFFLINE ? 'offline' : 'connecting');
@@ -435,7 +510,11 @@ export class AttachSessionStream implements SessionStream {
         this.attached = true;
         this.answersHistory = message.history === true;
         this.attempt = 0;
+        this.liveAt = Date.now();
         this.setStatus('live');
+        // A host that counts says what it has first (`input.received`).
+        this.counted = message.input === true;
+        if (!this.counted) this.resumeTyping(null);
         if (message.direct) this.paths.invited(message.direct.iceServers, message.direct.hostId);
         return;
       case 'direct.answer':
@@ -451,6 +530,9 @@ export class AttachSessionStream implements SessionStream {
         return;
       case 'closed':
         this.closedReason = message.reason;
+        return;
+      case 'input.received':
+        this.resumeTyping(message);
         return;
       case 'chat':
         for (const listener of this.chatListeners) listener(message);

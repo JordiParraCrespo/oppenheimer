@@ -11,6 +11,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // lanePortList prefixes one lane per session: reading every process's
@@ -35,10 +36,6 @@ func New(ports *app.Service, port link.Port, logger *slog.Logger) *Handler {
 	return &Handler{ports: ports, port: port, logger: logger}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypePortList, link.TypePortOpen, link.TypePortClose}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.ports == nil {
 		return nil
@@ -48,33 +45,27 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypePortList:
-		var m link.PortList
-		if msg.Decode(&m) == nil {
-			h.port.Run(lanePortList+m.SessionID, func() { h.list(h.port.Life(), m) })
-		}
-	case link.TypePortOpen:
-		var m link.PortOpen
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.PortList) {
+			h.port.Run(lanePortList+m.SessionID, m, func() { h.list(h.port.Life(), m) })
+		}),
+		link.On(func(m link.PortOpen) {
 			// One per connection a page makes, so never queued behind another.
 			// Known as dialling from here, so a port.close that overtakes the
 			// dial is not lost.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
 			streams.Dialing(m.AttachmentID)
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.open(m, epoch)
 				}
-			}()
-		}
-	case link.TypePortClose:
-		var m link.PortClose
-		if msg.Decode(&m) == nil {
+			})
+		}),
+		link.On(func(m link.PortClose) {
 			link.HangUpTunnel(h.port.Streams(), m.AttachmentID)
-		}
+		}),
 	}
 }
 
@@ -94,7 +85,7 @@ func (h *Handler) list(ctx context.Context, m link.PortList) {
 		if len(ports) == listingMax {
 			break
 		}
-		ports = append(ports, link.ListedPort{Port: l.Port, Process: cut(l.Process, 100)})
+		ports = append(ports, link.ListedPort{Port: l.Port, Process: wiretext.Fit(l.Process, 100)})
 	}
 	_ = h.port.Send(link.PortListing{Type: link.TypePortListing, CommandID: m.CommandID, Ports: ports})
 }
@@ -120,12 +111,4 @@ func (h *Handler) open(m link.PortOpen, epoch uint64) {
 	}
 	_ = h.port.Send(link.PortOpened{Type: link.TypePortOpened, AttachmentID: t.ID()})
 	t.Start(ctx)
-}
-
-// cut keeps the first n bytes of s.
-func cut(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

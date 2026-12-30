@@ -1,4 +1,4 @@
-import { cloudSessionIdOf } from '../domain/cloud-session-id.policy';
+import { cloudSessionIdOf } from '../domain/cloud/cloud-session-id.policy';
 
 const OWNER = { organizationId: 'org-1', userId: 'user-1' };
 const CHECKOUT = { installationId: 'installation-1', githubRepoId: 7 };

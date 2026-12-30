@@ -1,9 +1,8 @@
 'use client';
 
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
+import { useFeatureFlag, useSubscription } from '@oppenheimer/frontend-core/react';
 import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { CONSUMER_CONFIG } from '../config';
 import { artifactsKeys } from './artifacts.keys';
 import { automationsKeys } from './automations.keys';
@@ -11,9 +10,11 @@ import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { hostsKeys } from './hosts.keys';
 import { inboxKeys } from './inbox.keys';
+import { mailKeys } from './mail.keys';
 import { projectsKeys } from './projects.keys';
 import { sessionsKeys } from './sessions.keys';
 import { tasksKeys } from './tasks.keys';
+import { whatsappKeys } from './whatsapp.keys';
 import { setWorkspaceStream } from './workspace-stream-status';
 
 /**
@@ -134,6 +135,10 @@ const REFRESHES: RefreshTable = {
   'inboxMark.changed': [{ prefix: inboxKeys.marks(), announcesEvery: true }],
   // A report posted and a report answered each raise it: the Inbox's open reports.
   'inboxReport.changed': [{ prefix: inboxKeys.reports(), announcesEvery: true }],
+  // A number or a Gmail account dropped, or came back: the Inbox's items and
+  // Settings. Pairing codes and renames are not announced.
+  'whatsappAccount.changed': [{ prefix: whatsappKeys.accounts(), announcesEvery: false }],
+  'gmailConnection.changed': [{ prefix: mailKeys.connections(), announcesEvery: false }],
   'artifact.changed': [
     { prefix: artifactsKeys.list(), announcesEvery: true },
     {
@@ -234,8 +239,7 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
   const enabled = useFeatureFlag('workspace_event_stream');
 
   // Subscribes to the API's event stream, an outside system, while the flag and a workspace hold.
-  useEffect(() => {
-    if (!enabled || !workspaceId) return;
+  useSubscription(enabled && workspaceId ? workspaceId : null, () => {
     const stream = app.organizations.openEvents();
     let live = false;
     const offStatus = stream.onStatus((status) => {
@@ -253,5 +257,5 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
       stream.dispose();
       setWorkspaceStream(queryClient, false, covers);
     };
-  }, [app, queryClient, enabled, workspaceId]);
+  });
 }

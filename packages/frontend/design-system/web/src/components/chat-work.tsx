@@ -196,6 +196,12 @@ const TOOL_CALL_OUTPUT_LABELS: ToolCallOutputLabels = {
 /** How many lines a call's output draws before "+N lines", as Codex's transcript caps a call. */
 const TOOL_CALL_OUTPUT_LINES = 5;
 
+function outputToggleLabel(label: ToolCallOutputLabels, expanded: boolean, hidden: number): string {
+  if (expanded) return label.less;
+  if (hidden > 0) return label.more(hidden);
+  return label.full;
+}
+
 function ToolCallOutput({
   maxLines = TOOL_CALL_OUTPUT_LINES,
   labels,
@@ -222,7 +228,7 @@ function ToolCallOutput({
           onClick={() => setExpanded(!expanded)}
           className="mt-1.5 self-start rounded-xs font-sans text-[12px] text-term-dim outline-none hover:text-term-fg focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {expanded ? label.less : clipped.hidden > 0 ? label.more(clipped.hidden) : label.full}
+          {outputToggleLabel(label, expanded, clipped.hidden)}
         </button>
       ) : null}
     </span>

@@ -1,4 +1,4 @@
-import type { PullRequestScope } from '@oppenheimer/shared';
+import type { PullRequestMergeBlocker, PullRequestScope } from '@oppenheimer/shared';
 import { Time } from '@oppenheimer/shared/time';
 import { type ReviewVerdict, verdictsByReviewer } from './pull-request-reviewer.policy';
 
@@ -17,15 +17,7 @@ export interface MergeFacts {
 }
 
 /** What holds a pull request, first match wins, so the queue names the one thing to do next. */
-export type MergeBlocker =
-  | 'draft'
-  | 'conflicts'
-  | 'checks_failing'
-  | 'checks_running'
-  | 'checks_unavailable'
-  | 'changes_requested'
-  | 'behind'
-  | 'approval_required';
+export type MergeBlocker = PullRequestMergeBlocker;
 
 /**
  * GitHub says the branch does not merge cleanly. While it is still computing

@@ -1,0 +1,6 @@
+{
+  // The core without Node's types, so `process` or `Buffer` in it does not compile.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": [], "lib": ["ES2022"] },
+  "exclude": ["src/node", "src/**/__tests__/**"]
+}

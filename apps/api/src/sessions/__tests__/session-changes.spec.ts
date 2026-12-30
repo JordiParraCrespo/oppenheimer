@@ -2,11 +2,11 @@ import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/prot
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { linkRegistryFake, linkRepliesFake } from '../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import type { LinkReply } from '../../links/application/link-replies.port';
-import type { SessionChangesOutcome } from '../application/session-changes.port';
+import type { SessionChangesOutcome } from '../application/checkouts/session-changes.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { RelaySessionChangesAdapter } from '../infrastructure/relay-session-changes.adapter';

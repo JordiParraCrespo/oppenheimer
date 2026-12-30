@@ -13,17 +13,19 @@ import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
-import { AutomationMapper } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { BranchSessionBotsResolver } from '../application/triggers/branch-session-bots.resolver';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
 import { FireDueSchedulesCommandHandler } from '../commands/fire-due-schedules/fire-due-schedules.command-handler';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
+import { UpdateAutomationSettingsCommand } from '../commands/update-automation-settings/update-automation-settings.command';
+import { UpdateAutomationSettingsCommandHandler } from '../commands/update-automation-settings/update-automation-settings.command-handler';
+import { AutomationMapper } from '../database/automation.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 import { AutomationSettingsOrmEntity } from '../database/automation-settings.orm-entity';
@@ -35,9 +37,10 @@ import { AutomationWebhookRepository } from '../database/automation-webhook.repo
 import { AutomationEntity, type RevisionInput } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import { DEFAULT_PLATFORM_LIMITS } from '../domain/automation-limits.policy';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
-import { routineRunReportOf } from '../domain/routine-run-report.policy';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { routineRunReportOf } from '../domain/routines/routine-run-report.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
+import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
@@ -108,7 +111,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       dataSource.getRepository(AutomationOrmEntity),
       dataSource,
       outbox,
-      new AutomationMapper(runMapper),
+      new AutomationMapper(),
       runMapper,
     );
     runs = new AutomationRunRepository(
@@ -345,6 +348,31 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     await run(automation, daysAgo, 'expired');
   }
 
+  // What breaks this: a save that writes back the limits it did not name, as it
+  // read them, over one saved meanwhile.
+  it('saves two limits changed at the same moment, and keeps the ones neither named', async () => {
+    const save = new UpdateAutomationSettingsCommandHandler(settings);
+    await settings.upsert(organizationId, { overlap: 'queue' });
+
+    await Promise.all([
+      save.execute(
+        new UpdateAutomationSettingsCommand({
+          scope: scope(),
+          input: { maxRunsPerWorkspaceHour: 7 },
+        }),
+      ),
+      save.execute(
+        new UpdateAutomationSettingsCommand({ scope: scope(), input: { liveRunsPerHost: 2 } }),
+      ),
+    ]);
+
+    expect(await settings.find(organizationId)).toMatchObject({
+      maxRunsPerWorkspaceHour: 7,
+      liveRunsPerHost: 2,
+      overlap: 'queue',
+    });
+  });
+
   describe('the tick', () => {
     it('does not fire past the workspace cap: the batch counts the runs it queued', async () => {
       await settings.upsert(organizationId, { maxRunsPerWorkspaceHour: 3 });
@@ -546,7 +574,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const since = new Date(Date.now() - 2 * DAY);
       const { items } = await runs.page(scope(), { since }, 1, 10);
       const sent = items.map((item) =>
-        JSON.stringify(new AutomationRunMapper().toResponse(item).turn),
+        JSON.stringify(new AutomationRunResponseMapper().toResponse(item).turn),
       );
       const turn = (costUsd: string) =>
         `{"state":"completed","exitCode":null,"result":null,"failureDetail":null,"costUsd":${costUsd},"permissionDenials":0,"prompt":null}`;

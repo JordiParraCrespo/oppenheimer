@@ -4,9 +4,10 @@
 // Each case in `cases.json` is a small change to `apps/web` (the files under
 // `cases/<id>/`, laid over the repo at their own paths) committed on top of
 // HEAD in a throwaway worktree, the way a day's merge lands before the routine
-// runs. Eleven cases plant rule breaks (one of them two); four are decoys that
-// look like one and are not. `scripts/evals` is deleted from the worktree
-// first, so the expectations are out of the auditor's reach.
+// runs. A case plants the rule breaks that its `expect` names. One that names
+// none is a decoy, which looks like a break and is not. `scripts/evals` is
+// deleted from the worktree first, so the expectations are out of the
+// auditor's reach.
 //
 // The auditor runs the skill exactly as the routine does, in diff mode against
 // the commit before the case, and must end with the skill's JSON block. The
@@ -25,19 +26,13 @@
 //                                                                     a case says they should
 //   node scripts/evals/frontend-audit/run.mjs --grade <report.json>   re-grade a saved report
 //   options: --model <id> (default claude-sonnet-5-5), --timeout <minutes>, --keep
-import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from '../../../.agents/hooks/is-main.mjs';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -118,9 +113,7 @@ function git(dir, ...gitArgs) {
 function prepareWorktree(dir) {
   git(ROOT, 'worktree', 'add', '--detach', dir, 'HEAD');
   log(`worktree ${dir}`);
-  rmSync(join(dir, 'scripts/evals'), { recursive: true, force: true });
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'eval: hide the evals');
+  hideEvals(dir);
   const install = run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
   if (!install.ok) throw new Error(`pnpm install failed:\n${install.out.slice(-2000)}`);
   const deps = run('pnpm', ['turbo', 'run', 'build', '--filter=@oppenheimer/web^...'], dir);
@@ -134,8 +127,11 @@ function resetWorktree(dir, base) {
   git(dir, 'clean', '-fdq', '-e', 'node_modules', '-e', 'dist', '-e', '.turbo');
 }
 
-function caseFiles(id) {
-  const top = join(HERE, 'cases', id);
+/** Holds the files of a case, each at the path in the repository that it is laid at. */
+export const caseFolder = (id) => join(HERE, 'cases', id);
+
+export function caseFiles(id) {
+  const top = caseFolder(id);
   const files = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
@@ -150,62 +146,198 @@ function caseFiles(id) {
 
 /** Lays the case over the worktree and commits it, as the day's change. */
 function applyCase(dir, testCase) {
-  cpSync(join(HERE, 'cases', testCase.id), dir, { recursive: true });
+  cpSync(caseFolder(testCase.id), dir, { recursive: true });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', testCase.commit);
 }
 
 // validate: the fixtures test the prompt, not the scripts
 
-function mechanicalFailures(dir, files) {
-  const failed = [];
-  const tsc = run('pnpm', ['--filter', '@oppenheimer/web', 'exec', 'tsc', '-b'], dir);
-  if (!tsc.ok) failed.push({ id: 'typecheck', detail: tsc.out.slice(-1500) });
-  const structure = run('node', ['scripts/check-frontend-structure.mjs'], dir);
-  if (!structure.ok) failed.push({ id: 'M-structure', detail: structure.out.slice(-1500) });
-  const arch = run('pnpm', ['--filter', '@oppenheimer/web', 'arch'], dir);
-  if (!arch.ok) failed.push({ id: 'M-arch', detail: arch.out.slice(-1500) });
-  const biome = run('pnpm', ['exec', 'biome', 'lint', '--error-on-warnings', ...files], dir);
-  if (!biome.ok) failed.push({ id: 'M-biome', detail: biome.out.slice(-1500) });
-  const design = run(
-    'pnpm',
-    [
-      'exec',
-      'oxlint',
-      '-c',
-      'packages/frontend/design-system/web/oxlint.design.json',
-      '--deny-warnings',
-      ...files,
+/**
+ * The mechanical checks, side by side, over the whole tree and over `files`.
+ * `problem` reads the file a line of the check's output reports a problem in,
+ * for the checks that read more than `files`.
+ */
+const CHECKS = [
+  {
+    id: 'typecheck',
+    command: () => ['pnpm', ['--filter', '@oppenheimer/web', 'exec', 'tsc', '-b']],
+    problem: (line) => inApp(/^(\S+?)\(\d+,\d+\): error /.exec(line)?.[1]),
+  },
+  {
+    id: 'M-structure',
+    command: () => ['node', ['scripts/check-frontend-structure.mjs']],
+    problem: (line) => /^\s*✖ ([^\s:]+)/.exec(line)?.[1],
+  },
+  {
+    id: 'M-practices',
+    command: () => ['node', ['scripts/check-practices.mjs', '--changed']],
+    // `    <file>` above its lines, and `✗ <practice>: <file> is down to …`.
+    problem: (line) =>
+      /^ {4}(\S+\/\S+\.\w+)(?: {2}\(|$)/.exec(line)?.[1] ??
+      /^✗ [\w-]+: (\S+) is down to /.exec(line)?.[1],
+  },
+  {
+    id: 'M-arch',
+    command: () => ['pnpm', ['--filter', '@oppenheimer/web', 'arch']],
+    problem: (line) => inApp(/^\s*error [\w-]+: (\S+)/.exec(line)?.[1]),
+  },
+  {
+    id: 'M-biome',
+    command: (files) => ['pnpm', ['exec', 'biome', 'lint', '--error-on-warnings', ...files]],
+  },
+  {
+    id: 'M-design',
+    command: (files) => [
+      'pnpm',
+      [
+        'exec',
+        'oxlint',
+        '-c',
+        'packages/frontend/design-system/web/oxlint.design.json',
+        '--deny-warnings',
+        ...files,
+      ],
     ],
-    dir,
+  },
+];
+
+/** A path the app's own tools print from `apps/web`, from the repo's root. */
+function inApp(path) {
+  return path && join('apps/web', path);
+}
+
+function runAsync(cmd, cmdArgs, cwd) {
+  return new Promise((done) => {
+    const child = spawn(cmd, cmdArgs, {
+      cwd,
+      timeout: 15 * 60_000,
+      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    });
+    let stdout = '';
+    let out = '';
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      stdout += text;
+      out += text;
+    });
+    child.stderr.setEncoding('utf8').on('data', (text) => {
+      out += text;
+    });
+    child.on('error', (error) => done({ ok: false, stdout, out: `${out}${error}` }));
+    child.on('close', (code) => done({ ok: code === 0, stdout, out }));
+  });
+}
+
+/**
+ * Which of the checks fail with the tree as it is, and the files each reports
+ * a problem in; null for a check whose output does not say, file by file.
+ */
+async function mechanicalFailures(dir, files) {
+  const compiler = runAsync('node', ['scripts/check-react-compiler.mjs', '--json'], dir);
+  const failed = await Promise.all(
+    CHECKS.map(async ({ id, command, problem }) => {
+      const result = await runAsync(...command(files), dir);
+      if (result.ok) return null;
+      const named = problem ? result.out.split('\n').map(problem).filter(Boolean) : [];
+      return { id, detail: result.out.slice(-1500), files: named.length > 0 ? named : null };
+    }),
   );
-  if (!design.ok) failed.push({ id: 'M-design', detail: design.out.slice(-1500) });
-  const compiler = run('node', ['scripts/check-react-compiler.mjs', '--json'], dir);
-  const bailouts = JSON.parse(compiler.stdout).bailouts.filter((b) => files.includes(b.file));
+  const bailouts = JSON.parse((await compiler).stdout).bailouts.filter((b) =>
+    files.includes(b.file),
+  );
   if (bailouts.length > 0)
     failed.push({
       id: 'M-compiler',
       detail: bailouts.map((b) => `${b.file}:${b.line} ${b.reason}`).join('\n'),
+      files: bailouts.map((b) => b.file),
     });
-  return failed;
+  return failed.filter(Boolean);
 }
 
-function validateCase(dir, base, testCase) {
+/** Lays the cases over the worktree together, and runs the checks once. */
+async function checkCases(dir, base, cases) {
   resetWorktree(dir, base);
-  applyCase(dir, testCase);
-  const files = caseFiles(testCase.id);
-  const failed = mechanicalFailures(dir, files);
+  for (const testCase of cases) applyCase(dir, testCase);
+  return mechanicalFailures(
+    dir,
+    cases.flatMap((testCase) => caseFiles(testCase.id)),
+  );
+}
+
+async function validateCase(dir, base, testCase) {
+  const failed = await checkCases(dir, base, [testCase]);
   const want = new Set(testCase.mechanical ?? []);
   const got = new Set(failed.map((f) => f.id));
   const problems = [
     ...failed.filter((f) => !want.has(f.id)).map((f) => `unexpected ${f.id}:\n${f.detail}`),
     ...[...want].filter((id) => !got.has(id)).map((id) => `expected ${id} to fail, it passed`),
   ];
-  log(
-    `${problems.length === 0 ? '✓' : '✗'} ${testCase.id}${want.size ? ` (fails ${[...want].join(', ')} as intended)` : ''}`,
-  );
-  for (const problem of problems) log(problem.replace(/^/gm, '    '));
   return { id: testCase.id, ok: problems.length === 0, problems };
+}
+
+/**
+ * The cases of a batch that fail exactly the checks they say they should, by
+ * the files each failure names. The checks read the whole console, so one run
+ * answers for every case laid over it. A failure that cannot be pinned on one
+ * case answers for none.
+ */
+async function settledTogether(dir, base, batch) {
+  const failed = await checkCases(dir, base, batch);
+  const ownerOf = new Map(batch.flatMap((c) => caseFiles(c.id).map((file) => [file, c.id])));
+  const got = new Map(batch.map((c) => [c.id, new Set()]));
+  for (const failure of failed) {
+    if (!failure.files?.every((file) => ownerOf.has(file))) return new Set();
+    for (const file of failure.files) got.get(ownerOf.get(file)).add(failure.id);
+  }
+  return new Set(
+    batch
+      .filter((c) => {
+        const want = c.mechanical ?? [];
+        return got.get(c.id).size === want.length && want.every((id) => got.get(c.id).has(id));
+      })
+      .map((c) => c.id),
+  );
+}
+
+/** Splits the cases so that no two in a batch write the same file. */
+function batches(cases) {
+  const split = [];
+  for (const testCase of cases) {
+    const files = caseFiles(testCase.id);
+    let batch = split.find((b) => !files.some((file) => b.files.has(file)));
+    if (!batch) {
+      batch = { cases: [], files: new Set() };
+      split.push(batch);
+    }
+    batch.cases.push(testCase);
+    for (const file of files) batch.files.add(file);
+  }
+  return split.map((b) => b.cases);
+}
+
+/**
+ * Every case, in batches; one a batch does not settle runs alone, so its
+ * verdict and what is printed about it are its own.
+ */
+async function validate(dir, base, cases) {
+  const settled = new Set();
+  for (const batch of batches(cases)) {
+    if (batch.length === 1) continue;
+    for (const id of await settledTogether(dir, base, batch)) settled.add(id);
+  }
+  const results = [];
+  for (const testCase of cases) {
+    const result = settled.has(testCase.id)
+      ? { id: testCase.id, ok: true, problems: [] }
+      : await validateCase(dir, base, testCase);
+    const want = testCase.mechanical ?? [];
+    log(
+      `${result.ok ? '✓' : '✗'} ${testCase.id}${want.length ? ` (fails ${want.join(', ')} as intended)` : ''}`,
+    );
+    for (const problem of result.problems) log(problem.replace(/^/gm, '    '));
+    results.push(result);
+  }
+  return results;
 }
 
 // agent
@@ -218,8 +350,12 @@ function runAgent(dir, prompt, { model, timeout }) {
     dir,
     // A case changes `apps/web`, and nothing here is photographed: without
     // this the screenshot guard refuses an auditor that pushes or opens a
-    // pull request, and the answer ends on that instead of the JSON block.
-    { timeoutMs: timeout * 60_000, env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off' } },
+    // pull request, and the answer ends on that instead of the JSON block. The
+    // verification guard would ask it for a review by other agents.
+    {
+      timeoutMs: timeout * 60_000,
+      env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off', OPPENHEIMER_VERIFY_GUARD: 'off' },
+    },
   );
   const summary = { ok: result.ok, seconds: Math.round((Date.now() - started) / 1000) };
   try {
@@ -354,7 +490,7 @@ function save(report) {
   log(`report ${relative(ROOT, file)}`);
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const { prompt, tolerate, cases } = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8'));
   const selected = args.case ? cases.filter((c) => c.id === args.case) : cases;
@@ -385,7 +521,7 @@ function main() {
   try {
     const base = prepareWorktree(dir);
     if (args.mode === 'validate') {
-      const results = selected.map((testCase) => validateCase(dir, base, testCase));
+      const results = await validate(dir, base, selected);
       const bad = results.filter((r) => !r.ok).length;
       log(`\n${results.length - bad}/${results.length} fixtures valid`);
       process.exitCode = bad ? 1 : 0;
@@ -412,4 +548,4 @@ function main() {
   }
 }
 
-main();
+if (isMain(import.meta.url)) await main();

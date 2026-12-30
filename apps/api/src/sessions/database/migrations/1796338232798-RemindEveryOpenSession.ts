@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
+import { sessionIdleCheckAt } from '../../domain/activity/session-unattended.policy';
 import { foldSessionLog, type SessionLogEntry } from '../../domain/session-state.policy';
-import { sessionIdleCheckAt } from '../../domain/session-unattended.policy';
 
 /** The default threshold, where a check is first due. */
 const UNATTENDED_AFTER_MINUTES = 10;

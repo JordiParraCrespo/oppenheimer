@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { mayHaveGone } from '@oppenheimer/backend-ddd';
 import {
   CHANNEL_UNANSWERED_AFTER,
   isChannelUnanswered,
@@ -16,19 +17,19 @@ import {
 import { telegramSentOrThrow } from '../../application/telegram-send-outcome.policy';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
-import { telegramSendRefusal } from '../../domain/telegram-send.policy';
+import { sentDraftOf } from '../../domain/telegram-message-draft.factory';
 import {
   TELEGRAM_ACCOUNT_REPOSITORY,
   TELEGRAM_DEVICE,
   TELEGRAM_MESSAGE_REPOSITORY,
 } from '../../telegram.di-tokens';
-import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import { SendTelegramMessageCommand } from './send-telegram-message.command';
 
 /**
  * Sends a bot's message through one of its owner's Telegram bots: only while
- * the host polls it and under the day's share, through the host's runner, which
- * paces sends to Telegram's own limits. What went is kept beside what the
+ * the host polls it and under the day's share, which a send claims before it
+ * goes so that sends at once cannot pass it together. The host's runner paces
+ * sends to Telegram's own limits. What went is kept beside what the
  * Telegram bot received, marked as the bot's, so the chat reads whole and the
  * day's sends can be counted. Answers Telegram's id for the message.
  * Nor into a chat, but the owner's, that stopped answering (`TELEGRAM_011`).
@@ -44,7 +45,6 @@ export class SendTelegramMessageCommandHandler
     private readonly messages: TelegramMessageRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
-    private readonly mapper: TelegramMessageMapper,
   ) {}
 
   async execute(command: SendTelegramMessageCommand): Promise<string> {
@@ -52,20 +52,8 @@ export class SendTelegramMessageCommandHandler
     if (found.isNone()) throw new TelegramAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const sentToday = await this.messages.countBotSendsSince(
-      ref,
-      Time.now().subtract(Duration.days(1)).toDate(),
-    );
-    const refusal = telegramSendRefusal(account.status, sentToday, TELEGRAM_SENDS_PER_DAY);
-    if (refusal === 'not_connected') {
-      throw new TelegramNotConnectedError({
-        detail: `The Telegram bot is ${account.status}.`,
-      });
-    }
-    if (refusal === 'limit_reached') {
-      throw new TelegramSendLimitReachedError({
-        detail: `Bots sent ${sentToday} messages through it in the last day; ${TELEGRAM_SENDS_PER_DAY} is the most.`,
-      });
+    if (!account.isConnected) {
+      throw new TelegramNotConnectedError({ detail: `The Telegram bot is ${account.status}.` });
     }
 
     const { chatId } = command.chat;
@@ -76,16 +64,27 @@ export class SendTelegramMessageCommandHandler
       });
     }
 
-    const sent = telegramSentOrThrow(
-      await this.device.send(
-        account.hostId,
-        command.chat.chatId,
-        command.text,
-        command.replyToId ?? undefined,
-      ),
+    const claim = await this.messages.claimBotSend(
+      ref,
+      Time.now().subtract(Duration.days(1)).toDate(),
+      TELEGRAM_SENDS_PER_DAY,
     );
+    if (claim.outcome === 'over_cap') {
+      throw new TelegramSendLimitReachedError({
+        detail: `Bots sent ${claim.sentInWindow} messages through it in the last day; ${TELEGRAM_SENDS_PER_DAY} is the most.`,
+      });
+    }
+
+    const outcome = await this.device.send(
+      account.hostId,
+      command.chat.chatId,
+      command.text,
+      command.replyToId ?? undefined,
+    );
+    if (!mayHaveGone(outcome)) await this.messages.releaseBotSend(ref, claim.claimId);
+    const sent = telegramSentOrThrow(outcome);
     await this.messages.recordBotSend(
-      this.mapper.fromBotSend({
+      sentDraftOf({
         account,
         chat: command.chat,
         text: command.text,
@@ -93,6 +92,7 @@ export class SendTelegramMessageCommandHandler
         sent,
         botId: command.botId,
       }),
+      claim.claimId,
     );
     return sent.id;
   }

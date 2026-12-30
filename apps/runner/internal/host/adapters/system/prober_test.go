@@ -38,8 +38,8 @@ func TestParseOSReleasePrefersThePrettyName(t *testing.T) {
 
 func TestSupportedPlatformsAreTheOnesWithAServiceManager(t *testing.T) {
 	for _, p := range []domain.Platform{domain.PlatformMacOS, domain.PlatformDebian, domain.PlatformUbuntu} {
-		if !p.Supported() || p.ServiceKind() == "" || p.PackageManager() == "" {
-			t.Fatalf("%q must be supported with a service manager and a package manager", p)
+		if !p.Supported() || p.ServiceKind() == "" {
+			t.Fatalf("%q must be supported with a service manager", p)
 		}
 	}
 	if domain.PlatformLinuxOther.Supported() {

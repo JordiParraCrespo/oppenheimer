@@ -2,7 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
-import type { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 
 export interface BotMemoryFactRepositoryPort {
   /**

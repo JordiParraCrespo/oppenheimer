@@ -46,7 +46,10 @@ test('removing a host stops its sessions on the machine', async ({ page }) => {
     .click();
   await page.getByRole('menuitem', { name: 'Remove host' }).click();
   const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText(`Remove “${box.host.name}”?`);
   await expect(dialog).toContainText('1 session is running on it. It is stopped');
+  // Cleaning the machine up as well is a choice, never the default.
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Remove host' }).click();
   await expect(page.getByTestId('host-card')).toHaveCount(0);
 

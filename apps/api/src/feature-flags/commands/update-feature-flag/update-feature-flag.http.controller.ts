@@ -9,7 +9,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FeatureFlagResponseDto } from '../../dtos/feature-flag.response.dto';
-import { FeatureFlagMapper } from '../../feature-flag.mapper';
+import { FeatureFlagResponseMapper } from '../../dtos/feature-flag-response.mapper';
 import { FindFeatureFlagQuery } from '../../queries/find-feature-flag/find-feature-flag.query';
 import type { FeatureFlagView } from '../../queries/find-feature-flags/find-feature-flags.query';
 import { UpdateFeatureFlagCommand } from './update-feature-flag.command';
@@ -24,7 +24,7 @@ export class UpdateFeatureFlagHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: FeatureFlagMapper,
+    private readonly mapper: FeatureFlagResponseMapper,
   ) {}
 
   @Put('admin/:key')

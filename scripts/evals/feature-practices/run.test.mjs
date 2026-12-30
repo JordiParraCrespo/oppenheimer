@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   changedScripts,
+  consoleSuites,
   controlsOf,
   failures,
   guardedEdits,
@@ -84,6 +85,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     'scripts/check-api-structure.mjs',
     'scripts/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
+    'packages/tsconfig/depcruise/api-modules.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
     'scripts/skeleton-slab-debt.mjs',
@@ -109,7 +111,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
 test('the specs of the modules a change touches run, once each', () => {
   assert.deepEqual(
     touchedModules([
-      'apps/api/src/projects/project.mapper.ts',
+      'apps/api/src/projects/database/project.mapper.ts',
       'apps/api/src/projects/domain/project.entity.ts',
       'apps/api/src/automations/automations.module.ts',
       'apps/api/src/__tests__/route-scopes.inventory.json',
@@ -117,6 +119,19 @@ test('the specs of the modules a change touches run, once each', () => {
       'packages/shared/src/index.ts',
     ]),
     ['automations', 'projects'],
+  );
+});
+
+test("a rule put in a shared package has its own specs run, not only the console's", () => {
+  const always = ['@oppenheimer/frontend-consumer', '@oppenheimer/web'];
+  assert.deepEqual(consoleSuites(['apps/web/src/hosts/dialogs/a.tsx']), always);
+  assert.deepEqual(consoleSuites(['packages/shared/src/plan/milestone-health.ts']), [
+    '@oppenheimer/shared',
+    ...always,
+  ]);
+  assert.deepEqual(
+    consoleSuites(['packages/frontend/web/src/a.ts', 'packages/frontend/core/src/b.ts']),
+    ['@oppenheimer/frontend-core', '@oppenheimer/frontend-web', ...always],
   );
 });
 

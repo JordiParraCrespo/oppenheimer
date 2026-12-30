@@ -28,7 +28,7 @@ import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappAnsweringBotResolver } from '../application/whatsapp-answering-bot.resolver';
 import type { WhatsappDevicePort } from '../application/whatsapp-device.port';
@@ -61,8 +61,7 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
+import { receivedDraftOf } from '../domain/whatsapp-message-draft.factory';
 
 /**
  * The rules the module's handlers hold: one device per host, a pairing only
@@ -147,7 +146,8 @@ function fakeMessages(
     findChats: vi.fn(async () => []),
     findInChat: vi.fn(async () => []),
     search: vi.fn(async () => []),
-    countBotSendsSince: vi.fn(async () => 0),
+    claimBotSend: vi.fn(async () => ({ outcome: 'claimed' as const, claimId: 'claim-1' })),
+    releaseBotSend: vi.fn(async () => {}),
     findUnanswered: vi.fn(async () => new Set<string>()),
     findStored: vi.fn(async () => new Set<string>()),
     ...overrides,
@@ -199,7 +199,7 @@ function answersOf(
   return new WhatsappAnswerResolver(
     queryBus,
     scopes,
-    new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
+    new WhatsappReplyResolver(device, messages),
     fakeGrants(allowed),
     fakeAccounts().repository,
     messages,
@@ -351,11 +351,7 @@ describe('LinkWhatsappCommandHandler', () => {
 describe('RecordWhatsappStateCommandHandler', () => {
   it('keeps the host’s report on the number linked there', async () => {
     const accounts = fakeAccounts([account()]);
-    const handler = new RecordWhatsappStateCommandHandler(
-      accounts.repository,
-      fakeDevice(),
-      new WhatsappAccountMapper(),
-    );
+    const handler = new RecordWhatsappStateCommandHandler(accounts.repository, fakeDevice());
     await handler.execute(
       new RecordWhatsappStateCommand({
         hostId: HOST,
@@ -373,11 +369,7 @@ describe('RecordWhatsappStateCommandHandler', () => {
 
   it('unlinks a device the host holds for a number nobody links any more', async () => {
     const device = fakeDevice();
-    const handler = new RecordWhatsappStateCommandHandler(
-      fakeAccounts().repository,
-      device,
-      new WhatsappAccountMapper(),
-    );
+    const handler = new RecordWhatsappStateCommandHandler(fakeAccounts().repository, device);
     await handler.execute(
       new RecordWhatsappStateCommand({
         hostId: HOST,
@@ -413,7 +405,6 @@ describe('ReceiveWhatsappMessagesCommandHandler', () => {
     const handler = new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
-      new WhatsappMessageMapper(),
       answersOf(messages),
     );
 
@@ -447,7 +438,6 @@ describe('ReceiveWhatsappMessagesCommandHandler', () => {
     const handler = new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts().repository,
       messages,
-      new WhatsappMessageMapper(),
       answersOf(messages),
     );
     await expect(
@@ -485,7 +475,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeAccounts([linked]).repository,
           messages,
           device,
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(messages, grants),
         ).execute(command(linked.id)),
       );
@@ -493,6 +482,29 @@ describe('SendWhatsappMessageCommandHandler', () => {
     const silent = fakeMessages({ findUnanswered: vi.fn(async () => new Set([chat.chatId])) });
     expect(await refused(silent)).toBe('WHATSAPP_019');
     expect(device.send).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a refused send that spends the day's share, or one that may
+  // have gone giving its place to another.
+  it.each([
+    ['refused', { kind: 'failed' as const, code: 'X' }, true],
+    ['never handed to the host', { kind: 'host_offline' as const }, true],
+    ['left unanswered', { kind: 'timed_out' as const }, false],
+  ])('settles the place of a send %s', async (_label, outcome, givenBack) => {
+    const linked = account({ status: 'connected' });
+    const messages = fakeMessages();
+    const ending = await codeOf(
+      new SendWhatsappMessageCommandHandler(
+        fakeAccounts([linked]).repository,
+        messages,
+        fakeDevice({ send: vi.fn(async () => outcome) }),
+        new WhatsappSendGuardResolver(messages, fakeGrants()),
+      ).execute(command(linked.id)),
+    );
+    expect(ending).toMatch(/^WHATSAPP_/);
+    expect(vi.mocked(messages.releaseBotSend).mock.calls.map(([, claimId]) => claimId)).toEqual(
+      givenBack ? ['claim-1'] : [],
+    );
   });
 
   it('sends from a connected number and keeps the message as the bot’s', async () => {
@@ -505,12 +517,12 @@ describe('SendWhatsappMessageCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       device,
-      new WhatsappMessageMapper(),
       new WhatsappSendGuardResolver(messages, fakeGrants()),
     );
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('3EB1');
     expect(device.send).toHaveBeenCalledWith(HOST, chat.chatId, 'Tuesday works.');
+    expect(messages.recordBotSend.mock.calls[0]?.[1]).toBe('claim-1');
     expect(messages.recordBotSend.mock.calls[0]?.[0]).toMatchObject({
       externalId: '3EB1',
       fromMe: true,
@@ -527,21 +539,21 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeAccounts([pairing]).repository,
           fakeMessages(),
           device,
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(pairing.id)),
       ),
     ).toBe('WHATSAPP_007');
 
     const busy = account({ status: 'connected' });
-    const full = fakeMessages({ countBotSendsSince: vi.fn(async () => 100) });
+    const full = fakeMessages({
+      claimBotSend: vi.fn(async () => ({ outcome: 'over_cap' as const, sentInWindow: 100 })),
+    });
     expect(
       await codeOf(
         new SendWhatsappMessageCommandHandler(
           fakeAccounts([busy]).repository,
           full,
           device,
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(full, fakeGrants()),
         ).execute(command(busy.id)),
       ),
@@ -557,7 +569,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeAccounts([busy]).repository,
           fakeMessages(),
           budget,
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(busy.id)),
       ),
@@ -588,7 +599,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
         fakeAccounts([linked]).repository,
         messages,
         device,
-        new WhatsappMessageMapper(),
         new WhatsappSendGuardResolver(messages, fakeGrants()),
       );
 
@@ -614,11 +624,20 @@ describe('SendWhatsappMessageCommandHandler', () => {
         await codeOf(
           new SendWhatsappMessageCommandHandler(
             fakeAccounts([busy]).repository,
-            fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
+            fakeMessages({
+              claimBotSend: vi.fn(async () => ({
+                outcome: 'over_cap' as const,
+                sentInWindow: 100,
+              })),
+            }),
             device,
-            new WhatsappMessageMapper(),
             new WhatsappSendGuardResolver(
-              fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
+              fakeMessages({
+                claimBotSend: vi.fn(async () => ({
+                  outcome: 'over_cap' as const,
+                  sentInWindow: 100,
+                })),
+              }),
               fakeGrants(),
             ),
           ).execute(spoken(busy.id)),
@@ -634,7 +653,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
         fakeAccounts([linked]).repository,
         messages,
         fakeDevice({ sendVoice: vi.fn(async () => ({ kind: 'not_supported' as const })) }),
-        new WhatsappMessageMapper(),
         new WhatsappSendGuardResolver(messages, fakeGrants()),
       )
         .execute(spoken(linked.id))
@@ -654,7 +672,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeDevice({
             sendVoice: vi.fn(async () => ({ kind: 'failed' as const, code, detail: 'refused' })),
           }),
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(messages, fakeGrants()),
         )
           .execute(spoken(linked.id))
@@ -673,7 +690,6 @@ describe('SendWhatsappMessageCommandHandler', () => {
           fakeAccounts([theirs]).repository,
           fakeMessages(),
           fakeDevice(),
-          new WhatsappMessageMapper(),
           new WhatsappSendGuardResolver(fakeMessages(), fakeGrants()),
         ).execute(command(theirs.id)),
       ),
@@ -743,7 +759,6 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned()]).repository,
       messages,
-      new WhatsappMessageMapper(),
       answers,
     ).execute(
       new ReceiveWhatsappMessagesCommand({
@@ -793,7 +808,6 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned()]).repository,
       messages,
-      new WhatsappMessageMapper(),
       answersOf(messages, bots(SHOP)),
     ).execute(
       new ReceiveWhatsappMessagesCommand({
@@ -877,7 +891,6 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned()]).repository,
       messages,
-      new WhatsappMessageMapper(),
       answersOf(messages, bots(SHOP), device),
     ).execute(
       new ReceiveWhatsappMessagesCommand({
@@ -909,7 +922,6 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     const handler = new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([moved]).repository,
       messages,
-      new WhatsappMessageMapper(),
       answersOf(messages, bots(SHOP), device),
     );
     for (const id of ['M0', 'M1']) {
@@ -1011,7 +1023,6 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned(defaultBot)]).repository,
       store,
-      new WhatsappMessageMapper(),
       answersOf(store, [], device, allowed),
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages }));
     return { staged: staged as WhatsappContactWroteDomainEvent[] };
@@ -1098,10 +1109,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     ) => {
       const messages = fakeMessages({ findStored: vi.fn(async () => new Set(stored)) });
       return answersOf(messages, [], fakeDevice(), [marta]).decide(owned(defaultBot), [
-        new WhatsappMessageMapper().fromInbound(
-          owned(defaultBot),
-          inbound('D9', MARTA, { text: 'hi' }),
-        ),
+        receivedDraftOf(owned(defaultBot), inbound('D9', MARTA, { text: 'hi' })),
       ]);
     };
 
@@ -1146,7 +1154,7 @@ describe('NotifyWhatsappOwnerCommandHandler', () => {
     const handler = new NotifyWhatsappOwnerCommandHandler(
       accounts,
       new WhatsappAnsweringBotResolver(accounts, messages, fakeGrants()),
-      new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
+      new WhatsappReplyResolver(device, messages),
     );
     const notify = (botId: string) =>
       handler.execute(new NotifyWhatsappOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
@@ -1197,7 +1205,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
         messages,
         fakeGrants(allowed),
       ),
-      new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
+      new WhatsappReplyResolver(device, messages),
     );
     const run = (text: string, botId = BOT, chatId = OWNER) =>
       handler.execute(
@@ -1284,7 +1292,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
           messages,
           fakeGrants(allowed),
         ),
-        new WhatsappReplyResolver(device, messages, new WhatsappMessageMapper()),
+        new WhatsappReplyResolver(device, messages),
       );
       const run = (botId: string, chatId = GROUP) =>
         handler.execute(

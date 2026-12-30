@@ -16,7 +16,7 @@ export const RECONCILE_INTERVAL_MS = Duration.minutes(5).toMilliseconds();
  * pages) only when none is left to fill, which is once per 1,000 pull
  * requests on REST. On the REST fallback, where every pull request is filled,
  * one repository costs at most about 20 requests a minute, some 1,200 of an
- * installation's 5,000 an hour (`pull-requests.md`, "the queue is stored").
+ * installation's 5,000 an hour.
  */
 const PARTIAL_RETRY_MS = MINUTE;
 /** How often the due repositories are claimed: a due one waits at most this past its time. */
@@ -259,7 +259,7 @@ export function isReadWhole(stored: StoredVersion): boolean {
  * good; reading every one again each walk, every 5 minutes or so, spent the
  * installation's shared bucket on the REST fallback, where each costs about 4
  * requests. A change GitHub does not version is picked up within about 20
- * minutes, three reads an hour (`pull-requests.md`, "the queue is stored").
+ * minutes, three reads an hour.
  */
 export const READ_FRESH_MS = Duration.minutes(15).toMilliseconds();
 

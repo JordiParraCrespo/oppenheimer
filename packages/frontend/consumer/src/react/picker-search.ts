@@ -1,7 +1,8 @@
 'use client';
 
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
-import { useEffect, useRef, useState } from 'react';
+import { useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 
 /** A picker's first matches: past them, the reader types more. */
 export const PICKER_OPTIONS_LIMIT = 20;
@@ -15,7 +16,7 @@ export const PICKER_OPTIONS_LIMIT = 20;
 export function useSettledSearch(): { term: string; search: (text: string) => void } {
   const [term, setTerm] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useOnUnmount(() => clearTimeout(timer.current));
   return {
     term,
     search: (text: string) => {

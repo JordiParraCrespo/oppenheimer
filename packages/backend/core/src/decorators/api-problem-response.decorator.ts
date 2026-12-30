@@ -28,7 +28,7 @@ export function ApiProblemResponse({ status, description, code }: ApiProblemResp
     ApiExtraModels(ProblemDetailsDto),
     ApiResponse({
       status,
-      description: codes.length ? `${codes.join(' / ')} — ${description}` : description,
+      description: problemDescription(description, codes),
       content: {
         [PROBLEM_JSON_CONTENT_TYPE]: {
           schema: { $ref: getSchemaPath(ProblemDetailsDto) },
@@ -38,6 +38,17 @@ export function ApiProblemResponse({ status, description, code }: ApiProblemResp
   );
 }
 
+const problemDescription = (description: string, codes: readonly string[]) =>
+  codes.length ? `${codes.join(' / ')} — ${description}` : description;
+
+const FORBIDDEN = {
+  description: "The caller's roles, or their credential's scopes, do not permit this",
+  code: ['AUTH_002', 'TOKEN_004', 'TOKEN_005', 'TOKEN_006', 'TOKEN_007'],
+};
+
+/** How the document describes the guards' own 403, on every guarded route. */
+export const GUARD_FORBIDDEN = problemDescription(FORBIDDEN.description, FORBIDDEN.code);
+
 /**
  * The two failures **every** guarded route can produce, regardless of what it
  * does: the guards reject the credential (401) or the caller's roles/scopes do
@@ -45,9 +56,9 @@ export function ApiProblemResponse({ status, description, code }: ApiProblemResp
  *
  * Apply it once to the controller **class** rather than repeating two
  * decorators on every method — Swagger merges class-level responses into each
- * operation. Method-level `@ApiProblemResponse`s for the same status add to
- * these rather than replacing them, so a route with its own 403 still documents
- * the guard's.
+ * operation. A method-level response of the same status replaces the class's,
+ * so a route with a 403 of its own would lose the guard's: whoever builds the
+ * document adds {@link GUARD_FORBIDDEN} back.
  *
  * ```ts
  * @ApiAuthProblemResponses()
@@ -62,10 +73,6 @@ export function ApiAuthProblemResponses() {
       description: 'No credential was presented, or it is invalid or expired',
       code: ['AUTH_001', 'TOKEN_003'],
     }),
-    ApiProblemResponse({
-      status: 403,
-      description: "The caller's roles, or their credential's scopes, do not permit this",
-      code: ['AUTH_002', 'TOKEN_004', 'TOKEN_005', 'TOKEN_006', 'TOKEN_007'],
-    }),
+    ApiProblemResponse({ status: 403, ...FORBIDDEN }),
   );
 }

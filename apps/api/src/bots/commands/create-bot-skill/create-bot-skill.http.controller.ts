@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotSkillMapper } from '../../bot-skill.mapper';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
+import { BotSkillResponseMapper } from '../../dtos/bot-skill-response.mapper';
 import { FindBotSkillQuery } from '../../queries/find-bot-skill/find-bot-skill.query';
 import { CreateBotSkillCommand } from './create-bot-skill.command';
 import { CreateBotSkillRequest } from './create-bot-skill.request.dto';
@@ -35,7 +35,7 @@ export class CreateBotSkillHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotSkillMapper,
+    private readonly mapper: BotSkillResponseMapper,
   ) {}
 
   @Post(':id/skills')

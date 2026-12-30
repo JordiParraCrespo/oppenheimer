@@ -75,7 +75,12 @@ describe('a mute kept on this browser before the API held it', () => {
     const { wrapper } = setup({ setMuted, findAll: vi.fn().mockResolvedValue([]) });
 
     activeAccountStore.setState({ accountId: other });
-    renderHook(() => useAdoptDeviceMutes('org-2'), { wrapper });
+    const { rerender } = renderHook(({ org }) => useAdoptDeviceMutes(org), {
+      wrapper,
+      initialProps: { org: undefined as string | undefined },
+    });
+    expect(setMuted).not.toHaveBeenCalled();
+    rerender({ org: 'org-2' });
 
     await waitFor(() =>
       expect(localStorage.getItem(`${other}:oppenheimer.sessions.muted`)).toBeNull(),

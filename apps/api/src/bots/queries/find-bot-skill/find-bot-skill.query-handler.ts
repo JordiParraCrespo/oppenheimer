@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import { BotSkillNotFoundError } from '../../application/bot-errors.factory';
 import { BOT_SKILL_REPOSITORY } from '../../bots.di-tokens';
 import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from './find-bot-skill.query';
 
 /** No route of its own: writing a skill reads its answer back through it, and so do the bot's tools. */

@@ -10,7 +10,7 @@ import {
   githubInstallationRepositoryFake,
 } from '../../__tests__/github-ports.spec-support';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
-import { GithubAccessResolver } from '../github-access.resolver';
+import { GithubAccessResolver } from '../credentials/github-access.resolver';
 
 /**
  * How long an installation's token is reused: until five minutes before the

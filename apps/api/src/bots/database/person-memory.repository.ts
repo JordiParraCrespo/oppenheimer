@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { PersonAbout } from '../domain/bot.types';
-import { PersonMemoryMapper } from '../person-memory.mapper';
+import { PersonMemoryMapper } from './person-memory.mapper';
 import { PersonMemoryOrmEntity } from './person-memory.orm-entity';
 import type { PersonMemoryRepositoryPort } from './person-memory.repository.port';
 

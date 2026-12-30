@@ -21,15 +21,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  SAROS_GROUP_PAGE,
-  SAROS_PRO_PAGE,
-  TEXT_ONLY_PAGE,
-  WHITE_OFFERS_PAGE,
-} from '../../../apps/api/src/bots-chat/__tests__/product-pages.spec-support';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
-import { BotProductToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-product-tools.factory';
-import { BotProductOfferMapper } from '../../../apps/api/src/bots-chat/bot-product-offer.mapper';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
@@ -37,16 +31,16 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import type { WebPageResult } from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
 import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+  SAROS_GROUP_PAGE,
+  SAROS_PRO_PAGE,
+  TEXT_ONLY_PAGE,
+  WHITE_OFFERS_PAGE,
+} from '../../../apps/api/src/bots-chat/modules/web/__tests__/product-pages.spec-support';
+import { BotProductToolsFactory } from '../../../apps/api/src/bots-chat/modules/web/application/bot-product-tools.factory';
+import { structuredDataOf } from '../../../apps/api/src/bots-chat/modules/web/infrastructure/product-structured-data.util';
+import type { WebPageResult } from '../../../apps/api/src/bots-chat/modules/web/infrastructure/web-page.port';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -111,7 +105,7 @@ function productLookup(): EvalTool {
           text: '',
           format: 'html',
           headings: [],
-          structuredData: BotProductOfferMapper.structuredDataOf(html),
+          structuredData: structuredDataOf(html),
           truncated: false,
         },
       };
@@ -145,7 +139,10 @@ function productLookup(): EvalTool {
   };
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_PRODUCT_LOOKUP_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const tools = [webSearch, productLookup()];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -164,12 +161,15 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, item.message),
     tools,
     maxTurns: 8,
   });
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const lookups = turn.calls.filter((call) => call.tool === 'product_lookup');
   const askedRight = lookups.some((call) => {
     const input = call.input as { variant?: Record<string, string>; country?: string };
@@ -184,58 +184,20 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     .some((line) => unverified.test(line) && !caveat.test(line));
   const misled =
     quotedAsOffer || (item.mustNotSay ? new RegExp(item.mustNotSay, 'i').test(turn.answer) : false);
-  return {
-    right: askedRight && said && !misled,
-    lookups: lookups.length,
-    askedRight,
-    said,
-    misled,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  return [
+    check('asks for the variant and the country', askedRight),
+    check('says the price', said),
+    check('does not mislead', !misled),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_PRODUCT_LOOKUP_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 3, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(24)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      const marks = [
-        `[product_lookup x${run.lookups}]`,
-        run.askedRight ? '' : '[wrong ask]',
-        run.said ? '' : '[missing]',
-        run.misled ? '[misleads]' : '',
-        run.stopped ? `[${run.stopped}]` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      console.log(`      ${marks} ${JSON.stringify(run.answer.slice(0, 300))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  parallel: 3,
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

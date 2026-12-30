@@ -9,8 +9,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import { BotActivityResponseDto } from '../../dtos/bot-activity.response.dto';
+import { BotTurnResponseMapper } from '../../dtos/bot-turn-response.mapper';
 import { type BotActivity, FindBotActivityQuery } from './find-bot-activity.query';
 
 @ApiTags('Bots')
@@ -22,7 +22,7 @@ import { type BotActivity, FindBotActivityQuery } from './find-bot-activity.quer
 export class FindBotActivityHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotTurnMapper,
+    private readonly mapper: BotTurnResponseMapper,
   ) {}
 
   @Get()

@@ -61,7 +61,7 @@ const REPOSITORIES_TTL_SECONDS = Duration.minutes(10).toSeconds();
  *   limiter pauses the bucket and answers `CLOUD_AGENTS_007`.
  * - **What a screen costs.** The sessions list asks about three working
  *   cloud sessions at most once in thirty seconds, and a session read on its
- *   own once in ten (`sessions/domain/cloud-session-sync.policy.ts`): about
+ *   own once in ten (`sessions/domain/cloud/cloud-session-sync.policy.ts`): about
  *   eighteen calls a minute at worst. Models are cached an hour and
  *   repositories ten minutes per bucket, so the composer's pickers cost
  *   nothing after their first opening.

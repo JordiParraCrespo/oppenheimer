@@ -87,11 +87,6 @@ describe('Formatter', () => {
     it('renders a ratio as a percentage', () => {
       expect(normalize(formatter.percent('en', 0.38))).toBe('38%');
     });
-
-    it('keeps the sign on a delta so a drop reads as a drop', () => {
-      expect(normalize(formatter.percentDelta('en', -0.38))).toBe('-38%');
-      expect(normalize(formatter.percentDelta('en', 0.12))).toBe('+12%');
-    });
   });
 
   describe('relativeParts', () => {

@@ -42,6 +42,7 @@ export type { Mapper, ResponseMapper } from './mapper.interface';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';
+export { generateShareSlug } from './share-slug';
 export {
   type DomainPrimitive,
   type Primitives,

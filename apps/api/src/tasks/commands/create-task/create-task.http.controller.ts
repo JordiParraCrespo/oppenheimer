@@ -22,8 +22,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { PlanCaller, type PlanCallerOf } from '../../decorators/plan-caller.decorator';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { CreateTaskCommand } from './create-task.command';
 import { CreateTaskRequest } from './create-task.request.dto';
 
@@ -37,7 +37,7 @@ export class CreateTaskHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Post()
@@ -56,6 +56,7 @@ export class CreateTaskHttpController {
     description: 'Project archived or missing',
     code: 'TASKS_004',
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({
     status: 409,
     description: 'Milestone of another project',

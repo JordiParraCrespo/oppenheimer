@@ -14,7 +14,6 @@ const api = vi.hoisted(() => ({
   setRole: vi.fn(),
   banUser: vi.fn(),
   unbanUser: vi.fn(),
-  removeUser: vi.fn(),
   userHasPermission: vi.fn(),
   revokeUserSession: vi.fn(),
   revokeUserSessions: vi.fn(),
@@ -32,7 +31,9 @@ vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
 }));
 
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
+import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
+import { AdminNotAllowedError } from '../admin-error.util';
 
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
@@ -59,7 +60,10 @@ describe('AdminAuthGateway', () => {
       invalidate: vi.fn(),
       invalidateForUser: vi.fn().mockResolvedValue(undefined),
     };
-    gateway = new AdminAuthGateway(delegatedSessions);
+    gateway = new AdminAuthGateway(
+      delegatedSessions,
+      configStub({ admin: { sessionPageSize: 3 } }),
+    );
   });
 
   it('lists users forwarding query params and mapping the envelope', async () => {
@@ -101,7 +105,7 @@ describe('AdminAuthGateway', () => {
     expect(api.getUser).toHaveBeenCalledWith(expect.objectContaining({ query: { id: 'u1' } }));
   });
 
-  it('creates a user, casting the role at the boundary', async () => {
+  it('creates a user with the role asked for', async () => {
     api.createUser.mockResolvedValue({ user: userRecord });
     const result = await gateway.createUser(headers, {
       email: 'a@b.com',
@@ -189,10 +193,14 @@ describe('AdminAuthGateway', () => {
     },
   );
 
-  it('removes a user and reports success', async () => {
-    api.removeUser.mockResolvedValue({ success: true });
-    const result = await gateway.remove(headers, 'u1');
-    expect(result).toEqual({ success: true });
+  it('refuses a caller the admin plugin does not let delete accounts', async () => {
+    api.userHasPermission.mockResolvedValue({ success: false });
+    await expect(gateway.assertMayDeleteUsers(headers)).rejects.toBeInstanceOf(
+      AdminNotAllowedError,
+    );
+    expect(api.userHasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { permissions: { user: ['delete'] } } }),
+    );
   });
 
   it('lists user sessions from Postgres, after the admin plugin allows it', async () => {
@@ -235,12 +243,12 @@ describe('AdminAuthGateway', () => {
         createdAt: '2024-01-01T00:00:00.000Z',
       }));
     findMany.mockReset();
-    findMany.mockResolvedValueOnce(page(0, 500)).mockResolvedValueOnce(page(500, 3));
+    findMany.mockResolvedValueOnce(page(0, 3)).mockResolvedValueOnce(page(3, 1));
 
     const result = await gateway.listSessions(headers, 'u1');
 
-    expect(result).toHaveLength(503);
-    expect(findMany.mock.calls.map((call) => call[0].offset)).toEqual([0, 500]);
+    expect(result).toHaveLength(4);
+    expect(findMany.mock.calls.map((call) => call[0].offset)).toEqual([0, 3]);
   });
 
   it('reads no rows when the admin plugin refuses', async () => {

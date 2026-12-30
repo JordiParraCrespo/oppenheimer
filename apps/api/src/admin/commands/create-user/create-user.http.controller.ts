@@ -32,7 +32,11 @@ export class CreateUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Create a user' })
+  @ApiOperation({
+    summary: 'Create a user',
+    description:
+      'The account exists at once. Without a `password` the person cannot sign in with one until it is set.',
+  })
   @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async createUser(
     @Req() req: Request,

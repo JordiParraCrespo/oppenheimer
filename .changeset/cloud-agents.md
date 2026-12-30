@@ -8,8 +8,7 @@
 ---
 
 Cloud sessions: a session can run in Cursor's cloud on the person's own
-Cursor key, chosen in New session's place picker
-(`product/design/sessions/cloud-agents.md`).
+Cursor key, chosen in New session's place picker.
 
 - `@oppenheimer/shared`: the `cloud` session place, `HOST_SESSION_PLACES`,
   `SESSION_AGENT_IDS`, `startCloudSessionSchema`, `CLOUD_AGENT_IDS` and the

@@ -1,4 +1,4 @@
-import type { SessionTerminalWatchEntity } from '../domain/session-terminal-watch.entity';
+import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 
 /**
  * A session's terminal watches. Unscoped by design, as the share's is: the

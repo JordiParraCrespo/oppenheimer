@@ -4,155 +4,30 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
+
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
-	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
 )
 
-// Agents run agents: from inside
-// a session, `runner sessions run|send|wait|report|children` start a child
+// Agents run agents: from inside a session, `runner sessions run|send|wait|report|children` start a child
 // session, type into one, wait for children, report to the parent and list
 // them. They go to the running daemon over its local socket, the one process
 // that holds the sessions, so a child is the daemon's like any other.
-
-// childRequest is `POST /v1/sessions/{id}/children`.
-type childRequest struct {
-	Agent         string `json:"agent"`
-	Task          string `json:"task"`
-	Name          string `json:"name,omitempty"`
-	Repo          string `json:"repo,omitempty"`
-	Base          string `json:"base,omitempty"`
-	Here          bool   `json:"here,omitempty"`
-	OutliveParent bool   `json:"outliveParent,omitempty"`
-	Quiet         bool   `json:"quiet,omitempty"`
-	Keep          bool   `json:"keep,omitempty"`
-}
-
-type keepRequest struct {
-	Keep bool `json:"keep"`
-}
-
-type textRequest struct {
-	Text string `json:"text"`
-}
-
-type waitRequest struct {
-	Children []string `json:"children,omitempty"`
-	// TimeoutSeconds bounds the wait; the children keep running past it.
-	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
-}
-
-// childView is what the commands print of a session.
-type childView struct {
-	ID      string                        `json:"id"`
-	Name    string                        `json:"name"`
-	Agent   string                        `json:"agent"`
-	State   string                        `json:"state"`
-	Parent  string                        `json:"parent,omitempty"`
-	Folder  string                        `json:"folder"`
-	Program *sessionsdomain.ProgramStatus `json:"program,omitempty"`
-}
-
-func viewOf(s sessionsdomain.Session) childView {
-	return childView{
-		ID: s.ID, Name: s.Name, Agent: string(s.Agent), State: string(s.State),
-		Parent: s.Parent, Folder: s.Cwd(), Program: s.Program,
-	}
-}
-
-func viewsOf(sessions []sessionsdomain.Session) []childView {
-	out := make([]childView, 0, len(sessions))
-	for _, s := range sessions {
-		out = append(out, viewOf(s))
-	}
-	return out
-}
-
-// maxWait bounds one wait; a longer one is asked again.
-const maxWait = time.Hour
-
-// delegateRoutes mounts the commands' routes on the local socket.
-func (a *App) delegateRoutes(router *httpx.Router) {
-	router.HandleFunc("POST /v1/sessions/{id}/children", func(w http.ResponseWriter, r *http.Request) error {
-		var in childRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		child, err := a.Children.Delegate(r.Context(), sessionsapp.DelegateInput{
-			Parent: r.PathValue("id"), Agent: sessionsdomain.Agent(in.Agent), Task: in.Task, Name: in.Name,
-			Repo: in.Repo, BaseBranch: in.Base, Here: in.Here, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
-		})
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusCreated, viewOf(child))
-	})
-	router.HandleFunc("POST /v1/sessions/{id}/keep", func(w http.ResponseWriter, r *http.Request) error {
-		var in keepRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		session, err := a.Sessions.Keep(r.PathValue("id"), in.Keep)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, viewOf(session))
-	})
-	router.HandleFunc("GET /v1/sessions/{id}/children", func(w http.ResponseWriter, r *http.Request) error {
-		return httpx.WriteJSON(w, http.StatusOK, map[string]any{"children": viewsOf(a.Children.Of(r.PathValue("id")))})
-	})
-	router.HandleFunc("POST /v1/sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) error {
-		var in textRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		told, err := a.Children.Tell(r.Context(), r.PathValue("id"), in.Text)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, told)
-	})
-	router.HandleFunc("POST /v1/sessions/{id}/report", func(w http.ResponseWriter, r *http.Request) error {
-		var in textRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		told, err := a.Children.Report(r.Context(), r.PathValue("id"), in.Text)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, told)
-	})
-	router.HandleFunc("POST /v1/sessions/{id}/wait", func(w http.ResponseWriter, r *http.Request) error {
-		var in waitRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		timeout := time.Duration(in.TimeoutSeconds) * time.Second
-		if timeout <= 0 || timeout > maxWait {
-			timeout = maxWait
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), timeout)
-		defer cancel()
-		children, err := a.Children.Wait(ctx, r.PathValue("id"), in.Children)
-		settled := err == nil
-		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, map[string]any{"settled": settled, "children": viewsOf(children)})
-	})
-}
 
 // Delegation is the commands' side: a client of the daemon's socket.
 type Delegation struct {
@@ -169,7 +44,7 @@ type Delegation struct {
 func NewDelegation(out io.Writer) (Delegation, error) {
 	socket := os.Getenv("OPPENHEIMER_SOCKET")
 	if socket == "" {
-		paths, err := ResolvePaths()
+		paths, err := layout.ResolvePaths()
 		if err != nil {
 			return Delegation{}, err
 		}
@@ -197,7 +72,7 @@ func (d Delegation) Keep(ctx context.Context, id string, keep bool) error {
 	if err != nil {
 		return err
 	}
-	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+id+"/keep", keepRequest{Keep: keep}, nil); err != nil {
+	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+id+"/keep", localapi.KeepRequest{Keep: keep}, nil); err != nil {
 		return err
 	}
 	word := "kept: it comes back on its own after a reboot"
@@ -214,8 +89,8 @@ func (d Delegation) Run(ctx context.Context, opts ChildOptions, task string) err
 	if err != nil {
 		return err
 	}
-	var child childView
-	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+parent+"/children", childRequest{
+	var child localapi.Child
+	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+parent+"/children", localapi.ChildRequest{
 		Agent: opts.Agent, Task: task, Name: opts.Name, Repo: opts.Repo, Base: opts.Base, Here: opts.Here,
 		OutliveParent: opts.OutliveParent, Quiet: opts.Quiet, Keep: opts.Keep,
 	}, &child); err != nil {
@@ -228,7 +103,7 @@ func (d Delegation) Run(ctx context.Context, opts ChildOptions, task string) err
 // Send types a message into a session's agent.
 func (d Delegation) Send(ctx context.Context, id, text string) error {
 	var told sessionsapp.Told
-	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+id+"/messages", textRequest{Text: text}, &told); err != nil {
+	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+id+"/messages", localapi.TextRequest{Text: text}, &told); err != nil {
 		return err
 	}
 	return d.printTold(told)
@@ -241,7 +116,7 @@ func (d Delegation) Report(ctx context.Context, text string) error {
 		return err
 	}
 	var told sessionsapp.Told
-	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/report", textRequest{Text: text}, &told); err != nil {
+	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/report", localapi.TextRequest{Text: text}, &told); err != nil {
 		return err
 	}
 	return d.printTold(told)
@@ -254,11 +129,11 @@ func (d Delegation) Wait(ctx context.Context, parent string, children []string, 
 		return err
 	}
 	var out struct {
-		Settled  bool        `json:"settled"`
-		Children []childView `json:"children"`
+		Settled  bool             `json:"settled"`
+		Children []localapi.Child `json:"children"`
 	}
 	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+parent+"/wait",
-		waitRequest{Children: children, TimeoutSeconds: int(timeout.Seconds())}, &out); err != nil {
+		localapi.WaitRequest{Children: children, TimeoutSeconds: int(timeout.Seconds())}, &out); err != nil {
 		return err
 	}
 	if err := d.table(out.Children); err != nil {
@@ -277,7 +152,7 @@ func (d Delegation) Children(ctx context.Context, parent string) error {
 		return err
 	}
 	var out struct {
-		Children []childView `json:"children"`
+		Children []localapi.Child `json:"children"`
 	}
 	if err := d.call(ctx, http.MethodGet, "/v1/sessions/"+parent+"/children", nil, &out); err != nil {
 		return err
@@ -310,7 +185,7 @@ func (d Delegation) printTold(told sessionsapp.Told) error {
 	return err
 }
 
-func (d Delegation) table(children []childView) error {
+func (d Delegation) table(children []localapi.Child) error {
 	if len(children) == 0 {
 		_, err := fmt.Fprintln(d.Out, "no children")
 		return err
@@ -330,6 +205,10 @@ func (d Delegation) table(children []childView) error {
 	}
 	return tw.Flush()
 }
+
+// noRoute is how the socket's router begins its answer to a path it does not
+// serve, which a daemon of another version gives to a command newer than it.
+const noRoute = "no route for "
 
 // call is one request to the daemon; a problem it answers comes back as the
 // same problem, so the exit code is what the daemon decided.
@@ -354,6 +233,9 @@ func (d Delegation) call(ctx context.Context, method, path string, body, out any
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("stopped waiting for the runner: %w", ctx.Err())
+		}
 		return hostdomain.ErrRunnerDown.WithDetail("start it with `runner run` (or its service): %v", err).WithCause(err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read-only body
@@ -371,6 +253,10 @@ func (d Delegation) call(ctx context.Context, method, path string, body, out any
 		_ = json.Unmarshal(raw, &doc)
 		if doc.Title == "" {
 			doc.Title = resp.Status
+		}
+		if resp.StatusCode == http.StatusMethodNotAllowed || strings.HasPrefix(doc.Detail, noRoute) {
+			return hostdomain.ErrRunnerDown.WithDetail(
+				"the runner that is running is another version, which cannot do this; restart its service (%s)", doc.Detail)
 		}
 		return problem.New(doc.Code, resp.StatusCode, doc.Title).WithDetail("%s", doc.Detail)
 	}

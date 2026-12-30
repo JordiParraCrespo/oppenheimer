@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import { projectLookupFake } from '../../../projects/__tests__/projects-ports.spec-support';
-import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionPlanFactory } from '../session-plan.factory';
+import { SessionPlanFactory } from '../launch/session-plan.factory';
 
 /**
  * Where the agent is launched. `cwdCheckoutId` is folded from the log, so refusing

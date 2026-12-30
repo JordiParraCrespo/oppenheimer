@@ -10,8 +10,8 @@ import { CredentialIssuanceResolver } from '../../auth/application/credential-is
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { BotRoutineResolver } from '../application/bot-routine.resolver';
-import { RoutineWebhookResolver } from '../application/routine-webhook.resolver';
+import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
+import { RoutineWebhookResolver } from '../application/routines/routine-webhook.resolver';
 import { IssueRoutineWebhookCommand } from '../commands/issue-routine-webhook/issue-routine-webhook.command';
 import { IssueRoutineWebhookCommandHandler } from '../commands/issue-routine-webhook/issue-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookCommand } from '../commands/receive-routine-webhook/receive-routine-webhook.command';
@@ -23,9 +23,9 @@ import type {
 } from '../database/automation-webhook.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { composeRunPrompt, webhookEventViewOf } from '../domain/run-launch.policy';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { composeRunPrompt, webhookEventViewOf } from '../domain/runs/run-launch.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,

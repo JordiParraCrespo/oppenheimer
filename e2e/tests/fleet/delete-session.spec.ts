@@ -27,6 +27,7 @@ test('a deleted session leaves the sidebar at once, and its host closes it', asy
   const { name } = await waitForLifecycle(api, sessionId, 'open');
 
   await signInAs(page, user);
+  await page.goto('/sessions');
   await expect(page.getByRole('button', { name: 'Unassigned 1' })).toBeVisible();
   const row = page
     .getByRole('listitem')
@@ -38,7 +39,8 @@ test('a deleted session leaves the sidebar at once, and its host closes it', asy
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Delete session' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Unassigned 0' })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('No sessions yet. Start one with New session above.')).toBeVisible();
 
   await waitForLifecycle(api, sessionId, 'resolved', 30_000);
 });

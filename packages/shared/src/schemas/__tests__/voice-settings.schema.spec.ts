@@ -10,6 +10,15 @@ const valid = (patch: Partial<typeof DEFAULT_VOICE_SETTINGS>) =>
   voiceSettingsSchema.safeParse({ ...DEFAULT_VOICE_SETTINGS, ...patch }).success;
 
 describe('voiceSettingsSchema', () => {
+  // What breaks this: a model sent without its provider, checked against nothing and stored beside another vendor's.
+  it('takes one choice alone when all its fields are there, and no part of one', () => {
+    const takes = (sent: object) => voiceSettingsSchema.safeParse(sent).success;
+    expect(takes({ polishProvider: 'off', polishModel: null })).toBe(true);
+    expect(takes({ transcriptionModel: 'whisper-1' })).toBe(false);
+    expect(takes({ synthesisProvider: 'openai', synthesisModel: 'tts-1' })).toBe(false);
+    expect(takes({})).toBe(false);
+  });
+
   it('takes everything automatic, and a provider with a model and voice its catalog lists', () => {
     expect(valid({})).toBe(true);
     expect(

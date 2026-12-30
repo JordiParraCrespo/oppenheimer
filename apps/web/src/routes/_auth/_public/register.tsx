@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { registerSearchSchema } from '@/features/auth/lib/search';
-import { RegisterScreen } from '@/features/auth/screens/register';
+import { registerSearchSchema } from '@/auth/lib/search';
+import { RegisterScreen } from '@/auth/screens/register/register';
 
 export const Route = createFileRoute('/_auth/_public/register')({
   validateSearch: registerSearchSchema,

@@ -1,0 +1,45 @@
+{
+  "name": "@oppenheimer/api-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What the HTTP API answers, as Zod schemas: one folder per API module",
+  "sideEffects": false,
+  "exports": {
+    "./*": {
+      "types": "./dist/*/index.d.ts",
+      "import": "./dist/esm/*/index.js",
+      "require": "./dist/*/index.js",
+      "default": "./dist/*/index.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "dist/*": [
+        "./dist/*"
+      ],
+      "*": [
+        "./dist/*/index.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/write-esm-package-json.cjs",
+    "dev": "node scripts/write-esm-package-json.cjs && pnpm run \"/^dev:/\"",
+    "dev:cjs": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "dev:esm": "tsc -p tsconfig.esm.json --watch --preserveWatchOutput",
+    "clean": "rm -rf dist",
+    "lint": "biome check src/",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@oppenheimer/shared": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@oppenheimer/tsconfig": "workspace:^",
+    "@types/node": "^22.20.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.0"
+  }
+}

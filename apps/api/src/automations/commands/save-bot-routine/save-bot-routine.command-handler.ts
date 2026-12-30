@@ -4,7 +4,7 @@ import { requireTenant } from '@oppenheimer/backend-authz';
 import { type AggregateID, ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
-import { BotRoutineResolver } from '../../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { AutomationEntity } from '../../domain/automation.entity';

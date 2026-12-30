@@ -10,15 +10,23 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+
 	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
+
 	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -42,7 +50,7 @@ func TestTheInstallCommandAddsAnAccountToAPairedMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := &cli.App{
-		Paths:      cli.Paths{Home: home, UserHome: root, Workspaces: workspaces, WorkspacesSource: "default"},
+		Paths:      layout.Paths{Home: home, UserHome: root, Workspaces: workspaces, WorkspacesSource: "default"},
 		Identities: identities, Pairing: identities.Primary(), Sessions: sessions,
 		Host: hostapp.New(hostapp.Options{Prober: hostfake.New(), WorkspaceRoot: workspaces}),
 	}

@@ -5,8 +5,8 @@ iMessage and RCS, through Linq, a company that sells an API for texting
 people from software. This note reads what that shows, for one question:
 what our bots on Telegram, WhatsApp and Slack should take. It decides
 nothing; what was taken is decided in
-[`design/channels/answering-on-telegram-and-whatsapp.md`](../design/channels/answering-on-telegram-and-whatsapp.md)
-§7 and [`design/bots/bots.md`](../design/bots/bots.md) (`notify`). It
+[`design/channels/answering-on-telegram-and-whatsapp.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/channels/answering-on-telegram-and-whatsapp.md)
+§7 and [`design/bots/bots.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/bots/bots.md) (`notify`). It
 follows [Lessons from channel gateways](lessons-from-channel-gateways.md) §5,
 which read dots on 2026-10-22, when texting was "coming soon".
 

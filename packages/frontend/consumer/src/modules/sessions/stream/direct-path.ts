@@ -71,11 +71,6 @@ const defaultSchedule = (fn: () => void, ms: number) => {
   return () => clearTimeout(timer);
 };
 
-/** Whether this browser can open a direct path at all. */
-export function directPathSupported(): boolean {
-  return typeof RTCPeerConnection !== 'undefined';
-}
-
 export class DirectPath {
   private readonly pc: RTCPeerConnection;
   private readonly channel: RTCDataChannel;
@@ -186,7 +181,9 @@ export class DirectPath {
   }
 
   sendInput(bytes: Uint8Array): void {
-    if (!this.carriesInput) return;
+    // A channel that is closing throws. Its keys are lost like the ones it had
+    // under way, and its end is what has the host asked for its count.
+    if (!this.carriesInput || this.channel.readyState !== 'open') return;
     this.channel.send(bytes as Uint8Array<ArrayBuffer>);
   }
 

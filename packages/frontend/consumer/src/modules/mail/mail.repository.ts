@@ -23,6 +23,7 @@ function toConnection(data: GmailConnectionResponseDto): GmailConnectionEntity {
       failure: data.watch.failure ?? null,
       historyResetAt: data.watch.historyResetAt ? new Date(data.watch.historyResetAt) : null,
     },
+    data.disconnectedAt ? new Date(data.disconnectedAt) : null,
   );
 }
 

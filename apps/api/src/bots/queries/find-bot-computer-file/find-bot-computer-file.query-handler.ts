@@ -1,6 +1,6 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotComputerFileResponse } from '@oppenheimer/shared';
-import { BotComputerResolver } from '../../application/bot-computer.resolver';
+import { BotComputerResolver } from '../../application/home/bot-computer.resolver';
 import { FindBotComputerFileQuery } from './find-bot-computer-file.query';
 
 /** One file of the bot's home, from its start, read off its host now. */

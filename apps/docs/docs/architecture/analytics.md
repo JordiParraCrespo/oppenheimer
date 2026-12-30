@@ -154,6 +154,6 @@ dropped event is always preferable to a broken login.
 Implement `IAnalyticsClient` (`analytics.client.ts`) and pass it to
 `OppenheimerApp.create({ analytics })`. The port is four fire-and-forget methods
 (`capture`, `identify`, `reset`, `pageView`) — nothing that assumes a
-particular vendor's capabilities. The web adapter in `apps/web/src/lib/analytics/posthog-client.ts`
+particular vendor's capabilities. The web adapter in `packages/frontend/web/src/analytics/lib/posthog-client.ts`
 is the reference: it queues calls made before the SDK finishes loading and
 replays them on arrival, since the DI container is built synchronously.

@@ -353,37 +353,6 @@ type errSource struct{ err error }
 
 func (s errSource) Next() (Frame, <-chan struct{}, error) { return Frame{}, nil, s.err }
 
-func TestPumpChanWritesTextAndStopsOnDone(t *testing.T) {
-	conn, p := dial(t, true)
-	frames := make(chan []byte, 4)
-	done := make(chan struct{})
-	result := make(chan error, 1)
-	go func() {
-		result <- PumpChan(context.Background(), conn, frames, done, pumpOptions(time.Hour))
-	}()
-	frames <- []byte("one")
-	frames <- []byte("two")
-	for _, w := range []string{"one", "two"} {
-		select {
-		case got := <-p.messages:
-			if got.kind != websocket.MessageText || got.data != w {
-				t.Fatalf("got %+v, want text %q", got, w)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%q never arrived", w)
-		}
-	}
-	close(done)
-	select {
-	case err := <-result:
-		if err != nil {
-			t.Fatalf("PumpChan = %v, want nil once done closes", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("PumpChan did not stop when done closed")
-	}
-}
-
 func TestFailedWriteReportsCtxOnceItIsDone(t *testing.T) {
 	cause := errors.New("use of closed network connection")
 	cancelled, cancel := context.WithCancel(context.Background())

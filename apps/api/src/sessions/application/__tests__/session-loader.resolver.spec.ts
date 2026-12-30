@@ -2,7 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
-import { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
+import { SessionCloudRunEntity } from '../../domain/cloud/session-cloud-run.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionLoaderResolver } from '../session-loader.resolver';
 

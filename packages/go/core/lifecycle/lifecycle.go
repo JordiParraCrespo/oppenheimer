@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Part is one long-lived piece of a process: a loop, a server, a store. Every
@@ -22,7 +24,8 @@ type Part struct {
 	// that fails has closed what it opened: Stop is not called for it.
 	Start func(ctx context.Context) error
 	// Run is the part's work. It returns when ctx ends, and only once every
-	// goroutine it started has.
+	// goroutine it started has. A panic in it does not end the process: Run
+	// is called again, later each time.
 	Run func(ctx context.Context) error
 	// Stop closes what Start opened, after Run returned. ctx is what is left
 	// of the group's budget.
@@ -116,7 +119,8 @@ func (g *Group) run(ctx context.Context, part Part, ended chan<- error) started 
 	}
 	go func() {
 		defer close(s.done)
-		err := part.Run(runCtx)
+		var err error
+		crash.Keep(runCtx, part.Name, func(ctx context.Context) { err = part.Run(ctx) })
 		if runCtx.Err() != nil {
 			return
 		}

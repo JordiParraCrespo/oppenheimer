@@ -1,7 +1,7 @@
 import { DEFAULT_VOICE_SETTINGS } from '@oppenheimer/shared';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
-import { PolishModelResolver } from '../application/polish-model.resolver';
+import type { TurnCredentialsPort } from '../../bots/application/model-access/turn-credentials.port';
+import { PolishModelResolver } from '../application/polish/polish-model.resolver';
 
 /**
  * Which model tidies a transcript, from the workspace's choice. What breaks

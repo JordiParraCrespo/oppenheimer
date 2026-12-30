@@ -4,18 +4,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
-import { AutomationMapper } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
-import { AutomationTriggerMapper } from '../automation-trigger.mapper';
+import { AutomationMapper } from '../database/automation.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import type { FiringContext } from '../database/automation.repository.port';
 import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationSettingsOrmEntity } from '../database/automation-settings.orm-entity';
+import { AutomationTriggerMapper } from '../database/automation-trigger.mapper';
 import { AutomationTriggerOrmEntity } from '../database/automation-trigger.orm-entity';
 import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const since = new Date('2026-09-27T09:00:00Z');
@@ -55,7 +55,7 @@ function scheduled(name: string) {
  */
 function harness() {
   const automations = [scheduled('One'), scheduled('Two')];
-  const mapper = new AutomationMapper(new AutomationRunMapper());
+  const mapper = new AutomationMapper();
   const stamps = { createdAt: now, updatedAt: now };
   const due = automations.map((automation) => ({
     ...AutomationTriggerMapper.toRecord(automation, automation.triggers[0]),

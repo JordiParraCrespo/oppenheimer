@@ -7,15 +7,13 @@ import { foreignKeyViolationOf, uniqueViolationOf } from '@oppenheimer/backend-d
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
-import { BotMapper } from '../bot.mapper';
-import { BotDocumentMapper } from '../bot-document.mapper';
-import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
 import { comparableBotName } from '../domain/bot-list.policy';
-import { placeInOrder } from '../domain/bot-order.policy';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
+import { BotMapper } from './bot.mapper';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
   BotDeleteBinding,
@@ -26,9 +24,11 @@ import type {
   BotWriteOutcome,
   SoleBotsByName,
 } from './bot.repository.port';
+import { BotDocumentMapper } from './bot-document.mapper';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
+import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
 /** `comparableBotName` in SQL, of the `bot` a query reads. */

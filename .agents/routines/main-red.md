@@ -3,8 +3,8 @@
 `.github/workflows/ci.yml` runs `pnpm ci:local --all` on `main` on the
 schedule its `cron` sets. Pull requests get no GitHub CI; each one carries a
 `pnpm ci:local` report instead (`.agents/skills/steward/SKILL.md`). A red
-scheduled run opens the `main-red` issue with the failed rows, and the next
-green run closes it. This routine runs about ninety minutes after each
+scheduled run opens the `main-red` issue with what failed, a Docker image
+that did not build included, and the next green run closes it. This routine runs about ninety minutes after each
 scheduled run (GitHub starts a scheduled run up to half an hour late, and a
 run takes up to half an hour), and it is the owner of that issue. When the
 fix is obvious (step 4), it merges its own pull request: `main` is merged
@@ -39,6 +39,12 @@ pnpm ci:local --all
 
 The scheduled run ran this same command, so it should fail the same way;
 go to step 3.
+
+When only a "Build Docker Images" job failed, that command has nothing to
+show: the images are built after it passed. Run
+`docker build -f apps/<app>/Dockerfile .` for the one that failed (the others
+are cancelled with it). A registry that refused or dropped the connection is
+not a bug here: re-run the workflow, and say so on the issue.
 
 When it passes here, the difference is the machine, not the program, and
 that difference is the bug to find. Read the failing step's log in the run,

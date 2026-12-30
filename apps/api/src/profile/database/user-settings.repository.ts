@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
-import { ProfileMapper } from '../profile.mapper';
+import { ProfileMapper } from './profile.mapper';
 import { UserSettingsOrmEntity } from './user-settings.orm-entity';
 import type { UserSettingsRepositoryPort } from './user-settings.repository.port';
 

@@ -5,12 +5,12 @@ import { likeContains } from '@oppenheimer/backend-core';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
-import { BotGroupMapper } from '../bot-group.mapper';
 import { BotResource } from '../bots.resource';
 import type { Placement } from '../domain/bot.types';
-import type { BotGroupEntity } from '../domain/bot-group.entity';
-import { placeInOrder } from '../domain/bot-order.policy';
+import type { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
 import { NO_ID, renumber } from './bot.repository';
+import { BotGroupMapper } from './bot-group.mapper';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
 import type {
   BotGroupListFilter,

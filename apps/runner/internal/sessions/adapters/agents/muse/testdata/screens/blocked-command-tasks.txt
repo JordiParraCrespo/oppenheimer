@@ -1,0 +1,40 @@
+
+◆ Backgrounded sleep 3001 · 8.4s · ctrl+o
+
+◆ Backgrounded sleep 3002 · 8.4s · ctrl+o
+
+◆ Backgrounded sleep 3003 · 8.4s · ctrl+o
+
+◆ Backgrounded sleep 3004 · 8.4s · ctrl+o
+
+◆ Backgrounded sleep 3005 · 8.4s · ctrl+o
+
+◆ Started.
+
+  Turn interrupted. Background activity is still running (6 tasks) — run /stop to stop it too.
+
+
+❯ Tidy
+
+
+◆ Calling tools (4s · esc to interrupt)
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Would you like to run the following command?
+
+  $ rm -rf build
+  Stage 1/1
+  Current argv: ["rm","-rf","build"]
+
+⟩ 1. Allow this stage once (y)
+  2. Always allow in this workspace: rm ... (p)
+  3. Abort the entire command (esc)
+Change approval defaults in /permissions
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+main · ↓ to select
+├ ◈ sleep 3000  running                                                                                 1m 28s
+├ ◈ sleep 3001  running                                                                                 1m 20s
+├ ◆ sleep 3002  running                                                                                 1m 11s
+├ ◆ sleep 3003  running                                                                                 1m 03s
+└ +2
+  muse-spark-1.3 · high · /tmp/vfmu/work/app · Launch overrides

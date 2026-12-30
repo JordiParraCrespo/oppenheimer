@@ -1,0 +1,40 @@
+
+   Let me look.                                                                                                       ▲
+
+   Tool Agent completed
+     description: Find the total
+     subagent_type: Explore
+     prompt: Say hello.
+
+   Done with that.
+
+
+   Done with that.
+
+
+
+   ask me
+
+
+
+   + Thought
+
+   Let me look.                                                                                                       █
+                                                                                                                      █
+   Tool AskUserQuestion pending                                                                                       █
+     questions: [1 items]                                                                                             █
+                                                                                                                      █
+                                                                                                                      ▼
+
+ ┌─Review answers─────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                                                                                                    │
+ │ Total: Zero                                                                                                        │
+ │ Enter submits, Tab edits, Esc declines                                                                             │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+

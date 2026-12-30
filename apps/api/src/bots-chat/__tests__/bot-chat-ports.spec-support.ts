@@ -1,5 +1,11 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BotOwnImagesPort } from '../application/messages/bot-own-images.port';
+import type { BotShownImagesPort } from '../application/messages/bot-shown-images.port';
+import type { BotMailAccountsPort } from '../application/tools/bot-mail-accounts.port';
+import type { BotFinderPort } from '../application/turns/bot-finder.port';
+import type { BotOwnerScopePort } from '../application/turns/bot-owner-scope.port';
+import type { BotWakeTurnsPort } from '../application/turns/bot-wake-turns.port';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotConversationRepositoryPort } from '../database/bot-conversation.repository.port';
@@ -9,16 +15,13 @@ import type { BotGoalRepositoryPort } from '../database/bot-goal.repository.port
 import type { BotLoopRepositoryPort } from '../database/bot-loop.repository.port';
 import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
-import { type BotNoticeRepositoryPort } from '../database/bot-notice.repository.port';
 import type { BotPermissionRuleRepositoryPort } from '../database/bot-permission-rule.repository.port';
 import type { BotQuestionRepositoryPort } from '../database/bot-question.repository.port';
-import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import type { BotToolPermissionRepositoryPort } from '../database/bot-tool-permission.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.port';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
 import type { BotSkillReviewsPort } from '../infrastructure/bot-skill-reviews.port';
-import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
 
 /**
@@ -50,50 +53,6 @@ export function botStreamFake(answers: Partial<BotStreamPort> = {}): BotStreamFa
     forget: vi.fn(answers.forget ?? fake.unexpected('forget')),
     inFlight: vi.fn(answers.inFlight ?? fake.unexpected('inFlight')),
     subscribe: vi.fn(answers.subscribe ?? fake.unexpected('subscribe')),
-  });
-}
-
-export type BotSubscriptionRepositoryFake = PortFake<BotSubscriptionRepositoryPort>;
-
-export function botSubscriptionRepositoryFake(
-  answers: Partial<BotSubscriptionRepositoryPort> = {},
-): BotSubscriptionRepositoryFake {
-  const fake = fakeOf<BotSubscriptionRepositoryPort>('BotSubscriptionRepositoryPort');
-  return fake.track({
-    subscribe: vi.fn(answers.subscribe ?? fake.unexpected('subscribe')),
-    findForWake: vi.fn(answers.findForWake ?? fake.unexpected('findForWake')),
-    findIdsForSession: vi.fn(answers.findIdsForSession ?? fake.unexpected('findIdsForSession')),
-    findIdsForPullRequest: vi.fn(
-      answers.findIdsForPullRequest ?? fake.unexpected('findIdsForPullRequest'),
-    ),
-    findIdsForPlan: vi.fn(answers.findIdsForPlan ?? fake.unexpected('findIdsForPlan')),
-    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
-    recordWake: vi.fn(answers.recordWake ?? fake.unexpected('recordWake')),
-    claimWake: vi.fn(answers.claimWake ?? fake.unexpected('claimWake')),
-    countWake: vi.fn(answers.countWake ?? fake.unexpected('countWake')),
-    releaseWake: vi.fn(answers.releaseWake ?? fake.unexpected('releaseWake')),
-    end: vi.fn(answers.end ?? fake.unexpected('end')),
-    unsubscribe: vi.fn(answers.unsubscribe ?? fake.unexpected('unsubscribe')),
-    unsubscribePullRequest: vi.fn(
-      answers.unsubscribePullRequest ?? fake.unexpected('unsubscribePullRequest'),
-    ),
-    unsubscribePlan: vi.fn(answers.unsubscribePlan ?? fake.unexpected('unsubscribePlan')),
-    endForMilestone: vi.fn(answers.endForMilestone ?? fake.unexpected('endForMilestone')),
-    findForTerminalWatch: vi.fn(
-      answers.findForTerminalWatch ?? fake.unexpected('findForTerminalWatch'),
-    ),
-    attachTerminalWatch: vi.fn(
-      answers.attachTerminalWatch ?? fake.unexpected('attachTerminalWatch'),
-    ),
-  });
-}
-
-export type BotStallChecksFake = PortFake<BotStallChecksPort>;
-
-export function botStallChecksFake(answers: Partial<BotStallChecksPort> = {}): BotStallChecksFake {
-  const fake = fakeOf<BotStallChecksPort>('BotStallChecksPort');
-  return fake.track({
-    schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
   });
 }
 
@@ -169,6 +128,7 @@ export function botTurnRepositoryFake(
       answers.findQueuedBySourcePrefix ?? fake.unexpected('findQueuedBySourcePrefix'),
     ),
     findLastContext: vi.fn(answers.findLastContext ?? fake.unexpected('findLastContext')),
+    findLastTimeZone: vi.fn(answers.findLastTimeZone ?? fake.unexpected('findLastTimeZone')),
     findHeartbeatView: vi.fn(answers.findHeartbeatView ?? fake.unexpected('findHeartbeatView')),
     findLastOnProvider: vi.fn(answers.findLastOnProvider ?? fake.unexpected('findLastOnProvider')),
     findForConversation: vi.fn(
@@ -338,19 +298,6 @@ export function botConversationSummaryRepositoryFake(
   });
 }
 
-export type BotNoticeRepositoryFake = PortFake<BotNoticeRepositoryPort>;
-
-export function botNoticeRepositoryFake(
-  answers: Partial<BotNoticeRepositoryPort> = {},
-): BotNoticeRepositoryFake {
-  const fake = fakeOf<BotNoticeRepositoryPort>('BotNoticeRepositoryPort');
-  return fake.track({
-    put: vi.fn(answers.put ?? fake.unexpected('put')),
-    findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
-    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
-  });
-}
-
 export type BotMemoryDreamRepositoryFake = PortFake<BotMemoryDreamRepositoryPort>;
 
 export function botMemoryDreamRepositoryFake(
@@ -377,4 +324,63 @@ export function botSkillReviewsFake(
 ): BotSkillReviewsFake {
   const fake = fakeOf<BotSkillReviewsPort>('BotSkillReviewsPort');
   return fake.track({ stage: vi.fn(answers.stage ?? fake.unexpected('stage')) });
+}
+
+export type BotShownImagesFake = PortFake<BotShownImagesPort>;
+
+export function botShownImagesFake(answers: Partial<BotShownImagesPort> = {}): BotShownImagesFake {
+  const fake = fakeOf<BotShownImagesPort>('BotShownImagesPort');
+  return fake.track({
+    store: vi.fn(answers.store ?? fake.unexpected('store')),
+  });
+}
+
+export type BotOwnImagesFake = PortFake<BotOwnImagesPort>;
+
+export function botOwnImagesFake(answers: Partial<BotOwnImagesPort> = {}): BotOwnImagesFake {
+  const fake = fakeOf<BotOwnImagesPort>('BotOwnImagesPort');
+  return fake.track({
+    findMany: vi.fn(answers.findMany ?? fake.unexpected('findMany')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+  });
+}
+
+export type BotMailAccountsFake = PortFake<BotMailAccountsPort>;
+
+export function botMailAccountsFake(
+  answers: Partial<BotMailAccountsPort> = {},
+): BotMailAccountsFake {
+  const fake = fakeOf<BotMailAccountsPort>('BotMailAccountsPort');
+  return fake.track({
+    all: vi.fn(answers.all ?? fake.unexpected('all')),
+    choose: vi.fn(answers.choose ?? fake.unexpected('choose')),
+    one: vi.fn(answers.one ?? fake.unexpected('one')),
+  });
+}
+
+export type BotFinderFake = PortFake<BotFinderPort>;
+
+export function botFinderFake(answers: Partial<BotFinderPort> = {}): BotFinderFake {
+  const fake = fakeOf<BotFinderPort>('BotFinderPort');
+  return fake.track({
+    findBot: vi.fn(answers.findBot ?? fake.unexpected('findBot')),
+  });
+}
+
+export type BotOwnerScopeFake = PortFake<BotOwnerScopePort>;
+
+export function botOwnerScopeFake(answers: Partial<BotOwnerScopePort> = {}): BotOwnerScopeFake {
+  const fake = fakeOf<BotOwnerScopePort>('BotOwnerScopePort');
+  return fake.track({
+    resolve: vi.fn(answers.resolve ?? fake.unexpected('resolve')),
+  });
+}
+
+export type BotWakeTurnsFake = PortFake<BotWakeTurnsPort>;
+
+export function botWakeTurnsFake(answers: Partial<BotWakeTurnsPort> = {}): BotWakeTurnsFake {
+  const fake = fakeOf<BotWakeTurnsPort>('BotWakeTurnsPort');
+  return fake.track({
+    queue: vi.fn(answers.queue ?? fake.unexpected('queue')),
+  });
 }

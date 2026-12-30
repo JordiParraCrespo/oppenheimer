@@ -61,6 +61,7 @@ export class GmailCallResolver {
       // Gmail's quota (`MAIL_008`) passes through as is.
       if (error instanceof AppError) throw error;
       if (error instanceof GmailGrantRevokedError) {
+        connection.revoke();
         await this.connections.markRevoked(connection);
         throw new MailGmailNotConnectedError({
           detail: `Google dropped the grant for ${connection.accountEmail}; reconnect it in Settings → Mail`,

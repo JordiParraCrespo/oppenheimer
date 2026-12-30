@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BotDocumentRevision } from '../domain/bot.types';
 import { userActor } from '../domain/bot.types';
-import { BotDocumentEntity } from '../domain/bot-document.entity';
+import { BotDocumentEntity } from '../domain/documents/bot-document.entity';
 
 /**
  * A document's revision rules: a save lands only over the revision it read, an

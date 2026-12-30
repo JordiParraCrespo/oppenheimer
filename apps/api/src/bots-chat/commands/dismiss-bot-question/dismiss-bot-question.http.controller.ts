@@ -21,9 +21,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotQuestionMapper } from '../../bot-question.mapper';
 import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { BotQuestionResponseDto } from '../../dtos/bot-question.response.dto';
+import { BotQuestionResponseMapper } from '../../dtos/bot-question-response.mapper';
 import { FindBotQuestionQuery } from '../../queries/find-bot-question/find-bot-question.query';
 import { DismissBotQuestionCommand } from './dismiss-bot-question.command';
 import { DismissBotQuestionRequest } from './dismiss-bot-question.request.dto';
@@ -38,7 +38,7 @@ export class DismissBotQuestionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotQuestionMapper,
+    private readonly mapper: BotQuestionResponseMapper,
   ) {}
 
   @Post(':id/questions/:questionId/dismiss')

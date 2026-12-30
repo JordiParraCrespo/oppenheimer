@@ -23,8 +23,8 @@ pnpm --filter @oppenheimer/runner test   # the runner's boundary test still pass
 ## Patterns agents get wrong
 
 - Importing another module's internals instead of its exported type. The
-  modules depend on each other only through what they export: `core` under
-  everything, `auth` on `core` and `httpx`, `ws` on `auth`.
+  modules depend on each other only through what they export: `httpx` on
+  `core`, the rest on none.
 - Hand-writing a JSON error body. Every failure is an RFC 7807 problem
   document from `core/problem`, rendered by the `httpx` router.
 - Reaching for a framework. Standard `net/http`, `slog`, interfaces as

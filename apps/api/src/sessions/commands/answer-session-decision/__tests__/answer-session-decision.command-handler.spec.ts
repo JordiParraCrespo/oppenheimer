@@ -2,7 +2,7 @@ import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../../application/launch/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';

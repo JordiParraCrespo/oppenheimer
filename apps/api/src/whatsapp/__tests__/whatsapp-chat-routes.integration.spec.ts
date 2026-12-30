@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema } from '@oppenheimer/backend-ddd';
+import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { WhatsappChatsBy, WhatsappChatTab } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
+import { WhatsappChatGrantMapper } from '../database/whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from '../database/whatsapp-chat-grant.orm-entity';
 import { WhatsappChatRouteRepository } from '../database/whatsapp-chat-route.repository';
 import type { WhatsappChatListing } from '../database/whatsapp-chat-route.repository.port';
@@ -14,8 +16,6 @@ import {
   type WhatsappChatFacets,
   whatsappChatSearchWords,
 } from '../domain/whatsapp-chat-route.policy';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
-import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
 
 /**
  * A number's chats as Settings lists them, merged, narrowed, counted and paged
@@ -101,6 +101,7 @@ describe('whatsapp chats list (integration)', () => {
     await new WhatsappAccountRepository(
       dataSource.getRepository(WhatsappAccountOrmEntity),
       new WhatsappAccountMapper(),
+      new OutboxService(dataSource),
     ).insert(account);
     await dataSource.query(
       `UPDATE whatsapp_account SET phone = $2, "ownerPhone" = $3, "answeringBotId" = $4 WHERE id = $1`,

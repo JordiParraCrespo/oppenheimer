@@ -13,25 +13,6 @@ export class UserEntity {
   ) {}
 
   get fullName(): string {
-    return `${this.firstName} ${this.lastName}`;
-  }
-
-  get isAdmin(): boolean {
-    return this.platformRoles.includes('admin');
-  }
-
-  get isSuperAdmin(): boolean {
-    return this.platformRoles.includes('superadmin');
-  }
-
-  get canAccessControlPlane(): boolean {
-    return this.isAdmin || this.isSuperAdmin;
-  }
-
-  private get platformRoles(): string[] {
-    return this.role
-      .split(',')
-      .map((role) => role.trim())
-      .filter(Boolean);
+    return `${this.firstName} ${this.lastName}`.trim();
   }
 }

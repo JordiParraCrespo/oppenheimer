@@ -31,8 +31,8 @@ type recovery struct {
 }
 
 // keeper holds the kept sessions a reboot stopped, each with its backoff,
-// until each is back. It is filled once, when the service loads a session
-// map the host booted after (Options.Rebooted).
+// until each is back. It is filled when the service loads the sessions
+// (StoredSession.Rebooted).
 type keeper struct {
 	mu   sync.Mutex
 	lost map[string]*recovery
@@ -100,6 +100,14 @@ func (s *Service) RecoverKept(ctx context.Context) []domain.Session {
 	now := s.now()
 	var back []domain.Session
 	for _, id := range s.keeper.due(now, s.Get) {
+		// A command at work on it (a close, say) is not waited for: the next
+		// pass looks again.
+		s.mu.Lock()
+		busy := s.workingLocked(id)
+		s.mu.Unlock()
+		if busy {
+			continue
+		}
 		session, err := s.Restart(ctx, id)
 		s.keeper.tried(id, now, err == nil)
 		if err == nil {
