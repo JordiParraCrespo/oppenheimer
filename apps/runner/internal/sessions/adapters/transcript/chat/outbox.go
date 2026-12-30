@@ -29,6 +29,11 @@ type Outbox struct {
 	// Before is where the history the pending reset sends starts: 0 for
 	// the whole of it.
 	Before int64
+
+	// older is the page of older turns asked for, still to send.
+	older olderPage
+	// earlier is the history before the tail (KeepEarlier).
+	earlier []earlierEntry
 }
 
 // History is how far the history a reset started has been sent.
@@ -54,6 +59,14 @@ func (h History) marker(last bool) string {
 		return app.HistoryEnd
 	default:
 		return app.HistoryMore
+	}
+}
+
+// HistoryIn says the history has all been read: the last batch of what is
+// pending ends it.
+func (o *Outbox) HistoryIn() {
+	if o.History == HistoryComing {
+		o.History = HistoryRead
 	}
 }
 

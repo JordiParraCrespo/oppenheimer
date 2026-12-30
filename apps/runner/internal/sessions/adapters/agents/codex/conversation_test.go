@@ -2,6 +2,7 @@ package codex_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -372,4 +373,45 @@ func TestACodexSessionsChatStaysOnThePersonsConversation(t *testing.T) {
 	if len(got) != 2 || chattest.Block(got[0])["text"] != "Port this PR" || chattest.Block(got[1])["text"] != "Opened the PR." {
 		t.Fatalf("entries = %v, want the person's conversation alone", got)
 	}
+}
+
+// A chat of Codex's goes tail first. What breaks this: a page cut past the line
+// that names its turn's model, or a turn's token count sent with an older page
+// and shown as the status now.
+func TestACodexChatGoesTailFirst(t *testing.T) {
+	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, turns, _ := strings.Cut(strings.TrimSpace(string(saved)), "\n")
+	tailFirst(t, head, strings.TrimSpace(strings.Repeat(turns+"\n", 30)))
+}
+
+// One turn too long to find its opening near the end is cut inside. What
+// breaks this: what follows the cut has no model, and a patch over two files
+// has a result for the first alone.
+func TestACodexTurnCutInsideKeepsItsModelAndItsCallsTogether(t *testing.T) {
+	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The saved turn's opening, its model and its prompt.
+	lines := strings.Split(strings.TrimSpace(string(saved)), "\n")[:12]
+	written := strings.Repeat("x", 20_000)
+	for i := range 200 {
+		lines = append(lines,
+			fmt.Sprintf(`{"timestamp":"2026-12-24T14:40:24.120Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"k%d","input":"*** Begin Patch\n*** Add File: a%d\n+%s\n*** Add File: b%d\n+%s\n*** End Patch"}}`, i, i, written, i, written),
+			fmt.Sprintf(`{"timestamp":"2026-12-24T14:40:24.120Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"k%d","output":"Done"}}`, i))
+	}
+	tailFirst(t, lines[0], strings.Join(lines[1:], "\n"))
+}
+
+// tailFirst holds a rollout, its first line and the rest, to
+// chattest.TailFirst.
+func tailFirst(t *testing.T, head, rest string) {
+	t.Helper()
+	sessions := t.TempDir()
+	writeRollout(t, sessions, "long", time.Now(), head, rest)
+	chattest.TailFirst(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)})
 }

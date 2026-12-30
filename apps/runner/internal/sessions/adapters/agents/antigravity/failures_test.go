@@ -2,6 +2,7 @@ package antigravity_test
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,13 @@ func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 	}
 
 	page := app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 3}
+	// Four entries do not fit, so the tail is the last turn, without how the
+	// one before it ended.
+	if tail, err := reader.ReadPage(session, page); err != nil || !tail.AtEnd || len(tail.Entries) != 2 ||
+		!strings.Contains(tail.Entries[0], "go on") {
+		t.Fatalf("page = %+v (%v), want the last turn alone", tail, err)
+	}
+	page.Conversation = "another conversation, so the page is this one's start"
 	first, err := reader.ReadPage(session, page)
 	if err != nil || len(first.Entries) != 3 || !strings.Contains(first.Entries[1], "No images.") {
 		t.Fatalf("page = %+v (%v), want both prompts and the first one's error", first, err)
@@ -159,4 +167,41 @@ func TestAnAntigravityFailureIsOnThePageAfterItsPrompt(t *testing.T) {
 			t.Errorf("at %d a page, %d entries, want %d", limit, len(got), want)
 		}
 	}
+}
+
+// How a turn failed is in agy's database, and is said once the next prompt is
+// there. What breaks this: an older page that ends between the two, or that
+// does not know its conversation, leaves the turn without its error.
+func TestAnAntigravityChatOfFailuresGoesTailFirst(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	path := filepath.Join(home, "conversations", "conv-1.db")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	steps, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = steps.Close() })
+	if _, err := steps.Exec(`CREATE TABLE steps (idx integer PRIMARY KEY, step_type integer, step_payload blob)`); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for turn := range 100 {
+		at := turn * 3
+		lines = append(lines, fmt.Sprintf(`{"step_index":%d,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"Prompt %d"}`, at, turn))
+		if turn%2 == 0 {
+			// The person stopped this one between two tries.
+			lines = append(lines, fmt.Sprintf(`{"step_index":%d,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"API error (attempt 1): busy"}`, at+1))
+			continue
+		}
+		if _, err := steps.Exec(`INSERT INTO steps VALUES (?, 17, ?)`, at+1,
+			agyErrorStep("Agent execution terminated due to error.", fmt.Sprintf("Error 400, Message: Failure %d., Status: INVALID_ARGUMENT, Details: []", turn), now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeAgyTranscript(t, home, "conv-1", strings.Join(lines, "\n")+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	chattest.TailFirst(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)})
 }

@@ -658,7 +658,7 @@ class BrowserAttachment implements AttachmentSink {
   }
 
   /**
-   * The reader scrolled to the top of the chat and asks for the turns before
+   * The reader nears the top of the chat and asks for the turns before
    * `before`: passed to a runner that sends its conversation tail first,
    * which is the only one that ever said where it starts. A browser the chat
    * is not for asks nothing of the host.

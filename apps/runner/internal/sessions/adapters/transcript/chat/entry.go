@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
@@ -175,6 +176,14 @@ func Truncate(s string, max int) (string, bool) {
 // numbers, read from it on this host: no credential is read and nothing is
 // asked of Anthropic.
 const StatusEntryType = "oppenheimer.status"
+
+// IsStatus is whether an encoded entry is a status.
+func IsStatus(entry []byte) bool {
+	var kind struct {
+		Type string `json:"type"`
+	}
+	return bytes.Contains(entry, []byte(StatusEntryType)) && json.Unmarshal(entry, &kind) == nil && kind.Type == StatusEntryType
+}
 
 // Interrupted is the line the chat reads as a turn the person stopped.
 const Interrupted = "[Request interrupted by user]"

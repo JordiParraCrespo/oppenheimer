@@ -1,6 +1,6 @@
 /**
- * How many turns the chat draws, and how many more each scroll to its top
- * adds: a session that has run all day keeps hundreds, and drawing every
+ * How many turns the chat draws, and how many more each scroll near its
+ * top adds: a session that has run all day keeps hundreds, and drawing every
  * one makes each line the agent writes cost the whole conversation's layout.
  */
 export const TURNS_SHOWN = 40;

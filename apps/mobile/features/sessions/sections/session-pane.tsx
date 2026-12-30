@@ -89,6 +89,7 @@ export function SessionPane({ session }: { session: SessionEntity }) {
             bottomInset={dockHeight}
             labels={{
               loading: t('sessions.chat.loading.title'),
+              earlier: t('sessions.chat.earlier'),
               emptyTitle: t('sessions.chat.empty.title'),
               emptyDescription: t('sessions.chat.empty.description'),
               working: t('sessions.chat.turn.working'),

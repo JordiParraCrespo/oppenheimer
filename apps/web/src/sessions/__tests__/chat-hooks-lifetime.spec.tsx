@@ -13,23 +13,36 @@ afterEach(() => {
 });
 
 /**
- * Reaching the top of a chat draws its earlier turns after a moment. The
- * regressions: a spinner drawn afresh (it is keyed by the turns left) starting
- * the wait over, an observer left on one that has gone, and a page drawn into
- * a chat that was closed during the wait.
+ * Nearing the top of a chat draws its earlier turns. The regressions: a page
+ * asked for only at the very top, where the reader waits for it, an observer
+ * left on a spinner that has gone, and one that runs an old render's answer.
  */
 describe('useEarlierOnReach', () => {
-  const observers: { element: Element; on: boolean; reach: () => void }[] = [];
+  type Watch = {
+    element: Element;
+    options?: IntersectionObserverInit;
+    on: boolean;
+    reach: () => void;
+  };
+  const observers: Watch[] = [];
   beforeEach(() => {
     observers.length = 0;
     vi.useFakeTimers();
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        private mine: (typeof observers)[number] | null = null;
-        constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+        private mine: Watch | null = null;
+        constructor(
+          private readonly callback: (entries: { isIntersecting: boolean }[]) => void,
+          private readonly options?: IntersectionObserverInit,
+        ) {}
         observe(element: Element) {
-          this.mine = { element, on: true, reach: () => this.callback([{ isIntersecting: true }]) };
+          this.mine = {
+            element,
+            options: this.options,
+            on: true,
+            reach: () => this.callback([{ isIntersecting: true }]),
+          };
           observers.push(this.mine);
         }
         disconnect() {
@@ -38,40 +51,31 @@ describe('useEarlierOnReach', () => {
       },
     );
   });
-  function Top({ at, show, now }: { at: number; show: () => void; now?: boolean }) {
-    return <p key={at} ref={useEarlierOnReach(show, now)} />;
+  const scroller = { current: document.createElement('div') };
+  function Top({ at, show }: { at: number; show: () => void }) {
+    return <p key={at} ref={useEarlierOnReach(show, scroller)} />;
   }
   const watching = () => observers.filter((observer) => observer.on);
 
-  it('keeps the wait it started when the spinner is drawn afresh, and runs the latest', () => {
+  it('looks two panes ahead in the chat, at the spinner drawn now, and runs the latest', () => {
     const first = vi.fn();
     const latest = vi.fn();
     const { rerender, container } = render(<Top at={1} show={first} />);
-    act(() => watching()[0].reach());
-    act(() => vi.advanceTimersByTime(150));
+    expect(watching()[0].options).toEqual({
+      root: scroller.current,
+      rootMargin: '200% 0px 0px 0px',
+    });
     rerender(<Top at={2} show={latest} />);
     expect(watching().map((observer) => observer.element)).toEqual([container.querySelector('p')]);
     act(() => watching()[0].reach());
-    act(() => vi.advanceTimersByTime(50));
     expect(first).not.toHaveBeenCalled();
     expect(latest).toHaveBeenCalledTimes(1);
-    act(() => vi.runAllTimers());
-    expect(latest).toHaveBeenCalledTimes(1);
-  });
-
-  it('draws at once when the reader already waited', () => {
-    const show = vi.fn();
-    const { rerender } = render(<Top at={1} show={show} />);
-    rerender(<Top at={1} show={show} now />);
-    expect(observers).toHaveLength(1);
-    act(() => watching()[0].reach());
-    expect(show).toHaveBeenCalledTimes(1);
   });
 
   it('looks only after the chat has scrolled itself to its end', () => {
     const seenAtScroll: number[] = [];
     function Chat() {
-      const top = useEarlierOnReach(vi.fn());
+      const top = useEarlierOnReach(vi.fn(), scroller);
       // Where the chat's own hook puts its scroll at the end.
       useOncePer('drawn', () => void seenAtScroll.push(observers.length));
       return <p ref={top} />;
@@ -81,13 +85,9 @@ describe('useEarlierOnReach', () => {
     expect(watching()).toHaveLength(1);
   });
 
-  it('draws nothing once the chat has closed', () => {
-    const show = vi.fn();
-    const { unmount } = render(<Top at={1} show={show} />);
-    act(() => watching()[0].reach());
+  it('stops looking once the chat has closed', () => {
+    const { unmount } = render(<Top at={1} show={vi.fn()} />);
     unmount();
-    vi.runAllTimers();
-    expect(show).not.toHaveBeenCalled();
     expect(watching()).toHaveLength(0);
   });
 });

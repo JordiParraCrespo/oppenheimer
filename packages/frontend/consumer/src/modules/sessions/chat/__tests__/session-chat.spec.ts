@@ -2412,6 +2412,42 @@ describe('a conversation sent tail first', () => {
     chat.loadOlder();
   });
 
+  it('still asks for the turns before its tail when the first read of a reconnect failed', () => {
+    // What breaks this: the empty reset a host sends after a read that failed
+    // taken as the whole conversation held, so the reset after it, which says
+    // where the tail starts, leaves the reader no way to the turns before it.
+    const asked: number[] = [];
+    const chat = new SessionChat();
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    const tail = { reset: true, history: 'end', before: 120, entries: turns(60, 100) } as const;
+    chat.apply(tail);
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    // Nothing is asked of a host that has not said what it holds.
+    expect(chat.loadOlder()).toBe(false);
+    chat.apply(tail);
+    expect(prompts(chat)).toHaveLength(40);
+    expect(chat.snapshot().older).toBe('more');
+    expect(chat.loadOlder()).toBe(true);
+    expect(asked).toEqual([120]);
+  });
+
+  it('has nothing older to ask for once a whole history came after an empty reset', () => {
+    // What breaks this: the place of the tail held before kept past the whole
+    // history, so the next tail has the first turns asked for and drawn twice.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ history: 'end', entries: turns(0, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    expect(chat.snapshot().older).toBe('none');
+  });
+
   it('draws a tail it cannot find among what it holds as a conversation of its own', () => {
     const chat = new SessionChat();
     chat.apply({ reset: true, history: 'end', entries: turns(0, 10) });
@@ -2438,6 +2474,24 @@ describe('a conversation sent tail first', () => {
     expect(prompts(chat)[0]).toBe('Prompt 60');
     expect(chat.loadOlder()).toBe(true);
     expect(asked).toEqual([900, 900]);
+  });
+
+  it('goes back to asking once connected, for a page wanted before', () => {
+    // What breaks this: a session come back to, its spinner in view before
+    // its terminal is connected, never asked for again.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.loadOlder()).toBe(true);
+    expect(chat.snapshot().older).toBe('loading');
+    const asked: number[] = [];
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.snapshot().older).toBe('more');
+    chat.loadOlder();
+    expect(asked).toEqual([900]);
   });
 
   it('asks nothing of a host that sent the whole conversation', () => {

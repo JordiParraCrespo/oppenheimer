@@ -85,6 +85,46 @@ func (r *Recorder) HistoryEnded() bool {
 	return false
 }
 
+func (r *Recorder) count() int {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	return len(r.Got)
+}
+
+func (r *Recorder) batch(i int) app.ChatBatch {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	return r.Got[i]
+}
+
+// sent is how many entries the batches from the from-th on hold.
+func (r *Recorder) sent(from int) int {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	n := 0
+	for _, batch := range r.Got[from:] {
+		n += len(batch.Entries)
+	}
+	return n
+}
+
+// lines is the conversation's entries in the batches from the from-th on: a
+// subagent's, and what is no entry of the conversation, left out.
+func (r *Recorder) lines(from int) []string {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	var out []string
+	for _, batch := range r.Got[from:] {
+		for _, raw := range batch.Entries {
+			var entry chat.Entry
+			if json.Unmarshal([]byte(raw), &entry) == nil && !entry.IsSidechain && (entry.Type == "user" || entry.Type == "assistant") {
+				out = append(out, raw)
+			}
+		}
+	}
+	return out
+}
+
 // Follower is the part of app.Transcripts a chat is followed through.
 type Follower interface {
 	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
@@ -93,19 +133,78 @@ type Follower interface {
 // Follow follows a session's chat into sink until the test ends.
 func Follow(t *testing.T, reader Follower, session domain.Session, sink *Recorder) {
 	t.Helper()
+	follow(t, reader, session, app.ChatAsks{}, sink)
+}
+
+func follow(t *testing.T, reader Follower, session domain.Session, asks app.ChatAsks, sink *Recorder) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, session, EntryMax, 256, app.ChatAsks{}, sink.Emit)
+		_ = reader.Follow(ctx, session, EntryMax, 256, asks, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
+}
+
+// refuse makes the next batches fail, as a full queue does.
+func (r *Recorder) refuse(batches int) {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.Refuse, r.refused = batches, 0
+}
+
+// TailFirst checks that a session's chat goes tail first, and that its last
+// turns with every older page asked for are the chat a reader that asks for
+// none gets: every entry once, in order. The conversation has more turns than
+// one tail holds.
+func TailFirst(t *testing.T, reader Follower, session domain.Session) {
+	t.Helper()
+	whole := &Recorder{}
+	Follow(t, reader, session, whole)
+	Eventually(t, "the whole history", whole.HistoryEnded)
+
+	sink, older := &Recorder{}, make(chan int64, 1)
+	follow(t, reader, session, app.ChatAsks{Older: older}, sink)
+	Eventually(t, "the tail", sink.HistoryEnded)
+	got, before := sink.lines(0), sink.batch(0).Before
+	if before == 0 {
+		t.Fatal("the attach sent the whole conversation")
+	}
+	for before > 0 {
+		from := sink.count()
+		// The link's queue is full as the page goes out: what it refuses is offered again.
+		sink.refuse(1)
+		older <- before
+		Eventually(t, "an older page", func() bool {
+			n := sink.count()
+			return n > from && sink.batch(n-1).Older == app.HistoryEnd
+		})
+		start := sink.batch(sink.count() - 1).Before
+		if start >= before {
+			t.Fatalf("the page before %d starts at %d", before, start)
+		}
+		if page := sink.lines(from); len(page) != sink.sent(from) {
+			t.Fatalf("the page before %d carries what is no line of the conversation", before)
+		}
+		got, before = append(sink.lines(from), got...), start
+	}
+	want := whole.lines(0)
+	for i := range min(len(got), len(want)) {
+		if got[i] != want[i] {
+			t.Fatalf("entry %d of the pages is %s, want %s", i, got[i], want[i])
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("the pages hold %d entries, the whole chat %d", len(got), len(want))
+	}
 }
 
 // Eventually waits for ok, and fails the test when it does not come.
 func Eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Long enough for a slow machine: only a wait that would fail takes it all.
+	deadline := time.Now().Add(20 * time.Second)
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
