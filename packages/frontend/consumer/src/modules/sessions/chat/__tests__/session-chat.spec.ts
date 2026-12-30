@@ -1201,9 +1201,10 @@ describe('typing into the session', () => {
     chat.send('One\nTwo');
     vi.runAllTimers();
     chat.send('   ');
-    chat.interrupt();
+    expect(chat.interrupt()).toBe(true);
     release();
-    chat.interrupt();
+    // Nothing to type it into: the caller is told the turn goes on.
+    expect(chat.interrupt()).toBe(false);
     expect(typed).toEqual(['Now ship it', '\r', '\u001b[200~One\nTwo\u001b[201~', '\r', '\u001b']);
     vi.useRealTimers();
   });

@@ -50,6 +50,7 @@ import {
   ApprovalFile,
   ApprovalPanel,
   ComposerApproval,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from '@oppenheimer/design-system-web/chat-decisions';
 import {
@@ -557,7 +558,7 @@ function ChatCardsBody() {
         </div>
         <AnsweredQuestions
           items={[
-            { question: 'Which branch should the PR target?', answer: 'main' },
+            { question: 'Which branch should the PR target?', answer: 'main', context: 'Two branches are open for this release.' },
             { question: 'Keep the 5s grace period configurable?', answer: 'Yes, per workspace' },
           ]}
         />
@@ -862,6 +863,7 @@ const APPROVAL_CHOICES = [
 function ChatDecisionsBody() {
   const [kind, setKind] = React.useState<'command' | 'file' | 'computer'>('command');
   const [pick, setPick] = React.useState<number | null>(0);
+  const [own, setOwn] = React.useState('');
   const detail =
     kind === 'command' ? (
       <ApprovalCommand>pnpm test runner -- --run cancel.test.ts</ApprovalCommand>
@@ -896,13 +898,20 @@ function ChatDecisionsBody() {
         index={0}
         total={2}
         options={[
-          { label: 'main', description: 'The default branch' },
+          { label: 'main', description: 'The default branch', note: 'Recommended' },
           { label: 'release/0.9', description: 'Ships with Thursday’s cut' },
           { label: 'acme/cancel-path', description: 'Stack on the open PR' },
         ]}
         value={pick}
         onValueChange={setPick}
-        answer={<Textarea rows={2} placeholder="Or type your own answer…" aria-label="Your answer" />}
+        answer={
+          <QuestionOwnAnswer
+            value={own}
+            onChange={(event) => setOwn(event.target.value)}
+            placeholder="Or type your own answer…"
+            aria-label="Your answer"
+          />
+        }
         foot={
           <>
             <span className="flex-1">The agent keeps working while you answer</span>
@@ -938,7 +947,7 @@ function QuestionPanelSeveralDemo() {
       foot={
         <>
           <span className="flex-1">Pick as many as apply</span>
-          <Button size="sm">Submit answers</Button>
+          <Button size="sm">Send answers</Button>
         </>
       }
     />
@@ -1297,7 +1306,7 @@ export function ChatSection() {
         id="chatcards"
         title="Cards"
         meta="chat-cards.tsx"
-        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record. ContextCard is an object made or given, one row that opens it."
+        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
         code={`<ChangedFilesCard title="3 files changed" additions={80} deletions={12} actions={…}><ChangedFileRow path="runner/step.ts" additions={42} deletions={8} /></ChangedFilesCard>`}
       >
         <ChatCardsDemo />
@@ -1327,7 +1336,7 @@ export function ChatSection() {
         id="chatdecisions"
         title="Decisions"
         meta="chat-decisions.tsx"
-        desc="A blocking request takes the composer's place as a card. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and numbered choices, recommended first in blue and stop-everything last in red. QuestionPanel asks a question; a pick fills and takes a check, and the person may type their own answer. ComposerApproval is the same request fused onto a bot's composer (Composer above), under a Needs input line, so the person can answer it another way. The number keys pick a row, only while focus is inside the card. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
+        desc="A blocking request takes the composer's place as a card. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and numbered choices, recommended first in blue and stop-everything last in red. QuestionPanel asks a question; each option is a letter on a soft tile, a pick takes the wash and a check, and the person may type their own answer. ComposerApproval is the same request fused onto a bot's composer (Composer above), under a Needs input line, so the person can answer it another way. The number keys (and a question's letters) pick a row, only while focus is inside the card. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
         code={`<ApprovalPanel title="Run this command?" tool="Bash" detail={<ApprovalCommand>pnpm test</ApprovalCommand>} choices={choices} onChoose={answer} />`}
       >
         <ChatDecisionsDemo />

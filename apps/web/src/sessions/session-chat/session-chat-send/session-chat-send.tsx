@@ -12,7 +12,7 @@ import {
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
 import { useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
-import { ChatQuestionPicker, ErrorAlert } from '@oppenheimer/frontend-web';
+import { ChatQuestionPicker, ErrorAlert, type QuestionCardId } from '@oppenheimer/frontend-web';
 import { filesNeedTextOf } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +20,7 @@ import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { isPictureFile } from '../../lib/session-files';
-import type { UnsentMessage } from '../../lib/unsent-message';
+import type { UnsentFiles } from '../../lib/unsent-files';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
 import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
@@ -56,7 +56,8 @@ const FILES_SETTLE_MS = 1500;
  * holds the terminal's input, so they are answered here instead of a
  * message: `ChatQuestionPicker` takes the composer's place, and the
  * composer stays mounted under it, keeping a half-written draft and its
- * files for when the agent goes on.
+ * files for when the agent goes on. What is answered and not sent is kept
+ * for the session, as the draft is.
  *
  * While it waits on a permission (`pendingPermission`: the dialog on the
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
@@ -72,6 +73,7 @@ const FILES_SETTLE_MS = 1500;
 export function SessionChatSend({
   chat,
   agent,
+  sessionId,
   files,
   unsent,
   upload,
@@ -84,10 +86,15 @@ export function SessionChatSend({
   chat: Chat;
   /** Whose conversation it is, named on the composer; none for a guest. */
   agent: SessionAgent | null;
+  /**
+   * The reader's own session: a message or an answer half-written to it is
+   * kept on this device while they are away. None for a guest.
+   */
+  sessionId?: string;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
-  /** The message the pane keeps while its session has no chat on the page. */
-  unsent?: UnsentMessage;
+  /** The files the pane keeps while its session has no chat on the page. */
+  unsent?: UnsentFiles;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -118,6 +125,8 @@ export function SessionChatSend({
   const permission = agent ? answer.permission : null;
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
+  const questionCard: QuestionCardId | undefined =
+    question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
   const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
   const elsewhere =
@@ -129,9 +138,12 @@ export function SessionChatSend({
   function deliver(text: string, files: readonly File[]): ChatSendResult {
     // Words alone wait their turn while the agent works; with files, they
     // follow the paths the host already pasted, which cannot wait.
-    if (files.length > 0) {
-      chat.send(text, { files: files.length, images: files.filter(isPictureFile) });
-    } else chat.post(text);
+    const went =
+      files.length > 0
+        ? chat.send(text, { files: files.length, images: files.filter(isPictureFile) })
+        : chat.post(text);
+    // No terminal to type into (its pane went, or the session stopped): words and files are kept.
+    if (!went) return { sent: false, landed: [] };
     onSent();
     return { sent: true };
   }
@@ -196,6 +208,7 @@ export function SessionChatSend({
       {question?.questions ? (
         <ChatQuestionPicker
           key={question.id}
+          card={questionCard}
           questions={question.questions}
           onAnswer={(answers) => {
             const went = question.questions
@@ -227,6 +240,7 @@ export function SessionChatSend({
       <div hidden={blocked} className={blocked ? undefined : 'contents'}>
         <SessionChatComposer
           agent={agent}
+          sessionId={sessionId}
           // Stop only where the chat's source can stop a turn (a cloud
           // session's cannot: its message waits with the source instead).
           busy={state.interruptible && (last?.working ?? false)}
