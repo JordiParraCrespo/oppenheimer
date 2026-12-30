@@ -1501,29 +1501,38 @@
   background-color: var(--keepsake-ground);
   background-image:
     var(--keepsake-grain),
-    radial-gradient(120% 90% at 105% 115%, var(--keepsake-fold) 0%, transparent 55%),
-    radial-gradient(90% 120% at 70% -20%, var(--keepsake-light) 0%, transparent 60%),
-    linear-gradient(135deg, var(--keepsake-from) 0%, var(--keepsake-ground) 55%, var(--keepsake-to) 100%);
+    radial-gradient(
+      85% 95% at 12% 92%,
+      var(--keepsake-light) 0%,
+      var(--keepsake-light) 30%,
+      var(--keepsake-fold) 78%,
+      transparent 118%
+    ),
+    radial-gradient(70% 60% at 100% 105%, var(--keepsake-light) 0%, transparent 100%),
+    linear-gradient(115deg, var(--keepsake-ground) 0%, var(--keepsake-far) 100%);
   background-size: 160px 160px, auto, auto, auto;
-  background-blend-mode: overlay, normal, normal, normal;
+  background-blend-mode: soft-light, normal, normal, normal;
 }
 
-/* Warm: dusk rose into sand, for what the bot is. */
+/* Its corner, softer than a card's, for the cover and the place it loads in. */
+@utility keepsake-corner {
+  border-radius: 24px;
+}
+
+/* Warm: a red ember with a wine fold, for what the bot is. */
 @utility keepsake-clay {
-  --keepsake-from: #6e5552;
-  --keepsake-ground: #8c7a63;
-  --keepsake-to: #a28c80;
-  --keepsake-light: rgba(214, 196, 160, 0.55);
-  --keepsake-fold: rgba(120, 96, 92, 0.6);
+  --keepsake-light: #b3353e;
+  --keepsake-fold: #74202a;
+  --keepsake-ground: #9a2f37;
+  --keepsake-far: #a4363d;
 }
 
-/* Cool: deep tide into shallow water, for what the bot remembers. */
+/* Cool: a pale tide against deep indigo, for what the bot remembers. */
 @utility keepsake-tide {
-  --keepsake-from: #2d5f86;
-  --keepsake-ground: #1d3f61;
-  --keepsake-to: #3f86a8;
-  --keepsake-light: rgba(92, 160, 196, 0.55);
-  --keepsake-fold: rgba(70, 140, 176, 0.75);
+  --keepsake-light: #5580b0;
+  --keepsake-fold: #28279a;
+  --keepsake-ground: #2f35a1;
+  --keepsake-far: #36469d;
 }
 
 /* Kept for the assistant rail of the previous system; no new use. */

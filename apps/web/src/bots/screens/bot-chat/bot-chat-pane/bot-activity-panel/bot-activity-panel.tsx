@@ -2,6 +2,7 @@ import {
   ActivityPanel,
   ActivityPanelBody,
   ActivityPanelSection,
+  KeepsakeCardGrid,
   SegmentedControl,
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
@@ -16,7 +17,6 @@ import { BotPanelFiles } from './bot-panel-files';
 import { BotPanelFilesSkeleton } from './bot-panel-files-skeleton';
 import { BotPanelHead } from './bot-panel-head';
 import { BotPanelMemory } from './bot-panel-memory';
-import { BotPanelMemoryRow } from './bot-panel-memory-row';
 import { BotPanelPermissions } from './bot-panel-permissions';
 import { BotPanelSkeleton } from './bot-panel-skeleton';
 import { BotPanelSkills } from './bot-panel-skills';
@@ -95,24 +95,18 @@ export function BotActivityPanel({
             <ActivityPanelSection label={t('bots.chat.file.title')}>
               <QueryState>
                 <QueryState.Pending>
-                  <BotPanelFilesSkeleton />
+                  <BotPanelFilesSkeleton botId={bot.id} />
                 </QueryState.Pending>
                 <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
-                <QueryState.Data>
-                  <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
-                </QueryState.Data>
-              </QueryState>
-              <QueryState>
-                <QueryState.Pending>
-                  <BotPanelMemoryRow botId={bot.id} />
-                </QueryState.Pending>
                 <QueryState.Error>
                   {() => (
-                    <BotPanelMemoryRow botId={bot.id} note={t('bots.settings.memory.loadFailed')} />
+                    <KeepsakeCardGrid>
+                      <BotPanelMemory botId={bot.id} />
+                    </KeepsakeCardGrid>
                   )}
                 </QueryState.Error>
                 <QueryState.Data>
-                  <BotPanelMemory botId={bot.id} />
+                  <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
                 </QueryState.Data>
               </QueryState>
             </ActivityPanelSection>

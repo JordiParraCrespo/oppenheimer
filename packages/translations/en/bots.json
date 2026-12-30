@@ -539,10 +539,7 @@
     },
     "file": {
       "title": "Files",
-      "soulNote": "Who it is · revision {{revision}}",
       "instructionsNote": "Rules for every task · revision {{revision}}",
-      "facts_one": "{{count}} fact",
-      "facts_other": "{{count}} facts",
       "loadFailed": "Could not load the bot's files.",
       "about": {
         "title": "About this file",

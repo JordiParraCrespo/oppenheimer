@@ -2650,10 +2650,7 @@
       "sessionLine_many": "{{count}} sesiones",
       "file": {
         "title": "Archivos",
-        "soulNote": "Quién es · revisión {{revision}}",
         "instructionsNote": "Reglas para cada tarea · revisión {{revision}}",
-        "facts_one": "{{count}} dato",
-        "facts_other": "{{count}} datos",
         "loadFailed": "No se han podido cargar los archivos del bot.",
         "about": {
           "title": "Sobre este archivo",
@@ -2686,8 +2683,7 @@
           "bullets": "Lista con viñetas",
           "numbers": "Lista numerada"
         },
-        "tooLong_many": "Quita {{count}} caracteres para guardar el archivo.",
-        "facts_many": "{{count}} datos"
+        "tooLong_many": "Quita {{count}} caracteres para guardar el archivo."
       }
     },
     "settings": {

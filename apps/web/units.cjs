@@ -127,7 +127,7 @@ module.exports = {
       'bot-panel-head',
       'bot-panel-files',
       'bot-panel-memory',
-      'bot-panel-memory-row',
+      'bot-panel-memory-count',
       'bot-panel-permissions',
       'bot-panel-skills',
     ],

@@ -249,11 +249,11 @@ describe('BotActivityPanel', () => {
   it('lists the files: a press opens one beside the chat, the memory its own page', async () => {
     open();
     openTab('files');
-    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
     expect(onOpenFile).toHaveBeenLastCalledWith('soul');
     fireEvent.click(screen.getByRole('button', { name: /INSTRUCTIONS\.md/ }));
     expect(onOpenFile).toHaveBeenLastCalledWith('instructions');
-    expect(screen.getByText('bots.chat.file.facts')).toBeTruthy();
+    expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
     expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
     expect(linksTo('/bots/bot-1/settings/skills')).toBe(true);
     expect(await screen.findByText('/triage')).toBeTruthy();
@@ -261,12 +261,12 @@ describe('BotActivityPanel', () => {
   });
 
   // What breaks this: a draft kept on the device that nobody is reminded of.
-  it('says on its row that a file has changes nobody saved', async () => {
+  it('says on its card that a file has changes nobody saved', async () => {
     act(() => fileDrafts.write(fileDraftId('bot-1', 'soul'), '7\nYou are'));
     open();
     openTab('files');
     expect(await screen.findByText('bots.settings.instructions.unsaved')).toBeTruthy();
-    expect(screen.queryByText('bots.chat.file.soulNote')).toBeNull();
+    expect(screen.queryByText('bots.settings.profile.keepsakes.soulCaption')).toBeNull();
     expect(screen.getByText('bots.chat.file.instructionsNote')).toBeTruthy();
   });
 
@@ -278,7 +278,7 @@ describe('BotActivityPanel', () => {
     findSkills = findMemory as never;
     open();
     openTab('files');
-    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
     expect(onOpenFile).toHaveBeenLastCalledWith('soul');
     expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
     expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
@@ -294,6 +294,7 @@ describe('BotActivityPanel', () => {
     open();
     openTab('files');
     expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.file.loadFailed');
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
     openTab('permissions');
     expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();

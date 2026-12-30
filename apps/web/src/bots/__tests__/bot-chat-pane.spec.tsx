@@ -159,7 +159,7 @@ describe('BotChat', () => {
   it('opens a file beside the chat, gives it the chat’s room when asked, and back', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
-    const row = await screen.findByRole('button', { name: /SOUL\.md/ });
+    const row = await screen.findByRole('button', { name: /keepsakes\.soul/ });
     row.focus();
     fireEvent.click(row);
     const editor = await screen.findByRole('region', { name: 'SOUL.md' });
@@ -180,7 +180,7 @@ describe('BotChat', () => {
   it('opens another file from the open one’s name', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
-    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
     const soul = await screen.findByRole('region', { name: 'SOUL.md' });
     fireEvent.click(await within(soul).findByRole('button', { name: 'SOUL.md' }));
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'INSTRUCTIONS.md' }));
@@ -194,7 +194,7 @@ describe('BotChat', () => {
     await open();
     fireEvent.click(face());
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
-    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
     const editor = await screen.findByRole('region', { name: 'SOUL.md' });
     await within(editor).findByRole('textbox');
     expect(within(editor).getByRole('button', { name: 'nav.toggleSidebar' })).toBeTruthy();
@@ -203,7 +203,7 @@ describe('BotChat', () => {
     findDocuments = async () => {
       throw Object.assign(new Error('down'), { status: 500 });
     };
-    const row = screen.getByRole('button', { name: /SOUL\.md/ });
+    const row = screen.getByRole('button', { name: /keepsakes\.soul/ });
     queryClient.removeQueries({
       predicate: (query) => query.queryKey.includes('documents'),
     });
