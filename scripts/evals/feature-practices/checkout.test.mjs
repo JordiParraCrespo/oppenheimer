@@ -139,6 +139,19 @@ write(REPO, {
 });
 git(REPO, 'add', '.');
 git(REPO, 'commit', '-qm', 'the eval');
+/** The practices and the client's check, by a branch that has them there. */
+const SCRIPTS_AT = {
+  'scripts-now': ['scripts/checks/repo/practices.mjs', 'scripts/checks/api/client.mjs'],
+  'scripts-then': ['scripts/check-practices.mjs', 'scripts/check-api-client.mjs'],
+};
+for (const [branch, paths] of Object.entries(SCRIPTS_AT)) {
+  git(REPO, 'switch', '-qc', branch, 'main');
+  rmSync(join(REPO, 'scripts/checks'), { recursive: true });
+  write(REPO, Object.fromEntries(paths.map((path) => [path, ''])));
+  git(REPO, 'add', 'scripts');
+  git(REPO, 'commit', '-qm', branch);
+}
+git(REPO, 'switch', '-q', 'main');
 
 const BIN = join(SCRATCH, 'bin');
 const COMMANDS = { pnpm: PNPM, ps: PS, claude: CLAUDE };
@@ -408,20 +421,12 @@ describe('a grade', { concurrency: true }, () => {
 
   // Regression: the scripts moved, and a patch on an older commit failed for a check that was not there.
   it('finds the checks at the path that the commit has them at', async () => {
-    const work = await prepared();
-    for (const [practices, client] of [
-      ['scripts/checks/repo/practices.mjs', 'scripts/checks/api/client.mjs'],
-      ['scripts/check-practices.mjs', 'scripts/check-api-client.mjs'],
-    ]) {
-      rmSync(join(work.dir, 'scripts/checks'), { recursive: true, force: true });
-      write(work.dir, { [practices]: '', [client]: '' });
-      const { lint, tests } = await graded(work);
-      assert.ok(
-        lint.some(({ name }) => name === 'the practices a script can see'),
-        practices,
-      );
-      const ofClient = tests.find(({ name }) => name === 'openapi.json and the client are current');
-      assert.equal(ofClient.pass, true, client);
+    for (const ref of Object.keys(SCRIPTS_AT)) {
+      const { lint, tests } = await graded(await prepared('--ref', ref));
+      const named = (name) => (check) => check.name === name;
+      assert.ok(lint.some(named('the practices a script can see')), ref);
+      const client = tests.find(named('openapi.json and the client are current'));
+      assert.equal(client.pass, true, ref);
     }
   });
 
