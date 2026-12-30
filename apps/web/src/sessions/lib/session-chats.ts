@@ -11,10 +11,10 @@ import { SessionChat } from '@oppenheimer/frontend-consumer';
  * (`SessionChat.apply`), so the conversation stays drawn while it arrives.
  *
  * Memory only, and bounded like the terminal's pictures
- * (`terminal-snapshots.ts`): a long conversation is megabytes of lines, so
- * the most recent `LIMIT` are kept, and a reload starts empty.
+ * (`terminal-snapshots.ts`): the most recent `LIMIT` are kept, about the
+ * sessions one works through in a day, and a reload starts empty.
  */
-const LIMIT = 5;
+const LIMIT = 20;
 
 const chats = new Map<string, SessionChat>();
 

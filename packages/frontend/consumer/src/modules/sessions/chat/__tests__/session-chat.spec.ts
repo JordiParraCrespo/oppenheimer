@@ -1935,6 +1935,24 @@ describe('a conversation sent tail first', () => {
     expect(asked).toEqual([900, 900]);
   });
 
+  it('goes back to asking once connected, for a page wanted before', () => {
+    // What breaks this: a session come back to, its spinner in view before
+    // its terminal is connected, never asked for again.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.loadOlder()).toBe(true);
+    expect(chat.snapshot().older).toBe('loading');
+    const asked: number[] = [];
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.snapshot().older).toBe('more');
+    chat.loadOlder();
+    expect(asked).toEqual([900]);
+  });
+
   it('asks nothing of a host that sent the whole conversation', () => {
     const chat = new SessionChat();
     const asked: number[] = [];

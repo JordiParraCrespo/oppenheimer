@@ -335,16 +335,16 @@ export class SessionChat {
   }
 
   /**
-   * Asks the host for the turns before the first one held, once the reader
-   * reaches the top of what is drawn. False when there is nothing older to
-   * ask for, a page is already on its way, or nothing is connected to ask.
+   * Asks the host for the turns before the first one held, as the reader
+   * nears the top of what is drawn. False when there is nothing older to
+   * ask for, or a page is already on its way. With nothing connected yet it
+   * waits as one asked would, and the attachment that comes lets it go
+   * (`apply`), so it is asked for again.
    */
   loadOlder(): boolean {
-    if (!this.askOlder || this.olderLines !== null || this.heldFrom <= 0 || this.loading) {
-      return false;
-    }
+    if (this.olderLines !== null || this.heldFrom <= 0 || this.loading) return false;
     this.olderLines = [];
-    this.askOlder(this.heldFrom);
+    this.askOlder?.(this.heldFrom);
     this.publish({ ...this.state, older: 'loading' });
     return true;
   }

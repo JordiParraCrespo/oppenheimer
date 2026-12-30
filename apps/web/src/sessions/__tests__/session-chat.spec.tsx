@@ -840,7 +840,7 @@ describe('a long conversation', () => {
     };
   }
 
-  it('draws its latest turns, and the earlier ones a page at a time as the reader scrolls to its top', () => {
+  it('draws its latest turns, and the earlier ones a page at a time as the reader nears its top', () => {
     vi.useFakeTimers();
     const observer = observeIntersections();
     const chat = new Chat();
@@ -850,18 +850,11 @@ describe('a long conversation', () => {
     expect(screen.getByText('Prompt 51')).toBeTruthy();
     expect(screen.queryByText('Prompt 50')).toBeNull();
 
-    // The top in view shows the spinner a moment, seen twice or once, and
-    // then the page above it.
-    const top = screen.getByRole('status', { name: 'sessions.chat.earlier' });
-    observer.reach(top);
-    observer.reach(top);
-    expect(screen.queryByText('Prompt 50')).toBeNull();
-    act(() => vi.runAllTimers());
+    observer.reach(screen.getByRole('status', { name: 'sessions.chat.earlier' }));
     expect(screen.getByText('Prompt 11')).toBeTruthy();
     expect(screen.queryByText('Prompt 10')).toBeNull();
 
     observer.reach(screen.getByRole('status', { name: 'sessions.chat.earlier' }));
-    act(() => vi.runAllTimers());
     expect(screen.getByText('Prompt 1')).toBeTruthy();
     expect(screen.queryByRole('status', { name: 'sessions.chat.earlier' })).toBeNull();
     vi.useRealTimers();
@@ -870,10 +863,9 @@ describe('a long conversation', () => {
     // default when the whole repository's suites run side by side.
   }, 15_000);
 
-  it('asks the host for the turns before its tail at the top, and draws them when they come', () => {
+  it('asks the host for the turns before its tail as the reader nears it, and draws them when they come', () => {
     // What breaks this: a chat that holds only the conversation's tail
-    // showing nothing above it, or the page that comes drawn after a second
-    // wait at the top, or moving what the reader is on as it lands.
+    // showing nothing above it, or moving what the reader is on as it lands.
     vi.useFakeTimers();
     const observer = observeIntersections();
     const chat = new Chat();

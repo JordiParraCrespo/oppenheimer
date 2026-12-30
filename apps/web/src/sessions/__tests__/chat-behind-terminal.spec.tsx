@@ -8,8 +8,8 @@ import { useEarlierOnReach } from '../session-chat/hooks/use-earlier-on-reach';
 
 /**
  * The chat is hidden behind the terminal, not unmounted, so its hooks stop
- * and start again with what they held. The regressions: earlier turns that
- * never load again, a find that moves the reader as the chat comes back, and
+ * and start again with what they held. The regressions: earlier turns drawn
+ * or asked for out of sight, or never again, a find that moves the reader as the chat comes back, and
  * a message sent on the way out that the chat does not follow to.
  */
 
@@ -30,31 +30,31 @@ afterEach(() => {
 });
 
 describe('a chat hidden behind the terminal and shown again', () => {
-  it('loads earlier turns when the reader left as they were asked for', () => {
-    let reach = () => {};
+  it('looks for earlier turns only while it is shown', () => {
+    let watching = 0;
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
-          reach = () => seen([{ isIntersecting: true }]);
+        observe() {
+          watching += 1;
         }
-        observe() {}
-        disconnect() {}
+        disconnect() {
+          watching -= 1;
+        }
       },
     );
-    const showEarlier = vi.fn();
-    const { result, rerender } = renderHook(() => useEarlierOnReach(showEarlier), { wrapper });
+    const scroller = { current: document.createElement('div') };
+    const { result, rerender } = renderHook(() => useEarlierOnReach(vi.fn(), scroller), {
+      wrapper,
+    });
     act(() => result.current(document.createElement('div')));
-    act(() => reach());
+    expect(watching).toBe(1);
     mode = 'hidden';
     rerender();
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(showEarlier).not.toHaveBeenCalled();
+    expect(watching).toBe(0);
     mode = 'visible';
     rerender();
-    act(() => reach());
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(showEarlier).toHaveBeenCalledOnce();
+    expect(watching).toBe(1);
   });
 
   it('leaves the reader where they were while a find is open', () => {
