@@ -1,12 +1,14 @@
 package hermes_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -575,4 +577,82 @@ func TestAHermesCallThatNeverRanReadsAsFailed(t *testing.T) {
 			t.Errorf("%q: failed = %v, want %v", text, got, want)
 		}
 	}
+}
+
+// A chat of Hermes' goes tail first. What breaks this: a page's place counted
+// from the copies a compaction makes too, which the chat shows once.
+func TestAHermesChatGoesTailFirst(t *testing.T) {
+	path, db := home(t)
+	worktree, created := t.TempDir(), time.Now().Add(-time.Minute)
+	conversation(t, db, "long", "cli", worktree, created.Add(time.Second))
+	for i := range 100 {
+		message(t, db, "long", "user", "Fix the wallet test", nil)
+		message(t, db, "long", "assistant", "", map[string]any{
+			"tool_calls": []any{call("c"+strconv.Itoa(i), "terminal", map[string]any{"command": "pnpm test"})},
+		})
+		message(t, db, "long", "tool", `{"output": "1 failed", "exit_code": 1}`, map[string]any{"tool_call_id": "c" + strconv.Itoa(i)})
+		message(t, db, "long", "assistant", "Fixed.", nil)
+	}
+	exec(t, db, `UPDATE sessions SET end_reason = 'compression' WHERE id = 'long'`)
+	conversation(t, db, "tip", "cli", worktree, created.Add(2*time.Second))
+	exec(t, db, `UPDATE sessions SET parent_session_id = 'long' WHERE id = 'tip'`)
+	exec(t, db, `INSERT INTO messages (session_id, role, content, tool_calls, tool_call_id, timestamp)
+		SELECT 'tip', role, content, tool_calls, tool_call_id, timestamp FROM messages WHERE id > 380 ORDER BY id`)
+	message(t, db, "tip", "user", "And now?", nil)
+	message(t, db, "tip", "assistant", "Nothing left.", nil)
+	chattest.TailFirst(t, transcript.New(transcript.Options{HermesState: path}),
+		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created})
+}
+
+// What breaks this: the first read of a conversation failing, its database
+// being busy, and the one that succeeds after it sending the whole history.
+func TestAHermesChatWhoseFirstReadFailsStillGoesTailFirst(t *testing.T) {
+	path, db := home(t)
+	worktree, created := t.TempDir(), time.Now().Add(-time.Minute)
+	conversation(t, db, "long", "cli", worktree, created.Add(time.Second))
+	for i := range 100 {
+		message(t, db, "long", "user", "Fix test "+strconv.Itoa(i), nil)
+		message(t, db, "long", "assistant", "Fixed "+strconv.Itoa(i), nil)
+	}
+	exec(t, db, `ALTER TABLE messages RENAME TO busy`)
+	sink, older := &chattest.Recorder{}, make(chan int64, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = transcript.New(transcript.Options{HermesState: path}).Follow(ctx,
+			domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created},
+			chattest.EntryMax, 256, app.ChatAsks{Older: older}, sink.Emit)
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	chattest.Eventually(t, "a first word", func() bool {
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) > 0
+	})
+	exec(t, db, `ALTER TABLE busy RENAME TO messages`)
+	chattest.Eventually(t, "the history", func() bool { return len(sink.Entries()) > 0 && sink.HistoryEnded() })
+	if got := len(sink.Entries()); got != 80 {
+		t.Fatalf("the attach sent %d entries, want the last forty turns' 80", got)
+	}
+	// The console asks for older turns from where the last reset says the tail starts.
+	batches := func() []app.ChatBatch {
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return slices.Clone(sink.Got)
+	}
+	var before int64
+	for _, batch := range batches() {
+		if batch.Reset {
+			before = batch.Before
+		}
+	}
+	if before != 120 {
+		t.Fatalf("the tail starts at %d, want 120", before)
+	}
+	older <- before
+	chattest.Eventually(t, "the page before", func() bool {
+		all := batches()
+		return all[len(all)-1].Older == app.HistoryEnd && all[len(all)-1].Before == 40
+	})
 }

@@ -55,14 +55,14 @@ type Conversations struct {
 
 var _ chat.Follower = Conversations{}
 
-// Follow implements chat.Follower. The conversation is the newest root conversation in its directory touched since it
-// launched, which a restart (a fresh ZCode, since it reopens none) moves to.
-func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+// Follow implements chat.Follower. The conversation is the newest root
+// conversation in its directory touched since it launched, which a restart (a fresh ZCode, since it reopens none) moves to.
+func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	database := &store{path: z.Database}
 	defer database.close()
 	parts.Follow(ctx, parts.Options{
 		Store: database, Since: session.Created.UnixMilli(), Directory: session.Cwd(),
-		EntryMax: entryMax, BatchMax: batchMax, Emit: emit,
+		EntryMax: entryMax, BatchMax: batchMax, Older: asks.Older, Emit: emit,
 	})
 	return nil
 }
