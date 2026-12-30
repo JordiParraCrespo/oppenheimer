@@ -114,7 +114,8 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	for len(page) < olderTurns {
 		got, ok, err := back.Next()
 		if err != nil {
-			return nil, 0
+			// The turns read so far stand, and the next page starts at them.
+			break
 		}
 		opened, far := false, false
 		if ok {
@@ -128,13 +129,18 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 			break
 		}
 		said, from, size := f.turnEntries(turn, olderSendMax)
-		if len(page) > 0 && (sent+size > olderSendMax || from != turn[len(turn)-1].at) {
+		whole := from == turn[len(turn)-1].at
+		if len(page) > 0 && (!whole || sent+size > olderSendMax) {
 			break
 		}
 		page, sent, start, turn = append(page, said), sent+size, from, nil
-		if far || !ok || sent >= olderSendMax {
+		// The rest of a turn that was cut is the next page's, before any other.
+		if !whole || far || !ok {
 			break
 		}
+	}
+	if len(page) == 0 {
+		return nil, 0
 	}
 	for _, said := range slices.Backward(page) {
 		entries = append(entries, said...)

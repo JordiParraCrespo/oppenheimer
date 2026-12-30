@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -302,11 +303,12 @@ func TestAPageStopsBeforeTheTurnThatWouldSendTooMuch(t *testing.T) {
 }
 
 func TestATurnThatSendsTooMuchIsPagedALineAtATime(t *testing.T) {
-	// One prompt and 6MB of the agent's words: its pages are cut inside the
-	// turn, and together hold every line once.
-	lines := []string{`{"type":"user","uuid":"p0","message":{"role":"user","content":"Go"}}`}
+	// Short turns, then a prompt and 6MB of the agent's words: the pages are
+	// cut inside that turn, and together hold every line once. What breaks
+	// this: a cut turn's first lines skipped for the short turns before it.
+	lines := append(turnLines(5), `{"type":"user","uuid":"big","message":{"role":"user","content":"Go"}}`)
 	for i := range 100 {
-		lines = append(lines, fmt.Sprintf(`{"type":"assistant","uuid":"a%d","message":{"role":"assistant","content":[{"type":"text","text":"%s"}]}}`, i, strings.Repeat("z", 60<<10)))
+		lines = append(lines, fmt.Sprintf(`{"type":"assistant","uuid":"b%d","message":{"role":"assistant","content":[{"type":"text","text":"%s"}]}}`, i, strings.Repeat("z", 60<<10)))
 	}
 	sink := &batches{}
 	older := followAsking(t, write(t, lines...), sink)
@@ -321,7 +323,8 @@ func TestATurnThatSendsTooMuchIsPagedALineAtATime(t *testing.T) {
 		all = append(got, all...)
 		end = start
 	}
-	if len(all) != len(lines) || all[0] != "p0" || all[100] != "a99" {
-		t.Fatalf("the pages hold %d lines of %d", len(all), len(lines))
+	want := uuids([]app.ChatBatch{{Entries: lines}})
+	if !slices.Equal(all, want) {
+		t.Fatalf("the pages hold %d lines of %d", len(all), len(want))
 	}
 }
