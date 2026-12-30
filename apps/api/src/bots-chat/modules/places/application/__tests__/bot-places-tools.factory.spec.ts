@@ -256,6 +256,16 @@ describe('places_search', () => {
     expect(places.search).not.toHaveBeenCalled();
   });
 
+  // The month turns at midnight in California, which is still the last day of the month in Honolulu.
+  it('says the day the free searches come back in the time zone of the turn', async () => {
+    const { usage, search } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { content } = await search
+      .bind({ ...context(), timeZone: 'Pacific/Honolulu' })
+      .run({ query: 'Correos' }, { signal });
+    expect(content).toContain('They come back on 2026-12-31.');
+  });
+
   it('says a Google failure in words', async () => {
     const { places, search } = setup();
     places.search.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));

@@ -263,6 +263,30 @@ describe('pushes, checks and releases', () => {
     }
   });
 
+  it('is check_failed for a commit status that failed or errored, and nothing for another', () => {
+    const status = {
+      sha: 'abc1234def',
+      context: 'ci/deploy',
+      branches: [{ name: 'fix/env' }],
+      updated_at: '2026-09-27T09:45:00Z',
+    };
+    for (const state of ['failure', 'error']) {
+      const [event] = normalize('status', { ...status, state });
+      expect(event).toMatchObject({
+        type: 'check_failed',
+        attributes: {
+          branch: 'fix/env',
+          headSha: 'abc1234def',
+          conclusion: state,
+          check: 'ci/deploy',
+        },
+      });
+    }
+    for (const state of ['success', 'pending']) {
+      expect(normalize('status', { ...status, state })).toEqual([]);
+    }
+  });
+
   it('is a release only when published and not a pre-release', () => {
     const release = { tag_name: 'v2.3.0', name: 'v2.3.0', published_at: '2026-09-27T08:00:00Z' };
     expect(normalize('release', { action: 'published', release })[0].type).toBe('release');
