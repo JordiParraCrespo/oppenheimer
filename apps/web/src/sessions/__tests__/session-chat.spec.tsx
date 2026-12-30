@@ -1332,10 +1332,19 @@ describe('questions the agent asks', () => {
     const stop = () => screen.getByRole('button', { name: 'sessions.chat.composer.stop' });
     fireEvent.click(stop());
     expect(typed).toEqual([]);
-    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotSent');
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotHeard');
     act(() => chat.setActivity({ verb: null, detail: null }));
     fireEvent.click(stop());
     expect(typed).toEqual(['\u0003']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Nor is it said once the turn is over.
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotHeard');
+    act(() => {
+      chat.setActivity(null);
+      chat.setAtRest(true);
+      vi.advanceTimersByTime(5000);
+    });
     expect(screen.queryByRole('alert')).toBeNull();
     vi.useRealTimers();
   });

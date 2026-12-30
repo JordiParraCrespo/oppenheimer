@@ -1,19 +1,17 @@
+import { type CheckedPicker, EMOJI } from '@oppenheimer/shared/sessions';
 import type { ChatPicker } from './agent-screens';
 import type { AnswerDropped } from './session-chat-question';
 
 const ENTER = '\r';
 const ESCAPE = '\u001b';
-const CTRL_U = '\u0015';
-/** Opens ZCode's field for the person's own words. */
-const OPEN_FIELD = 'o';
 
 /** How often the screen is looked at for what a key did. */
 const LOOK_MS = 60;
-/** How long an option may take to be drawn as picked. One that was already is drawn no differently. */
-const PICKED_WITHIN_MS = 600;
+/** How long the end of words that a full box does not show is given to be drawn. */
+const UNSEEN_END_MS = 600;
 /** How long the screen may take to show what was typed, before it is typed again. */
 const SHOWN_WITHIN_MS = 1500;
-/** How long an Enter may take to be acted on. It is never pressed again: come late, two would answer two things. */
+/** How long an option, or an Enter, may take to be acted on. Neither is pressed again: come late, a second would undo the first, or answer the next question. */
 const TAKEN_WITHIN_MS = 5000;
 /** How many times words, or an arrow, are typed; words each time slower than the last. */
 const TRIES = 3;
@@ -54,8 +52,8 @@ export function typeAnswer({ keys, gapMs, type, stands, onDropped }: AnswerKeys)
   setTimeout(() => next(keys), 0);
 }
 
-interface SeenAnswerKeys extends AnswerKeys {
-  /** What the picker says before the last key (`QuestionPicker.review`). */
+interface CheckedAnswerKeys extends AnswerKeys, Omit<CheckedPicker, 'review'> {
+  /** What the picker says before the last key (`CheckedPicker.review`). */
   review: string;
   /** The picker as last drawn (`readAgentPicker`). */
   picker: () => ChatPicker | null;
@@ -63,42 +61,40 @@ interface SeenAnswerKeys extends AnswerKeys {
 
 /**
  * Types an answer into a picker that can lose a key (ZCode drops one that comes
- * before it has drawn the last, as on a busy host): each key goes once the
- * screen shows what the last one did, and the one that sends only on a review
- * that says what was answered. A picker that the person in the terminal, or an
- * answer cut short, has begun to answer is left alone: the keys count from its start.
+ * before it has drawn the last, as on a busy host): each key once the screen
+ * shows what the last one did, words checked together, and the last, which
+ * sends, not on a review that says another answer. A picker that the person in
+ * the terminal, or an answer cut short, has begun to answer is left alone: the
+ * keys count from its start.
  */
-export async function typeSeenAnswer(answer: SeenAnswerKeys): Promise<void> {
-  const { gapMs, type, stands, picker, onDropped } = answer;
-  const over = () => !stands();
-  const giveUp = () => onDropped(over() ? 'gone' : 'lost');
-  await sees(() => over() || picker() !== null, TAKEN_WITHIN_MS);
-  if (picker()?.begun !== false) return giveUp();
-
+export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void> {
+  const { type, stands, picker, openField } = answer;
+  const giveUp = () => answer.onDropped(stands() ? 'lost' : 'gone');
   let keys = answer.keys;
   while (keys.length > 0) {
+    await sees(() => !stands() || picker() !== null, TAKEN_WITHIN_MS);
+    const now = picker();
+    if (!stands() || !now) return giveUp();
+    if (keys === answer.keys && now.begun) return giveUp();
     const [key = ''] = keys;
-    const before = picker();
-    if (over() || !before) return onDropped('gone');
-    const left = keys.length - 1;
-    if (left === 0 && saysOther(before, answer.review)) return giveUp();
-    if (key === OPEN_FIELD) {
+    const last = keys.length === 1;
+    // Anywhere else than where the keys count to, someone else has answered too.
+    if (last !== now.reviews || (last && saysOther(now, answer.review))) return giveUp();
+    if (key === openField) {
       const enter = keys.indexOf(ENTER);
-      // Without the Ctrl+U before the words: each try types its own.
       if (!(await writeWords(answer, keys.slice(2, enter)))) return giveUp();
       keys = keys.slice(enter + 1);
       continue;
     }
-    type(key);
-    if (/^\d$/.test(key)) {
-      await sees(() => over() || !sameRows(picker(), before), PICKED_WITHIN_MS);
-      await pause(gapMs);
-    } else {
-      const moved = () => {
-        const now = picker();
-        return now === null ? left === 0 : now.edge !== before.edge;
+    if (!(key === '1' && now.onFirst)) {
+      type(key);
+      const acted = () => {
+        const then = picker();
+        if (!then) return last;
+        const moved = then.edge !== now.edge;
+        return /^\d$/.test(key) ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
       };
-      if (!(await sees(() => over() || moved(), TAKEN_WITHIN_MS))) return giveUp();
+      if (!(await sees(() => !stands() || acted(), TAKEN_WITHIN_MS))) return giveUp();
     }
     keys = keys.slice(1);
   }
@@ -109,33 +105,32 @@ export async function typeSeenAnswer(answer: SeenAnswerKeys): Promise<void> {
  * it does not hold them; false when it never does, or does not take them.
  */
 async function writeWords(
-  { gapMs, type, stands, picker }: SeenAnswerKeys,
+  { gapMs, type, stands, picker, openField, clearField }: CheckedAnswerKeys,
   words: readonly string[],
 ): Promise<boolean> {
-  const field = () => picker()?.field ?? null;
-  for (let slower = 1; slower <= TRIES; slower++) {
-    if (!field()) type(OPEN_FIELD);
-    if (!(await sees(() => !stands() || field() !== null, SHOWN_WITHIN_MS))) continue;
-    for (const key of [CTRL_U, ...words]) {
-      if (!stands()) return false;
+  const open = () => stands() && Boolean(picker()?.field);
+  for (let slower = 1; slower <= TRIES && stands(); slower++) {
+    if (!open()) type(openField);
+    if (!(await sees(() => !stands() || open(), SHOWN_WITHIN_MS))) continue;
+    for (const key of [clearField, ...words]) {
+      // Closed by someone else, the picker would take the letters as its own keys.
+      if (!open()) return false;
       type(key);
       await pause(gapMs * slower);
     }
-    if (await sees(() => holds(picker(), words.join('')), SHOWN_WITHIN_MS)) {
-      // The end of words too long for the box is not seen to be drawn.
-      if (picker()?.full) await pause(PICKED_WITHIN_MS);
+    const written = await sees(() => holds(picker(), words.join('')), SHOWN_WITHIN_MS);
+    if (written && picker()?.full) await pause(UNSEEN_END_MS);
+    if (!open()) return false;
+    if (written) {
       type(ENTER);
-      return sees(() => !stands() || field() === null, TAKEN_WITHIN_MS);
+      return sees(() => !stands() || picker()?.field === null, TAKEN_WITHIN_MS);
     }
   }
   // Closes the field, for the terminal or a Dismiss to go on from there. In a
   // closed one it would decline the question, so only in one seen open.
-  if (stands() && field()) type(ESCAPE);
+  if (open()) type(ESCAPE);
   return false;
 }
-
-const sameRows = (now: ChatPicker | null, before: ChatPicker) =>
-  now !== null && now.edge === before.edge && now.rows.join('\n') === before.rows.join('\n');
 
 /** Whether the field holds these words, each of its rows cut where it wrapped; as many of them as a full box shows. */
 function holds(picker: ChatPicker | null, words: string): boolean {
@@ -151,9 +146,9 @@ function holds(picker: ChatPicker | null, words: string): boolean {
 }
 
 /** What is compared of a review: not where it wraps, nor its emoji, which a terminal may draw a cell off. */
-const compared = (text: string) => text.replace(/\s|\ufe0f|\ufffd|\p{Extended_Pictographic}/gu, '');
+const compared = (text: string) => text.replace(EMOJI, '').replace(/\s/g, '');
 
-/** Whether the review says another answer than this one; not told from one its box cannot show whole. */
+/** Whether the review says another answer than this one; not told from one its box may not show whole. */
 function saysOther({ rows, full }: ChatPicker, review: string): boolean {
   const hint = rows.findIndex((row) => row.startsWith('Enter submits'));
   return !full && hint >= 0 && compared(rows.slice(0, hint).join('')) !== compared(review);

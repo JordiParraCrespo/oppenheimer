@@ -113,7 +113,7 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  // The keys that did not go through, and what was asked then: said while it still is.
+  // Why the keys did not go through, and what was asked then: said while that still stands, but for `gone`.
   const [dropped, setDropped] = useState<{ why: AnswerDropped; asked: string | null } | null>(null);
   // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
@@ -131,7 +131,7 @@ export function SessionChatSend({
   const notOpened =
     why === 'closed' && state.asking === 'held' ? t('sessions.chat.question.closed') : null;
   const notTaken = why === 'lost' ? t('sessions.chat.question.lost') : null;
-  const notStopped = why === 'silent' && last?.working ? t('sessions.chat.stopNotSent') : null;
+  const notStopped = why === 'silent' && last?.working ? t('sessions.chat.stopNotHeard') : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
@@ -161,7 +161,8 @@ export function SessionChatSend({
 
   /**
    * Presses keys on what the agent asks: `keys` says whether they went, and
-   * calls back when they did not after all, or were not all taken, which is said.
+   * calls back when they did not after all, or were not all taken, and why,
+   * which is said unless what was asked is gone.
    * Words left in the terminal are what keeps a question closed (`notOpened`).
    */
   function press(

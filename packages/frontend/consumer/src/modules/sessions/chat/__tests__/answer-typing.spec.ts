@@ -2,7 +2,7 @@
 import { type ChatAnswer, questionPickerOf } from '@oppenheimer/shared/sessions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readAgentPicker } from '../agent-screens';
-import { pickOption, typeSeenAnswer } from '../answer-typing';
+import { pickOption, typeCheckedAnswer } from '../answer-typing';
 
 /**
  * An answer typed into a stand-in for ZCode's picker (CLI 0.18.0: its
@@ -39,11 +39,22 @@ interface Host {
   drops?: (key: string, count: number, since: number) => boolean;
   /** Keys pressed in the terminal before the answer. */
   before?: string[];
+  /** Keys pressed there while it is typed, and when. */
+  meanwhile?: { keys: string[]; afterMs: number };
+  /** Whether a reading of the screen finds no box. */
+  hides?: () => boolean;
+  /** How the terminal draws a row. */
+  drawsAs?: (row: string) => string;
+  /** How many rows the question's own words take over its field. */
+  crowds?: number;
 }
 
 const wrapped = (text: string) => text.match(new RegExp(`.{1,${WIDTH}}`, 'g')) ?? [''];
 
-function zcode(questions: readonly Asked[], drops: Host['drops'] = () => false) {
+function zcode(
+  questions: readonly Asked[],
+  { drops = () => false, hides = () => false, drawsAs = (row) => row, crowds = 0 }: Host = {},
+) {
   let at = 0;
   let cursor = 0;
   let field: string | null = null;
@@ -68,7 +79,10 @@ function zcode(questions: readonly Asked[], drops: Host['drops'] = () => false) 
     if (seen.sent || seen.declined) return ['  esc to interrupt'];
     const question = questions[at];
     let said = question ? options(question) : review();
-    if (field !== null) said = [...wrapped(`Other: ${field}`), 'Type custom answer.'];
+    if (field !== null) {
+      const asks = Array<string>(crowds).fill('Which?');
+      said = [...asks, ...wrapped(`Other: ${field}`), 'Type custom answer.'];
+    }
     const edge = question
       ? `Question ${at + 1}/${questions.length}: ${question.header}`
       : 'Review answers';
@@ -79,7 +93,7 @@ function zcode(questions: readonly Asked[], drops: Host['drops'] = () => false) 
     const rows = ['', ...kept, ...Array<string>(ROOM + 2).fill('')].slice(0, ROOM + 2);
     return [
       ` ┌─${edge.padEnd(WIDTH + 1, '─')}┐`,
-      ...rows.map((row) => ` │ ${row.padEnd(WIDTH)} │`),
+      ...rows.map((row) => ` │ ${drawsAs(row).padEnd(WIDTH)} │`),
       ` └${'─'.repeat(WIDTH + 2)}┘`,
     ];
   };
@@ -139,7 +153,7 @@ function zcode(questions: readonly Asked[], drops: Host['drops'] = () => false) 
     type,
     take,
     redraw: () => (shown = draw()),
-    read: () => readAgentPicker(shown, 'zcode'),
+    read: () => (hides() ? null : readAgentPicker(shown, 'zcode')),
     seen,
   };
 }
@@ -148,22 +162,29 @@ const pick = (...picks: number[]): ChatAnswer => ({ picks, other: null });
 const own = (other: string, ...picks: number[]): ChatAnswer => ({ picks, other });
 
 async function answered(questions: Asked[], answers: ChatAnswer[], host: Host = {}) {
-  const { type, take, redraw, read, seen } = zcode(questions, host.drops);
+  const { type, take, redraw, read, seen } = zcode(questions, host);
   for (const key of host.before ?? []) take(key);
   redraw();
-  const { keys, gapMs, review } = questionPickerOf('zcode');
+  const { keys, gapMs, checked } = questionPickerOf('zcode');
+  if (!checked) throw new Error('ZCode is checked');
   const dropped = vi.fn();
   const answer = () =>
-    void typeSeenAnswer({
+    void typeCheckedAnswer({
       keys: keys(questions, answers),
       gapMs,
       type,
       stands: () => !seen.sent && !seen.declined,
       picker: read,
-      review: review?.(questions, answers) ?? '',
+      ...checked,
+      review: checked.review(questions, answers),
       onDropped: dropped,
     });
   answer();
+  if (host.meanwhile) {
+    await vi.advanceTimersByTimeAsync(host.meanwhile.afterMs);
+    host.meanwhile.keys.forEach(take);
+    redraw();
+  }
   await vi.advanceTimersByTimeAsync(120_000);
   return { ...seen, dropped: dropped.mock.calls.flat() };
 }
@@ -204,6 +225,46 @@ describe("ZCode's question", () => {
     }
   });
 
+  // What breaks this: the same, where the review is not to be told from one that
+  // is cut, since it fills its box.
+  it('is sent as answered or not at all also when the review fills its box', async () => {
+    const questions = [COLOUR, SIZE, CHECKS, asked('Wrap', false, 'On', 'Off')];
+    const answers = [pick(1), pick(1), pick(0, 2), pick(1)];
+    const right = ['Blue', 'Large', 'Lint, Tests', 'Off'];
+    expect((await answered(questions, answers)).sent).toEqual(right);
+    for (let count = 1; count <= 10; count++) {
+      const { sent, dropped } = await answered(questions, answers, { drops: lost(count) });
+      expect({ sent, dropped }, `key ${count}`).toEqual({ sent: null, dropped: ['lost'] });
+    }
+    const long = own(`${WORDS}, `.repeat(9));
+    const { sent, dropped } = await answered([COLOUR, SIZE], [pick(1), long], { drops: lost(1) });
+    expect({ sent, dropped }).toEqual({ sent: null, dropped: ['lost'] });
+  });
+
+  // What breaks this: the rest of the words taken as the picker's own keys, where
+  // `s` skips a question and a digit picks.
+  it('gets no more words once someone closes its field, nor an Enter on another question', async () => {
+    const answers = [own('1 is the best answer'), pick(1)];
+    for (const keys of [['\u001b'], ['\u001b', 's'], ['\u001b', 's', 's']]) {
+      const meanwhile = { keys, afterMs: 1200 };
+      const { sent, typed, dropped } = await answered([COLOUR, SIZE], answers, { meanwhile });
+      expect({ sent, dropped }).toEqual({ sent: null, dropped: ['lost'] });
+
+      expect(typed).not.toContain('\r');
+    }
+  });
+
+  // What breaks this: a right answer held back for how a terminal draws it.
+  it('is sent with a label that the terminal draws another way', async () => {
+    const fast = asked('Pace', false, 'Slow', '🚀 Fast 🇪🇸');
+    const drawsAs = (row: string) => row.replace(/🚀|🇪🇸/gu, ' ');
+    const { sent, dropped } = await answered([fast, CHECKS], [pick(1), own('mine', 0)], {
+      drawsAs,
+    });
+    expect(dropped).toEqual([]);
+    expect(sent).toEqual(['🚀 Fast 🇪🇸', 'Lint, mine']);
+  });
+
   // What breaks this: a key pressed before ZCode has drawn the last, which it drops.
   it('gets no key before it has drawn the last one', async () => {
     const drops = (_: string, __: number, since: number) => since < READ_LATE_MS;
@@ -213,14 +274,15 @@ describe("ZCode's question", () => {
 
   // What breaks this: keys typed into what is on the screen in its place.
   it('gets no key while it is not drawn, nor once it no longer is', async () => {
-    const { keys, gapMs, review } = questionPickerOf('zcode');
+    const { keys, gapMs, checked } = questionPickerOf('zcode');
+    if (!checked) throw new Error('ZCode is checked');
     const [questions, answers] = [[COLOUR], [pick(1)]];
     const { read } = zcode(questions);
     let shown: ReturnType<typeof read> = null;
     const typed: string[] = [];
     const dropped = vi.fn();
     const answer = async (stands = true) => {
-      void typeSeenAnswer({
+      void typeCheckedAnswer({
         keys: keys(questions, answers),
         gapMs,
         type: (key) => {
@@ -229,7 +291,8 @@ describe("ZCode's question", () => {
         },
         stands: () => stands,
         picker: () => shown,
-        review: review?.(questions, answers) ?? '',
+        ...checked,
+        review: checked.review(questions, answers),
         onDropped: dropped,
       });
       await vi.advanceTimersByTimeAsync(60_000);
@@ -243,7 +306,23 @@ describe("ZCode's question", () => {
     expect(dropped).toHaveBeenLastCalledWith('gone');
     await answer();
     expect(typed).toEqual(['2']);
-    expect(dropped).toHaveBeenLastCalledWith('gone');
+    // The question still stands, so it is said.
+    expect(dropped).toHaveBeenLastCalledWith('lost');
+  });
+
+  // What breaks this: an answer given as the card appears, or over one reading
+  // of a screen half drawn, that comes back for no reason.
+  it('waits for a picker that is not drawn yet, or not for a moment', async () => {
+    const started = Date.now();
+    for (const hides of [
+      () => Date.now() - started < 1000,
+      () => (Date.now() - started) % 700 < 200,
+    ]) {
+      expect((await answered([COLOUR, SIZE], [pick(1), pick(1)], { hides })).sent).toEqual([
+        'Blue',
+        'Large',
+      ]);
+    }
   });
 
   // What breaks this: an answer sent with letters missing.
@@ -278,6 +357,11 @@ describe("ZCode's question", () => {
     expect({ sent, declined, dropped }).toEqual({ sent: null, declined: false, dropped: ['lost'] });
     expect(typed.at(-1)).toBe('\u001b');
     expect(typed.filter((key) => key === '\u001b')).toHaveLength(1);
+
+    // In a closed field Escape would decline the question.
+    const closed = await answered([COLOUR], [own('mine')], { drops: (key) => key === 'o' });
+    expect(closed).toMatchObject({ sent: null, declined: false, dropped: ['lost'] });
+    expect(closed.typed).toEqual(['o', 'o', 'o']);
   });
 
   // What breaks this: a long answer that can never be sent from a phone, whose
@@ -287,6 +371,19 @@ describe("ZCode's question", () => {
     expect((await answered([COLOUR], [own(long)])).sent).toEqual([long.trim()]);
     const drops = (_: string, count: number) => count === 6;
     expect((await answered([COLOUR], [own(long)], { drops })).sent).toEqual([long.trim()]);
+    // Its end is not seen, so the Enter gives it time to be drawn.
+    const early = (key: string, _: number, since: number) => key === '\r' && since < READ_LATE_MS;
+    expect((await answered([COLOUR], [own(long)], { drops: early })).sent).toEqual([long.trim()]);
+  });
+
+  // What breaks this: a field that shows none of the words taken to hold them.
+  it('gets no Enter on words of which its full box shows none', async () => {
+    const { typed, dropped } = await answered([COLOUR], [own('mine')], {
+      drops: (key) => key.length === 1 && 'mine'.includes(key),
+      crowds: 4,
+    });
+    expect(typed).not.toContain('\r');
+    expect(dropped).toEqual(['lost']);
   });
 
   // What breaks this: an answer sent again from its first key, which unticks what

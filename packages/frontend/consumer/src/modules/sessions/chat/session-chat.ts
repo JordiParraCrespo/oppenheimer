@@ -24,7 +24,7 @@ import {
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
 import type { ChatAsking, ChatPicker } from './agent-screens';
-import { pickOption, typeAnswer, typeSeenAnswer } from './answer-typing';
+import { pickOption, typeAnswer, typeCheckedAnswer } from './answer-typing';
 import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
@@ -764,7 +764,7 @@ export class SessionChat {
   ): boolean {
     const type = this.type;
     if (!type || this.state.permission) return false;
-    const { keys, gapMs, review } = questionPickerOf(dialog);
+    const { keys, gapMs, checked } = questionPickerOf(dialog);
     const asked = pendingQuestion(this.state.turns.at(-1))?.id;
     const stands = () =>
       !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked;
@@ -779,9 +779,9 @@ export class SessionChat {
           stands: () => this.type === type && stands(),
           onDropped: (why: AnswerDropped) => onDropped?.(why),
         };
-        if (!review) return typeAnswer(typed);
-        const picker = () => this.picker;
-        void typeSeenAnswer({ ...typed, review: review(questions, answers), picker });
+        if (!checked) return typeAnswer(typed);
+        const review = checked.review(questions, answers);
+        void typeCheckedAnswer({ ...typed, ...checked, review, picker: () => this.picker });
       },
     });
   }
@@ -823,8 +823,9 @@ export class SessionChat {
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
    * An agent that a key too many would quit gets it once that is safe (`stopQuitsMs`),
    * and not at all while its screen says nothing new. False when it could not be
-   * pressed, as from a source that cannot stop a turn; `onDropped` hears why, or
-   * later that it never was.
+   * pressed, as from a source that cannot stop a turn. `onDropped` hears of a
+   * silent screen (`silent`), also of one that fell silent as it was pressed, and
+   * later of a Stop that waited and never went.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
@@ -834,6 +835,15 @@ export class SessionChat {
     const stop = asked?.dialog ? stopOf(asked.dialog) : this.stop;
     const quitsMs = (asked?.dialog ? stopQuitsMsOf(asked.dialog) : this.stopQuitsMs) ?? 0;
     const stands = () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id;
+    const heard = (at: number) => {
+      if (
+        this.type === type &&
+        this.readAt <= at &&
+        this.busy() &&
+        this.state.turns.at(-1)?.id === turn
+      )
+        onDropped?.('silent');
+    };
     const press = () =>
       this.toQuestion({
         stands,
@@ -842,6 +852,7 @@ export class SessionChat {
           this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
           this.stoppedAt = Date.now();
           type(stop);
+          if (quitsMs > 0) setTimeout(heard, SILENT_MS, this.stoppedAt);
           if (this.stopAgainMs === null) return;
           setTimeout(() => {
             if (this.type === type && this.busy()) type(stop);

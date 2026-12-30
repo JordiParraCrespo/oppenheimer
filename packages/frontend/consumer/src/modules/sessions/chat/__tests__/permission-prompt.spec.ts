@@ -1080,10 +1080,18 @@ describe('ZCode asks', () => {
     );
     expect(readPermissionPrompt(zcode, dots)).toMatchObject({ cut: null });
     // Cut at 120 cells, of which each of these takes two.
-    const wide = zcodeScreens.command.map((line) =>
-      line.includes('mkdir') && !line.includes('only') ? ` │ echo ${'漢'.repeat(56)}... │` : line,
-    );
-    expect(readPermissionPrompt(zcode, wide)?.cut).toBe('bottom');
+    const wide = (said: string) =>
+      zcodeScreens.command.map((line) =>
+        line.includes('mkdir') && !line.includes('only') ? ` │ echo ${said}... │` : line,
+      );
+    for (const [said, cut] of [
+      ['漢'.repeat(56), 'bottom'],
+      ['✅'.repeat(56), 'bottom'],
+      // Two units long, so its length has counted both.
+      ['🚀'.repeat(45), null],
+    ] as const) {
+      expect(readPermissionPrompt(zcode, wide(said))?.cut, said).toBe(cut);
+    }
     expect(readPermissionPrompt(zcode, dots)?.detail).toContain('go test ./...');
   });
 

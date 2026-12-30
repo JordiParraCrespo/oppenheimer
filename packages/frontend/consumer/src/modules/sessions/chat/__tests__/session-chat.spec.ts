@@ -3247,6 +3247,28 @@ describe('a question held back until the prompt is empty', () => {
       expect(typed).toHaveLength(2);
     });
 
+    // What breaks this: a Stop pressed just as the link goes down, with nothing said.
+    it('says that a Stop may not have been heard, when the screen goes silent with it', () => {
+      const { chat, typed } = inTurn();
+      const dropped = vi.fn();
+      chat.interrupt(dropped);
+      vi.advanceTimersByTime(3000);
+      expect(typed).toEqual([CTRL_C]);
+      expect(dropped.mock.calls).toEqual([['silent']]);
+
+      const heard = inTurn();
+      const kept = vi.fn();
+      heard.chat.interrupt(kept);
+      pass(heard.chat, 3000);
+      expect(kept).not.toHaveBeenCalled();
+
+      // Nor of one that ended its turn, once the next is silent.
+      heard.chat.interrupt(kept);
+      heard.chat.apply({ reset: false, entries: [JSON.stringify(user('u2', 'On'))] });
+      vi.advanceTimersByTime(3000);
+      expect(kept).not.toHaveBeenCalled();
+    });
+
     // What breaks this: a second one that waits, typed as soon as the link is
     // back, right behind the first that the link had held.
     it('waits longer when the link was down while one waited', () => {
@@ -3390,6 +3412,73 @@ describe('a question held back until the prompt is empty', () => {
     expect(dropped).toHaveBeenCalledWith('gone');
   });
 
+  // What breaks this: the rest of an answer typed into what came in the place of
+  // the question, where 1 is Yes, or all of it at once by a page out of sight.
+  it('types an answer to any other agent a key at a time, while its question stands', () => {
+    const questions = [...red, ...red];
+    const answers = [
+      { picks: [0], other: null },
+      { picks: [0], other: null },
+    ];
+    const ends = {
+      permission: (chat: SessionChat) => {
+        const spec = permissionPromptOf('zcode');
+        chat.setPermission(spec ? readPermissionPrompt(spec, zcodeScreens.command) : null);
+      },
+      result: (chat: SessionChat) => chat.apply({ reset: false, entries: [answered] }),
+      terminal: (_: SessionChat, release: () => void) => release(),
+    };
+    for (const [what, end] of Object.entries(ends)) {
+      const chat = new SessionChat();
+      const typed: string[] = [];
+      const release = chat.connect((data) => typed.push(data));
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asking('hermes')] });
+      const dropped = vi.fn();
+      const before = vi.getTimerCount();
+      chat.answer(questions, answers, 'hermes', dropped);
+      vi.advanceTimersByTime(10);
+      expect(typed, what).toEqual(['1']);
+      expect(vi.getTimerCount() - before, what).toBe(1);
+      end(chat, release);
+      vi.advanceTimersByTime(5000);
+      expect(typed, what).toEqual(['1']);
+      expect(dropped, what).toHaveBeenCalledWith('gone');
+    }
+  });
+
+  // What breaks this: a right answer held at ZCode's review, or a wrong one sent
+  // from it, for the chat checking it against another.
+  it('sends from the review of ZCode that says what was answered, and from no other', async () => {
+    const review = (said: string) =>
+      zcodePickerOf(
+        zcodeScreens.question.map((row) =>
+          row
+            .replace('Question 1/2: Database', 'Review answers────────')
+            .replace('Which database should it use?', said.padEnd(29))
+            .replace(/> \(\*\).*(?= │)/, 'Enter submits, Tab edits, Esc declines'.padEnd(94)),
+        ),
+      );
+    for (const [said, sent] of [
+      ['Colour: Red', true],
+      ['Colour: Blue', false],
+    ] as const) {
+      const chat = new SessionChat();
+      const typed: string[] = [];
+      chat.connect((data) => typed.push(data));
+      const dropped = vi.fn();
+      chat.setPicker(zcodePickerOf(zcodeScreens.question));
+      chat.answer(red, [{ picks: [0], other: null }], 'zcode', dropped);
+      await vi.advanceTimersByTimeAsync(0);
+      chat.setPicker(review(said));
+      await vi.advanceTimersByTimeAsync(100);
+      chat.setPicker(null);
+      await vi.advanceTimersByTimeAsync(10_000);
+      // The first option is picked as the question opens.
+      expect(typed, said).toEqual(sent ? ['\r', '\r'] : ['\r']);
+      expect(dropped.mock.calls, said).toEqual(sent ? [] : [['lost']]);
+    }
+  });
+
   // What breaks this: words sent with letters missing, since the chat was never
   // told what the field holds, or a card that does not say why they were not.
   it('sends no words that the field does not show', async () => {
@@ -3452,7 +3541,7 @@ describe('a question held back until the prompt is empty', () => {
     chat.setPermission(opened);
     chat.answerPermission(opened, 0, null, dropped);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(typed).not.toContain('\r\r');
+    expect(typed.filter((key) => key === '\r')).toHaveLength(1);
     expect(dropped).toHaveBeenLastCalledWith('lost');
   });
 

@@ -290,7 +290,7 @@ describe("Grok's question picker", () => {
 });
 
 describe('ZCode', () => {
-  const { keys, gapMs, review } = questionPickerOf('zcode');
+  const { keys, gapMs, checked } = questionPickerOf('zcode');
   const one = { multiSelect: false, options: ['Red', 'Blue'] };
   const several = { multiSelect: true, options: ['Top', 'Side', 'Back'] };
 
@@ -358,7 +358,7 @@ describe('ZCode', () => {
     ];
     const none = { picks: [], other: null };
     expect(
-      review?.(
+      checked?.review(
         [colour, sides],
         [
           { picks: [1], other: null },
@@ -367,7 +367,7 @@ describe('ZCode', () => {
       ),
     ).toBe('Colour: Blue\nSides: Back, Top');
     expect(
-      review?.(
+      checked?.review(
         [colour, sides],
         [
           { picks: [0], other: 'ok 👍' },
@@ -375,7 +375,9 @@ describe('ZCode', () => {
         ],
       ),
     ).toBe('Colour: ok (emoji)\nSides: Side, mine');
-    expect(review?.([colour, sides], [none, none])).toBe('Colour: Red\nSides: (not answered)');
+    expect(checked?.review([colour, sides], [none, none])).toBe(
+      'Colour: Red\nSides: (not answered)',
+    );
   });
 
   it('skips one of several left without an answer, which Enter would not leave', () => {

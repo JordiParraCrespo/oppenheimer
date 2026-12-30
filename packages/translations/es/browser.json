@@ -1777,7 +1777,7 @@
         "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
         "lost": "El agente no recibió la respuesta completa. Termínala en el terminal."
       },
-      "stopNotSent": "No se ha detenido: el terminal del agente no responde. Vuelve a intentarlo cuando se recupere.",
+      "stopNotHeard": "Puede que no haya llegado al agente: su terminal no respondía. Vuelve a intentarlo.",
       "terminalWait": {
         "title": "{{agent}} te está esperando",
         "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
