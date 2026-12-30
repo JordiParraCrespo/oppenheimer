@@ -45,7 +45,11 @@ describe('UpdateMemberRoleCommandHandler', () => {
   beforeEach(() => {
     members = memberRepositoryFake({ findMembershipById: async () => Some(member) });
     organizations = organizationAuthFake({
-      updateMemberRole: async () => ({ ...member, role: 'admin' }),
+      updateMemberRole: async () => ({
+        ...member,
+        role: 'admin',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     });
     membershipAccess = membershipAccessPolicyFake({ reassign: (_entry, write) => write() });
     vi.spyOn(membershipAccess, 'reassign');

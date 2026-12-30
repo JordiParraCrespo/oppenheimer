@@ -29,8 +29,8 @@ export class ProjectResponseMapper implements ResponseMapper<ProjectEntity, Proj
     dto.defaultHostId = entity.defaultHostId;
     dto.defaultAgent = entity.defaultAgent;
     dto.isUnassigned = entity.isUnassigned;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 

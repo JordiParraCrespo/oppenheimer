@@ -1,75 +1,18 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  authzCatalogResponseSchema,
+  authzResourceGroupSchema,
+  authzResourceSchema,
+  authzRuleSchema,
+  resourceActionSchema,
+} from '@oppenheimer/api-contracts/authz';
+import { createZodDto } from 'nestjs-zod';
 
-export class ResourceActionDto {
-  @ApiProperty({ example: 'read' })
-  name!: string;
+export class ResourceActionDto extends createZodDto(resourceActionSchema) {}
 
-  @ApiPropertyOptional({ example: 'View projects' })
-  label?: string;
+export class AuthzResourceDto extends createZodDto(authzResourceSchema) {}
 
-  @ApiPropertyOptional({
-    description: 'Flagged in the role builder. Not treated differently at request time.',
-    example: false,
-  })
-  sensitive?: boolean;
-}
+export class AuthzResourceGroupDto extends createZodDto(authzResourceGroupSchema) {}
 
-export class AuthzResourceDto {
-  @ApiProperty({ example: 'Project' })
-  subject!: string;
+export class AuthzRuleDto extends createZodDto(authzRuleSchema) {}
 
-  @ApiProperty({ example: 'Projects' })
-  label!: string;
-
-  @ApiProperty({ example: 'control-plane' })
-  group!: string;
-
-  @ApiProperty({ type: [ResourceActionDto] })
-  actions!: ResourceActionDto[];
-
-  @ApiPropertyOptional({
-    description: 'Attributes that may be granted or denied individually.',
-    example: ['name'],
-  })
-  fields?: string[];
-
-  @ApiProperty({
-    description: 'Scope dimensions this resource can be narrowed by.',
-    example: ['organization'],
-  })
-  scopes!: string[];
-
-  @ApiPropertyOptional({
-    description: 'Credential-scope group, when the resource is reachable by API tokens.',
-    example: 'projects',
-  })
-  credentialScope?: string;
-}
-
-export class AuthzResourceGroupDto {
-  @ApiProperty({ example: 'control-plane' })
-  group!: string;
-
-  @ApiProperty({ type: [AuthzResourceDto] })
-  resources!: AuthzResourceDto[];
-}
-
-export class AuthzRuleDto {
-  @ApiProperty({ example: 'read' })
-  action!: string;
-
-  @ApiProperty({ example: 'Project' })
-  subject!: string;
-}
-
-export class AuthzCatalogResponseDto {
-  @ApiProperty({ type: [AuthzResourceGroupDto] })
-  groups!: AuthzResourceGroupDto[];
-
-  @ApiProperty({
-    description:
-      'Rules the caller may put on a role. Anything outside this list is rejected, so the role builder can disable it up front.',
-    type: [AuthzRuleDto],
-  })
-  grantable!: AuthzRuleDto[];
-}
+export class AuthzCatalogResponseDto extends createZodDto(authzCatalogResponseSchema) {}

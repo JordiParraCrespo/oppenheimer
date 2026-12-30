@@ -16,9 +16,9 @@ export class RoleResponseMapper implements ResponseMapper<RoleEntity, RoleRespon
     dto.description = entity.description;
     dto.isSystem = entity.isSystem;
     dto.organizationId = entity.organizationId;
-    dto.permissions = entity.permissions.map((permission) => permission.toDefinition());
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.permissions = entity.permissions.map((permission) => ({ ...permission.toDefinition() }));
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 

@@ -21,6 +21,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { IssuedDesktopTicket } from '../../application/desktop/desktop-ticket.factory';
 import { DesktopTicketResponseDto } from '../../dtos/desktop-ticket.response.dto';
+import { DesktopTicketResponseMapper } from '../../dtos/desktop-ticket-response.mapper';
 import { IssueDesktopTicketCommand } from './issue-desktop-ticket.command';
 
 @ApiTags('Hosts')
@@ -58,8 +59,9 @@ export class IssueDesktopTicketHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<DesktopTicketResponseDto> {
-    return this.commandBus.execute<IssueDesktopTicketCommand, IssuedDesktopTicket>(
+    const issued = await this.commandBus.execute<IssueDesktopTicketCommand, IssuedDesktopTicket>(
       new IssueDesktopTicketCommand({ scope, hostId: id }),
     );
+    return DesktopTicketResponseMapper.toResponse(issued);
   }
 }

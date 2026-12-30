@@ -109,9 +109,10 @@ type TurnCutter interface {
 // TurnEnder is a TurnCutter's Transcriber that learns how a turn ended from
 // the opening of the next one.
 type TurnEnder interface {
-	// EndTurn is what is left to say of the turn read, asked once its last
-	// line is in and the next line, which it is not given, opens another.
-	EndTurn() [][]byte
+	// EndTurn is what is left to say of the turn read, once its last line is
+	// in. next is the line that opens the turn after it, for how this one
+	// ended alone: it is not read.
+	EndTurn(next []byte) [][]byte
 }
 
 // ImageNamer is a Source whose images can be read again from the line that
@@ -133,7 +134,8 @@ type LinePlacer interface {
 }
 
 // PageSource is a Source whose pages are read with their own transcriber,
-// not the chat view's.
+// not the chat view's. One that reads on from the middle of the file is given
+// the line before the page first, and what it makes of it is not on the page.
 type PageSource interface {
 	PageTranscriber() Transcriber
 }

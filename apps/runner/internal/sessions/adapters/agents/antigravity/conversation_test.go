@@ -630,6 +630,7 @@ func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
 		"two commands": {agyCommands,
 			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
 			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+		"between two tries": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"API error (attempt 1): Error 429"}`},
 	} {
 		next := `{"step_index":9,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`
 		got := agyLines(t.TempDir(), append(append([]string{agyPrompt}, lines...), next)...)
@@ -723,7 +724,8 @@ func TestACancelledAntigravityCallReadsAsFailed(t *testing.T) {
 // A model that failed ends its turn when agy rests, whether agy wrote the
 // failure on the reply or, having said so in the chat, as a message of its
 // own; the message says the turn is over by itself. Regression: a chat
-// waiting on a model that failed, or an extra stop mark under its error.
+// waiting on a model that failed, or an extra stop mark under its error, or
+// under a compaction the person asked for.
 func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	for name, tc := range map[string]struct {
 		line string
@@ -731,6 +733,8 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	}{
 		"on the reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"400 bad request"}`, 1},
 		"as a message": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"400 bad request"}`, 0},
+		"no failure, a /compact": {`{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\n/compact\n</USER_REQUEST>"}
+{"step_index":2,"source":"SYSTEM","type":"CHECKPOINT","status":"DONE","content":"# Resuming"}`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home, worktree, now := t.TempDir(), t.TempDir(), time.Now()

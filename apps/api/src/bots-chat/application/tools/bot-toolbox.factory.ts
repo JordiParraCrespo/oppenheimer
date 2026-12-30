@@ -34,31 +34,14 @@ import { BotCheckBackToolsFactory } from '../follow-ups/bot-check-back-tools.fac
 import { BotGoalToolsFactory } from '../follow-ups/bot-goal-tools.factory';
 import { BotLoopToolsFactory } from '../follow-ups/bot-loop-tools.factory';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
-import { BotGithubToolsFactory } from '../github/bot-github-tools.factory';
-import { BotIssueToolsFactory } from '../github/bot-issue-tools.factory';
-import { BotPullRequestToolsFactory } from '../github/bot-pull-request-tools.factory';
-import { BotPullRequestWatchToolsFactory } from '../github/bot-pull-request-watch-tools.factory';
-import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
-import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
-import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';
-import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
-import { BotHostToolsFactory } from '../hosts/bot-host-tools.factory';
 import { BotArtifactToolsFactory } from '../messages/bot-artifact-tools.factory';
 import { BotEffectToolsFactory } from '../messages/bot-effect-tools.factory';
 import { BotImageToolsFactory } from '../messages/bot-image-tools.factory';
 import { BotVisualToolsFactory } from '../messages/bot-visual-tools.factory';
-import { BotNoticeToolsFactory } from '../notices/bot-notice-tools.factory';
 import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
-import { BotPlanToolsFactory } from '../projects/bot-plan-tools.factory';
-import { BotPlanWatchToolsFactory } from '../projects/bot-plan-watch-tools.factory';
-import { BotProjectToolsFactory } from '../projects/bot-project-tools.factory';
 import { BotFormToolsFactory } from '../questions/bot-form-tools.factory';
 import { BotQuestionToolsFactory } from '../questions/bot-question-tools.factory';
-import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
-import { BotSessionToolsFactory } from '../sessions/bot-session-tools.factory';
-import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory';
 import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
-import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
 import { BotSubagentToolsFactory } from '../turns/bot-subagent-tools.factory';
 import { BotGuideToolsFactory } from './bot-guide-tools.factory';
 import { BotSelfToolsFactory } from './bot-self-tools.factory';
@@ -91,21 +74,6 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     self: BotSelfToolsFactory,
     skills: BotSkillToolsFactory,
     guide: BotGuideToolsFactory,
-    hosts: BotHostToolsFactory,
-    sessions: BotSessionToolsFactory,
-    hostCommands: BotHostCommandToolsFactory,
-    hostSettings: BotHostSettingsToolsFactory,
-    terminals: BotTerminalToolsFactory,
-    computers: BotComputerToolsFactory,
-    browsers: BotBrowserToolsFactory,
-    sessionFiles: BotSessionFileToolsFactory,
-    watches: BotWatchToolsFactory,
-    plan: BotPlanToolsFactory,
-    projects: BotProjectToolsFactory,
-    github: BotGithubToolsFactory,
-    pullRequests: BotPullRequestToolsFactory,
-    pullRequestWatches: BotPullRequestWatchToolsFactory,
-    issues: BotIssueToolsFactory,
     automations: BotAutomationToolsFactory,
     automationWrites: BotAutomationWriteToolsFactory,
     routines: BotRoutineToolsFactory,
@@ -119,8 +87,6 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     loops: BotLoopToolsFactory,
     questions: BotQuestionToolsFactory,
     forms: BotFormToolsFactory,
-    notices: BotNoticeToolsFactory,
-    planWatches: BotPlanWatchToolsFactory,
     checkBacks: BotCheckBackToolsFactory,
     images: BotImageToolsFactory,
     artifacts: BotArtifactToolsFactory,
@@ -137,23 +103,23 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       checkBacks,
       questions,
       forms,
-      notices,
-      hosts,
-      sessions,
-      hostCommands,
-      hostSettings,
-      terminals,
-      computers,
-      browsers,
-      sessionFiles,
-      watches,
-      plan,
-      planWatches,
-      projects,
-      github,
-      pullRequests,
-      pullRequestWatches,
-      issues,
+      contributed.get('notices'),
+      contributed.get('hosts'),
+      contributed.get('sessions'),
+      contributed.get('hostCommands'),
+      contributed.get('hostSettings'),
+      contributed.get('terminals'),
+      contributed.get('computers'),
+      contributed.get('browsers'),
+      contributed.get('sessionFiles'),
+      contributed.get('watches'),
+      contributed.get('plan'),
+      contributed.get('planWatches'),
+      contributed.get('projects'),
+      contributed.get('github'),
+      contributed.get('pullRequests'),
+      contributed.get('pullRequestWatches'),
+      contributed.get('issues'),
       automations,
       automationWrites,
       routines,

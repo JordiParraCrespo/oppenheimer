@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
@@ -367,9 +368,11 @@ describe('BotProductToolsFactory', () => {
 
   it('reads a hostile page’s script tags in linear time, every web_fetch running it', () => {
     const page = `${HOSTILE_PAGE}<script type="application/ld+json">{"@type":"Product"}</script>`;
-    const started = performance.now();
-    const blocks = structuredDataOf(page);
-    expect(performance.now() - started).toBeLessThan(500);
+    let blocks: ReturnType<typeof structuredDataOf> = [];
+    const millis = cpuMillisOf(() => {
+      blocks = structuredDataOf(page);
+    });
+    expect(millis).toBeLessThan(500);
     expect(page.length).toBeGreaterThan(1_500_000);
     // As a browser reads it: one script, open until the first </script>, which is not JSON.
     expect(blocks).toHaveLength(1);

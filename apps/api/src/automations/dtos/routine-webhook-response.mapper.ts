@@ -36,8 +36,8 @@ export class RoutineWebhookResponseMapper {
     const dto = new RoutineWebhookResponseDto();
     dto.tokenPrefix = webhook.tokenPrefix;
     dto.signed = webhook.signed;
-    dto.issuedAt = webhook.issuedAt;
-    dto.lastReceivedAt = webhook.lastReceivedAt;
+    dto.issuedAt = webhook.issuedAt.toISOString();
+    dto.lastReceivedAt = webhook.lastReceivedAt?.toISOString() ?? null;
     return dto;
   }
 }
