@@ -2,7 +2,6 @@ package transcript
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"io"
@@ -105,8 +104,8 @@ func lineOf(path string, at int64) ([]byte, bool) {
 		return nil, false
 	}
 	defer func() { _ = file.Close() }()
-	line, err := bufio.NewReaderSize(io.NewSectionReader(file, at, pageWindowMax), 64<<10).ReadBytes('\n')
-	return bytes.TrimSuffix(line, []byte{'\n'}), err == nil
+	line, whole, err := nextLine(bufio.NewReaderSize(io.NewSectionReader(file, at, pageWindowMax), 64<<10), pageWindowMax)
+	return line.text, err == nil && whole && !line.long
 }
 
 // previewCache keeps the previews last made, by the image they are of: the

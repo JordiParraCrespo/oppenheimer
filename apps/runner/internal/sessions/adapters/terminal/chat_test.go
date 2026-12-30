@@ -44,8 +44,8 @@ func TestAChatResetCarriesTheProjectsCommands(t *testing.T) {
 	}
 }
 
-// askingChat is a conversation that says nothing and answers
-// each image asked for.
+// askingChat is a conversation that says nothing and answers each image asked
+// for with as much as an answer may hold.
 type askingChat struct{ named chan bool }
 
 func (c askingChat) FollowChat(ctx context.Context, _ string, _, _, _ int, asks app.ChatAsks, _ func(app.ChatBatch) error) error {
@@ -55,7 +55,7 @@ func (c askingChat) FollowChat(ctx context.Context, _ string, _, _, _ int, asks 
 		case <-ctx.Done():
 			return nil
 		case ref := <-asks.Images:
-			_ = asks.Image(app.ChatImage{Ref: ref, Data: "aW1hZ2U="})
+			_ = asks.Image(app.ChatImage{Ref: ref, Data: strings.Repeat("a", asks.ImageMax)})
 		}
 	}
 }
@@ -78,10 +78,10 @@ func TestAnImageAskedForIsAnsweredOnTheWire(t *testing.T) {
 	hs.send(t, link.TypeAttachmentChatImage, map[string]any{"attachmentId": attachmentUnderTest, "at": 4096, "index": 2, "agentId": "a1"})
 	got := waitSent[link.AttachmentChatImageData](t, hs.sent, nil)
 	want := link.AttachmentChatImageData{
-		Type: link.TypeAttachmentChatImageData, AttachmentID: attachmentUnderTest, At: 4096, Index: 2, AgentID: "a1", Data: "aW1hZ2U=",
+		Type: link.TypeAttachmentChatImageData, AttachmentID: attachmentUnderTest, At: 4096, Index: 2, AgentID: "a1", Data: strings.Repeat("a", link.ChatImageMaxBytes),
 	}
 	if got != want {
-		t.Fatalf("answered %+v, want %+v", got, want)
+		t.Fatalf("answered %d bytes for %d/%d of %q, want %d for the image asked for", len(got.Data), got.At, got.Index, got.AgentID, len(want.Data))
 	}
 
 	delete(attach, "chatImages")

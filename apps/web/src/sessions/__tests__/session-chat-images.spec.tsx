@@ -1,9 +1,12 @@
-import { SessionChat as Chat } from '@oppenheimer/frontend-consumer';
+import { SessionChat as Chat, type SessionStream } from '@oppenheimer/frontend-consumer';
 import type { ChatImageRef } from '@oppenheimer/shared/protocol';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
+import { useChatImages } from '../session-chat/hooks/use-chat-images';
+import { DrawnChatContext } from '../session-chat/hooks/use-drawn-chat';
 import { SessionChat } from '../session-chat/session-chat';
+import { connectChat } from '../session-terminal/lib/terminal-chat';
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
@@ -114,9 +117,66 @@ it('offers an image that never came again, and says so of one the host does not 
   const { chat, asked } = drawChat();
   see();
   act(() => vi.advanceTimersByTime(15_000));
-  fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+  fireEvent.click(screen.getByRole('button', { name: /^common\.retry/ }));
   expect(asked).toEqual([PASTED, PASTED]);
   act(() => chat.images.take(PASTED));
-  expect(screen.getByRole('img', { name: 'common.chat.images.unavailable' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'common.retry' })).toBeNull();
+  expect(screen.getByText('common.chat.images.unavailable')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^common\.retry/ })).toBeNull();
+});
+
+it('asks over the stream it is connected to, takes its answers, and lets go of it', () => {
+  // What breaks this: a stream that says its console asks for images, over
+  // which none is ever asked for or taken in.
+  const chat = new Chat();
+  const asked: ChatImageRef[] = [];
+  const answers = new Set<Parameters<NonNullable<SessionStream['onChatImage']>>[0]>();
+  const nothing = () => () => {};
+  const stream: SessionStream = {
+    onData: nothing,
+    onEnd: nothing,
+    onStatus: nothing,
+    onChat: nothing,
+    onChatImage: (listener) => {
+      answers.add(listener);
+      return () => answers.delete(listener);
+    },
+    askChatImage: (ref) => asked.push(ref),
+    send: () => {},
+    resize: () => {},
+    reconnectNow: () => {},
+    dispose: () => {},
+  };
+  const letGo = connectChat({ chat }, stream);
+  chat.images.attached();
+  chat.images.ask({ id: 'shot', ref: SHOT });
+  expect(asked).toEqual([SHOT]);
+  for (const answer of answers) answer({ ...SHOT, data: 'AAAA' });
+  expect(chat.images.snapshot().get('shot')?.status).toBe('ready');
+  letGo();
+  expect(answers.size).toBe(0);
+});
+
+it('redraws a message for its own images alone', () => {
+  // What breaks this: every message with pictures redrawn for each image that lands in the chat.
+  const chat = new Chat();
+  let drawn = 0;
+  const own = [{ src: null, asked: { id: 'own', ref: PASTED } }];
+  const { result } = renderHook(
+    () => {
+      drawn += 1;
+      return useChatImages(own).tiles;
+    },
+    {
+      wrapper: ({ children }) => <DrawnChatContext value={chat}>{children}</DrawnChatContext>,
+    },
+  );
+  chat.images.connect(() => {});
+  chat.images.attached();
+  const before = drawn;
+  act(() => chat.images.ask({ id: 'other', ref: SHOT }));
+  act(() => chat.images.take({ ...SHOT, data: 'BBBB' }));
+  expect(drawn).toBe(before);
+  act(() => chat.images.ask({ id: 'own', ref: PASTED }));
+  act(() => chat.images.take({ ...PASTED, data: 'AAAA' }));
+  expect(result.current[0]?.src).toBe('data:image/jpeg;base64,AAAA');
 });
