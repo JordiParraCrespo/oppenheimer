@@ -12,7 +12,7 @@ of scope. Paths are under `apps/api/src/` unless they start elsewhere.
 counted by a command or a text scan, which is approximate. *Reported*: written
 down by whoever did the work beside it, and not rechecked here.
 
-**Priority.** *P1*: a lost or wrong write that touches access; B-11 is.
+**Priority.** *P1*: a lost or wrong write that touches access; none is open.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
@@ -41,7 +41,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
-| B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
 | B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
 | B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
@@ -53,6 +52,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
 | B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
 | B-23 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
+| B-26 | A workspace where a WhatsApp chat is allowed for one named bot cannot be deleted: `FK_whatsapp_chat_grant_bot` is checked when the bot goes, before the account takes the grant with it. The organization's delete answers `ORG_016` with nothing lost, and deleting its owner's account is refused too | `whatsapp/database/migrations/1795043680046-AllowWhatsappChats.ts`, `organizations/database/personal-workspace.repository.ts` | P2, the key run and the account's path read |
 
 ## Closed
 
