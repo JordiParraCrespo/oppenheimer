@@ -82,11 +82,14 @@ let row: Parameters<typeof sessionEntity>[0];
 let downloading: boolean;
 /** The start log answered this pane, or kept failing. */
 let log: 'answered' | 'unanswered' | 'failing';
+/** The last read of the session's row failed. */
+let rowError: Error | null;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 /** The start as its log tells it: the agent coming up until it is over. */
 const progressOf = (settled: boolean): SessionStartProgress => ({
   task,
   steps: [{ id: 'agent', state: settled ? 'done' : 'running', durationMs: null, download: false }],
+  retriedAt: null,
   downloading,
   failure: null,
   settled,
@@ -104,7 +107,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
       ...row,
       ...(stopped ? { stoppedAt: new Date() } : {}),
     }),
-    error: null,
+    error: rowError,
   }),
   useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => {
     const starting = opening || (ask && startingStill);
@@ -184,6 +187,7 @@ beforeEach(() => {
   row = {};
   downloading = false;
   log = 'answered';
+  rowError = null;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -414,6 +418,43 @@ describe('a session just started', () => {
     log = 'answered';
     then(pane, 's-unread');
     expect(sent()).toBeTruthy();
+  });
+
+  // The host makes the pane before the clone, so the row reads `open` for most of a start.
+  it('says so too for one opened while its row already reads open', () => {
+    opening = false;
+    log = 'unanswered';
+    row = { createdAt: new Date() };
+    openSession('s-open-unread');
+    expect(onScreen('sessions.provisioning.title')).toBe(true);
+    expect(onScreen(LOADING)).toBe(false);
+  });
+
+  it('says that its row could not be read, over the chat', () => {
+    rowError = new Error('no answer');
+    openSession('s-row-fails');
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  // What breaks this: Live said of a session that nothing is attached to yet.
+  it('says Live only once a terminal is attached', () => {
+    const live = 'sessions.session.hostLink.status.live';
+    const pane = openSession('s-live');
+    expect(onScreen(live)).toBe(false);
+    opening = false;
+    then(pane, 's-live');
+    expect(onScreen(live)).toBe(true);
+  });
+
+  it('started on no task, is a wait with a clock once it is a long one', () => {
+    task = null;
+    row = { createdAt: new Date(Date.now() - 20_000) };
+    openSession('s-long');
+    const wait = screen
+      .getAllByRole('status')
+      .find((element) => element.textContent?.includes('sessions.provisioning.title'));
+    expect(wait?.getAttribute('aria-busy')).toBe('true');
+    expect(wait?.textContent).toMatch(/2\ds/);
   });
 
   it('says so over the chat when its log keeps failing to read', () => {

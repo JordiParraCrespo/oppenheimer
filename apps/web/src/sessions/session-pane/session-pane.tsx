@@ -144,12 +144,13 @@ export function SessionPane({
       available: useChatAvailable(chat),
     },
   );
-  // Kept once the agent runs, until its first turn stands in its place.
+  // Drawn while the chat is on its way, before the log answers too, and kept
+  // once the agent runs, until its first turn stands in its place.
   const start: ChatStart | null =
-    isNew && (opening || progress)
+    isNew && (coming || progress)
       ? {
           task: progress?.task ?? null,
-          since: session.createdAt,
+          since: progress?.retriedAt ?? session.createdAt,
           line: <SessionStartLine session={session} progress={progress} />,
           note: progress?.downloading ? t('sessions.provisioning.downloading') : null,
         }

@@ -38,6 +38,7 @@ import type {
 import {
   deriveSessionStartProgress,
   type SessionFirstTask,
+  type SessionStartEntry,
   type SessionStartProgress,
 } from '../modules/sessions/session-steps';
 import { settleEach } from '../modules/sessions/settle-each';
@@ -478,22 +479,27 @@ function startUnderWay(progress: SessionStartProgress | undefined): boolean {
  * `open` before the start pane ever mounts, since the host makes the pane
  * first, so the watch begins with the answer to the create and not with the
  * pane. Stale from the outset, so the first reader fetches the log at once.
- * Every start a console sends calls it: New session's and a pull request's
- * review session.
+ * Every start a console sends calls it: a create's, and Try again's.
  *
- * `task` is what it was started on, so the pane draws it on its first frame
+ * `known` is what the log will say that this console knows already, such as
+ * what the session was started on, so the pane draws it on its first frame
  * rather than once the log answers.
  */
 export function watchSessionStart(
   queryClient: QueryClient,
   sessionId: string,
-  task: SessionFirstTask | null = null,
+  known: readonly SessionStartEntry[] = [],
 ): void {
   queryClient.setQueryData(
     sessionsKeys.start(sessionId, false),
-    deriveSessionStartProgress(task ? [{ seq: 0, kind: 'task', task }] : [], { failed: false }),
+    deriveSessionStartProgress(known, { failed: false }),
     { updatedAt: 0 },
   );
+}
+
+/** What a session was started on, as its log's first entry will say it. */
+function taskEntry(task: SessionFirstTask): SessionStartEntry[] {
+  return [{ seq: 0, kind: 'task', task }];
 }
 
 export interface CreateSessionVariables {
@@ -522,7 +528,7 @@ export const useCreateSession = mutation<SessionEntity, CreateSessionVariables>(
     watchSessionStart(
       queryClient,
       session.id,
-      prompt ? { text: prompt, files: attachmentIds?.length ?? 0 } : null,
+      prompt ? taskEntry({ text: prompt, files: attachmentIds?.length ?? 0 }) : [],
     );
     queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() });
   },
@@ -798,7 +804,8 @@ export const useRestartSession = mutation<SessionEntity, string>({
  */
 export const useRetrySession = mutation<SessionEntity, string>({
   run: (app, id) => app.sessions.retry(id),
-  update: (queryClient, session) => {
+  update: async (queryClient, session) => {
+    await queryClient.cancelQueries({ queryKey: sessionsKeys.starts(session.id) });
     queryClient.setQueryData(sessionsKeys.detail(session.id), session);
     // Both reads: the failed one would otherwise come back, settled and fresh,
     // if this attempt fails too, and show the last attempt's reason.
@@ -808,7 +815,10 @@ export const useRetrySession = mutation<SessionEntity, string>({
       )
       .find((start) => start?.task)?.task;
     queryClient.removeQueries({ queryKey: sessionsKeys.starts(session.id) });
-    watchSessionStart(queryClient, session.id, task);
+    watchSessionStart(queryClient, session.id, [
+      ...(task ? taskEntry(task) : []),
+      { seq: 1, kind: 'retried', at: new Date() },
+    ]);
     return queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() });
   },
 });

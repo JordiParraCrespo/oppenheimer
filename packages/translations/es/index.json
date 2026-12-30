@@ -1622,7 +1622,7 @@
       "loading": {
         "title": "Cargando la conversación",
         "lead": "El historial del agente está llegando desde el host.",
-        "sendLater": "Aún no se ha enviado: el agente todavía no está listo. Tu mensaje se conserva; envíalo cuando lo esté."
+        "sendLater": "Aún no se ha enviado: el chat todavía no está listo. Tu mensaje se conserva; envíalo en un momento."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",

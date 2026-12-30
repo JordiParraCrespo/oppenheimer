@@ -67,7 +67,9 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
           steps={steps}
           // An element, not a string: the one-second tick re-renders the clock,
           // not this pane.
-          elapsed={<ElapsedClock since={session.createdAt} ticking={!failed} />}
+          elapsed={
+            <ElapsedClock since={progress.data?.retriedAt ?? session.createdAt} ticking={!failed} />
+          }
           status={t(failed ? 'sessions.provisioning.failed' : 'sessions.provisioning.working')}
         />
 

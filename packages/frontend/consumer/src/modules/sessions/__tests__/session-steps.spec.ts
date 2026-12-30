@@ -182,7 +182,7 @@ describe('deriveSessionStartProgress', () => {
       step('host', 'done', 5),
       step('agent', 'running'),
       failedEntry('not signed in'),
-      { seq: ++seq, kind: 'retried' } as SessionStartEntry,
+      { seq: ++seq, kind: 'retried', at: null } as SessionStartEntry,
       step('host', 'running'),
     ];
     const progress = deriveSessionStartProgress(entries, { failed: false });
@@ -197,10 +197,17 @@ describe('deriveSessionStartProgress', () => {
   });
 
   it('reads a retry off the log the control plane writes', () => {
-    expect(toStartEntry({ seq: 9, kind: 'session.retry_requested', payload: {} })).toEqual({
+    const at = '2026-12-30T09:00:00.000Z';
+    const retried = toStartEntry({
       seq: 9,
-      kind: 'retried',
-    });
+      kind: 'session.retry_requested',
+      payload: {},
+      occurredAt: at,
+    }) as SessionStartEntry;
+    expect(retried).toEqual({ seq: 9, kind: 'retried', at: new Date(at) });
+    // The attempt's own time, so its clock does not count from the session's creation.
+    const { retriedAt } = deriveSessionStartProgress([retried], { failed: false });
+    expect(retriedAt).toEqual(new Date(at));
   });
 
   // What breaks this: a pane left on the steps of a start that a restart ended.
@@ -223,7 +230,11 @@ describe('deriveSessionStartProgress', () => {
     }) as SessionStartEntry;
     const sent = { text: 'Fix the empty wallet', files: 2 };
     expect(deriveSessionStartProgress([task], { failed: false }).task).toEqual(sent);
-    const retried = [task, failedEntry(), { seq: ++seq, kind: 'retried' } as SessionStartEntry];
+    const retried = [
+      task,
+      failedEntry(),
+      { seq: ++seq, kind: 'retried', at: null } as SessionStartEntry,
+    ];
     expect(deriveSessionStartProgress(retried, { failed: false }).task).toEqual(sent);
     const up = [task, step('agent', 'done')];
     expect(deriveSessionStartProgress(up, { failed: false }).task).toEqual(sent);

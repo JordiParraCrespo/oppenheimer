@@ -1,7 +1,7 @@
-import type { SessionChat as Chat } from '@oppenheimer/frontend-consumer';
+import type { SessionChat as Chat, SessionFirstTask } from '@oppenheimer/frontend-consumer';
 import { useChatTurn } from '../../hooks/use-session-chat';
 import type { ChatStart } from '../../lib/chat-view';
-import { startTurn } from '../lib/start-turn';
+import { asSent, startTurn } from '../lib/start-turn';
 import { ChatTurn } from './chat-turn';
 
 /**
@@ -14,6 +14,7 @@ export function SessionChatTurn({
   found = false,
   timed = false,
   start = null,
+  sent = null,
 }: {
   chat: Chat;
   id: string;
@@ -23,8 +24,10 @@ export function SessionChatTurn({
   timed?: boolean;
   /** The start this turn stands for, while the agent has written none. */
   start?: ChatStart | null;
+  /** What was sent, when this turn took a start's place (`asSent`). */
+  sent?: SessionFirstTask | null;
 }) {
   const written = useChatTurn(chat, id);
-  const turn = start ? startTurn(start) : written;
+  const turn = start ? startTurn(start) : written && asSent(written, sent);
   return turn ? <ChatTurn turn={turn} found={found} timed={timed} start={start} /> : null;
 }

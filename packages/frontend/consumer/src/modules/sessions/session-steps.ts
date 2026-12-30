@@ -49,7 +49,7 @@ export type SessionStartEntry =
   | { seq: number; kind: 'started' }
   | { seq: number; kind: 'failed'; detail: string | null; code: string | null }
   /** A failed start tried again: what came before it is the attempt that failed. */
-  | { seq: number; kind: 'retried' }
+  | { seq: number; kind: 'retried'; at: Date | null }
   /** The host brought the terminal back: a start cut short before it is over. */
   | { seq: number; kind: 'restarted' };
 
@@ -58,6 +58,8 @@ export interface RawSessionLogEntry {
   seq: number;
   kind: string;
   payload: unknown;
+  /** When it happened, as the API writes a time. */
+  occurredAt?: string;
 }
 
 /**
@@ -89,7 +91,11 @@ export function toStartEntry(entry: RawSessionLogEntry): SessionStartEntry | nul
     case SESSION_RESTARTED_EVENT_KIND:
       return { seq: entry.seq, kind: 'restarted' };
     case SESSION_RETRY_REQUESTED_EVENT_KIND:
-      return { seq: entry.seq, kind: 'retried' };
+      return {
+        seq: entry.seq,
+        kind: 'retried',
+        at: entry.occurredAt ? new Date(entry.occurredAt) : null,
+      };
     case SESSION_FAILED_EVENT_KIND: {
       const parsed = sessionFailedPayloadSchema.safeParse(entry.payload);
       const payload = parsed.success ? parsed.data : {};
@@ -140,6 +146,8 @@ export interface SessionStartStep {
 export interface SessionStartProgress {
   /** What the session was started on, for the chat to draw before the agent writes it down; null for none. */
   task: SessionFirstTask | null;
+  /** When this attempt was asked for, once one was tried again; null for the first, asked for with the session. */
+  retriedAt: Date | null;
   steps: SessionStartStep[];
   /**
    * The host is downloading the repository for the first time, which makes
@@ -184,8 +192,11 @@ export function deriveSessionStartProgress(
   let from = 0;
   // Logged once, with the request, so it is every attempt's.
   const task = log.find((entry) => entry.kind === 'task')?.task ?? null;
+  let retriedAt: Date | null = null;
   log.forEach((entry, index) => {
-    if (entry.kind === 'retried') from = index + 1;
+    if (entry.kind !== 'retried') return;
+    from = index + 1;
+    retriedAt = entry.at;
   });
 
   for (const entry of log.slice(from)) {
@@ -210,7 +221,7 @@ export function deriveSessionStartProgress(
   const agentRunning = restarted || steps.get('agent')?.state === 'done' || (started && !reported);
   if (agentRunning) {
     for (const step of ordered) if (step.state !== 'done') step.state = 'done';
-    return { task, steps: ordered, downloading: false, failure: null, settled: true };
+    return { task, retriedAt, steps: ordered, downloading: false, failure: null, settled: true };
   }
   if (failed || failure) {
     // The step in hand is the one the host last said it started; before it
@@ -221,5 +232,5 @@ export function deriveSessionStartProgress(
     if (inHand) inHand.state = 'failed';
   }
   const downloading = failure === null && !failed && ordered.some((step) => step.download);
-  return { task, steps: ordered, downloading, failure, settled: failure !== null };
+  return { task, retriedAt, steps: ordered, downloading, failure, settled: failure !== null };
 }

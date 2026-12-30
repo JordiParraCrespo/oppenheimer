@@ -107,7 +107,7 @@ export function SessionChatConversation({
           </div>
         ) : null}
         {opens ? <SessionChatStart chat={chat} /> : null}
-        {turns.map(({ id, key, start: standsFor }) => (
+        {turns.map(({ id, key, start: standsFor, sent }) => (
           <SessionChatTurn
             key={key}
             chat={chat}
@@ -115,6 +115,7 @@ export function SessionChatConversation({
             found={found === id}
             timed={writingIsTimed(agent)}
             start={standsFor}
+            sent={sent}
           />
         ))}
         <SessionChatSending chat={chat} />

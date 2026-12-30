@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reloadOnStaleBuild, type StaleBuildWindow } from './stale-build-reload';
+import { loadAhead, reloadOnStaleBuild, type StaleBuildWindow } from './stale-build-reload';
 
 /**
  * A tab opened before a deploy asks for chunks the deploy removed. Without the
@@ -103,5 +103,16 @@ describe('reloadOnStaleBuild', () => {
     vi.advanceTimersByTime(60_000);
     fail();
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  // What breaks this: a page that reloads under a task being written, with its
+  // files, because code nobody asked for yet did not arrive.
+  it('leaves a load ahead of time to fail alone, and reloads for the one that is needed', async () => {
+    const { win, reload, importStaleChunk } = fakeWindow();
+    reloadOnStaleBuild(win);
+    await expect(loadAhead(importStaleChunk)).resolves.toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+    await expect(importStaleChunk()).rejects.toThrow();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

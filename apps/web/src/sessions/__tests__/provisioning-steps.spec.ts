@@ -193,7 +193,11 @@ describe('provisioningSteps for a cloud session', () => {
 
 describe('startLine', () => {
   const line = (...steps: SessionStartStep[]) =>
-    startLine({ task: null, steps, downloading: false, failure: null, settled: false }, context, t);
+    startLine(
+      { task: null, retriedAt: null, steps, downloading: false, failure: null, settled: false },
+      context,
+      t,
+    );
 
   it('says the step the host is on, and the next one between two', () => {
     expect(line(step('host', 'done'), step('clone', 'running'))).toBe(

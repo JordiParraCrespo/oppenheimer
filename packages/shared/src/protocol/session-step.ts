@@ -5,9 +5,9 @@ import { z } from 'zod';
  * off the session's log to draw the provisioning steps.
  *
  * These are **event payloads**, not link messages: they ride `events.append` as
- * a `kind` and a JSON-string `payload`, and the control plane keeps them without
- * folding them; `prompt.first` alone is the control plane's own, logged with the
- * request (or by a runner off the transcript) and folded. They live here, beside the messages, so the runner and the
+ * a `kind` and a JSON-string `payload`, and the control plane keeps the
+ * steps without folding them. `prompt.first` is written by the control plane
+ * with the request, or by a runner off the transcript. They live here, beside the messages, so the runner and the
  * console agree on one vocabulary: the Go twin is generated from this file
  * (`scripts/emit-session-step.cjs`), and a payload either side cannot parse is a
  * build failure rather than a step that stays pending forever.

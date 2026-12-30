@@ -448,11 +448,9 @@ describe('NewSessionForm', () => {
 
   it('keeps the form when that download fails, for the navigation to ask again', async () => {
     cleanup();
-    const refused = Promise.reject(new Error('offline'));
-    const caught = vi.spyOn(refused, 'catch');
-    loadRouteChunk.mockReturnValueOnce(refused);
+    loadRouteChunk.mockReturnValueOnce(Promise.reject(new Error('offline')));
     renderForm();
-    expect(caught).toHaveBeenCalled();
+    await act(async () => {});
     fireEvent.change(taskField(), { target: { value: 'Fix' } });
     expect((taskField() as HTMLTextAreaElement).value).toBe('Fix');
   });
