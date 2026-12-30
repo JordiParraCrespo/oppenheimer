@@ -1,8 +1,11 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
 import { HostRetentionProcessor } from '../infrastructure/host-retention.processor';
 import { hostMetadataRepositoryFake } from './hosts-ports.spec-support';
+
+const NOW = new Date('2026-05-01T03:17:00Z');
 
 const { retention } = configDefaults();
 const RETENTION_BATCH = retention.batchSize;
@@ -14,12 +17,17 @@ function processor(networks: number[], timeline: number[]) {
     deleteTimelineBefore: async () => timeline.shift() ?? 0,
   });
   const queue = queueFake({ upsertJobScheduler: vi.fn().mockResolvedValue(undefined) });
-  return { metadata, queue, subject: new HostRetentionProcessor(metadata, queue, config) };
+  const clock = new FakeClock(Time.fromDate(NOW));
+  return {
+    metadata,
+    queue,
+    clock,
+    subject: new HostRetentionProcessor(metadata, queue, config, clock),
+  };
 }
 
 describe('HostRetentionProcessor', () => {
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
@@ -36,14 +44,14 @@ describe('HostRetentionProcessor', () => {
 
   it('cuts networks and the timeline at their retention (90 and 180 days by default)', async () => {
     const { subject, metadata } = processor([], []);
-    const before = Date.now();
     await subject.process();
 
-    const [networkCutoff] = metadata.deleteNetworksUnseenSince.mock.calls[0];
-    const [timelineCutoff] = metadata.deleteTimelineBefore.mock.calls[0];
-    const days = (cutoff: Date) => Math.round((before - cutoff.getTime()) / 86_400_000);
-    expect(days(networkCutoff)).toBe(retention.hostNetworkDays);
-    expect(days(timelineCutoff)).toBe(retention.hostTimelineDays);
+    expect(metadata.deleteNetworksUnseenSince.mock.calls[0][0]).toEqual(
+      new Date('2026-01-31T03:17:00Z'),
+    );
+    expect(metadata.deleteTimelineBefore.mock.calls[0][0]).toEqual(
+      new Date('2025-11-02T03:17:00Z'),
+    );
     // The defaults, as a deployment that sets nothing gets them.
     expect([retention.hostNetworkDays, retention.hostTimelineDays]).toEqual([90, 180]);
   });
@@ -51,10 +59,9 @@ describe('HostRetentionProcessor', () => {
   it('keeps the cutoffs it took at the start across batches while the clock moves, in elapsed days', async () => {
     // Madrid's clocks went forward inside both windows; elapsed days keep the UTC hour.
     vi.stubEnv('TZ', 'Europe/Madrid');
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-01T03:17:00.000Z') });
-    const { subject, metadata } = processor([], []);
+    const { subject, metadata, clock } = processor([], []);
     const slowly = (rows: number) => async () => {
-      vi.setSystemTime(Date.now() + 3_600_000);
+      clock.advance(Duration.hours(1));
       return rows;
     };
     metadata.deleteNetworksUnseenSince

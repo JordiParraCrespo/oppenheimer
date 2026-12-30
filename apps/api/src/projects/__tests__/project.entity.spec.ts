@@ -4,6 +4,8 @@ import es from '@oppenheimer/translations/es/index.json';
 import { describe, expect, it } from 'vitest';
 import { ProjectEntity, UNASSIGNED_PROJECT_LABELS } from '../domain/project.entity';
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
 const REPOSITORIES = [
   {
     installationId: 'installation-1',
@@ -29,6 +31,7 @@ describe('ProjectEntity', () => {
     project.archive(first);
     project.archive(new Date('2026-09-29T10:00:00Z'));
     expect(project.archivedAt).toEqual(first);
+    expect(project.updatedAt).toEqual(first);
     expect(project.domainEvents.map((event) => event.constructor.name)).toEqual([
       'ProjectArchivedDomainEvent',
     ]);
@@ -41,7 +44,7 @@ describe('ProjectEntity', () => {
     ]);
     project.clearEvents();
 
-    project.configure({ defaultAgent: 'codex' });
+    project.configure({ defaultAgent: 'codex' }, NOW);
 
     expect(project.domainEvents.map((event) => event.constructor.name)).toEqual([
       'ProjectChangedDomainEvent',
@@ -52,7 +55,7 @@ describe('ProjectEntity', () => {
     const project = ProjectEntity.createNew(VALID);
     project.clearEvents();
 
-    project.configure({ name: project.name, repositories: project.repositories });
+    project.configure({ name: project.name, repositories: project.repositories }, NOW);
 
     expect(project.domainEvents).toHaveLength(0);
   });
@@ -62,10 +65,11 @@ describe('ProjectEntity', () => {
     project.archive(new Date('2026-09-28T10:00:00Z'));
     project.clearEvents();
 
-    project.restore();
-    project.restore();
+    project.restore(NOW);
+    project.restore(NOW);
 
     expect(project.isArchived).toBe(false);
+    expect(project.updatedAt).toEqual(NOW);
     expect(project.slug).toBe(VALID.slug);
     expect(project.domainEvents.map((event) => event.constructor.name)).toEqual([
       'ProjectChangedDomainEvent',
@@ -75,9 +79,10 @@ describe('ProjectEntity', () => {
   it('keeps the slug when the project is renamed', () => {
     const project = ProjectEntity.createNew(VALID);
 
-    project.rename('XRP Mobile (v2)');
+    project.rename('XRP Mobile (v2)', NOW);
 
     expect(project.name).toBe('XRP Mobile (v2)');
+    expect(project.updatedAt).toEqual(NOW);
     expect(project.slug).toBe('xrp-mobile');
   });
 
@@ -88,7 +93,9 @@ describe('ProjectEntity', () => {
     expect(() => ProjectEntity.createNew({ ...VALID, name: '  ' })).toThrow(
       ArgumentNotProvidedException,
     );
-    expect(() => ProjectEntity.createNew(VALID).rename('')).toThrow(ArgumentNotProvidedException);
+    expect(() => ProjectEntity.createNew(VALID).rename('', NOW)).toThrow(
+      ArgumentNotProvidedException,
+    );
   });
 
   it('refuses a slug that is not lower-case kebab', () => {
@@ -146,7 +153,7 @@ describe('a project’s repositories and defaults', () => {
   it('replaces the repositories as a set, and leaves the rest alone', () => {
     const project = ProjectEntity.createNew({ ...VALID, defaultAgent: 'codex' });
 
-    project.configure({ repositories: [repo('7'), repo('8', true)] });
+    project.configure({ repositories: [repo('7'), repo('8', true)] }, NOW);
 
     expect(project.repositories.map((repository) => repository.githubRepoId)).toEqual(['7', '8']);
     expect(project.defaultAgent).toBe('codex');
@@ -156,7 +163,7 @@ describe('a project’s repositories and defaults', () => {
   it('refuses a set that would leave no default, and keeps the old one', () => {
     const project = ProjectEntity.createNew(VALID);
 
-    expect(() => project.configure({ repositories: [repo('7')] })).toThrow(
+    expect(() => project.configure({ repositories: [repo('7')] }, NOW)).toThrow(
       ArgumentInvalidException,
     );
     expect(project.repositories).toEqual(REPOSITORIES);
@@ -169,7 +176,7 @@ describe('a project’s repositories and defaults', () => {
       defaultAgent: 'codex',
     });
 
-    project.configure({ defaultHostId: null });
+    project.configure({ defaultHostId: null }, NOW);
 
     expect(project.defaultHostId).toBeNull();
     expect(project.defaultAgent).toBe('codex');
@@ -178,8 +185,10 @@ describe('a project’s repositories and defaults', () => {
   it('refuses the Unassigned project’s name, in any case, to any other project', () => {
     for (const name of ['Unassigned', 'unassigned ', ' UNASSIGNED', 'Sin asignar', 'sin ASIGNAR']) {
       expect(() => ProjectEntity.createNew({ ...VALID, name })).toThrow(ArgumentInvalidException);
-      expect(() => ProjectEntity.createNew(VALID).rename(name)).toThrow(ArgumentInvalidException);
-      expect(() => ProjectEntity.createNew(VALID).configure({ name })).toThrow(
+      expect(() => ProjectEntity.createNew(VALID).rename(name, NOW)).toThrow(
+        ArgumentInvalidException,
+      );
+      expect(() => ProjectEntity.createNew(VALID).configure({ name }, NOW)).toThrow(
         ArgumentInvalidException,
       );
     }
@@ -209,8 +218,10 @@ describe('a project’s repositories and defaults', () => {
       },
     });
 
-    expect(() => project.configure({ name: 'Unassigned', defaultAgent: 'codex' })).not.toThrow();
-    project.rename('Scratch');
+    expect(() =>
+      project.configure({ name: 'Unassigned', defaultAgent: 'codex' }, NOW),
+    ).not.toThrow();
+    project.rename('Scratch', NOW);
     expect(project.name).toBe('Scratch');
   });
 
@@ -234,7 +245,7 @@ describe('a project’s repositories and defaults', () => {
     it('holds no repository, and takes defaults like any project', () => {
       const project = unassigned();
 
-      project.configure({ defaultAgent: 'codex', repositories: [repo('7', true)] });
+      project.configure({ defaultAgent: 'codex', repositories: [repo('7', true)] }, NOW);
 
       expect(project.defaultAgent).toBe('codex');
       expect(project.repositories.map((repository) => repository.githubRepoId)).toEqual(['7']);
@@ -243,9 +254,9 @@ describe('a project’s repositories and defaults', () => {
     it('keeps its name', () => {
       const project = unassigned();
 
-      expect(() => project.rename('Personal')).toThrow(ArgumentInvalidException);
-      expect(() => project.configure({ name: 'Personal' })).toThrow(ArgumentInvalidException);
-      expect(() => project.configure({ name: 'Unassigned' })).not.toThrow();
+      expect(() => project.rename('Personal', NOW)).toThrow(ArgumentInvalidException);
+      expect(() => project.configure({ name: 'Personal' }, NOW)).toThrow(ArgumentInvalidException);
+      expect(() => project.configure({ name: 'Unassigned' }, NOW)).not.toThrow();
     });
 
     it('cannot be archived', () => {

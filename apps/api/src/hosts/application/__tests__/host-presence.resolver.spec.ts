@@ -1,3 +1,4 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,8 @@ import type { HostProps } from '../../domain/host.entity';
 import type { HostNetwork } from '../../domain/inventory/host-metadata.types';
 import type { IpGeolocationPort } from '../../infrastructure/ip-geolocation.port';
 import { HostPresenceResolver, OWNER_RECHECK_MS } from '../presence/host-presence.resolver';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 const facts = {
   platform: 'ubuntu',
@@ -63,49 +66,63 @@ function setup(props: Partial<HostProps> | null) {
     }),
   };
   const owners = { findActiveOwner: vi.fn().mockResolvedValue({ id: 'jordi' }) };
+  const clock = new FakeClock(Time.fromDate(NOW));
   return {
+    clock,
     hosts,
     metadata,
     geolocation,
     owners,
-    resolver: new HostPresenceResolver(hosts, metadata, geolocation, credentialOwnerFake(owners)),
+    resolver: new HostPresenceResolver(
+      hosts,
+      metadata,
+      geolocation,
+      credentialOwnerFake(owners),
+      clock,
+    ),
   };
 }
 
 describe('HostPresenceResolver', () => {
   it('writes the live numbers to presence and the facts to the inventory', async () => {
     const { metadata, resolver } = setup({});
-    const at = new Date('2026-09-26T10:00:00Z');
 
     await expect(
-      resolver.observe(
-        'host-1',
-        { facts, channel: 'stable', loadAverage: 1.5, roundTripMillis: 41 },
-        at,
-      ),
+      resolver.observe('host-1', {
+        facts,
+        channel: 'stable',
+        loadAverage: 1.5,
+        roundTripMillis: 41,
+      }),
     ).resolves.toBe('recorded');
 
     expect(metadata.recordVitalsIfPaired).toHaveBeenCalledWith(
       'host-1',
       expect.objectContaining({ loadAverage: 1.5, roundTripMillis: 41, diskFreeBytes: 42 }),
-      at,
+      NOW,
     );
     expect(metadata.recordInventory).toHaveBeenCalledWith(
       'host-1',
       expect.objectContaining({ channel: 'stable', runnerVersion: '0.14.2' }),
-      at,
+      NOW,
     );
   });
 
   it('asks the one statement whether the host is paired, and the host row only for its owner, once', async () => {
-    const { hosts, metadata, owners, resolver } = setup({});
-    const at = new Date('2026-09-26T10:00:00Z');
-    await resolver.observe('host-1', { facts }, at);
-    await resolver.observe('host-1', { facts }, new Date(at.getTime() + 15_000));
-    await resolver.observe('host-1', { facts }, new Date(at.getTime() + 30_000));
+    const { clock, hosts, metadata, owners, resolver } = setup({});
+    await resolver.observe('host-1', { facts });
+    clock.advance(Duration.seconds(15));
+    await resolver.observe('host-1', { facts });
+    clock.advance(Duration.seconds(15));
+    await resolver.observe('host-1', { facts });
     expect(metadata.recordVitalsIfPaired).toHaveBeenCalledTimes(3);
-    expect(hosts.findOneByIdForMachine).toHaveBeenCalledTimes(1);
     expect(owners.findActiveOwner).toHaveBeenCalledTimes(1);
+
+    // The minute's re-check asks about the owner it remembers, without the row.
+    clock.advance(Duration.minutes(1));
+    await resolver.observe('host-1', { facts });
+    expect(owners.findActiveOwner).toHaveBeenCalledTimes(2);
+    expect(hosts.findOneByIdForMachine).toHaveBeenCalledTimes(1);
   });
 
   it('ignores an unpaired host rather than resurrecting it', async () => {
@@ -162,21 +179,22 @@ describe('HostPresenceResolver', () => {
   });
 
   it('notices a ban on an open link within a minute of heartbeats, and on any hello', async () => {
-    const { owners, resolver } = setup({});
-    const at = new Date('2026-09-26T10:00:00Z');
-    const later = (ms: number) => new Date(at.getTime() + ms);
-    await resolver.observe('host-1', { facts }, at);
+    const { clock, owners, resolver } = setup({});
+    await resolver.observe('host-1', { facts });
     owners.findActiveOwner.mockResolvedValue(null);
 
-    await expect(resolver.observe('host-1', { facts }, later(30_000))).resolves.toBe('recorded');
-    await expect(resolver.observe('host-1', { facts }, later(OWNER_RECHECK_MS))).resolves.toBe(
-      'owner_refused',
-    );
+    clock.advance(Duration.seconds(30));
+    await expect(resolver.observe('host-1', { facts })).resolves.toBe('recorded');
+    clock.advance(Duration.milliseconds(OWNER_RECHECK_MS - 30_000));
+    await expect(resolver.observe('host-1', { facts })).resolves.toBe('owner_refused');
+
     owners.findActiveOwner.mockResolvedValue({ id: 'jordi' });
-    await resolver.observe('host-1', { facts }, later(OWNER_RECHECK_MS + 1_000));
+    clock.advance(Duration.seconds(1));
+    await resolver.observe('host-1', { facts });
     owners.findActiveOwner.mockResolvedValue(null);
+    clock.advance(Duration.seconds(1));
     await expect(
-      resolver.observe('host-1', { facts, connectedAt: later(OWNER_RECHECK_MS + 2_000) }),
+      resolver.observe('host-1', { facts, connectedAt: clock.now().toDate() }),
     ).resolves.toBe('owner_refused');
   });
 
@@ -190,19 +208,19 @@ describe('HostPresenceResolver', () => {
       asnOrg: 'Telefonica',
     });
 
-    await resolver.connectedFrom('host-1', '195.235.113.3');
+    await resolver.connectedFrom('host-1', '195.235.113.3', NOW);
 
     expect(metadata.recordNetwork).toHaveBeenCalledWith(
       'host-1',
       expect.objectContaining({ ip: '195.235.113.3', countryCode: 'ES', asn: 3352 }),
-      expect.any(Date),
+      NOW,
       expect.any(Function),
     );
   });
 
   it('owes the owner a notice only for a move to another country or operator', async () => {
     const { metadata, resolver } = setup({ name: 'optimus' });
-    await resolver.connectedFrom('host-1', '198.51.100.9');
+    await resolver.connectedFrom('host-1', '198.51.100.9', NOW);
     const eventsFor = vi.mocked(metadata.recordNetwork).mock.calls[0][3] as NonNullable<
       Parameters<HostMetadataRepositoryPort['recordNetwork']>[3]
     >;
@@ -219,7 +237,7 @@ describe('HostPresenceResolver', () => {
 
   it('records nothing for an unpaired host', async () => {
     const { metadata, resolver } = setup({ unpairedAt: new Date('2026-09-20T10:00:00Z') });
-    await resolver.connectedFrom('host-1', '198.51.100.9');
+    await resolver.connectedFrom('host-1', '198.51.100.9', NOW);
     expect(metadata.recordNetwork).not.toHaveBeenCalled();
   });
 });

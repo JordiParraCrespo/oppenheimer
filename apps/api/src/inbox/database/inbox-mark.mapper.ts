@@ -14,6 +14,7 @@ export class InboxMarkMapper implements PersistenceMapper<InboxMarkEntity, Inbox
     record.itemKey = entity.itemKey;
     record.mark = entity.mark;
     record.until = entity.until;
+    record.updatedAt = entity.updatedAt;
     return record;
   }
 

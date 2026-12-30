@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,8 @@ import type { HostRepositoryPort } from '../../../database/host.repository.port'
 import { HostEntity } from '../../../domain/host.entity';
 import { RenameHostCommand } from '../rename-host.command';
 import { RenameHostCommandHandler } from '../rename-host.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 function scope(): AccessScope {
   return { userId: 'jordi', organizationId: null, teamIds: [], grants: new Map(), bypass: false };
@@ -35,13 +38,15 @@ function host(unpairedAt: Date | null = null) {
 describe('RenameHostCommandHandler', () => {
   let hosts: Pick<HostRepositoryPort, 'findOneById' | 'save'>;
   let handler: RenameHostCommandHandler;
+  let clock: FakeClock;
 
   beforeEach(() => {
     hosts = {
       findOneById: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new RenameHostCommandHandler(hostRepositoryFake(hosts));
+    clock = new FakeClock(Time.fromDate(NOW));
+    handler = new RenameHostCommandHandler(hostRepositoryFake(hosts), clock);
   });
 
   const command = (name = 'Laptop') =>
@@ -52,6 +57,7 @@ describe('RenameHostCommandHandler', () => {
 
     const [saved] = vi.mocked(hosts.save).mock.calls[0];
     expect(saved.name).toBe('Laptop');
+    expect(saved.updatedAt).toEqual(NOW);
   });
 
   it('reports a host outside the caller’s scope as missing', async () => {
@@ -65,7 +71,10 @@ describe('RenameHostCommandHandler', () => {
     vi.mocked(hosts.findOneById)
       .mockResolvedValueOnce(Some(host()))
       .mockResolvedValueOnce(Some(host(unpairedAt)));
-    vi.mocked(hosts.save).mockRejectedValueOnce(new VersionConflictException('stale'));
+    vi.mocked(hosts.save).mockImplementationOnce(async () => {
+      clock.advance(Duration.seconds(1));
+      throw new VersionConflictException('stale');
+    });
 
     await expect(handler.execute(command())).resolves.toBe('host-1');
 
@@ -73,6 +82,8 @@ describe('RenameHostCommandHandler', () => {
     const [retried] = vi.mocked(hosts.save).mock.calls[1];
     expect(retried.name).toBe('Laptop');
     expect(retried.unpairedAt).toEqual(unpairedAt);
+    // Dated when it landed, so the timeline lists it after the write it lost to.
+    expect(retried.updatedAt).toEqual(new Date('2026-12-01T10:00:01Z'));
   });
 
   it('answers HOSTS_009 when it loses on the retry too', async () => {

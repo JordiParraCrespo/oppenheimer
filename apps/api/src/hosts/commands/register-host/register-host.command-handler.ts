@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import {
   HostNotConfiguredError,
@@ -44,6 +44,7 @@ export class RegisterHostCommandHandler
     @Inject(HOST_PAIRING_TOKEN_REPOSITORY)
     private readonly tokens: HostPairingTokenRepositoryPort,
     private readonly release: RunnerReleaseConfig,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RegisterHostCommand): Promise<RegisterHostResult> {
@@ -63,7 +64,7 @@ export class RegisterHostCommandHandler
     const registered = await this.hosts.redeemAndRegister({
       tokenHash,
       redeemedFromIp: command.redeemedFromIp,
-      now: new Date(),
+      now: this.clock.now().toDate(),
       host: (token) =>
         HostEntity.register(
           registerPropsOf({

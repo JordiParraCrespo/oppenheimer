@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   ProjectNameReservedError,
   ProjectNotFoundError,
@@ -27,6 +28,7 @@ export class UpdateProjectCommandHandler
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
     private readonly settings: ProjectSettingsResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, projectId, changes }: UpdateProjectCommand): Promise<ProjectEntity> {
@@ -58,12 +60,15 @@ export class UpdateProjectCommandHandler
     // Through the aggregate, so every field is validated by the same invariants a
     // creation goes through, then written as a targeted update: the row is the
     // authority on whether the project is still active.
-    project.configure({
-      name: changes.name,
-      repositories,
-      defaultHostId: changes.defaultHostId,
-      defaultAgent: changes.defaultAgent,
-    });
+    project.configure(
+      {
+        name: changes.name,
+        repositories,
+        defaultHostId: changes.defaultHostId,
+        defaultAgent: changes.defaultAgent,
+      },
+      this.clock.now().toDate(),
+    );
 
     const saved = await this.projects.saveSettingsIfActive(scope, project);
     if (saved.isNone()) {

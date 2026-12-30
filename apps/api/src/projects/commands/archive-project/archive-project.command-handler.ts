@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   ProjectArchiveUnavailableError,
   ProjectHasOpenSessionsError,
@@ -29,6 +30,7 @@ export class ArchiveProjectCommandHandler
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
     private readonly usage: ProjectUsageRegistry,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ArchiveProjectCommand): Promise<ProjectEntity> {
@@ -38,8 +40,11 @@ export class ArchiveProjectCommandHandler
       });
     }
 
-    const outcome = await this.projects.archiveIfUnused(command.scope, command.projectId, () =>
-      this.usage.isInUse(command.scope, command.projectId),
+    const outcome = await this.projects.archiveIfUnused(
+      command.scope,
+      command.projectId,
+      this.clock.now().toDate(),
+      () => this.usage.isInUse(command.scope, command.projectId),
     );
 
     switch (outcome.result) {
