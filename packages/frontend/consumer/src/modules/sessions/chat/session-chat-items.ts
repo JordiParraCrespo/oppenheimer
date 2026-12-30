@@ -41,7 +41,8 @@ export function sessionChatItems(turns: readonly ChatTurn[]): ChatItemTurn[] {
 function turnStatus(turn: ChatTurn): ChatTurnStatus {
   if (turn.working) return 'in_progress';
   const last = turn.steps.at(-1);
-  return last?.kind === 'notice' && last.notice === 'interrupted' ? 'interrupted' : 'completed';
+  const stopped = last?.kind === 'notice' && last.notice !== 'compacted';
+  return stopped ? 'interrupted' : 'completed';
 }
 
 const CALL_STATUS: Record<ChatToolCall['status'], ChatItemStatus> = {
@@ -78,7 +79,7 @@ function itemOf(step: ChatStep): ChatItem {
         status: 'completed',
         startedAt: at,
         completedAt: at,
-        event: step.notice,
+        event: step.notice === 'cut' ? 'interrupted' : step.notice,
         text: null,
       };
     case 'model':

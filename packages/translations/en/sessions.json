@@ -589,6 +589,7 @@
     "tasks_other": "{{done}} of {{count}} tasks done",
     "notice": {
       "interrupted": "You stopped this turn",
+      "cut": "This turn was cut off before it finished",
       "compacted": "Context compacted",
       "model": "Model changed to <model>{{model}}</model>"
     },

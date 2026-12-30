@@ -1,8 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { readAgentActivity as readActivity, readCommandTail } from '../agent-activity';
+import {
+  asksOnScreen,
+  readAgentActivity as readActivity,
+  readAgentAtRest,
+  readCommandTail,
+} from '../agent-activity';
 import { tailLinesOf } from '../chat-text';
 import * as captured from './claude-screens';
+import * as claude from './claude-working-screens';
 import * as working from './working-screens';
 
 const readAgentActivity = (rows: readonly string[]) => readActivity(rows, 'claude-code');
@@ -276,5 +282,64 @@ describe('the other agents’ working lines', () => {
       readActivity(['  ┃  $ mkdir -p two-dir', '  ┃', '  ┃  (no output)'], 'opencode'),
     ).toBeNull();
     expect(readActivity(['⠋ Building...'], 'claude-code')).toBeNull();
+  });
+});
+
+describe('Claude Code 2.1.358’s screen', () => {
+  it('says its word before there is anything to count, and nothing once it is at its prompt', () => {
+    expect(readActivity(claude.thinking, 'claude-code')).toEqual({
+      verb: 'Mustering',
+      detail: null,
+    });
+    expect(readActivity(claude.thinkingNarrow, 'claude-code')?.verb).toBe('Topsy-turvying');
+    expect(readActivity(claude.commandRunning, 'claude-code')?.verb).toBe('Deciphering');
+    expect(readActivity(claude.stoppedAtOnce, 'claude-code')).toBeNull();
+    // A line of output that reads like one, with nothing at work under it.
+    expect(readActivity(['* Building…', ...claude.stoppedAtOnce], 'claude-code')).toBeNull();
+  });
+
+  it('says why it tries a request again, and when, wrapped or not', () => {
+    expect(readActivity(claude.retrying, 'claude-code')).toEqual({
+      verb: '429 This request would exceed your rate limit',
+      detail: 'retrying in 5s · attempt 4/10',
+    });
+    expect(readActivity(claude.retryingNarrow, 'claude-code')).toEqual({
+      verb: 'Rate limited',
+      detail: 'retrying in 1s · attempt 3/10',
+    });
+    expect(readActivity(claude.retryingWithHint, 'claude-code')?.verb).toBe('529 Overloaded');
+  });
+
+  // What breaks this: a turn at work taken for one that is over, which would
+  // end it in the chat and send what waits into the middle of it.
+  it('is at rest only at its prompt: not at work, nor while it asks', () => {
+    for (const rested of [claude.stoppedAtOnce, claude.stoppedNarrow, claude.stoppedMidCommand]) {
+      expect(readAgentAtRest(rested, 'claude-code'), rested.join('\n')).toBe(true);
+    }
+    for (const busy of [
+      claude.thinking,
+      claude.thinkingNarrow,
+      claude.commandRunning,
+      claude.asking,
+      claude.retrying,
+      claude.retryingNarrow,
+    ]) {
+      expect(readAgentAtRest(busy, 'claude-code'), busy.join('\n')).toBe(false);
+    }
+    expect(readAgentAtRest(claude.stoppedAtOnce, 'codex')).toBe(false);
+  });
+
+  it('knows a screen that takes the next key for an answer', () => {
+    expect(asksOnScreen(claude.asking)).toBe(true);
+    expect(
+      asksOnScreen([
+        '  Do you want to use this API key?',
+        '  ❯ No (recommended)',
+        '  enter to confirm · esc to cancel',
+        '',
+      ]),
+    ).toBe(true);
+    expect(asksOnScreen(claude.stoppedAtOnce)).toBe(false);
+    expect(asksOnScreen(claude.thinking)).toBe(false);
   });
 });

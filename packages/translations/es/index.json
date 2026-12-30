@@ -1685,6 +1685,7 @@
       "tasks_many": "{{done}} de {{count}} tareas hechas",
       "notice": {
         "interrupted": "Detuviste este turno",
+        "cut": "Este turno se cortó antes de terminar",
         "compacted": "Contexto compactado",
         "model": "Modelo cambiado a <model>{{model}}</model>"
       },

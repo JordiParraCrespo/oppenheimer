@@ -44,6 +44,18 @@ export interface ChatCommandTail {
  */
 const SPINNER = /^\s*[·✢✳✶✻✽*]\s+(\S.{0,119}?)(?:…|\.\.\.)\s+\(([^)]*)(\))?\s*$/u;
 const COUNTS = /^\s*(?:\d+[hms]\b|.*\besc to interrupt\b)/i;
+/**
+ * The two shapes of that line with no brackets (2.1.358): the word alone,
+ * until the model has written something or some twenty seconds have gone, and
+ * why a request was refused and when it goes again ("529 Overloaded · retrying
+ * in 1s · attempt 3/10"), which a narrow screen wraps. A line of output can
+ * read like either, so they count only over the footer of an agent at work.
+ */
+const SPINNER_BARE = /^[·✢✳✶✻✽*]\s+(\S.{0,119}?)(?:…|\.\.\.)\s*$/u;
+const SPINNER_RETRY =
+  /^[·✢✳✶✻✽*]\s+(\S.{0,299}?)\s+·\s+(retrying in (?:\d+[hms]\s?)+(?:\s*·\s+attempt \d+\/\d+)?)/u;
+/** The footer's hint while a turn runs, which a narrow screen cuts at its end. */
+const AT_WORK = /\besc to i/;
 const HINT = /\s*·?\s*esc to interrupt\s*·?\s*/i;
 
 /**
@@ -204,7 +216,11 @@ function readClaude(rows: readonly string[]): ChatActivity | null {
       const joined = SPINNER.exec(line);
       if (joined?.[3]) match = joined;
     }
-    if (!match) continue;
+    if (!match) {
+      const plain = readPlainSpinner(rows, index);
+      if (plain) return plain;
+      continue;
+    }
     const [, verb = '', counts = ''] = match;
     if (!COUNTS.test(counts)) continue;
     if (rows.slice(index + 1).some((row) => ASKING.some((asking) => asking.test(row)))) return null;
@@ -214,6 +230,50 @@ function readClaude(rows: readonly string[]): ChatActivity | null {
     return tail ? { ...activity, tail } : activity;
   }
   return null;
+}
+
+/** A spinner line with no brackets (`SPINNER_BARE`, `SPINNER_RETRY`), with the rows a retry wrapped onto. */
+function readPlainSpinner(rows: readonly string[], index: number): ChatActivity | null {
+  const row = rows[index] ?? '';
+  const bare = SPINNER_BARE.exec(row);
+  const wrapped = rows
+    .slice(index, index + 1 + WRAPPED_ROWS)
+    .map((part) => part.trim())
+    .join(' ');
+  const retry = bare ? null : SPINNER_RETRY.exec(wrapped);
+  if (!bare && !retry) return null;
+  if (!rows.slice(index + 1).some((under) => AT_WORK.test(under))) return null;
+  const verb = (bare ?? retry)?.[1] ?? '';
+  return { verb: verb.trim().replace(/\.$/, ''), detail: retry?.[2] ?? null };
+}
+
+/** A rule over or under Claude Code's input box. */
+const BOX_RULE = /^\s*─{8,}/u;
+const BOX_PROMPT = /^\s*❯(?:\s|$)/u;
+
+/**
+ * Whether Claude Code is back at its prompt: its input box is on the screen,
+ * with nothing over it that says it works and no hint under it to interrupt.
+ * A dialog takes the box's place, so one that asks is not at rest. False for
+ * another agent, whose transcript says itself when a turn is cut.
+ */
+export function readAgentAtRest(rows: readonly string[], agent: string | undefined): boolean {
+  if (agent !== undefined && agent !== 'claude-code') return false;
+  const boxed = rows.some(
+    (row, index) => BOX_PROMPT.test(row) && BOX_RULE.test(rows[index - 1] ?? ''),
+  );
+  return boxed && !rows.some((row) => AT_WORK.test(row)) && readClaude(rows) === null;
+}
+
+/** How a dialog a CLI opens on says which key answers it, on the last rows of the screen. */
+const ANSWER_KEYS =
+  /\benter to (?:confirm|continue|select)\b|\besc to cancel\b|[([]\s*y\/n\s*[)\]]/i;
+const ANSWER_ROWS = 4;
+
+/** Whether the screen ends on a question that takes the next key as its answer. */
+export function asksOnScreen(rows: readonly string[]): boolean {
+  const drawn = rows.filter((row) => row.trim() !== '');
+  return drawn.slice(-ANSWER_ROWS).some((row) => ANSWER_KEYS.test(row));
 }
 
 /**

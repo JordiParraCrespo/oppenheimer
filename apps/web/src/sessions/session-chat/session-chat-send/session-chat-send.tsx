@@ -159,6 +159,7 @@ export function SessionChatSend({
   ): Promise<ChatSendResult> {
     const landed: string[] = [];
     if (!(await chat.started())) return { sent: false, landed };
+    await chat.emptyPrompt();
     for (const { id, file } of held) {
       try {
         await put(file);

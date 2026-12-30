@@ -33,7 +33,11 @@ export function chatWatchers({
 > {
   return {
     onAgentStarted: () => chat.setStarting(false),
-    activity: { agent, onActivity: (activity) => chat.setActivity(activity) },
+    activity: {
+      agent,
+      onActivity: (activity) => chat.setActivity(activity),
+      onAtRest: (atRest) => chat.setAtRest(atRest),
+    },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),
     permission: permission

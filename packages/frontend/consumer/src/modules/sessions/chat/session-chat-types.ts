@@ -141,7 +141,7 @@ export type ChatStep =
   | { kind: 'reply'; id: string; at: Date | null; text: string; truncated: boolean }
   | { kind: 'thinking'; id: string; at: Date | null; text: string }
   | { kind: 'tool'; id: string; at: Date | null; call: ChatToolCall }
-  | { kind: 'notice'; id: string; at: Date | null; notice: 'interrupted' | 'compacted' }
+  | { kind: 'notice'; id: string; at: Date | null; notice: 'interrupted' | 'cut' | 'compacted' }
   /**
    * The agent answered on another model than it last did (a `/model`, a plan
    * mode that switches, a fallback): placed before the first step it wrote

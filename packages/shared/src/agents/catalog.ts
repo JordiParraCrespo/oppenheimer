@@ -67,7 +67,16 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // paste once they are a few hundred characters, and leaves them in its
     // prompt, unsent (2.1.358). The network can join the two writes, so the
     // chat brackets every message; a `/command` and a `!command` run the same.
-    input: BRACKETED_INPUT,
+    //
+    // Stopped before its first word, it takes the message back into its
+    // prompt, which the next one would be sent joined to. Ctrl+U takes the
+    // line up to the cursor, or the break before it, and the cursor is left at
+    // the end: 32 emptied one line, three, and one wrapped over four rows, and
+    // do nothing to an empty prompt (watched, 2.1.358).
+    input: Object.freeze({
+      ...BRACKETED_INPUT,
+      clear: Object.freeze({ keys: '\u0015'.repeat(32), settleMs: 100 }),
+    }),
     loginTargets: Object.freeze([
       Object.freeze({ host: 'claude.ai' }),
       Object.freeze({ host: 'console.anthropic.com' }),

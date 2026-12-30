@@ -1,6 +1,6 @@
 import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
@@ -2188,4 +2188,91 @@ describe('latestTodos', () => {
     expect(latestTodos(toTurns([...written, ...quiet]))).toBeNull();
     expect(latestTodos(toTurns([...tasks, ...written, ...quiet]))).toBeNull();
   });
+});
+
+// What breaks this: a turn waited on for an ending the agent never writes,
+// with everything sent since held behind it.
+describe('a turn the agent left without a word', () => {
+  const sent = JSON.stringify(user('u1', 'Fix it'));
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('is over once the agent sits at its prompt, and what waited goes', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [sent] });
+    chat.post('Never mind, ship it');
+    expect(chat.snapshot().queued).toHaveLength(1);
+
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(1500);
+    expect(chat.snapshot().turns.at(-1)?.working).toBe(true);
+    vi.advanceTimersByTime(1500);
+
+    const last = chat.snapshot().turns.at(-1);
+    expect(last?.working).toBe(false);
+    expect(last?.steps).toMatchObject([{ kind: 'notice', notice: 'interrupted' }]);
+    expect(typed).toEqual(['Never mind, ship it', '\r']);
+  });
+
+  it('says a turn killed in the middle of a call was cut off, the call with it', () => {
+    const chat = new SessionChat();
+    chat.apply({
+      reset: true,
+      entries: [
+        sent,
+        JSON.stringify(
+          assistant('a1', [
+            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+          ]),
+        ),
+      ],
+    });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({
+      working: false,
+      steps: [
+        { kind: 'tool', call: { status: 'failed' } },
+        { kind: 'notice', notice: 'cut' },
+      ],
+    });
+  });
+
+  it('goes on while the agent works, and a prompt that has just landed is not taken for over', () => {
+    const chat = new SessionChat();
+    chat.apply({ reset: true, entries: [sent] });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(1000);
+    chat.setAtRest(false);
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().turns.at(-1)?.working).toBe(true);
+
+    // At rest for long, then a new prompt lands before its first frame does.
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(60_000);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'Now the tests'))] });
+    expect(chat.snapshot().turns.at(-1)?.working).toBe(true);
+    chat.setAtRest(false);
+    vi.advanceTimersByTime(60_000);
+    expect(chat.snapshot().turns.at(-1)).toMatchObject({ working: true, steps: [] });
+  });
+});
+
+it('empties the agent’s prompt before a message’s files, and waits for it to act', async () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
+  let emptied = false;
+  void chat.emptyPrompt().then(() => {
+    emptied = true;
+  });
+  expect(typed).toEqual(['CLEAR']);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(emptied).toBe(false);
+  await vi.advanceTimersByTimeAsync(60);
+  expect(emptied).toBe(true);
+  vi.useRealTimers();
 });

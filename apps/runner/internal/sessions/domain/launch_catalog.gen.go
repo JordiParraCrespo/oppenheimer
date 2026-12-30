@@ -332,7 +332,7 @@ var loginTargets = map[string][]LoginTarget{
 // with the wait after them, and what is typed before its terminal is
 // ended.
 var inputCatalog = map[string]agentInput{
-	"claude-code": {submit: "\r", stop: "\u001b", pasteGapMs: 200},
+	"claude-code": {submit: "\r", stop: "\u001b", pasteGapMs: 200, clear: "\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015\u0015", clearSettleMs: 100},
 	"codex":       {submit: "\r", stop: "\u001b", pasteGapMs: 200},
 	"opencode":    {submit: "\r", stop: "\u001b", pasteGapMs: 200},
 	"grok":        {submit: "\r", stop: "\u001b", pasteGapMs: 200},

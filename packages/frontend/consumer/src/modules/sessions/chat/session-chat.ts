@@ -38,6 +38,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
+import { AgentRest, endOpenTurn } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
 import { Subagents } from './session-chat-subagents';
@@ -231,6 +232,12 @@ export class SessionChat {
   );
   /** The quiet that ends a first load or a replay that came back short. */
   private readonly quiet = new Quiet();
+  /** The agent sitting at its prompt, which ends a turn its transcript left open. */
+  private readonly rest = new AgentRest(() => {
+    if (this.loading) return;
+    this.publish({ ...this.state, turns: this.turnsOf(this.state.files) });
+    this.flush();
+  });
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
   private visuals: readonly ChatSharedVisual[] = [];
 
@@ -291,6 +298,7 @@ export class SessionChat {
     // is shorter now, without waiting for a quiet to say so.
     if (batch.history === 'end' && this.transcript.settle()) changed = true;
     const commands = batch.reset ? (batch.commands ?? null) : this.state.commands;
+    if (changed) this.rest.wait();
     this.publishBatch(changed, status, files, commands);
     this.quiet.watch(this.settleAfter(), this.settled);
     this.flush();
@@ -398,11 +406,12 @@ export class SessionChat {
 
   /** The conversation's turns, with the shared files and visuals placed in them. */
   private turnsOf(files: readonly ChatSharedFile[]): ChatTurn[] {
-    return withSharedFiles(
+    const turns = withSharedFiles(
       this.subagents.place(this.transcript.turns(this.heldFrom <= 0)),
       files,
       this.visuals,
     );
+    return this.rest.over ? endOpenTurn(turns) : turns;
   }
 
   /** A first load is still arriving. */
@@ -605,6 +614,17 @@ export class SessionChat {
     }
   }
 
+  /**
+   * Empties the agent's prompt before the paths of a message's files are
+   * pasted into it, as `send` does before words: resolves once the agent has acted on it.
+   */
+  async emptyPrompt(): Promise<void> {
+    if (!this.type || !this.clear) return;
+    this.type(this.clear.keys);
+    const { settleMs } = this.clear;
+    await new Promise((settled) => setTimeout(settled, settleMs));
+  }
+
   /** Stops drawing a message as on its way: what it went through says it never arrived. */
   unsend(id: string): void {
     if (!this.state.sending.some((held) => held.id === id)) return;
@@ -696,6 +716,11 @@ export class SessionChat {
   setActivity(activity: ChatActivity | null): void {
     if (sameActivity(this.state.activity, activity)) return;
     this.publish({ ...this.state, activity });
+  }
+
+  /** Whether the agent is back at its prompt, as the terminal under the chat reads it (`readAgentAtRest`). */
+  setAtRest(atRest: boolean): void {
+    this.rest.set(atRest);
   }
 
   /**

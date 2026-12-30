@@ -9,31 +9,37 @@ const DRAWN_MAX_MS = 3000;
 
 /**
  * Tells when the agent on a terminal just attached to takes input: its first
- * glyph is on the screen (`drew`) and what it writes has gone quiet
- * (`wrote`, for every chunk). `onStarted` is called once.
+ * glyph is on the screen (`drew`), what it writes has gone quiet
+ * (`wrote`, for every chunk) and it is `ready`: not on a question it opens
+ * with (an API key to use, a folder to trust), which would take a message for
+ * its answer. That one is waited for however long it stands. `onStarted` is called once.
  */
-export function watchAgentStart(onStarted: () => void) {
+export function watchAgentStart(onStarted: () => void, ready: () => boolean = () => true) {
+  let drawn = false;
   let quiet: ReturnType<typeof setTimeout> | null = null;
   let most: ReturnType<typeof setTimeout> | null = null;
   const stop = () => {
+    drawn = false;
     if (quiet) clearTimeout(quiet);
     if (most) clearTimeout(most);
-    quiet = null;
-    most = null;
   };
-  const started = () => {
+  const look = () => {
+    if (!ready()) return;
     stop();
     onStarted();
   };
+  const settle = () => {
+    if (quiet) clearTimeout(quiet);
+    quiet = setTimeout(look, DRAWN_QUIET_MS);
+  };
   return {
     drew(): void {
-      quiet = setTimeout(started, DRAWN_QUIET_MS);
-      most = setTimeout(started, DRAWN_MAX_MS);
+      drawn = true;
+      settle();
+      most = setTimeout(look, DRAWN_MAX_MS);
     },
     wrote(): void {
-      if (!quiet) return;
-      clearTimeout(quiet);
-      quiet = setTimeout(started, DRAWN_QUIET_MS);
+      if (drawn) settle();
     },
     stop,
   };

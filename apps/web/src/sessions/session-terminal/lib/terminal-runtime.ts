@@ -1,5 +1,5 @@
 import {
-  type ChatActivity,
+  asksOnScreen,
   type ChatFeedbackDraft,
   type ChatPermissionPrompt,
   createResizeCoalescer,
@@ -11,12 +11,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import type { ILinkHandler } from '@xterm/xterm';
-import { bindAgentActivity } from './agent-activity';
+import { type AgentActivityWatch, bindAgentActivity } from './agent-activity';
 import { watchAgentStart } from './agent-start';
 import { CursorFrames } from './cursor-frames';
 import { bindFeedbackDraft } from './feedback-draft';
 import { bindPermissionPrompt } from './permission-prompt';
 import { bindPromptSuggestion } from './prompt-suggestion';
+import { screenRows } from './screen-rows';
 import { createSnapshotHandover } from './snapshot-handover';
 import { bindTerminalEcho } from './terminal-echo';
 import { bindFilePaste } from './terminal-files';
@@ -84,7 +85,7 @@ export interface SessionTerminalOptions {
    * drawn over the grid (`bindAgentActivity`); none once it is gone. Read the
    * way `agent` draws it.
    */
-  activity?: { agent: string | undefined; onActivity: (activity: ChatActivity | null) => void };
+  activity?: AgentActivityWatch;
   /**
    * The next message the agent suggests in its input box, for the chat's
    * composer to offer (`bindPromptSuggestion`); none once it is gone.
@@ -330,7 +331,9 @@ export function mountSessionTerminal(
       write: ({ chunk, consumed }) => term.write(cursorFrames.frame(chunk), consumed),
     },
   );
-  const start = options.onAgentStarted ? watchAgentStart(options.onAgentStarted) : undefined;
+  const start = options.onAgentStarted
+    ? watchAgentStart(options.onAgentStarted, () => !asksOnScreen(screenRows(term)))
+    : undefined;
   const offData = stream.onData((chunk, consumed) => {
     echo.received();
     // Scanned only while something waits on it: the scan is not free per frame.
@@ -362,9 +365,7 @@ export function mountSessionTerminal(
     term.scrollToBottom();
   });
   const input = term.onData(send);
-  const unbindActivity = options.activity
-    ? bindAgentActivity(term, options.activity.agent, options.activity.onActivity)
-    : undefined;
+  const unbindActivity = options.activity ? bindAgentActivity(term, options.activity) : undefined;
   const unbindSuggestion = options.onSuggestion
     ? bindPromptSuggestion(term, options.onSuggestion)
     : undefined;

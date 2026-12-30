@@ -1,9 +1,11 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
 export { lastMovedAt, sessionsOfBot } from './bot-sessions';
 export {
+  asksOnScreen,
   type ChatActivity,
   type ChatCommandTail,
   readAgentActivity,
+  readAgentAtRest,
 } from './chat/agent-activity';
 export {
   answerTextOf,
