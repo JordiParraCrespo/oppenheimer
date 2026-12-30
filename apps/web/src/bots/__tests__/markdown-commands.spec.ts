@@ -140,6 +140,8 @@ describe('Backspace over what is hidden', () => {
 
   it('joins two paragraphs in one press', () => {
     expect(run('one\n\n|two', deleteBackward)).toBe('one|two');
+    // Under a code block it would become code, and so would the rest of the file.
+    expect(run('```\na\n```\n\n|two', deleteBackward)).toBe('```\na\n```\n\n|two');
   });
 
   // The regression: half of `**` deleted leaves stars in the text and the word no longer bold.
@@ -212,6 +214,15 @@ describe('Home', () => {
 });
 
 describe('the text styles', () => {
+  // What breaks this: words that look apart here and are the item above's to the bot.
+  it('makes an item a paragraph of its own, whatever is around it', () => {
+    expect(run('- one\n- t|wo\n- three', setBlock('text'))).toBe('- one\n\nt|wo\n- three');
+    expect(run('- one\n- t|wo', setBlock('bullets'))).toBe('- one\n\nt|wo');
+    expect(run('1. one\n2. t|wo\n3. three', setBlock('text'))).toBe('1. one\n\nt|wo\n\n3. three');
+    expect(run('1. one\n2. |two\n3. three', deleteBackward)).toBe('1. one\n\n|two\n\n3. three');
+    expect(run('⟦- one\n- two⟧\n\nend', setBlock('text'))).toBe('⟦one\n\ntwo⟧\n\nend');
+  });
+
   it('makes a line a heading, another heading, and plain again', () => {
     expect(run('ti|tle', setBlock('h2'))).toBe('## ti|tle');
     expect(run('## ti|tle', setBlock('h1'))).toBe('# ti|tle');

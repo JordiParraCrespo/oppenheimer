@@ -34,6 +34,25 @@ function openingOf(line: Line): { indent: string; sign: string } {
   return { indent, sign };
 }
 
+const listed = (sign: string): boolean => sign !== '' && !sign.startsWith('#');
+
+/**
+ * The empty lines a list item needs around it to be a paragraph of its own
+ * once its sign is off. Without the one above it is still the item above, and
+ * a number right under a paragraph is only more of its words.
+ */
+function linesAround(state: EditorState, line: Line): { above: string; below: string } {
+  const { indent, sign } = openingOf(line);
+  if (!listed(sign)) return { above: '', below: '' };
+  const above = line.number > 1 && state.doc.line(line.number - 1).length > 0;
+  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
+  const swallows =
+    line.length > indent.length + sign.length &&
+    next !== null &&
+    blockOf(openingOf(next).sign) === 'numbers';
+  return { above: above ? '\n' : '', below: swallows ? '\n' : '' };
+}
+
 function pickedLines(state: EditorState): Line[] {
   const { from, to } = state.selection.main;
   const lines: Line[] = [];
@@ -51,14 +70,22 @@ export function setBlock(style: BlockStyle): StateCommand {
     if (lines.length === 0) return false;
     const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
     const target = undo ? 'text' : style;
-    const changes: ChangeSpec[] = lines.map((line, index) => {
+    const last = lines.at(-1);
+    const changes: ChangeSpec[] = lines.flatMap((line, index) => {
       const { indent, sign } = openingOf(line);
       const heading = HEADING_SIGN[target];
       let insert = '';
       if (heading) insert = heading;
       if (target === 'bullets') insert = `${indent}- `;
       if (target === 'numbers') insert = `${indent}${index + 1}. `;
-      return { from: line.from, to: line.from + indent.length + sign.length, insert };
+      const opening = { from: line.from, to: line.from + indent.length + sign.length, insert };
+      if (target !== 'text') return [opening];
+      const { above, below } = linesAround(state, line);
+      return [
+        { ...opening, insert: above },
+        // Between two picked items the lower one brings the empty line.
+        { from: line.to, insert: line === last ? below : '' },
+      ];
     });
     const set = state.changes(changes);
     dispatch(
@@ -159,18 +186,16 @@ export function styleCommand(style: TextStyle): StateCommand {
   return style === 'bold' || style === 'italic' ? toggleInline(style) : setBlock(style);
 }
 
-/** Takes a line's bullet, number or heading off. Under a list it also needs an empty line, or it would still be the item above. */
+/** Takes a line's bullet, number or heading off, and makes an item a paragraph of its own. */
 function clearOpening(state: EditorState, line: Line): ReturnType<EditorState['update']> {
   const { indent, sign } = openingOf(line);
-  const above = line.number > 1 ? state.doc.line(line.number - 1) : null;
-  const joins = above !== null && above.length > 0 && !sign.startsWith('#');
+  const { above, below } = linesAround(state, line);
   return state.update({
-    changes: {
-      from: line.from,
-      to: line.from + indent.length + sign.length,
-      insert: joins ? '\n' : '',
-    },
-    selection: EditorSelection.cursor(line.from + (joins ? 1 : 0)),
+    changes: [
+      { from: line.from, to: line.from + indent.length + sign.length, insert: above },
+      { from: line.to, insert: below },
+    ],
+    selection: EditorSelection.cursor(line.from + above.length),
     scrollIntoView: true,
     userEvent: 'delete.backward',
   });
@@ -189,8 +214,7 @@ export const newParagraph: StateCommand = (target) => {
   const line = state.doc.lineAt(main.head);
   if (inTypedBlock(state, main.head)) return false;
   const { indent, sign } = openingOf(line);
-  const listed = sign !== '' && !sign.startsWith('#');
-  if (listed && main.empty && line.length === indent.length + sign.length) {
+  if (listed(sign) && main.empty && line.length === indent.length + sign.length) {
     dispatch(clearOpening(state, line));
     return true;
   }
@@ -240,7 +264,9 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   }
   if (main.head === line.from && line.number > 2) {
     const above = state.doc.line(line.number - 1);
-    if (line.length > 0 && above.length === 0) {
+    // Joined to a code block's last line, it would be code, and all under it.
+    const underBlock = inTypedBlock(state, state.doc.line(line.number - 2).from);
+    if (line.length > 0 && above.length === 0 && !underBlock) {
       dispatch(
         state.update({
           changes: { from: above.from - 1, to: line.from },

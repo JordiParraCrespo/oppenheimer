@@ -687,10 +687,12 @@ export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVar
 /**
  * {@link useSaveBotDocument} for one file, and whether a save sent through
  * here is on its way: one begun by an editor that has closed since counts too.
+ * With the connection down it fails at once and says so. Waiting for it, a save
+ * would read as on its way, and again after a reload, with nothing sending it.
  */
 export function useBotDocumentSave(id: string, name: BotDocumentName) {
   const mutationKey = botsKeys.documentSave(id, name);
-  const save = useSaveBotDocument({ mutationKey });
+  const save = useSaveBotDocument({ mutationKey, networkMode: 'always' });
   const saving = useIsMutating({ mutationKey }) > 0;
   return { save, saving };
 }

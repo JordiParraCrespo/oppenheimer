@@ -9,7 +9,7 @@
  */
 
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
+  useBotDocumentSave,
   useDeleteBotFact,
   useSaveBotDocument,
   useSuspenseBot,
@@ -222,5 +223,30 @@ describe('useSaveBotDocument', () => {
       later.resolve([file('soul', 'New', 4), file('instructions', '# Jobs', 10)]),
     );
     await waitFor(() => expect(texts()).toEqual(['New', '# Jobs']));
+  });
+
+  // What breaks this: a save that waits, said to be on its way, and stuck so after a reload.
+  it('sends a file’s save with the connection down, so that it fails and says so', async () => {
+    onlineManager.setOnline(false);
+    const app = fakeKernel({
+      [TOKENS.BotsRepository]: { saveDocument: () => Promise.reject(new Error('offline')) },
+    });
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useBotDocumentSave('bot-1', 'soul'), { wrapper });
+    act(() =>
+      result.current.save.mutate({
+        id: 'bot-1',
+        name: 'soul',
+        input: { content: 'New', baseRevision: 3 },
+      }),
+    );
+    await waitFor(() => expect(result.current.save.isError).toBe(true));
+    expect(result.current.saving).toBe(false);
+    onlineManager.setOnline(true);
   });
 });
