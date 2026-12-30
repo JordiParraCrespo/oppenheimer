@@ -3,6 +3,7 @@ package transcript
 import (
 	"errors"
 	"io"
+	"math"
 	"os"
 	"slices"
 
@@ -40,7 +41,7 @@ const (
 // file, 0. A cut is only ever before a turn's opening where one was found, so
 // a tool call is not sent without its result.
 func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int64, error) {
-	back, err := openLinesBack(path, end)
+	back, err := openTurnsBack(path, end, opens)
 	if err != nil {
 		return 0, err
 	}
@@ -55,7 +56,7 @@ func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int6
 			break
 		}
 		first = got.at
-		if !opens(got.text) {
+		if !got.opens {
 			continue
 		}
 		earliest = got.at
@@ -100,7 +101,7 @@ func (f *follower) askOlder(before int64) {
 // screenshots is short because of what it sends, never of what its lines hold.
 // Nothing, and nothing older, when the file cannot be read.
 func (f *follower) readOlder(end int64) (entries []string, start int64) {
-	back, err := openLinesBack(f.path, end)
+	back, err := openTurnsBack(f.path, end, f.opens)
 	if err != nil {
 		return nil, 0
 	}
@@ -118,8 +119,8 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 		}
 		opened, far := false, false
 		if ok {
-			turn = append(turn, got)
-			opened, far = f.opens(got.text), end-got.at >= olderReadMax
+			turn = append(turn, got.line)
+			opened, far = got.opens, end-got.at >= olderReadMax
 			if !opened && !far {
 				continue
 			}
@@ -160,22 +161,31 @@ func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []stri
 			}
 		}
 	}
+	// held is whether the lines before each are still to be said: a cut
+	// there would say them twice.
+	held := make([]bool, len(turn))
 	for i, l := range slices.Backward(turn) {
+		held[i] = t.Holds()
 		say(i, lineAt(t, l.at, l.text, f.EntryMax))
 	}
 	if ender, ok := t.(chat.TurnEnder); ok && ended {
 		say(0, ender.EndTurn())
 	}
-	kept := 0
+	if t.Holds() {
+		say(0, t.Quiet(math.MaxInt64, f.EntryMax))
+	}
+	kept, sends := 0, 0
 	for i, l := range turn {
-		more := 0
 		for _, entry := range said[i] {
-			more += len(entry)
+			sends += len(entry)
 		}
-		if size+more > max && size > 0 {
+		if held[i] {
+			continue
+		}
+		if sends > max && kept > 0 {
 			break
 		}
-		size, from, kept = size+more, l.at, i+1
+		size, from, kept = sends, l.at, i+1
 	}
 	for _, lines := range slices.Backward(said[:kept]) {
 		entries = append(entries, lines...)

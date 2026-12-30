@@ -189,3 +189,35 @@ func TestAnImageSentToGrokReachesTheChatAsAPreview(t *testing.T) {
 		t.Fatalf("previews = %v, want the image's and none for the file", previews)
 	}
 }
+
+// A chat of Grok's goes tail first. What breaks this: a page cut between the
+// chunks of one prompt or one reply, which then reads as two or is lost.
+func TestAGrokChatGoesTailFirst(t *testing.T) {
+	var turns []string
+	for range 50 {
+		turns = append(turns,
+			chunk("user_message_chunk", "Fix the "), chunk("user_message_chunk", "wallet test"),
+			chunk("agent_thought_chunk", "Run it first."),
+			acpLine(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "bash", "kind": "execute", "status": "in_progress",
+				"rawInput": map[string]any{"command": "pnpm test wallet"}}),
+			acpLine(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed"}),
+			chunk("agent_message_chunk", "Fixed: "), chunk("agent_message_chunk", "it had no initial value."))
+	}
+	// Between them, a turn that sends more than one page may.
+	long := []string{chunk("user_message_chunk", "And the rest")}
+	for range 100 {
+		long = append(long, chunk("agent_thought_chunk", strings.Repeat("t", 8<<10)),
+			chunk("agent_message_chunk", strings.Repeat("z", 20<<10)), chunk("agent_message_chunk", strings.Repeat("y", 20<<10)))
+	}
+	lines := slices.Concat(turns, long, turns)
+	sessions := t.TempDir()
+	dir := filepath.Join(sessions, "w", conversation)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "updates.jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	chattest.TailFirst(t, transcript.New(transcript.Options{GrokSessions: sessions}),
+		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}})
+}

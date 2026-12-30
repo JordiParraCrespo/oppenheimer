@@ -14,7 +14,6 @@ import (
 // attach. It only shrinks: a new agent's chat goes tail first from its first
 // day, and one made to is taken off here.
 var sendsWholeHistory = []domain.Agent{
-	domain.AgentGrok,
 	domain.AgentHermes,
 	domain.AgentOpenCode,
 	domain.AgentZCode,

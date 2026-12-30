@@ -91,6 +91,8 @@ type FileReader interface {
 // its whole history, which no new agent's may (`agents_test.go`,
 // sendsWholeHistory).
 type TurnCutter interface {
+	// OpensTurn is whether a line opens a turn; of several in a row, the
+	// first does.
 	OpensTurn(line []byte) bool
 }
 
