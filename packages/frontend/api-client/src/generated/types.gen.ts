@@ -220,11 +220,6 @@ export type DeleteOwnAccountRequest = {
     confirmation: string;
 };
 
-export type DeviceAccountWorkspaceResponseDto = {
-    name: string;
-    slug: string;
-};
-
 export type DeviceAccountResponseDto = {
     userId: string;
     name: string;
@@ -241,17 +236,18 @@ export type DeviceAccountResponseDto = {
     sessionExpired: boolean;
 };
 
+export type DeviceAccountWorkspaceResponseDto = {
+    name: string;
+    slug: string;
+};
+
 export type DeviceAccountsResponseDto = {
     accounts: Array<DeviceAccountResponseDto>;
 };
 
-export type ResourceActionDto = {
-    name: string;
-    label?: string;
-    /**
-     * Flagged in the role builder. Not treated differently at request time.
-     */
-    sensitive?: boolean;
+export type AuthzResourceGroupDto = {
+    group: string;
+    resources: Array<AuthzResourceDto>;
 };
 
 export type AuthzResourceDto = {
@@ -273,9 +269,13 @@ export type AuthzResourceDto = {
     credentialScope?: string;
 };
 
-export type AuthzResourceGroupDto = {
-    group: string;
-    resources: Array<AuthzResourceDto>;
+export type ResourceActionDto = {
+    name: string;
+    label?: string;
+    /**
+     * Flagged in the role builder. Not treated differently at request time.
+     */
+    sensitive?: boolean;
 };
 
 export type AuthzRuleDto = {
@@ -381,9 +381,20 @@ export type ApiTokenPageResponseDto = {
     meta: ListPageMetaDto;
 };
 
-export type ScopePolicyDto = {
-    action: string;
-    subject: string;
+export type PermissionGroupDto = {
+    resource: 'profile' | 'users' | 'admin' | 'roles' | 'organizations' | 'members' | 'invitations' | 'workspaces' | 'tokens' | 'hosts' | 'host-desktops' | 'claude-app' | 'projects' | 'sessions' | 'cloud-chat' | 'automations' | 'bots' | 'tasks' | 'calendar' | 'mail' | 'whatsapp' | 'telegram' | 'slack' | 'cloud-agents' | 'pulls' | 'repositories' | 'flags' | 'inbox' | 'inbox-reports' | 'artifacts';
+    label: string;
+    description: string;
+    /**
+     * Grants account-takeover-adjacent powers. Consent and token screens call these out; enforcement treats them like any other group.
+     */
+    sensitive?: boolean;
+    levels: ScopeLevelsDto;
+};
+
+export type ScopeLevelsDto = {
+    read: ScopeLevelDto;
+    write: ScopeLevelDto;
 };
 
 export type ScopeLevelDto = {
@@ -396,20 +407,9 @@ export type ScopeLevelDto = {
     policies: Array<ScopePolicyDto>;
 };
 
-export type ScopeLevelsDto = {
-    read: ScopeLevelDto;
-    write: ScopeLevelDto;
-};
-
-export type PermissionGroupDto = {
-    resource: 'profile' | 'users' | 'admin' | 'roles' | 'organizations' | 'members' | 'invitations' | 'workspaces' | 'tokens' | 'hosts' | 'host-desktops' | 'claude-app' | 'projects' | 'sessions' | 'cloud-chat' | 'automations' | 'bots' | 'tasks' | 'calendar' | 'mail' | 'whatsapp' | 'telegram' | 'slack' | 'cloud-agents' | 'pulls' | 'repositories' | 'flags' | 'inbox' | 'inbox-reports' | 'artifacts';
-    label: string;
-    description: string;
-    /**
-     * Grants account-takeover-adjacent powers. Consent and token screens call these out; enforcement treats them like any other group.
-     */
-    sensitive?: boolean;
-    levels: ScopeLevelsDto;
+export type ScopePolicyDto = {
+    action: string;
+    subject: string;
 };
 
 export type PermissionCatalogResponseDto = {
@@ -600,17 +600,6 @@ export type SlugAvailabilityResponseDto = {
     available: boolean;
 };
 
-export type MemberUserResponseDto = {
-    id: string;
-    name: string;
-    email: string;
-    image: string | null;
-    firstName: string;
-    lastName: string;
-    isActive: boolean;
-    emailVerified: boolean;
-};
-
 export type MemberResponseDto = {
     id: string;
     organizationId: string;
@@ -621,6 +610,17 @@ export type MemberResponseDto = {
     role: string;
     createdAt: string;
     user: MemberUserResponseDto | null;
+};
+
+export type MemberUserResponseDto = {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    firstName: string;
+    lastName: string;
+    isActive: boolean;
+    emailVerified: boolean;
 };
 
 export type InvitationResponseDto = {
@@ -1033,9 +1033,6 @@ export type HostResponseDto = {
      * Whether the runner has sent a heartbeat recently enough to be considered attached. Derived on read, never stored.
      */
     online: boolean;
-    /**
-     * One word for the row: `running` (online with a session whose agent is up), `idle` (online, nothing running), `offline` (no recent heartbeat) or `unpaired`. Derived on read from `online`, `runningSessionCount` and `unpairedAt`.
-     */
     status: HostStatus;
     /**
      * Sessions on this host that are neither stopped nor resolved — what removing the host would stop. Counted across every workspace, because the host is one person’s.
@@ -1487,35 +1484,6 @@ export type UpdateFlagSegmentRequest = {
     comment?: string;
 };
 
-export type FlagSplitArmDto = {
-    value: boolean | string;
-    /**
-     * Percentage of the audience, 0–100. The arms sum to 100.
-     */
-    weight: number;
-};
-
-export type FlagServeDto = {
-    /**
-     * Serve one value to everyone reached.
-     */
-    value?: boolean | string;
-    /**
-     * Split the audience between values by a deterministic hash.
-     */
-    split?: Array<FlagSplitArmDto>;
-};
-
-export type FlagRuleDto = {
-    id: string;
-    description?: string;
-    /**
-     * ANDed. Empty matches everyone.
-     */
-    conditions: Array<FlagConditionDto>;
-    serve: FlagServeDto;
-};
-
 export type FeatureFlagConfigResponseDto = {
     /**
      * The master switch. Off serves the default to everyone.
@@ -1531,6 +1499,35 @@ export type FeatureFlagConfigResponseDto = {
     fallthrough: FlagServeDto;
     updatedBy: string | null;
     updatedAt: string;
+};
+
+export type FlagRuleDto = {
+    id: string;
+    description?: string;
+    /**
+     * ANDed. Empty matches everyone.
+     */
+    conditions: Array<FlagConditionDto>;
+    serve: FlagServeDto;
+};
+
+export type FlagServeDto = {
+    /**
+     * Serve one value to everyone reached.
+     */
+    value?: boolean | string;
+    /**
+     * Split the audience between values by a deterministic hash.
+     */
+    split?: Array<FlagSplitArmDto>;
+};
+
+export type FlagSplitArmDto = {
+    value: boolean | string;
+    /**
+     * Percentage of the audience, 0–100. The arms sum to 100.
+     */
+    weight: number;
 };
 
 export type FeatureFlagResponseDto = {
@@ -1611,29 +1608,6 @@ export type ToggleFeatureFlagRequest = {
     comment?: string;
 };
 
-export type ProjectRepositoryResponseDto = {
-    /**
-     * Our `github_installation` row, not GitHub’s number.
-     */
-    installationId: string;
-    /**
-     * GitHub’s repository id, as a string because the column is a bigint.
-     */
-    githubRepoId: string;
-    /**
-     * `owner/repo` as GitHub spelled it when the project was last saved. Display only.
-     */
-    repositoryFullName: string;
-    /**
-     * What a session’s branch is created from.
-     */
-    baseBranch: string;
-    /**
-     * Offered to a new session. The API never applies it.
-     */
-    isDefault: boolean;
-};
-
 export type ProjectResponseDto = {
     id: string;
     organizationId: string;
@@ -1660,6 +1634,29 @@ export type ProjectResponseDto = {
     isUnassigned: boolean;
     createdAt: string;
     updatedAt: string;
+};
+
+export type ProjectRepositoryResponseDto = {
+    /**
+     * Our `github_installation` row, not GitHub’s number.
+     */
+    installationId: string;
+    /**
+     * GitHub’s repository id, as a string because the column is a bigint.
+     */
+    githubRepoId: string;
+    /**
+     * `owner/repo` as GitHub spelled it when the project was last saved. Display only.
+     */
+    repositoryFullName: string;
+    /**
+     * What a session’s branch is created from.
+     */
+    baseBranch: string;
+    /**
+     * Offered to a new session. The API never applies it.
+     */
+    isDefault: boolean;
 };
 
 export type ProjectPageMetaDto = {
@@ -2621,12 +2618,6 @@ export type ClosedSessionWindowResponseDto = {
     windows: Array<SessionTerminalWindowDto>;
 };
 
-export type BotFaceDto = {
-    hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
-    eyes: 'dots' | 'happy' | 'wink' | 'big';
-    mouth: 'smile' | 'grin' | 'o';
-};
-
 export type BotResponseDto = {
     id: string;
     name: string;
@@ -2701,6 +2692,12 @@ export type BotResponseDto = {
      * Whether it replied since you last read its chat (`POST /bots/:id/acknowledge`); your own messages never make it unread.
      */
     unread: boolean;
+};
+
+export type BotFaceDto = {
+    hat: 'fedora' | 'porkpie' | 'bowler' | 'tophat' | 'cap' | 'beanie';
+    eyes: 'dots' | 'happy' | 'wink' | 'big';
+    mouth: 'smile' | 'grin' | 'o';
 };
 
 export type BotListMetaDto = {
@@ -3434,19 +3431,47 @@ export type SharedSessionResponseDto = {
     expiresAt?: string | null;
 };
 
-export type AutomationRepositoryResponseDto = {
+export type AutomationResponseDto = {
+    id: string;
+    organizationId: string;
+    projectId: string;
     /**
-     * The installation its tokens are minted through.
+     * Whose runs these are: every run acts as this person.
      */
-    installationId: string;
+    ownerUserId: string;
     /**
-     * GitHub’s repository id, as a string (a bigint).
+     * Whether the caller owns it.
      */
-    githubRepoId: string;
+    ownedByMe: boolean;
+    name: string;
     /**
-     * `owner/repo`, as it was when the revision was saved.
+     * `running` while any run is live, else `active` or `paused`.
      */
-    fullName: string;
+    status: 'active' | 'paused' | 'running';
+    pausedAt?: string | null;
+    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
+    /**
+     * The earliest next slot of its schedule triggers. Null when paused or event-only.
+     */
+    nextRunAt?: string | null;
+    revision: AutomationRevisionResponseDto;
+    triggers: Array<AutomationTriggerResponseDto>;
+    overlap?: 'skip' | 'queue' | null;
+    maxRunsPerHour?: number | null;
+    /**
+     * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
+     */
+    version: number;
+    /**
+     * Runs that became sessions, over the listed window.
+     */
+    runCount: number;
+    /**
+     * The last six, newest first.
+     */
+    lastRuns: Array<AutomationRunSummaryResponseDto>;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type AutomationRevisionResponseDto = {
@@ -3475,50 +3500,19 @@ export type AutomationRevisionResponseDto = {
     createdAt: string;
 };
 
-export type ScheduleResponseDto = {
-    frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
-    hour: number;
-    minute: number;
+export type AutomationRepositoryResponseDto = {
     /**
-     * Weekly: 0 = Sunday … 6 = Saturday.
+     * The installation its tokens are minted through.
      */
-    days?: Array<number>;
-    dayOfMonth?: number;
+    installationId: string;
     /**
-     * Once: the local date, `YYYY-MM-DD`.
+     * GitHub’s repository id, as a string (a bigint).
      */
-    date?: string;
+    githubRepoId: string;
     /**
-     * Cron: five fields (minute hour day-of-month month day-of-week) read in `timezone`, with `L`, `LW`, `d#n` and `dL`. A bot routine only.
+     * `owner/repo`, as it was when the revision was saved.
      */
-    expression?: string;
-    /**
-     * The IANA zone the wall time is in.
-     */
-    timezone: string;
-};
-
-export type TriggerFilterResponseDto = {
-    op: 'any' | 'equals';
-    /**
-     * The branch or label, when `op` is `equals`.
-     */
-    value?: string;
-};
-
-export type GmailTrackResponseDto = {
-    /**
-     * The words right before an item’s id in a mail.
-     */
-    keyAfter: string;
-    /**
-     * The states an item can be in, most advanced first.
-     */
-    states: Array<string>;
-    /**
-     * How many days back a catch-up reads.
-     */
-    reconcileDays: number;
+    fullName: string;
 };
 
 export type AutomationTriggerResponseDto = {
@@ -3568,6 +3562,52 @@ export type AutomationTriggerResponseDto = {
     nextFireAt?: string | null;
 };
 
+export type ScheduleResponseDto = {
+    frequency: 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'cron';
+    hour: number;
+    minute: number;
+    /**
+     * Weekly: 0 = Sunday … 6 = Saturday.
+     */
+    days?: Array<number>;
+    dayOfMonth?: number;
+    /**
+     * Once: the local date, `YYYY-MM-DD`.
+     */
+    date?: string;
+    /**
+     * Cron: five fields (minute hour day-of-month month day-of-week) read in `timezone`, with `L`, `LW`, `d#n` and `dL`. A bot routine only.
+     */
+    expression?: string;
+    /**
+     * The IANA zone the wall time is in.
+     */
+    timezone: string;
+};
+
+export type TriggerFilterResponseDto = {
+    op: 'any' | 'equals';
+    /**
+     * The branch or label, when `op` is `equals`.
+     */
+    value?: string;
+};
+
+export type GmailTrackResponseDto = {
+    /**
+     * The words right before an item’s id in a mail.
+     */
+    keyAfter: string;
+    /**
+     * The states an item can be in, most advanced first.
+     */
+    states: Array<string>;
+    /**
+     * How many days back a catch-up reads.
+     */
+    reconcileDays: number;
+};
+
 export type AutomationRunSummaryResponseDto = {
     id: string;
     /**
@@ -3580,49 +3620,6 @@ export type AutomationRunSummaryResponseDto = {
      */
     sessionId: string | null;
     createdAt: string;
-};
-
-export type AutomationResponseDto = {
-    id: string;
-    organizationId: string;
-    projectId: string;
-    /**
-     * Whose runs these are: every run acts as this person.
-     */
-    ownerUserId: string;
-    /**
-     * Whether the caller owns it.
-     */
-    ownedByMe: boolean;
-    name: string;
-    /**
-     * `running` while any run is live, else `active` or `paused`.
-     */
-    status: 'active' | 'paused' | 'running';
-    pausedAt?: string | null;
-    pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
-    /**
-     * The earliest next slot of its schedule triggers. Null when paused or event-only.
-     */
-    nextRunAt?: string | null;
-    revision: AutomationRevisionResponseDto;
-    triggers: Array<AutomationTriggerResponseDto>;
-    overlap?: 'skip' | 'queue' | null;
-    maxRunsPerHour?: number | null;
-    /**
-     * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
-     */
-    version: number;
-    /**
-     * Runs that became sessions, over the listed window.
-     */
-    runCount: number;
-    /**
-     * The last six, newest first.
-     */
-    lastRuns: Array<AutomationRunSummaryResponseDto>;
-    createdAt: string;
-    updatedAt: string;
 };
 
 export type AutomationListMetaDto = {
@@ -3668,38 +3665,6 @@ export type AutomationPageResponseDto = {
     facets: AutomationFacetsDto;
 };
 
-export type BotRoutineRunResponseDto = {
-    id: string;
-    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
-    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
-    cause: 'schedule' | 'event' | 'manual';
-    /**
-     * A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise.
-     */
-    report?: 'quiet' | 'replied' | null;
-    /**
-     * `sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none.
-     */
-    notice?: 'sent' | 'failed' | null;
-    createdAt: string;
-};
-
-export type RoutineWebhookResponseDto = {
-    /**
-     * The start of the URL’s token.
-     */
-    tokenPrefix: string;
-    /**
-     * Whether a request must carry a signature.
-     */
-    signed: boolean;
-    /**
-     * When the current URL was issued.
-     */
-    issuedAt: string;
-    lastReceivedAt?: string | null;
-};
-
 export type BotRoutineResponseDto = {
     id: string;
     /**
@@ -3735,6 +3700,38 @@ export type BotRoutineResponseDto = {
     webhook?: RoutineWebhookResponseDto | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotRoutineRunResponseDto = {
+    id: string;
+    status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
+    cause: 'schedule' | 'event' | 'manual';
+    /**
+     * A completed turn: `replied` when it wrote in the chat, `quiet` when it wrote nothing. Null otherwise.
+     */
+    report?: 'quiet' | 'replied' | null;
+    /**
+     * `sent` once an Inbox notice was stored, `failed` when every one it tried was refused; null when it sent none.
+     */
+    notice?: 'sent' | 'failed' | null;
+    createdAt: string;
+};
+
+export type RoutineWebhookResponseDto = {
+    /**
+     * The start of the URL’s token.
+     */
+    tokenPrefix: string;
+    /**
+     * Whether a request must carry a signature.
+     */
+    signed: boolean;
+    /**
+     * When the current URL was issued.
+     */
+    issuedAt: string;
+    lastReceivedAt?: string | null;
 };
 
 export type RoutinePageResponseDto = {
@@ -4089,15 +4086,6 @@ export type RoutineWebhookReceivedResponseDto = {
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
 };
 
-export type TaskSessionLinkResponseDto = {
-    sessionId: string;
-    /**
-     * `started` from this task, or `linked` to it afterwards.
-     */
-    origin: 'started' | 'linked';
-    linkedAt: string;
-};
-
 export type TaskResponseDto = {
     id: string;
     /**
@@ -4156,6 +4144,15 @@ export type TaskResponseDto = {
     sessions: Array<TaskSessionLinkResponseDto>;
     createdAt: string;
     updatedAt: string;
+};
+
+export type TaskSessionLinkResponseDto = {
+    sessionId: string;
+    /**
+     * `started` from this task, or `linked` to it afterwards.
+     */
+    origin: 'started' | 'linked';
+    linkedAt: string;
 };
 
 export type TaskListPageMetaDto = {
@@ -4333,21 +4330,6 @@ export type UpdateMilestoneRequest = {
     expectedVersion?: number;
 };
 
-export type PlanStatsModelTokensDto = {
-    /**
-     * The model the turns ran on; null when the agent did not say.
-     */
-    model?: string | null;
-    /**
-     * Input plus output tokens over the period.
-     */
-    total: number;
-    /**
-     * Per week, in the order of `weeks`.
-     */
-    byWeek: Array<number>;
-};
-
 export type PlanStatsPeriodDto = {
     tasksCompleted: number;
     tasksCreated: number;
@@ -4367,6 +4349,21 @@ export type PlanStatsPeriodDto = {
     createdByWeek: Array<number>;
     tokensByModel?: Array<PlanStatsModelTokensDto> | null;
     costByWeek?: Array<number> | null;
+};
+
+export type PlanStatsModelTokensDto = {
+    /**
+     * The model the turns ran on; null when the agent did not say.
+     */
+    model?: string | null;
+    /**
+     * Input plus output tokens over the period.
+     */
+    total: number;
+    /**
+     * Per week, in the order of `weeks`.
+     */
+    byWeek: Array<number>;
 };
 
 export type PlanStatsTotalsDto = {
@@ -4419,6 +4416,26 @@ export type PlanStatsResponseDto = {
     tokensMeasured: 'headless' | 'none';
 };
 
+export type WorkTilesDto = {
+    completed: number;
+    created: number;
+    /**
+     * From creation to completion.
+     */
+    cycleTime: WorkDurationDto;
+    reopened: number;
+    /**
+     * Open tasks blocked now, whatever the range.
+     */
+    blockedNow: number;
+    onTime: WorkOnTimeDto;
+    /**
+     * Completions an agent made.
+     */
+    doneByAgents: number;
+    costPerCompleted: WorkCostPerCompletedDto;
+};
+
 export type WorkDurationDto = {
     medianHours?: number | null;
     p75Hours?: number | null;
@@ -4448,26 +4465,6 @@ export type WorkCostPerCompletedDto = {
      * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
      */
     reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
-};
-
-export type WorkTilesDto = {
-    completed: number;
-    created: number;
-    /**
-     * From creation to completion.
-     */
-    cycleTime: WorkDurationDto;
-    reopened: number;
-    /**
-     * Open tasks blocked now, whatever the range.
-     */
-    blockedNow: number;
-    onTime: WorkOnTimeDto;
-    /**
-     * Completions an agent made.
-     */
-    doneByAgents: number;
-    costPerCompleted: WorkCostPerCompletedDto;
 };
 
 export type WorkStageWeekDto = {
@@ -4786,6 +4783,17 @@ export type AnalyticsTotalsDto = {
     toolCalls: number;
 };
 
+export type AnalyticsBySourceDto = {
+    /**
+     * The agents in sessions.
+     */
+    sessions: AnalyticsSourceFiguresDto;
+    /**
+     * The bots, from their ledger; null when a project is picked, since bots have none.
+     */
+    bots?: AnalyticsSourceFiguresDto | null;
+};
+
 export type AnalyticsSourceFiguresDto = {
     /**
      * Input plus output.
@@ -4819,34 +4827,6 @@ export type AnalyticsSourceFiguresDto = {
      * Priced tokens only, per day.
      */
     costByDay: Array<number>;
-};
-
-export type AnalyticsBySourceDto = {
-    /**
-     * The agents in sessions.
-     */
-    sessions: AnalyticsSourceFiguresDto;
-    /**
-     * The bots, from their ledger; null when a project is picked, since bots have none.
-     */
-    bots?: AnalyticsSourceFiguresDto | null;
-};
-
-export type AnalyticsModelSourceDto = {
-    /**
-     * Input plus output.
-     */
-    tokens: number;
-    costUsd?: number | null;
-    /**
-     * Model responses for sessions; assistant messages for bots.
-     */
-    messages: number;
-};
-
-export type AnalyticsModelSourcesDto = {
-    sessions: AnalyticsModelSourceDto;
-    bots: AnalyticsModelSourceDto;
 };
 
 export type AnalyticsModelDto = {
@@ -4898,6 +4878,23 @@ export type AnalyticsModelDto = {
      * At API list prices; null when the price table has no row for it.
      */
     costUsd?: number | null;
+};
+
+export type AnalyticsModelSourcesDto = {
+    sessions: AnalyticsModelSourceDto;
+    bots: AnalyticsModelSourceDto;
+};
+
+export type AnalyticsModelSourceDto = {
+    /**
+     * Input plus output.
+     */
+    tokens: number;
+    costUsd?: number | null;
+    /**
+     * Model responses for sessions; assistant messages for bots.
+     */
+    messages: number;
 };
 
 export type AnalyticsToolDto = {
@@ -5223,6 +5220,14 @@ export type ToolAnalyticsTotalsDto = {
     previousCalls: number;
 };
 
+export type ToolCallsBySourceDto = {
+    sessions: ToolCallsDto;
+    /**
+     * Null when a project is picked: a bot has no project.
+     */
+    bots?: ToolCallsDto | null;
+};
+
 export type ToolCallsDto = {
     calls: number;
     /**
@@ -5233,14 +5238,6 @@ export type ToolCallsDto = {
      * Calls whose agent said whether they failed: what a failure rate divides by.
      */
     measuredCalls: number;
-};
-
-export type ToolCallsBySourceDto = {
-    sessions: ToolCallsDto;
-    /**
-     * Null when a project is picked: a bot has no project.
-     */
-    bots?: ToolCallsDto | null;
 };
 
 export type ToolCallsByDayDto = {
@@ -5534,11 +5531,6 @@ export type BotAnalyticsRunsByDayDto = {
     failed: Array<number>;
 };
 
-export type BotAnalyticsSkipDto = {
-    reason: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | 'expired';
-    runs: number;
-};
-
 export type BotAnalyticsAutomationDto = {
     automationId: string;
     name: string;
@@ -5552,6 +5544,11 @@ export type BotAnalyticsAutomationDto = {
      * Why its runs were skipped, most first.
      */
     skips: Array<BotAnalyticsSkipDto>;
+};
+
+export type BotAnalyticsSkipDto = {
+    reason: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | 'expired';
+    runs: number;
 };
 
 export type BotAnalyticsRowDto = {
@@ -7317,14 +7314,39 @@ export type WhatsappChatRouteResponseDto = {
     isOwner: boolean;
 };
 
+export type WhatsappChatRoutesMetaDto = {
+    /**
+     * The narrowed chats in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Chats per page.
+     */
+    limit: number;
+    totalPages: number;
+    facets: WhatsappChatFacetsDto;
+};
+
+export type WhatsappChatFacetsDto = {
+    tabCounts: WhatsappChatTabCountsDto;
+    byCounts: WhatsappChatByCountsDto;
+    /**
+     * Every chat of the number, nothing narrowed.
+     */
+    count: number;
+    /**
+     * Of `count`, those answered at all.
+     */
+    answeredCount: number;
+};
+
 export type WhatsappChatTabCountsDto = {
     group: number;
     person: number;
-};
-
-export type WhatsappChatBotCountDto = {
-    botId: string;
-    count: number;
 };
 
 export type WhatsappChatByCountsDto = {
@@ -7344,34 +7366,9 @@ export type WhatsappChatByCountsDto = {
     bots: Array<WhatsappChatBotCountDto>;
 };
 
-export type WhatsappChatFacetsDto = {
-    tabCounts: WhatsappChatTabCountsDto;
-    byCounts: WhatsappChatByCountsDto;
-    /**
-     * Every chat of the number, nothing narrowed.
-     */
+export type WhatsappChatBotCountDto = {
+    botId: string;
     count: number;
-    /**
-     * Of `count`, those answered at all.
-     */
-    answeredCount: number;
-};
-
-export type WhatsappChatRoutesMetaDto = {
-    /**
-     * The narrowed chats in all, across every page.
-     */
-    total: number;
-    /**
-     * 1-based page answered; the last one when the one asked for is past the end.
-     */
-    page: number;
-    /**
-     * Chats per page.
-     */
-    limit: number;
-    totalPages: number;
-    facets: WhatsappChatFacetsDto;
 };
 
 export type WhatsappChatRoutesResponseDto = {
@@ -7542,19 +7539,6 @@ export type SlackOwnerLinkResponseDto = {
     expiresAt: string;
 };
 
-export type PullRequestLaneReasonDto = {
-    code: 'risky_path' | 'large_change' | 'docs_tests_config' | 'small_change' | 'medium_change' | 'files_unread';
-    /**
-     * The risky directory, for `risky_path`.
-     */
-    path?: string;
-    /**
-     * Changed lines, additions and deletions together.
-     */
-    lines?: number;
-    files?: number;
-};
-
 export type PullRequestRowDto = {
     /**
      * The installation that reaches the repository; null for one read through your own GitHub tokens.
@@ -7608,6 +7592,19 @@ export type PullRequestRowDto = {
     waitingSeconds: number;
     draft: boolean;
     htmlUrl: string;
+};
+
+export type PullRequestLaneReasonDto = {
+    code: 'risky_path' | 'large_change' | 'docs_tests_config' | 'small_change' | 'medium_change' | 'files_unread';
+    /**
+     * The risky directory, for `risky_path`.
+     */
+    path?: string;
+    /**
+     * Changed lines, additions and deletions together.
+     */
+    lines?: number;
+    files?: number;
 };
 
 export type PullRequestQueuePageMetaDto = {
@@ -7727,6 +7724,37 @@ export type PullRequestAnalyticsProjectDto = {
     watched: number;
 };
 
+export type AnalyticsCiDto = {
+    /**
+     * Diagnoses first made in the period.
+     */
+    diagnosed: number;
+    /**
+     * Of those, the ones diagnosed as a flake.
+     */
+    flaky: number;
+    /**
+     * Flaky over diagnosed, 0 to 1; null when nothing was diagnosed.
+     */
+    flakyShare?: number | null;
+    /**
+     * The most diagnosed checks first, at most eight.
+     */
+    checks: Array<AnalyticsCiCheckDto>;
+    /**
+     * How many checks were diagnosed in all.
+     */
+    checkCount: number;
+    /**
+     * Whether the change caused them: every relation, zero included.
+     */
+    relations: Array<AnalyticsCiRelationDto>;
+    /**
+     * The newest ten, with their causes.
+     */
+    latest: Array<AnalyticsCiFindingDto>;
+};
+
 export type AnalyticsCiCheckDto = {
     check: string;
     diagnosed: number;
@@ -7759,37 +7787,6 @@ export type AnalyticsCiFindingDto = {
     createdAt: string;
 };
 
-export type AnalyticsCiDto = {
-    /**
-     * Diagnoses first made in the period.
-     */
-    diagnosed: number;
-    /**
-     * Of those, the ones diagnosed as a flake.
-     */
-    flaky: number;
-    /**
-     * Flaky over diagnosed, 0 to 1; null when nothing was diagnosed.
-     */
-    flakyShare?: number | null;
-    /**
-     * The most diagnosed checks first, at most eight.
-     */
-    checks: Array<AnalyticsCiCheckDto>;
-    /**
-     * How many checks were diagnosed in all.
-     */
-    checkCount: number;
-    /**
-     * Whether the change caused them: every relation, zero included.
-     */
-    relations: Array<AnalyticsCiRelationDto>;
-    /**
-     * The newest ten, with their causes.
-     */
-    latest: Array<AnalyticsCiFindingDto>;
-};
-
 export type AnalyticsAgentFunnelDto = {
     /**
      * Pull requests a session asked to follow in the period.
@@ -7808,26 +7805,6 @@ export type AnalyticsAgentFunnelDto = {
      * Merged over followed, 0 to 1; null when no session followed one.
      */
     mergedShare?: number | null;
-};
-
-export type AnalyticsReviewSessionDto = {
-    sessionId: string;
-    installationId: string;
-    githubRepoId: number;
-    number: number;
-    /**
-     * As it was when it started.
-     */
-    repository: string;
-    /**
-     * The pull request’s title when it started.
-     */
-    title: string;
-    createdAt: string;
-    /**
-     * Hours to its first stop or close; null while it has neither.
-     */
-    hours?: number | null;
 };
 
 export type AnalyticsReviewSessionsDto = {
@@ -7855,6 +7832,26 @@ export type AnalyticsReviewSessionsDto = {
      * The newest ten; `started` says how many there are in all.
      */
     latest: Array<AnalyticsReviewSessionDto>;
+};
+
+export type AnalyticsReviewSessionDto = {
+    sessionId: string;
+    installationId: string;
+    githubRepoId: number;
+    number: number;
+    /**
+     * As it was when it started.
+     */
+    repository: string;
+    /**
+     * The pull request’s title when it started.
+     */
+    title: string;
+    createdAt: string;
+    /**
+     * Hours to its first stop or close; null while it has neither.
+     */
+    hours?: number | null;
 };
 
 export type PullRequestAnalyticsResponseDto = {
@@ -8095,19 +8092,6 @@ export type PutInboxMarksRequest = {
     until?: string;
 };
 
-export type InboxReportImageResponseDto = {
-    id: string;
-    /**
-     * Judged by the file’s bytes.
-     */
-    mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
-    sizeBytes: number;
-    /**
-     * The file’s name as it was sent; only shown.
-     */
-    name: string;
-};
-
 export type InboxReportResponseDto = {
     id: string;
     title: string;
@@ -8131,6 +8115,19 @@ export type InboxReportResponseDto = {
     answer: string | null;
     answeredAt: string | null;
     createdAt: string;
+};
+
+export type InboxReportImageResponseDto = {
+    id: string;
+    /**
+     * Judged by the file’s bytes.
+     */
+    mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+    sizeBytes: number;
+    /**
+     * The file’s name as it was sent; only shown.
+     */
+    name: string;
 };
 
 export type InboxReportPageMetaDto = {
@@ -8207,17 +8204,6 @@ export type CapabilitiesResponseDto = {
     session_unattended_after_minutes: number;
 };
 
-export type DependencyStatusDto = {
-    /**
-     * `ok` when the dependency answered in time, `error` otherwise.
-     */
-    status: 'ok' | 'error';
-    /**
-     * Present only with `error`, and always this one word. Why it failed is in the API log, never here.
-     */
-    message?: 'unavailable';
-};
-
 export type ReadinessChecksDto = {
     /**
      * PostgreSQL, proved by a ping within `HEALTH_DATABASE_TIMEOUT_MS`.
@@ -8227,6 +8213,17 @@ export type ReadinessChecksDto = {
      * Redis, proved by a `PING` within `HEALTH_REDIS_TIMEOUT_MS`.
      */
     redis: DependencyStatusDto;
+};
+
+export type DependencyStatusDto = {
+    /**
+     * `ok` when the dependency answered in time, `error` otherwise.
+     */
+    status: 'ok' | 'error';
+    /**
+     * Present only with `error`, and always this one word. Why it failed is in the API log, never here.
+     */
+    message?: 'unavailable';
 };
 
 export type ReadinessResponseDto = {

@@ -181,7 +181,7 @@ users/
 │   └── event-handlers/
 │       └── user-deleted.domain-event-handler.ts
 ├── dtos/
-│   ├── user.response.dto.ts              # response contract (@ApiProperty)
+│   ├── user.response.dto.ts              # response DTO via createZodDto
 │   └── user-response.mapper.ts           # toResponse
 ├── user.di-tokens.ts                 # Symbol tokens (e.g. USER_REPOSITORY)
 └── user.module.ts                    # wires CqrsModule + handlers + repo binding

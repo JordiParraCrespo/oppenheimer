@@ -242,7 +242,7 @@ and its summary cannot disagree about what a filter means.
   the only shape the check reads.
 - A list inside an object: in the `description` of its field, how many at most and
   where the rest is, as `grown` in
-  [`tool-analytics.response.dto.ts`](./src/analytics/dtos/tool-analytics.response.dto.ts).
+  [`tool-analytics.response.schema.ts`](../../packages/api-contracts/src/analytics/tool-analytics.response.schema.ts).
 - A `POST` that answers a row for each id it was sent: in its description, the
   `.max()` of its request, as [`lookup-inbox-marks/`](./src/inbox/queries/lookup-inbox-marks/).
 
@@ -496,8 +496,17 @@ resets what the caller left out. The global pipes drop the characters Postgres
 refuses (NUL, lone surrogates) from everything but passwords, and then validate.
 Markup arrives as typed, so escape it wherever text is written into HTML.
 
-**Responses.** A hand-written class with Swagger decorators in
-`dtos/*.response.dto.ts`. **Only a mapper builds one**, a page's `meta` included:
+**Responses.** The Zod schema lives in
+[`@oppenheimer/api-contracts`](../../packages/api-contracts/README.md), under the module's
+name, and its class in `dtos/*.response.dto.ts` is one line:
+
+```ts
+export class ProjectResponseDto extends createZodDto(projectResponseSchema) {}
+```
+
+([`project.response.dto.ts`](./src/projects/dtos/project.response.dto.ts)). An instant is an
+ISO string there, so the mapper calls `.toISOString()`. The hand-written classes of `sessions`
+and `bots-chat` are older; do not copy them. **Only a mapper builds one**, a page's `meta` included:
 `new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
 fails the check. An object literal of two or more fields that becomes a response
 counts as building one, whether its type is written down, cast, or named by the
@@ -546,7 +555,7 @@ generated client would otherwise leave out of its type.
 > [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
 > (a description, a refusal for an id, the codes a use case raises), the
 > CI step "API document and client are current" and the practices
-> `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
+> `hand-written-response`, `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
 > `mapper-decides` and `command-returns-entity`.
 > **Status:** partial. No mapper is over the cap, but older controllers and handlers
 > write a response out as a literal, and older mappers still pick a default or a

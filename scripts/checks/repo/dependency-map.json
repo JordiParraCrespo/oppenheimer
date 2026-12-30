@@ -2,6 +2,7 @@
   "$comment": "Which workspace package may depend on which, by name without the @oppenheimer/ scope. Checked by scripts/checks/repo/dependency-map.mjs. A new dependency is a reviewed edit here; one nobody declares any more fails until it is deleted. tsconfig is everybody's and needs no entry.",
   "packages": {
     "api": [
+      "api-contracts",
       "auth",
       "backend-agents",
       "backend-authz",
@@ -18,6 +19,7 @@
       "shared",
       "translations"
     ],
+    "api-contracts": ["shared"],
     "cli": ["http-client", "shared"],
     "desktop": [],
     "docs": [],

@@ -203,7 +203,7 @@ there; do not lean on the check to catch it.
 │   ├── <module>-errors.factory.ts     # namedCatalogErrors: the classes this module throws, never a plain AppError of its own catalog
 │   └── event-handlers/                # <event>.domain-event-handler.ts (only if there are any)
 ├── dtos/
-│   ├── <module>.response.dto.ts       # @ApiProperty fields, and the PaginatedResponseDto subclass a list answers; never expose sensitive data
+│   ├── <module>.response.dto.ts       # createZodDto(schema from @oppenheimer/api-contracts/<module>), a page's too; never expose sensitive data
 │   └── <module>-response.mapper.ts    # implements ResponseMapper<Entity, ResponseDto>; translation only
 ├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … }), registered by the module
 ├── <module>.di-tokens.ts              # export const <MODULE>_REPOSITORY = Symbol('<MODULE>_REPOSITORY')

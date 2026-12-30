@@ -488,6 +488,68 @@ func TestAnOpenCodeTurnRefusedAPermissionEnds(t *testing.T) {
 	}
 }
 
+// OpenCode is idle a moment before it writes the error a reply failed with
+// (1.19.6, about 100 ms). Regression: "You stopped this turn" over an error
+// nobody caused.
+func TestAnOpenCodeReplyThatFailsIsNotOneThePersonStopped(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	reply := assistantMessage("msg_2", false)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", reply)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	chattest.Eventually(t, "the message", func() bool { return len(sink.Entries()) >= 1 })
+	failed := assistantMessage("msg_2", true)
+	failed["info"].(map[string]any)["error"] = map[string]any{"name": "APIError", "data": map[string]any{"message": "No images"}}
+	oc.say("ses_1", failed)
+	chattest.Eventually(t, "the error", func() bool { return len(sink.Entries()) >= 2 })
+	got := sink.Entries()
+	if said := chattest.Block(got[1]); len(got) != 2 || said["text"] != "**APIError**: No images" {
+		t.Fatalf("entries = %v, want the message and the error alone", got)
+	}
+}
+
+// A turn stopped while OpenCode waits to try a request again leaves a reply
+// finished with nothing in it (1.19.6). Regression: the chat drew it as at
+// work for ever, and held every message sent after it.
+func TestAnOpenCodeTurnStoppedBetweenTriesEnds(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", assistantMessage("msg_2", true))
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	chattest.Eventually(t, "the turn's end", func() bool { return len(sink.Entries()) >= 2 })
+	last, _ := sink.Entries()[1]["message"].(map[string]any)
+	if last["content"] != "[Request interrupted by user]" {
+		t.Fatalf("last = %v, want the turn ended", last)
+	}
+}
+
+// The summary OpenCode writes for the model is no reply, and a turn stopped
+// between tries still ends once another follows it.
+func TestAnOpenCodeConversationCompactedAndStoppedEarlierOn(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", assistantMessage("msg_2", true))
+	compact := userMessage("msg_3", "")
+	compact["parts"] = []any{map[string]any{"id": "prt-compact", "type": "compaction"}}
+	oc.say("ses_1", compact)
+	summary := assistantMessage("msg_4", true, map[string]any{"id": "prt-summary", "type": "text", "text": "Goal: look"})
+	info := summary["info"].(map[string]any)
+	info["mode"], info["finish"] = "compaction", "stop"
+	oc.say("ses_1", summary)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	oc.checked(t)
+	got := sink.Entries()
+	if len(got) != 3 || chattest.Block(got[1])["text"] != "[Request interrupted by user]" || got[2]["isCompactSummary"] != true {
+		t.Fatalf("entries = %v, want the message, its stop and the compaction", got)
+	}
+}
+
 // A message sent while a turn waits on a permission is left with no reply when
 // the permission is refused (1.19.6). Regression: the chat drew it as at work
 // for ever. One just sent, whose turn has not begun, is not ended.
