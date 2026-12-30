@@ -12,10 +12,8 @@
   "apps/api/src/tasks/domain/task.entity.ts": 1,
   "apps/api/src/voice/domain/voice-preference.policy.ts": 1,
   "packages/shared/src/feature-flags/schema.ts": 1,
-  "packages/shared/src/schemas/analytics.schema.ts": 7,
   "packages/shared/src/schemas/api-token.schema.ts": 1,
   "packages/shared/src/schemas/auth.schema.ts": 1,
-  "packages/shared/src/schemas/bot-analytics.schema.ts": 1,
   "packages/shared/src/schemas/bot.schema.ts": 4,
   "packages/shared/src/schemas/calendar.schema.ts": 1,
   "packages/shared/src/schemas/inbox.schema.ts": 1,
@@ -24,6 +22,5 @@
   "packages/shared/src/schemas/session.schema.ts": 1,
   "packages/shared/src/schemas/task.schema.ts": 3,
   "packages/shared/src/schemas/utility-model.schema.ts": 1,
-  "packages/shared/src/schemas/whatsapp.schema.ts": 1,
-  "packages/shared/src/schemas/work-analytics.schema.ts": 2
+  "packages/shared/src/schemas/whatsapp.schema.ts": 1
 }
