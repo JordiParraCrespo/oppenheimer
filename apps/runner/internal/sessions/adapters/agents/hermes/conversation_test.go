@@ -615,14 +615,14 @@ func TestAHermesChatWhoseFirstReadFailsStillGoesTailFirst(t *testing.T) {
 		message(t, db, "long", "assistant", "Fixed "+strconv.Itoa(i), nil)
 	}
 	exec(t, db, `ALTER TABLE messages RENAME TO busy`)
-	sink := &chattest.Recorder{}
+	sink, older := &chattest.Recorder{}, make(chan int64, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{HermesState: path}).Follow(ctx,
 			domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created},
-			chattest.EntryMax, 256, app.ChatAsks{Older: make(chan int64)}, sink.Emit)
+			chattest.EntryMax, 256, app.ChatAsks{Older: older}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	chattest.Eventually(t, "a first word", func() bool {
@@ -635,4 +635,24 @@ func TestAHermesChatWhoseFirstReadFailsStillGoesTailFirst(t *testing.T) {
 	if got := len(sink.Entries()); got != 80 {
 		t.Fatalf("the attach sent %d entries, want the last forty turns' 80", got)
 	}
+	// The console asks for older turns from where the last reset says the tail starts.
+	batches := func() []app.ChatBatch {
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return slices.Clone(sink.Got)
+	}
+	var before int64
+	for _, batch := range batches() {
+		if batch.Reset {
+			before = batch.Before
+		}
+	}
+	if before != 120 {
+		t.Fatalf("the tail starts at %d, want 120", before)
+	}
+	older <- before
+	chattest.Eventually(t, "the page before", func() bool {
+		all := batches()
+		return all[len(all)-1].Older == app.HistoryEnd && all[len(all)-1].Before == 40
+	})
 }

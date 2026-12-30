@@ -86,11 +86,8 @@ type follower struct {
 	entryMax int
 	// tail is whether the reader asks for older turns.
 	tail bool
-	// owesTail is a history that starts over and has not been read since: the
-	// read that succeeds, not the first tried, is cut to its tail.
-	owesTail bool
-	out      *chat.Outbox
-	db       *sql.DB
+	out  *chat.Outbox
+	db   *sql.DB
 
 	// conversation is the one sent, and sent how far: the last row's id, and
 	// how many rows up to it the chat shows.
@@ -128,17 +125,22 @@ func (f *follower) check(ctx context.Context) {
 		f.out.Flush()
 		return
 	}
-	if !f.continues(ctx, conversation) {
+	starts := !f.continues(ctx, conversation)
+	if starts {
 		// Another conversation, or this one rewritten: its history from the top.
 		f.last, f.count, f.read = 0, 0, newReading()
 		f.out.Restart()
-		f.owesTail = f.tail
 	}
 	f.conversation = conversation
 	if len(conversation.ids) > 0 {
 		messages, err := f.source.messages(ctx, f.db, conversation.ids, f.last)
 		if err != nil {
 			f.out.Flush()
+			if starts {
+				// The next check starts over too: the history it reads needs
+				// its own reset, which says where the tail starts.
+				f.read = nil
+			}
 			return
 		}
 		for _, m := range messages {
@@ -151,9 +153,8 @@ func (f *follower) check(ctx context.Context) {
 			}
 		}
 	}
-	if f.owesTail {
+	if starts && f.tail {
 		f.out.KeepEarlier()
-		f.owesTail = false
 	}
 	// The whole history was read at once.
 	f.out.HistoryIn()
