@@ -25,9 +25,9 @@ export class SessionShareResponseMapper
     dto.audience = entity.audience;
     dto.access = entity.access;
     dto.people = entity.people;
-    dto.expiresAt = entity.expiresAt;
+    dto.expiresAt = entity.expiresAt?.toISOString() ?? null;
     dto.sharedBy = owner ? { id: owner.id, name: nameOf(owner), email: owner.email } : null;
-    dto.updatedAt = entity.updatedAt;
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -42,7 +42,7 @@ export class SessionShareResponseMapper
     dto.state = session.stoppedAt !== null ? 'stopped' : 'live';
     dto.access = share.access;
     dto.sharedBy = owner ? nameOf(owner) : null;
-    dto.expiresAt = share.expiresAt;
+    dto.expiresAt = share.expiresAt?.toISOString() ?? null;
     return dto;
   }
 }
