@@ -1,4 +1,4 @@
-import type { HostComputerRequest } from '../../../sessions/application/hosts/host-computer.port';
+import type { HostComputerRequest } from '../../../sessions/modules/host-access/application/host-computer.port';
 import { type ComputerCall, computerCallFields } from './bot-computer.policy';
 
 /** A `use_computer` field as the link's `computer.act` names it. */

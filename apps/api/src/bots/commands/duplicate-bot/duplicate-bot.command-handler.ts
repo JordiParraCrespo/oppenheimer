@@ -27,7 +27,7 @@ import { DuplicateBotCommand } from './duplicate-bot.command';
 
 /**
  * A copy of a bot, right after it in its group: its name numbered ("Feynman 2"),
- * on the next avatar colour, with its description, face, home host (while the
+ * on the colour `avatarColorFor` gives, with its description, face, home host (while the
  * caller may still use it), engine, level, learning and sections, its `SOUL.md` and `INSTRUCTIONS.md` as they are
  * now (each at revision 1, written by the caller), its skills, and its own tool
  * decisions and approval rules, so the copy asks wherever the source asks. Its chat,
