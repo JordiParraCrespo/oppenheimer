@@ -48,7 +48,7 @@ import { SessionSlashMenu } from './session-slash-menu';
  *
  * **The queue**: a message sent while the agent works waits on the stack,
  * under the tasks, until the turn ends (`SessionChat.post`). Each can be
- * sent now, taken back into the field to edit (ahead of whatever is being
+ * sent now (not while the agent starts or asks, nor while files upload), taken back into the field to edit (ahead of whatever is being
  * written), or dropped. Enter on the empty field sends the first of them
  * now, so Enter twice sends a message into the turn under way. **The room left**: how full the agent's context is,
  * after the model, opening to the context in tokens (with Compact) and the
@@ -131,6 +131,8 @@ export function SessionChatComposer({
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
   const { menu: slash, track } = useSessionSlash({ draft, setDraft, commands });
+  // Nothing queued goes now: files uploading would have its words land among their paths.
+  const stuck = held || sending;
   const tasks = openTasks(todos);
   const above =
     feedback || tasks || queued.length > 0 ? (
@@ -142,7 +144,7 @@ export function SessionChatComposer({
             key={waiting.id}
             text={waiting.text}
             afterAnswer={asking}
-            onSendNow={held ? undefined : () => onSendQueued(waiting.id)}
+            onSendNow={stuck ? undefined : () => onSendQueued(waiting.id)}
             onEdit={() => {
               const text = onUnqueue(waiting.id);
               if (text !== null) setDraft((current) => (current ? `${text}\n${current}` : text));
@@ -152,8 +154,8 @@ export function SessionChatComposer({
         ))}
       </ComposerStack>
     ) : undefined;
-  // What an Enter on the empty field sends now; nothing goes while the agent starts or asks.
-  const first = held ? undefined : queued[0];
+  // What an Enter on the empty field sends now.
+  const first = stuck ? undefined : queued[0];
   // Offered only over an empty field, while the agent waits for a message.
   const offered = suggestion && draft === '' && !busy ? suggestion : null;
   const meter =
@@ -189,8 +191,7 @@ export function SessionChatComposer({
           onValueChange={setDraft}
           onSubmit={(text) => void message.submit(text)}
           onStop={onStop}
-          // Not while files upload: the queued words would land among their paths.
-          onEmptyEnter={first && !sending ? () => onSendQueued(first.id) : undefined}
+          onEmptyEnter={first ? () => onSendQueued(first.id) : undefined}
           busy={busy && draft.trim() === '' && files.length === 0}
           sendBlockedReason={sending ? t('sessions.chat.composer.attaching') : undefined}
           allowEmpty={files.length > 0}

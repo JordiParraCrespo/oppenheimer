@@ -1,4 +1,5 @@
 import {
+  type AnswerDropped,
   type SessionChat as Chat,
   chatVocabulary,
   holdsMessages,
@@ -41,8 +42,8 @@ import { SessionChatComposer } from './session-chat-composer';
  * words, the failure is said above it, and nothing is submitted. A reader
  * with no `upload` (a guest on a shared link) sends words only.
  *
- * Words sent while the agent works, starts or asks something, or right after
- * another message, wait in the chat's queue (`SessionChat.post`) and go once it
+ * Words sent while the agent works, starts, asks something or takes files, or
+ * right after another message, wait in the chat's queue (`SessionChat.post`) and go once it
  * is free; the composer shows them.
  *
  * While the agent is stopped on questions (`pendingQuestion`), its picker
@@ -56,7 +57,7 @@ import { SessionChatComposer } from './session-chat-composer';
  * takes the composer's place the same way. Once answered it stays, its pick
  * filled, until the transcript gives that call its result or a moment after
  * the dialog left the terminal (`usePermissionAnswer`). An answer that could
- * not be typed after all is let go of, and the card asks again (`reaches`).
+ * not be typed after all is let go of, and the card asks again (`giveAnswer`).
  *
  * While it waits on anything else (`waitingSince`, or a question its screen
  * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
@@ -104,6 +105,8 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // The question an answer did not open: said while the agent holds it back.
+  const [closed, setClosed] = useState<string | null>(null);
   // Sent before the chat came: said until it does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
@@ -113,6 +116,11 @@ export function SessionChatSend({
   const permission = agent ? answer.permission : null;
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
+  const asked = permission?.prompt.id ?? question?.id ?? last?.id ?? null;
+  const notOpened =
+    closed !== null && closed === asked && state.asking === 'held'
+      ? t('sessions.chat.question.closed')
+      : null;
   const carded = question !== null || permission !== null;
   const wait = useTerminalWait(
     state.loading ? null : waitingSince,
@@ -136,21 +144,32 @@ export function SessionChatSend({
   }
 
   /**
-   * Answers what the agent asks: `press` says whether it went, and calls back
-   * when it did not after all. Words left in the terminal are what keeps a
-   * question closed, so that is said, and the card takes another answer.
+   * Presses keys on what the agent asks: `keys` says whether they went, and
+   * calls back when they did not after all. Words left in the terminal are what
+   * keeps a question closed, so that is said (`notOpened`).
    */
-  function reaches(press: (dropped: () => void) => boolean, onDropped: () => void): boolean {
-    const missed = () => {
-      if (chat.snapshot().asking === 'held') setRefusal(t('sessions.chat.question.closed'));
-    };
+  function press(
+    keys: (dropped: (why: AnswerDropped) => void) => boolean,
+    onDropped?: () => void,
+  ): boolean {
     setRefusal(null);
-    const went = press(() => {
-      onDropped();
-      missed();
+    setClosed(null);
+    const went = keys((why) => {
+      onDropped?.();
+      if (why === 'closed') setClosed(asked);
     });
+    const { asking, answering } = chat.snapshot();
+    if (!went && asking === 'held' && !answering) setClosed(asked);
+    return went;
+  }
+
+  /** Answers the card's question (`press`), and takes the chat to where the agent goes on. */
+  function giveAnswer(
+    keys: (dropped: (why: AnswerDropped) => void) => boolean,
+    onDropped: () => void,
+  ): boolean {
+    const went = press(keys, onDropped);
     if (went) onSent();
-    else missed();
     return went;
   }
 
@@ -197,9 +216,10 @@ export function SessionChatSend({
         />
       ) : null}
       <ErrorAlert
-        message={refusal ?? tooEarly}
+        message={refusal ?? notOpened ?? tooEarly}
         onDismiss={() => {
           setRefusal(null);
+          setClosed(null);
           setEarly(false);
         }}
       />
@@ -208,12 +228,16 @@ export function SessionChatSend({
           key={question.id}
           questions={question.questions}
           onAnswer={(answers, onDropped) =>
-            reaches(
+            giveAnswer(
               (dropped) => chat.answer(question.questions ?? [], answers, question.dialog, dropped),
               onDropped,
             )
           }
-          onDismiss={(onDropped) => reaches((dropped) => chat.interrupt(dropped), onDropped)}
+          onDismiss={
+            state.interruptible
+              ? (onDropped) => giveAnswer((dropped) => chat.interrupt(dropped), onDropped)
+              : undefined
+          }
         />
       ) : null}
       {permission && agent ? (
@@ -222,9 +246,9 @@ export function SessionChatSend({
           pending={permission}
           agentName={sessionAgentLabel(agent)}
           picked={answer.picked}
-          opening={state.asking === 'held'}
+          opening={state.answering}
           onAnswer={(option, note) => {
-            const went = reaches(
+            const went = giveAnswer(
               (dropped) => chat.answerPermission(permission.prompt, option, note, dropped),
               answer.dropped,
             );
@@ -254,7 +278,7 @@ export function SessionChatSend({
             sevenDay: state.status?.sevenDay ?? null,
           }}
           onSend={send}
-          onStop={() => chat.interrupt()}
+          onStop={() => press((dropped) => chat.interrupt(dropped))}
           onSendQueued={(id) => chat.sendQueued(id)}
           onUnqueue={(id) => chat.unqueue(id)}
           onCompact={() => chat.post('/compact')}

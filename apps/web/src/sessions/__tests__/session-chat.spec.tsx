@@ -660,6 +660,35 @@ describe('files on a message', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: a Send now that does nothing, for as long as files upload.
+  it('offers no Send now on a queued message while files go', async () => {
+    vi.useFakeTimers();
+    let arrive: () => void = () => {};
+    pasteFile.mockReset().mockReturnValue(
+      new Promise<void>((resolve) => {
+        arrive = resolve;
+      }),
+    );
+    const { chat, files } = renderAttaching();
+    act(() =>
+      chat.apply({
+        reset: true,
+        entries: [entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Go' } })],
+      }),
+    );
+    act(() => chat.post('Later'));
+    const sendNow = () => screen.queryByRole('button', { name: 'common.chat.queue.sendNow' });
+    expect(sendNow()).not.toBeNull();
+    act(() => files.deliver([png('a.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => {});
+    expect(sendNow()).toBeNull();
+    await act(async () => arrive());
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(sendNow()).not.toBeNull();
+    vi.useRealTimers();
+  });
+
   // What breaks this: a file the question took for its own keys let go of when a
   // later one fails, so the next try goes without it.
   it('keeps every file when one fails after the agent asked something', async () => {
@@ -902,8 +931,12 @@ describe('questions the agent asks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.next' }));
     const submit = screen.getByRole('button', { name: 'common.chat.question.submit' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    const dismiss = screen.getByRole('button', { name: 'common.chat.question.dismiss' });
+    fireEvent.click(dismiss);
+    fireEvent.click(dismiss);
     expect(typed).toEqual(['\u001b']);
+    // Nothing was answered, so nothing says that answers are on their way.
+    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
   });
 
   it('keeps what was answered, says when they were dismissed, and gives the composer back', () => {
@@ -999,14 +1032,68 @@ describe('questions the agent asks', () => {
     expect(screen.queryByText('common.chat.question.sending')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
     expect((own as HTMLTextAreaElement).value).toBe('Only icons');
+    // It opened: what kept it closed is no longer said.
+    act(() => chat.setAsking('open'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => chat.setAsking('held'));
 
+    const dismiss = () => screen.getByRole('button', { name: /question\.dismiss/ });
+    fireEvent.click(dismiss());
+    expect((dismiss() as HTMLButtonElement).disabled).toBe(true);
+    act(() => vi.advanceTimersByTime(7000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
     typed.length = 0;
-    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    fireEvent.click(dismiss());
     expect(screen.queryByRole('alert')).toBeNull();
     act(() => chat.setAsking('open'));
     act(() => vi.advanceTimersByTime(100));
     expect(typed).toEqual(['CLEAR', '\u001b']);
     vi.useRealTimers();
+  });
+
+  // What breaks this: a guest's answer, or Stop, that goes nowhere without a word;
+  // or a draft blamed for a question that went away.
+  it('says why nothing went where a held-back question cannot be opened, and only then', () => {
+    vi.useFakeTimers();
+    const guest = new Chat();
+    guest.connect(() => {});
+    guest.apply({ reset: true, entries: [prompt, lone] });
+    act(() => guest.setAsking('held'));
+    const { unmount } = render(<SessionChat chat={guest} agent={null} readOnly={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tokens/ }));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
+    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
+    unmount();
+
+    const working = new Chat();
+    working.connect(() => {});
+    working.apply({ reset: true, entries: [prompt] });
+    act(() => working.setAsking('held'));
+    const stop = render(<SessionChat chat={working} agent={null} readOnly={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.stop' }));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
+    stop.unmount();
+
+    const chat = new Chat();
+    chat.connect(() => {}, undefined, { clear: { keys: 'CLEAR', settleMs: 10 } });
+    chat.apply({ reset: true, entries: [prompt, lone] });
+    act(() => chat.setAsking('held'));
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tokens/ }));
+    act(() => chat.setAsking(null));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('offers no Dismiss where the chat’s source takes no key', () => {
+    const chat = new Chat();
+    chat.connect(() => {}, undefined, { interruptible: false });
+    chat.apply({ reset: true, entries: [prompt, lone] });
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    expect(screen.getByRole('button', { name: /Tokens/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'common.chat.question.dismiss' })).toBeNull();
   });
 
   it('moves on with Enter from an answer in the person’s own words', () => {
@@ -2150,8 +2237,13 @@ describe('permissions the agent waits on', () => {
     const allow = () => screen.getByRole('button', { name: /allowOnce/ });
     fireEvent.click(allow());
     expect(screen.getByText('sessions.chat.permission.opening')).toBeTruthy();
+    // The notice leaves before the dialog is drawn: still nothing is allowed.
+    act(() => chat.setAsking(null));
+    expect(screen.getByText('sessions.chat.permission.opening')).toBeTruthy();
     expect(screen.queryByText(/permission\.allowed/)).toBeNull();
-    act(() => vi.advanceTimersByTime(7000));
+    act(() => chat.setAsking('held'));
+    act(() => vi.advanceTimersByTime(9000));
+    expect(screen.queryByText('sessions.chat.permission.opening')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
 
     typed.length = 0;
@@ -2161,6 +2253,32 @@ describe('permissions the agent waits on', () => {
     expect(typed).toEqual(['CLEAR', '1']);
     expect(screen.getByText(/permission\.allowed/)).toBeTruthy();
     vi.useRealTimers();
+  });
+
+  it('says that a refusal with a note is on its way too', () => {
+    const { chat } = waiting({ keys: 'CLEAR', settleMs: 10 });
+    act(() => chat.setAsking('held'));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.permission.withNote' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /permission\.noteLabel/ }), {
+      target: { value: 'Keep it' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.permission.sendNote' }));
+    expect(screen.getByText('sessions.chat.permission.opening')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(9000));
+    // It never went: the note is still there to send.
+    expect(screen.getByDisplayValue('Keep it')).toBeTruthy();
+  });
+
+  it('allows nothing while no terminal is there to type it', () => {
+    const chat = new Chat();
+    chat.apply({ reset: true, entries: [prompt, call] });
+    if (!claude) throw new Error('Claude Code reads a permission dialog');
+    chat.setPermission(readPermissionPrompt(claude, dialog));
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    const allow = screen.getByRole('button', { name: /allowOnce/ });
+    fireEvent.click(allow);
+    expect(screen.queryByText(/permission\.allowed/)).toBeNull();
+    expect((allow as HTMLButtonElement).disabled).toBe(false);
   });
 
   afterEach(() => {

@@ -131,6 +131,8 @@ export interface ChatState {
   starting: boolean;
   /** The agent's screen ends on a question of its own (`setAsking`): what is sent waits, as while it starts. */
   asking: ChatAsking | null;
+  /** An answer waits for a question held back to open: it is not typed yet. */
+  answering: boolean;
   /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
@@ -173,10 +175,15 @@ const EMPTY: ChatState = {
   interruptible: true,
   starting: false,
   asking: null,
+  answering: false,
   commands: null,
 };
 
-/** Whether a message has to wait before it is typed: the agent is not up yet, or asks something. */
+/**
+ * Whether the agent keeps a message waiting: it is not up yet, or asks
+ * something. Another message's files on their way hold one too, which only the
+ * chat knows (`SessionChat.pastingFiles`).
+ */
 export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): boolean {
   return state.starting || state.asking !== null;
 }
@@ -230,12 +237,15 @@ export class SessionChat {
   private stopAgainMs: number | null = null;
   /** Files are on their way into the prompt (`pastingFiles`). */
   private pasting = false;
+  /** An upload that failed left files in the prompt, for the next message to take. */
+  private strays = false;
   private readonly question = new HeldQuestion({
     asking: () => this.state.asking,
     busy: () => this.pasting || Date.now() < this.typedAt,
     empty: () => {
       if (this.clear) this.type?.(this.clear.keys);
     },
+    onWaiting: (answering) => this.publish({ ...this.state, answering }),
   });
   /** When the message being typed is past its Enter, for the next one to start. */
   private typedAt = 0;
@@ -500,9 +510,9 @@ export class SessionChat {
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
    * where it can still be edited, sent now or taken back. One written while
-   * the agent starts, or asks something, waits there too, and one on the heels
-   * of another until that one's turn shows: its Enter could be what answers
-   * the first permission of that turn.
+   * the agent starts, asks something or takes another message's files waits
+   * there too, and one on the heels of another until that one's turn shows: its
+   * Enter could be what answers the first permission of that turn.
    */
   post(message: string): void {
     const text = message.trim();
@@ -562,7 +572,7 @@ export class SessionChat {
    */
   private flush(): void {
     const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.waits() || this.busy()) return;
+    if (!next || !this.type || this.waits() || this.strays || this.busy()) return;
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -676,6 +686,11 @@ export class SessionChat {
     const empty = message.trim() === '';
     const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
+    this.strays = false;
+    if (withFiles && !this.busy()) {
+      this.goes();
+      setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
+    }
     const sent = this.startSending(empty ? '' : message, files, images);
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow, Claude Code takes back a message it was stopped on), which
@@ -757,7 +772,7 @@ export class SessionChat {
     questions: readonly ChatQuestion[],
     answers: readonly ChatAnswer[],
     dialog: string | null,
-    onDropped?: () => void,
+    onDropped?: QuestionAnswer['onDropped'],
   ): boolean {
     const type = this.type;
     if (!type || this.state.permission) return false;
@@ -781,6 +796,7 @@ export class SessionChat {
    * cannot empty, as on a guest's share, or another answer waits for it.
    */
   private toQuestion(answer: QuestionAnswer): boolean {
+    if (this.question.waiting) return false;
     if (this.state.asking !== 'held') {
       answer.type();
       return true;
@@ -791,12 +807,15 @@ export class SessionChat {
   /**
    * Says that files are being pasted into the prompt, so nothing empties it or
    * is typed into it until the returned function is called. What waited goes
-   * after the message the files are for, which is sent as that is called.
+   * after the message the files are for, which is sent as that is called. When
+   * that one stopped and `left` files in the prompt, it waits on for the message
+   * that takes them, or for the person to send it.
    */
-  pastingFiles(): () => void {
+  pastingFiles(): (left?: boolean) => void {
     this.pasting = true;
-    return () => {
+    return (left = false) => {
       this.pasting = false;
+      this.strays ||= left;
       setTimeout(() => this.flush(), 0);
     };
   }
@@ -805,11 +824,12 @@ export class SessionChat {
    * Stops the agent's turn with its own key, as in its terminal, and once more for an
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    * The same key declines a question, which is opened first when it is held back.
-   * False when it was not pressed; `onDropped` hears later that it never was.
+   * False when it was not pressed, as from a source that cannot stop a turn;
+   * `onDropped` hears later that it never was.
    */
-  interrupt(onDropped?: () => void): boolean {
+  interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
-    if (!type) return false;
+    if (!type || !this.state.interruptible) return false;
     const asked = pendingQuestion(this.state.turns.at(-1))?.id;
     return this.toQuestion({
       stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked,
@@ -947,7 +967,7 @@ export class SessionChat {
     prompt: ChatPermissionPrompt,
     choice: number,
     note: string | null = null,
-    onDropped?: () => void,
+    onDropped?: QuestionAnswer['onDropped'],
   ): boolean {
     const type = this.type;
     if (!type || this.state.permission?.id !== prompt.id) return false;

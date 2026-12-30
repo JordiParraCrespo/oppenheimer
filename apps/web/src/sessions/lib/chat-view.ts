@@ -20,7 +20,10 @@ export type SessionView = 'terminal' | 'chat';
 export const DEFAULT_SESSION_VIEW: SessionView = 'chat';
 
 /**
- * The view a share opens on. A guest is not told which agent it is nor when it waits, so their chat draws no card for a dialog up in the terminal: it only holds a message until that is answered.
+ * The view a share opens on. A guest is not told which agent it is nor when it
+ * waits, so their chat draws no card for a permission, or for anything else up
+ * in the terminal but the agent's own questions: it only holds a message until
+ * that is answered.
  */
 export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
 

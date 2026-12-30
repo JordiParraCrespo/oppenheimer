@@ -42,7 +42,7 @@ export async function pasteFiles(
     const landed: string[] = [];
     let pasting = false;
     let asked = false;
-    let release: (() => void) | null = null;
+    let release: ((left: boolean) => void) | null = null;
     const off = chat.subscribe(() => {
       asked ||= pasting && chat.snapshot().asking === 'open';
     });
@@ -65,7 +65,7 @@ export async function pasteFiles(
       return stopped(error instanceof Error ? error : new Error(String(error)));
     } finally {
       off();
-      release?.();
+      release?.(!emptied && landed.length > 0);
     }
     if (!asked) return { stopped: false };
   }

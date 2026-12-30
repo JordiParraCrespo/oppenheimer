@@ -657,7 +657,7 @@
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read",
-      "closed": "The question did not open. Words left unsent in the terminal keep it closed: clear them there, then answer again."
+      "closed": "The question did not open. Words left unsent in the terminal keep it closed: clear them there, then try again."
     },
     "terminalWait": {
       "title": "{{agent}} is waiting for you",

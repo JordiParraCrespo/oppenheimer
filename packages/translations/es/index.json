@@ -122,6 +122,7 @@
         "next": "Siguiente",
         "submit": "Enviar respuestas",
         "dismiss": "Descartar",
+        "dismissing": "Descartando…",
         "sending": "Enviando tus respuestas…",
         "previous": "Pregunta anterior",
         "nextQuestion": "Pregunta siguiente",
@@ -1766,7 +1767,7 @@
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta",
-        "closed": "La pregunta no se abrió. Un texto sin enviar en el terminal la mantiene cerrada: bórralo allí y responde otra vez."
+        "closed": "La pregunta no se abrió. Un texto sin enviar en el terminal la mantiene cerrada: bórralo allí y vuelve a intentarlo."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",

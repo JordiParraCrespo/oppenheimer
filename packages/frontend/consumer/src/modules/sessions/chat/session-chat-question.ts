@@ -14,15 +14,23 @@ interface Prompt {
   busy: () => boolean;
   /** Types the keys that empty it. */
   empty: () => void;
+  /** An answer waits now, or no longer does. */
+  onWaiting: (waiting: boolean) => void;
 }
+
+/**
+ * Why an answer was not typed: the question stayed closed, or it (or the
+ * terminal) went before the answer could be.
+ */
+export type AnswerDropped = 'closed' | 'gone';
 
 /** An answer to a question on the screen: its keys, and what it needs to know. */
 export interface QuestionAnswer {
   type: () => void;
   /** Whether it is still the question that was answered. */
   stands: () => boolean;
-  /** It was not typed after all: the question went, or did not open. */
-  onDropped?: () => void;
+  /** It was not typed after all. */
+  onDropped?: (why: AnswerDropped) => void;
 }
 
 /**
@@ -38,27 +46,42 @@ export class HeldQuestion {
 
   constructor(private readonly prompt: Prompt) {}
 
+  get waiting(): boolean {
+    return this.answer !== null;
+  }
+
   /** Opens the question and types the answer. False while another answer waits. */
   open(answer: QuestionAnswer): boolean {
     if (this.answer) return false;
     this.answer = answer;
     this.tries = 0;
+    this.prompt.onWaiting(true);
     this.step();
     return true;
   }
 
   /** The screen was read again. */
   read(): void {
-    if (this.answer && this.prompt.asking() === 'open') this.next(() => this.settle(), READ_MS);
+    if (!this.answer) return;
+    const asking = this.prompt.asking();
+    if (asking === 'open') this.next(() => this.settle(), READ_MS);
+    // The notice left, and the question is drawn after it: later on a slow connection.
+    if (asking === null) this.next(() => this.step(), OPENS_WITHIN_MS);
   }
 
-  /** The terminal went: nothing can be typed. */
-  drop(): void {
+  /** Lets go of the answer that waits, untyped. */
+  drop(why: AnswerDropped = 'gone'): void {
+    const answer = this.take();
+    answer?.onDropped?.(why);
+  }
+
+  private take(): QuestionAnswer | null {
     const { answer } = this;
     this.answer = null;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
-    answer?.onDropped?.();
+    if (answer) this.prompt.onWaiting(false);
+    return answer;
   }
 
   private step(): void {
@@ -66,7 +89,7 @@ export class HeldQuestion {
     if (!this.prompt.busy()) {
       // Neither held nor open for this long, it went away.
       if (!held || this.tries === TRIES) {
-        this.drop();
+        this.drop(held ? 'closed' : 'gone');
         return;
       }
       this.tries += 1;
@@ -82,12 +105,12 @@ export class HeldQuestion {
 
   private settle(): void {
     const { answer } = this;
-    if (!answer || this.prompt.asking() !== 'open' || !answer.stands()) {
-      this.drop();
+    const asking = this.prompt.asking();
+    if (!answer || asking !== 'open' || !answer.stands()) {
+      this.drop(asking === 'held' ? 'closed' : 'gone');
       return;
     }
-    this.answer = null;
-    this.timer = null;
+    this.take();
     answer.type();
   }
 }

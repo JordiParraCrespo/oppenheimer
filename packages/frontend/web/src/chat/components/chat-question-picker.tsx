@@ -32,9 +32,10 @@ const answered = (answer: ChatAnswer | undefined) =>
  * together, and Dismiss is the caller's (`onDismiss`): in a
  * session it presses the agent's stop key, which declines.
  * Nothing reaches the agent until then, so moving back and forth changes
- * nothing there. `onAnswer` and `onDismiss` say whether it went, and call
+ * nothing there. `onAnswer` and `onDismiss` say whether it went, and may call
  * `onDropped` when it turns out later that it did not: the panel then stays, its
- * answers kept, to be sent again.
+ * answers kept, to be sent again (a session's; a bot's card starts over). No
+ * Dismiss is drawn without `onDismiss`, where nothing can decline.
  */
 export function ChatQuestionPicker({
   questions,
@@ -43,19 +44,19 @@ export function ChatQuestionPicker({
 }: {
   questions: readonly ChatPickerQuestion[];
   onAnswer: (answers: ChatAnswer[], onDropped: () => void) => boolean;
-  onDismiss: (onDropped: () => void) => boolean | void;
+  onDismiss?: (onDropped: () => void) => boolean;
 }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<ChatAnswer[]>(() => questions.map(() => UNANSWERED));
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<'answers' | 'dismissal' | null>(null);
   const question = questions[index];
   if (!question) return null;
   const answer = answers[index] ?? UNANSWERED;
   const last = index === questions.length - 1;
   const ready = answers.every(answered);
 
-  const retry = () => setSent(false);
+  const retry = () => setSent(null);
 
   const update = (next: ChatAnswer) => {
     const held = answers.map((current, i) => (i === index ? next : current));
@@ -65,11 +66,12 @@ export function ChatQuestionPicker({
 
   function submit(held: ChatAnswer[]) {
     if (sent || !held.every(answered)) return;
-    setSent(onAnswer(held, retry));
+    setSent(onAnswer(held, retry) ? 'answers' : null);
   }
 
   function dismiss() {
-    setSent(onDismiss(retry) === true);
+    if (sent) return;
+    setSent(onDismiss?.(retry) ? 'dismissal' : null);
   }
 
   function pick(option: number) {
@@ -116,7 +118,7 @@ export function ChatQuestionPicker({
         <Textarea
           rows={1}
           value={answer.other ?? ''}
-          disabled={sent}
+          disabled={sent !== null}
           onChange={(event) => {
             const other = event.target.value;
             // One choice is the option or the words, never both.
@@ -135,7 +137,7 @@ export function ChatQuestionPicker({
       foot={
         <>
           <span className="flex-1">
-            {sent
+            {sent === 'answers'
               ? t('common.chat.question.sending')
               : t(
                   question.multiSelect
@@ -144,14 +146,23 @@ export function ChatQuestionPicker({
                   { last: question.options.length },
                 )}
           </span>
-          <Button variant="ghost" size="sm" disabled={sent} onClick={dismiss}>
-            {t('common.chat.question.dismiss')}
-          </Button>
+          {onDismiss ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={sent !== null}
+              pending={sent === 'dismissal'}
+              pendingLabel={t('common.chat.question.dismissing')}
+              onClick={dismiss}
+            >
+              {t('common.chat.question.dismiss')}
+            </Button>
+          ) : null}
           {last ? (
             <Button
               size="sm"
-              disabled={!ready}
-              pending={sent}
+              disabled={!ready || sent !== null}
+              pending={sent === 'answers'}
               pendingLabel={t('common.chat.question.sending')}
               onClick={() => submit(answers)}
             >

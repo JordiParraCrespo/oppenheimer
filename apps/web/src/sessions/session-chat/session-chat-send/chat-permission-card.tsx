@@ -49,6 +49,7 @@ export function ChatPermissionCard({
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
   const dismissal = refusal ?? choices.find((choice) => choice.kind === 'back');
   const answered = picked !== null;
+  const writing = noting && !answered;
   // With no call to read it off, each line the dialog says, past its `$`.
   const commands = call ? [call.kind === 'command' ? call.target : null] : prompt.detail;
   const caution = commands.some((said) => riskyCommand(said?.replace(/^\$\s/, '') ?? ''));
@@ -72,7 +73,7 @@ export function ChatPermissionCard({
       onChoose={(index) => choose(choices[index])}
       onDismiss={() => choose(dismissal)}
       foot={
-        noting && refusal ? (
+        writing && refusal ? (
           <div className="flex w-full flex-col gap-2">
             <Textarea
               rows={1}
@@ -101,7 +102,7 @@ export function ChatPermissionCard({
               <Button
                 size="sm"
                 variant="destructive"
-                disabled={!note.trim() || answered}
+                disabled={!note.trim()}
                 onClick={() => choose(refusal, note)}
               >
                 {t('sessions.chat.permission.sendNote')}

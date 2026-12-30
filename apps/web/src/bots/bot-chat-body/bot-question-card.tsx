@@ -36,7 +36,10 @@ export function BotQuestionCard({ botId }: { botId: string }) {
           });
           return true;
         }}
-        onDismiss={() => dismiss.mutate({ id: botId, questionId: card.id })}
+        onDismiss={() => {
+          dismiss.mutate({ id: botId, questionId: card.id });
+          return true;
+        }}
       />
       <ErrorAlert
         error={failed}

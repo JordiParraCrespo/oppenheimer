@@ -64,6 +64,7 @@ function sharedRead(chat: SessionChat): () => ChatState {
         next.sending === shared.sending &&
         next.starting === shared.starting &&
         next.asking === shared.asking &&
+        next.answering === shared.answering &&
         next.status === shared.status &&
         next.older === shared.older &&
         next.interruptible === shared.interruptible &&

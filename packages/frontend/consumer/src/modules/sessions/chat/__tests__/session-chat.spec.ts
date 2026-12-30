@@ -797,6 +797,7 @@ describe('SessionChat', () => {
       interruptible: true,
       starting: false,
       asking: null,
+      answering: false,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -2588,6 +2589,37 @@ describe('a question held back until the prompt is empty', () => {
     await vi.advanceTimersByTimeAsync(500);
     await open(chat);
     expect(typed).toEqual(['CLEAR', '\u001b']);
+    // Held again later, nothing is left to empty the prompt under a draft.
+    chat.setAsking('held');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(typed).toEqual(['CLEAR', '\u001b']);
+  });
+
+  // What breaks this: a slow connection, where the notice is gone for longer
+  // than it had left to wait, losing the answer; or a second press taken then.
+  it('waits for a question that opens late, and says meanwhile that it is not answered', async () => {
+    const { chat, typed } = held();
+    chat.interrupt();
+    expect(chat.snapshot().answering).toBe(true);
+    await vi.advanceTimersByTimeAsync(1300);
+    chat.setAsking(null);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(chat.interrupt()).toBe(false);
+    expect(chat.snapshot().answering).toBe(true);
+    await open(chat);
+    expect(typed).toEqual(['CLEAR', '\u001b']);
+    expect(chat.snapshot().answering).toBe(false);
+  });
+
+  // What breaks this: a dead connection's reason, or none, for a draft that
+  // keeps the question closed.
+  it('says that it stayed closed when emptying the prompt did not open it', async () => {
+    const { chat, typed } = held();
+    const dropped = vi.fn();
+    chat.interrupt(dropped);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(typed).toEqual(['CLEAR', 'CLEAR', 'CLEAR']);
+    expect(dropped.mock.calls).toEqual([['closed']]);
   });
 
   // What breaks this: digits meant for one question typed into the next, where
@@ -2602,17 +2634,29 @@ describe('a question held back until the prompt is empty', () => {
         chat.apply({ entries: [asked('q2')] });
         await vi.advanceTimersByTimeAsync(0);
       },
+      // It opened, and was answered in the terminal before it was read.
+      async (chat: SessionChat) => {
+        chat.setAsking('open');
+        await vi.advanceTimersByTimeAsync(20);
+        chat.setAsking(null);
+        await vi.advanceTimersByTimeAsync(3000);
+      },
     ]) {
-      const { chat, typed } = held();
-      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asked('q1')] });
-      const dropped = vi.fn();
-      const questions = [{ question: 'q1?', header: null, multiSelect: false, options: [] }];
-      expect(chat.answer(questions, [{ picks: [0], other: null }], null, dropped)).toBe(true);
-      await goes(chat);
-      await open(chat);
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(typed).toEqual(['CLEAR']);
-      expect(dropped).toHaveBeenCalledTimes(1);
+      for (const dismisses of [false, true]) {
+        const { chat, typed } = held();
+        chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asked('q1')] });
+        const dropped = vi.fn();
+        const questions = [{ question: 'q1?', header: null, multiSelect: false, options: [] }];
+        const went = dismisses
+          ? chat.interrupt(dropped)
+          : chat.answer(questions, [{ picks: [0], other: null }], null, dropped);
+        expect(went).toBe(true);
+        await goes(chat);
+        await open(chat);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(typed).toEqual(['CLEAR']);
+        expect(dropped.mock.calls).toEqual([['gone']]);
+      }
     }
   });
 
@@ -2630,8 +2674,17 @@ describe('a question held back until the prompt is empty', () => {
     release();
     expect(dropped).toHaveBeenCalledTimes(1);
     lend();
+    await vi.advanceTimersByTimeAsync(10_000);
     await open(chat);
     expect(typed).toEqual(['CLEAR']);
+
+    // Lent again before the last loan was given back.
+    chat.setAsking('held');
+    chat.interrupt(dropped);
+    lend();
+    expect(dropped).toHaveBeenCalledTimes(2);
+    await open(chat);
+    expect(typed).toEqual(['CLEAR', 'CLEAR']);
   });
 
   // What breaks this: Allow pressed while a message's files are on their way,
@@ -2713,7 +2766,42 @@ it('keeps what is queued until files on their way have gone with their message',
   expect(typed).toEqual([]);
   release();
   chat.send('With files', { files: 1 });
+  // Not on its heels: its Enter could answer that turn's first permission.
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed).toEqual(['With files', '\r']);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(typed).toEqual(['With files', '\r', 'CLEAR', 'Queued', '\r']);
   vi.useRealTimers();
+});
+
+// What breaks this: a file left in the prompt by an upload that failed going
+// with the queued message, and missing from the one that is tried again.
+it('keeps what is queued from files a failed upload left in the prompt', async () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data));
+  const release = chat.pastingFiles();
+  chat.post('Queued');
+  expect(chat.snapshot().queued).toHaveLength(1);
+  release(true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual([]);
+  chat.pastingFiles()();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual([]);
+  chat.send('With files', { files: 1 });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual(['With files', '\r', 'Queued', '\r']);
+  vi.useRealTimers();
+});
+
+// What breaks this: Dismiss locking the panel of a cloud session's chat, whose
+// source takes no key.
+it('declines nothing where the source cannot stop a turn', () => {
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { interruptible: false });
+  expect(chat.interrupt()).toBe(false);
+  expect(typed).toEqual([]);
 });
