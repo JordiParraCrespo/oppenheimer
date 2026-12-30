@@ -40,8 +40,8 @@ type attachment struct {
 	URI      string `json:"uri"`
 }
 
-// reading reads one Antigravity transcript from its start, pairing
-// tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
+// reading reads one Antigravity transcript, from its start or from where a
+// turn opens (OpensTurn), pairing tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
 // follow in order.
 type reading struct {
 	home string

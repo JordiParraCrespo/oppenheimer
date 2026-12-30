@@ -136,6 +136,13 @@ func follow(t *testing.T, reader Follower, session domain.Session, asks app.Chat
 	t.Cleanup(func() { cancel(); <-done })
 }
 
+// refuse makes the next batches fail, as a full queue does.
+func (r *Recorder) refuse(batches int) {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.Refuse, r.refused = batches, 0
+}
+
 // TailFirst checks that a session's chat goes tail first, and that its last
 // turns with every older page asked for are the chat a reader that asks for
 // none gets: every entry once, in order. The conversation has more turns than
@@ -155,6 +162,8 @@ func TailFirst(t *testing.T, reader Follower, session domain.Session) {
 	}
 	for before > 0 {
 		from := sink.count()
+		// The link's queue is full as the page goes out: what it refuses is offered again.
+		sink.refuse(1)
 		older <- before
 		Eventually(t, "an older page", func() bool {
 			n := sink.count()
