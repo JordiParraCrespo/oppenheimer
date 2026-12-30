@@ -148,6 +148,13 @@ describe('Markdown', () => {
     expect(paragraphs('ol > li:first-child > p')).toEqual(['Wake it.', 'Wait a minute.']);
     expect(paragraphs('ul > li > div > p')).toEqual(['Ship.', 'Then tell me.']);
     expect(view('- One\n- Two').querySelector('li p')).toBeNull();
+    const fold = view(
+      '- a\n\n  <details><summary>s</summary>\n\n  First.\n\n  Second.\n\n  </details>',
+    );
+    expect([...fold.querySelectorAll('details > p')].map((p) => p.textContent)).toEqual([
+      'First.',
+      'Second.',
+    ]);
     // What a find counts and a preview shows keeps them apart too.
     expect(markdownText('- Wake it.\n\n  Wait.')).toMatch(/Wake it\.\n+Wait\./);
   });
