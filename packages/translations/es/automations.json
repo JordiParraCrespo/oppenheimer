@@ -406,7 +406,6 @@
     "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
     "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
     "open": "Abrir sesión",
-    "opening": "Abriendo",
     "backToAutomation": "Volver a la automatización"
   },
   "routines": {

@@ -262,7 +262,7 @@ export const CLOSE_WATCH_MS = 60_000;
  *
  * A restart records a request, not an outcome: the row stays stopped until the
  * host says it brought the terminal back, which is a clone-free relaunch and
- * takes seconds. Without the watch the pane sits on "the turn has ended" until
+ * takes seconds. Without the watch the pane sits on its skeleton until
  * something else refetches, which is a reload the reader should not have to
  * think of. A host that is offline never answers, and the watch stops asking.
  */

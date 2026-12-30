@@ -170,6 +170,11 @@ export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
   return useChatRead(chat, select);
 }
 
+/** Whether the chat has held a turn since this tab began keeping it (`session-chats.ts`), also once it is emptied. */
+export function useChatSpoken(chat: SessionChat): boolean {
+  return useChatRead(chat, () => chat.snapshot().spoken);
+}
+
 /** Whether the host holds turns before the first one the chat holds, and whether a page of them is coming. */
 export function useChatOlder(chat: SessionChat): ChatState['older'] {
   const older = () => chat.snapshot().older;

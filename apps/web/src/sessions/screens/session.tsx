@@ -50,12 +50,7 @@ export function SessionScreen({
    * module's, the run's vocabulary is the automations module's, and
    * neither imports the other.
    */
-  closed?: (session: {
-    name: string;
-    branch: string | null;
-    restart: () => void;
-    restarting: boolean;
-  }) => ReactNode;
+  closed?: (session: { name: string; branch: string | null; restart: () => void }) => ReactNode;
 }) {
   const { t } = useTranslation();
 

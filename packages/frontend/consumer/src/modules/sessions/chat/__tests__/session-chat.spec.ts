@@ -1093,6 +1093,7 @@ describe('SessionChat', () => {
       available: true,
       loading: false,
       turns: [],
+      spoken: true,
       start: null,
       queued: [],
       sending: [],
@@ -2286,6 +2287,19 @@ describe('a chat kept for the next pane', () => {
     chat.apply({ history: 'end', entries: lines.slice(20) });
     expect(chat.snapshot().turns).toHaveLength(60);
     vi.useRealTimers();
+  });
+
+  it('has spoken from its first turn on, emptied and left mid-load as it may be', () => {
+    // What breaks this: a chat emptied with `/clear` and opened again, taken
+    // for one nobody has said anything in, so its start is drawn again.
+    const chat = new SessionChat();
+    expect(chat.snapshot().spoken).toBe(false);
+    chat.apply({ reset: true, entries: lines.slice(0, 2) });
+    expect(chat.snapshot().spoken).toBe(true);
+    chat.apply({ reset: true, entries: [] });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.detach();
+    expect(chat.snapshot()).toMatchObject({ turns: [], spoken: true });
   });
 
   it('never types a message queued in one visit into a later one', () => {

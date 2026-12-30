@@ -23,13 +23,11 @@ import { useTranslation } from 'react-i18next';
 export function RunClosed({
   branch,
   onOpen,
-  opening,
   backToAutomation,
 }: {
   /** The run's branch, when its worktree still names one. */
   branch: string | null;
   onOpen: () => void;
-  opening: boolean;
   backToAutomation: ReactElement;
 }) {
   const { t } = useTranslation();
@@ -48,11 +46,7 @@ export function RunClosed({
         </EmptyState.Description>
       </EmptyState.Header>
       <EmptyState.Content>
-        <Button
-          onClick={onOpen}
-          pending={opening}
-          pendingLabel={t('automations.runClosed.opening')}
-        >
+        <Button onClick={onOpen}>
           <Terminal />
           {t('automations.runClosed.open')}
         </Button>
