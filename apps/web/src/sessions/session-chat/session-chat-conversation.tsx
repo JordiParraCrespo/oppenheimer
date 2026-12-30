@@ -8,14 +8,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { ChatStart } from '../lib/chat-view';
 import { CommandTailContext } from './hooks/use-command-tail';
+import { drawnTurns } from './lib/start-turn';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatLoading } from './session-chat-loading';
 import { SessionChatPlaceholder } from './session-chat-placeholder';
 import { SessionChatSending } from './session-chat-sending';
 import { SessionChatTurn } from './session-chat-turn/session-chat-turn';
-
-/** The start's own turn, until the agent's first one takes its place. */
-const STARTING = 'starting';
 
 /**
  * What the chat's column holds: a line while the history is still arriving, an
@@ -63,7 +61,8 @@ export function SessionChatConversation({
       </SessionChatPlaceholder>
     );
   }
-  const drawsStart = starting && start.task !== null;
+  const turns = drawnTurns(shown, { start, first });
+  const drawsStart = starting && turns.length > 0;
   // The history is still arriving: the conversation is drawn once it has, at
   // its end, so until then the column says so.
   if (loading && !drawsStart) return <SessionChatLoading agent={agent} />;
@@ -74,10 +73,6 @@ export function SessionChatConversation({
       </SessionChatPlaceholder>
     );
   }
-  const turns = drawsStart ? [STARTING] : shown;
-  // The first turn takes the start's place on the page, not only on the
-  // screen: what the person sent stays where it stands.
-  const inStartsPlace = start?.task && first === 0 ? turns[0] : null;
   return (
     <CommandTailContext.Provider value={chat}>
       <ChatTranscript className="max-w-none">
@@ -96,14 +91,14 @@ export function SessionChatConversation({
             <LoaderIcon aria-hidden className="size-4 text-fg-subtle motion-safe:animate-spin" />
           </div>
         ) : null}
-        {turns.map((id) => (
+        {turns.map(({ id, key, start: standsFor }) => (
           <SessionChatTurn
-            key={id === inStartsPlace ? STARTING : id}
+            key={key}
             chat={chat}
             id={id}
             found={found === id}
             timed={writingIsTimed(agent)}
-            start={drawsStart ? start : null}
+            start={standsFor}
           />
         ))}
         <SessionChatSending chat={chat} />
