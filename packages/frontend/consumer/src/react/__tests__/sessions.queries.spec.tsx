@@ -273,9 +273,9 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
     result.current.close.mutate({ id: 'c-1' });
-    await vi.advanceTimersByTimeAsync(30_000);
+    await advance(30_000);
     expect(result.current.list.data).toEqual([]);
-    await vi.advanceTimersByTimeAsync(35_000);
+    await advance(35_000);
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
   });
 
@@ -323,7 +323,7 @@ describe('a deleted session', () => {
     result.current.close.mutate({ id: 'c-1' });
     await waitFor(() => expect(result.current.list.data).toEqual([]));
     // Well inside the watch, not at its end.
-    await vi.advanceTimersByTimeAsync(8_000);
+    await advance(8_000);
     await waitFor(() => expect(result.current.list.data?.[0]?.closeRefusal?.code).toBe('GIT_003'));
   });
 
@@ -379,17 +379,17 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
     result.current.close.mutate({ id: 'c-1' });
-    await vi.advanceTimersByTimeAsync(50_000);
+    await advance(50_000);
     result.current.close.mutate({ id: 'c-1' });
     // Past the first ask's window, inside the second's: still reading.
-    await vi.advanceTimersByTimeAsync(20_000);
+    await advance(20_000);
     const at70 = findAll.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(10_000);
+    await advance(10_000);
     expect(findAll.mock.calls.length).toBeGreaterThan(at70);
     // Past the second window: the reads stop.
-    await vi.advanceTimersByTimeAsync(40_000);
+    await advance(40_000);
     const after = findAll.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(10_000);
+    await advance(10_000);
     expect(findAll).toHaveBeenCalledTimes(after);
   });
 });
