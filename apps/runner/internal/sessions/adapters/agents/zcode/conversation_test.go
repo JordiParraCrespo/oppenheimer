@@ -15,6 +15,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -79,7 +80,7 @@ func follow(t *testing.T, db, directory string, created time.Time, sink *chattes
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = zcode.Conversations{Database: db}.Follow(ctx, session, 64<<10, 256, sink.Emit)
+		_ = zcode.Conversations{Database: db}.Follow(ctx, session, 64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }
@@ -298,4 +299,24 @@ func TestASavedZCodeConversationReadsAsItsSavedChat(t *testing.T) {
 	follow(t, z.path, saved.Sessions[0].Directory, time.UnixMilli(saved.Sessions[0].Created), sink)
 	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) > 0 })
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// A chat of ZCode's goes tail first. What breaks this: a page's place counted
+// from the messages ZCode writes for the model alone too, which the reads
+// leave out.
+func TestAZCodeChatGoesTailFirst(t *testing.T) {
+	z, dir, start := newDatabase(t), t.TempDir(), time.UnixMilli(1_795_000_000_000)
+	z.conversation(t, "sess_mine", dir, start.UnixMilli()+1)
+	for i := range int64(100) {
+		at := start.UnixMilli() + 10*i
+		z.message(t, "sess_mine", fmt.Sprintf("msg_%03da", i), at,
+			`{"role":"user","time":{"created":1795000000001}}`, fmt.Sprintf(`{"type":"text","text":"turn %d"}`, i))
+		z.message(t, "sess_mine", fmt.Sprintf("msg_%03db", i), at+1,
+			`{"role":"user","time":{"created":1795000000002},"metadata":{"visibility":"model-only"}}`, `{"type":"text","text":"the date"}`)
+		z.message(t, "sess_mine", fmt.Sprintf("msg_%03dc", i), at+2,
+			`{"role":"assistant","time":{"created":1795000000003,"completed":1795000000009},"modelId":"glm-5.3"}`,
+			`{"type":"text","text":"Done.","time":{"start":1795000000006,"end":1795000000008}}`)
+	}
+	chattest.TailFirst(t, zcode.Conversations{Database: z.path},
+		domain.Session{Agent: domain.AgentZCode, Place: domain.PlaceFolder, Folder: dir, Created: start})
 }

@@ -15,7 +15,6 @@ import (
 // day, and one made to is taken off here.
 var sendsWholeHistory = []domain.Agent{
 	domain.AgentHermes,
-	domain.AgentZCode,
 }
 
 // Every agent's chat goes tail first: an attach sends the last turns and the
