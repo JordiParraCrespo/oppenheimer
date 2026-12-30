@@ -30,6 +30,21 @@ describe('calendar days', () => {
     expect(calendarDaysCovered('2026-01-01', '2026-01-31')).toBe(31);
   });
 
+  // The console asks for a picked period as it comes out of here: a day too many, and the API refuses it.
+  it.each([
+    [
+      'of exactly the most days stays whole',
+      '2026-01-01',
+      '2026-01-07',
+      '2026-01-01',
+      '2026-01-07',
+    ],
+    ['a day longer loses its first', '2026-01-01', '2026-01-08', '2026-01-02', '2026-01-08'],
+    ['picked backwards is put in order', '2026-01-07', '2026-01-01', '2026-01-01', '2026-01-07'],
+  ])('a range %s', (_range, from, to, first, last) => {
+    expect(lastCalendarDaysOf(from, to, 7)).toEqual({ from: first, to: last });
+  });
+
   it.each([
     ['2026-12-28', '2026-12-28'],
     ['2026-12-27', '2026-12-21'],

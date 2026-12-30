@@ -2,6 +2,7 @@ export {
   addCalendarDays,
   calendarDaysBetween,
   calendarDaysCovered,
+  lastCalendarDaysOf,
   mondayOf,
 } from './calendar-day.js';
 export { Clock, FakeClock, systemClock } from './clock.js';
