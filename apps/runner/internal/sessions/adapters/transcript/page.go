@@ -58,12 +58,13 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 		return app.TranscriptPage{}, err
 	}
 	size, conversation := info.Size(), conversationName(path)
-	read := func(start int64) (app.TranscriptPage, error) {
+	read := func(start int64, inside bool) (app.TranscriptPage, error) {
 		t := source.Transcriber()
 		if paged, ok := source.(chat.PageSource); ok {
 			t = paged.PageTranscriber()
 		}
 		page, err := readPage(path, start, size, info.ModTime(), t, req)
+		page.Partial = page.Partial || inside && !chat.ReadsLinesAlone(t)
 		page.Conversation = conversation
 		return page, err
 	}
@@ -71,16 +72,16 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	if req.Conversation == "" {
 		cut, ok := source.(chat.TurnCutter)
 		if !ok {
-			return read(0)
+			return read(0, false)
 		}
 		// The fewest turns back that still reach the end, from chat.TailTurns
 		// down: a page that stops short of the end is not its tail.
 		for turns := chat.TailTurns; ; turns /= 2 {
-			start, err := pageStart(path, size, turns, cut.OpensTurn)
+			start, inside, err := pageStart(path, size, turns, cut.OpensTurn)
 			if err != nil {
 				return app.TranscriptPage{}, err
 			}
-			page, err := read(start)
+			page, err := read(start, inside)
 			if err != nil || page.AtEnd || turns <= 1 {
 				return page, err
 			}
@@ -88,11 +89,11 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	}
 	if req.Conversation != conversation || req.After < 0 || req.After > size ||
 		(req.After > 0 && !lineStartsAt(path, req.After)) {
-		page, err := read(0)
+		page, err := read(0, false)
 		page.Restarted = true
 		return page, err
 	}
-	return read(req.After)
+	return read(req.After, req.After > 0)
 }
 
 // conversationName is what a conversation is called on the link: a digest
@@ -120,9 +121,6 @@ func conversationName(path string) string {
 // reached the end of what is written.
 func readPage(path string, start, size int64, modified time.Time, t chat.Transcriber, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
 	page := app.TranscriptPage{Entries: []string{}, From: start, Next: start}
-	_, byLine := t.(chat.LineByLine)
-	_, byLines := t.(chat.LineEntries)
-	page.Partial = !byLine && !byLines && start > 0
 	file, err := os.Open(path) //nolint:gosec // the conversation's own file, found by the source's finder
 	if err != nil {
 		return page, err
@@ -134,7 +132,7 @@ func readPage(path string, start, size int64, modified time.Time, t chat.Transcr
 	lines := bufio.NewReaderSize(io.LimitReader(file, size-start), 64<<10)
 
 	p := newPageTally(start, req)
-	p.byLine = byLines
+	_, p.byLine = t.(chat.LineEntries)
 	full, atEnd := false, false
 	for p.next-start < followReadMax {
 		line, whole, err := nextLine(lines, lineReadMax)
