@@ -105,7 +105,8 @@ export function readQwen(
     detail: phrase ? (clock?.replace(/\s+/g, ' ') ?? null) : null,
   };
   if (tail) return { ...said, tail: { ...tail, lines: clip(tail.lines) } };
-  return phrase ? said : null;
+  // At work with no phrase is still at work, which null would deny.
+  return said;
 }
 
 /** Whether its prompt is drawn, between its rules, with no turn running and nothing asked. */

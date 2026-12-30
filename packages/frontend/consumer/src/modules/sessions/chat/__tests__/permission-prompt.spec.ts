@@ -863,11 +863,18 @@ describe('SessionChat.answerPermission', () => {
   // What breaks this: the note typed among the paths of files being pasted.
   it('keeps the note until files on their way have gone', () => {
     const { chat, typed, prompt } = connected(FETCH);
+    chat.setAsking('open');
+    chat.post('Queued');
     chat.answerPermission(prompt, 2, 'Read the cached copy instead');
+    chat.setAsking(null);
     chat.pastingFiles();
     vi.runAllTimers();
     expect(typed).toEqual(['3']);
-    expect(chat.snapshot().queued).toMatchObject([{ text: 'Read the cached copy instead' }]);
+    // Ahead of what was queued: it says why the answer was no.
+    expect(chat.snapshot().queued).toMatchObject([
+      { text: 'Read the cached copy instead' },
+      { text: 'Queued' },
+    ]);
   });
 
   // What breaks this: a click on a card the screen has already replaced

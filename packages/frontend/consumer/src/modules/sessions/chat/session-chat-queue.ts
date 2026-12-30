@@ -61,11 +61,13 @@ export class MessageQueue {
     setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
   }
 
-  add(text: string): void {
+  /** Adds one, last, or `first` for words that belong with an answer just given. */
+  add(text: string, { first = false }: { first?: boolean } = {}): void {
     this.ids += 1;
     const queued = this.chat.queued();
     if (queued.length === 0) this.during = this.chat.turns().at(-1)?.id ?? null;
-    this.chat.publish([...queued, { id: `queued-${this.ids}`, text }]);
+    const added = { id: `queued-${this.ids}`, text };
+    this.chat.publish(first ? [added, ...queued] : [...queued, added]);
   }
 
   /** Takes one back; its text, if it was there. */

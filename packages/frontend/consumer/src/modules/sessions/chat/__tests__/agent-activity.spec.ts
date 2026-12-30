@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readCommandTail } from '../agent-activity';
 import {
   readAgentActivity as readActivity,
@@ -8,6 +8,7 @@ import {
   readAgentFailure,
 } from '../agent-screens';
 import { tailLinesOf } from '../chat-text';
+import { SessionChat } from '../session-chat';
 import * as captured from './claude-screens';
 import * as claude from './claude-working-screens';
 import * as grok from './grok-screens';
@@ -512,11 +513,38 @@ describe('Qwen Code', () => {
     expect(readAgentFailure(qwen.failedNarrow, 'qwen')).toBe(
       '400 This model does not take images.',
     );
+    const fullAccess = qwen.failed.map((row) => row.replace(/>(?= {3}Type your message)/, '*'));
+    expect(fullAccess).not.toEqual(qwen.failed);
+    expect(readAgentFailure(fullAccess, 'qwen')).toBe('400 This model does not take images.');
     // The one that failed is above the turn the person sent since.
     expect(readAgentFailure(qwen.refused, 'qwen')).toBeNull();
     // The error on it is the turn before's: this one was stopped as it retried.
     expect(readAgentAtRest(qwen.stoppedUnderFailure, 'qwen')).toBe(true);
     expect(readAgentFailure(qwen.stoppedUnderFailure, 'qwen')).toBeNull();
+  });
+
+  // What breaks this: a turn tried again in the terminal still said to have
+  // failed while it runs, its working line having no phrase, and a message
+  // typed into it.
+  it('takes a failed turn for one at work again once it runs, with or without a phrase', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    const read = (screen: readonly string[]) => {
+      chat.setAtRest(readAgentAtRest(screen, 'qwen'), readAgentFailure(screen, 'qwen'));
+      chat.setActivity(readActivity(screen, 'qwen'));
+    };
+    const sent = { type: 'user', uuid: 'u1', message: { role: 'user', content: 'bad' } };
+    chat.apply({ reset: true, entries: [JSON.stringify(sent)] });
+    read(qwen.failed);
+    vi.advanceTimersByTime(3000);
+    expect(chat.snapshot().turns).toMatchObject([{ working: false }]);
+    read(qwen.thinking);
+    expect(chat.snapshot()).toMatchObject({ activity: { verb: null }, turns: [{ working: true }] });
+    chat.post('Another');
+    expect(typed).toEqual([]);
+    vi.useRealTimers();
   });
 
   it('asks at a permission and at a question, and not while it works or rests', () => {

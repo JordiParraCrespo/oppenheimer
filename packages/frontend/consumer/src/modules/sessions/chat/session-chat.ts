@@ -950,7 +950,7 @@ export class SessionChat {
           () => {
             // Files that waited for the answer are on their way by now, or not yet.
             if (this.state.pasting) {
-              this.post(words);
+              this.queue.add(words, { first: true });
               return;
             }
             this.queue.goes();
