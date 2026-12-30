@@ -1,8 +1,6 @@
-import { PaginatedResponseDto } from '@oppenheimer/backend-core';
-import { AnalyticsBreakdownMetaDto } from './analytics-breakdown.response.dto';
-import { ToolAnalyticsToolDto } from './tool-analytics.response.dto';
+import { toolAnalyticsBreakdownResponseSchema } from '@oppenheimer/api-contracts/analytics';
+import { createZodDto } from 'nestjs-zod';
 
-export class ToolAnalyticsBreakdownResponseDto extends PaginatedResponseDto(
-  ToolAnalyticsToolDto,
-  AnalyticsBreakdownMetaDto,
+export class ToolAnalyticsBreakdownResponseDto extends createZodDto(
+  toolAnalyticsBreakdownResponseSchema,
 ) {}

@@ -162,9 +162,13 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	}
 	defer back.Close()
 	start = end
+	// next is the line that opens the turn after the one being read, nil when
+	// it is cut short of its end.
 	next, _ := lineOf(f.path, end)
-	ended := f.opens(next) // whether the turn being read ends where another opens
-	var turn []line        // the turn being read, its last line first
+	if !f.opens(next) {
+		next = nil
+	}
+	var turn []line // the turn being read, its last line first
 	var page [][]string
 	sent := 0
 	for len(page) < olderTurns {
@@ -183,13 +187,16 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 		if len(turn) == 0 || (far && !opened && len(page) > 0) {
 			break
 		}
-		said, from, size := f.turnEntries(turn, ended, olderSendMax)
+		said, from, size := f.turnEntries(turn, next, olderSendMax)
 		whole := from == turn[len(turn)-1].at
 		if len(page) > 0 && (!whole || sent+size > olderSendMax) {
 			break
 		}
+		next = nil
+		if opened {
+			next = turn[len(turn)-1].text
+		}
 		page, sent, start, turn = append(page, said), sent+size, from, nil
-		ended = opened
 		// The rest of a turn that was cut is the next page's, before any other.
 		if !whole || far || !ok {
 			break
@@ -203,10 +210,11 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 
 // turnEntries is what the lines of a turn, its last first, send, and where the
 // first line it is taken from starts: the turn's own, or, for one that sends
-// more than max, the earliest that keeps it under. ended is whether the line
-// after them opens another turn.
-func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []string, from int64, size int) {
+// more than max, the earliest that keeps it under. next is the line after them
+// when it opens another turn, or nil.
+func (f *follower) turnEntries(turn []line, next []byte, max int) (entries []string, from int64, size int) {
 	t := f.fresh()
+	readsFile(t, f.path)
 	said := make([][]string, len(turn))
 	say := func(i int, out [][]byte) {
 		for _, entry := range out {
@@ -218,8 +226,8 @@ func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []stri
 	for i, l := range slices.Backward(turn) {
 		say(i, lineAt(t, l.at, l.text, f.EntryMax))
 	}
-	if ender, ok := t.(chat.TurnEnder); ok && ended {
-		say(0, ender.EndTurn())
+	if ender, ok := t.(chat.TurnEnder); ok && next != nil {
+		say(0, ender.EndTurn(next))
 	}
 	kept := 0
 	for i, l := range turn {

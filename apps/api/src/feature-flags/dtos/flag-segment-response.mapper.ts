@@ -20,7 +20,7 @@ export class FlagSegmentResponseMapper
     dto.conditions = entity.conditions;
     dto.usedBy = usedBy;
     dto.updatedBy = entity.updatedBy;
-    dto.updatedAt = entity.updatedAt;
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 

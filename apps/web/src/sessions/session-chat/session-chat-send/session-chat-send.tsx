@@ -158,6 +158,7 @@ export function SessionChatSend({
     put: (file: File) => Promise<void>,
   ): Promise<ChatSendResult> {
     const landed: string[] = [];
+    if (!(await chat.started())) return { sent: false, landed };
     for (const { id, file } of held) {
       try {
         await put(file);
@@ -235,6 +236,7 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
+          starting={state.starting}
           context={latestContext(state.turns, state.status)}
           limits={{
             fiveHour: state.status?.fiveHour ?? null,

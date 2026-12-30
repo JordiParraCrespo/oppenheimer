@@ -9,7 +9,7 @@ export class AutomationTriggerResponseMapper {
     dto.position = trigger.position;
     dto.source = trigger.source;
     dto.event = trigger.eventType;
-    dto.nextFireAt = trigger.nextFireAt;
+    dto.nextFireAt = trigger.nextFireAt?.toISOString() ?? null;
     if (trigger.source === 'schedule') {
       const { days, ...schedule } = trigger.config;
       dto.schedule = {
