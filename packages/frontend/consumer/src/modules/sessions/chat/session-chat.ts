@@ -64,6 +64,8 @@ export interface ChatState {
    */
   loading: boolean;
   turns: ChatTurn[];
+  /** It has held a turn: a conversation, also once it is emptied (`/clear`). */
+  spoken: boolean;
   /**
    * What the agent said of itself as the conversation started; none until its
    * first line is held (`older`), and for a transcript that does not say.
@@ -163,6 +165,7 @@ const EMPTY: ChatState = {
   available: false,
   loading: false,
   turns: [],
+  spoken: false,
   start: null,
   queued: [],
   sending: [],
@@ -489,8 +492,11 @@ export class SessionChat {
       state.turns !== this.state.turns
         ? sameStart(state.start, this.heldFrom <= 0 ? this.transcript.start() : null)
         : state.start;
+    const spoken = this.state.spoken || state.turns.length > 0;
     this.state =
-      sending === state.sending && start === state.start ? state : { ...state, sending, start };
+      sending === state.sending && start === state.start && spoken === state.spoken
+        ? state
+        : { ...state, sending, start, spoken };
     if (this.state.sending.length > 0) this.sent.pace(this.busy());
     for (const listener of this.listeners) listener();
   }

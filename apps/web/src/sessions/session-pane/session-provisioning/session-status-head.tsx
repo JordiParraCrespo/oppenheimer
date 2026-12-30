@@ -1,9 +1,6 @@
-import type { ReactNode } from 'react';
-
 /**
  * The head of a session's wait: an eyebrow, the wait as a title, and a
- * muted lead line. "Starting your session" opens with it, and so does the
- * chat while its history arrives.
+ * muted lead line. "Starting your session" opens with it.
  */
 export function SessionStatusHead({
   eyebrow,
@@ -11,7 +8,7 @@ export function SessionStatusHead({
   lead,
 }: {
   eyebrow?: string;
-  title: ReactNode;
+  title: string;
   /** Drawn even when there is none, as the provisioning pane always has. */
   lead: string | null;
 }) {

@@ -48,6 +48,7 @@ export function SessionChat({
   sessionId,
   attach,
   coming = false,
+  isDown = false,
   start = null,
   waitingSince,
   onOpenTerminal,
@@ -62,8 +63,10 @@ export function SessionChat({
    */
   sessionId?: string;
   attach?: ChatAttach;
-  /** The host has not sent the chat yet: its start stands in the conversation's place, or a line that says it loads. */
+  /** The host has not sent the chat yet: its start stands in the conversation's place, or the ghost of its turns. */
   coming?: boolean;
+  /** The session has no terminal to type into, while a kept conversation is read: a message is held back. */
+  isDown?: boolean;
   /** The session was started a moment ago: drawn until its first turn comes. */
   start?: ChatStart | null;
   /** Since when the host says the agent waits on the person; null while it does not. */
@@ -143,7 +146,7 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               attach={attach}
-              coming={coming}
+              coming={coming || isDown}
               waitingSince={waitingSince}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}

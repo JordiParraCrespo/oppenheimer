@@ -100,7 +100,7 @@ export function SessionChatSend({
    * replies take none.
    */
   hostCommands?: boolean;
-  /** The host has not sent the chat yet, nor opened the terminal a message is typed into. */
+  /** Nothing takes a message yet: the chat, or the session's terminal, is on its way. */
   coming?: boolean;
   /** Since when the host says the agent waits on the person; null while it does not. */
   waitingSince?: Date | null;
@@ -115,7 +115,7 @@ export function SessionChatSend({
   const [refusal, setRefusal] = useState<string | null>(null);
   // The question an answer did not open: said while the agent holds it back.
   const [closed, setClosed] = useState<string | null>(null);
-  // Sent before the chat came: said until it does.
+  // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
   const last = state.turns.at(-1);
@@ -298,7 +298,7 @@ export function SessionChatSend({
           onStop={() => press((dropped) => chat.interrupt(dropped))}
           onSendQueued={(id) => chat.sendQueued(id)}
           onUnqueue={(id) => chat.unqueue(id)}
-          onCompact={() => chat.post('/compact')}
+          onCompact={() => (coming ? setEarly(true) : chat.post('/compact'))}
           // Claude Code's commands are the ones the menu knows; a host that
           // predates the project's list still takes the built-ins.
           suggestion={offeredSuggestion(last, state.suggestion)}
