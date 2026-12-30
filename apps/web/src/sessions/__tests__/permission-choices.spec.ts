@@ -111,7 +111,7 @@ describe('permissionStatus', () => {
       ]),
     );
     const said = (picked: number | null) =>
-      permissionStatus({ choices, picked, opening: false, caution: false, agent: 'ZCode' }, t);
+      permissionStatus({ choices, picked, opening: false, agent: 'ZCode' }, t);
     expect(said(null)).toBe('sessions.chat.permission.keys');
     expect(said(1)).toBe('sessions.chat.permission.declined');
   });
