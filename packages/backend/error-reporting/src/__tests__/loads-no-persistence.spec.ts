@@ -26,7 +26,9 @@ function typeormFilesLoadedBy(entry: string): string[] {
 beforeAll(() => {
   mkdirSync(join(PACKAGE_DIR, 'node_modules'), { recursive: true });
   dist = mkdtempSync(join(PACKAGE_DIR, 'node_modules', '.loads-no-persistence-'));
-  const tsc = createRequire(join(PACKAGE_DIR, 'package.json')).resolve('typescript/bin/tsc');
+  const tsc = createRequire(join(PACKAGE_DIR, 'package.json')).resolve(
+    '@oppenheimer/tsconfig/tsc-native.mjs',
+  );
   execFileSync(process.execPath, [tsc, '-p', 'tsconfig.json', '--outDir', dist], {
     cwd: PACKAGE_DIR,
     encoding: 'utf8',

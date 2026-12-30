@@ -53,7 +53,9 @@ beforeAll(() => {
   const target = join(scratch, 'node_modules', NAME);
   mkdirSync(target, { recursive: true });
   cpSync(join(PACKAGE_DIR, 'package.json'), join(target, 'package.json'));
-  const tsc = createRequire(join(PACKAGE_DIR, 'package.json')).resolve('typescript/bin/tsc');
+  const tsc = createRequire(join(PACKAGE_DIR, 'package.json')).resolve(
+    '@oppenheimer/tsconfig/tsc-native.mjs',
+  );
   execFileSync(process.execPath, [tsc, '-p', 'tsconfig.json', '--outDir', join(target, 'dist')], {
     cwd: PACKAGE_DIR,
     encoding: 'utf8',

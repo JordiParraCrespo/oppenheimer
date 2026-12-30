@@ -1,9 +1,8 @@
 {
-  "extends": "@oppenheimer/tsconfig/tsconfig.nestjs.json",
+  "extends": "@oppenheimer/tsconfig/tsconfig.node.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src",
-    "baseUrl": "./"
+    "rootDir": "./src"
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist", "**/*.spec.ts"]
