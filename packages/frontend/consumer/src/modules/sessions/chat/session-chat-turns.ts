@@ -66,8 +66,10 @@ export function buildTurns(
         const taken = takenAt(reading.prompt, index, entryAt, sidechain);
         writing.line(taken);
         // Sent while the agent worked: the turn it goes on from ran until then, its last tool included.
+        // `/compact` is stamped before the summary above it too, but the turn before it had ended.
         const ended = turns.at(-1);
-        if (ended && taken && reading.prompt.at && taken > reading.prompt.at) ended.lastAt = taken;
+        const sentAt = reading.prompt.at;
+        if (ended && taken && sentAt && taken > sentAt && !isSettled(ended)) ended.lastAt = taken;
         starts.push(index);
         open(turns, reading.prompt, reading.prompt.id, taken);
         continue;

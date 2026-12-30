@@ -823,6 +823,13 @@ describe('toTurns', () => {
       user('k', 'This session is being continued…', { isCompactSummary: true, ...at(time) });
     const [rested] = toTurns([...pushed, summary('09:55:00')]);
     expect(rested?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    // Claude Code 2.1.358 writes `/compact` under its summary, stamped with when it was typed.
+    const [asked] = toTurns([
+      ...pushed,
+      summary('09:55:00'),
+      user('c', '<command-name>/compact</command-name>', at('09:54:57')),
+    ]);
+    expect(asked?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
     const [busy] = toTurns([user('u1', 'Go'), call, summary('09:55:00')]);
     expect(busy?.lastAt?.toISOString()).toBe('2026-10-21T09:55:00.000Z');
   });
