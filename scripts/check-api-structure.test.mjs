@@ -578,6 +578,10 @@ test('a mapper is in the layer it serves, and not at the root of a module', () =
   for (const path of ['widget/dtos/widget.mapper.ts', 'widget/application/widget.mapper.ts']) {
     assert.deepEqual(kinds(check({ ...CONFORMING, [path]: '' })), ['file-name-not-admitted'], path);
   }
+  for (const layer of ['database', 'infrastructure']) {
+    const path = `widget/${layer}/widget-card-response.mapper.ts`;
+    assert.deepEqual(kinds(check({ ...CONFORMING, [path]: '' })), ['file-name-not-admitted'], path);
+  }
 });
 
 test('a response DTO built outside a mapper is reported; the mapper and the DTO file may build one', () => {
