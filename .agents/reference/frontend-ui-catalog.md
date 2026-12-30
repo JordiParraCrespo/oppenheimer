@@ -21,6 +21,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Label / value facts before moving on | `SummaryCard` | a `Card` of `div`s |
 | An onboarding step's opening | `StepHeader` | a hand-built eyebrow row |
 | A coding agent's logo | `AgentMark` | an `<img>` of a copied PNG |
+| The head of a Claude Code chat | `ClaudeCodeMascot`, once, where the conversation starts | a larger `AgentMark`, a redrawn character |
 | A text trigger in the composer's foot row | `ComposerToolButton` | a `Button variant="ghost"` |
 | Which agent and model drive a session | `AgentModelSelect` | two pickers |
 | How hard the agent thinks | `EffortPicker` | a dropdown of five words |
