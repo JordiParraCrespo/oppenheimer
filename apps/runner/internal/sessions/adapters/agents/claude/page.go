@@ -35,11 +35,7 @@ func (c Conversations) pageEntries(line []byte, max int) [][]byte {
 		}
 		return nil
 	}
-	out := chat.Entry{
-		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
-		IsMeta: in.IsMeta, IsSidechain: in.IsSidechain, IsCompactSummary: in.IsCompactSummary,
-		Message: chat.Message{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
-	}
+	out := in.entry()
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
 	}

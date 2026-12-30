@@ -1,6 +1,7 @@
 import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { describe, expect, it, vi } from 'vitest';
+import { speedOf } from '../chat-timing';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
@@ -729,6 +730,314 @@ describe('toTurns', () => {
     expect(turns).toHaveLength(1);
     expect(kinds(turns[0]?.steps ?? [])).toEqual(['output', 'task', 'tool:command']);
     expect(turns[0]?.working).toBe(true);
+  });
+
+  const at = (time: string) => ({ timestamp: `2026-10-21T${time}.000Z` });
+  const taskEnd = (uuid: string, status: string, time: string) =>
+    user(
+      uuid,
+      `<task-notification><status>${status}</status><summary>Dev server</summary></task-notification>`,
+      at(time),
+    );
+  const recap = (uuid: string, time: string) => ({
+    type: 'system',
+    subtype: 'away_summary',
+    uuid,
+    ...at(time),
+    message: { role: 'system', content: 'All pushed. Next is a final test.' },
+  });
+  const pushed = [
+    user('u1', 'Have we pushed everything?'),
+    assistant('a1', [{ type: 'text', text: 'Yes.' }], '2026-10-21T09:00:13.000Z'),
+  ];
+  const call = assistant('a1', [
+    { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+  ]);
+
+  // Regression: a session opened again the next day said "Working for 1195m"
+  // with a Stop button, over an answer that had taken 13 seconds.
+  it('leaves an answered turn as it ended when a resume says a task never finished', () => {
+    const [turn, ...rest] = toTurns([...pushed, taskEnd('n', 'stopped', '20:55:00')]);
+    expect(rest).toEqual([]);
+    expect(turn?.steps[1]).toMatchObject({
+      kind: 'task',
+      status: 'stopped',
+      summary: 'Dev server',
+    });
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    expect(turn?.idleMs).toBeUndefined();
+  });
+
+  it('is still working when a task is stopped in the middle of the work', () => {
+    const [turn] = toTurns([user('u1', 'Go'), call, taskEnd('n', 'stopped', '09:01:00')]);
+    expect(turn?.working).toBe(true);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:01:00.000Z');
+  });
+
+  it('is still working on what the host woke it for when a task is stopped', () => {
+    const [turn] = toTurns([
+      ...pushed,
+      user('w', '<oppenheimer from="schedule">Check the deploy</oppenheimer>', at('10:00:00')),
+      { ...taskEnd('n', 'stopped', '10:00:01'), queueTranscriptOnly: true },
+    ]);
+    expect(turn?.working).toBe(true);
+  });
+
+  it('shows a recap where it came, and leaves the turn as it ended', () => {
+    const [turn] = toTurns([...pushed, recap('s', '09:03:15')]);
+    expect(turn?.steps[1]).toEqual({
+      kind: 'recap',
+      id: 's',
+      at: new Date('2026-10-21T09:03:15.000Z'),
+      text: 'All pushed. Next is a final test.',
+    });
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+  });
+
+  it('adds up the waits before each task that woke the agent, and none for what it wrote on its own', () => {
+    const said = (uuid: string, time: string) =>
+      assistant(uuid, [{ type: 'text', text: 'Up.' }], `2026-10-21T${time}.000Z`);
+    const [turn] = toTurns([
+      ...pushed,
+      taskEnd('n1', 'completed', '10:00:13'),
+      said('a2', '10:00:30'),
+      said('a3', '10:00:40'),
+      taskEnd('n2', 'completed', '11:00:40'),
+    ]);
+    expect(turn?.idleMs).toBe(2 * 60 * 60 * 1000);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T11:00:40.000Z');
+  });
+
+  it('counts the wait before a task that ends after a command the CLI answered', () => {
+    const [turn] = toTurns([
+      user('c', '<command-name>/clear</command-name>\n<command-args></command-args>'),
+      user('o', '<local-command-stdout></local-command-stdout>', at('09:00:01')),
+      taskEnd('n', 'completed', '10:00:01'),
+    ]);
+    expect(turn?.idleMs).toBe(60 * 60 * 1000);
+  });
+
+  it('leaves an answered turn as it ended when the context is compacted while nobody works', () => {
+    const summary = (time: string) =>
+      user('k', 'This session is being continued…', { isCompactSummary: true, ...at(time) });
+    const [rested] = toTurns([...pushed, summary('09:55:00')]);
+    expect(rested?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    // Claude Code 2.1.358 writes `/compact` under its summary, stamped with when it was typed.
+    const [asked] = toTurns([
+      ...pushed,
+      summary('09:55:00'),
+      user('c', '<command-name>/compact</command-name>', at('09:54:57')),
+    ]);
+    expect(asked?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    const [busy] = toTurns([user('u1', 'Go'), call, summary('09:55:00')]);
+    expect(busy?.lastAt?.toISOString()).toBe('2026-10-21T09:55:00.000Z');
+  });
+
+  // Claude Code writes the end of a task its last process left behind without
+  // handing it over; the runner says so, whatever the status.
+  it('leaves an answered turn as it ended for any task the agent was not told of', () => {
+    const [turn] = toTurns([
+      ...pushed,
+      { ...taskEnd('n', 'failed', '20:55:00'), queueTranscriptOnly: true },
+    ]);
+    expect(turn?.steps[1]).toMatchObject({ status: 'failed', wakes: false });
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+  });
+
+  it.each([
+    ['completed', 'completed'],
+    ['failed', 'failed'],
+    ['killed', 'killed'],
+    ['a new one', 'unknown'],
+  ])('is at work on a task that ended %s and was handed to the agent', (status, read) => {
+    const [turn] = toTurns([...pushed, taskEnd('n', status, '09:10:13')]);
+    expect(turn?.working).toBe(true);
+    expect(turn?.steps[1]).toMatchObject({ status: read, wakes: true });
+    expect(turn?.idleMs).toBe(10 * 60 * 1000);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:10:13.000Z');
+  });
+
+  // The clock ran on for hours: closed in the middle of a call, the session was
+  // opened again and nobody was at work in it.
+  it('is over when Claude Code was closed in the middle of the work and opened again', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const [turn] = toTurns([user('u1', 'Go'), call, left]);
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt).toEqual(turn?.steps[0]?.at);
+    expect(turn?.steps[0]).toMatchObject({ call: { status: 'failed' } });
+    const summary = user('k', 'Continued…', { isCompactSummary: true, ...at('20:56:00') });
+    expect(toTurns([user('u1', 'Go'), call, left, summary])[0]?.working).toBe(false);
+    const after = assistant('a2', [{ type: 'text', text: 'Done.' }], '2026-10-21T21:00:00.000Z');
+    const [resumed] = toTurns([user('u1', 'Go'), call, left, summary, after]);
+    expect(resumed?.idleMs).toBe(
+      Date.parse('2026-10-21T21:00:00.000Z') - (turn?.lastAt?.getTime() ?? 0),
+    );
+  });
+
+  it('ends with its last result when Claude Code was closed after a call had finished', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const result = user(
+      'r1',
+      [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+      at('09:30:12'),
+    );
+    const [turn] = toTurns([user('u1', 'Go'), call, result, left]);
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:30:12.000Z');
+  });
+
+  it('times the answer that follows from the reopening, not from before the closing', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const said = assistant('a2', [{ type: 'text', text: 'Done.' }], '2026-10-21T20:55:10.000Z');
+    const message = { ...said.message, usage: { output_tokens: 500 } };
+    const [turn] = toTurns([user('u1', 'Go'), call, left, { ...said, message }]);
+    expect(turn && speedOf(turn)).toBe(50);
+  });
+
+  it('goes on from there when the agent does, without the hours it was closed', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const [turn] = toTurns([
+      user('u1', 'Go'),
+      call,
+      left,
+      assistant('a2', [{ type: 'text', text: 'Done.' }], '2026-10-21T21:00:00.000Z'),
+    ]);
+    expect(turn?.working).toBe(false);
+    const open = turn?.steps[0]?.at?.getTime() ?? 0;
+    expect(turn?.idleMs).toBe(Date.parse('2026-10-21T21:00:00.000Z') - open);
+    const next = assistant('a3', [
+      { type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'ls' } },
+    ]);
+    expect(toTurns([user('u1', 'Go'), call, left, next])[0]?.working).toBe(true);
+  });
+
+  it('is still working on a prompt the agent has not begun when an aside follows it', () => {
+    const left = { ...taskEnd('n', 'stopped', '09:00:05'), queueTranscriptOnly: true };
+    for (const aside of [left, recap('s', '09:00:05')]) {
+      const [turn] = toTurns([user('u1', 'Go'), aside]);
+      expect(turn?.working).toBe(true);
+      expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:05.000Z');
+    }
+  });
+
+  it('is at work when one line says a task was stopped and another completed', () => {
+    const [turn] = toTurns([
+      ...pushed,
+      user(
+        'n',
+        '<task-notification><status>stopped</status></task-notification><task-notification><status>completed</status></task-notification>',
+        at('09:10:13'),
+      ),
+    ]);
+    expect(turn?.working).toBe(true);
+  });
+
+  it('counts no wait before a wake stamped earlier than the answer', () => {
+    const [turn] = toTurns([...pushed, taskEnd('n', 'completed', '09:00:05')]);
+    expect(turn?.idleMs).toBeUndefined();
+  });
+
+  it('keeps a command the CLI answered done when a recap or an unfinished task follows', () => {
+    const [turn] = toTurns([
+      user('c', '<command-name>/clear</command-name>\n<command-args></command-args>'),
+      user('o', '<local-command-stdout></local-command-stdout>', at('09:00:01')),
+      recap('s', '09:03:15'),
+      taskEnd('n', 'stopped', '10:00:01'),
+    ]);
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:01.000Z');
+  });
+
+  it('ends a turn when it was interrupted', () => {
+    const [turn] = toTurns([
+      user('u1', 'Go'),
+      call,
+      user('i', '[Request interrupted by user]', at('09:02:00')),
+    ]);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:02:00.000Z');
+  });
+
+  it('is nobody’s work when all it holds is a recap', () => {
+    const [turn] = toTurns([recap('s', '09:03:15')]);
+    expect(turn?.prompt).toBeNull();
+    expect(turn?.working).toBe(false);
+  });
+
+  // A cloud session's lines come as Claude Code wrote them, the text beside
+  // `subtype` and no message around it.
+  it('reads the recap and the commands of a session no runner rewrote', () => {
+    const raw = (uuid: string, subtype: string, content: string, time: string) => ({
+      type: 'system',
+      subtype,
+      uuid,
+      content,
+      ...at(time),
+    });
+    const turns = toTurns([
+      ...pushed,
+      raw('s', 'away_summary', 'All pushed.', '09:03:15'),
+      raw('c', 'local_command', '<command-name>/context</command-name>', '09:04:00'),
+      raw('o', 'local_command', '<local-command-stdout>12%</local-command-stdout>', '09:04:01'),
+      raw('x', 'local_command', 'Copied to the clipboard', '09:05:00'),
+      raw('i', 'informational', '<command-name>/hidden</command-name>', '09:05:01'),
+    ]);
+    expect(turns).toHaveLength(2);
+    expect(turns[0]?.steps[1]).toMatchObject({ kind: 'recap', text: 'All pushed.' });
+    expect(turns[1]?.prompt).toMatchObject({
+      id: 'c',
+      text: '/context',
+      at: new Date('2026-10-21T09:04:00.000Z'),
+    });
+    expect(turns[1]?.steps).toMatchObject([{ kind: 'output', text: '12%' }]);
+    expect(turns[1]?.working).toBe(false);
+  });
+
+  it('shows what /recap printed as the recap it is, and its failure as an output', () => {
+    const asked = user('c', '<command-name>/recap</command-name>\n<command-args></command-args>');
+    const [turn] = toTurns([
+      asked,
+      user('o', '<local-command-stdout>All pushed.</local-command-stdout>'),
+    ]);
+    expect(turn?.steps).toEqual([
+      { kind: 'recap', id: 'o', at: new Date('2026-10-21T09:00:00.000Z'), text: 'All pushed.' },
+    ]);
+    expect(turn?.working).toBe(false);
+    const [failed] = toTurns([
+      asked,
+      user('o', '<local-command-stderr>No answer</local-command-stderr>'),
+    ]);
+    expect(failed?.steps).toMatchObject([{ kind: 'output', failed: true }]);
+  });
+
+  // A command written as `system` lines had no prompt, so its answer landed here.
+  it('does not move the end of a turn that had ended when a command prints under it', () => {
+    const [turn] = toTurns([
+      ...pushed,
+      user('o', '<local-command-stdout>12%</local-command-stdout>', at('12:00:00')),
+    ]);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+  });
+
+  it("shows none of the CLI's other lines as a recap", () => {
+    const [turn] = toTurns([...pushed, { ...recap('s', '09:03:15'), subtype: 'informational' }]);
+    expect(kinds(turn?.steps ?? [])).toEqual(['reply']);
+  });
+
+  it("keeps the wait for a background task out of the turn's clock", () => {
+    const [turn] = toTurns([
+      ...pushed,
+      taskEnd('n1', 'completed', '12:00:13'),
+      // The second lands before the agent wrote: it is at work already.
+      taskEnd('n2', 'completed', '12:00:20'),
+      assistant('a2', [{ type: 'text', text: 'It is up.' }], '2026-10-21T12:00:30.000Z'),
+    ]);
+    expect(turn?.idleMs).toBe(3 * 60 * 60 * 1000);
+    expect(turn?.working).toBe(false);
+    const [busy] = toTurns([user('u1', 'Go'), call, taskEnd('n', 'completed', '09:05:00')]);
+    expect(busy?.idleMs).toBeUndefined();
   });
 
   // Regression: `/context` showed its prompt and nothing under it, because
@@ -2103,6 +2412,42 @@ describe('a conversation sent tail first', () => {
     chat.loadOlder();
   });
 
+  it('still asks for the turns before its tail when the first read of a reconnect failed', () => {
+    // What breaks this: the empty reset a host sends after a read that failed
+    // taken as the whole conversation held, so the reset after it, which says
+    // where the tail starts, leaves the reader no way to the turns before it.
+    const asked: number[] = [];
+    const chat = new SessionChat();
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    const tail = { reset: true, history: 'end', before: 120, entries: turns(60, 100) } as const;
+    chat.apply(tail);
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    // Nothing is asked of a host that has not said what it holds.
+    expect(chat.loadOlder()).toBe(false);
+    chat.apply(tail);
+    expect(prompts(chat)).toHaveLength(40);
+    expect(chat.snapshot().older).toBe('more');
+    expect(chat.loadOlder()).toBe(true);
+    expect(asked).toEqual([120]);
+  });
+
+  it('has nothing older to ask for once a whole history came after an empty reset', () => {
+    // What breaks this: the place of the tail held before kept past the whole
+    // history, so the next tail has the first turns asked for and drawn twice.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ history: 'end', entries: turns(0, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    expect(chat.snapshot().older).toBe('none');
+  });
+
   it('draws a tail it cannot find among what it holds as a conversation of its own', () => {
     const chat = new SessionChat();
     chat.apply({ reset: true, history: 'end', entries: turns(0, 10) });
@@ -2129,6 +2474,24 @@ describe('a conversation sent tail first', () => {
     expect(prompts(chat)[0]).toBe('Prompt 60');
     expect(chat.loadOlder()).toBe(true);
     expect(asked).toEqual([900, 900]);
+  });
+
+  it('goes back to asking once connected, for a page wanted before', () => {
+    // What breaks this: a session come back to, its spinner in view before
+    // its terminal is connected, never asked for again.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.loadOlder()).toBe(true);
+    expect(chat.snapshot().older).toBe('loading');
+    const asked: number[] = [];
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    chat.apply({ reset: true, history: 'end', before: 900, entries: turns(60, 100) });
+    expect(chat.snapshot().older).toBe('more');
+    chat.loadOlder();
+    expect(asked).toEqual([900]);
   });
 
   it('asks nothing of a host that sent the whole conversation', () => {

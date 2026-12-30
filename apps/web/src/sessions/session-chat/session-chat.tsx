@@ -12,6 +12,7 @@ import {
 import type { ChatAttach, ChatStart } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
+import { useKeptPlace } from './hooks/use-kept-place';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatConversation } from './session-chat-conversation';
 import { SessionChatFind } from './session-chat-find';
@@ -27,9 +28,9 @@ import { SessionChatSend } from './session-chat-send/session-chat-send';
  * workspace's dictation, spelling the files the agent touched as written.
  * With `attach` (a member's own session), a message carries files too: they
  * go to the host and into the agent's prompt ahead of its words. A long
- * conversation draws its latest turns, and scrolling to its top shows a
- * spinner there and then the earlier ones above, drawn without moving what the
- * reader is on (`useDrawnTurns`).
+ * conversation draws its latest turns, and the earlier ones above as the reader
+ * nears the first, drawn without moving what they are on (`useDrawnTurns`); one
+ * who leaves the session up there comes back to the same turn (`useKeptPlace`).
  * It scrolls the whole pane, its scrollbar at the pane's edge, and its turns
  * and composer stand in the terminal grid's `TerminalColumn`, so Terminal /
  * Chat moves neither edge of the text. While the agent works, its own word
@@ -79,6 +80,8 @@ export function SessionChat({
   const sending = useChatSending(chat).length > 0;
   const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
+
+  useKeptPlace({ chat, scroller, atLatest, jump });
 
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({

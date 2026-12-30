@@ -59,9 +59,9 @@ var (
 )
 
 // Follow implements chat.Follower.
-func (h Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+func (h Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	f := &follower{
-		source: h, session: session, entryMax: entryMax,
+		source: h, session: session, entryMax: entryMax, tail: asks.Older != nil,
 		out: &chat.Outbox{EntryMax: entryMax, BatchMax: batchMax, Emit: emit, Reset: true},
 	}
 	defer f.close()
@@ -72,6 +72,8 @@ func (h Conversations) Follow(ctx context.Context, session domain.Session, entry
 		select {
 		case <-ctx.Done():
 			return nil
+		case before := <-asks.Older:
+			f.out.AskEarlier(before)
 		case <-ticker.C:
 		}
 	}
@@ -82,8 +84,10 @@ type follower struct {
 	source   Conversations
 	session  domain.Session
 	entryMax int
-	out      *chat.Outbox
-	db       *sql.DB
+	// tail is whether the reader asks for older turns.
+	tail bool
+	out  *chat.Outbox
+	db   *sql.DB
 
 	// conversation is the one sent, and sent how far: the last row's id, and
 	// how many rows up to it the chat shows.
@@ -102,6 +106,7 @@ func (f *follower) close() {
 // check reads what changed and sends it. A database that cannot be read is
 // asked again on the next check.
 func (f *follower) check(ctx context.Context) {
+	f.out.FlushOlder()
 	if len(f.out.Pending) > 0 && !f.out.Flush() {
 		return
 	}
@@ -120,18 +125,22 @@ func (f *follower) check(ctx context.Context) {
 		f.out.Flush()
 		return
 	}
-	if !f.continues(ctx, conversation) {
+	starts := !f.continues(ctx, conversation)
+	if starts {
 		// Another conversation, or this one rewritten: its history from the top.
 		f.last, f.count, f.read = 0, 0, newReading()
-		f.out.Pending, f.out.Reset = nil, true
-		// The whole history is read below, at once: its last batch says so.
-		f.out.History = chat.HistoryRead
+		f.out.Restart()
 	}
 	f.conversation = conversation
 	if len(conversation.ids) > 0 {
 		messages, err := f.source.messages(ctx, f.db, conversation.ids, f.last)
 		if err != nil {
 			f.out.Flush()
+			if starts {
+				// The next check starts over too: the history it reads needs
+				// its own reset, which says where the tail starts.
+				f.read = nil
+			}
 			return
 		}
 		for _, m := range messages {
@@ -144,6 +153,11 @@ func (f *follower) check(ctx context.Context) {
 			}
 		}
 	}
+	if starts && f.tail {
+		f.out.KeepEarlier()
+	}
+	// The whole history was read at once.
+	f.out.HistoryIn()
 	f.out.Flush()
 }
 

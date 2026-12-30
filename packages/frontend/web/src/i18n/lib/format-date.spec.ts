@@ -3,6 +3,7 @@ import {
   compactAge,
   dateFormatter,
   formatDateTime,
+  formatDayTime,
   formatMediumDate,
   formatRelativeTime,
 } from './format-date';
@@ -149,5 +150,23 @@ describe('formatMediumDate / formatDateTime', () => {
 
     expect(formatted).toContain('2026');
     expect(formatted).toMatch(/\d{1,2}:\d{2}/);
+  });
+});
+
+describe('formatDayTime', () => {
+  // Counted in spans of 24 hours, last night's 11 PM read as today's.
+  const at = new Date(2026, 11, 29, 23, 0);
+  const seen = (year: number, month: number, day: number) =>
+    formatDayTime(at, new Date(year, month, day, 8, 0).getTime(), 'en').replaceAll('\u202f', ' ');
+
+  it('is the time alone on its own day, and has the day on any other', () => {
+    expect(seen(2026, 11, 29)).toBe('11:00 PM');
+    expect(seen(2026, 11, 30)).toMatch(/^Tuesday.* 11:00 PM$/);
+    expect(seen(2026, 11, 28)).toMatch(/^Dec 29, 11:00 PM$/);
+  });
+
+  it('is a weekday for the six days after, then a date, with its year in another', () => {
+    expect(seen(2027, 0, 4)).toMatch(/^Tuesday/);
+    expect(seen(2027, 0, 5)).toBe('Dec 29, 2026, 11:00 PM');
   });
 });

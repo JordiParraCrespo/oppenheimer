@@ -183,7 +183,7 @@ export const RUNNER_CAPABILITIES = [
    */
   'attachment.chat',
   /**
-   * Sends a Claude Code conversation tail first to an attachment whose
+   * Sends a conversation tail first to an attachment whose
    * `session.attach` says `chatTail`: its `reset` carries the last turns and
    * `before`, the offset they start at, and `attachment.chat.older` is
    * answered with the turns before an offset.
@@ -2142,7 +2142,7 @@ export type AttachmentChatMessage = z.infer<typeof attachmentChatSchema>;
 
 /**
  * Asks for the turns of an attachment's conversation before `before`, the
- * offset the console holds it from: the reader scrolled to the top of the
+ * offset the console holds it from: the reader nears the top of the
  * chat. Answered with `attachment.chat` batches marked `older`. Sent only to
  * a runner that named `attachment.chat.older`.
  */

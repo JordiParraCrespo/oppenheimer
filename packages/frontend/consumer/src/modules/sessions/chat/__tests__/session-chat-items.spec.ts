@@ -133,4 +133,27 @@ describe('sessionChatItems', () => {
     ]);
     for (const turn of turns) expect(chatItemTurnSchema.parse(turn)).toEqual(turn);
   });
+
+  it('carries a recap as a notice with its text, and leaves an interrupted turn interrupted', () => {
+    const [turn] = sessionChatItems(
+      toTurns([
+        user('u1', 'Go'),
+        user('i', '[Request interrupted by user]', '2026-10-21T09:01:00.000Z'),
+        {
+          type: 'system',
+          subtype: 'away_summary',
+          uuid: 's',
+          timestamp: '2026-10-21T09:04:00.000Z',
+          message: { role: 'system', content: 'Stopped half way.' },
+        },
+      ]),
+    );
+    expect(chatItemTurnSchema.safeParse(turn).success).toBe(true);
+    expect(turn?.status).toBe('interrupted');
+    expect(turn?.items.at(-1)).toMatchObject({
+      type: 'event',
+      event: 'notice',
+      text: 'Stopped half way.',
+    });
+  });
 });

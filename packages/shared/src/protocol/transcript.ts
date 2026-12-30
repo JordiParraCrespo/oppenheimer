@@ -117,8 +117,10 @@ export const transcriptPageSchema = z.object({
   dropped: z.number().int().nonnegative().optional(),
   /**
    * Lines in the page's range that a transcriber reading from the middle
-   * could not place (a tool result whose call came before the page). Codex's
-   * transcriber carries state from line to line; Claude Code's does not.
+   * could not place (a tool result whose call came before the page). The
+   * transcribers of Codex, Grok and Antigravity carry state from line to line
+   * within a turn, so a page that opens inside one is partial; Claude Code's
+   * does not.
    */
   partial: z.boolean().optional(),
 });

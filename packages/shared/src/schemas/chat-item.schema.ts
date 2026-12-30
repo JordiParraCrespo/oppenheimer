@@ -110,7 +110,8 @@ export const chatItemSchema = z.discriminatedUnion('type', [
   }),
   /**
    * Something that happened in the conversation that nobody said: a stop, a
-   * compaction, a task ending, or what a command the agent's CLI answered
+   * compaction, a task ending, the agent's recap, left for a person who was
+   * away or asked for (a `notice` with its text), or what a command the agent's CLI answered
    * itself printed (`command_output`, its text plain, `failed` from stderr),
    * a file the agent showed the person (`file_shared`, its caption or name),
    * or a visual it showed (`visual_shown`, its title).

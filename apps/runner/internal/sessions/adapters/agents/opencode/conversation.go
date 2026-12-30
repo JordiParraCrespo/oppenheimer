@@ -56,7 +56,7 @@ var (
 
 // Follow implements chat.Follower; a session whose OpenCode was launched with
 // no API has no chat.
-func (o Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+func (o Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	if session.Launch.Server == nil {
 		return app.ErrNoChat
 	}
@@ -69,7 +69,7 @@ func (o Conversations) Follow(ctx context.Context, session domain.Session, entry
 			})
 		},
 		Questions: string(domain.AgentOpenCode),
-		EntryMax:  entryMax, BatchMax: batchMax, Emit: emit,
+		EntryMax:  entryMax, BatchMax: batchMax, Older: asks.Older, Emit: emit,
 	})
 	return nil
 }

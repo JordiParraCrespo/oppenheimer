@@ -32,4 +32,38 @@ describe('how long a turn worked, on the phone', () => {
     const turn = chat.snapshot().turns[1];
     expect(turn && workOf(turn)).toEqual({ steps: 1, ms: 10_000 });
   });
+
+  // Read off the first and last lines alone, a turn a background task woke an
+  // hour later had "worked" the hour too.
+  it('leaves out the time nobody worked before a task woke the agent', () => {
+    const line = (type: 'user' | 'assistant', uuid: string, at: string, content: unknown) =>
+      JSON.stringify({
+        type,
+        uuid,
+        timestamp: `2026-12-30T${at}.000Z`,
+        message: { role: type, content },
+      });
+    const chat = new SessionChat();
+    chat.apply({
+      reset: true,
+      history: 'end',
+      entries: [
+        line('user', 'u1', '09:00:00', 'Start the build'),
+        line('assistant', 'a1', '09:00:05', [
+          { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm build' } },
+        ]),
+        line('user', 'r1', '09:00:06', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }]),
+        line('assistant', 'a2', '09:00:10', [{ type: 'text', text: 'It is building.' }]),
+        line(
+          'user',
+          'n1',
+          '10:00:00',
+          '<task-notification><status>completed</status></task-notification>',
+        ),
+        line('assistant', 'a3', '10:00:05', [{ type: 'text', text: 'Built.' }]),
+      ],
+    });
+    const turn = chat.snapshot().turns[0];
+    expect(turn && workOf(turn)).toEqual({ steps: 1, ms: 15_000 });
+  });
 });
