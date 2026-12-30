@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks, shownImages } from '../chat-blocks';
+import { latestContext } from '../chat-latest';
 import { modelName, planParts, tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
 import { toTurns } from '../session-chat-turns';
@@ -193,6 +194,47 @@ describe('modelName', () => {
     // without the provider it puts in front.
     expect(modelName('gpt-6.1-sol')).toBe('GPT-6.1 Sol');
     expect(modelName('glm-5.3')).toBe('GLM-5.3');
+    // Antigravity appends its effort level in transcripts (`gemini-4-neon-high`).
+    expect(modelName('gemini-4-neon-high')).toBe('Gemini 4 Neon');
+    expect(modelName('gemini-4-hydrogen-medium')).toBe('Gemini 4 Hydrogen');
+    expect(modelName('gemini-3.8-flash-xhigh')).toBe('Gemini 3.8 Flash');
+    expect(modelName('gemini-helium-high')).toBe('Gemini Helium');
+    expect(modelName('gemini-pro-orchestrator-neon')).toBe('Orchestrator (Neon)');
+    expect(modelName('gemini-pro-orchestrator')).toBe('Orchestrator (Carbon)');
+    expect(modelName('claude-opus-5-5-high')).toBe('Opus 5.5');
+  });
+});
+
+describe('latestContext', () => {
+  // Gemini 3.8, 4, Helium, and Orchestrator models have a 1M context window.
+  // Regression: Antigravity sessions on Gemini models showing no context meter.
+  it('counts Gemini 3.8, 4, Helium, and Orchestrator turns against their 1M context window', () => {
+    for (const model of [
+      'gemini-4-hydrogen-medium',
+      'gemini-helium-high',
+      'gemini-pro-orchestrator',
+    ]) {
+      const chat = new SessionChat();
+      chat.apply({
+        entries: [
+          JSON.stringify({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'hi' } }),
+          JSON.stringify({
+            type: 'assistant',
+            uuid: 'a1',
+            message: {
+              role: 'assistant',
+              model,
+              content: [{ type: 'text', text: 'hello' }],
+              usage: { input_tokens: 2345, cache_read_input_tokens: 10776, output_tokens: 80 },
+            },
+          }),
+        ],
+      });
+      expect(latestContext(chat.snapshot().turns)).toEqual({
+        tokens: 13_121,
+        window: 1_048_576,
+      });
+    }
   });
 });
 

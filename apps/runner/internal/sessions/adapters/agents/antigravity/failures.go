@@ -94,6 +94,30 @@ func failedStep(home, conversation string, after, before int) (step int, message
 	return step, string(field(details, detailsMessage)), int64(created) //nolint:gosec // a time in seconds
 }
 
+// terminalFailure reports whether conversation's last recorded step in
+// `conversations/<id>.db` is a terminal error step (one with a details title),
+// which agy omits from `transcript_full.jsonl` while returning the summary
+// status to `CASCADE_RUN_STATUS_IDLE`.
+func terminalFailure(home, conversation string) bool {
+	db, ok := openDatabase(filepath.Join(home, "conversations", conversation+".db"))
+	if !ok {
+		return false
+	}
+	defer func() { _ = db.Close() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var stepType int
+	var payload []byte
+	err := db.QueryRowContext(ctx,
+		"SELECT step_type, step_payload FROM steps ORDER BY idx DESC LIMIT 1",
+	).Scan(&stepType, &payload)
+	if err != nil || stepType != errorStep {
+		return false
+	}
+	details := field(field(payload, payloadError), errorDetails)
+	return len(field(details, detailsTitle)) > 0
+}
+
 // field is the value of a message's first field of that number: the bytes of
 // a nested one, or a number still encoded; none when it is not there.
 func field(message []byte, number protowire.Number) []byte {

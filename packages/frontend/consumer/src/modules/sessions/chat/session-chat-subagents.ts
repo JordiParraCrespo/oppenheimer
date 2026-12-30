@@ -257,16 +257,26 @@ function lastOf<T>(turns: readonly ChatTurn[], value: (turn: ChatTurn) => T | nu
   return null;
 }
 
-/** What a Codex `spawn_agent` answered: the new thread, or the task's name. */
+/** Antigravity's `invoke_subagent` output carries `"conversationId": "<id>"` inside prose. */
+const AGY_CONVERSATION_ID = /"conversationId"\s*:\s*"([^"]+)"/;
+
+/** What a subagent call answered: Codex's thread/task JSON, or Antigravity's `conversationId` block. */
 function answerOf(
   output: string | null,
 ): { agentId: string | null; taskName: string | null } | null {
-  if (!output?.trimStart().startsWith('{')) return null;
-  try {
-    const answer = record(JSON.parse(output));
-    if (!answer) return null;
-    return { agentId: text(answer.agent_id), taskName: text(answer.task_name) };
-  } catch {
-    return null;
+  if (!output) return null;
+  if (output.trimStart().startsWith('{')) {
+    try {
+      const answer = record(JSON.parse(output));
+      if (answer) {
+        const agentId = text(answer.agent_id) ?? text(answer.conversationId);
+        const taskName = text(answer.task_name);
+        if (agentId || taskName) return { agentId, taskName };
+      }
+    } catch {
+      // Fall through to prose-wrapped Antigravity output.
+    }
   }
+  const match = AGY_CONVERSATION_ID.exec(output);
+  return match?.[1] ? { agentId: match[1], taskName: null } : null;
 }
