@@ -109,6 +109,6 @@ const read = (): Promise<ListRead<RunResponseDto>> => ({ data, readAt });`;
 
 test('a mapper builds it, and a probe has no mapper', () => {
   const text = 'const answer = (): RunResponseDto => ({ id: run.id, name: run.name });';
-  assert.deepEqual(at(text, 'apps/api/src/runs/run.mapper.ts'), []);
+  assert.deepEqual(at(text, 'apps/api/src/runs/dtos/run-response.mapper.ts'), []);
   assert.deepEqual(at(text, 'apps/api/src/health/probes/ready.probe.controller.ts'), []);
 });
