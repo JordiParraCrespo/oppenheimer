@@ -13,7 +13,7 @@ It shows the four pieces the generator most often gets wrong:
 
 - a **paginated read the module owns**: the list is declared on the module's
   own repository port, bounded by `page` and `limit`, read through the
-  request's `AccessScope`, and answered as a `PaginatedResponseDto` with
+  request's `AccessScope`, and answered as a `pageSchema` with
   `meta.total`;
 - a **repository port and its adapter**: tenant-scoped, so the port does not
   extend `RepositoryPort` and the adapter extends `ScopedRepositoryBase`; the

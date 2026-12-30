@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -144,7 +145,6 @@ function prepareClone(dir, ref) {
   git(dir, 'fetch', '--quiet', ROOT, sha);
   git(dir, 'remote', 'set-url', 'origin', 'file:///nonexistent/eval-origin');
   git(dir, 'checkout', '--quiet', '-B', 'eval/change', sha);
-  run('rm', ['-rf', join(dir, 'scripts/evals')], dir);
   const settingsPath = join(dir, '.claude/settings.json');
   const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
   delete settings.hooks.SessionStart;
@@ -155,8 +155,8 @@ function prepareClone(dir, ref) {
     }))
     .filter((entry) => entry.hooks.length > 0);
   writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
-  git(dir, 'add', '-A', 'scripts', '.claude/settings.json');
-  git(dir, 'commit', '--quiet', '--no-verify', '-m', 'eval: hide the evals and the session hooks');
+  // It commits the settings too.
+  hideEvals(dir);
   log(`clone ${dir} at ${ref} (${sha.slice(0, 8)})`);
   const install = run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
   if (!install.ok) throw new Error(`pnpm install failed:\n${install.out.slice(-2000)}`);
