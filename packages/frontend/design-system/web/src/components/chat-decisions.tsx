@@ -29,7 +29,8 @@ import { IconButton } from './icon-button';
  *   it as its number does, and moves the focus to it; `onValueChange` hears
  *   which, since a letter may be the start of a word. `note` marks one
  *   ("Recommended") in blue.
- *   The person's own answer (`QuestionOwnAnswer`) is a box under them.
+ *   The person's own answer (`QuestionOwnAnswer`) is a box under them. A long
+ *   question scrolls in the card, its buttons staying at the foot.
  *   Where the agent allows several, `value` is the set of picks and each row
  *   (and its key) toggles. `header` is the agent's short tag for the
  *   question ("Scope"), over it; `autoFocus` puts focus on the picked row, or
@@ -95,6 +96,7 @@ function DecisionCard({
     const stepped = shown.current.step !== step;
     if (!stepped && shown.current.busy === busy) return;
     shown.current = { step, busy };
+    if (stepped && ref.current) ref.current.scrollTop = 0;
     if (busy) return;
     const focused = document.activeElement;
     // Elsewhere on the page (a composer, when another tab moved the card on) it stays where the person is.
@@ -128,7 +130,7 @@ function DecisionCard({
           event.preventDefault();
           onPick(n - 1, byLetter);
           // Enter then takes the lettered one, not the row the focus was on.
-          if (byLetter) choicesOf(event.currentTarget)[n - 1]?.focus({ preventScroll: true });
+          if (byLetter) choicesOf(event.currentTarget)[n - 1]?.focus();
         }
       }}
       className={cn(
@@ -171,8 +173,11 @@ function ownWords(card: HTMLElement | null): HTMLElement | null {
  */
 function focusStart(card: HTMLElement | null) {
   if (!card) return;
+  const own = ownWords(card);
+  // Under a long question it may be out of sight in the card.
+  if (own) return own.focus();
   const choices = [...choicesOf(card)];
-  const start = ownWords(card) ?? choices.find((choice) => choice.ariaPressed === 'true') ?? choices[0];
+  const start = choices.find((choice) => choice.ariaPressed === 'true') ?? choices[0];
   start?.focus({ preventScroll: true });
 }
 
@@ -550,7 +555,11 @@ function QuestionPanel({
       autoFocus={autoFocus}
       step={index}
       busy={busy}
-      className={cn('gap-3 rounded-xl px-4.5 py-4', className)}
+      // A long question scrolls in the card, clear of the bars and a composer around it, rather than run off a short window.
+      className={cn(
+        'max-h-[max(16rem,calc(100dvh-14rem))] scroll-pb-20 gap-3 overflow-y-auto rounded-xl px-4.5 py-4 *:shrink-0',
+        className,
+      )}
     >
       {/* Out to the rows' own padding, so the tiles stand under the question's first letter. */}
       <div className="-mx-2.5 flex flex-col gap-0.5">
@@ -566,7 +575,11 @@ function QuestionPanel({
         ))}
       </div>
       {answer}
-      {foot ? <div className="flex flex-wrap items-center justify-end gap-2 text-[13px] text-fg-muted">{foot}</div> : null}
+      {foot ? (
+        <div className="sticky -bottom-4 -mx-4.5 -mt-3 -mb-4 flex flex-wrap items-center justify-end gap-2 bg-card px-4.5 pt-3 pb-4 text-[13px] text-fg-muted">
+          {foot}
+        </div>
+      ) : null}
     </DecisionCard>
   );
 }

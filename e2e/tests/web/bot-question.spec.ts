@@ -66,7 +66,12 @@ test('answers half-given on a bot’s questions are there on coming back, and ar
   );
   await page.getByRole('button', { name: 'Next question' }).click();
 
-  await page.getByRole('button', { name: 'Send answers' }).click();
+  // On a short window the card scrolls inside: its buttons stay in reach.
+  const send = page.getByRole('button', { name: 'Send answers' });
+  await page.setViewportSize({ width: 390, height: 480 });
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await send.click();
   await expect(own).toBeHidden();
   await expect(page.getByText('release/12')).toBeVisible();
   const [stored] = await query<{ status: string; answers: unknown }>(
