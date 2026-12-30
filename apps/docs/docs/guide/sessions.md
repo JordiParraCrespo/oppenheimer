@@ -22,7 +22,7 @@ Open **Sessions → New session**. The page is one box ("What should we work on?
 
 Write the first task and press Send. You can attach files to the first task (images, PDFs, text files, up to 5 MB each). For a blank terminal the text only names the session.
 
-The host starts preparing the clone as soon as a host and repository are picked; a repository's first session on a host takes longer. The session opens at once on its chat: your message, and under it the step the start is on (connect, clone, check out, start the agent), until the agent's own words take that line's place. **Terminal** shows the same start as a list of steps. A start that fails shows the list, with the step that failed and why.
+The host starts preparing the clone as soon as a host and repository are picked; a repository's first session on a host takes longer. The chat shows your message and the step it is on until the agent speaks; **Terminal**, or a failed start, lists the steps (connect, clone, check out, start the agent).
 
 A worktree session works on a new branch, `oppenheimer/<slug>`, cut from the base you chose, with git access through one-hour tokens scoped to its repositories ([GitHub](./github.md)).
 
