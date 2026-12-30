@@ -26,7 +26,6 @@ export const SESSION_LOOKUP = Symbol('SESSION_LOOKUP');
 export const SESSION_RECONCILIATION = Symbol('SESSION_RECONCILIATION');
 /** A child a session's agent asks its host for (`session.spawn`); `relay/` calls it. */
 export const SESSION_SPAWN = Symbol('SESSION_SPAWN');
-export const SESSION_SHARE_REPOSITORY = Symbol('SESSION_SHARE_REPOSITORY');
 export const SESSION_USAGE_READER = Symbol('SESSION_USAGE_READER');
 /** What sessions measured, for Analytics (`SessionAnalyticsReader`). */
 export const SESSION_ANALYTICS_READER = Symbol('SESSION_ANALYTICS_READER');
