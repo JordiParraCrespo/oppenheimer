@@ -1,5 +1,4 @@
 import { useOncePer } from '@oppenheimer/frontend-core/react';
-import { loadAhead } from '@oppenheimer/frontend-web';
 import { useRouter } from '@tanstack/react-router';
 
 /**
@@ -7,14 +6,15 @@ import { useRouter } from '@tanstack/react-router';
  * fetch a page's code as the pointer reaches them; a start goes there by
  * itself, so without this the code is asked for only once the session exists
  * and the pane is blank until it lands. A download that fails is asked for
- * again by the navigation, which is where its error is shown, and never reloads
- * the page under a task being written (`loadAhead`).
+ * again by the navigation, which is where its error is shown. In a tab
+ * older than a deploy it fails as the form opens, and the page reloads
+ * (`reloadOnStaleBuild`) then rather than with a task written in it.
  */
 export function useSessionPageAhead() {
   const router = useRouter();
   useOncePer('session', () => {
-    void loadAhead(() =>
-      router.loadRouteChunk(router.routesById['/_authenticated/sessions/$sessionId']),
-    );
+    router
+      .loadRouteChunk(router.routesById['/_authenticated/sessions/$sessionId'])
+      ?.catch(() => {});
   });
 }

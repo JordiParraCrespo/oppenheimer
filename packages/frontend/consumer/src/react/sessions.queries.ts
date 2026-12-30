@@ -479,7 +479,7 @@ function startUnderWay(progress: SessionStartProgress | undefined): boolean {
  * `open` before the start pane ever mounts, since the host makes the pane
  * first, so the watch begins with the answer to the create and not with the
  * pane. Stale from the outset, so the first reader fetches the log at once.
- * Every start a console sends calls it: a create's, and Try again's.
+ * A create and Try again call it; any other start is read off its log.
  *
  * `known` is what the log will say that this console knows already, such as
  * what the session was started on, so the pane draws it on its first frame
@@ -497,7 +497,7 @@ export function watchSessionStart(
   );
 }
 
-/** What a session was started on, as its log's first entry will say it. */
+/** What a session was started on, as its log's `prompt.first` will say it. */
 function taskEntry(task: SessionFirstTask): SessionStartEntry[] {
   return [{ seq: 0, kind: 'task', task }];
 }
@@ -805,7 +805,8 @@ export const useRestartSession = mutation<SessionEntity, string>({
 export const useRetrySession = mutation<SessionEntity, string>({
   run: (app, id) => app.sessions.retry(id),
   update: async (queryClient, session) => {
-    await queryClient.cancelQueries({ queryKey: sessionsKeys.starts(session.id) });
+    // The row and its start's log, whose keys are under it.
+    await queryClient.cancelQueries({ queryKey: sessionsKeys.detail(session.id) });
     queryClient.setQueryData(sessionsKeys.detail(session.id), session);
     // Both reads: the failed one would otherwise come back, settled and fresh,
     // if this attempt fails too, and show the last attempt's reason.

@@ -41,7 +41,7 @@ export function SessionChatConversation({
   chat: Chat;
   agent: SessionAgent | null;
   loading: boolean;
-  /** The start the first turn follows; null for a session that was already up. */
+  /** The start the first turn follows; null for a session not started a moment ago. */
   start: ChatStart | null;
   /** No turn and nothing on its way. */
   empty: boolean;
@@ -107,7 +107,7 @@ export function SessionChatConversation({
           </div>
         ) : null}
         {opens ? <SessionChatStart chat={chat} /> : null}
-        {turns.map(({ id, key, start: standsFor, sent }) => (
+        {turns.map(({ id, key, start: standsFor }) => (
           <SessionChatTurn
             key={key}
             chat={chat}
@@ -115,7 +115,6 @@ export function SessionChatConversation({
             found={found === id}
             timed={writingIsTimed(agent)}
             start={standsFor}
-            sent={sent}
           />
         ))}
         <SessionChatSending chat={chat} />

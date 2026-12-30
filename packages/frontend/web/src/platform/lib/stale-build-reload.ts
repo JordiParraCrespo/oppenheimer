@@ -7,25 +7,6 @@ const FAILED_AT_KEY = 'oppenheimer:stale-build-reload';
 /** A failure this soon after the last one is not a stale build: leave it to the screen. */
 const RELOAD_GUARD_MS = 10_000;
 
-/** How many loads nobody waits for are under way (`loadAhead`). */
-let ahead = 0;
-
-/**
- * Loads code before anybody asked for it. One that fails neither rejects nor
- * reloads the page under somebody at work on it: whoever needs the code asks
- * again, and that failure is the one to act on.
- */
-export async function loadAhead(load: () => Promise<unknown> | undefined): Promise<void> {
-  ahead += 1;
-  try {
-    await load();
-  } catch {
-    // Asked for again by the navigation that needs it.
-  } finally {
-    ahead -= 1;
-  }
-}
-
 /** The parts of `window` this reads, so a spec can hand it a fake one. */
 export type StaleBuildWindow = Pick<Window, 'addEventListener'> & {
   sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
@@ -56,7 +37,6 @@ export type StaleBuildWindow = Pick<Window, 'addEventListener'> & {
  */
 export function reloadOnStaleBuild(target: StaleBuildWindow = window): void {
   target.addEventListener('vite:preloadError', () => {
-    if (ahead > 0) return;
     const now = Date.now();
     let last: number;
     try {

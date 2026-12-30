@@ -446,11 +446,13 @@ describe('NewSessionForm', () => {
     expect(loadRouteChunk.mock.calls).toEqual([['the session page']]);
   });
 
-  it('keeps the form when that download fails, for the navigation to ask again', async () => {
+  it('takes a download that fails as nothing, for the navigation to ask again', async () => {
     cleanup();
-    loadRouteChunk.mockReturnValueOnce(Promise.reject(new Error('offline')));
+    const refused = Promise.reject(new Error('offline'));
+    const caught = vi.spyOn(refused, 'catch');
+    loadRouteChunk.mockReturnValueOnce(refused);
     renderForm();
-    await act(async () => {});
+    expect(caught).toHaveBeenCalled();
     fireEvent.change(taskField(), { target: { value: 'Fix' } });
     expect((taskField() as HTMLTextAreaElement).value).toBe('Fix');
   });

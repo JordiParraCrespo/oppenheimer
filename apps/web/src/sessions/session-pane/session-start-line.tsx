@@ -17,5 +17,9 @@ export function SessionStartLine({
 }) {
   const { t } = useTranslation();
   const { context } = useStartContext(session);
+  // An open row is past its host's first step, whatever its log has yet to say.
+  if (!progress && session.isLive) {
+    return t('sessions.provisioning.steps.agent.coming', { agent: context.agent });
+  }
   return startLine(progress, context, t);
 }

@@ -601,6 +601,8 @@ describe('useSessionOpening', () => {
 
     const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
     expect(result.current.progress).toMatchObject({ task, failure: null, settled: false });
+    // The attempt's clock starts with the press, not with the session.
+    expect(result.current.progress?.retriedAt).toBeInstanceOf(Date);
     expect(queryClient.getQueryData(sessionsKeys.start('s-1', true))).toBeUndefined();
   });
 

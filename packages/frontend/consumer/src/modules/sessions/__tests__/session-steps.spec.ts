@@ -208,6 +208,12 @@ describe('deriveSessionStartProgress', () => {
     // The attempt's own time, so its clock does not count from the session's creation.
     const { retriedAt } = deriveSessionStartProgress([retried], { failed: false });
     expect(retriedAt).toEqual(new Date(at));
+    const again = { ...retried, seq: 10, at: new Date('2026-12-30T10:00:00.000Z') };
+    const up = [retried, again, { ...step('agent', 'done'), seq: 11 }] as SessionStartEntry[];
+    expect(deriveSessionStartProgress(up, { failed: false })).toMatchObject({
+      settled: true,
+      retriedAt: new Date('2026-12-30T10:00:00.000Z'),
+    });
   });
 
   // What breaks this: a pane left on the steps of a start that a restart ended.

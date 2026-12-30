@@ -186,6 +186,8 @@ export function SessionPane({
   // A start is read where the session will be: in its chat, or in the
   // terminal's place on Terminal, with the switch between them throughout.
   const startsInPlace = opening && chatOffered;
+  // The chat draws the start, so it is the one to say that its log cannot be read.
+  const startIsRead = view === 'chat' && (startsInPlace || (coming && start !== null));
   const switchOffered = chatOffered && (session.isLive || opening);
 
   // The view switch and Share have one home, decided here once: the session's
@@ -301,7 +303,7 @@ export function SessionPane({
       {startsInPlace ? (
         <ErrorAlert error={error} fallback={t('sessions.screen.loadFailed')} />
       ) : null}
-      {startsInPlace && view === 'chat' ? <StartLogAlert read={read} /> : null}
+      {startIsRead ? <StartLogAlert read={read} /> : null}
       {/* The terminal's column, and beside it the side pane when it is open
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width
           the pane leaves it. */}

@@ -82,6 +82,8 @@ let row: Parameters<typeof sessionEntity>[0];
 let downloading: boolean;
 /** The start log answered this pane, or kept failing. */
 let log: 'answered' | 'unanswered' | 'failing';
+/** When Try again was pressed; null for a first attempt. */
+let retriedAt: Date | null;
 /** The last read of the session's row failed. */
 let rowError: Error | null;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
@@ -89,7 +91,7 @@ let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 const progressOf = (settled: boolean): SessionStartProgress => ({
   task,
   steps: [{ id: 'agent', state: settled ? 'done' : 'running', durationMs: null, download: false }],
-  retriedAt: null,
+  retriedAt,
   downloading,
   failure: null,
   settled,
@@ -188,6 +190,7 @@ beforeEach(() => {
   downloading = false;
   log = 'answered';
   rowError = null;
+  retriedAt = null;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -428,6 +431,17 @@ describe('a session just started', () => {
     openSession('s-open-unread');
     expect(onScreen('sessions.provisioning.title')).toBe(true);
     expect(onScreen(LOADING)).toBe(false);
+    // Its host has it already.
+    expect(screen.queryByText(/steps.host/)).toBeNull();
+    expect(screen.getByText(new RegExp(AGENT_COMING))).toBeTruthy();
+  });
+
+  it('counts a start tried again from that attempt', () => {
+    task = null;
+    row = { createdAt: new Date(Date.now() - 3_600_000) };
+    retriedAt = new Date(Date.now() - 20_000);
+    openSession('s-retried');
+    expect(screen.getByText(new RegExp(AGENT_COMING)).textContent).toMatch(/ 2\ds$/);
   });
 
   it('says that its row could not be read, over the chat', () => {
@@ -457,15 +471,24 @@ describe('a session just started', () => {
     expect(wait?.textContent).toMatch(/2\ds/);
   });
 
-  it('says so over the chat when its log keeps failing to read', () => {
-    vi.useFakeTimers();
-    log = 'failing';
-    openSession('s-log-fails');
-    expect(screen.queryByRole('alert')).toBeNull();
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(screen.getByRole('alert')).toBeTruthy();
-    vi.useRealTimers();
-  });
+  it.each([
+    { reads: 'starting', opens: true },
+    { reads: 'open', opens: false },
+  ])(
+    'says so over the chat when its log keeps failing to read, its row $reads',
+    ({ reads, opens }) => {
+      vi.useFakeTimers();
+      log = 'failing';
+      opening = opens;
+      link = 'connecting';
+      row = { createdAt: new Date() };
+      openSession(`s-log-fails-${reads}`);
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.getByRole('alert')).toBeTruthy();
+      vi.useRealTimers();
+    },
+  );
 
   it.each([{ on: 'a task' }, { on: 'no task' }])(
     'started on $on, says why a first download is slow',
