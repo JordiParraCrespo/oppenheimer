@@ -1,8 +1,8 @@
 diff --git a/packages/shared/src/feature-flags/catalog.ts b/packages/shared/src/feature-flags/catalog.ts
-index dbe18fbd..570764c9 100644
+index 422c981d4..5f958586c 100644
 --- a/packages/shared/src/feature-flags/catalog.ts
 +++ b/packages/shared/src/feature-flags/catalog.ts
-@@ -156,7 +156,7 @@ export const FEATURE_FLAGS = {
+@@ -261,7 +261,7 @@ export const FEATURE_FLAGS = {
      kind: 'release',
      owner: 'console',
      type: 'boolean',

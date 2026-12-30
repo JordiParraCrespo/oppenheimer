@@ -23,18 +23,11 @@
 //   node scripts/evals/query-keys/run.mjs --task <id> --patch <file>   grade a saved diff, e.g. from a report
 //   options: --model <id> (default claude-sonnet-5-5), --keep (leave the worktree), --timeout <minutes>
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -130,16 +123,10 @@ function prepareWorktree(dir) {
     throw new Error(`building the consumer's dependencies failed:\n${deps.out.slice(-2000)}`);
 }
 
-// The agent must not see the hidden specs or the reference answers.
-function hideEvals(dir) {
-  rmSync(join(dir, 'scripts/evals'), { recursive: true, force: true });
-}
-
 function resetWorktree(dir) {
   const reset = run('git', ['reset', '--hard', '-q', 'HEAD'], dir);
   const clean = run('git', ['clean', '-fdq'], dir);
   if (!reset.ok || !clean.ok) throw new Error(`resetting ${dir} failed:\n${reset.out}${clean.out}`);
-  hideEvals(dir);
 }
 
 function runAgent(dir, prompt, { model, timeout }) {
@@ -182,12 +169,10 @@ function applyPatch(dir, patch) {
   if (!applied.ok) throw new Error(`could not apply ${patch}:\n${applied.out}`);
 }
 
-/** Every file the change touched, outside the hidden eval directory. */
+/** Every file the change touched. */
 function changedFiles(dir) {
   run('git', ['add', '-A', '-N', '.'], dir);
-  return run('git', ['diff', '--name-only', 'HEAD'], dir)
-    .out.split('\n')
-    .filter((file) => file && !file.startsWith('scripts/evals/'));
+  return run('git', ['diff', '--name-only', 'HEAD'], dir).out.split('\n').filter(Boolean);
 }
 
 // A row for each plugin the task names, and one for any other plugin that
