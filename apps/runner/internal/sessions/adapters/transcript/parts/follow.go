@@ -36,6 +36,10 @@ type Options struct {
 	// chat shows; nil keeps that one while it is listed, else takes the newest.
 	Pick func(ctx context.Context, roots []Session, shown string) string
 
+	// Questions is the agent whose dialog the console answers a `question` in
+	// (chat.QuestionTool); "" for one it does not, whose question stays a call.
+	Questions string
+
 	EntryMax, BatchMax int
 	Emit               func(app.ChatBatch) error
 }
@@ -67,6 +71,8 @@ type follower struct {
 	directory string
 	pick      func(ctx context.Context, roots []Session, shown string) string
 	entryMax  int
+	// questions is Options.Questions.
+	questions string
 	out       *chat.Outbox
 
 	session string
@@ -75,7 +81,9 @@ type follower struct {
 	// newest is the newest message id read, and full asks the next check for
 	// the whole history rather than its last lastRead messages.
 	newest string
-	full   bool
+	// idle is what readEnd waits on.
+	idle idleSeen
+	full bool
 	// windowed is off once a window read did not reach the newest message
 	// already read: a store that pages from the oldest, read whole.
 	windowed bool
@@ -111,8 +119,9 @@ const childTries = 5
 func newFollower(opts Options) *follower {
 	return &follower{
 		api: opts.Store, since: opts.Since, directory: opts.Directory, pick: opts.Pick, entryMax: opts.EntryMax,
-		out:  &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true},
-		sent: map[string]int{}, windowed: true, children: map[string]*subagent{},
+		questions: opts.Questions,
+		out:       &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true},
+		sent:      map[string]int{}, windowed: true, children: map[string]*subagent{},
 	}
 }
 
@@ -181,6 +190,9 @@ func (f *follower) check(ctx context.Context) error {
 	if err := f.readChildren(ctx); err != nil {
 		return err
 	}
+	if n := len(messages); n > 0 {
+		f.readEnd(ctx, messages[n-1].Info)
+	}
 	f.out.Flush()
 	return nil
 }
@@ -206,7 +218,8 @@ func (f *follower) readChildren(ctx context.Context) error {
 		}
 		if child.read == nil {
 			child.read = &follower{
-				api: f.api, entryMax: f.entryMax, out: f.out, session: id, agent: id,
+				questions: f.questions,
+				api:       f.api, entryMax: f.entryMax, out: f.out, session: id, agent: id,
 				sent: map[string]int{}, full: true, windowed: true,
 			}
 		}
@@ -444,6 +457,9 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 		var input any
 		_ = json.Unmarshal(state.Input, &input)
 		name, input := tool(part.Tool, input)
+		if f.asks(part) {
+			name, input = chat.QuestionTool, chat.QuestionInput(f.questions, questionsOf(state.Input))
+		}
 		input, cut := chat.CompactValue(input, chat.ToolInputMax)
 		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
 		f.sent[part.ID] = sentCall
@@ -455,6 +471,10 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	output := state.Output
 	if state.Status == "error" {
 		output = state.Error
+	} else if f.asks(part) {
+		if said, ok := answersOf(state.Input, state.Metadata); ok {
+			output = said
+		}
 	}
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
 	f.add(chat.Entry{

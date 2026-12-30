@@ -70,7 +70,7 @@ func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 
 // Transcriber implements chat.Transcriber.
 func (Conversations) Transcriber() chat.Transcriber {
-	return &chatReader{calls: map[string][]string{}}
+	return &chatReader{calls: map[string][]string{}, asked: map[string][]question{}}
 }
 
 // rolloutScan finds one session's rollout, and remembers each rollout's
@@ -311,6 +311,8 @@ type chatReader struct {
 	model string
 	lines int
 	calls map[string][]string
+	// asked are the questions waiting for the person, by their call.
+	asked map[string][]question
 	// scripts are the `exec` calls still running, and those whose command
 	// still is (`script.go`).
 	scripts []*script
@@ -433,6 +435,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 	case "function_call":
 		var args map[string]any
 		_ = json.Unmarshal([]byte(p.Arguments), &args)
+		if p.Name == questionTool {
+			return c.ask(id, at, p.CallID, p.Arguments)
+		}
 		return c.call(id, at, p.CallID, p.Name, args)
 	case "custom_tool_call":
 		if p.Name == scriptTool {
@@ -449,6 +454,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 		text, failed := callOutput(p.Output)
 		if script := c.script(p.CallID); script != nil {
 			return c.endScript(at, script, text, failed)
+		}
+		if said, dismissed := c.answered(p.CallID, text); said != "" || dismissed {
+			text, failed = said, dismissed
 		}
 		return c.result(at, p.CallID, text, failed)
 	case "web_search_call":

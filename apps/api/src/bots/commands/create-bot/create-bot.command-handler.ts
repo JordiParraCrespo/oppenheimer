@@ -22,7 +22,7 @@ import { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { CreateBotCommand, firstDocumentsOf } from './create-bot.command';
 
 /**
- * A blank bot: named by `nameForNewBot`, on the next avatar colour, last in its group, in
+ * A blank bot: named by `nameForNewBot`, on the colour `avatarColorFor` gives, last in its group, in
  * the sections named, born with a `SOUL.md` that says its name and an empty
  * `INSTRUCTIONS.md`, both at revision 1, so its history starts with its creation. A home
  * host, when given, is one the caller may use. The optional fields set what the form does

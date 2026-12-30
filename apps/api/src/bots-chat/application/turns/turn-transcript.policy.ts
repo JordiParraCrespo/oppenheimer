@@ -74,7 +74,7 @@ export interface TranscriptOutcome {
   /**
    * The latest moment a system asked us to wait until: one its tools called,
    * or the model provider that refused the turn for a limit
-   * (`providerLimitOf`); null when none did.
+   * (`providerResetOf`); null when none did.
    */
   limited: BotRateLimit | null;
 }

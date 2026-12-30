@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { RunHostCommandCommand } from '../../../sessions/commands/run-host-command/run-host-command.command';
+import { RunHostCommandCommand } from '../../../sessions/modules/host-access/commands/run-host-command/run-host-command.command';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';

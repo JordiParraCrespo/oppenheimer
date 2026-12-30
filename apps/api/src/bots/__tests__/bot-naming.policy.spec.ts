@@ -85,7 +85,7 @@ describe('avatarColorFor', () => {
     expect(avatarColorFor(' bohr ', 5)).toBe('sky');
   });
 
-  it('gives a numbered copy of one the next colour, so the two differ', () => {
+  it('gives a numbered copy the next colour, whatever its first word is', () => {
     expect(avatarColorFor('Curie 2', 1)).toBe(BOT_AVATAR_COLORS[1]);
   });
 });

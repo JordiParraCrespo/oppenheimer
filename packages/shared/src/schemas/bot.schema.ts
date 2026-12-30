@@ -554,7 +554,7 @@ const positionSchema = z.number().int().min(0).max(10_000);
 
 /**
  * `POST /bots`. Everything is optional: a blank bot takes the next first
- * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the next avatar colour, ungrouped, with no
+ * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the colour its name or its turn gives, ungrouped, with no
  * home host until one is chosen.
  */
 export const createBotSchema = z.object({
@@ -775,7 +775,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
 };
 
 /**
- * Which of a bot's waiting turns runs first (`BotQueueLanes`): yours, then what
+ * Which of a bot's waiting turns runs first: yours, then what
  * other bots sent it, then work nobody waits on. Within a lane, the oldest
  * first.
  */
