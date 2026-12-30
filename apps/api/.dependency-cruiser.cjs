@@ -312,6 +312,7 @@ module.exports = {
         path: [
           `^src/${MODULE}/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/`,
           `^src/${MODULE}/(database|infrastructure)/[^/]+\\.port\\.ts$`,
+          `^src/${MODULE}/infrastructure/[^/]+\\.mapper\\.ts$`,
         ],
       },
       to: { path: '\\.orm-entity\\.ts$' },

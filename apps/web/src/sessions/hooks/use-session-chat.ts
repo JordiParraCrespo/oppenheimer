@@ -166,6 +166,22 @@ export function useChatOlder(chat: SessionChat): ChatState['older'] {
   return useChatRead(chat, older);
 }
 
+/** What the agent said of itself as the conversation started, for the chat's head. */
+export function useChatStart(chat: SessionChat): ChatState['start'] {
+  const start = () => chat.snapshot().start;
+  return useChatRead(chat, start);
+}
+
+/** Where the conversation is: its first message on its way, the agent in a turn, or neither. */
+export function useChatPhase(chat: SessionChat): 'sending' | 'working' | 'settled' {
+  const phase = () => {
+    const last = chat.snapshot().turns.at(-1);
+    if (!last) return 'sending';
+    return last.working ? 'working' : 'settled';
+  };
+  return useChatRead(chat, phase);
+}
+
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
 export function useChatSending(chat: SessionChat): ChatState['sending'] {
   const sending = () => chat.snapshot().sending;

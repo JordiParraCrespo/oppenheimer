@@ -1,7 +1,10 @@
 // The shell hooks, run as Claude Code runs them, on throwaway repositories:
 // the architecture check cruises only the packages that changed and blocks on
 // a violation, the formatter warns once when Biome is missing, and the
-// session-start install is a no-op when node_modules matches the lockfile.
+// session-start install is a no-op when node_modules matches the lockfile. Then
+// that `.claude/settings.json` starts each hook. The last block is every hook
+// and script that asks `is-main.mjs` whether it was started, through a link to
+// its checkout, but for `check-practices.mjs`: its own test has that case.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -16,9 +19,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { registered, startedFor } from './settings-harness.mjs';
 
 const HOOKS = dirname(fileURLToPath(import.meta.url));
 
@@ -380,4 +384,118 @@ describe('session-start.sh', () => {
   it('leaves the stack alone on a machine of its own', () => {
     assert.doesNotMatch(start({ CLAUDE_CODE_REMOTE: '' }), /warming/);
   });
+});
+
+describe('.claude/settings.json', () => {
+  const ROOT = join(HOOKS, '../..');
+  // What `verify-guard.mjs` says it needs on a large branch, with a remote that does not answer.
+  const LONGEST_CHECK_SECONDS = 15;
+  const RULES_FIRST = ['rules-first.mjs'];
+  const PUSH_GUARDS = ['screenshot-guard.mjs', 'verify-guard.mjs'];
+  const CLOUD_CHAT = 'oppenheimer-cloud-chat.mjs';
+  for (const [event, input, files] of [
+    ...['startup', 'resume', 'compact', 'fork'].map((source) => [
+      'SessionStart',
+      { source },
+      ['session-start.sh', CLOUD_CHAT, ...RULES_FIRST],
+    ]),
+    ['UserPromptSubmit', {}, RULES_FIRST],
+    ['PreToolUse', { tool_name: 'Write' }, RULES_FIRST],
+    ['PreToolUse', { tool_name: 'Edit' }, RULES_FIRST],
+    ['PreToolUse', { tool_name: 'Bash' }, ['git-guard.mjs', ...PUSH_GUARDS]],
+    ['PreToolUse', { tool_name: 'mcp__github__create_pull_request' }, PUSH_GUARDS],
+    ['PostToolUse', { tool_name: 'Write' }, ['format-on-edit.sh']],
+    ['PostToolUse', { tool_name: 'Read', tool_input: { file_path: '/w/go.md' } }, RULES_FIRST],
+    ['PostToolUse', { tool_name: 'Bash', tool_input: { command: 'cat go.md' } }, RULES_FIRST],
+    // What a subagent writes with the shell starts nothing. Other events have to tell of it.
+    ['PostToolUse', { tool_name: 'Bash', tool_input: { command: 'node write.mjs' } }, []],
+    ['InstructionsLoaded', { load_reason: 'path_glob_match' }, RULES_FIRST],
+    ['SubagentStart', { agent_type: 'general-purpose' }, RULES_FIRST],
+    ['Stop', {}, ['arch-check.sh', CLOUD_CHAT, ...RULES_FIRST]],
+  ])
+    it(`starts ${files.join(', ') || 'nothing'} on ${event} ${JSON.stringify(input)}`, () => {
+      const started = startedFor({ hook_event_name: event, ...input });
+      const names = started.map(({ file }) => basename(file));
+      assert.deepEqual(names.sort(), files.toSorted());
+    });
+
+  // Regression: `Interrupt` came with 2.1.335. A Claude Code older than that opened each session on
+  // a warning that it does not know the event, and the first prompt waited for an answer to it.
+  it('names no event that is newer than `InstructionsLoaded`, of 2.1.69', () => {
+    const known = [
+      'SessionStart',
+      'UserPromptSubmit',
+      'SubagentStart',
+      'PreToolUse',
+      'PostToolUse',
+      'InstructionsLoaded',
+      'Stop',
+    ];
+    const events = registered.map(({ event }) => event);
+    assert.deepEqual(events.filter((event) => !known.includes(event)), []);
+  });
+
+  it('names files that are there', () => {
+    const files = registered.map(({ file }) => file);
+    assert.deepEqual(files.filter((file) => !existsSync(join(ROOT, file))), []);
+  });
+
+  it('gives both push guards the time a large branch takes: past it, the push goes ahead', () => {
+    const guards = registered.filter(({ file }) => /(screenshot|verify)-guard/.test(file));
+    const short = guards.filter(({ timeout }) => timeout <= LONGEST_CHECK_SECONDS);
+    assert.deepEqual(short.map(({ event, file }) => `${file} on ${event}`), []);
+  });
+});
+
+// Regression: on macOS `/tmp` is a link, and in a checkout there each of these did nothing and exited 0.
+describe('started through a link to the checkout', () => {
+  const { root, git, write } = repo('linked-');
+  after(() => rmSync(root, { recursive: true, force: true }));
+  write('.gitignore', 'node_modules\n');
+  git('add', '.gitignore');
+  git('commit', '-q', '-m', 'init');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  write('node_modules/.bin/depcruise', '#!/bin/sh\necho "error no-way: src/a.tsx"; exit 1\n', 0o755);
+  const linked = join(root, 'node_modules/linked');
+  symlinkSync(join(HOOKS, '../..'), linked);
+  // What turns each guard on, and a change that all of them have something to say about.
+  for (const path of ['scripts/stack/stack.mjs', 'scripts/stack/screens.mjs']) write(path, '');
+  write('.agents/rules/readable-code.md');
+  write('apps/web/package.json', '{}');
+  write('apps/web/.dependency-cruiser.cjs', '');
+  write('apps/web/src/a.tsx');
+
+  /** What a file of the checkout says when it is started by its path through the link. */
+  const says = (file, { args = [], input = {} }) => {
+    const { stdout, stderr } = spawnSync(
+      file.endsWith('.sh') ? 'bash' : process.execPath,
+      [join(linked, file), ...args],
+      {
+        cwd: root,
+        env: { ...process.env, CLAUDE_CODE_REMOTE: 'true', TMPDIR: dirname(linked) },
+        input: JSON.stringify({ cwd: root, ...input }),
+        encoding: 'utf8',
+      },
+    );
+    return stdout + stderr;
+  };
+  const bash = (command) => ({ input: { tool_name: 'Bash', tool_input: { command } } });
+  const newScript = {
+    session_id: 'linked',
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Write',
+    tool_input: { file_path: join(root, 'scripts/a.mjs'), content: '1\n2\n3\n4\n' },
+  };
+  for (const [file, call, said] of [
+    ['.agents/hooks/git-guard.mjs', bash('git push --force'), /force/],
+    ['.agents/hooks/screenshot-guard.mjs', bash('git push'), /has no screenshots/],
+    ['.agents/hooks/verify-guard.mjs', bash('git push'), /not been checked on the local stack/],
+    ['.agents/hooks/rules-first.mjs', { input: newScript }, /readable-code\.md/],
+    ['.agents/hooks/arch-check.sh', {}, /error no-way/],
+    ['scripts/check-dependency-map.mjs', {}, /dependency.map/i],
+    ['scripts/practice-review.mjs', { args: ['--no-such-option'] }, /no-such-option/],
+    ['scripts/rules-held.mjs', { args: ['no-such-document.md'] }, /is not in the map/],
+    ['scripts/stale-sentences.mjs', { args: ['--most', 'all'] }, /takes a whole number/],
+  ])
+    it(`${file} does its work`, () => assert.match(says(file, call), said));
 });

@@ -15,6 +15,8 @@ type chatLine struct {
 	IsMeta           bool         `json:"isMeta"`
 	IsSidechain      bool         `json:"isSidechain"`
 	IsCompactSummary bool         `json:"isCompactSummary"`
+	Version          string       `json:"version"`
+	Cwd              string       `json:"cwd"`
 	Message          *chatMessage `json:"message"`
 	Attachment       *attachment  `json:"attachment"`
 }
@@ -131,7 +133,9 @@ func (Conversations) LineImages(line []byte) []json.RawMessage {
 // a line the chat does not show: the CLI's bookkeeping, a message with
 // nothing left in it. An empty thinking block (the CLI keeps only its
 // signature) is dropped, and long text is cut at a rune boundary with the
-// block marked truncated. blocks is the entry's content when it is blocks,
+// block marked truncated. What the person sent also says the CLI's version and
+// folder; a tool's result, which is most of a transcript's lines, does not.
+// blocks is the entry's content when it is blocks,
 // the same slice, so an image filled in there is in the entry.
 func compactLine(line []byte) (entry chat.Entry, blocks []chat.Block, ok bool) {
 	in, ok := readMessage(line)
@@ -146,10 +150,14 @@ func compactLine(line []byte) (entry chat.Entry, blocks []chat.Block, ok bool) {
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
 	}
+	isPrompt := in.Type == "user" && !in.IsSidechain
 	var text string
 	if json.Unmarshal(in.Message.Content, &text) == nil {
 		cut, _ := chat.Truncate(text, chat.TextMax)
 		out.Message.Content = cut
+		if isPrompt {
+			out.Version, out.Cwd = in.Version, in.Cwd
+		}
 		return out, nil, text != ""
 	}
 	var content []contentBlock
@@ -163,6 +171,9 @@ func compactLine(line []byte) (entry chat.Entry, blocks []chat.Block, ok bool) {
 		}
 	}
 	out.Message.Content = kept
+	if isPrompt && len(kept) > 0 && kept[0].Type != "tool_result" {
+		out.Version, out.Cwd = in.Version, in.Cwd
+	}
 	return out, kept, len(kept) > 0
 }
 

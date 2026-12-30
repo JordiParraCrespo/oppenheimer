@@ -9,6 +9,8 @@ import { basename } from 'node:path/posix';
 import { isCopy, languageOf, messagesIn } from './support/messages.mjs';
 
 const TRANSLATIONS = 'packages/translations';
+/** The areas that every language has. The landing page's copy is none of them: it is English alone. */
+const NAMESPACES = `${TRANSLATIONS}/namespaces.json`;
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 /** What a message is given: `{{count}}`, and the tags that a component draws, `<link>…</link>`. */
@@ -37,12 +39,14 @@ export default {
       .filter((path) => isCopy(path) && tree.read(path) !== null)
       .map((path) => ({ path, text: tree.read(path) }));
     return {
+      namespaces: new Set(JSON.parse(tree.read(NAMESPACES) ?? '[]')),
       languages: new Set(files.map(({ path }) => languageOf(path))),
       messages: new Map(files.map((file) => [file.path, givenByKey(file)])),
     };
   },
   file(file) {
-    const { languages, messages } = file.facts;
+    const { namespaces, languages, messages } = file.facts;
+    if (!namespaces.has(basename(file.path, '.json'))) return;
     for (const language of languages) {
       const there = messages.get(`${TRANSLATIONS}/${language}/${basename(file.path)}`);
       for (const { key, text, line } of messagesIn(file)) {
