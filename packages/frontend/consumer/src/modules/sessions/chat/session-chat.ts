@@ -522,8 +522,8 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns and for images; the function returned takes them back. The Enter that
-   * sends a message carries the id of its card (`ChatSending`), for a source
+   * for older turns and for images; the function returned takes them back. The
+   * Enter that sends a message carries the id of its card (`ChatSending`), for a source
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
