@@ -103,7 +103,7 @@ export function SessionChatComposer({
   unsent?: UnsentMessage;
   /** Messages written while the agent worked, waiting for its turn to end. */
   queued: readonly ChatQueued[];
-  /** The agent is not up yet, so nothing queued can go now. */
+  /** The agent is not up yet, or asks something, so nothing queued can go now. */
   held: boolean;
   /** How full the agent's context is, once the host sends its counts. */
   context: ChatUsageContext | null;
@@ -148,7 +148,7 @@ export function SessionChatComposer({
         ))}
       </ComposerStack>
     ) : undefined;
-  // What an Enter on the empty field sends now; nothing goes while the agent starts.
+  // What an Enter on the empty field sends now; nothing goes while the agent starts or asks.
   const first = held ? undefined : queued[0];
   // Offered only over an empty field, while the agent waits for a message.
   const offered = suggestion && draft === '' && !busy ? suggestion : null;

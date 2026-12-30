@@ -2299,11 +2299,26 @@ describe('a turn the agent left without a word', () => {
     chat.apply({ reset: true, entries: [sent] });
     chat.setAtRest(true, '400 No images.');
     vi.advanceTimersByTime(3000);
+    // Words in the terminal's box, or a redraw, take the reason off the screen.
+    chat.setAtRest(true, null);
+    chat.apply({ entries: [JSON.stringify({ type: 'status' })] });
     chat.setAtRest(false);
     chat.apply({ entries: [JSON.stringify(user('u2', 'And now'))] });
     const [failed, next] = chat.snapshot().turns;
     expect(failed?.steps).toMatchObject([{ kind: 'reply', text: '**Error**: 400 No images.' }]);
     expect(next).toMatchObject({ working: true, steps: [] });
+  });
+
+  it('takes back how a turn ended once the agent goes on with it', () => {
+    const chat = new SessionChat();
+    chat.apply({ reset: true, entries: [sent] });
+    chat.setAtRest(true, '400 No images.');
+    vi.advanceTimersByTime(3000);
+    chat.setAtRest(false);
+    expect(chat.snapshot().turns).toMatchObject([{ working: true, steps: [] }]);
+    const later = JSON.stringify(assistant('a1', [{ type: 'text', text: 'Drawn.' }]));
+    chat.apply({ entries: [later, JSON.stringify(user('u2', 'And now'))] });
+    expect(chat.snapshot().turns[0]?.steps).toMatchObject([{ kind: 'reply', text: 'Drawn.' }]);
   });
 
   it('goes on while the agent works, and a prompt that has just landed is not taken for over', () => {
@@ -2370,6 +2385,27 @@ it('keeps what is sent while the agent asks something, until it is answered', ()
   expect(typed).toEqual(['slow down', '\r']);
   expect(chat.snapshot().queued).toEqual([]);
   vi.useRealTimers();
+});
+
+it('goes on past a result with words beside it that say nothing of a stop', () => {
+  const chat = new SessionChat();
+  chat.apply({
+    reset: true,
+    entries: [
+      JSON.stringify(user('u1', 'Go')),
+      JSON.stringify(
+        assistant('a1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }]),
+      ),
+      JSON.stringify(
+        user('r1', [
+          { type: 'tool_result', tool_use_id: 't1', content: 'a' },
+          { type: 'text', text: 'A note from a hook' },
+        ]),
+      ),
+    ],
+  });
+  expect(chat.snapshot().turns.at(-1)).toMatchObject({ working: true });
+  expect(chat.snapshot().turns.at(-1)?.steps).toHaveLength(1);
 });
 
 it('ends a turn stopped on its last call, and not on one of several still running', () => {

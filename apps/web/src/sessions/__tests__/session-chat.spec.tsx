@@ -1294,6 +1294,40 @@ describe('the queue and the context', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: "Send now", or Enter on the empty field, typing the
+  // message into the question the agent asks.
+  it('offers no way to send now while the agent asks, and leads to the terminal for it', async () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [prompt] });
+    render(
+      <SessionChat chat={chat} agent="claude-code" readOnly={false} onOpenTerminal={() => {}} />,
+    );
+    const field = screen.getByPlaceholderText(
+      'sessions.chat.composer.placeholder{"agent":"Claude Code"}',
+    );
+    fireEvent.change(field, { target: { value: 'Then run the tests' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await act(() => Promise.resolve());
+    const sendNow = () => screen.queryByRole('button', { name: 'common.chat.queue.sendNow' });
+    expect(sendNow()).not.toBeNull();
+
+    act(() => chat.setAsking(true));
+    expect(sendNow()).toBeNull();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(screen.queryByText(/sessions\.chat\.terminalWait/)).toBeNull();
+    act(() => vi.advanceTimersByTime(3500));
+    expect(screen.getAllByText(/sessions\.chat\.terminalWait/).length).toBeGreaterThan(0);
+
+    act(() => chat.setAsking(false));
+    expect(screen.queryByText(/sessions\.chat\.terminalWait/)).toBeNull();
+    expect(sendNow()).not.toBeNull();
+    expect(typed.filter((data) => data !== '\u001b')).toEqual([]);
+    vi.useRealTimers();
+  });
+
   it('sends the first queued message now on Enter in the empty field', async () => {
     // What breaks this: Enter on the empty field stopping the turn (Stop's
     // job) while a message waits, so "Enter twice" interrupts the agent.

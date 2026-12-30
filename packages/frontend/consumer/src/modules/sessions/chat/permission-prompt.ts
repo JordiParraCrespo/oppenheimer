@@ -172,7 +172,7 @@ export function readPermissionPrompt(
     if (!rule) return null;
     // Cut to the same words on a narrow screen, two rows cannot be told apart
     // (Qwen Code's "in this project" and "for this user"): the terminal's to answer.
-    const twin = label.endsWith('…') && labels.indexOf(label) !== labels.lastIndexOf(label);
+    const twin = labels.indexOf(label) !== labels.lastIndexOf(label);
     options.push({ label, kind: twin ? 'mode' : rule.kind, index, key: rule.key ?? null });
   }
   const allows = options.some((option) => option.kind === 'once');

@@ -393,6 +393,20 @@ describe('Grok', () => {
   });
 });
 
+it('is not at rest on a screen of Grok’s with no prompt', () => {
+  expect(readAgentAtRest(['  Sign in to Grok', '  Open this link'], 'grok')).toBe(false);
+});
+
+// What breaks this: a question quoted in a reply, or one long answered, held
+// for one the agent asks now, and with it every message.
+it('reads a question on the last rows alone, and none of an agent it does not know', () => {
+  const footer = '   Esc to cancel · Tab to amend';
+  expect(asksOnScreen([footer, '', '', '', '', ''])).toBe(true);
+  expect(asksOnScreen([footer, 'one', 'two', 'three', 'four'])).toBe(false);
+  expect(asksOnScreen([footer], 'hermes')).toBe(false);
+  expect(asksOnScreen([footer], 'toString')).toBe(false);
+});
+
 describe('Qwen Code', () => {
   it('shows what a command printed so far, wrapped or not', () => {
     expect(readActivity(qwen.printing, 'qwen')).toEqual({
@@ -432,6 +446,9 @@ describe('Qwen Code', () => {
     ]) {
       expect(readAgentAtRest(busy, 'qwen'), busy.join('\n')).toBe(false);
     }
+    // A line that quotes the prompt is not the box, and a screen without one is not at rest.
+    expect(readAgentAtRest(['  > run it', '  Working on it'], 'qwen')).toBe(false);
+    expect(readAgentFailure(['  > run it', '  ✕ [API Error: 401 no]', '  > '], 'qwen')).toBeNull();
     expect(readAgentFailure(qwen.failed, 'qwen')).toBe('400 This model does not take images.');
     expect(readAgentFailure(qwen.failedNarrow, 'qwen')).toBe(
       '400 This model does not take images.',
