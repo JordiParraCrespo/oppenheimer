@@ -16,8 +16,9 @@ import { Skeleton } from './skeleton';
  *   pill, a role in muted ink), the run state, the view `tabs` (Chat ·
  *   View · Stats), then the actions (open in, terminal, diff, panels).
  * - `ChatFloatingHead` · `ChatFace`: a bot's chat has no bar: its 76px face
- *   stands centred over the messages, which scroll under it, its name and
- *   state on a pill across its foot, a round button in each corner.
+ *   (68px on a phone) stands centred over the messages, which scroll under
+ *   it, its name and state on a pill across its foot, a round button in each
+ *   corner.
  * - `ChatHeaderTag`: the 22px mono pill beside the title (a branch).
  * - `ChatTabStrip` · `ChatTab`: open things as tabs on the 28px rung, each with its
  *   mark and the dot of what it needs from the reader; the shown one lit on
@@ -93,13 +94,13 @@ function ChatFloatingHead({
     <header
       data-slot="chat-floating-head"
       className={cn(
-        'pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-3.5 pt-3 [&>*>*]:pointer-events-auto',
+        'pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-3.5 pt-3 max-md:px-2.5 [&>*>*]:pointer-events-auto',
         className,
       )}
     >
-      <span className="flex pt-0.5">{leading}</span>
+      <span className="flex pt-0.5 max-md:-mt-0.5 max-md:pt-0">{leading}</span>
       <span className="flex min-w-0 justify-center">{children}</span>
-      <span className="flex justify-end gap-1.5 pt-0.5">{actions}</span>
+      <span className="flex justify-end gap-1.5 pt-0.5 max-md:-mt-0.5 max-md:pt-0">{actions}</span>
     </header>
   );
 }
@@ -133,7 +134,7 @@ function ChatFace({
       <span className="flex transition-transform duration-fast ease-standard motion-safe:group-hover/face:scale-[1.04]">
         {avatar}
       </span>
-      <span className="relative -mt-2.75 flex h-6.75 max-w-full items-center gap-1.5 rounded-pill bg-popover px-2.75 text-[13.5px] font-semibold text-fg shadow-popover">
+      <span className="relative -mt-2.75 flex h-6.75 max-w-full items-center gap-1.5 rounded-pill bg-popover px-2.75 text-[13.5px] font-semibold text-fg shadow-float">
         {status}
         <span className="truncate">{children}</span>
       </span>
@@ -146,8 +147,8 @@ function ChatFaceSkeleton() {
   return (
     <span aria-hidden data-slot="chat-face-skeleton" className="flex flex-col items-center">
       {/* A block stands in here: the face is one square picture. */}
-      <Skeleton shape="face" className="size-19" />
-      <span className="relative -mt-2.75 flex h-6.75 items-center rounded-pill bg-popover px-2.75 shadow-popover">
+      <Skeleton shape="face" className="size-19 max-md:size-17" />
+      <span className="relative -mt-2.75 flex h-6.75 items-center rounded-pill bg-popover px-2.75 shadow-float">
         <Skeleton shape="sm" className="h-3 w-14" />
       </span>
     </span>

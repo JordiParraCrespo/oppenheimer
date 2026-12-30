@@ -59,7 +59,7 @@ export function BotChat({
   };
 
   // What covers the chat covers its toggle too, so it leads with one of its own.
-  const sidebarToggle = tabs ? null : <SidebarToggle className="xl:hidden" />;
+  const sidebarToggle = tabs ? null : <SidebarToggle size="md" className="xl:hidden" />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

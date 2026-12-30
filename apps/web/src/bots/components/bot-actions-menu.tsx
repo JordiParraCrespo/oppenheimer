@@ -18,6 +18,7 @@ export function BotActionsMenu({
   onDuplicate,
   onDelete,
   align = 'end',
+  size = 'sm',
 }: {
   /** Left out on the settings themselves. */
   onSettings?: () => void;
@@ -25,15 +26,17 @@ export function BotActionsMenu({
   onDelete: () => void;
   /** The side of the button its menu lines up with: `start` where it stands at the left. */
   align?: 'start' | 'end';
+  /** `md` over the panel, whose corners stand alone. */
+  size?: 'sm' | 'md';
 }) {
   const { t } = useTranslation();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<IconButton aria-label={t('bots.chat.actions')} size="sm" variant="quiet" />}
+        render={<IconButton aria-label={t('bots.chat.actions')} size={size} variant="quiet" />}
       >
-        <Ellipsis />
+        <Ellipsis className={size === 'md' ? 'size-4.5' : undefined} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-45">
         {onSettings ? (

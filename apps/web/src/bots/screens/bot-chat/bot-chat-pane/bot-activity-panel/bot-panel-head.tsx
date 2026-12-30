@@ -46,6 +46,7 @@ export function BotPanelHead({
             {sidebarToggle}
             <BotActionsMenu
               align="start"
+              size="md"
               onSettings={() =>
                 navigate({ to: '/bots/$botId/settings/profile', params: { botId: bot.id } })
               }
@@ -59,8 +60,7 @@ export function BotPanelHead({
         }
         edit={
           <IconButton
-            size="sm"
-            className="rounded-pill bg-hover-surface"
+            variant="floating"
             aria-label={edit}
             title={edit}
             render={<Link to="/bots/$botId/settings/profile" params={{ botId: bot.id }} />}
@@ -72,14 +72,13 @@ export function BotPanelHead({
         status={presence ? <BotPresenceDot presence={presence} /> : null}
         action={
           <IconButton
-            size="sm"
             variant="quiet"
             aria-label={hide}
             title={hide}
             onClick={onClose}
             ref={coversChat ? focusOnMount : undefined}
           >
-            <X />
+            <X className="size-4.5" />
           </IconButton>
         }
       />

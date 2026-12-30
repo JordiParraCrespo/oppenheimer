@@ -28,7 +28,13 @@ export function BotChatFace({
     <ChatFace
       ref={ref}
       avatar={
-        <BotAvatar option={{ initials: bot.initials }} size={76} face={bot.face} mood={mood} />
+        <BotAvatar
+          option={{ initials: bot.initials }}
+          size={76}
+          className="max-md:size-17!"
+          face={bot.face}
+          mood={mood}
+        />
       }
       status={presence ? <BotPresenceDot presence={presence} dotOnly /> : null}
       aria-expanded={panelShown}

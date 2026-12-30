@@ -21,7 +21,7 @@ function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
     <aside
       data-slot="activity-panel"
       className={cn(
-        'flex h-full w-88 min-w-0 flex-col gap-5 overflow-hidden border-l border-border-subtle px-4 pt-3 text-fg [@media(max-height:519px)]:overflow-y-auto',
+        'no-scrollbar flex h-full w-88 min-w-0 flex-col gap-5 overflow-hidden border-l border-border-subtle px-4 pt-3 text-fg [@media(max-height:519px)]:overflow-y-auto',
         className,
       )}
       {...props}
@@ -31,15 +31,16 @@ function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
 
 /**
  * What the panel lists, under its head and tabs: the part that scrolls. It
- * reaches the panel's edges, so the scrollbar stands at the edge and a row's
- * focus ring is not cut. Give it a `key` per tab, so each opens at its top.
+ * reaches the panel's edges, so a row's focus ring is not cut, and draws no
+ * scrollbar, as the sidebar's lists do: a bar takes width, and the rows would
+ * move when the list grows past the panel. Give it a `key` per tab, so each opens at its top.
  */
 function ActivityPanelBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="activity-panel-body"
       className={cn(
-        '-mx-4 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-6 [@media(max-height:519px)]:flex-none [@media(max-height:519px)]:overflow-visible',
+        'no-scrollbar -mx-4 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-6 [@media(max-height:519px)]:flex-none [@media(max-height:519px)]:overflow-visible',
         className,
       )}
       {...props}
@@ -72,24 +73,25 @@ function ActivityPanelHead({
   return (
     <header
       data-slot="activity-panel-head"
-      className={cn('flex shrink-0 flex-col items-center', className)}
+      className={cn('relative -mb-1 flex shrink-0 flex-col items-center pt-3.5', className)}
       {...props}
     >
-      <div className="flex h-8 w-full items-center">
+      {/* In the corners, beside the face and not over it. */}
+      <div className="absolute -inset-x-1 top-0 z-10 flex items-center">
         {leading}
         <span className="ml-auto flex">{action}</span>
       </div>
       <div className="relative">
         {avatar}
         {edit ? (
-          <span className="absolute -right-2.5 -bottom-2 flex rounded-pill bg-chat-ground p-1">{edit}</span>
+          <span className="absolute -right-2.25 -bottom-1.75 flex">{edit}</span>
         ) : null}
       </div>
-      <h2 className="m-0 mt-4 max-w-full truncate text-h3 font-semibold">
+      <h2 className="m-0 mt-3 max-w-full truncate text-h3 font-semibold">
         {name}
       </h2>
       {/* Its line is kept while the state is read, so what is under it never moves. */}
-      <div className="mt-1 flex min-h-5 max-w-full items-center text-[13.5px] text-fg-muted">{status}</div>
+      <div className="flex min-h-5.25 max-w-full items-center text-[14px] text-fg-muted">{status}</div>
     </header>
   );
 }

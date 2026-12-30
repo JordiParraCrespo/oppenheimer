@@ -55,7 +55,7 @@ export function BotActivityFeed({
           <X />
         </IconButton>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
         {items.length > 0 ? (
           <>
             <ActivityFeed>

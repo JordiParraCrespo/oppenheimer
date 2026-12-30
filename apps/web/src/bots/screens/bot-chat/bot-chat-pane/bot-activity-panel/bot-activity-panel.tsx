@@ -48,8 +48,8 @@ export function BotActivityPanel({
     <ActivityPanel aria-label={t('bots.chat.panel.label')} className="w-full">
       <BotPanelHead bot={bot} {...head} />
       <SegmentedControl
-        size="md"
-        className="w-full shrink-0"
+        size="lg"
+        className="w-full shrink-0 bg-active-surface"
         aria-label={t('bots.chat.panel.tabs.label')}
         value={tab}
         onValueChange={(next) => setTab(next as PanelTab)}
@@ -64,7 +64,7 @@ export function BotActivityPanel({
               aria-label={t(`bots.chat.panel.tabs.${id}`)}
               title={t(`bots.chat.panel.tabs.${id}`)}
             >
-              <Icon aria-hidden className="size-4" />
+              <Icon aria-hidden className="size-4.5" />
             </SegmentedControlItem>
           );
         })}

@@ -20,7 +20,7 @@ const iconButtonVariants = cva(
         // Over what scrolls under it: its own ground and shadow, and on a phone
         // a thumb's size whatever its rung.
         floating:
-          'bg-popover text-fg-muted shadow-popover hover:text-fg data-dirty:text-link max-md:size-(--control-h-lg) max-md:[&_svg:not([class*=size-])]:size-[18px]',
+          'bg-popover text-fg shadow-float hover:text-link data-dirty:text-link max-md:size-(--control-h-lg) [&_svg:not([class*=size-])]:size-[18px]!',
         primary: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
         // Legacy alias.
         filled: 'bg-control text-control-fg hover:bg-control-hover active:bg-control-active',

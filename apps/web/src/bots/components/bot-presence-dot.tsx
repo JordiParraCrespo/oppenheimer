@@ -4,7 +4,7 @@ import type { BotPresence } from '../hooks/use-bot-presence';
 
 const DOTS = {
   working: 'running',
-  connected: 'completed',
+  connected: 'active',
   offline: 'idle',
 } as const satisfies Record<BotPresence, StatusState>;
 
@@ -26,7 +26,7 @@ export function BotPresenceDot({
     <StatusDot
       state={DOTS[presence]}
       density="compact"
-      className={dotOnly ? 'gap-0' : undefined}
+      className={dotOnly ? 'gap-0' : 'text-fg-muted'}
       pulse={presence === 'working'}
     >
       {dotOnly ? <span className="sr-only">{word}</span> : word}
