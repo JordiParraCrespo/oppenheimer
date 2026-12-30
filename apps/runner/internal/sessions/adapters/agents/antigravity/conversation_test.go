@@ -731,8 +731,9 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		`{"name":"google:browse","args":{"urls":["https://antigravity.google/docs"]}},` +
 		`{"name":"manage_task","args":{"Action":"kill","TaskId":"conv/task-1"}},` +
 		`{"name":"manage_task","args":{"Action":"status","TaskId":"conv/task-2"}},` +
-		`{"name":"invoke_subagent","args":{"Subagents":[{"TypeName":"research","Role":"Inspector","Prompt":"Check it"}]}},` +
-		`{"name":"send_message","args":{"Recipient":"root-1","Message":"Found the bug"}}]}`
+		`{"name":"invoke_subagent","args":{"Subagents":[{"TypeName":"research","Role":"Inspector","Prompt":"Check it"},{"TypeName":"research","Role":"Verifier","Prompt":"Verify it"}]}},` +
+		`{"name":"send_message","args":{"Recipient":"root-1","Message":"Found the bug"}},` +
+		`{"name":"update_steps","args":{"steps":[{"title":"Skip me","status":"skipped"}]}}]}`
 
 	tr := (antigravity.Conversations{}).Transcriber()
 	out := tr.Line([]byte(line), 64<<10)
@@ -744,8 +745,8 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := chattest.Blocks(entry)
-	if len(blocks) != 6 {
-		t.Fatalf("blocks = %d, want 6", len(blocks))
+	if len(blocks) != 7 {
+		t.Fatalf("blocks = %d, want 7", len(blocks))
 	}
 	want := []struct {
 		name  string
@@ -756,7 +757,7 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		{"WebFetch", "url", "https://antigravity.google/docs"},
 		{"KillShell", "shell_id", "conv/task-1"},
 		{"BashOutput", "bash_id", "conv/task-2"},
-		{"Task", "subagent_type", "research"},
+		{"Task", "description", "Inspector, Verifier"},
 		{"send_message", "message", "Found the bug"},
 	}
 	for i, w := range want {
@@ -767,5 +768,10 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		if input[w.field] != w.value {
 			t.Fatalf("block[%d].input[%q] = %v, want %q", i, w.field, input[w.field], w.value)
 		}
+	}
+	todoInput, _ := blocks[6]["input"].(map[string]any)
+	todos, _ := todoInput["todos"].([]any)
+	if len(todos) != 1 || todos[0].(map[string]any)["status"] != "completed" {
+		t.Fatalf("skipped step mapped to %v, want completed", todos)
 	}
 }

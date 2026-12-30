@@ -75,6 +75,10 @@ func TestAntigravitySubagentsFollowDescendantsAndStates(t *testing.T) {
 	insert("child-done", "", "root-1", "self", "CASCADE_RUN_STATUS_IDLE", 0)
 	insert("grandchild-killed", "child-running", "child-running", "research", "CASCADE_RUN_STATUS_IDLE", 1)
 	insert("other-child", "unrelated-root", "unrelated-root", "research", "CASCADE_RUN_STATUS_IDLE", 0)
+	writeAgyTranscript(t, home, "child-failed", "{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"ERROR\",\"created_at\":\"2026-12-30T08:00:06Z\",\"error\":\"boom\"}\n", now)
+	insert("child-failed", "root-1", "root-1", "research", "CASCADE_RUN_STATUS_ERROR", 0)
+	writeAgyTranscript(t, home, "child-canceled", "{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"CANCELED\",\"created_at\":\"2026-12-30T08:00:07Z\",\"content\":\"\"}\n", now)
+	insert("child-canceled", "root-1", "root-1", "research", "CASCADE_RUN_STATUS_CANCELED", 0)
 	// A row with SQL NULL optional columns must still be read, never silently dropped.
 	writeAgyTranscript(t, home, "child-nulls", "{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"created_at\":\"2026-12-30T08:00:05Z\",\"content\":\"Ok.\"}\n", now)
 	if _, err := db.Exec(
@@ -94,8 +98,8 @@ func TestAntigravitySubagentsFollowDescendantsAndStates(t *testing.T) {
 
 	mainPath := filepath.Join(home, "brain", "root-1", ".system_generated", "logs", "transcript_full.jsonl")
 	got := (antigravity.Conversations{Home: home}).Subagents(mainPath)
-	if len(got) != 4 {
-		t.Fatalf("Subagents = %d (%+v), want 4 descendants", len(got), got)
+	if len(got) != 6 {
+		t.Fatalf("Subagents = %d (%+v), want 6 descendants", len(got), got)
 	}
 	byID := map[string]chat.Subagent{}
 	for _, sub := range got {
@@ -109,6 +113,12 @@ func TestAntigravitySubagentsFollowDescendantsAndStates(t *testing.T) {
 	}
 	if byID["grandchild-killed"].Meta.State != chat.SubagentStopped {
 		t.Fatalf("grandchild-killed state = %q, want stopped", byID["grandchild-killed"].Meta.State)
+	}
+	if byID["child-failed"].Meta.State != chat.SubagentFailed {
+		t.Fatalf("child-failed state = %q, want failed", byID["child-failed"].Meta.State)
+	}
+	if byID["child-canceled"].Meta.State != chat.SubagentStopped {
+		t.Fatalf("child-canceled state = %q, want stopped", byID["child-canceled"].Meta.State)
 	}
 	if byID["child-nulls"].Meta.State != chat.SubagentRunning {
 		t.Fatalf("child-nulls meta = %+v, want running", byID["child-nulls"].Meta)

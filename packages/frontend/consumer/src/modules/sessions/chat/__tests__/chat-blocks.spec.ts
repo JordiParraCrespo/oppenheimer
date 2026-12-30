@@ -195,33 +195,43 @@ describe('modelName', () => {
     expect(modelName('gemini-4-neon-high')).toBe('Gemini 4 Neon');
     expect(modelName('gemini-4-hydrogen-medium')).toBe('Gemini 4 Hydrogen');
     expect(modelName('gemini-3.8-flash-xhigh')).toBe('Gemini 3.8 Flash');
+    expect(modelName('gemini-helium-high')).toBe('Gemini Helium');
+    expect(modelName('gemini-pro-orchestrator-neon')).toBe('Orchestrator (Neon)');
+    expect(modelName('gemini-pro-orchestrator')).toBe('Orchestrator (Carbon)');
+    expect(modelName('claude-opus-5-5-high')).toBe('Opus 5.5');
   });
 });
 
 describe('latestContext', () => {
-  // Gemini 3.8 and 4 models have a 1M context window. Regression: Antigravity
-  // sessions on Gemini models showing no context meter in the chat composer.
-  it('counts Gemini 3.8 and 4 turns against their 1M context window', () => {
-    const chat = new SessionChat();
-    chat.apply({
-      entries: [
-        JSON.stringify({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'hi' } }),
-        JSON.stringify({
-          type: 'assistant',
-          uuid: 'a1',
-          message: {
-            role: 'assistant',
-            model: 'gemini-4-hydrogen-medium',
-            content: [{ type: 'text', text: 'hello' }],
-            usage: { input_tokens: 2345, cache_read_input_tokens: 10776, output_tokens: 80 },
-          },
-        }),
-      ],
-    });
-    expect(latestContext(chat.snapshot().turns)).toEqual({
-      tokens: 13_121,
-      window: 1_048_576,
-    });
+  // Gemini 3.8, 4, Helium, and Orchestrator models have a 1M context window.
+  // Regression: Antigravity sessions on Gemini models showing no context meter.
+  it('counts Gemini 3.8, 4, Helium, and Orchestrator turns against their 1M context window', () => {
+    for (const model of [
+      'gemini-4-hydrogen-medium',
+      'gemini-helium-high',
+      'gemini-pro-orchestrator',
+    ]) {
+      const chat = new SessionChat();
+      chat.apply({
+        entries: [
+          JSON.stringify({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'hi' } }),
+          JSON.stringify({
+            type: 'assistant',
+            uuid: 'a1',
+            message: {
+              role: 'assistant',
+              model,
+              content: [{ type: 'text', text: 'hello' }],
+              usage: { input_tokens: 2345, cache_read_input_tokens: 10776, output_tokens: 80 },
+            },
+          }),
+        ],
+      });
+      expect(latestContext(chat.snapshot().turns)).toEqual({
+        tokens: 13_121,
+        window: 1_048_576,
+      });
+    }
   });
 });
 

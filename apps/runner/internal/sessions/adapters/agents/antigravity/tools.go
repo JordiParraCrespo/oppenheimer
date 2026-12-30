@@ -69,14 +69,28 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		return questionUse(args)
 	case "invoke_subagent":
 		sub := args
+		var roles []string
 		if list, ok := args["Subagents"].([]any); ok && len(list) > 0 {
-			if first, ok := list[0].(map[string]any); ok {
-				sub = first
+			for i, raw := range list {
+				item, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				if i == 0 {
+					sub = item
+				}
+				if role, ok := item["Role"].(string); ok && strings.TrimSpace(role) != "" {
+					roles = append(roles, role)
+				}
 			}
+		}
+		desc := sub["Role"]
+		if len(roles) > 1 {
+			desc = strings.Join(roles, ", ")
 		}
 		return "Task", map[string]any{
 			"subagent_type": sub["TypeName"],
-			"description":   sub["Role"],
+			"description":   desc,
 			"prompt":        sub["Prompt"],
 		}
 	case "send_message":
@@ -131,7 +145,8 @@ func editsOf(changes []any, from, to string) []any {
 }
 
 // todosOf maps Antigravity's `update_steps` items (`{title, status}` with
-// `done`) to the `TodoWrite` shape (`{content, status}` with `completed`).
+// `done` and `skipped`) to the `TodoWrite` shape (`{content, status}` with
+// `completed`).
 func todosOf(raw any) []any {
 	items, ok := raw.([]any)
 	if !ok {
@@ -151,7 +166,7 @@ func todosOf(raw any) []any {
 		switch s, _ := row["status"].(string); s {
 		case "in_progress":
 			status = "in_progress"
-		case "done", "completed":
+		case "done", "completed", "skipped":
 			status = "completed"
 		}
 		todos = append(todos, map[string]any{"content": title, "status": status})

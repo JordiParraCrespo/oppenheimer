@@ -2,6 +2,7 @@ package antigravity
 
 import (
 	"encoding/json"
+	"strconv"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
@@ -14,8 +15,8 @@ var (
 // NewMeter implements chat.UsageSource.
 func (Conversations) NewMeter() chat.LineMeter {
 	return &meter{
-		seenPlanner: map[int]bool{},
-		seenResult:  map[int]bool{},
+		seenPlanner: map[string]bool{},
+		seenResult:  map[string]bool{},
 	}
 }
 
@@ -28,12 +29,13 @@ func (Conversations) SourceKey(path string) string {
 
 // meter reads an Antigravity transcript (`transcript_full.jsonl`) into
 // running token and tool-call totals. Steps are deduplicated by `step_index`
-// so a transcript file that shrinks and is re-read from offset 0 never
-// double-counts messages, tokens, tool calls, or failures.
+// (or a content fingerprint when `step_index` is omitted/zero) so a transcript
+// file that shrinks and is re-read from offset 0 never double-counts messages,
+// tokens, tool calls, or failures.
 type meter struct {
 	pending     []chat.ToolKey
-	seenPlanner map[int]bool
-	seenResult  map[int]bool
+	seenPlanner map[string]bool
+	seenResult  map[string]bool
 }
 
 func (m *meter) Line(line []byte, into chat.Tally, source string) {
@@ -47,8 +49,9 @@ func (m *meter) Line(line []byte, into chat.Tally, source string) {
 		m.pending = nil
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		m.pending = nil
-		fresh := !m.seenPlanner[step.StepIndex]
-		m.seenPlanner[step.StepIndex] = true
+		id := plannerKey(step)
+		fresh := !m.seenPlanner[id]
+		m.seenPlanner[id] = true
 		if fresh && step.Model != "" && (step.InputTokens > 0 || step.CacheReadTokens > 0 || step.OutputTokens > 0) {
 			into.AddTokens(
 				chat.TokenKey{Source: source, Hour: hour, Model: step.Model},
@@ -69,12 +72,35 @@ func (m *meter) Line(line []byte, into chat.Tally, source string) {
 		}
 		key := m.pending[0]
 		m.pending = m.pending[1:]
-		if m.seenResult[step.StepIndex] {
+		id := resultKey(step)
+		if m.seenResult[id] {
 			return
 		}
-		m.seenResult[step.StepIndex] = true
+		m.seenResult[id] = true
 		if step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0 {
 			into.Failed(key)
 		}
 	}
+}
+
+func plannerKey(step record) string {
+	if step.StepIndex > 0 {
+		return "s:" + strconv.Itoa(step.StepIndex)
+	}
+	return "z:" + step.CreatedAt + "|" + step.Model + "|" +
+		strconv.FormatInt(step.InputTokens, 10) + "|" +
+		strconv.FormatInt(step.CacheReadTokens, 10) + "|" +
+		strconv.FormatInt(step.OutputTokens, 10) + "|" +
+		strconv.Itoa(len(step.ToolCalls))
+}
+
+func resultKey(step record) string {
+	if step.StepIndex > 0 {
+		return "s:" + strconv.Itoa(step.StepIndex)
+	}
+	head := step.Content
+	if len(head) > 64 {
+		head = head[:64]
+	}
+	return "z:" + step.CreatedAt + "|" + step.Status + "|" + strconv.Itoa(step.ExitCode) + "|" + head
 }

@@ -36,8 +36,8 @@ export interface ChatContext {
 /** A Claude model's id, whose context windows are the two below. */
 const CLAUDE_MODEL = /^claude-/;
 
-/** A Gemini 3.8 or 4 model's id, whose published context window is 1M tokens. */
-const GEMINI_MODEL = /^gemini-(?:3\.8|4)-/;
+/** A Gemini 3.8, 4, Helium, or Orchestrator model's id, whose published context window is 1M tokens. */
+const GEMINI_MODEL = /^gemini-(?:3\.8|4|helium|pro-orchestrator)(?:-|$)/;
 
 /** The window a Claude model reads by default. */
 const CONTEXT_WINDOW = 200_000;

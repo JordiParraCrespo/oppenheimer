@@ -63,14 +63,18 @@ export function tailLinesOf(
  * front of it (`anthropic/`), which is how OpenCode names the model that
  * answered.
  */
-const MODEL_LABELS: ReadonlyMap<string, string> = new Map(
-  Object.values(CODING_AGENTS).flatMap((agent) =>
+const MODEL_LABELS: ReadonlyMap<string, string> = new Map([
+  ...Object.values(CODING_AGENTS).flatMap((agent) =>
     agent.models.flatMap((model): [string, string][] => [
       [model.id, model.label],
       [model.id.slice(model.id.indexOf('/') + 1), model.label],
     ]),
   ),
-);
+  // Additional models agy 1.6.5 serves (`agy models`) beyond the picker catalog.
+  ['gemini-helium', 'Gemini Helium'],
+  ['gemini-pro-orchestrator-neon', 'Orchestrator (Neon)'],
+  ['gemini-pro-orchestrator', 'Orchestrator (Carbon)'],
+]);
 
 /**
  * A model id as people say it: the catalog's name for it ("GPT-6.1 Sol"),

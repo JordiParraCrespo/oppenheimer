@@ -70,3 +70,26 @@ func TestAntigravityUsageMetersTokensAndToolFailures(t *testing.T) {
 	// Compile-time check that Conversations implements UsageSource.
 	_ = (antigravity.Conversations{}).NewMeter()
 }
+
+// Lines that omit `step_index` (decoding as 0) must still each be counted,
+// while a subsequent rewrite of the same lines must not double-count them.
+func TestAntigravityUsageCountsOmittedStepIndexLinesWithoutDoubleCounting(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	body := `{"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:01Z","model":"gemini-helium-high","input_tokens":500,"output_tokens":50}
+{"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:02Z","model":"gemini-helium-high","input_tokens":700,"output_tokens":60}
+`
+	writeAgyTranscript(t, home, "usage-zero", body, now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "usage-zero"})
+
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	sess := domain.Session{ID: "s-zero", Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}
+	first := reader.Usage(sess)
+	if len(first.Tokens) != 1 || first.Tokens[0].Messages != 2 || first.Tokens[0].InputTokens != 1200 {
+		t.Fatalf("first tokens = %+v, want 2 msgs / 1200 input", first.Tokens)
+	}
+}

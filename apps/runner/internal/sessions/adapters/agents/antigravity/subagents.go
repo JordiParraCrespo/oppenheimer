@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
@@ -82,8 +83,11 @@ func conversationIDOf(path string) string {
 }
 
 func subagentState(status string, killed bool) string {
-	if killed {
+	if killed || strings.Contains(status, "CANCEL") {
 		return chat.SubagentStopped
+	}
+	if strings.Contains(status, "ERROR") || strings.Contains(status, "FAIL") {
+		return chat.SubagentFailed
 	}
 	if status == idleStatus {
 		return chat.SubagentCompleted
