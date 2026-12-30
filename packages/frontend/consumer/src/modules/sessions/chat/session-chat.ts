@@ -199,6 +199,7 @@ export class SessionChat {
   private clear: CodingAgentClear | null = null;
   /** Every message goes as a bracketed paste, one line too (`connect`). */
   private bracketed = false;
+  private stopAgainMs: number | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -521,7 +522,8 @@ export class SessionChat {
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
-   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's).
+   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
+   * `stopAgainMs` presses Escape a second time to stop (`stopAgainMsOf`, OpenCode's).
    */
   connect(
     type: (data: string, sending?: string) => void,
@@ -530,11 +532,18 @@ export class SessionChat {
       interruptible = true,
       clear,
       bracketed = false,
-    }: { interruptible?: boolean; clear?: CodingAgentClear; bracketed?: boolean } = {},
+      stopAgainMs,
+    }: {
+      interruptible?: boolean;
+      clear?: CodingAgentClear;
+      bracketed?: boolean;
+      stopAgainMs?: number;
+    } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
+    this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
@@ -629,9 +638,18 @@ export class SessionChat {
     return true;
   }
 
-  /** Stops the agent's turn: Escape, as in its terminal. */
+  /**
+   * Stops the agent's turn: Escape, as in its terminal, and once more for an
+   * agent that asks for it twice, unless the turn or the terminal is gone by then.
+   */
   interrupt(): void {
-    this.type?.(ESCAPE);
+    const type = this.type;
+    if (!type) return;
+    type(ESCAPE);
+    if (this.stopAgainMs === null) return;
+    setTimeout(() => {
+      if (this.type === type && this.busy()) type(ESCAPE);
+    }, this.stopAgainMs);
   }
 
   /**

@@ -41,6 +41,11 @@ const OTHER_READERS = [
     directory: 'apps/web',
   },
   { pattern: /^RUNNER_/, reader: 'the Go runner', directory: 'apps/runner' },
+  {
+    pattern: /^OPPENHEIMER_(CONSOLE_URL|NO_BRIDGE|BENCH)$/,
+    reader: 'the Electron app and release build',
+    directory: 'apps/desktop',
+  },
   { pattern: /^(OPPENHEIMER_|MCP_PORT$)/, reader: 'the MCP server', directory: 'apps/mcp/src' },
   {
     pattern: /^SCHEMA_TEST_DATABASE_URL$/,
@@ -132,8 +137,14 @@ test('each variable of another reader is found in that reader’s source', () =>
   const unfounded = claimed.flatMap((name) => {
     const owner = OTHER_READERS.find(({ pattern }) => pattern.test(name));
     if (!owner) return [];
-    const files = sourceFiles(join(REPO, owner.directory), /\.(tsx?|go|ya?ml)$|^Dockerfile/, true);
-    const read = files.some((file) => readFileSync(file, 'utf8').includes(name));
+    const files = sourceFiles(
+      join(REPO, owner.directory),
+      /\.(tsx?|cjs|mjs|go|ya?ml)$|^Dockerfile/,
+      true,
+    );
+    const read = files.some(
+      (file) => !file.endsWith('.test.cjs') && readFileSync(file, 'utf8').includes(name),
+    );
     return read ? [] : [`${name}: not found in ${owner.reader} (${owner.directory})`];
   });
   assert.deepEqual(unfounded, []);

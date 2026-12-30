@@ -11,6 +11,6 @@ import { useChatActivity } from '../hooks/use-session-chat';
  */
 export function SessionChatActivity({ chat }: { chat: Chat }) {
   const activity = useChatActivity(chat);
-  if (!activity) return null;
+  if (!activity?.verb) return null;
   return <AgentActivity verb={activity.verb} detail={activity.detail ?? undefined} />;
 }

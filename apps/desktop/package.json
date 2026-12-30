@@ -1,0 +1,27 @@
+{
+  "name": "@oppenheimer/desktop",
+  "productName": "Oppenheimer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Oppenheimer console with a local terminal connection to the runner",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "lint": "biome check .",
+    "test": "node --test navigation.test.cjs release.test.cjs releases.test.cjs",
+    "test:electron": "node --test --test-timeout=20000 lifecycle.test.mjs",
+    "pack:local": "electron-builder --dir --config builder.cjs --publish never",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --config release.cjs --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --config release.cjs --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "semver": "7.8.5",
+    "ws": "8.22.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "playwright-core": "1.62.1",
+    "electron-builder": "26.18.0"
+  }
+}

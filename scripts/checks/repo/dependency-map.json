@@ -19,6 +19,7 @@
       "translations"
     ],
     "cli": ["http-client", "shared"],
+    "desktop": [],
     "docs": [],
     "extension": ["design-system-web", "shared", "translations"],
     "landing": ["design-system-web", "shared", "translations"],
