@@ -229,8 +229,7 @@ the runner has reported", not "The note, or null".
 - What a route answers is a Zod schema in `packages/api-contracts/src/<module>/`,
   and its class in `dtos/*.response.dto.ts` is one line over it:
   `export class XResponseDto extends createZodDto(xResponseSchema) {}`. A class with
-  fields of its own is refused by `pnpm check:practices` (`hand-written-response`);
-  the ones of `sessions` and `bots-chat` are in its ledger until they move
+  fields of its own is refused by `pnpm check:practices` (`hand-written-response`)
 - `.meta({ id: 'XResponseDto' })` names the schema in the document and in the generated
   client. Keep the name when you move one: the clients import it
 - An instant is `instantSchema`, an ISO string, so a mapper calls `.toISOString()`
