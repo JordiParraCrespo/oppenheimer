@@ -7,6 +7,7 @@ import {
 } from '../../auth/__tests__/credential-flows.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
+import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 
 /**
  * `DELETE /v1/admin/users/:id` through the whole app. Regression: it went to
@@ -93,6 +94,20 @@ describe('Admin delete-user (integration)', () => {
     expect(await countOf('organization', 'id', workspace)).toBe(0);
     expect(await countOf('work_session', 'createdByUserId', owner.id)).toBe(0);
     expect((await call('/api/v1/users/me', { token: owner.sessionToken })).status).toBe(401);
+  });
+
+  // Regression: the grant holds its bot, and was only deleted with its number,
+  // after the bot had been checked.
+  it('deletes an account whose WhatsApp number answers a chat with one bot', async () => {
+    const owner = await signUp('allows-a-chat@example.com');
+    const workspace = await workspaceOf(owner.id);
+    await allowWhatsappChat(api.dataSource, { userId: owner.id, organizationId: workspace });
+
+    const removed = await remove(owner.id);
+
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    expect(await countOf('organization', 'id', workspace)).toBe(0);
+    expect(await countOf('whatsapp_chat_grant', 'organizationId', workspace)).toBe(0);
   });
 
   it.each([

@@ -65,7 +65,7 @@ describe('classifyTool', () => {
       kind: 'other',
       type: 'tool_call',
       label: 'Skill',
-      target: null,
+      target: 'deslop',
     });
   });
 
