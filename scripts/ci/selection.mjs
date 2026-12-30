@@ -60,6 +60,24 @@ export const isTool = (file) =>
   !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
 
 /**
+ * The checks that a job other than lint runs, and each package whose steps run
+ * them. One that names no package forces a full run. Every other file in
+ * `scripts/checks/` is the lint job's.
+ */
+const CHECKS_OF_OTHER_JOBS = [
+  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
+  [/^scripts\/checks\/frontend\/(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  // `API document and client are current`. The client's, not the API's: the
+  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
+  [/^scripts\/checks\/api\/client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // `Backend public API` reads the declarations of every backend package.
+  [/^scripts\/checks\/api\/public-api(\.test)?\.mjs$/],
+];
+
+const isCheckOfLint = (file) =>
+  file.startsWith('scripts/checks/') && !CHECKS_OF_OTHER_JOBS.some(([re]) => re.test(file));
+
+/**
  * Run or read by the lint job, which runs every time: the repo checks and their
  * tests, the tools above, and the evals' cases. A change here forces no full run.
  * It selects the package that the file is in, if any, with all that depend on it
@@ -68,8 +86,6 @@ export const isTool = (file) =>
  */
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,
-  // Those left out have a row in `OWNED_PATHS`, or run with the packages they read (`public-api`).
-  /^scripts\/checks\/(?!api\/(client|public-api)\.|frontend\/(bundle-size|singletons)\.)/,
   /^scripts\/scaffold\//,
   /^knip\.backend\.json$/,
   /^scripts\/evals\//,
@@ -84,13 +100,9 @@ export const LINT_ONLY_PATHS = [
  * and what that imports, and a row would start the API's whole e2e suite for it.
  */
 export const OWNED_PATHS = [
-  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
-  [/^scripts\/checks\/frontend\/(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  ...CHECKS_OF_OTHER_JOBS,
   // Where there is no `.env`, the stack that the API's suites run against takes its values from this.
   [/^\.env\.example$/, '@oppenheimer/api'],
-  // `API document and client are current`. The client's, not the API's: the
-  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
-  [/^scripts\/checks\/api\/client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
   // The API and the runner each have a test that looks up their error codes in this page.
   [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/api', '@oppenheimer/runner'],
   // The API's spec on access logs runs each path that holds a secret through the map in this file.
@@ -135,7 +147,7 @@ export function classify(changed, { manifest = 'global' } = {}) {
   const isLintOnly = (file) =>
     file === 'package.json'
       ? manifest === 'lint-only'
-      : LINT_ONLY_PATHS.some((re) => re.test(file));
+      : isCheckOfLint(file) || LINT_ONLY_PATHS.some((re) => re.test(file));
   const global = [];
   const lintOnly = [];
   const owners = new Set();

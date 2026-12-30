@@ -24,4 +24,4 @@ none sits beside this one. `package.json` names the commands.
 2. Give it a `check:<name>` command in the root `package.json`, and a step in
    `ci/plan.mjs`.
 3. A change to a file in `checks/` runs the lint job alone. A check that runs in
-   another job needs a row in `OWNED_PATHS` (`ci/selection.mjs`).
+   another job needs a row in `CHECKS_OF_OTHER_JOBS` (`ci/selection.mjs`).
