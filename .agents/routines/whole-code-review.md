@@ -15,7 +15,7 @@ Split `apps/api`, `apps/web`, `apps/runner` and `packages/` into areas of
 roughly equal size and give each to a read-only subagent, at most eight at a
 time. The brief of each: the area; the hunt list in
 `.agents/skills/autoreview/SKILL.md`, walked over whole files and not a diff;
-the questions in `.agents/skills/architecture-review/SKILL.md`; and what
+the questions in `scripts/practices/questions/architecture.json`; and what
 crosses the area's edge, followed to the other side. The code that runs on
 every request (pipes, guards, interceptors, the relay) is an area of its own.
 
@@ -34,7 +34,7 @@ reading** or only **suspected**. Drop what the daily audits already track.
   to land it.
 - Fix a reproduced bug in a pull request of its own, one after another, at
   most six a run, each through `/cook`: a change to auth, to the agent rules or
-  to the architecture is a `propose`. The rest waits in the issue.
+  to a screen, or anything else that waits for the user, is a `propose`. The rest waits in the issue.
 - For each bug that a pull request's review should have caught, add a small
   copy to `scripts/evals/autoreview/`, and a question to the hunt list only when
   no item covers it. Those go together in one `propose` pull request a run.

@@ -123,14 +123,16 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   `.github/workflows/ci.yml` runs `pnpm ci:local --all` on `main` on a
   schedule; a red run opens a `main-red` issue, which comes before new work.
   Driving a pull request, and the order of its steps, is the `/steward` skill.
-  Every agent pull request is `/go` (a fix, merged on its own once a fresh
-  agent verifies it), `/propose` (merged once the user accepts) or
+  Every agent pull request is `/go` (a fix nobody sees on a screen, or work
+  that changes nothing a person notices, merged on its own once a fresh agent
+  verifies it), `/propose` (merged once the user accepts) or
   `/research` (merged once green), and carries that label. **Every task that
   changes the repository starts with `/cook`**, typed or not: it picks the
   lane, says why, and runs it. Only a lane the user names themselves, or a
   plain question, skips it. The protocol is `/steward`, "Merging".
-  **No pull request merges without its finished reviews**, the architecture
-  one included, and a change to the architecture waits for the user. A pull
+  **No pull request merges without its finished reviews**, and every change to
+  what a screen shows, a fix included, waits for the user to see it, as does
+  the rest of `/steward`, "What waits for the user". A pull
   request from outside is read as text, never checked out or run: `/steward`,
   "Outside pull requests".
   **Every task ends with `/recap`**, typed or not, questions included: its

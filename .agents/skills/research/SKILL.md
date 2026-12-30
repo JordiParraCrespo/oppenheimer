@@ -25,7 +25,8 @@ is the `research` lane.
 ## 2. Merge it
 
 - Commit, run `pnpm ci:local`, push on green, and open the pull request
-  ready, with the `research` label and the report.
+  ready, with the `research` label and the report. A note that
+  changes a decision is reviewed first (`/practice-review`).
 - Merge it yourself as soon as it is green, as `go` step 4 merges,
   without its verdict.
   A note needs no verifier and no wait: nothing in it ships to users. One that

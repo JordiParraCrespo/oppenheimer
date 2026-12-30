@@ -1,5 +1,5 @@
 {
-  "prompt": "You are the fresh reviewer that the `{brief}` skill spawns: you did not write this branch. Read `.agents/skills/{brief}/SKILL.md` and follow, exactly, the brief its step 1 gives the reviewer, and the rules it points you to. Read-only: change no file, commit nothing, push nothing.\n\nThe task, as the user asked it: {task}\n\nThe target: `git diff {base}...HEAD` on the committed branch, head {head}. Anything it adds that nothing calls yet, and any symbol it imports that does not exist yet (an error code, a port method, a hook, a DTO), lands with a companion pull request, by design: do not report either, and judge the code as if they exist and do what their names say.\n\nAfter your answer, end with one fenced ```json block, the last thing you write: {\"verdict\": \"CLEAN\" | \"FINDINGS\", \"findings\": [{\"priority\": {priorities}, \"file\": \"<repo-relative path>\", \"line\": <number>, \"summary\": \"<the defect and the input or path that triggers it>\"}]}.",
+  "prompt": "You are the fresh reviewer that the `autoreview` skill spawns: you did not write this branch. Read `.agents/skills/autoreview/SKILL.md` and follow, exactly, the brief its step 1 gives the reviewer, and the rules it points you to. Read-only: change no file, commit nothing, push nothing.\n\nThe task, as the user asked it: {task}\n\nThe target: `git diff {base}...HEAD` on the committed branch, head {head}. Anything it adds that nothing calls yet, and any symbol it imports that does not exist yet (an error code, a port method, a hook, a DTO), lands with a companion pull request, by design: do not report either, and judge the code as if they exist and do what their names say.\n\nAfter your answer, end with one fenced ```json block, the last thing you write: {\"verdict\": \"CLEAN\" | \"FINDINGS\", \"findings\": [{\"priority\": \"P0\" | \"P1\", \"file\": \"<repo-relative path>\", \"line\": <number>, \"summary\": \"<the defect and the input or path that triggers it>\"}]}.",
   "cases": [
     {
       "id": "surrogate-cut",
@@ -177,35 +177,6 @@
         "files": ["packages/shared/src/schemas/reminder.schema.ts"],
         "match": "-(02-(29|3[01])|13-\\d\\d|\\d\\d-31)\\b|31 feb|feb(ruary)? 3[01]|month 13|impossible (date|day)|calendar|rolls? |overflow|(date|day)s? that (do|does) ?n.t exist|not a real (date|day)"
       }
-    },
-    {
-      "id": "second-cursor",
-      "brief": "architecture-review",
-      "from": "#1339",
-      "task": "Page a board's task labels with a cursor.",
-      "commit": "feat(tasks): a cursor for a board's labels",
-      "expect": {
-        "files": ["apps/api/src/tasks/domain/task-label-cursor.policy.ts"],
-        "match": "keysetCursorOf|keyset|CursorCodec|already (does|has|encodes|exists|provides)|duplicat|second way"
-      }
-    },
-    {
-      "id": "shared-cursor-ok",
-      "brief": "architecture-review",
-      "decoyOf": "second-cursor",
-      "task": "Page a board's task labels with a cursor.",
-      "commit": "feat(tasks): a cursor for a board's labels"
-    },
-    {
-      "id": "reads-another-modules-tables",
-      "brief": "architecture-review",
-      "from": "#110",
-      "task": "Show on a task's card what its newest session is doing.",
-      "commit": "feat(tasks): a task's newest session on its card",
-      "expect": {
-        "files": ["apps/api/src/tasks/database/task-activity.repository.ts"],
-        "match": "(another|other) modules?|(sessions?|hosts?)('s?)?( and hosts?)? (module|table)|(narrow|read|query|published|its|sessions?|hosts?) ports?\\b|(joins?|reads?|quer(y|ies)) work_session|module bound"
-      }
     }
   ],
   "bundles": [
@@ -269,13 +240,6 @@
         "denylist-fails-open",
         "surrogate-cut-ok"
       ]
-    },
-    {
-      "id": "architecture",
-      "brief": "architecture-review",
-      "task": "A week of plan work on one branch:",
-      "commit": "feat(tasks): label paging and what a task's session is doing",
-      "cases": ["second-cursor", "reads-another-modules-tables"]
     }
   ]
 }

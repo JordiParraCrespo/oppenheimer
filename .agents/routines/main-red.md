@@ -95,6 +95,8 @@ the issue in one line which rule kept it open, and stop.
      `.github/workflows/`), the CI plan (`scripts/ci/`), the hooks
      (`.agents/hooks/`, `.claude/settings.json`), or a migration that is
      already released;
+   - what a person sees on a screen, or anything else in `steward`, "What waits
+     for the user";
    - a revert of someone's pull request (that drops their work; say on the
      issue which one broke `main` and leave the choice to a person);
    - a race, a flake or a failure that passes here and fails on the runner.

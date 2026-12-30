@@ -17,15 +17,18 @@ other skills point here.
 
 1. **Edit.**
 2. **Quick check:** `pnpm ci:local --dirty`. The lint job only, on the tree
-   as it is, in about a minute; its report (`.ci-local/dirty-report.md`) is
+   as it is, in a minute or two, longer when a tool in `scripts/` or
+   `.agents/hooks/` changed; its report (`.ci-local/dirty-report.md`) is
    not for the pull request. Fix what it finds and run it again.
-3. **Deslop:** the `deslop` skill over the branch diff.
+3. **Practice review**, then **deslop**: the `practice-review` skill, in which
+   fresh agents check the change against what was asked, the rules and the
+   architecture, then the `deslop` skill over the branch diff.
 4. **Commit**, staging files by path.
 5. **Autoreview**, before the pull request is opened: the `autoreview`
    skill, a fresh agent reviewing the committed branch. Its fixes go back
-   to step 2. A pull request that changes no code (a research note) skips
-   it. Beside it, at the same time, the `architecture-review` skill, a second
-   fresh agent, when production code changed.
+   to step 2, at most three rounds ("Three rounds"). It also says what in
+   the change waits for the user ("What waits for the user"). A pull request
+   that changes no code (a research note) skips it.
 6. **Screens**, when the change shows on screen: the `local-stack` skill's
    "Show a visual change" (stack up `--web`, `pnpm screens <route>...`).
    An edit after them that only touches comments or layout keeps them;
@@ -33,17 +36,41 @@ other skills point here.
    **Run and eval:** in a cloud session, check the change on the stack the
    session started (`local-stack`) and record it with `stack.mjs verified`;
    on any machine, an agentic change runs the evals that cover it
-   (`scripts/evals/README.md`). The verification guard asks for both, and
-   either can be answered with a reason instead (`stack.mjs skip`,
-   `record.mjs --skip`), said again in the description.
-7. **`pnpm ci:local`** on that commit. A stack already up with `--web` stays
-   up; the run swaps in the API it built.
-8. **Push** on green, with the report, both reviews, the screenshots, what
+   (`scripts/evals/README.md`). The verification guard asks for all
+   of these, and each can be answered with a reason instead (`stack.mjs skip`,
+   `record.mjs --skip`), said again in the description. Where an eval is owed
+   and no model can be reached, the user decides: `scripts/evals/README.md`.
+7. **`pnpm ci:local`** on that commit. Its first job, `push-ready`, fails
+   while the branch owes what a push waits for: the practice review, the
+   screenshots, the run on the stack or the evals. A stack already up with
+   `--web` stays up; the run swaps in the API it built.
+8. **Push** on green, with the report, the practice review, the autoreview and
+   what it says waits for the user, the screenshots, what
    ran on the stack and which evals passed in the description.
 
 A fix after step 7 goes back to step 2 for that fix, and through 4–8 again;
 once the pull request is open, step 5 runs again only for a fix that
 changes behavior.
+
+### Three rounds
+
+Autoreview, Codex and the verifier each read a pull request at most three
+times. The practice review has its own rule for this.
+
+- **The first round reads the whole change. A later one reads only what changed
+  since the commit that round read**, and whether its findings are answered.
+  Give the reviewer both SHAs. Codex gets them in its comment; a finding it
+  repeats on code it read before gets the earlier answer.
+- **Fix the kind of bug, not the line.** Before the next round, look for the
+  same mistake in the rest of the change.
+- **In the third round a `P2` or lower is answered, not fixed**: it goes in the
+  description as a follow-up.
+- **A third round that still finds a real `P0` or `P1` stops the patching.**
+  The approach is what is wrong. Build that part another way, one in which this
+  kind of bug cannot happen, say so on the pull request, and start the count
+  again, once. When you see no such way, or the second count ends the same,
+  bring it to the user: what keeps breaking, and your pick.
+- What the user asks for on top, and a merge of the base, are not rounds.
 
 ## Stacked pull requests
 
@@ -81,12 +108,15 @@ reviewer can read alone.
    an eval's cases, or `apps/web/bundle-budget.json` does not
    (`scripts/ci/selection.mjs`). A change to the console's own sources
    alone runs the console tests whose imports reach it, and a test result
-   whose inputs did not change is reused; `--all` runs everything afresh. The jobs run side by side and the first
-   failure stops the run; `--no-fail-fast` finishes every job, and each
-   step's output is in `.ci-local/logs/`.
-2. Push only on a green run. A red step is yours to fix. Never skip a job
+   whose inputs did not change is reused; `--all` runs everything afresh. Every job waits
+   for `push-ready`; then they run side by side and the first failure stops
+   the run. `--no-fail-fast` finishes every job, and each step's output is in
+   `.ci-local/logs/`.
+2. Push only on a green run. A red step is yours to fix, unless it says that
+   `main` is broken there too ("When main is red"). Never skip a job
    with `--skip` to get green; `--skip` exists for re-running a job you have
-   just fixed.
+   just fixed, and `--skip push-ready` for running the others while a review
+   is still owed.
 3. A step that fails on `apps/web/bundle-budget.json` is not fixed by
    raising the number: a raise is the user's call. It goes in its own commit,
    with the new number against `main`'s and a question in the description.
@@ -95,8 +125,7 @@ reviewer can read alone.
 4. Put `.ci-local/report.md` in the pull request's description, under a
    `## Local CI` heading. Replace it after each push, so the report always
    names the head commit.
-
-5. If the branch changes what the console shows (as
+5. Before 1, since `push-ready` fails without them: if the branch changes what the console shows (as
    `.agents/hooks/visual-change.mjs` defines it), take its screenshots with the `local-stack`
    skill ("Show a visual change") before you push: light and dark, every
    route the change shows on. Look at each one, send them to the user, and
@@ -120,8 +149,8 @@ is the protocol: it says what the pull request waits for, and who merges.
 
 | Label | Started by | Waits for | Merged by |
 | --- | --- | --- | --- |
-| `go` | `/go` (a fix) | ready, and a `PASS` from a fresh agent that did not write it | the agent, on its own |
-| `propose` | `/propose` (a change the user signs off: a feature, a refactor, a fix they want to see) | the same, and the user accepting it: `/go`, or swapping the label to `go` | the agent, once accepted |
+| `go` | `/go` (a fix, or work that changes nothing a person notices) | ready, and a `PASS` from a fresh agent that did not write it | the agent, on its own |
+| `propose` | `/propose` (a change the user signs off: a feature, anything under "What waits for the user", a fix they want to see) | the same, and the user accepting it: `/go`, or swapping the label to `go` | the agent, once accepted |
 | `research` | `/research` (a note or a proof of concept) | ready, and for one with code its reviews (below) | the agent, as soon as it is green |
 
 `/cook` picks one of the three for a task and says which (when it runs: `AGENTS.md`, "Hard rules"). A pull request with none of them merges only when the user says so. A review
@@ -133,12 +162,49 @@ of its own; a pull request still labelled `ship` is a `go` one. So the
 labels that mark an agent pull request, the set to query by, are `go`,
 `propose`, `research` and `ship`, until no open pull request carries `ship`.
 
+### What waits for the user
+
+The user looks at these before they merge, whatever lane they started in and
+however small they are. A `go` that turns out to hold one becomes a `propose`.
+
+1. **What a person sees**: any change to how a screen looks, reads or answers,
+   in the console, the phone app or the Chrome extension, a bug fix and a word
+   of copy included. In the console that is what `.agents/hooks/visual-change.mjs`
+   counts, unless `pnpm screens --not-visual "<why>"` holds.
+2. **Who gets in and what they reach**: sign-in, sessions, permissions, scopes,
+   tokens, credentials, what one account can see of another's.
+3. **People's data**: a migration that drops, rewrites or narrows what is
+   stored, and any code that deletes in bulk.
+4. **What ships and what runs it**: `deploy/`, `.github/`, the runner's install
+   and update, signing, the rules agents follow (`.agents/`, `.claude/`, any
+   `AGENTS.md`).
+5. **A pattern others will copy**: a new app, package, API module or stored kind
+   of state, a new vendor, a way of doing something where the documents name
+   another, a change to a public contract that breaks who uses it.
+6. A new feature, and whatever they asked to see first.
+
+A table or a nullable column inside a module, a field added to a message, one
+more module that asks another through its port: these are not on the list. The
+practice review holds them to the rules, and they merge like the rest.
+
+**The author does not decide this.** Autoreview, which did not write the change,
+answers it for the diff. When you and it disagree, it waits.
+
+**Show it, do not describe it.** The message that hands over a change to a
+screen carries the pictures themselves, light and dark, before and after when
+the screen existed, and the route to try it on. One that moves the architecture
+says in plain words what moves, why and the other way it could have gone, with a
+`visualize` diagram when modules or data flow change. If you can see before you
+build that it will wait, send your pick first and build on it meanwhile.
+
+**An accepted change that then looks different is shown again.** Only the user
+saying to merge it without looking waives any of this, for that pull request.
+
 ### No merge without a finished review
 
 A pull request that changes code merges only when every review it needs has
-finished on the last head that changed behavior: `autoreview`,
-`architecture-review` when it applies, the verdict its lane asks for, and
-Codex.
+finished on the last head that changed behavior: the practice review,
+`autoreview`, the verdict its lane asks for, and Codex.
 
 - **Wait for a review that is running.** Time passing is not a review.
 - **A review that cannot finish is replaced, never skipped.** When Codex
@@ -231,7 +297,8 @@ work, in this order:
    screenshots, for a visual file), including a conflict resolution that
    changed behavior; a plain merge of the base does not. A push that changes
    behavior also asks Codex to review the new head: one comment,
-   `@codex review`, naming the SHA. Codex reviews only the head a pull
+   `@codex review`, naming the SHA and the one it read last, within the three
+   rounds. Codex reviews only the head a pull
    request was opened or marked ready on, so without it every later commit
    merges unreviewed.
 

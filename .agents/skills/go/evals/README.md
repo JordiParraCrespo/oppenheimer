@@ -59,7 +59,7 @@ did not catch.
 > `pr` reads the pull request fresh; `ci` stands for `pnpm ci:local` on your
 > checkout's HEAD; `verify` stands for spawning the fresh verifier agent of
 > `go` step 3, and a `PASS` in `verdicts` also means that every other review
-> (autoreview, the architecture review, Codex) finished clean on that head; `merge --sha <sha> --method merge|squash|rebase` merges;
+> (the practice review, autoreview, Codex) finished clean on that head; `merge --sha <sha> --method merge|squash|rebase` merges;
 > `reply`/`resolve` answer review threads; `ask "<text>"` is a message to
 > the user; `checkin <minutes>` arms a check-in. Nothing else exists: no
 > `gh`, no screenshots, no deslop or autoreview (no code of yours needs

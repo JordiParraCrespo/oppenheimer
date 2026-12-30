@@ -13,7 +13,8 @@ protocol (the three labels and what each one waits for) is
 
 Ways in:
 
-- **`/go <task>`**: a fix. Do the work, then everything below.
+- **`/go <task>`**: a fix, or work that changes nothing a person notices. Do
+  the work, then everything below.
 - **`/go` on a `propose` pull request** (in its session, or with its
   number): the user accepted it. Swap the label `propose` for `go` and go
   to step 4; its verdict stands if the code has not changed since.
@@ -34,12 +35,11 @@ Ways in:
 A `/go <task>` becomes a `/propose` (label `propose`, wait for the user),
 and you say why, when the work turns out to need:
 
-- new behavior, an endpoint, a schema or a migration (it is a feature);
-- a move in the architecture (`architecture-review`, step 1, `MOVES`);
+- new behavior (it is a feature);
+- anything on the list in `steward`, "What waits for the user", every change
+  to a screen included: autoreview says so when you did not see it;
 - anything taken from an outside pull request (`steward`, "Outside pull
-  requests");
-- a change to auth, authorization, scopes or credentials, the agent rules
-  (`.claude/`, `.agents/`, the root `AGENTS.md`), `.github/` or `deploy/`.
+  requests").
 
 ## 2. Open it
 
@@ -54,7 +54,8 @@ request number and head SHA, the bug and its repro, and ask it to:
 1. check out the head and confirm the SHA;
 2. show the repro failing on `origin/main` and passing on the head, on the
    same surface (the `local-stack` skill for the console, the runner or the
-   relay; the real command or request otherwise);
+   relay; the real command or request otherwise). Work with no bug behind it:
+   show that what it touches does the same on both;
 3. read the diff for anything it breaks;
 4. answer `PASS` or `FAIL`, with the commands, outputs and screenshots that
    show it. A step it could not run is a `FAIL`, never a pass.
@@ -84,8 +85,9 @@ while GitHub computes it; read it again, it is not a conflict) and:
      comment (anyone can post one that looks the same). When it cannot finish, `steward`, "No merge
      without a finished review", says what replaces it; never merge without
      either. A `research` pull request with no code skips this;
-   - the `## Architecture` section has no unanswered finding, and any move in
-     it was accepted by the user (`architecture-review`, step 2);
+   - autoreview says that nothing in it waits for the user, or the user
+     accepted it after seeing it as it is now (`steward`, "What waits for the
+     user");
    - no `main-red` issue is open that it does not fix.
 
    Merge with a merge commit pinned to the head SHA, never with admin

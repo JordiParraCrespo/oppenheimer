@@ -18,12 +18,14 @@ request it points at. Then:
 | The task is | Lane |
 | --- | --- |
 | behavior that worked, or was meant to, and is broken now | `go` |
-| new or changed behavior, a screen, an endpoint, a refactor | `propose` |
+| any change to what a screen shows, a bug fix included | `propose` |
+| new or changed behavior, an endpoint, anything else in `steward`, "What waits for the user" | `propose` |
+| a refactor, a test, a tool, an update of a dependency: nothing a person notices | `go` |
 | a question to answer, an option to evaluate, a proof of concept | `research` |
 | anything else, or two of these at once | `propose` |
 
-`go` merges without asking the user, so it needs a clear bug: something a
-user or a test can see failing. When in doubt, `propose`: the cost of a
+`go` merges without asking the user, so it needs a clear bug, something a
+user or a test can see failing, or work whose sameness a test can show. When in doubt, `propose`: the cost of a
 wrong `propose` is a wait, the cost of a wrong `go` is an unreviewed
 merge.
 

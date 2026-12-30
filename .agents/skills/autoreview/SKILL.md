@@ -19,7 +19,9 @@ One fresh subagent, read-only. Its brief, and nothing of your reasoning:
 - the task in a few lines, as the user asked it;
 - the target: `git diff origin/<base>...HEAD` on the committed branch, where
   `<base>` is the pull request's base (`main`, or the layer below in a stack),
-  and the head SHA;
+  and the head SHA. In a second or third round, `git diff <SHA read
+  last>..HEAD` and the findings of the round before (`steward`, "Three
+  rounds");
 - the rules for the paths it touches (the `AGENTS.md` beside them and
   `.agents/rules/`), to read for itself;
 - the hunt list below, to walk for every changed file it applies to;
@@ -41,6 +43,11 @@ It answers `CLEAN` or `FINDINGS`, and a `Covered` list: each item of the
 hunt list it walked, with the file it checked it against, or "not
 applicable" and why. An answer that skipped part of the diff, or says
 nothing about what it covered, is incomplete, not clean.
+
+It also answers `Waits for the user`: each item of `steward`, "What waits for
+the user", that the whole branch holds, with the file, or "nothing". It reads
+that list for itself. This is not a finding, and nothing is fixed for it: it
+decides who merges.
 
 ### The hunt list
 
@@ -98,13 +105,15 @@ Check each finding against the code yourself:
 - wrong: say why in one line.
 
 Fixes go back through steward's order from step 2. Review again only when
-the fixes changed behavior, never to get a cleaner verdict.
+the fixes changed behavior, never to get a cleaner verdict, and at most three
+times. The practice review is not started again for these fixes; its
+`--record` says when it has to be.
 
 ## 3. Record it
 
 The pull request description gets a `## Autoreview` section: the SHA
 reviewed, `CLEAN` or each finding with fixed, declined or wrong and its
-one line. A line that says the review covered a case ("short notes",
+one line, and what waits for the user, or "Nothing waits". A line that says the review covered a case ("short notes",
 "constant bitrate") names the test that feeds it; without one, leave the
 claim out: an untested "covered" is the claim a later review breaks.
 
