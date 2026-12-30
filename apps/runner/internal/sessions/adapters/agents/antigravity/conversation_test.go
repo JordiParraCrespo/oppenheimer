@@ -167,8 +167,9 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 
 // When `cache/last_conversations.json` has no entry yet, the runner falls back
 // to `conversation_summaries.db` (read only), matching `workspace_uris`
-// (including URL-encoded spaces) and ignoring subagents (`parent_conversation_id`
-// / `nesting_depth`) and conversations from before the session started.
+// (including URL-encoded spaces) and never taking for the session's own a
+// subagent's (`parent_conversation_id` / `nesting_depth`) or one from before the
+// session started.
 // Regression: a subagent or older session hijacking the chat view.
 func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	home := t.TempDir()
@@ -222,9 +223,14 @@ func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: created}, sink)
 
-	chattest.Eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
+	// The subagent's conversation comes too, as a subagent's: three entries, one of them the chat's own.
+	chattest.Eventually(t, "fallback conversation and its subagent", func() bool { return len(sink.Entries()) == 3 })
 	if got := chattest.Block(sink.Entries()[0]); got["text"] != "from summary db" {
 		t.Fatalf("got %v, want own-conv from summary db (never old-conv or sub-conv)", got)
+	}
+	metas, lines := chattest.Subagents(sink)
+	if metas["sub-conv"] == nil || len(lines["sub-conv"]) != 1 {
+		t.Fatalf("got %v, want sub-conv's one line marked as the subagent's own", sink.Entries())
 	}
 }
 
