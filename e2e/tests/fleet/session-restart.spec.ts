@@ -50,7 +50,7 @@ async function shownSince(page: Page, from: number): Promise<Shown[]> {
   const shown = await page.evaluate(
     () => (window as unknown as { shown: { at: number; what: Shown }[] }).shown,
   );
-  const since = shown.filter(({ at }) => at >= from);
+  const since = shown.filter(({ at }) => at > from);
   for (const { at, what } of since) console.log(at - from, what);
   return since.map(({ what }) => what);
 }
@@ -76,6 +76,10 @@ test('is one skeleton from Restart, and from opening it, to its conversation', a
   await api.post(`/api/v1/sessions/${id}/stop`);
   const restart = page.getByRole('button', { name: 'Restart' });
   await expect(restart).toBeVisible({ timeout: 30_000 });
+  // Read by a frame before the press, so it does not count as shown after it.
+  await page.waitForFunction(
+    () => (window as unknown as { shown: { what: Shown }[] }).shown.at(-1)?.what === 'stopped',
+  );
   const pressed = Date.now();
   await restart.click();
   await expect(conversation).toBeVisible({ timeout: 60_000 });
