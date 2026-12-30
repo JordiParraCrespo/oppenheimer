@@ -12,8 +12,8 @@ import { accountStorage } from '@oppenheimer/frontend-core';
  * that reads it (`useStoredText`). A text written or forgotten in another tab
  * of this browser is taken over here too, so a message sent there is not
  * still waiting in this one. `follow: false` is for a field that is not one
- * thing open twice: two tabs on New session are two tasks, and neither writes
- * over the other's.
+ * thing open twice: two tabs on New session are two tasks, and neither changes
+ * under the person as the other is written. A reload finds the last written.
  */
 export interface StoredTexts {
   /** The text kept for `id`: what was last written, or what this browser kept. */
@@ -26,6 +26,12 @@ export interface StoredTexts {
    * sending it, whichever account the tab is on by then.
    */
   sending(id: string, text: string): () => void;
+  /**
+   * Called while what `id` sent may still come back: returns what puts such a
+   * text where it was written, after whatever is there by then, for the
+   * account the tab was on.
+   */
+  returning(id: string): (text: string) => void;
   /** Called with the id whenever a text changes, here or in another tab; returns the unsubscribe. */
   subscribe(listener: (id: string) => void): () => void;
 }
@@ -48,10 +54,11 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
     }
   }
 
-  function store(id: string, text: string, storage: Storage): void {
+  function store(id: string, text: string, before: string, storage: Storage): void {
     try {
       if (text) storage.setItem(prefix + id, text);
-      else storage.removeItem(prefix + id);
+      // Another tab's text, written since, is not this one's to forget.
+      else if (storage.getItem(prefix + id) === before) storage.removeItem(prefix + id);
     } catch {
       // Blocked storage keeps the text in memory only.
     }
@@ -68,9 +75,10 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
   }
 
   function write(id: string, text: string, storage: Storage = accountStorage): void {
-    if (read(id, storage) === text) return;
+    const before = read(id, storage);
+    if (before === text) return;
     texts.set(held(id, storage), text);
-    store(id, text, storage);
+    store(id, text, before, storage);
     for (const listener of listeners) listener(id);
   }
 
@@ -93,6 +101,10 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
       return () => {
         if (read(id, storage) === text) write(id, '', storage);
       };
+    },
+    returning(id) {
+      const storage = accountStorage.bound();
+      return (text) => write(id, [read(id, storage), text].filter(Boolean).join('\n\n'), storage);
     },
     subscribe(listener) {
       listeners.add(listener);

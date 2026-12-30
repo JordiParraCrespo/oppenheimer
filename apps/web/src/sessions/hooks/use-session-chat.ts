@@ -3,21 +3,29 @@ import { shareEntities, useFeatureFlag, useOnUnmount } from '@oppenheimer/fronte
 import { useState, useSyncExternalStore } from 'react';
 import type { PaneReading } from '../lib/chat-view';
 import { sessionChatFor } from '../lib/session-chats';
+import { sessionDrafts } from '../lib/session-drafts';
 
 /**
  * One terminal pane's chat view (0.7): the store the pane's stream feeds
  * (`useTerminal`'s `onChat`), the one this tab keeps for the session under
  * `key` (`session-chats.ts`), so a pane mounted again draws what it held.
  * The pane holds it without reading it, so a batch re-renders only what
- * subscribes below.
+ * subscribes below. Messages still waiting for the agent when the pane goes are
+ * never typed out of sight: they go back to `sessionId`'s composer, whose they
+ * were (none for a guest, who has none kept).
  */
-export function useSessionChat(key: string): SessionChat {
+export function useSessionChat(key: string, sessionId?: string): SessionChat {
   const [chat] = useState(() => sessionChatFor(key));
+  // Made now: by the time the pane goes, the tab may be another account's.
+  const [giveBack] = useState(() => sessionId && sessionDrafts.returning(sessionId));
   // The kept chat outlives this pane, so the pane hands it back on
   // unmount (`SessionChat.detach`). React runs this cleanup just before its
   // terminal's, in the same commit; the stream feeds the chat only from its
   // socket's messages, so nothing reaches it between the two.
-  useOnUnmount(() => chat.detach());
+  useOnUnmount(() => {
+    if (giveBack) for (const { text } of chat.snapshot().queued) giveBack(text);
+    chat.detach();
+  });
   return chat;
 }
 

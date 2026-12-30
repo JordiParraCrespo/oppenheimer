@@ -1,3 +1,4 @@
+import { Button } from '@oppenheimer/design-system-web';
 import {
   useAnswerBotQuestion,
   useBotPendingQuestion,
@@ -26,12 +27,26 @@ const landed = (request: Promise<unknown>) =>
  */
 export function BotQuestionCard({ botId }: { botId: string }) {
   const { t } = useTranslation();
-  const { data: card, refetch } = useBotPendingQuestion(botId);
+  const { data: card, refetch, error, isFetching } = useBotPendingQuestion(botId);
   // A card someone else settled (a second tab, a new message) is read again.
   const settled = { onError: () => void refetch() };
   const answer = useAnswerBotQuestion(settled);
   const dismiss = useDismissBotQuestion(settled);
 
+  // The bot may be waiting on questions the console could not read: say so, never draw nothing.
+  if (!card && error) {
+    return (
+      <ErrorAlert
+        error={error}
+        fallback={t('bots.chat.question.loadFailed')}
+        action={
+          <Button size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    );
+  }
   if (!card) return null;
   const failed = answer.error ?? dismiss.error;
   return (

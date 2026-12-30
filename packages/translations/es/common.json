@@ -117,6 +117,7 @@
       "ownAnswerLabel": "Tu respuesta",
       "several": "Marca con A–{{last}} todas las que apliquen",
       "one": "Elige una con A–{{last}}, o responde con tus palabras",
+      "missing": "La pregunta {{n}} está sin responder",
       "next": "Siguiente",
       "submit_one": "Enviar respuesta",
       "submit_other": "Enviar respuestas",

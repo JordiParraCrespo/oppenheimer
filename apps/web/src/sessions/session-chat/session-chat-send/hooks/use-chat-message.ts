@@ -1,4 +1,4 @@
-import { useOnUnmount, useUnsavedInput } from '@oppenheimer/frontend-core/react';
+import { useOnUnmount } from '@oppenheimer/frontend-core/react';
 import { useState } from 'react';
 import { type HeldFile, useHeldFiles } from '../../../hooks/use-held-files';
 import { useTakeFiles } from '../../../hooks/use-take-files';
@@ -37,8 +37,6 @@ export function useChatMessage({
   const { files, refusal, hold, release } = useHeldFiles(CHAT_MESSAGE_MAX_FILES, unsent?.read());
   useOnUnmount(() => unsent?.keep(files));
   useTakeFiles(handOff, hold);
-  // The words come back after a switch of account; the files would not, so it asks first.
-  useUnsavedInput(files.length > 0);
 
   async function submit(text: string) {
     const carried = files;

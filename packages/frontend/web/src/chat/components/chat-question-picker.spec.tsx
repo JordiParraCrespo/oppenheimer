@@ -299,4 +299,64 @@ describe('ChatQuestionPicker', () => {
     expect(screen.getByText('main')).toBeTruthy();
     expect(screen.getAllByText('common.chat.question.recommended')).toHaveLength(1);
   });
+
+  // What breaks this: the focus moved to the first option by a refusal or a
+  // step back, where Enter then answers for the person.
+  it('comes back from a refusal, and to an answered question, on the option picked', async () => {
+    const answers: ((went: boolean) => void)[] = [];
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?'), asks('Tag it?')]}
+        onAnswer={() => new Promise<boolean>((resolve) => answers.push(resolve))}
+        onDismiss={() => true}
+      />,
+    );
+    fireEvent.click(option(/No/));
+    expect(document.activeElement).toBe(option(/Yes/));
+    previous().focus();
+    fireEvent.click(previous());
+    expect(document.activeElement).toBe(option(/No/));
+    fireEvent.click(option(/No/));
+    fireEvent.keyDown(option(/Yes/), { key: 'b' });
+    submit().focus();
+    fireEvent.click(submit());
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => answers[0]?.(false));
+    expect(document.activeElement).toBe(option(/No/));
+  });
+
+  // What breaks this: Previous still under the focus on a middle question, so
+  // the next letter picks an option over the words there.
+  it('goes to the words of a middle question, whichever arrow led there', () => {
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?'), asks('Tag it?'), asks('Post it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />,
+    );
+    fireEvent.click(option(/Yes/));
+    fireEvent.change(field(), { target: { value: 'v2' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(screen.getByText('Post it?')).toBeTruthy();
+    previous().focus();
+    fireEvent.click(previous());
+    expect(field().value).toBe('v2');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('says which question was passed over while Send waits for it', () => {
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?'), asks('Tag it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />,
+    );
+    fireEvent.click(option(/question\.nextQuestion/));
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText('common.chat.question.missing')).toBeTruthy();
+    fireEvent.click(previous());
+    expect(screen.queryByText('common.chat.question.missing')).toBeNull();
+  });
 });

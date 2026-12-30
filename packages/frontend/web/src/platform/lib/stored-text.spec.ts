@@ -116,6 +116,23 @@ describe('storedTexts', () => {
     window.localStorage.setItem(key, 'another task');
     window.dispatchEvent(new StorageEvent('storage', { key }));
     expect(texts.read('a')).toBe('this task');
+    // Its own went; the other tab's is still there for a reload.
+    texts.sending('a', 'this task')();
+    expect(texts.read('a')).toBe('');
+    expect(storedTexts('oppenheimer.test.').read('a')).toBe('another task');
+  });
+
+  it('puts a text that did not go after what is there, for the account that sent it', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'being written');
+    const giveBack = texts.returning('a');
+    activeAccountStore.setState({ accountId: 'account-2' });
+    giveBack('one');
+    giveBack('two');
+    const asSecond = texts.read('a');
+    activeAccountStore.setState({ accountId: 'account-1' });
+    expect(asSecond).toBe('');
+    expect(texts.read('a')).toBe('being written\n\none\n\ntwo');
   });
 
   it('keeps the text in memory when storage is blocked', () => {

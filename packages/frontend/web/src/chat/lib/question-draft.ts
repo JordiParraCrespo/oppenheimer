@@ -29,25 +29,25 @@ const keptSchema = z.object({
   answers: z.array(z.object({ picks: z.array(place), other: z.string().nullable() })),
 });
 
-function parse(text: string, cardId: string): QuestionDraft | null {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  const draft = keptSchema.safeParse(stored);
-  return draft.success && draft.data.cardId === cardId ? draft.data : null;
-}
-
 /** The answers in `text`, what the chat keeps, when they are this card's and still fit its `questions`. */
 export function parseQuestionDraft(
   text: string,
   cardId: string,
   questions: readonly { options: readonly unknown[] }[],
 ): QuestionDraft | null {
-  const draft = parse(text, cardId);
-  if (!draft || draft.answers.length !== questions.length || !questions[draft.index]) return null;
+  let stored: unknown;
+  try {
+    stored = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const { data: draft } = keptSchema.safeParse(stored);
+  if (
+    draft?.cardId !== cardId ||
+    draft.answers.length !== questions.length ||
+    !questions[draft.index]
+  )
+    return null;
   const fits = questions.every(({ options }, i) =>
     draft.answers[i]?.picks.every((pick) => pick < options.length),
   );

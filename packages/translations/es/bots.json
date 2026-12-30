@@ -234,7 +234,8 @@
     "question": {
       "answered": "Respondiste: {{summary}}",
       "dismissed": "Descartaste: {{summary}}",
-      "failed": "No se pudieron enviar tus respuestas."
+      "failed": "No se pudieron enviar tus respuestas.",
+      "loadFailed": "No se han podido leer las preguntas que espera este bot."
     },
     "form": {
       "label": "Formulario",

@@ -507,8 +507,9 @@ export class SessionChat {
    * way is not waited for: a replay cut short keeps every line held, rather
    * than taking its quiet for a transcript that got shorter, and a first
    * load cut short is dropped, so the next stream loads it whole. Messages
-   * queued for the agent go too: they were written in that visit, and
-   * typing them in a later one would drive the agent out of sight.
+   * queued for the agent go too: typing them in a later visit would drive the
+   * agent out of sight. Whoever detaches reads them first and gives their
+   * words back to the composer.
    */
   detach(): void {
     this.quiet.watch(null, this.settled);

@@ -116,6 +116,7 @@
       "ownAnswerLabel": "Your answer",
       "several": "Pick with A–{{last}}, as many as apply",
       "one": "Pick one with A–{{last}}, or answer in your own words",
+      "missing": "Question {{n}} has no answer yet",
       "next": "Next",
       "submit_one": "Send answer",
       "submit_other": "Send answers",

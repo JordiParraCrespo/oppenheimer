@@ -34,11 +34,12 @@ const cardOf = (id: string, question: string) => ({
 });
 
 let waiting: ReturnType<typeof cardOf> | null;
+let findPending: () => Promise<typeof waiting>;
 const answerQuestion = vi.fn(async (..._args: unknown[]) => ({}));
 const dismissQuestion = vi.fn(async (..._args: unknown[]) => ({}));
 const app = kernelResolving((token) =>
   token === 'BotsRepository'
-    ? { findPendingQuestion: async () => waiting, answerQuestion, dismissQuestion }
+    ? { findPendingQuestion: () => findPending(), answerQuestion, dismissQuestion }
     : { capture: () => undefined, findAll: async () => [] },
 );
 
@@ -63,6 +64,7 @@ const write = (value: string) => fireEvent.change(field(), { target: { value } }
 beforeEach(() => {
   activeAccountStore.setState({ accountId: 'account-1' });
   waiting = cardOf('q-1', 'Which repository?');
+  findPending = async () => waiting;
 });
 afterEach(() => {
   cleanup();
@@ -76,6 +78,15 @@ describe('BotQuestionCard', () => {
     const { container } = open('bot-1');
     await act(async () => {});
     expect(container.innerHTML).toBe('');
+  });
+
+  it('says so when the questions could not be read, and reads them again when asked', async () => {
+    findPending = () => Promise.reject(new Error('offline'));
+    open('bot-0');
+    await screen.findByRole('alert');
+    findPending = async () => waiting;
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(await screen.findByText('Which repository?')).toBeTruthy();
   });
 
   it('keeps a refused answer beside its error, and forgets it once the API takes it', async () => {

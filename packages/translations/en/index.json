@@ -117,6 +117,7 @@
         "ownAnswerLabel": "Your answer",
         "several": "Pick with A–{{last}}, as many as apply",
         "one": "Pick one with A–{{last}}, or answer in your own words",
+        "missing": "Question {{n}} has no answer yet",
         "next": "Next",
         "submit_one": "Send answer",
         "submit_other": "Send answers",
@@ -2245,7 +2246,8 @@
       "question": {
         "answered": "You answered: {{summary}}",
         "dismissed": "You dismissed: {{summary}}",
-        "failed": "Could not send your answers."
+        "failed": "Could not send your answers.",
+        "loadFailed": "Could not read the questions this bot is waiting on."
       },
       "form": {
         "label": "Form",

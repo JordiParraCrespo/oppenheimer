@@ -91,14 +91,18 @@ function DecisionCard({
     if (autoFocus && !midSentence(document.activeElement)) focusStart(ref.current);
   }, [autoFocus]);
   React.useEffect(() => {
-    if (shown.current.step === step && shown.current.busy === busy) return;
+    const stepped = shown.current.step !== step;
+    if (!stepped && shown.current.busy === busy) return;
     shown.current = { step, busy };
     if (busy) return;
     const focused = document.activeElement;
     // Elsewhere on the page (a composer, when another tab moved the card on) it stays where the person is.
-    const displaced =
-      !focused || focused === document.body || (ref.current?.contains(focused) && focused.matches(`:disabled, ${CHOICES}`));
-    if (displaced) focusStart(ref.current);
+    const inside = ref.current?.contains(focused);
+    const lost = !focused || focused === document.body || (inside && focused.matches(':disabled'));
+    // On to another request with the focus in the card: a choice of the one before is none of this one's,
+    // and words begun here are gone on with, whichever control was pressed to come to them.
+    const elsewhere = stepped && inside && (focused?.matches(CHOICES) || ownWords(ref.current));
+    if (lost || elsewhere) focusStart(ref.current);
   }, [step, busy]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the number keys are a shortcut to the buttons inside, which carry the roles.
@@ -153,11 +157,22 @@ const CHOICES = '[data-slot="choice-row"], [data-slot="question-option"]';
 
 const choicesOf = (card: HTMLElement) => card.querySelectorAll<HTMLElement>(CHOICES);
 
-/** Where the person goes on: their own answer when it has words, which a key would otherwise replace with a pick; else the first choice. */
+/** The field of the person's own answer, when it has words. */
+function ownWords(card: HTMLElement | null): HTMLElement | null {
+  const own = card?.querySelector<HTMLTextAreaElement>('textarea[data-slot="question-own-answer"]');
+  return own?.value.trim() ? own : null;
+}
+
+/**
+ * Where the person goes on: their own answer when it has words, which a key
+ * would otherwise replace with a pick; else the choice they made, so Enter
+ * takes no other; else the first.
+ */
 function focusStart(card: HTMLElement | null) {
   if (!card) return;
-  const own = card.querySelector<HTMLTextAreaElement>('textarea[data-slot="question-own-answer"]');
-  (own?.value.trim() ? own : choicesOf(card)[0])?.focus({ preventScroll: true });
+  const choices = [...choicesOf(card)];
+  const start = ownWords(card) ?? choices.find((choice) => choice.ariaPressed === 'true') ?? choices[0];
+  start?.focus({ preventScroll: true });
 }
 
 type ChoiceTone = 'default' | 'primary' | 'danger';

@@ -30,7 +30,7 @@ When more than one account is signed in, open the account menu, open the list, a
 - **The account belongs to the tab.** Switching in one tab leaves your other tabs where they are, so you can keep one tab per account side by side. A tab keeps its account across a reload.
 - **A new tab** opens as the account last used on this browser.
 - **Switching takes you to Sessions** in the new account, with nothing of the previous account left on screen.
-- **Unsaved text.** If a bot's document or your About you text has unsaved changes, or a message in a session's chat has files attached and not sent, the console asks before it switches. Drafts in New session, in a session's chat and in a bot's chat are kept per account and come back when you switch back, and so are the answers you have started on an agent's questions in its chat (not those on an Inbox card). Files you attached and have not sent are not kept.
+- **Unsaved text.** If a bot's document or your About you text has unsaved changes, or a message you are writing to a session has files attached, the console asks before it switches. Drafts in New session, in a session's chat and in a bot's chat are kept per account and come back when you switch back, and so are the answers you have started on an agent's questions in its chat (not those on an Inbox card). Files you attached and have not sent are not kept.
 - **Links from outside a tab** (an e-mail, a bot's message in Slack or Telegram) open as the account last used on this browser. If that account cannot see what the link points to, the page says it was not found: switch account from the account menu and open the link again.
 
 The tab's account always shows at the foot of the sidebar. Unread marks and counts in a tab are about the tab's own account only.

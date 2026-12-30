@@ -83,9 +83,21 @@ export function ChatQuestionPicker({
   if (!question) return null;
   const answer = answers[index] ?? UNANSWERED;
   const last = index === questions.length - 1;
-  const ready = answers.every(answered);
+  const missing = answers.findIndex((given) => !answered(given));
+  const ready = missing === -1;
 
   const { context, question: asked } = splitQuestion(question.question);
+
+  function hint(): string {
+    if (sent) return t('common.chat.question.sending', { count: questions.length });
+    // The stepper lets a question be passed over: say which one Send waits for.
+    if (last && !ready && missing !== index) {
+      return t('common.chat.question.missing', { n: missing + 1 });
+    }
+    return t(question?.multiSelect ? 'common.chat.question.several' : 'common.chat.question.one', {
+      last: optionLetter((question?.options.length ?? 1) - 1),
+    });
+  }
 
   function change(next: Partial<QuestionDraft>) {
     setDraft({ index, answers, ...next });
@@ -186,16 +198,7 @@ export function ChatQuestionPicker({
       }
       foot={
         <>
-          <span className="flex-1">
-            {sent
-              ? t('common.chat.question.sending', { count: questions.length })
-              : t(
-                  question.multiSelect
-                    ? 'common.chat.question.several'
-                    : 'common.chat.question.one',
-                  { last: optionLetter(question.options.length - 1) },
-                )}
-          </span>
+          <span className="flex-1">{hint()}</span>
           <Button
             variant="ghost"
             size="sm"

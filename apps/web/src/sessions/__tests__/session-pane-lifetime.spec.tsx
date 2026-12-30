@@ -3,6 +3,7 @@ import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSessionChat } from '../hooks/use-session-chat';
 import { sessionDrafts } from '../lib/session-drafts';
 import { useReadOnOpen } from '../session-pane/hooks/use-read-on-open';
 import { useSessionAttention } from '../session-pane/hooks/use-session-attention';
@@ -174,6 +175,38 @@ describe('useSessionDevice', () => {
   });
 });
 
+describe('useSessionChat', () => {
+  const working = JSON.stringify({
+    type: 'user',
+    uuid: 'u1',
+    message: { role: 'user', content: 'Audit the repo' },
+  });
+
+  // What breaks this: a message waiting for the agent, gone with the pane
+  // though its field had already been emptied.
+  it('gives messages still queued for the agent back to the composer as the pane goes', () => {
+    const { result, unmount } = renderHook(() => useSessionChat('q1', 'q1'));
+    const typed: string[] = [];
+    result.current.connect((data) => typed.push(data));
+    result.current.apply({ reset: true, entries: [working] });
+    result.current.post('Then rename it');
+    result.current.post('And tag it');
+    expect(result.current.snapshot().queued).toHaveLength(2);
+    unmount();
+    expect(sessionDrafts.read('q1')).toBe('Then rename it\n\nAnd tag it');
+    expect(typed).toEqual([]);
+  });
+
+  it('keeps a guest’s queued messages nowhere', () => {
+    const { result, unmount } = renderHook(() => useSessionChat('share:q2'));
+    result.current.connect(() => {});
+    result.current.apply({ reset: true, entries: [working] });
+    result.current.post('Then rename it');
+    unmount();
+    expect(sessionDrafts.read('share:q2')).toBe('');
+  });
+});
+
 describe('useCloudSessionChat', () => {
   it('starts one feed, stops it with the pane, and never starts one that loads too late', async () => {
     const stop = vi.fn();
@@ -195,7 +228,7 @@ describe('useCloudSessionChat', () => {
   });
 
   // What breaks this: a reply the API refused, whose words are then in neither
-  // the chat nor the field; or that writes over what is being written since.
+  // the chat nor the field; or that takes the place of what is written since.
   it('gives the words of a reply that failed back to the composer that wrote them', async () => {
     let fail: CloudFeed['onReplyFailed'] = () => {};
     openCloudChat = async (_chat, feed) => {
@@ -209,11 +242,11 @@ describe('useCloudSessionChat', () => {
     act(() => fail(refused, 'Then rename it'));
     expect(pane.result.current.failure).toBe(refused);
     expect(sessionDrafts.read('c2')).toBe('Then rename it');
-    act(() => fail(refused, 'An older one'));
-    expect(sessionDrafts.read('c2')).toBe('Then rename it');
+    act(() => fail(refused, 'And tag it'));
+    expect(sessionDrafts.read('c2')).toBe('Then rename it\n\nAnd tag it');
 
     activeAccountStore.setState({ accountId: 'account-2' });
-    act(() => fail(refused, 'Then rename it'));
+    act(() => fail(refused, 'And ship it'));
     expect(sessionDrafts.read('c2')).toBe('');
     activeAccountStore.setState({ accountId: null });
   });

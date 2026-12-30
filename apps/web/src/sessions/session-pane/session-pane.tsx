@@ -117,7 +117,7 @@ export function SessionPane({
   // The side pane beside the terminal: its toggle is in the bar, the pane in
   // the row under it, so the one state both read lives here.
   const preview = usePreviewPane();
-  const chat = useSessionChat(sessionId);
+  const chat = useSessionChat(sessionId, sessionId);
   // Made once: the terminal delivers the files it catches over the chat, the
   // chat's composer takes them.
   const [files] = useState(createFileHandOff);
