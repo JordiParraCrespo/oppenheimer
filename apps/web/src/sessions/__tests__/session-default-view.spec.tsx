@@ -1,6 +1,7 @@
 import type { SessionFirstTask, SessionStartProgress } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { sessionChatFor } from '../lib/session-chats';
@@ -35,6 +36,10 @@ vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
 
 vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
 
+// The bar draws into the shell's slot, which is not here: its view switch is all this file reads.
+vi.mock('../session-pane/session-bar', () => ({
+  SessionBar: ({ tabs }: { tabs: ReactNode }) => tabs,
+}));
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
 vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }));
 vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
@@ -133,10 +138,11 @@ function hostSendsChat(key: string) {
   });
 }
 
-function sessionPane(sessionId: string) {
+function sessionPane(sessionId: string, bar?: { open?: ReactNode }) {
   return (
     <SessionPane
       sessionId={sessionId}
+      bar={bar}
       terminal={(session, reading, status) => (
         <SessionTerminal
           sessionId={session.id}
@@ -265,6 +271,17 @@ describe('the view a session opens on', () => {
     expect(onScreen(PROMPT)).toBe(false);
   });
 
+  // What breaks this: a switch in the bar that changes nothing, since the tab
+  // keeps the chat of a session that stopped.
+  it('offers no view to switch to in the bar of a session that stopped', () => {
+    hostSendsChat('s-over');
+    const pane = render(sessionPane('s-over', {}));
+    expect(switchTo('terminal')).toBeTruthy();
+    stopped = true;
+    pane.rerender(sessionPane('s-over', {}));
+    expect(switchTo('terminal')).toBeNull();
+  });
+
   it('is the terminal for a guest on a share', () => {
     render(<SharedSessionPane slug="abc" />);
     act(() => hostSendsChat('share:abc'));
@@ -330,10 +347,16 @@ describe('a session just started', () => {
     expect(onScreen(NOTHING_SAID)).toBe(true);
   });
 
-  it('shows its steps to a reader who picks Terminal, then the terminal', () => {
+  it('shows its steps to a reader who picks Terminal, and keeps the way back to the chat', () => {
     const pane = openSession('s-steps');
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'typed early' } });
     fireEvent.click(switchTo('terminal') as HTMLElement);
     expect(onScreen(STEPS)).toBe(true);
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    expect(onScreen(STEPS)).toBe(false);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('typed early');
+    fireEvent.click(switchTo('terminal') as HTMLElement);
     opening = false;
     then(pane, 's-steps');
     expect(onScreen(STEPS)).toBe(false);

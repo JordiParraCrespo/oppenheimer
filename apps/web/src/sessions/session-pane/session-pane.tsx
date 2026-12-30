@@ -156,7 +156,7 @@ export function SessionPane({
   const reading: PaneReading = {
     chat,
     coming,
-    starting: opening,
+    startSteps: opening ? <SessionProvisioning session={session} /> : null,
     onChatLate,
     onNoChat,
     view,
@@ -180,9 +180,10 @@ export function SessionPane({
   // The way back from a stopped session. Held here because this screen is the
   // one that branches on the lifecycle; the pane below it takes props only.
   const comeback = useRestartOnOpen(session, restartOnOpen);
-  // A start is read where the session will be: in its chat, unless the reader
-  // picked Terminal, whose place its steps hold.
-  const startsInChat = opening && chatOffered && view === 'chat';
+  // A start is read where the session will be: in its chat, or in the
+  // terminal's place on Terminal, with the switch between them throughout.
+  const startsInPlace = opening && chatOffered;
+  const switchOffered = chatOffered && (session.isLive || opening);
 
   // The view switch and Share have one home, decided here once: the session's
   // bar when the route lets this pane draw one, else the terminal's status
@@ -193,7 +194,7 @@ export function SessionPane({
           <SessionBar
             session={session}
             open={bar.open}
-            tabs={chatOffered ? <ChatViewIcons view={view} onViewChange={setView} /> : null}
+            tabs={switchOffered ? <ChatViewIcons view={view} onViewChange={setView} /> : null}
             preview={
               session.isLive && sideOffered ? (
                 <PreviewToggle open={preview.open} onToggle={() => preview.toggle(!preview.open)} />
@@ -207,7 +208,7 @@ export function SessionPane({
         head: null,
         statusItems: (
           <>
-            {chatOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null}
+            {switchOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null}
             <SessionShareButton sessionId={session.id} place="status" />
           </>
         ),
@@ -259,7 +260,7 @@ export function SessionPane({
     );
   }
 
-  if ((opening && !startsInChat) || session.lifecycle === 'failed') {
+  if ((opening && !startsInPlace) || session.lifecycle === 'failed') {
     return (
       <>
         {alert}
@@ -268,7 +269,7 @@ export function SessionPane({
     );
   }
 
-  if (!session.isLive && !startsInChat) {
+  if (!session.isLive && !startsInPlace) {
     return (
       <>
         {alert}
@@ -293,7 +294,7 @@ export function SessionPane({
        the bar's, and the chat scrolls the whole pane at the grid's measure. */
     <>
       {head}
-      {startsInChat ? <StartLogAlert read={read} /> : null}
+      {startsInPlace && view === 'chat' ? <StartLogAlert read={read} /> : null}
       {/* The terminal's column, and beside it the side pane when it is open
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width
           the pane leaves it. */}

@@ -79,7 +79,10 @@ test.describe('Session screen', () => {
     await signInAs(page, owner.user);
     await page.goto(`/sessions/${sessionId}`);
 
-    // `starting`: no PTY yet, so the provisioning pane rather than a terminal.
+    // `starting`: no PTY yet, so its chat says the start is on its way, and
+    // Terminal holds the steps rather than a terminal.
+    await expect(page.getByText('Starting your session')).toBeVisible();
+    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Starting your session' })).toBeVisible();
     // The steps are the host's, starting with reaching it.
     await expect(page.getByText('Connect to Quiet box')).toBeVisible();

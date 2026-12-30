@@ -59,8 +59,8 @@ const AGENT_WINDOW = 0;
  * on it as it takes the grid's. While it shows, the terminal
  * paints no ground of its own, so its status bar sits on the cover's.
  *
- * A session still starting (`reading.starting`) draws its chat with nothing
- * attached under it: the host sends the chat only to a terminal attached once
+ * A session still starting (`reading.startSteps`) attaches to nothing and
+ * draws them in the grid's place, under its chat: the host sends the chat only to a terminal attached once
  * the agent is up, and the chat that stands there through it never remounts.
  *
  * **There is no prompt row of ours.** The artboard draws one, but a real
@@ -99,6 +99,7 @@ export function SessionTerminal({
   const [chatHeld, setChatHeld] = useState(chatOffered);
   if (chatOffered && !chatHeld) setChatHeld(true);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
+  const starting = Boolean(reading.startSteps);
   const terminal = useTerminal(createStream, {
     chat: chat && {
       chat,
@@ -111,11 +112,11 @@ export function SessionTerminal({
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
-    held: reading.starting,
+    held: starting,
   });
   const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
   // Held again mid-start, the link's last word may still be `live`.
-  useNoChat(reading, status === 'live' && !reading.starting);
+  useNoChat(reading, status === 'live' && !starting);
   const phase = hostLinkPhaseOf({
     status,
     away: awaySince !== null,
@@ -150,7 +151,7 @@ export function SessionTerminal({
             tell a slow start from a broken session without this. It covers
             the grid rather than replacing it, so the terminal stays mounted
             and keeps its size, and the first glyph takes it away. */}
-          {status === 'live' && !hasOutput ? (
+          {status === 'live' && !hasOutput && !starting ? (
             <div className="absolute inset-0 flex items-center justify-center bg-term-bg">
               <EmptyState>
                 <EmptyState.Header>
@@ -160,6 +161,11 @@ export function SessionTerminal({
                   </EmptyState.Description>
                 </EmptyState.Header>
               </EmptyState>
+            </div>
+          ) : null}
+          {starting && !chatShown ? (
+            <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg">
+              {reading.startSteps}
             </div>
           ) : null}
           {chatHeld ? (
