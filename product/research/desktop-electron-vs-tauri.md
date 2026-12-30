@@ -14,7 +14,7 @@ already calls for.
   reached through `window.oppenheimerDesktop`. That is the `LocalTerminals`
   port the console already binds (`apps/web/src/lib/oppenheimer.ts`), so
   `apps/web` needs no change for either shell.
-- **Electron** is the spike as it was (`spikes/desktop-spike/`). It gained one
+- **Electron** is the spike as it was (now [apps/desktop](../../apps/desktop/)). It gained one
   hook: print when the console has loaded and run the bench script under
   `OPPENHEIMER_BENCH`.
 - **Tauri 2.12** (`spikes/desktop-tauri/src-tauri/src/main.rs`) implements the
