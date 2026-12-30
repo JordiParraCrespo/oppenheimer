@@ -15,9 +15,10 @@ and state that an effect sets as it runs, Biome for memo and, through its plugin
 for query keys, `skipToken` and mutation cache updates
 ([`query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
 `pnpm check:unused` for code nothing reaches, and a `*-render.spec.tsx` for what
-a component costs. The rest is a reviewer's to find. The hook
-`.agents/hooks/arch-check.sh` runs the first three when a turn ends with something
-they read not committed yet; `pnpm ci:local` runs them all.
+a component costs. A fresh reviewer is asked about the rest:
+`node scripts/rules-held.mjs .agents/rules/frontend-architecture.md` says what
+holds each. The hook `.agents/hooks/arch-check.sh` runs the first three when a turn
+ends with something they read not committed yet; `pnpm ci:local` runs them all.
 The layer model and the cookbooks are in
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md)
 and `apps/web/ARCHITECTURE.md`; `/scaffold-feature` produces the shape.

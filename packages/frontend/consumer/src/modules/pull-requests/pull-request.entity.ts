@@ -148,10 +148,6 @@ export class PullRequestEntity {
   get canMerge(): boolean {
     return this.blocker === null;
   }
-
-  get hasConflicts(): boolean {
-    return this.blocker === 'conflicts' || !this.mergeable;
-  }
 }
 
 export interface PullRequestQueue {

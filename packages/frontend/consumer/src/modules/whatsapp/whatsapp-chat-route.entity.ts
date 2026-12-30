@@ -53,11 +53,4 @@ export class WhatsappChatRouteEntity {
     if (!this.grant) return { kind: 'none' };
     return this.grant.botId ? { kind: 'bot', botId: this.grant.botId } : { kind: 'default' };
   }
-
-  /** Whether `botId` answers it, by name or as the number's default (`defaultBotId`). */
-  answeredBy(botId: string, defaultBotId: string | null): boolean {
-    const answer = this.answer;
-    if (answer.kind === 'bot') return answer.botId === botId;
-    return answer.kind === 'default' && defaultBotId === botId;
-  }
 }

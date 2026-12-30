@@ -130,7 +130,6 @@ export function pullItem(fields: Overrides<'pull'> = {}): Item<'pull'> {
       mergeable: true,
       blocker: null,
       canMerge: true,
-      hasConflicts: false,
       waitingSeconds: 60,
       draft: false,
       htmlUrl: 'https://github.com/acme/app/pull/1',
