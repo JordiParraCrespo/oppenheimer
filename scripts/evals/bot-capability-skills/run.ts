@@ -124,7 +124,9 @@ async function loadEveryArea() {
   }
   const names = everyArea.flatMap((area) => area.definitions().map(({ name }) => name));
   // A submodule's tools sit in a folder of their own, so a total alone would not miss them.
-  const missing = ['weather_forecast', 'places_search'].filter((name) => !names.includes(name));
+  const missing = ['weather_forecast', 'places_search', 'web_fetch', 'product_lookup'].filter(
+    (name) => !names.includes(name),
+  );
   if (missing.length > 0) throw new Error(`Not found in any area: ${missing.join(', ')}.`);
 }
 

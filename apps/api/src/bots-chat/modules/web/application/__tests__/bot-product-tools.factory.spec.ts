@@ -1,4 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
+import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
   ENDED_PAGE,
   GALAXY_PAGE,
@@ -13,14 +16,11 @@ import {
   VALIDITY_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
-import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import { productListingsOf } from '../../domain/web/bot-product-listing.factory';
+import { productListingsOf } from '../../domain/bot-product-listing.factory';
 import { structuredDataOf } from '../../infrastructure/product-structured-data.util';
 import type { WebPagePort, WebPageResult } from '../../infrastructure/web-page.port';
-import type { BotToolContext } from '../tools/bot-tool.factory';
-import { BotProductToolsFactory } from '../web/bot-product-tools.factory';
-import { WEB_FETCHES_PER_TURN } from '../web/bot-web-tools.factory';
+import { BotProductToolsFactory } from '../bot-product-tools.factory';
+import { WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
 
 /**
  * `product_lookup` as the model reads it, over retailer pages given as their

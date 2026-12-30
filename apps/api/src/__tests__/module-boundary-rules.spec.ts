@@ -131,7 +131,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         { type: 'node:http' },
         '@oppenheimer/backend-ddd/domain',
       ],
-      'src/bots-chat/domain/web/web-address.policy.ts': 'node:net',
+      'src/bots-chat/modules/web/domain/web-address.policy.ts': 'node:net',
       'src/mail/infrastructure/attachment-files.adapter.ts': 'node:fs',
       'src/mail/domain/__tests__/mail.policy.spec.ts': 'node:fs',
     },

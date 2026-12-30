@@ -1,4 +1,4 @@
-import { startOf } from '../tools/bot-tool-text.policy';
+import { startOf } from '../../../domain/tools/bot-tool-text.policy';
 
 /** The longest heading kept: a page's heading past it is cut. */
 const HEADING_TEXT_MAX = 200;

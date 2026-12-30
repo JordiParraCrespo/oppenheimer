@@ -6,34 +6,27 @@ import {
 } from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import {
-  BOT_ATTACHMENT_FILES,
-  BOT_ATTACHMENT_REPOSITORY,
-  WEB_PAGE,
-} from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import {
-  BotAttachmentEntity,
-  isBotImageMimeType,
-} from '../../domain/messages/bot-attachment.entity';
-import {
-  SHOWN_IMAGES_PER_TURN,
-  shownImageName,
-} from '../../domain/messages/bot-shown-image.policy';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import {
-  PAGE_FIND_MAX,
-  PAGE_FIND_PASSAGES_MAX,
-  webFetchAnswer,
-} from '../../domain/web/web-page-find.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import type { WebPagePort } from '../../infrastructure/web-page.port';
+import type { BotShownImagesPort } from '../../../application/messages/bot-shown-images.port';
 import {
   type BotToolArea,
   type BotToolCallContext,
   type BotToolDefinition,
   defineBotTool,
-} from '../tools/bot-tool.factory';
+} from '../../../application/tools/bot-tool.factory';
+import { BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { isBotImageMimeType } from '../../../domain/messages/bot-attachment.entity';
+import {
+  SHOWN_IMAGES_PER_TURN,
+  shownImageName,
+} from '../../../domain/messages/bot-shown-image.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import {
+  PAGE_FIND_MAX,
+  PAGE_FIND_PASSAGES_MAX,
+  webFetchAnswer,
+} from '../domain/web-page-find.policy';
+import type { WebPagePort } from '../infrastructure/web-page.port';
+import { WEB_PAGE } from '../web.di-tokens';
 
 /** Pages one turn may fetch. */
 export const WEB_FETCHES_PER_TURN = 10;
@@ -57,8 +50,7 @@ export class BotWebToolsFactory implements BotToolArea {
 
   constructor(
     @Inject(WEB_PAGE) private readonly web: WebPagePort,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    @Inject(BOT_SHOWN_IMAGES) private readonly shownImages: BotShownImagesPort,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -173,24 +165,13 @@ export class BotWebToolsFactory implements BotToolArea {
       return promptText('web/tools.show');
     }
     const extension = SESSION_FILE_TYPES.find((type) => type.mediaType === mimeType)?.extension;
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: context.organizationId,
-        botId: context.botId,
-        uploadedByUserId: null,
-        mimeType,
-        sizeBytes: bytes.length,
-        name: shownImageName(result.image.url, image.caption),
-      },
-      (extension ?? '.bin').slice(1),
-    );
-    await this.files.store(attachment.storageKey, bytes, mimeType);
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
-    return attachment.toMessageAttachment();
+    return this.shownImages.store({
+      organizationId: context.organizationId,
+      botId: context.botId,
+      bytes,
+      mimeType,
+      extension: (extension ?? '.bin').slice(1),
+      name: shownImageName(result.image.url, image.caption),
+    });
   }
 }
