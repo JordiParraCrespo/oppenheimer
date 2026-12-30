@@ -78,6 +78,7 @@ import { BotEffectToolsFactory } from './application/messages/bot-effect-tools.f
 import { BotImageToolsFactory } from './application/messages/bot-image-tools.factory';
 import { BotMessageAttachmentsResolver } from './application/messages/bot-message-attachments.resolver';
 import { BotOpeningMediaResolver } from './application/messages/bot-opening-media.resolver';
+import { BotShownImagesResolver } from './application/messages/bot-shown-images.resolver';
 import { BotSuggestionResolver } from './application/messages/bot-suggestion.resolver';
 import { BotVisualToolsFactory } from './application/messages/bot-visual-tools.factory';
 import { BotNoticeToolsFactory } from './application/notices/bot-notice-tools.factory';
@@ -130,8 +131,6 @@ import { BotTurnKeyFailoverResolver } from './application/turns/bot-turn-key-fai
 import { BotTurnOpeningResolver } from './application/turns/bot-turn-opening.resolver';
 import { TurnCancelWatchFactory } from './application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from './application/turns/turn-write.factory';
-import { BotProductToolsFactory } from './application/web/bot-product-tools.factory';
-import { BotWebToolsFactory } from './application/web/bot-web-tools.factory';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_ATTACHMENT_FILES,
@@ -152,6 +151,7 @@ import {
   BOT_OPENING_MEDIA_READERS,
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_QUESTION_REPOSITORY,
+  BOT_SHOWN_IMAGES,
   BOT_SKILL_REVIEWS,
   BOT_STALL_CHECKS,
   BOT_STREAM,
@@ -161,7 +161,6 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
-  WEB_PAGE,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
@@ -314,7 +313,6 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
-import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
   INNER_BOT_ENGINE,
@@ -609,6 +607,7 @@ const queryHandlers: Provider[] = [
     },
     BotApprovalStartedPolicy,
     BotMessageAttachmentsResolver,
+    { provide: BOT_SHOWN_IMAGES, useClass: BotShownImagesResolver },
     BotSteeringFactory,
     TurnWriteFactory,
     BotTurnFailureReportPolicy,
@@ -686,8 +685,6 @@ const queryHandlers: Provider[] = [
     BotAutomationWriteToolsFactory,
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
-    BotWebToolsFactory,
-    BotProductToolsFactory,
     BotVisualToolsFactory,
     BotEffectToolsFactory,
     BotArtifactToolsFactory,
@@ -705,7 +702,6 @@ const queryHandlers: Provider[] = [
     BotChatImageResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
-    { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,
@@ -766,8 +762,9 @@ const queryHandlers: Provider[] = [
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
   // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
-  // `BotToolAreaRegistry` is what a submodule reaches across to contribute its tools.
-  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG, BotToolAreaRegistry],
+  // `BotToolAreaRegistry` is what a submodule reaches across to contribute its tools, and
+  // `BOT_SHOWN_IMAGES` what keeps an image such a tool shows.
+  exports: [BOT_LEDGER_READER, BOT_SHOWN_IMAGES, BOT_TOOL_CATALOG, BotToolAreaRegistry],
 })
 export class BotsChatModule {
   /**

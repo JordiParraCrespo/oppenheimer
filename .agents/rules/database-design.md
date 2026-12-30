@@ -96,7 +96,10 @@ before writing a new one.
     bug (a `product` that orders still reference, a `currency`). Money and
     legal records are never cascaded away. `NO ACTION` is checked at the end of
     the statement, so an organization delete that cascades through both parent
-    and child still succeeds; `RESTRICT` would refuse it.
+    and child still succeeds; `RESTRICT` would refuse it. That holds only when
+    both go in the same step: a child that names `organization` itself, not one
+    that goes with another table's cascade, a step after the parent is checked
+    (`FK_whatsapp_chat_grant_organization`).
   - When the business says "X may not be deleted while it has Y" (a comment
     with replies, a customer with invoices), the foreign key says it too:
     `NO ACTION`, never `CASCADE`, even though the application also checks. A
@@ -110,7 +113,8 @@ before writing a new one.
   `("organizationId", "id")` with a matching unique on the parent, so a row can
   never point into another tenant. When every parent reference is composite
   like this, the table needs no separate foreign key to `organization`: the
-  composite keys already guarantee and cascade it.
+  composite keys already guarantee and cascade it. The exception is a table
+  with a `NO ACTION` key, which needs one for the reason above.
 - Adding that unique to a parent that already has rows is a lock on a hot
   table. `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE` builds the index under an
   `ACCESS EXCLUSIVE` lock (no reads or writes) until the boot transaction ends;

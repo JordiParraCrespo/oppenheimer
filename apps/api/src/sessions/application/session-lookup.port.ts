@@ -1,5 +1,4 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
-import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
 
 /** Where an attach ticket is kept in the cache, until it is redeemed. */
 export function attachTicketKey(ticket: string): CacheKey<AttachTicket> {
@@ -76,22 +75,6 @@ export interface SessionCredentialTarget {
 export interface SessionLookupPort {
   /** Unscoped: the ticket already proved who asked, and the caller re-checks membership. */
   findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null>;
-  /**
-   * Whether a share still opens this session for this guest, with the access
-   * the ticket was minted with: the same judgment
-   * (`SessionShareEntity.refusalFor`) its ticket passed at mint, asked again,
-   * and a share since narrowed to `read` no longer admits a typing ticket,
-   * nor one minted as somebody other than whoever shared it last: a share
-   * set again by another member acts as them, and a terminal opened under
-   * the first one closes. Unscoped: the ticket named the share.
-   */
-  shareAdmits(
-    shareId: string,
-    sessionId: string,
-    sharedByUserId: string,
-    viewer: SessionShareViewer,
-    readOnly: boolean,
-  ): Promise<boolean>;
   /** Unscoped: the runner proved which host it is, and the caller checks it matches. */
   findCredentialTarget(
     sessionId: string,
