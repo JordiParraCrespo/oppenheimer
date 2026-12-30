@@ -161,11 +161,13 @@ export {
   stateWordFor,
 } from './session-state-word';
 export type {
+  SessionFirstTask,
   SessionStartProgress,
   SessionStartStep,
   SessionStartStepId,
   SessionStartStepState,
 } from './session-steps';
+export { startedRecently } from './session-steps';
 export { agentsBeside, windowAgent } from './session-windows';
 export { localTerminalsModule, SessionsModule } from './sessions.module';
 export { SessionsService } from './sessions.service';

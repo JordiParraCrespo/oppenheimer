@@ -24,9 +24,14 @@ import { DIAL_GRACE_MS, RECONNECTED_FOR_MS } from '../../lib/host-link-phase';
  * the return: `awaySince`, when the link went offline and until it is live
  * again; `reconnected`, the link came back from being away a moment ago;
  * `slowDial`, the current dial has outlasted `DIAL_GRACE_MS`;
- * `hostName`, the list's name for it.
+ * `hostName`, the list's name for it. While `held`, nothing is dialled yet, so
+ * no dial is slow.
  */
-export function useTerminalLink(hostId: string | undefined, redial: () => void) {
+export function useTerminalLink(
+  hostId: string | undefined,
+  redial: () => void,
+  { held }: { held: boolean },
+) {
   const [status, setStatus] = useState<StreamStatus>('connecting');
   // When the link went offline, held until it is live again; the ref is what
   // `follow` reads, the state what the pane draws.
@@ -74,7 +79,7 @@ export function useTerminalLink(hostId: string | undefined, redial: () => void) 
   // The clock lives here because something has to re-render when the grace
   // runs out; what the grace means is `hostLinkPhaseOf`'s.
   const [slowDial, setSlowDial] = useState(false);
-  useSubscription(status === 'connecting' ? true : null, () => {
+  useSubscription(status === 'connecting' && !held ? true : null, () => {
     const timer = setTimeout(() => setSlowDial(true), DIAL_GRACE_MS);
     return () => {
       clearTimeout(timer);

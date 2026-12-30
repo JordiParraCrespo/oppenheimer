@@ -1,5 +1,6 @@
 import { AnsweredQuestions, TranscriptDivider } from '@oppenheimer/design-system-web';
 import { Check, X } from '@oppenheimer/design-system-web/icons';
+import { readAnswer, splitQuestion } from '@oppenheimer/frontend-web';
 import type { BotQuestionEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +18,14 @@ export function QuestionEventLine({ event }: { event: BotQuestionEvent }) {
           {t(`bots.chat.question.${event.outcome}`, { summary: event.summary })}
         </span>
       </TranscriptDivider>
-      {event.answers.length > 0 ? <AnsweredQuestions items={event.answers} /> : null}
+      {event.answers.length > 0 ? (
+        <AnsweredQuestions
+          items={event.answers.map(({ question, answer }) => ({
+            ...splitQuestion(question),
+            answer: readAnswer(answer),
+          }))}
+        />
+      ) : null}
     </>
   );
 }

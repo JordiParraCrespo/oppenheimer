@@ -30,6 +30,7 @@ vi.mock('@oppenheimer/frontend-web', async (importOriginal) => ({
   PageFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
+let retriedAt: Date | null = null;
 let failure: { code: string | null; detail: string | null } | null;
 let steps: Array<{
   id: 'host' | 'clone' | 'worktree' | 'agent';
@@ -42,7 +43,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHosts: () => ({ data: 'mac-studio' }),
   useRetrySession: () => ({ mutate: retry, isPending: false, error: null }),
   useSessionStartProgress: () => ({
-    data: { steps, downloading: false, failure, settled: failure !== null },
+    data: { steps, retriedAt, downloading: false, failure, settled: failure !== null },
     error: null,
   }),
 }));
@@ -63,6 +64,7 @@ const SESSION = cloudSession();
 
 afterEach(() => {
   steps = [];
+  retriedAt = null;
   cleanup();
 });
 
@@ -117,5 +119,14 @@ describe('SessionProvisioning after a failed Codex cloud start', () => {
     expect(screen.getByText('sessions.provisioning.steps.agent.doingCloud')).toBeTruthy();
     expect(screen.queryByText('sessions.provisioning.steps.clone.label')).toBeNull();
     expect(screen.queryByText('sessions.provisioning.steps.worktree.label')).toBeNull();
+  });
+
+  // What breaks this: Try again an hour later that opens on an hour.
+  it('counts a start tried again from that attempt', () => {
+    failure = null;
+    retriedAt = new Date(Date.now() - 20_000);
+    const createdAt = new Date(Date.now() - 3_600_000);
+    render(<SessionProvisioning session={cloudSession({ lifecycle: 'starting', createdAt })} />);
+    expect(screen.getByText(/^00:2\d$/)).toBeTruthy();
   });
 });
