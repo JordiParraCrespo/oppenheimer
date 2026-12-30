@@ -45,6 +45,7 @@
       "voice",
       "whatsapp"
     ],
+    "bots-chat/modules/mail": ["bots-chat", "mail"],
     "bots-chat/modules/places": ["bots", "bots-chat"],
     "bots-chat/modules/web": ["bots-chat"],
     "github": ["inbound-events", "organizations", "users"],

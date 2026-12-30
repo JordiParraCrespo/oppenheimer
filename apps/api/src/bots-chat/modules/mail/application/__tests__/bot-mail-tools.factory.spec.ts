@@ -1,21 +1,22 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
-import { MailErrors } from '../../../mail/domain/mail.errors';
-import type { GmailSearchPage } from '../../../mail/infrastructure/gmail-provider.port';
-import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
-import { ReadMailAttachmentQuery } from '../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
-import { SearchMailQuery } from '../../../mail/queries/search-mail/search-mail.query';
+import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
+import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
+import { MailErrors } from '../../../../../mail/domain/mail.errors';
+import type { GmailSearchPage } from '../../../../../mail/infrastructure/gmail-provider.port';
+import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { ReadMailAttachmentQuery } from '../../../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
+import { SearchMailQuery } from '../../../../../mail/queries/search-mail/search-mail.query';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
-} from '../../__tests__/bot-chat-ports.spec-support';
-import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
-import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../mail/bot-mail-tools.factory';
-import type { BotToolContext } from '../tools/bot-tool.factory';
+} from '../../../../__tests__/bot-chat-ports.spec-support';
+import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
+import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
+import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
+import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
 
 /**
  * The mail tools as the model sees them: an account named by its name, address
@@ -91,8 +92,10 @@ function setup(answer: (query: unknown) => unknown) {
   const tools = new BotMailToolsFactory(
     queryBus,
     new BotMailAccountsResolver(queryBus),
-    botAttachmentRepositoryFake({ insert: vi.fn() }),
-    botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
+    new BotShownImagesResolver(
+      botAttachmentRepositoryFake({ insert: vi.fn() }),
+      botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
+    ),
   ).definitions();
   const tool = (name: string) => {
     const found = tools.find((definition) => definition.name === name);

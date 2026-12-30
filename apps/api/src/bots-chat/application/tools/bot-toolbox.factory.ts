@@ -43,9 +43,6 @@ import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
 import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';
 import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
 import { BotHostToolsFactory } from '../hosts/bot-host-tools.factory';
-import { BotMailOrganizeToolsFactory } from '../mail/bot-mail-organize-tools.factory';
-import { BotMailToolsFactory } from '../mail/bot-mail-tools.factory';
-import { BotMailWriteToolsFactory } from '../mail/bot-mail-write-tools.factory';
 import { BotArtifactToolsFactory } from '../messages/bot-artifact-tools.factory';
 import { BotEffectToolsFactory } from '../messages/bot-effect-tools.factory';
 import { BotImageToolsFactory } from '../messages/bot-image-tools.factory';
@@ -112,9 +109,6 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     automations: BotAutomationToolsFactory,
     automationWrites: BotAutomationWriteToolsFactory,
     routines: BotRoutineToolsFactory,
-    mail: BotMailToolsFactory,
-    mailWrites: BotMailWriteToolsFactory,
-    mailOrganizing: BotMailOrganizeToolsFactory,
     whatsapp: BotWhatsappToolsFactory,
     whatsappGrants: BotWhatsappGrantToolsFactory,
     telegram: BotTelegramToolsFactory,
@@ -163,9 +157,9 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       automations,
       automationWrites,
       routines,
-      mail,
-      mailWrites,
-      mailOrganizing,
+      contributed.get('mail'),
+      contributed.get('mailWrites'),
+      contributed.get('mailOrganizing'),
       whatsapp,
       whatsappGrants,
       telegram,
