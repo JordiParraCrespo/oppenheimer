@@ -2,6 +2,7 @@
 "@oppenheimer/runner": patch
 "@oppenheimer/shared": minor
 "@oppenheimer/frontend-consumer": minor
+"@oppenheimer/frontend-web": minor
 "@oppenheimer/web": minor
 ---
 

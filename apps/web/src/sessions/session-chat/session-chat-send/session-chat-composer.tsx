@@ -46,8 +46,8 @@ import { SessionSlashMenu } from './session-slash-menu';
  * before it is sent: Enter while it records ends the recording, and the
  * next Enter sends.
  *
- * **The queue**: a message sent while the agent works waits on the stack,
- * under the tasks, until the turn ends (`SessionChat.post`). Each can be
+ * **The queue**: a message sent while the agent works, starts, asks or takes
+ * files waits on the stack, under the tasks, until it can go (`SessionChat.post`). Each can be
  * sent now (not while the agent starts or asks, nor while files upload), taken back into the field to edit (ahead of whatever is being
  * written), or dropped. Enter on the empty field sends the first of them
  * now, so Enter twice sends a message into the turn under way. **The room left**: how full the agent's context is,

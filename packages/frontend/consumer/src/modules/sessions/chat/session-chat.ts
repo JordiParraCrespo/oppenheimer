@@ -13,7 +13,7 @@
  * a line this does not recognise is skipped, never an error.
  */
 
-import type { CodingAgentClear } from '@oppenheimer/shared/agents';
+import { type CodingAgentClear, stopOf } from '@oppenheimer/shared/agents';
 import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
@@ -69,7 +69,10 @@ export interface ChatState {
    * first line is held (`older`), and for a transcript that does not say.
    */
   start: ChatStart | null;
-  /** What waits to be sent, in order; the first goes once the agent settles. */
+  /**
+   * What waits to be sent, in order: for the agent's turn to end, for the agent to
+   * be up, for an answer, or for a message just sent or its files.
+   */
   queued: readonly ChatQueued[];
   /** What went to the agent and is not in its transcript yet, in the order sent. */
   sending: readonly ChatSending[];
@@ -178,12 +181,16 @@ const EMPTY: ChatState = {
   commands: null,
 };
 
+/** The next keys are not the prompt's: the agent is not up yet, or asks something. */
+const holdsPrompt = (state: Pick<ChatState, 'starting' | 'asking'>) =>
+  state.starting || state.asking !== null;
+
 /**
- * Whether the agent keeps a message waiting: it is not up yet, or asks
- * something. Another message's files on their way hold one too (`pasting`).
+ * Whether a message has to wait, whatever the agent's turn: for the agent to be
+ * up, for an answer, or for another's files, among whose paths it would land.
  */
-export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): boolean {
-  return state.starting || state.asking !== null;
+export function holdsQueue(state: Pick<ChatState, 'starting' | 'asking' | 'pasting'>): boolean {
+  return holdsPrompt(state) || state.pasting;
 }
 
 /** The key that stops most agents' turns (`stopOf`). */
@@ -220,7 +227,7 @@ export class SessionChat {
   /** A first load's history, held until it has all come (`ChatState.loading`). */
   private readonly firstLoad = new FirstLoad();
   private type: ((data: string, sending?: string) => void) | null = null;
-  /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
+  /** How the agent's prompt is emptied before a message, its files or a question held back; null for one left as it is. */
   private clear: CodingAgentClear | null = null;
   /** Every message goes as a bracketed paste, one line too (`connect`). */
   private bracketed = false;
@@ -230,7 +237,7 @@ export class SessionChat {
     turns: () => this.state.turns,
     queued: () => this.state.queued,
     publish: (queued) => this.publish({ ...this.state, queued }),
-    free: () => this.type !== null && !this.waits() && !this.busy(),
+    free: () => this.type !== null && !holdsQueue(this.state) && !this.busy(),
     send: (text) => this.send(text),
   });
   private readonly question = new HeldQuestion({
@@ -454,7 +461,8 @@ export class SessionChat {
         steps: last.steps.length,
       });
     }
-    return endLeftTurns(turns, this.endings, this.rest.over);
+    // Words in its box or a menu over it do not start the turn again; its spinner does.
+    return endLeftTurns(turns, this.endings, this.rest.over || this.state.activity === null);
   }
 
   /** A first load is still arriving. */
@@ -482,16 +490,6 @@ export class SessionChat {
     return this.state.turns.at(-1)?.working === true;
   }
 
-  /** The next keys are not the prompt's: the agent is not up yet, or asks something. */
-  private held(): boolean {
-    return holdsMessages(this.state);
-  }
-
-  /** A message has to wait: for that, or for files on their way, among whose paths it would land. */
-  private waits(): boolean {
-    return this.held() || this.state.pasting;
-  }
-
   /**
    * A message from the composer: sent now when the agent is free, queued
    * while it works, to go when its turn ends. Claude Code would queue a
@@ -508,7 +506,7 @@ export class SessionChat {
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
     const { interruptible } = this.state;
-    if (!this.waits() && !this.queue.opening && (!this.busy() || !interruptible)) {
+    if (!holdsQueue(this.state) && !this.queue.opening && (!this.busy() || !interruptible)) {
       // A slash command may open no turn, so nothing waits for one.
       if (interruptible && !text.startsWith('/')) this.queue.goes();
       return this.send(message);
@@ -524,7 +522,7 @@ export class SessionChat {
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
   sendQueued(id: string): void {
-    if (!this.type || this.waits()) return;
+    if (!this.type || holdsQueue(this.state)) return;
     const text = this.unqueue(id);
     if (text !== null) this.send(text);
   }
@@ -576,8 +574,8 @@ export class SessionChat {
    * Enter that sends a message carries the id of its card (`ChatSending`), for a source
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
-   * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
-   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
+   * `clear` empties the agent's prompt before a message, its files, or an answer to
+   * a question held back (`clearOf`, Claude Code's Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
    * `stop` is the key that stops a turn (`stopOf`, Grok's Ctrl+C), pressed again
    * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's).
    */
@@ -780,19 +778,20 @@ export class SessionChat {
   /**
    * Stops the agent's turn with its own key, as in its terminal, and once more for an
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
-   * The same key declines a question, which is opened first when it is held back.
+   * A question is declined with the key of the agent whose picker it is
+   * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
    * False when it was not pressed, as from a source that cannot stop a turn;
    * `onDropped` hears later that it never was.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
     if (!type || !this.state.interruptible) return false;
-    const asked = pendingQuestion(this.state.turns.at(-1))?.id;
+    const asked = pendingQuestion(this.state.turns.at(-1));
+    const stop = asked?.dialog ? stopOf(asked.dialog) : this.stop;
     return this.toQuestion({
-      stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked,
+      stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id,
       onDropped,
       type: () => {
-        const stop = this.stop;
         this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
         type(stop);
         if (this.stopAgainMs === null) return;
@@ -816,8 +815,8 @@ export class SessionChat {
    * it opens once the message has gone. False when the terminal went away first.
    */
   started({ filesIn = false }: { filesIn?: boolean } = {}): Promise<boolean> {
-    const waits = () => this.held() && !(filesIn && this.state.asking === 'held');
-    if (!waits()) return Promise.resolve(true);
+    const waits = () => holdsPrompt(this.state) && !(filesIn && this.state.asking === 'held');
+    if (!waits()) return Promise.resolve(this.type !== null);
     return new Promise((resolve) => {
       const off = this.subscribe(() => {
         if (waits()) return;
@@ -834,7 +833,13 @@ export class SessionChat {
    */
   setActivity(activity: ChatActivity | null): void {
     if (sameActivity(this.state.activity, activity)) return;
+    const moved = (this.state.activity === null) !== (activity === null);
     this.publish({ ...this.state, activity });
+    // A turn taken for over goes on when the spinner is back.
+    const last = this.state.turns.at(-1);
+    if (moved && last && this.endings.has(last.id) && !this.loading) {
+      this.publish({ ...this.state, turns: this.turnsOf(this.state.files) });
+    }
   }
 
   /**
@@ -939,9 +944,18 @@ export class SessionChat {
           setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
         });
         if (!words) return;
+        // The refusal ends the turn, and what is queued goes after the note, not on top of it.
+        this.queue.goes();
         setTimeout(
-          // Files that waited for the answer are on their way by now, or not yet.
-          () => (this.state.pasting ? this.post(words) : this.send(words)),
+          () => {
+            // Files that waited for the answer are on their way by now, or not yet.
+            if (this.state.pasting) {
+              this.post(words);
+              return;
+            }
+            this.queue.goes();
+            this.send(words);
+          },
           keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,
         );
       },

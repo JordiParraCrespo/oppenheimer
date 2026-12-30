@@ -226,6 +226,18 @@ func TestAFailedTurnClosesItsCallsAndIsNotAStop(t *testing.T) {
 	}
 }
 
+// A turn refused before it did anything is not taken for a stop either.
+// Regression: "You stopped this turn" over a refusal with no call before it.
+func TestARefusedTurnIsNotAStop(t *testing.T) {
+	got := entriesOf(t, promptAt(began, "go"),
+		updateAt(began+5e6, map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "error",
+			"error": map[string]any{"message": "Overloaded"}}),
+		promptAt(began+9e6, "again"))
+	if len(got) != 3 || chattest.Block(got[1])["text"] != "**Error**: Overloaded" || chattest.Block(got[2])["text"] != "again" {
+		t.Fatalf("entries = %v, want the prompt, why it failed and the next prompt", got)
+	}
+}
+
 // A message stopped before Grok's first word, and the one sent after it, are
 // two, with the stop between. Regression: read again, both were one prompt,
 // "thinkhello", and the turn said nothing of having been stopped.

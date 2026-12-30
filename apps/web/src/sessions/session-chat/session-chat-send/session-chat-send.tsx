@@ -2,7 +2,7 @@ import {
   type AnswerDropped,
   type SessionChat as Chat,
   chatVocabulary,
-  holdsMessages,
+  holdsQueue,
   latestContext,
   latestModel,
   latestTodos,
@@ -37,7 +37,8 @@ import { SessionChatComposer } from './session-chat-composer';
  * the way a message reaches the agent. Its files go first, one after
  * another, each pasted into the agent's prompt by the host (`upload`), then
  * the words and Enter (`SessionChat.send`), so the agent takes them as one
- * message, the way it would from its own terminal. The first file that does
+ * message, the way it would from its own terminal. None goes while the agent
+ * asks something, and they go again when it comes to (`pasteFiles`). The first file that does
  * not arrive stops the send: it and the rest stay in the composer with the
  * words, the failure is said above it, and nothing is submitted. A reader
  * with no `upload` (a guest on a shared link) sends words only.
@@ -286,7 +287,7 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
-          held={holdsMessages(state) || state.pasting}
+          held={holdsQueue(state)}
           asking={state.asking !== null}
           context={latestContext(state.turns, state.status)}
           limits={{

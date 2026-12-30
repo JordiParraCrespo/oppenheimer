@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 /**
  * The agent waits on an answer the chat cannot show (`useTerminalWait`): says
  * so where the composer was, with the way to its terminal. The composer is
- * away because its words, and the Enter after them, would land in the dialog
- * and could pick an option nobody read. `onDismiss` brings it back, for a
- * reader who sees that nothing waits.
+ * away because what is written there would wait too, for an answer only the
+ * terminal takes. `onDismiss` brings it back, for a reader who sees that
+ * nothing waits.
  */
 export function ChatTerminalWaitCard({
   agent,

@@ -63,7 +63,7 @@ export {
 export {
   type ChatBatch,
   type ChatState,
-  holdsMessages,
+  holdsQueue,
   SessionChat,
 } from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';

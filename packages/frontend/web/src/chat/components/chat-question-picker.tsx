@@ -49,7 +49,7 @@ const answered = (answer: ChatAnswer | undefined) =>
  * a lone question of one choice is answered by the pick itself, as the
  * picker does, except by its letter: that may be the first of a word, so it
  * marks the option and Enter sends it. Otherwise the last one is sent with
- * Send answers, all together, and Dismiss is Escape, which the agent reads as declining.
+ * Send answers, all together, and Dismiss declines them.
  * Nothing reaches the agent until then, so moving back and forth changes
  * nothing there. `onAnswer` says whether the answers went, at once or when the
  * server has answered; when they could not, the panel stays, as it was, to be

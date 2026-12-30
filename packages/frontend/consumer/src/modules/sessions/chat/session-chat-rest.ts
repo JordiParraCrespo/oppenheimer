@@ -55,8 +55,8 @@ export interface TurnEnd {
 
 /**
  * The turns with those the transcript left open ended as their `ends` say:
- * the last one while the agent rests (`over`), and any before it, whose end
- * only the screen showed and the next prompt took off it.
+ * the last one unless the agent is at work on it again (`over`), and any before
+ * it, whose end only the screen showed and the next prompt took off it.
  */
 export function endLeftTurns(
   turns: ChatTurn[],
@@ -74,9 +74,13 @@ export function endLeftTurns(
 /**
  * One turn ended: a call still running got no result, and what ended it is
  * said: why it failed, the person's own Stop (one with no steps too, stopped
- * before the agent had said anything), or a cut.
+ * before the agent had said anything), or a cut, in the middle of a call or a
+ * thought. One that ends on anything else says nothing: a turn may end with no words.
  */
 function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
+  const cut =
+    turn.steps.at(-1)?.kind === 'thinking' ||
+    turn.steps.some((step) => step.kind === 'tool' && step.call.status === 'running');
   const steps = turn.steps.map(
     (step): ChatStep =>
       step.kind === 'tool' && step.call.status === 'running'
@@ -86,9 +90,10 @@ function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
   const end = { id: `${turn.id}:rest`, at: turn.lastAt };
   if (failure !== null) {
     steps.push({ kind: 'reply', ...end, text: `**Error**: ${failure}`, truncated: false });
-  } else {
-    const notice = stopped || steps.length === 0 ? 'interrupted' : 'cut';
-    steps.push({ kind: 'notice', ...end, notice });
+  } else if (stopped || steps.length === 0) {
+    steps.push({ kind: 'notice', ...end, notice: 'interrupted' });
+  } else if (cut) {
+    steps.push({ kind: 'notice', ...end, notice: 'cut' });
   }
   return { ...turn, steps, working: false };
 }

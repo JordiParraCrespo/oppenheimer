@@ -9,8 +9,8 @@ import {
 import { useTranslation } from 'react-i18next';
 
 /**
- * A message written while the agent worked, waiting on a chat's composer
- * for its turn: its words in one line, then the three things to do with it
+ * A message written while the agent could not take it, waiting on a chat's
+ * composer for its turn: its words in one line, then the three things to do with it
  * — send it now; take it back into the field to edit; or drop it. What "now"
  * means is the caller's (into the turn under way, or in place of it), and a
  * caller that cannot offer one of the first two leaves it out. A `steer`

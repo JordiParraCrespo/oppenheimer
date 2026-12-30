@@ -5,7 +5,7 @@
  */
 const QUEUE_SETTLE_MS = 5000;
 
-/** A message written while the agent worked, waiting for its turn to end. */
+/** A message that waits: for the agent's turn to end, for the agent to be up, for an answer, or for one just sent. */
 export interface ChatQueued {
   id: string;
   text: string;

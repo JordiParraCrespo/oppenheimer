@@ -2,6 +2,7 @@ import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
+import type { ChatPermissionPrompt } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
 import { latestTodos } from '../session-chat-tasks';
@@ -1636,9 +1637,11 @@ describe('a message written while the agent starts', () => {
 
   it('tells files when they may go, and that they may not once the terminal is gone', async () => {
     const chat = new SessionChat();
+    // No terminal at all: the pane went, or another account's took its place.
+    expect(await chat.started()).toBe(false);
+    const release = chat.connect(() => {});
     expect(await chat.started()).toBe(true);
     chat.setStarting(true);
-    const release = chat.connect(() => {});
     const drew = chat.started();
     chat.setStarting(false);
     expect(await drew).toBe(true);
@@ -2273,6 +2276,69 @@ describe('a turn the agent left without a word', () => {
     });
   });
 
+  const call = (id: string) =>
+    JSON.stringify(assistant(`a-${id}`, [{ type: 'tool_use', id, name: 'Bash', input: {} }]));
+  const result = (id: string) =>
+    JSON.stringify({
+      type: 'user',
+      uuid: `r-${id}`,
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] },
+    });
+
+  // What breaks this: "The agent was cut off" under a turn that ended, as
+  // some do, on its last call and no words.
+  it('says nothing of a turn whose calls all have their results, and a cut in a thought', () => {
+    const ended = new SessionChat();
+    ended.apply({ reset: true, entries: [sent, call('t1'), result('t1')] });
+    ended.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    const last = ended.snapshot().turns.at(-1);
+    expect(last?.working).toBe(false);
+    expect(last?.steps.map(({ kind }) => kind)).toEqual(['tool']);
+
+    const cut = new SessionChat();
+    const thought = JSON.stringify(assistant('a1', [{ type: 'thinking', thinking: 'Hm' }]));
+    cut.apply({ reset: true, entries: [sent, thought] });
+    cut.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    expect(cut.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'cut' });
+  });
+
+  // What breaks this: a Stop in one turn said of the next one, which was cut.
+  it('says each turn’s own end, and keeps it as files the agent shared come', () => {
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.apply({ reset: true, entries: [sent, call('t1')] });
+    chat.interrupt();
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    chat.setAtRest(false);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'And now')), call('t2')] });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    chat.apply({ entries: [JSON.stringify({ type: 'status' })] });
+    const notices = chat
+      .snapshot()
+      .turns.map(({ steps }) =>
+        steps.flatMap((step) => (step.kind === 'notice' ? step.notice : [])),
+      );
+    expect(notices).toEqual([['interrupted'], ['cut']]);
+  });
+
+  // What breaks this: a conversation still arriving drawn in part, its last
+  // turn said to be over, because the agent rests.
+  it('ends nothing while the history is still coming', () => {
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'more', entries: [sent] });
+    chat.setAtRest(true);
+    vi.advanceTimersByTime(2500);
+    expect(chat.snapshot()).toMatchObject({ loading: true, turns: [] });
+    chat.apply({ history: 'end', entries: [call('t1'), result('t1')] });
+    expect(chat.snapshot().turns.at(-1)?.working).toBe(true);
+    vi.advanceTimersByTime(3000);
+    expect(chat.snapshot().turns.at(-1)?.working).toBe(false);
+  });
+
   it('says why a turn failed, where only the screen does, and the person’s own Stop', () => {
     const running = JSON.stringify(
       assistant('a1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }]),
@@ -2319,8 +2385,13 @@ describe('a turn the agent left without a word', () => {
     chat.apply({ reset: true, entries: [sent] });
     chat.setAtRest(true, '400 No images.');
     vi.advanceTimersByTime(3000);
+    // A menu opened over its prompt is not the agent going on.
     chat.setAtRest(false);
+    expect(chat.snapshot().turns).toMatchObject([{ working: false }]);
+    chat.setActivity({ verb: 'Working', detail: null });
     expect(chat.snapshot().turns).toMatchObject([{ working: true, steps: [] }]);
+    chat.setActivity(null);
+    expect(chat.snapshot().turns).toMatchObject([{ working: false }]);
     const later = JSON.stringify(assistant('a1', [{ type: 'text', text: 'Drawn.' }]));
     chat.apply({ entries: [later, JSON.stringify(user('u2', 'And now'))] });
     expect(chat.snapshot().turns[0]?.steps).toMatchObject([{ kind: 'reply', text: 'Drawn.' }]);
@@ -2536,6 +2607,16 @@ it('hands two messages at once to a source that keeps them itself', () => {
   vi.useRealTimers();
 });
 
+const PERMISSION: ChatPermissionPrompt = {
+  id: 'p1',
+  title: 'Do you want to proceed?',
+  head: null,
+  detail: [],
+  options: [{ label: 'Yes', kind: 'once', index: 0, key: null }],
+  cursor: 0,
+  amendKey: null,
+};
+
 describe('a question held back until the prompt is empty', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
@@ -2708,6 +2789,37 @@ describe('a question held back until the prompt is empty', () => {
     quick.chat.interrupt();
     await vi.advanceTimersByTimeAsync(500);
     expect(quick.typed).toEqual(['look', '\r']);
+  });
+
+  // What breaks this: a guest's Dismiss on Grok's question typed as Escape,
+  // which its picker does not take: nothing said whose terminal it was.
+  it('is declined with the key of the agent that asks, whoever presses it', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    const question = JSON.parse(asked('q1'));
+    question.message.content[0].input.dialog = 'grok';
+    chat.apply({
+      reset: true,
+      entries: [JSON.stringify(user('u1', 'Go')), JSON.stringify(question)],
+    });
+    expect(chat.interrupt()).toBe(true);
+    expect(typed).toEqual(['\u0003']);
+  });
+
+  // What breaks this: digits for the question typed into a permission that
+  // opened in its place, where 1 is Yes.
+  it('gets no answer when a permission opens in its place', async () => {
+    const { chat, typed } = held();
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asked('q1')] });
+    const dropped = vi.fn();
+    const questions = [{ question: 'q1?', header: null, multiSelect: false, options: [] }];
+    chat.answer(questions, [{ picks: [0], other: null }], null, dropped);
+    chat.setAsking('open');
+    chat.setPermission(PERMISSION);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(typed).toEqual(['CLEAR']);
+    expect(dropped.mock.calls).toEqual([['gone']]);
   });
 
   it('takes no answer where its prompt cannot be emptied, as on a guest’s share', () => {

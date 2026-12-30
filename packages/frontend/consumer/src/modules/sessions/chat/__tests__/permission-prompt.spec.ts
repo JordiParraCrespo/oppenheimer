@@ -844,6 +844,22 @@ describe('SessionChat.answerPermission', () => {
     expect(typed).toEqual(['3', 'Read the cached copy instead', '\r']);
   });
 
+  // What breaks this: a queued message typed into the turn the refusal ended,
+  // with the note's words landing on top of it as one prompt.
+  it('sends the note before what was queued', async () => {
+    const { chat, typed, prompt } = connected(FETCH);
+    const turn = (uuid: string, content: string) =>
+      JSON.stringify({ type: 'user', uuid, message: { role: 'user', content } });
+    chat.apply({ reset: true, entries: [turn('u1', 'Go')] });
+    chat.post('Queued');
+    chat.answerPermission(prompt, 2, 'Read the cached copy instead');
+    await vi.advanceTimersByTimeAsync(100);
+    chat.apply({ entries: [turn('i', '[Request interrupted by user]')] });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(typed).toEqual(['3', 'Read the cached copy instead', '\r']);
+    expect(chat.snapshot().queued).toMatchObject([{ text: 'Queued' }]);
+  });
+
   // What breaks this: the note typed among the paths of files being pasted.
   it('keeps the note until files on their way have gone', () => {
     const { chat, typed, prompt } = connected(FETCH);
@@ -1019,6 +1035,18 @@ describe('Qwen Code asks', () => {
     const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
     expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
     expect(readPermissionPrompt(qwen, qwenScreens.question)).toBeNull();
+    // In auto mode it offers to leave the mode, which stays the terminal's.
+    const auto = qwenScreens.newFile.flatMap((row) =>
+      /^\s*3\. No, suggest/.test(row)
+        ? ['     3. Switch to Default Mode', '     4. No, suggest changes (esc)']
+        : [row],
+    );
+    expect(readPermissionPrompt(qwen, auto)?.options.map(({ kind }) => kind)).toEqual([
+      'once',
+      'always',
+      'mode',
+      'deny',
+    ]);
     // The same words for another file are another question, never the same card.
     const other = qwenScreens.newFile.map((row) => row.replaceAll('fresh', 'other'));
     expect(readPermissionPrompt(qwen, other)?.id).not.toBe(prompt?.id);

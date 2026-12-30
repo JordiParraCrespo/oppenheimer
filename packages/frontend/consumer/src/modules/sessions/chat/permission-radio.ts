@@ -1,5 +1,6 @@
 import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import type { ChatPermissionPrompt } from './permission-prompt';
+import { DIALOG_ROWS } from './screen-rows';
 
 /**
  * A dialog whose options are radio buttons under a bar, each with the key that
@@ -8,8 +9,6 @@ import type { ChatPermissionPrompt } from './permission-prompt';
  * option has no key.
  */
 
-/** How many rows of the bottom of the screen a dialog may take. */
-const DIALOG_ROWS = 40;
 /** The bar down its left side, with what follows it. */
 const BAR = /^\s*┃(.*)$/u;
 const TITLE = /^\s*›\s+(\S.*)$/u;

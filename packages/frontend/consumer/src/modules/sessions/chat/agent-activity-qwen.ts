@@ -23,8 +23,8 @@ const RETRYING = /^ {2}↻\s+Retrying in (\d+) seconds?\S*\s+\(attempt (\d+\/\d+
 const FAILED_HINT = /\s*\((?:Retrying in|Press Ctrl\+Y)\b.*$/;
 /** How many rows a reason may take, wrapped on a narrow screen. */
 const FAILED_ROWS = 8;
-/** What the person sent, over what came of it. */
-const PROMPT = /^ {2}>(?:\s|$)/;
+/** What the person sent, over what came of it, and its box: marked `*` in full access. */
+const PROMPT = /^\s*[>*](?:\s|$)/;
 const RULE = /^\s*─{8,}/u;
 /** The scroll bar it draws at the right edge of a screen that has gone on past its rows. */
 const SCROLL_BAR = /\s*█\s*$/u;
@@ -118,7 +118,7 @@ export function qwenAtRest(screen: readonly string[]): boolean {
 }
 
 /** The box with nothing typed in it. */
-const EMPTY_BOX = /^\s*>\s+Type your message\b/;
+const EMPTY_BOX = /^\s*[>*]\s+Type your message\b/;
 
 /** Why the last turn on the screen failed; none when it did not. */
 export function qwenFailure(screen: readonly string[]): string | null {

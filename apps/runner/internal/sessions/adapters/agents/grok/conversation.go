@@ -442,7 +442,8 @@ func (c *toolCall) does() string {
 // toolUse is a call as the chat knows it, by its ACP kind and its raw input:
 // commands as `Bash`, reads as `Read`, edits as `Edit` (a `Write` for a new
 // file), searches as `Grep` or `LS`, the web as `WebFetch` or `WebSearch`, a
-// task list as `TodoWrite`, a subagent as `Task`. Any other keeps its title.
+// task list as `TodoWrite`, a subagent as `Task`, its questions as
+// `AskUserQuestion`. Any other keeps its title.
 func toolUse(call *toolCall) (string, map[string]any) {
 	in := call.input
 	if in == nil {

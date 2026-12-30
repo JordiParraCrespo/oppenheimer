@@ -6,6 +6,7 @@ import type {
 import { askedCall } from './permission-call';
 import { readPermissionRadio } from './permission-radio';
 import { readPermissionRow, type ScreenShade } from './permission-row';
+import { DIALOG_ROWS } from './screen-rows';
 import type { ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
@@ -39,8 +40,6 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   step?: boolean;
 }
 
-/** How much of the bottom of the screen a dialog is looked for in. */
-const DIALOG_ROWS = 40;
 /** How many lines under its question may be what it asks about. */
 const DETAIL_ROWS = 12;
 /** How many rows its question may take, wrapped on a narrow screen. */

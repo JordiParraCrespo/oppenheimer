@@ -162,8 +162,10 @@ them.
 ## 5. The chat view
 
 The runner turns the agent's conversation into the transcript lines the
-console already draws (`chat.Entry`, in `transcript/chat`); the console does
-not change. The reader is `conversation.go` in the agent's folder, and
+console already draws (`chat.Entry`, in `transcript/chat`). What the console
+reads off the agent's screen instead (its spinner, whether it rests, asks or
+failed, its permission dialog) is in `packages/frontend/consumer`, under
+`sessions/chat`, by agent, from the real CLI's captured screens. The reader is `conversation.go` in the agent's folder, and
 implements the interfaces of `transcript/chat` the agent supports.
 
 | The agent keeps | Read it with | Example, under `agents/` |

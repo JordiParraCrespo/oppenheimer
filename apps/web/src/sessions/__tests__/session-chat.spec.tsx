@@ -26,7 +26,7 @@ import { SessionChat } from '../session-chat/session-chat';
  * The chat view over a session's terminal: it draws the conversation the
  * host sends, and what the person writes in its composer is typed into the
  * same PTY the grid types into — the text, then Enter — with Stop
- * pressing Escape while the agent works. Nothing else reaches the agent.
+ * pressing the agent's own key while it works. Nothing else reaches the agent.
  */
 // Whether this workspace has dictation; the recorder itself is the kit's to test.
 let voiceAvailable = false;
@@ -681,6 +681,43 @@ describe('files on a message', () => {
     expect(typed).toEqual(['\r']);
     // The question took the first for its own keys.
     expect(pasteFile).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a second file pasted into the question that opened over
+  // the first, or the first, which the question took, left out.
+  it('starts over with both files once a question over the first is answered', async () => {
+    vi.useFakeTimers();
+    const { chat, files, typed } = renderAttaching();
+    const put: string[] = [];
+    pasteFile.mockReset().mockImplementation(async (file) => {
+      put.push((file as File).name);
+      if (put.length === 1) chat.setAsking('open');
+    });
+    act(() => files.deliver([png('a.png'), png('b.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(put).toEqual(['a.png']);
+    act(() => chat.setAsking(null));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(put).toEqual(['a.png', 'a.png', 'b.png']);
+    expect(typed).toEqual(['\r']);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a message sent as the prompt is being emptied for a
+  // file, whose words the file's path lands among.
+  it('holds a message from the moment its prompt is emptied for a file', async () => {
+    vi.useFakeTimers();
+    const { chat, files, typed } = renderAttaching({ keys: 'CLEAR', settleMs: 100 });
+    pasteFile.mockReset().mockResolvedValue(undefined);
+    act(() => files.deliver([png('a.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    expect(typed).toEqual(['CLEAR']);
+    act(() => void chat.post('Another'));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(typed).toEqual(['CLEAR']);
     vi.useRealTimers();
   });
 

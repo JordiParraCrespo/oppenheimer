@@ -38,13 +38,13 @@ export async function pasteFiles(
 ): Promise<PastedFiles> {
   for (;;) {
     if (!(await chat.started())) return { stopped: true, error: null, landed: [] };
-    const emptied = await chat.emptyPrompt();
+    // Taken before the prompt is emptied: a message sent meanwhile would land in it.
+    const release = chat.pastingFiles();
     const landed: string[] = [];
-    let pasting = false;
+    let emptied = false;
     let asked = false;
-    let release: ((left: boolean) => void) | null = null;
     const off = chat.subscribe(() => {
-      asked ||= pasting && chat.snapshot().asking === 'open';
+      asked ||= chat.snapshot().asking === 'open';
     });
     const stopped = (error: Error | null): PastedFiles => ({
       stopped: true,
@@ -52,11 +52,10 @@ export async function pasteFiles(
       landed: emptied || asked ? [] : landed,
     });
     try {
+      emptied = await chat.emptyPrompt();
       for (const { id, file } of files) {
-        if (!(await chat.started({ filesIn: pasting }))) return stopped(null);
+        if (!(await chat.started({ filesIn: true }))) return stopped(null);
         if (asked) break;
-        pasting = true;
-        release ??= chat.pastingFiles();
         await put(file);
         landed.push(id);
       }
@@ -65,7 +64,7 @@ export async function pasteFiles(
       return stopped(error instanceof Error ? error : new Error(String(error)));
     } finally {
       off();
-      release?.(!emptied && landed.length > 0);
+      release(!emptied && landed.length > 0);
     }
     if (!asked) return { stopped: false };
   }

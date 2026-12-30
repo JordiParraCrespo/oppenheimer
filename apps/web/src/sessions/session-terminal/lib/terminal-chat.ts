@@ -8,7 +8,7 @@ export interface TerminalChat {
   chat: SessionChat;
   /** The agent whose screen the chat reads its working line off (`readAgentActivity`); a guest's page has none to name. */
   agent?: string;
-  /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
+  /** How the agent's prompt is emptied before a message, its files or a question held back (`clearOf`). */
   clear?: CodingAgentClear;
   /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
   bracketed?: boolean;
