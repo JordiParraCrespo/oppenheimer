@@ -1,8 +1,8 @@
 import { defaultQueryClientOptions, OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, Suspense } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { SessionEntity } from '../../modules/sessions/session.entity';
 import { sessionEntity } from '../../testing';
@@ -75,7 +75,32 @@ function setup(
   return { wrapper, suspended, queryClient };
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// The polls run on a clock the specs move. It also moves by itself, at the real pace, which
+// `waitFor` needs.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** Smaller than any poll's interval, so no read is stepped over. */
+const STEP_MS = 100;
+
+/** `waitFor` for what a poll brings: moves the clock until `check` holds, for up to `withinMs`. */
+async function eventually(check: () => void, withinMs: number) {
+  for (let left = withinMs; left > 0; left -= STEP_MS) {
+    try {
+      check();
+      return;
+    } catch {
+      await advance(STEP_MS);
+    }
+  }
+  check();
+}
 
 describe('useSuspenseSession', () => {
   it('reads a starting session again until the host has opened it, then stops', async () => {
@@ -83,13 +108,11 @@ describe('useSuspenseSession', () => {
     const { suspended } = setup({ findById });
     const { result } = renderHook(() => useSuspenseSession('s-1'), { wrapper: suspended });
 
-    await waitFor(() => expect(result.current?.data.isProvisioning).toBe(false), {
-      timeout: 5_000,
-    });
+    await eventually(() => expect(result.current?.data.isProvisioning).toBe(false), 5_000);
     const reads = findById.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(findById).toHaveBeenCalledTimes(reads);
-  }, 10_000);
+  });
 
   /**
    * TanStack Query pauses an interval while the document is hidden unless the
@@ -104,13 +127,11 @@ describe('useSuspenseSession', () => {
       const { suspended } = setup({ findById });
       renderHook(() => useSuspenseSession('s-1'), { wrapper: suspended });
 
-      await waitFor(() => expect(findById.mock.calls.length).toBeGreaterThanOrEqual(2), {
-        timeout: 5_000,
-      });
+      await eventually(() => expect(findById.mock.calls.length).toBeGreaterThanOrEqual(2), 5_000);
     } finally {
       focusManager.setFocused(undefined);
     }
-  }, 10_000);
+  });
 
   it('does not poll a session that was never starting', async () => {
     const findById = vi.fn().mockResolvedValue(open);
@@ -118,9 +139,9 @@ describe('useSuspenseSession', () => {
     const { result } = renderHook(() => useSuspenseSession('s-1'), { wrapper: suspended });
 
     await waitFor(() => expect(result.current?.data).toBe(open));
-    await pause(2_500);
+    await advance(2_500);
     expect(findById).toHaveBeenCalledTimes(1);
-  }, 10_000);
+  });
 });
 
 describe('useSessions', () => {
@@ -148,25 +169,25 @@ describe('useSessions', () => {
     const first = result.current.data;
     const detail = queryClient.getQueryData(sessionsKeys.detail('s-2'));
 
-    await waitFor(() => expect(findAll).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    await eventually(() => expect(findAll).toHaveBeenCalledTimes(2), 5_000);
+    // What the poll read has reached the screen too.
+    await advance(STEP_MS);
     expect(result.current.data).toBe(first);
 
-    await waitFor(() => expect(result.current.data?.[1]?.isProvisioning).toBe(false), {
-      timeout: 5_000,
-    });
+    await eventually(() => expect(result.current.data?.[1]?.isProvisioning).toBe(false), 5_000);
     expect(result.current.data).not.toBe(first);
     expect(result.current.data?.[0]).toBe(first?.[0]);
     expect(queryClient.getQueryData(sessionsKeys.detail('s-2'))).toBe(detail);
-  }, 10_000);
+  });
 
   it('reads the list again while any row is starting', async () => {
     const findAll = vi.fn().mockResolvedValueOnce([open, starting]).mockResolvedValue([open]);
     const { wrapper } = setup({ findAll });
     const { result } = renderHook(() => useSessions(), { wrapper });
 
-    await waitFor(() => expect(result.current.data).toHaveLength(1), { timeout: 5_000 });
+    await eventually(() => expect(result.current.data).toHaveLength(1), 5_000);
     expect(findAll.mock.calls.length).toBeGreaterThanOrEqual(2);
-  }, 10_000);
+  });
 });
 
 /**
@@ -198,10 +219,10 @@ describe('a deleted session', () => {
     result.current.close.mutate({ id: 'c-1' });
     await waitFor(() => expect(result.current.list.data).toEqual([]));
     // A read while the host has not resolved it still leaves it out.
-    await pause(2_500);
+    await advance(2_500);
     expect(findAll.mock.calls.length).toBeGreaterThan(1);
     expect(result.current.list.data).toEqual([]);
-  }, 10_000);
+  });
 
   /**
    * The API leaves a resolved session out of the list, so its row going is
@@ -220,15 +241,13 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
     result.current.close.mutate({ id: 'c-1' });
-    await waitFor(() => expect(findAll.mock.calls.length).toBeGreaterThanOrEqual(4), {
-      timeout: 8_000,
-    });
+    await eventually(() => expect(findAll.mock.calls.length).toBeGreaterThanOrEqual(4), 8_000);
     const reads = findAll.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(findAll).toHaveBeenCalledTimes(reads);
     expect(result.current.list.data).toEqual([]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionsKeys.detail('c-1') });
-  }, 15_000);
+  });
 
   it('comes back, and is not watched, when the close is refused', async () => {
     // An API refusal, or a host that was offline and never got the close.
@@ -243,27 +262,22 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.close.isError).toBe(true));
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
     const reads = findAll.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(findAll).toHaveBeenCalledTimes(reads);
-  }, 10_000);
+  });
 
   it('comes back when its host has not resolved it by the end of the watch', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      // A host that refused (unpushed work): the row stays open.
-      const findAll = vi.fn().mockResolvedValue([live]);
-      const { result } = closing(findAll);
-      await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+    // A host that refused (unpushed work): the row stays open.
+    const findAll = vi.fn().mockResolvedValue([live]);
+    const { result } = closing(findAll);
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
-      result.current.close.mutate({ id: 'c-1' });
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(result.current.list.data).toEqual([]);
-      await vi.advanceTimersByTimeAsync(35_000);
-      await waitFor(() => expect(result.current.list.data).toHaveLength(1));
-    } finally {
-      vi.useRealTimers();
-    }
-  }, 15_000);
+    result.current.close.mutate({ id: 'c-1' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(result.current.list.data).toEqual([]);
+    await vi.advanceTimersByTimeAsync(35_000);
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+  });
 
   /**
    * The host never got the close: the API says so, and the row comes back at
@@ -289,36 +303,29 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.list.data?.[0]?.isClosing).toBe(true));
     // Nothing to wait for, so nothing polls.
     const reads = findAll.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(findAll).toHaveBeenCalledTimes(reads);
-  }, 10_000);
+  });
 
   it('comes back with the refusal as soon as a read shows its host refused the close', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const refused = {
-        ...live,
-        closeRefusal: { code: 'GIT_003', detail: 'unpushed work' },
-      } as SessionEntity;
-      const findAll = vi
-        .fn()
-        .mockResolvedValueOnce([live])
-        .mockResolvedValueOnce([live])
-        .mockResolvedValue([refused]);
-      const { result } = closing(findAll);
-      await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+    const refused = {
+      ...live,
+      closeRefusal: { code: 'GIT_003', detail: 'unpushed work' },
+    } as SessionEntity;
+    const findAll = vi
+      .fn()
+      .mockResolvedValueOnce([live])
+      .mockResolvedValueOnce([live])
+      .mockResolvedValue([refused]);
+    const { result } = closing(findAll);
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
-      result.current.close.mutate({ id: 'c-1' });
-      await waitFor(() => expect(result.current.list.data).toEqual([]));
-      // Well inside the watch, not at its end.
-      await vi.advanceTimersByTimeAsync(8_000);
-      await waitFor(() =>
-        expect(result.current.list.data?.[0]?.closeRefusal?.code).toBe('GIT_003'),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  }, 15_000);
+    result.current.close.mutate({ id: 'c-1' });
+    await waitFor(() => expect(result.current.list.data).toEqual([]));
+    // Well inside the watch, not at its end.
+    await vi.advanceTimersByTimeAsync(8_000);
+    await waitFor(() => expect(result.current.list.data?.[0]?.closeRefusal?.code).toBe('GIT_003'));
+  });
 
   it('is watched by a reader that selects less than the rows', async () => {
     const findAll = vi
@@ -338,8 +345,8 @@ describe('a deleted session', () => {
     await waitFor(() => expect(result.current.empty.data).toBe(false));
 
     result.current.close.mutate({ id: 'c-1' });
-    await waitFor(() => expect(result.current.empty.data).toBe(true), { timeout: 8_000 });
-  }, 15_000);
+    await eventually(() => expect(result.current.empty.data).toBe(true), 8_000);
+  });
 
   it('is watched by the client that asked, not by another', async () => {
     const asked = setup({
@@ -361,35 +368,30 @@ describe('a deleted session', () => {
     // live; that read must not start it polling for a close it never asked.
     await bystander.queryClient.refetchQueries();
     const reads = other.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(other).toHaveBeenCalledTimes(reads);
-  }, 10_000);
+  });
 
   it('asked again, is watched for a full window from the second ask', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      // A host that is offline: the row never resolves.
-      const findAll = vi.fn().mockResolvedValue([live]);
-      const { result } = closing(findAll);
-      await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+    // A host that is offline: the row never resolves.
+    const findAll = vi.fn().mockResolvedValue([live]);
+    const { result } = closing(findAll);
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
 
-      result.current.close.mutate({ id: 'c-1' });
-      await vi.advanceTimersByTimeAsync(50_000);
-      result.current.close.mutate({ id: 'c-1' });
-      // Past the first ask's window, inside the second's: still reading.
-      await vi.advanceTimersByTimeAsync(20_000);
-      const at70 = findAll.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(findAll.mock.calls.length).toBeGreaterThan(at70);
-      // Past the second window: the reads stop.
-      await vi.advanceTimersByTimeAsync(40_000);
-      const after = findAll.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(findAll).toHaveBeenCalledTimes(after);
-    } finally {
-      vi.useRealTimers();
-    }
-  }, 15_000);
+    result.current.close.mutate({ id: 'c-1' });
+    await vi.advanceTimersByTimeAsync(50_000);
+    result.current.close.mutate({ id: 'c-1' });
+    // Past the first ask's window, inside the second's: still reading.
+    await vi.advanceTimersByTimeAsync(20_000);
+    const at70 = findAll.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(findAll.mock.calls.length).toBeGreaterThan(at70);
+    // Past the second window: the reads stop.
+    await vi.advanceTimersByTimeAsync(40_000);
+    const after = findAll.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(findAll).toHaveBeenCalledTimes(after);
+  });
 });
 
 /**
@@ -464,25 +466,20 @@ describe('session detail from the list', () => {
   });
 
   it('opens on a stale list row at once and reads the session behind it', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      const findById = vi.fn().mockResolvedValue(read);
-      const { wrapper, suspended } = setup(
-        { findAll: vi.fn().mockResolvedValue([listed]), findById },
-        consoleDefaults,
-      );
-      const list = renderHook(() => useSessions(), { wrapper });
-      await waitFor(() => expect(list.result.current.isSuccess).toBe(true));
-      vi.setSystemTime(Date.now() + 120_000);
+    const findById = vi.fn().mockResolvedValue(read);
+    const { wrapper, suspended } = setup(
+      { findAll: vi.fn().mockResolvedValue([listed]), findById },
+      consoleDefaults,
+    );
+    const list = renderHook(() => useSessions(), { wrapper });
+    await waitFor(() => expect(list.result.current.isSuccess).toBe(true));
+    vi.setSystemTime(Date.now() + 120_000);
 
-      const { result } = renderHook(() => useSuspenseSession('s-1'), { wrapper: suspended });
+    const { result } = renderHook(() => useSuspenseSession('s-1'), { wrapper: suspended });
 
-      expect(result.current.data).toBe(listed);
-      await waitFor(() => expect(result.current.data.name).toBe(read.name));
-      expect(findById).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(result.current.data).toBe(listed);
+    await waitFor(() => expect(result.current.data.name).toBe(read.name));
+    expect(findById).toHaveBeenCalledTimes(1);
   });
 
   it('leaves a detail read after the list was asked for', async () => {
@@ -521,8 +518,8 @@ describe('useSessionOpening', () => {
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 
     expect(result.current).toBe(true);
-    await waitFor(() => expect(result.current).toBe(false), { timeout: 5_000 });
-  }, 10_000);
+    await eventually(() => expect(result.current).toBe(false), 5_000);
+  });
 
   it('holds a session this console sent, though its row was open before any pane mounted', async () => {
     // On a warm host the pane is made in milliseconds: the first row the
@@ -570,7 +567,7 @@ describe('useSessionOpening', () => {
     // start nobody watched into a watched one.
     rerender();
     expect(result.current).toBe(false);
-    await pause(100);
+    await advance(100);
     expect(startProgress).not.toHaveBeenCalled();
   });
 
@@ -587,7 +584,7 @@ describe('useSessionOpening', () => {
     });
     rerender({ ask: true });
     await waitFor(() => expect(startProgress).toHaveBeenCalled());
-    await pause(50);
+    await advance(50);
     expect(result.current).toBe(opening);
     // Asked again later, or not asked: never held as a start this cache watched.
     rerender({ ask: false });
@@ -603,7 +600,7 @@ describe('useSessionOpening', () => {
     const { result } = renderHook(() => useSessionOpening(live, { ask: true }), { wrapper });
     await waitFor(() => expect(read).toHaveBeenCalled());
     const calls = read.mock.calls.length;
-    await pause(2_500);
+    await advance(2_500);
     expect(read.mock.calls.length).toBe(calls);
     expect(result.current).toBe(false);
   });
@@ -733,7 +730,7 @@ describe('useSetSessionsHidden', () => {
     const setHidden = vi.fn(async (id: string, hidden: boolean) => {
       inFlight += 1;
       most = Math.max(most, inFlight);
-      await pause(5);
+      await new Promise((resolve) => setTimeout(resolve, 5));
       inFlight -= 1;
       return sessionEntity({ id, hidden });
     });
@@ -751,7 +748,7 @@ describe('useSetSessionsHidden', () => {
     expect(outcome.changed.map((session) => session.id).sort()).toEqual([...ids].sort());
     expect(queryClient.getQueryData(sessionsKeys.detail('s-3'))).toMatchObject({ hidden: true });
     await waitFor(() => expect(findAll).toHaveBeenCalledTimes(2));
-    await pause(50);
+    await advance(50);
     expect(findAll).toHaveBeenCalledTimes(2);
   });
 
@@ -834,10 +831,10 @@ describe('useSessionAgentMissing', () => {
         windows: waiting.windows,
       }),
     );
-    await waitFor(() => expect(result.current.data).toBeNull(), { timeout: 5_000 });
-    await pause(3_500);
+    await eventually(() => expect(result.current.data).toBeNull(), 5_000);
+    await advance(3_500);
     expect(listWindows).toHaveBeenCalledTimes(2);
-  }, 15_000);
+  });
 
   // A runner restart or a network blip answers `host_offline` for a moment.
   // The regression: that answer stopped the poll, so the pane never came back
@@ -852,10 +849,10 @@ describe('useSessionAgentMissing', () => {
     const { wrapper } = setup({ listWindows });
     const { result } = renderHook(() => useSessionAgentMissing('s-1'), { wrapper });
 
-    await waitFor(() => expect(listWindows).toHaveBeenCalledTimes(2), { timeout: 5_000 });
-    expect(result.current.data).toBeNull();
-    await waitFor(() => expect(result.current.data?.install).toBe('install-pi --now'), {
-      timeout: 5_000,
-    });
-  }, 15_000);
+    await eventually(() => {
+      expect(listWindows).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toBeNull();
+    }, 5_000);
+    await eventually(() => expect(result.current.data?.install).toBe('install-pi --now'), 5_000);
+  });
 });
