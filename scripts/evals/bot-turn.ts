@@ -109,18 +109,23 @@ export interface Transport {
 const AT_CAP = /max_turns|maximum number of turns/i;
 
 /**
- * One turn, to grade as far as it came: an answer that is cut off is the bot's own. Where no model
- * answered, the transport has ended the eval.
+ * One turn, to grade as far as it came: an answer that is cut off is the bot's own. A judge's verdict
+ * that is cut off throws, so the run is unsure. Where no model answered, the transport has ended the
+ * eval.
  */
-export const actualTurn = (via: Transport, request: TurnRequest): Promise<Turn> =>
-  via.turn(request);
+export async function actualTurn(via: Transport, request: TurnRequest): Promise<Turn> {
+  const turn = await via.turn(request);
+  if (request.grading && turn.stopped && !AT_CAP.test(turn.stopped))
+    throw new Error(`no verdict: ${turn.stopped}`);
+  return turn;
+}
 
-/** What a judge model says of one thing: a grading turn with no tools. A verdict that is cut off throws. */
+/** What a judge model says of one thing: a grading turn with no tools. */
 export async function judgeSays(
   via: Transport,
   { system, message, maxTokens }: { system: string; message: string; maxTokens?: number },
 ): Promise<string> {
-  const turn = await via.turn({
+  const turn = await actualTurn(via, {
     grading: true,
     system,
     message,
@@ -129,7 +134,6 @@ export async function judgeSays(
     ...(maxTokens ? { maxTokens } : {}),
     temperature: 0,
   });
-  if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no verdict: ${turn.stopped}`);
   return turn.answer;
 }
 

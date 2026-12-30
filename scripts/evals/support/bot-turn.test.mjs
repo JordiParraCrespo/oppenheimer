@@ -73,7 +73,8 @@ write(
   'turn.ts',
   `import { actualTurn, transport } from './scripts/evals/bot-turn';
   const maxTokens = Number(process.env.MAX_TOKENS) || undefined;
-  actualTurn(transport('a-model'), { system: '', message: '', tools: [], maxTurns: 2, maxTokens })
+  const grading = Boolean(process.env.GRADING);
+  actualTurn(transport('a-model'), { system: '', message: '', tools: [], maxTurns: 2, maxTokens, grading })
     .then((turn) => console.log(JSON.stringify(turn)));`,
 );
 
@@ -218,3 +219,14 @@ for (const [name, answer, ...turn] of [
     assert.equal(seen.answer, answer);
   });
 }
+
+// Regression: half a verdict was read as one that finds nothing wrong, and the case passed.
+test('leaves the run unsure where the verdict of a judge is cut off', () => {
+  const { status, stdout, stderr } = turnOf([said('max_tokens')], {
+    ...MESSAGES_API,
+    GRADING: 'true',
+  });
+  assert.match(stderr, /no verdict: max_tokens/);
+  assert.notEqual(status, 0);
+  assert.equal(stdout, '');
+});
