@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"path/filepath"
@@ -41,6 +42,8 @@ type Conversations struct {
 	Sessions string
 }
 
+var _ chat.TurnCutter = Conversations{}
+
 // Finder implements chat.Finder.
 func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 	conversation := session.Launch.Conversation
@@ -59,6 +62,20 @@ func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 // Transcriber implements chat.Transcriber.
 func (Conversations) Transcriber() chat.Transcriber {
 	return &chatReader{tools: map[string]*toolCall{}}
+}
+
+// OpensTurn implements chat.TurnCutter: a prompt comes in chunks, as a reply
+// does, and opens with the first.
+func (Conversations) OpensTurn(line, before []byte) bool {
+	return promptChunk(line) && !promptChunk(before)
+}
+
+func promptChunk(line []byte) bool {
+	if !bytes.Contains(line, []byte(`"user_message_chunk"`)) {
+		return false
+	}
+	update, _ := acpOf(line)
+	return update != nil && runOf[update.SessionUpdate] == "user"
 }
 
 // acpUpdate is one ACP session update, read loosely: each kind uses a few of
@@ -136,9 +153,11 @@ var runOf = map[string]string{
 	"agent_thought_chunk": "thought",
 }
 
-// chatReader reads one session's updates from its start.
+// chatReader reads one session's updates, from its start or from where a turn
+// opens (OpensTurn).
 type chatReader struct {
-	lines int
+	// at is where the line being read starts in the file.
+	at int64
 	// model is the one the turn runs, said with its prompt.
 	model string
 	// run is the chunks of one kind not yet sent: "user", "agent" or
@@ -154,13 +173,15 @@ type chatReader struct {
 	tools      map[string]*toolCall
 }
 
+// LineAt implements chat.LinePlacer.
+func (g *chatReader) LineAt(at int64) { g.at = at }
+
 func (g *chatReader) Line(raw []byte, max int) [][]byte {
-	g.lines++
 	update, at := acpOf(raw)
 	if update == nil {
 		return nil
 	}
-	id := "grok-" + strconv.Itoa(g.lines)
+	id := "grok-" + strconv.FormatInt(g.at, 10)
 	switch update.SessionUpdate {
 	case "user_message_chunk", "agent_message_chunk", "agent_thought_chunk":
 		kind := runOf[update.SessionUpdate]

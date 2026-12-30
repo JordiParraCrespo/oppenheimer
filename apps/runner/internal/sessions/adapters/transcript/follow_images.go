@@ -104,7 +104,7 @@ func lineOf(path string, at int64) ([]byte, bool) {
 		return nil, false
 	}
 	defer func() { _ = file.Close() }()
-	line, whole, err := nextLine(bufio.NewReaderSize(io.NewSectionReader(file, at, pageWindowMax), 64<<10), pageWindowMax)
+	line, whole, err := nextLine(bufio.NewReaderSize(io.NewSectionReader(file, at, lineReadMax), 64<<10), lineReadMax)
 	return line.text, err == nil && whole && !line.long
 }
 

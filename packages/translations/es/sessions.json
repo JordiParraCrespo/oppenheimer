@@ -600,7 +600,7 @@
     "tasks_many": "{{done}} de {{count}} tareas hechas",
     "notice": {
       "interrupted": "Detuviste este turno",
-      "cut": "Este turno se cortó antes de terminar",
+      "cut": "Este turno se cortó",
       "compacted": "Contexto compactado",
       "model": "Modelo cambiado a <model>{{model}}</model>"
     },
@@ -680,7 +680,7 @@
       "waiting": "Esperando tu respuesta",
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta",
-      "closed": "La pregunta no se abrió. Un texto sin enviar en el terminal la mantiene cerrada: bórralo allí y vuelve a intentarlo."
+      "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo."
     },
     "terminalWait": {
       "title": "{{agent}} te está esperando",

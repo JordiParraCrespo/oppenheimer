@@ -25,13 +25,13 @@ describe('the chats a tab keeps', () => {
     expect(sessionChatFor('session-b')).not.toBe(chat);
   });
 
-  it('lets the least recently read go past five', () => {
+  it('lets the least recently read go past twenty', () => {
     const first = sessionChatFor('kept-1');
     const second = sessionChatFor('kept-2');
-    for (const key of ['kept-3', 'kept-4', 'kept-5']) sessionChatFor(key);
+    for (let n = 3; n <= 20; n += 1) sessionChatFor(`kept-${n}`);
     // Read again, so it is the newest and stays; the second is now the oldest.
     expect(sessionChatFor('kept-1')).toBe(first);
-    sessionChatFor('kept-6');
+    sessionChatFor('kept-21');
 
     expect(sessionChatFor('kept-1')).toBe(first);
     expect(sessionChatFor('kept-2')).not.toBe(second);

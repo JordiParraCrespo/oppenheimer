@@ -19,4 +19,5 @@ does not load the rest.
 | `@oppenheimer/api-contracts/<module>` | The `*ResponseSchema` of each answer of that module, and the schemas it is composed of |
 | `@oppenheimer/api-contracts/common` | `pageSchema(item, meta)` and `listPageMetaSchema`, the envelope of a page |
 
-The schemas of requests are still in `@oppenheimer/shared`, and move here next.
+The schemas of requests stay in `@oppenheimer/shared`: a command takes the same
+type as its request, and bots and automations send that command with no request.

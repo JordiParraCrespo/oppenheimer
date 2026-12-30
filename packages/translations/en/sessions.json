@@ -590,7 +590,7 @@
     "tasks_other": "{{done}} of {{count}} tasks done",
     "notice": {
       "interrupted": "You stopped this turn",
-      "cut": "This turn was cut off before it finished",
+      "cut": "This turn was cut off",
       "compacted": "Context compacted",
       "model": "Model changed to <model>{{model}}</model>"
     },
@@ -658,7 +658,7 @@
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read",
-      "closed": "The question did not open. Words left unsent in the terminal keep it closed: clear them there, then try again."
+      "closed": "The question did not open. Clear the words left unsent in the terminal, then try again."
     },
     "terminalWait": {
       "title": "{{agent}} is waiting for you",

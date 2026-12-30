@@ -1,7 +1,7 @@
-# Routine: monthly review of the whole code
+# Routine: review of the whole code, twice a month
 
 A pull request's review reads a diff. A defect that came with the starter, or
-that every diff walked past, is in no diff again. Once a month you read the
+that every diff walked past, is in no diff again. Twice a month you read the
 code as it stands and look for those.
 
 ## 1. Read
