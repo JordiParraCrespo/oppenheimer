@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { timeZoneSchema } from './automation.schema.js';
+import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
 import { paginationSchema } from './pagination.schema.js';
-import { planStatsDays } from './plan-stats.schema.js';
 import { uuidSchema } from './scalars.js';
-import { calendarDateSchema } from './task.schema.js';
 
 /**
  * `GET /plan/analytics`: Analytics' Work tab. How tasks, milestones and the
@@ -26,16 +24,10 @@ export type WorkStage = (typeof WORK_STAGES)[number];
 
 export const workAnalyticsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= WORK_ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(WORK_ANALYTICS_MAX_DAYS));
 
 export type WorkAnalyticsQueryDto = z.infer<typeof workAnalyticsQuerySchema>;
 export type WorkAnalyticsQueryInput = z.input<typeof workAnalyticsQuerySchema>;
@@ -46,10 +38,7 @@ export type WorkAnalyticsQueryInput = z.input<typeof workAnalyticsQuerySchema>;
  */
 export const workMilestonesQuerySchema = paginationSchema
   .extend({
-    from: calendarDateSchema,
-    /** Included: the day a milestone's pace is read back from. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
     limit: z.coerce
       .number<number>()
@@ -58,10 +47,7 @@ export const workMilestonesQuerySchema = paginationSchema
       .max(WORK_MILESTONES_MAX_LIMIT)
       .default(WORK_MILESTONES_PAGE_SIZE),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= WORK_ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(WORK_ANALYTICS_MAX_DAYS));
 
 export type WorkMilestonesQueryDto = z.infer<typeof workMilestonesQuerySchema>;
 export type WorkMilestonesQueryInput = z.input<typeof workMilestonesQuerySchema>;

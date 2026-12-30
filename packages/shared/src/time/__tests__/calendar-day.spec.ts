@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addCalendarDays, calendarDaysBetween, mondayOf } from '../calendar-day.js';
+import {
+  addCalendarDays,
+  calendarDaysBetween,
+  calendarDaysCovered,
+  mondayOf,
+} from '../calendar-day.js';
 
 describe('calendar days', () => {
   it.each([
@@ -17,6 +22,12 @@ describe('calendar days', () => {
   it('counts no days between a day and itself, and NaN for a day that is none', () => {
     expect(calendarDaysBetween('2026-01-01', '2026-01-01')).toBe(0);
     expect(calendarDaysBetween('2026-01-01', 'soon')).toBeNaN();
+  });
+
+  // A range of one day covers a day: off by one here, every range limit is a day out.
+  it('counts both ends of a range', () => {
+    expect(calendarDaysCovered('2026-01-01', '2026-01-01')).toBe(1);
+    expect(calendarDaysCovered('2026-01-01', '2026-01-31')).toBe(31);
   });
 
   it.each([

@@ -23,6 +23,11 @@ export function calendarDaysBetween(from: string, to: string): number {
   return Math.round((midnightOf(to) - midnightOf(from)) / DAY_MS);
 }
 
+/** The days from `from` to `to`, both included: 1 when they are the same day. */
+export function calendarDaysCovered(from: string, to: string): number {
+  return calendarDaysBetween(from, to) + 1;
+}
+
 /** The Monday of the week `day` is in. */
 export function mondayOf(day: string): string {
   const weekday = (new Date(midnightOf(day)).getUTCDay() + 6) % 7;

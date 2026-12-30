@@ -2,11 +2,11 @@ import { addDays, searchPage } from '@oppenheimer/frontend-web';
 import {
   BOT_ANALYTICS_MAX_DAYS,
   calendarDateSchema,
-  planStatsDays,
   SESSION_ANALYTICS_MAX_DAYS,
   uuidSchema,
   WORK_ANALYTICS_MAX_DAYS,
 } from '@oppenheimer/shared';
+import { calendarDaysCovered } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 
 /**
@@ -46,7 +46,7 @@ export const CUSTOM_MAX_DAYS = Math.min(
 /** A picked period, both ends included; past its longest, it keeps its last days. */
 export function clampedDays(from: string, to: string): { from: string; to: string } {
   const [first, last] = from <= to ? [from, to] : [to, from];
-  return planStatsDays(first, last) > CUSTOM_MAX_DAYS
+  return calendarDaysCovered(first, last) > CUSTOM_MAX_DAYS
     ? { from: addDays(last, -(CUSTOM_MAX_DAYS - 1)), to: last }
     : { from: first, to: last };
 }
