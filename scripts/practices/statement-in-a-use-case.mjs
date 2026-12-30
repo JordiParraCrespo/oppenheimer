@@ -10,7 +10,11 @@ import { calledName, managersAround, namesIn, nodesUnder, wordsOf } from './supp
 
 /** The places from which the API's import rule `typeorm-stays-in-the-adapters` keeps TypeORM. */
 const ASKS_A_PORT = new RegExp(
-  `^apps/api/src/${MODULE}/((domain|commands|queries|application|dtos|guards|decorators|interceptors)/|[^/]+\\.(mapper|di-tokens|resource)\\.ts$)`,
+  `^apps/api/src/${MODULE}/(${[
+    '(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+    '(database|infrastructure)/[^/]+\\.mapper\\.ts$',
+    '[^/]+\\.(di-tokens|resource)\\.ts$',
+  ].join('|')})`,
 );
 
 const SQL = /^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|MERGE|TRUNCATE|LOCK)\b/i;

@@ -62,6 +62,7 @@ export type { ChatSharedFile } from './chat/session-chat-files';
 export type { ChatImageAnswer, ChatImageState } from './chat/session-chat-images';
 export type { ChatSending } from './chat/session-chat-sending';
 export { writingIsTimed } from './chat/session-chat-speed';
+export type { ChatStart } from './chat/session-chat-start';
 export type { ChatLimit, ChatStatus } from './chat/session-chat-status';
 export { latestTodos } from './chat/session-chat-tasks';
 export type {

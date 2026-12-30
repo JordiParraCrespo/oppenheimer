@@ -93,7 +93,9 @@ sentence still holds:
   DeepSeek and OpenAI's for ChatGPT (it
   publishes none of its own), in the vendor's colour where it has one
   and the current ink otherwise. An agent with no published mark takes the
-  neutral glyph; never a redrawn imitation.
+  neutral glyph; never a redrawn imitation. `ClaudeCodeMascot`, the
+  character at the head of a Claude Code chat, is the CLI's own block
+  glyphs, quadrant by quadrant.
 - **The composer's foot row reads scope of action, then engine.** Left:
   attach and the `PermissionMenu`. Right: `AgentModelSelect`, one button
   for agent, model and effort (a tab per agent and one of starred

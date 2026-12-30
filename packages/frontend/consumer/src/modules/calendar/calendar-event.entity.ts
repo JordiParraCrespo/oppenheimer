@@ -21,10 +21,6 @@ export class CalendarEventEntity {
     /** Where to join a Google event's video meeting (Meet, Zoom, Teams…), when it has one. */
     public readonly meetingUrl: string | null = null,
   ) {}
-
-  get isEditable(): boolean {
-    return this.source === 'personal';
-  }
 }
 
 /**
