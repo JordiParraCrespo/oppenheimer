@@ -137,10 +137,6 @@ export class MilestoneEntity {
   get percent(): number {
     return this.totalCount ? Math.round((this.doneCount / this.totalCount) * 100) : 0;
   }
-
-  get isComplete(): boolean {
-    return this.totalCount > 0 && this.doneCount === this.totalCount;
-  }
 }
 
 /** What the milestones list narrows to, a page at a time. */

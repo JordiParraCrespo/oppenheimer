@@ -52,9 +52,8 @@ describe('TaskEntity', () => {
 });
 
 describe('MilestoneEntity', () => {
-  it('is complete only when it has tasks and all are done', () => {
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).isComplete).toBe(false);
+  it('is at the share of its tasks done, and at 0 with no tasks', () => {
+    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).percent).toBe(0);
     expect(new MilestoneEntity('g', 'p', 'G', null, null, 1, 4, new Date()).percent).toBe(25);
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 2, 2, new Date()).isComplete).toBe(true);
   });
 });

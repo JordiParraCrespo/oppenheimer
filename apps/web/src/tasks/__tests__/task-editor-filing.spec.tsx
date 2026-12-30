@@ -42,7 +42,6 @@ const FAR = vi.hoisted(
     totalCount: 1,
     createdAt: new Date('2026-10-15T09:00:00Z'),
     percent: 0,
-    isComplete: false,
   }),
 );
 

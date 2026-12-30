@@ -4,4 +4,4 @@
 "@oppenheimer/frontend-consumer": minor
 ---
 
-Remove members nothing read: `UserEntity.canAccessControlPlane`, `UserSessionEntity.deviceKind`, `TaskEntity.primarySessionId` and `CalendarEventEntity.isEditable`, and the runner's `Session.NextWindow`, `Session.WithState`, `AccountSessions.Owns` and `Platform.PackageManager`.
+Remove members nothing read: `UserEntity`'s `isAdmin`, `isSuperAdmin` and `canAccessControlPlane`, `UserSessionEntity.deviceKind`, `TaskEntity.primarySessionId`, `MilestoneEntity.isComplete`, `CalendarEventEntity.isEditable`, `ProjectEntity.shortName`, `PullRequestEntity.hasConflicts` and `WhatsappChatRouteEntity.answeredBy`, and the runner's `Session.NextWindow`, `Session.WithState`, `AccountSessions.Owns` and `Platform.PackageManager`.
