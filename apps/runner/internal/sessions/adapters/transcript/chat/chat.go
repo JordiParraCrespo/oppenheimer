@@ -232,8 +232,15 @@ type ToolKey struct {
 }
 
 // Follower is an agent whose conversation is not a file of lines, and that
-// follows it itself: app.Transcripts.Follow for its sessions.
+// follows it itself, tail first when asked for older turns
+// (Outbox.KeepEarlier): app.Transcripts.Follow for its sessions.
 type Follower interface {
+	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
+}
+
+// WholeFollower is a Follower that sends its whole history on every attach,
+// which no new agent's may (`agents_test.go`, sendsWholeHistory).
+type WholeFollower interface {
 	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error
 }
 

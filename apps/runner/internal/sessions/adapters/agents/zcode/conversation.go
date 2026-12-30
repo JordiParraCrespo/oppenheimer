@@ -53,10 +53,10 @@ type Conversations struct {
 	Database string
 }
 
-var _ chat.Follower = Conversations{}
+var _ chat.WholeFollower = Conversations{}
 
-// Follow implements chat.Follower. The conversation is the newest root conversation in its directory touched since it
-// launched, which a restart (a fresh ZCode, since it reopens none) moves to.
+// Follow implements chat.WholeFollower. The conversation is the newest root
+// conversation in its directory touched since it launched, which a restart (a fresh ZCode, since it reopens none) moves to.
 func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
 	database := &store{path: z.Database}
 	defer database.close()

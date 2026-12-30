@@ -54,11 +54,11 @@ type Conversations struct {
 }
 
 var (
-	_ chat.Follower = Conversations{}
-	_ chat.Pager    = Conversations{}
+	_ chat.WholeFollower = Conversations{}
+	_ chat.Pager         = Conversations{}
 )
 
-// Follow implements chat.Follower.
+// Follow implements chat.WholeFollower.
 func (h Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
 	f := &follower{
 		source: h, session: session, entryMax: entryMax,

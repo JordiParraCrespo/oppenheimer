@@ -83,9 +83,9 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 		if !ok {
 			return read(0, false)
 		}
-		// The fewest turns back that still reach the end, from tailTurns
+		// The fewest turns back that still reach the end, from chat.TailTurns
 		// down: a page that stops short of the end is not its tail.
-		for turns := tailTurns; ; turns /= 2 {
+		for turns := chat.TailTurns; ; turns /= 2 {
 			start, inside, err := pageStart(path, size, turns, cut.OpensTurn)
 			if err != nil {
 				return app.TranscriptPage{}, err
