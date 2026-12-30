@@ -291,7 +291,7 @@ test('a console change leaves out the checks that read the API alone', () => {
   assert.deepEqual(has(plan(affected('@oppenheimer/web'))), [false, false, false]);
   assert.deepEqual(has(plan(affected('@oppenheimer/api'))), [true, true, true]);
   assert.deepEqual(has(plan(affected('@oppenheimer/backend-core'))), [true, true, true]);
-  const check = { ...affected(), lintOnly: ['scripts/check-api-structure.mjs'] };
+  const check = { ...affected(), lintOnly: ['scripts/checks/api/structure.mjs'] };
   assert.deepEqual(has(plan(check)), [true, true, true]);
   assert.deepEqual(has(plan(everything('@oppenheimer/web'))), [true, true, true]);
 });
@@ -359,7 +359,7 @@ test('a change of the console runs those tests of our tools that read the reposi
     'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',
     'scripts/practices/unscoped-read.test.mjs',
-    'scripts/rules-held.test.mjs',
+    'scripts/checks/repo/rules-held.test.mjs',
     ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
   ]);
   for (const file of [
@@ -377,7 +377,7 @@ test('a change of the console runs those tests of our tools that read the reposi
 // Regression: the check of `.env.example` ran with the API's tests, so the branch that took out the last
 // read of a variable in the console was green, and `main` was not.
 test('a change of the console runs the check of `.env.example`', () => {
-  assert.ok(testsIn(planFor(COMPONENT)).has('scripts/environment-coverage.test.mjs'));
+  assert.ok(testsIn(planFor(COMPONENT)).has('scripts/checks/repo/environment-coverage.test.mjs'));
 });
 
 /** The tests that a branch of the console leaves out: they wait for a change of what they test. */
@@ -415,12 +415,12 @@ test('an edit of a script in the root package.json runs the step that starts it'
   }
 });
 
-// Regression: an edit of `check-singletons.mjs`, which runs only with the console, did not run it.
+// Regression: an edit of `frontend/singletons.mjs`, which runs only with the console, did not run it.
 test('an edit of a check, or of a script that it imports, runs that check', () => {
   for (const ofAFullRun of plan(WHOLE)) {
     const { id } = ofAFullRun;
     const words = commandOf(ofAFullRun).split(' ');
-    const checks = words.filter((word) => word.startsWith('scripts/check-'));
+    const checks = words.filter((word) => word.startsWith('scripts/checks/'));
     // What a package's file selects is Turborepo's to say, and `planFor` does not ask it.
     const read = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
     for (const file of read)
@@ -437,7 +437,7 @@ test('every test that waits runs when a tool changes, or what a test of a tool i
     'scripts/practices/questions/api.json',
     'scripts/practices/jobs/old-text.md',
     // A test of the hooks starts these two.
-    'scripts/check-dependency-map.mjs',
+    'scripts/checks/repo/dependency-map.mjs',
     'scripts/evals/record.mjs',
     ...withImports(waiting.filter(isTool)),
   ])
@@ -477,7 +477,10 @@ test('the tests of the evals run when something that one of them imports changes
 });
 
 test("the frontend audit's fixtures run when a check that reads them changes, or a script that one imports", () => {
-  const checks = ['scripts/check-frontend-structure.mjs', 'scripts/check-react-compiler.mjs'];
+  const checks = [
+    'scripts/checks/frontend/structure.mjs',
+    'scripts/checks/frontend/react-compiler.mjs',
+  ];
   const scripts = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
   assert.ok(scripts.length > checks.length);
   assert.deepEqual(

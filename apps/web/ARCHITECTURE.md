@@ -6,7 +6,7 @@ domain logic and every component a second app could want lives below it, in a
 package.
 
 This document is the source of truth for the app. `.dependency-cruiser.cjs`,
-`scripts/check-frontend-structure.mjs` and the scoped rule file
+`scripts/checks/frontend/structure.mjs` and the scoped rule file
 `.agents/rules/frontend-architecture.md` enforce what is described here. When
 they disagree, fix the code or update both together. The tier-wide model is
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md).
@@ -99,7 +99,7 @@ src/<module>/
 - A module imports no other module, no route and no provider. A route mounts
   units and reads search schemas; a provider mounts dialogs.
 
-`scripts/module-boundaries.test.mjs` has an example of each import that passes
+`scripts/checks/frontend/structure/module-boundaries.test.mjs` has an example of each import that passes
 and each that fails.
 
 ### Where a new file goes
@@ -258,7 +258,7 @@ innermost match.
 ## Add a module, or a unit to one
 
 ```bash
-node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
+node scripts/scaffold/feature.mjs --app web --module <module> [--screen <name>]
 ```
 
 For a module `src/` does not hold yet, it creates a screen and the panel it
@@ -346,7 +346,7 @@ that a cruiser cannot see: module names, what a file of each folder is, where a
 unit's entry, hooks and helpers sit, what `units.cjs` declares, that nothing
 calls an effect, the route cap, that the app has code in `src/` alone and there
 only in the folders and files the script names, what may sit in `src/lib/`, and
-where a query is subscribed. `scripts/check-frontend-structure.mjs` is the list.
+where a query is subscribed. `scripts/checks/frontend/structure.mjs` is the list.
 
 `pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
 control, a ternary inside another, a late answer that wins). `scripts/practices/` is

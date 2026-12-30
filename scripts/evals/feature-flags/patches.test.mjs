@@ -3,7 +3,15 @@
 //   node --test scripts/evals/feature-flags/patches.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -33,7 +41,8 @@ for (const [mode, folder] of [
     writeFileSync(join(repo, 'pnpm'), '#!/bin/sh\n', { mode: 0o755 });
     // The report keeps what a check says only where it fails.
     const check = 'process.stdout.write(process.env.FLAGS_TODAY); process.exitCode = 1;';
-    writeFileSync(join(repo, 'scripts/check-feature-flags.mjs'), check);
+    mkdirSync(join(repo, 'scripts/checks/repo'), { recursive: true });
+    writeFileSync(join(repo, 'scripts/checks/repo/feature-flags.mjs'), check);
 
     const { stderr } = spawnSync(process.execPath, [join(repo, EVAL, 'run.mjs'), mode], {
       encoding: 'utf8',

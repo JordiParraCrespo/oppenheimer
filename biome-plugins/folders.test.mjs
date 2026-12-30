@@ -55,7 +55,7 @@ test('a manual memo and an effect are refused in both spellings wherever a compo
     'apps/mobile/lib/nav.tsx',
     'packages/frontend/web/src/shell/components/rail.tsx',
   ];
-  // An effect in one of the console's is refused by `scripts/react-effects.mjs`.
+  // An effect in one of the console's is refused by `scripts/checks/frontend/structure/react-effects.mjs`.
   const left = [
     'apps/web/src/hosts/hooks/use-host.ts',
     'apps/web/src/hosts/tables/hosts-table/hooks/use-host-filters.ts',

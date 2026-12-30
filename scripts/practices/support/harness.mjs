@@ -8,7 +8,13 @@
  * as they were before the branch, for a practice that compares the two.
  */
 import { fileURLToPath } from 'node:url';
-import { compare, countByFile, findHits, ledgerIn, loadPractices } from '../../check-practices.mjs';
+import {
+  compare,
+  countByFile,
+  findHits,
+  ledgerIn,
+  loadPractices,
+} from '../../checks/repo/practices.mjs';
 import { checkoutTree } from './checkout.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));

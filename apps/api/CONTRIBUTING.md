@@ -992,7 +992,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
-> spec fails when a line is wrong: `node scripts/tests-prove.mjs`, by hand.
+> spec fails when a line is wrong: `node scripts/review/tests-prove.mjs`, by hand.
 > **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
 > with none, and older specs that cast or write a port out by hand or sit outside their
 > handler's slice, are in the ledgers.
@@ -1076,7 +1076,7 @@ flowchart LR
   else. Never raise a budget, a cap or a ledger to get green.
 
 > **Status:** shipped. What it does not run: the relay e2e, the model evals,
-> `node scripts/tests-prove.mjs` on the lines you changed, and the review by fresh
+> `node scripts/review/tests-prove.mjs` on the lines you changed, and the review by fresh
 > agents ([`/practice-review`](../../.agents/skills/practice-review/SKILL.md)).
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
@@ -1117,23 +1117,23 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 
 | Rule | Held by | Exceptions live in |
 | --- | --- | --- |
-| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
+| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`scripts/checks/api/structure.mjs`](../../scripts/checks/api/structure.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
 | layers, ports, purity, input and output behind adapters (but for what a `*.util.ts` or a `*.config.ts` of `infrastructure/` does), kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
 | each of those rules is an error and refuses what it should, and a new one needs a case | `module-boundary-rules.spec.ts` | two rules with a test of their own, named in the spec |
 | `main.ts` loads the error reporter first | `module-boundary-rules.spec.ts` | none |
-| what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
+| what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`scripts/checks/api/public-api.mjs`](../../scripts/checks/api/public-api.mjs) |
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
-| `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`check-api-client.mjs`](../../scripts/check-api-client.mjs)) | none |
+| `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`scripts/checks/api/client.mjs`](../../scripts/checks/api/client.mjs)) | none |
 | every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
 | no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure` | `CLOCK_READS` in the script |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
-| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
+| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
@@ -1141,7 +1141,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | every method of a port on its fake | `port-fakes.spec.ts` | none |
 | migrations: names, timestamps, folders, headers, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration`, `rewritten-migration` and `breaking-migration` | `// allow(<id>): <why>` above the statement that takes something away (`breaking-migration`), or above the class of one on `main` that fails on a deployment's rows (`rewritten-migration`) |
 | the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
-| prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
+| prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`scripts/checks/api/prompt-strings.mjs`](../../scripts/checks/api/prompt-strings.mjs) |
 | the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves
@@ -1153,7 +1153,7 @@ such check: remove a dead one yourself.
 **A practice's ledger counts what each file had before the check, with no reason,
 and takes nothing new**: a file with one breach more fails. So does one with fewer,
 in the branch that mended the breach, also where the fix is in another file, until
-`node scripts/check-practices.mjs --shrink` writes the lower number. A line that is
+`node scripts/checks/repo/practices.mjs --shrink` writes the lower number. A line that is
 right to break the rule says why above it, `// allow(<id>): <why>`, where the
 practice accepts that: its message says so. The reason is read in review, and one
 that is not true is a finding.
@@ -1171,5 +1171,5 @@ that is not true is a finding.
 - [ ] A new constraint accepts all that the release before this one still writes.
 - [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
-      `node scripts/tests-prove.mjs` breaks each line you changed and lists the
+      `node scripts/review/tests-prove.mjs` breaks each line you changed and lists the
       breaks that no spec noticed.

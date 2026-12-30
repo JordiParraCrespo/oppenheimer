@@ -5,7 +5,7 @@ owns its routes and its features and nothing else; every line of domain logic
 and every component a second Expo app could want lives below it, in a package.
 
 This document is the source of truth for the app. `.dependency-cruiser.cjs`,
-`scripts/check-frontend-structure.mjs` and the scoped rule file
+`scripts/checks/frontend/structure.mjs` and the scoped rule file
 `.agents/rules/frontend-architecture.md` enforce what is described here. When
 they disagree, fix the code or update both together. The tier-wide model is
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md).
@@ -107,7 +107,7 @@ vars, the error boundaries, the `AuthGate`.
 
 ## Add a feature
 
-`scripts/scaffold-feature.mjs` writes modules of the console alone, so a feature
+`scripts/scaffold/feature.mjs` writes modules of the console alone, so a feature
 here is made by hand. Copy the shape of `features/automations/`: a screen
 (`screens/automations.tsx`), the section it composes, which reads
 (`sections/automations-list.tsx`), and the row it draws

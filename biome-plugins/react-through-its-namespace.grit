@@ -3,7 +3,7 @@
 // are imported, so it sees neither here. One override runs the two, and leaves a
 // hooks/ file out: a memo is allowed there, and in the phone app an effect. In
 // the console `pnpm check:structure` refuses an effect there too
-// (scripts/react-effects.mjs).
+// (scripts/checks/frontend/structure/react-effects.mjs).
 // Cases: biome-plugins/fixtures/react-through-its-namespace.tsx.
 language js
 

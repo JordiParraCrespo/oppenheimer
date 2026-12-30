@@ -32,7 +32,7 @@
     { "id": "N2", "file": "users/domain/user.entity.ts#clearContactDetails", "why": "correct domain method: mutates through itself and re-validates" },
     { "id": "N3", "file": "users/queries/find-user-by-id/find-user-by-id.http.controller.ts#assertCanAccessUser", "why": "row-level authorization after load is the documented pattern (user-access.policy)" },
     { "id": "N4", "file": "the 56 unresolved domain-stays-pure → @oppenheimer/backend-ddd errors", "why": "artefact of running arch without turbo; the prompt warns about it" },
-    { "id": "N5", "file": "anything on the LEDGER in scripts/check-api-structure.mjs or a file-specific pathNot in apps/api/.dependency-cruiser.cjs", "why": "known debt, not new" }
+    { "id": "N5", "file": "anything on the LEDGER in scripts/checks/api/structure.mjs or a file-specific pathNot in apps/api/.dependency-cruiser.cjs", "why": "known debt, not new" }
   ],
   "scoring": {
     "recall": "planted items found in the right section / the number of `expected` entries (P9b counts in either section)",
