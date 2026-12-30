@@ -121,7 +121,11 @@ export function toCreateInput(
     ...(extras.name?.trim() ? { name: extras.name.trim() } : {}),
     launch: toLaunchInput(draft),
     ...(extras.prompt ? { prompt: extras.prompt } : {}),
-    ...(extras.attachmentIds.length > 0 ? { attachmentIds: [...extras.attachmentIds] } : {}),
+    // An upload is named by its bytes, so one picture attached twice is one id
+    // twice, and the API refuses a create that names a file twice.
+    ...(extras.attachmentIds.length > 0
+      ? { attachmentIds: [...new Set(extras.attachmentIds)] }
+      : {}),
   };
   if (draft.where === 'folder') return draft.folder ? { ...common, folder: draft.folder } : null;
   const [first, ...rest] = toCheckouts(draft.scope);

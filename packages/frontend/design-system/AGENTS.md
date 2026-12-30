@@ -296,8 +296,9 @@ sentence still holds:
   eight plush scientists of `@oppenheimer/mascots`, one for each of the
   export's colours (`--avatar-*`, the same in both themes). `BotAvatar` and
   `BotItem` take `face` (the colour); without it, the initials. Up to 44px
-  that is the character's face, still; from 56px the whole character moves
-  as `mood` says (`Mascot`), its still in place of the clip under reduced
+  that is the character's face, still unless given a `mood`, as a sidebar row
+  gives it; from 56px the whole character moves as `mood` says (`Mascot`),
+  its still in place of the clip under reduced
   motion. That idle motion is the product's character, picked by its
   owner; nothing else moves to look alive. Profile picks one with
   `BotCharacterPicker`.

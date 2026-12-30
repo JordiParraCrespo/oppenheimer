@@ -15,8 +15,8 @@ import {
   COMPUTER_WAIT_MAX_SECONDS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import type { HostBrowserOutcome } from '../../../sessions/application/hosts/host-browser.port';
-import { UseHostBrowserCommand } from '../../../sessions/commands/use-host-browser/use-host-browser.command';
+import type { HostBrowserOutcome } from '../../../sessions/modules/host-access/application/host-browser.port';
+import { UseHostBrowserCommand } from '../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolArea,

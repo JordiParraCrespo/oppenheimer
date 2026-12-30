@@ -28,25 +28,33 @@ function filesOf(mascot, moods) {
     (file) => !existsSync(join(root, 'assets', mascot, file)),
   );
   if (missing.length > 0) throw new Error(`${mascot} has no ${missing.join(' and no ')}`);
-  const clips = moods.filter((mood) => existsSync(join(root, 'assets', mascot, `${mood}.mp4`)));
+  const holds = (file) => existsSync(join(root, 'assets', mascot, file));
+  const uncut = moods.filter((mood) => holds(`${mood}.mp4`) !== holds(`${mood}-face.mp4`));
+  if (uncut.length > 0) {
+    throw new Error(`${mascot} needs \`render.py faces ${mascot}\`: ${uncut.join(', ')}`);
+  }
+  const clips = moods.filter((mood) => holds(`${mood}.mp4`));
   return [
     `  ${mascot}: {`,
     `    face: ${url(mascot, 'face.webp')},`,
     `    still: ${url(mascot, 'still.webp')},`,
-    ...(clips.length === 0
-      ? ['    clips: {},']
-      : [
-          '    clips: {',
-          ...clips.map((mood) => `      ${mood}: ${url(mascot, `${mood}.mp4`)},`),
-          '    },',
-        ]),
+    '    clips: {',
+    ...clips.map((mood) => `      ${mood}: ${url(mascot, `${mood}.mp4`)},`),
+    '    },',
+    '    faceClips: {',
+    ...clips.map((mood) => `      ${mood}: ${url(mascot, `${mood}-face.mp4`)},`),
+    '    },',
     '  },',
   ];
 }
 
 const mascots = listed('MASCOTS');
 const moods = listed('MASCOT_MOODS');
-const known = new Set(['face.webp', 'still.webp', ...moods.map((mood) => `${mood}.mp4`)]);
+const known = new Set([
+  'face.webp',
+  'still.webp',
+  ...moods.flatMap((mood) => [`${mood}.mp4`, `${mood}-face.mp4`]),
+]);
 for (const mascot of readdirSync(join(root, 'assets'))) {
   if (!mascots.includes(mascot)) throw new Error(`assets/${mascot} is no character of catalog.ts`);
   const strays = readdirSync(join(root, 'assets', mascot)).filter((file) => !known.has(file));

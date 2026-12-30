@@ -12,11 +12,11 @@ of scope. Paths are under `apps/api/src/` unless they start elsewhere.
 counted by a command or a text scan, which is approximate. *Reported*: written
 down by whoever did the work beside it, and not rechecked here.
 
-**Priority.** *P1*: a lost or wrong write that touches access; B-11 is.
+**Priority.** *P1*: a lost or wrong write that touches access; none is open.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 40 modules, with 22
+The structure holds: `check:api-structure` passes over 41 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -41,7 +41,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
-| B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
 | B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
 | B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
