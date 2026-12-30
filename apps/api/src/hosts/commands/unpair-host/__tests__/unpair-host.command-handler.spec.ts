@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,8 @@ import { HostUnpairedDomainEvent } from '../../../domain/events/host-unpaired.do
 import { HostEntity } from '../../../domain/host.entity';
 import { UnpairHostCommand } from '../unpair-host.command';
 import { UnpairHostCommandHandler } from '../unpair-host.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 function scope(): AccessScope {
   return { userId: 'jordi', organizationId: null, teamIds: [], grants: new Map(), bypass: false };
@@ -36,13 +39,15 @@ function host(unpairedAt: Date | null = null) {
 describe('UnpairHostCommandHandler', () => {
   let hosts: Pick<HostRepositoryPort, 'findOneById' | 'save'>;
   let handler: UnpairHostCommandHandler;
+  let clock: FakeClock;
 
   beforeEach(() => {
     hosts = {
       findOneById: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new UnpairHostCommandHandler(hostRepositoryFake(hosts));
+    clock = new FakeClock(Time.fromDate(NOW));
+    handler = new UnpairHostCommandHandler(hostRepositoryFake(hosts), clock);
   });
 
   const command = (wipe = false) =>
@@ -52,7 +57,7 @@ describe('UnpairHostCommandHandler', () => {
     await handler.execute(command());
 
     const [saved] = vi.mocked(hosts.save).mock.calls[0];
-    expect(saved.unpairedAt).toBeInstanceOf(Date);
+    expect(saved.unpairedAt).toEqual(NOW);
     expect(saved.id).toBe('host-1');
   });
 
@@ -69,6 +74,21 @@ describe('UnpairHostCommandHandler', () => {
     vi.mocked(hosts.findOneById).mockResolvedValue(None);
 
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'HOSTS_001' });
+  });
+
+  it('dates an unpair that lost to another write by the try that landed', async () => {
+    vi.mocked(hosts.findOneById).mockImplementation(async () => Some(host()));
+    vi.mocked(hosts.save).mockImplementationOnce(async () => {
+      clock.advance(Duration.seconds(1));
+      throw new VersionConflictException('stale');
+    });
+
+    await handler.execute(command());
+
+    // So the timeline lists it after the write it lost to.
+    const [retried] = vi.mocked(hosts.save).mock.calls[1];
+    const landed = new Date('2026-12-01T10:00:01Z');
+    expect(retried).toMatchObject({ unpairedAt: landed, updatedAt: landed });
   });
 
   it('writes nothing for a host that is already unpaired', async () => {

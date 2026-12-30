@@ -1,3 +1,4 @@
+import type { Clock } from '@oppenheimer/backend-core';
 import type { Option } from 'oxide.ts';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostEntity } from '../../domain/host.entity';
@@ -14,20 +15,22 @@ export type HostUnpairOutcome = 'unpaired' | 'already-unpaired' | 'not-found';
  * **Idempotent.** A host already unpaired, by an earlier try or by the
  * machine's own uninstall winning the race, is left as it is, so
  * `HostUnpairedDomainEvent` is raised once. What a missing host means is the
- * caller's to answer.
+ * caller's to answer. The clock is read on each try, so the timeline keeps the
+ * order the writes landed in.
  */
 export async function unpairHost(
   hosts: Pick<HostRepositoryPort, 'save'>,
+  clock: Clock,
   hostId: string,
   load: () => Promise<Option<HostEntity>>,
-  { now, wipe = false }: { now: Date; wipe?: boolean },
+  { wipe = false }: { wipe?: boolean } = {},
 ): Promise<HostUnpairOutcome> {
   return retryHostWrite(hostId, async () => {
     const found = await load();
     if (found.isNone()) return 'not-found';
     const host = found.unwrap();
     if (host.isUnpaired) return 'already-unpaired';
-    host.unpair(now, { wipe });
+    host.unpair(clock.now().toDate(), { wipe });
     await hosts.save(host);
     return 'unpaired';
   });

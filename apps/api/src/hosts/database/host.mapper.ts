@@ -36,6 +36,7 @@ export class HostMapper implements PersistenceMapper<HostEntity, HostOrmEntity> 
     record.unpairedAt = entity.unpairedAt;
     record.issuedVerified = entity.issuedVerified;
     record.version = entity.version;
+    record.updatedAt = entity.updatedAt;
     return record;
   }
 

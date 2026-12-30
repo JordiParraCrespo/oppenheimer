@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import {
@@ -16,6 +17,8 @@ import { ProjectEntity } from '../../../domain/project.entity';
 import { ProjectErrors } from '../../../domain/projects.errors';
 import { ArchiveProjectCommand } from '../archive-project.command';
 import { ArchiveProjectCommandHandler } from '../archive-project.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
  * Archiving fails closed: it asks whoever contributed an answer whether work is still
@@ -60,10 +63,10 @@ describe('ArchiveProjectCommandHandler', () => {
     // calling the question the handler passed in, so a handler that stopped asking
     // would fail here.
     projects = projectRepositoryFake({
-      archiveIfUnused: async (_scope, _id, stillInUse) => {
+      archiveIfUnused: async (_scope, _id, now, stillInUse) => {
         const entity = project();
         if (await stillInUse()) return { result: 'in-use', project: entity };
-        entity.archive(new Date());
+        entity.archive(now);
         return { result: 'archived', project: entity };
       },
     });
@@ -71,7 +74,7 @@ describe('ArchiveProjectCommandHandler', () => {
     hasUnresolvedSessions = vi.fn().mockResolvedValue(false);
     usage = new ProjectUsageRegistry();
     usage.register({ hasUnresolvedSessions });
-    handler = new ArchiveProjectCommandHandler(projects, usage);
+    handler = new ArchiveProjectCommandHandler(projects, usage, new FakeClock(Time.fromDate(NOW)));
   });
 
   const command = () => new ArchiveProjectCommand({ scope: SCOPE, projectId: 'project-1' });
@@ -79,8 +82,14 @@ describe('ArchiveProjectCommandHandler', () => {
   it('retires a project nothing is still working in', async () => {
     const archived = await handler.execute(command());
 
-    expect(archived.isArchived).toBe(true);
+    expect(archived.archivedAt).toEqual(NOW);
     expect(hasUnresolvedSessions).toHaveBeenCalledWith(SCOPE, 'project-1');
+    expect(projects.archiveIfUnused).toHaveBeenCalledWith(
+      SCOPE,
+      'project-1',
+      NOW,
+      expect.any(Function),
+    );
   });
 
   it('refuses while the project still has open sessions', async () => {
@@ -95,7 +104,11 @@ describe('ArchiveProjectCommandHandler', () => {
 
   it('refuses when nothing has contributed an answer', async () => {
     // A deployment built without the module that owns sessions.
-    handler = new ArchiveProjectCommandHandler(projects, new ProjectUsageRegistry());
+    handler = new ArchiveProjectCommandHandler(
+      projects,
+      new ProjectUsageRegistry(),
+      new FakeClock(Time.fromDate(NOW)),
+    );
 
     const error = await rejectionOf(handler.execute(command()));
 

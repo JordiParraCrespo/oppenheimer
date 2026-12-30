@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import type { AccountErasurePort } from '../../../users/application/account-erasure.port';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -17,6 +18,7 @@ export class HostAccountErasure implements AccountErasurePort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async eraseFor(userId: string): Promise<void> {
@@ -28,7 +30,7 @@ export class HostAccountErasure implements AccountErasurePort {
         const found = await this.hosts.findOneByIdForMachine(listed.id);
         if (found.isNone() || found.unwrap().isUnpaired) return;
         const host = found.unwrap();
-        host.unpair();
+        host.unpair(this.clock.now().toDate());
         await this.hosts.save(host);
       });
     }

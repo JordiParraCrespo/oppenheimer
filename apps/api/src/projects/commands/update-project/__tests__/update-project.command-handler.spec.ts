@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,8 @@ import { ProjectEntity } from '../../../domain/project.entity';
 import { ProjectErrors } from '../../../domain/projects.errors';
 import { UpdateProjectCommand } from '../update-project.command';
 import { UpdateProjectCommandHandler } from '../update-project.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 const scope: AccessScope = {
   userId: 'member-1',
@@ -65,7 +68,11 @@ describe('UpdateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new UpdateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
+    handler = new UpdateProjectCommandHandler(
+      projects,
+      projectSettingsResolverFake(settings),
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const command = (changes: UpdateProjectCommand['changes'] = { name: 'XRP Mobile' }) =>
@@ -76,6 +83,7 @@ describe('UpdateProjectCommandHandler', () => {
 
     expect(renamed.id).toBe(project.id);
     expect(renamed.name).toBe('XRP Mobile');
+    expect(renamed.updatedAt).toEqual(NOW);
     expect(projects.saveSettingsIfActive).toHaveBeenCalledWith(scope, project);
   });
 
@@ -120,7 +128,7 @@ describe('UpdateProjectCommandHandler', () => {
   });
 
   it('leaves absent fields as they are and clears a default given null', async () => {
-    project.configure({ defaultAgent: 'codex', defaultHostId: 'host-1' });
+    project.configure({ defaultAgent: 'codex', defaultHostId: 'host-1' }, NOW);
 
     const saved = await handler.execute(command({ defaultAgent: null }));
 
