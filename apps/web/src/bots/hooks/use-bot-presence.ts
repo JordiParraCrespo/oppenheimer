@@ -9,7 +9,7 @@ import {
 export type BotPresence = 'working' | 'connected' | 'offline';
 
 /**
- * What a bot drawn large is up to: `presence`, in words, is whether it is
+ * What a bot whose character moves is up to: `presence`, in words, is whether it is
  * working or, at rest, whether the host it runs on is connected (`null` for a
  * bot with no host of its own, which has no connection to report, and before
  * that is known); `mood` is what its character acts out, asking for you first.

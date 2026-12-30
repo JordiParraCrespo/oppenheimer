@@ -9,7 +9,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { SetHostSettingsCommand } from '../../../sessions/commands/set-host-settings/set-host-settings.command';
+import { SetHostSettingsCommand } from '../../../sessions/modules/host-access/commands/set-host-settings/set-host-settings.command';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';

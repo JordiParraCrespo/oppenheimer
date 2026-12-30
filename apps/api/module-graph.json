@@ -38,6 +38,7 @@
       "redis",
       "roles",
       "sessions",
+      "sessions/modules/host-access",
       "slack",
       "tasks",
       "telegram",
@@ -83,6 +84,7 @@
       "queue",
       "users"
     ],
+    "sessions/modules/host-access": ["hosts", "links", "sessions"],
     "sessions/modules/previews": ["feature-flags", "hosts", "links", "sessions"],
     "slack": ["bots", "inbound-events", "sessions"],
     "tasks": ["projects", "sessions"],

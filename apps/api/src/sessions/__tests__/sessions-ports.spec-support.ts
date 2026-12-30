@@ -5,6 +5,7 @@ import type { SessionChangesPort } from '../application/checkouts/session-change
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
 import type { SessionDispatchPort } from '../application/launch/session-dispatch.port';
 import type { SessionSpawnPort } from '../application/launch/session-spawn.port';
+import type { RecentFoldersPort } from '../application/recent-folders.port';
 import type { SessionLoaderPort } from '../application/session-loader.port';
 import type { SessionLookupPort } from '../application/session-lookup.port';
 import type { AttachTicketIssuerPort } from '../application/terminal/attach-ticket-issuer.port';
@@ -224,4 +225,13 @@ export function attachTicketIssuerFake(
 ): AttachTicketIssuerFake {
   const fake = fakeOf<AttachTicketIssuerPort>('AttachTicketIssuerPort');
   return fake.track({ issue: vi.fn(answers.issue ?? fake.unexpected('issue')) });
+}
+
+export type RecentFoldersFake = PortFake<RecentFoldersPort>;
+
+export function recentFoldersFake(answers: Partial<RecentFoldersPort> = {}): RecentFoldersFake {
+  const fake = fakeOf<RecentFoldersPort>('RecentFoldersPort');
+  return fake.track({
+    findRecentFolders: vi.fn(answers.findRecentFolders ?? fake.unexpected('findRecentFolders')),
+  });
 }

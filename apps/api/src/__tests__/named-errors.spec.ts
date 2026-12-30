@@ -35,6 +35,7 @@ const moduleOf = (file: string) => moduleAt(`src/${relative(SRC, file)}`) ?? '';
 const ADOPTED: Readonly<Record<string, string>> = {
   'bots-chat': 'bots',
   'bots-chat/modules/places': 'bots',
+  'sessions/modules/host-access': 'sessions',
   'sessions/modules/previews': 'sessions',
 };
 

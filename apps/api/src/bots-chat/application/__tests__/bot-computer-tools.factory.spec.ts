@@ -2,7 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
-import { UseHostComputerCommand } from '../../../sessions/commands/use-host-computer/use-host-computer.command';
+import { UseHostComputerCommand } from '../../../sessions/modules/host-access/commands/use-host-computer/use-host-computer.command';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';

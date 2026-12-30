@@ -99,12 +99,10 @@ import { RestartSessionCommandHandler } from './commands/restart-session/restart
 import { RestartSessionHttpController } from './commands/restart-session/restart-session.http.controller';
 import { RetrySessionCommandHandler } from './commands/retry-session/retry-session.command-handler';
 import { RetrySessionHttpController } from './commands/retry-session/retry-session.http.controller';
-import { RunHostCommandCommandHandler } from './commands/run-host-command/run-host-command.command-handler';
 import { SendCloudReplyCommandHandler } from './commands/send-cloud-reply/send-cloud-reply.command-handler';
 import { SendCloudReplyHttpController } from './commands/send-cloud-reply/send-cloud-reply.http.controller';
 import { SendSessionPromptCommandHandler } from './commands/send-session-prompt/send-session-prompt.command-handler';
 import { SendSessionPromptHttpController } from './commands/send-session-prompt/send-session-prompt.http.controller';
-import { SetHostSettingsCommandHandler } from './commands/set-host-settings/set-host-settings.command-handler';
 import { SetSessionMuteCommandHandler } from './commands/set-session-mute/set-session-mute.command-handler';
 import { SetSessionMuteHttpController } from './commands/set-session-mute/set-session-mute.http.controller';
 import { SetSessionSharePeopleCommandHandler } from './commands/set-session-share-people/set-session-share-people.command-handler';
@@ -118,12 +116,8 @@ import { StopSessionHttpController } from './commands/stop-session/stop-session.
 import { StopSessionShareCommandHandler } from './commands/stop-session-share/stop-session-share.command-handler';
 import { StopSessionShareHttpController } from './commands/stop-session-share/stop-session-share.http.controller';
 import { UnwatchSessionTerminalCommandHandler } from './commands/unwatch-session-terminal/unwatch-session-terminal.command-handler';
-import { UpdateHostPreferencesCommandHandler } from './commands/update-host-preferences/update-host-preferences.command-handler';
-import { UpdateHostPreferencesHttpController } from './commands/update-host-preferences/update-host-preferences.http.controller';
 import { UploadSessionAttachmentCommandHandler } from './commands/upload-session-attachment/upload-session-attachment.command-handler';
 import { UploadSessionAttachmentHttpController } from './commands/upload-session-attachment/upload-session-attachment.http.controller';
-import { UseHostBrowserCommandHandler } from './commands/use-host-browser/use-host-browser.command-handler';
-import { UseHostComputerCommandHandler } from './commands/use-host-computer/use-host-computer.command-handler';
 import { WakeCloudSessionCommandHandler } from './commands/wake-cloud-session/wake-cloud-session.command-handler';
 import { WatchSessionTerminalCommandHandler } from './commands/watch-session-terminal/watch-session-terminal.command-handler';
 import { PlanLimitSampleOrmEntity } from './database/plan-limit-sample.orm-entity';
@@ -160,10 +154,6 @@ import { OutboxSessionIdleChecksAdapter } from './infrastructure/outbox-session-
 import { OutboxSessionWakesAdapter } from './infrastructure/outbox-session-wakes.adapter';
 import { RelayCloudSessionReplyAdapter } from './infrastructure/relay-cloud-session-reply.adapter';
 import { RelayDispatchAdapter } from './infrastructure/relay-dispatch.adapter';
-import { RelayHostBrowserAdapter } from './infrastructure/relay-host-browser.adapter';
-import { RelayHostComputerAdapter } from './infrastructure/relay-host-computer.adapter';
-import { RelayHostExecAdapter } from './infrastructure/relay-host-exec.adapter';
-import { RelayHostFoldersAdapter } from './infrastructure/relay-host-folders.adapter';
 import { RelaySessionChangesAdapter } from './infrastructure/relay-session-changes.adapter';
 import { RelaySessionSharedFilesAdapter } from './infrastructure/relay-session-shared-files.adapter';
 import { RelaySessionTerminalAdapter } from './infrastructure/relay-session-terminal.adapter';
@@ -177,10 +167,6 @@ import { FindCloudChatHttpController } from './queries/find-cloud-chat/find-clou
 import { FindCloudChatQueryHandler } from './queries/find-cloud-chat/find-cloud-chat.query-handler';
 import { FindCloudFileHttpController } from './queries/find-cloud-file/find-cloud-file.http.controller';
 import { FindCloudFileQueryHandler } from './queries/find-cloud-file/find-cloud-file.query-handler';
-import { FindHostFoldersHttpController } from './queries/find-host-folders/find-host-folders.http.controller';
-import { FindHostFoldersQueryHandler } from './queries/find-host-folders/find-host-folders.query-handler';
-import { FindHostPreferencesHttpController } from './queries/find-host-preferences/find-host-preferences.http.controller';
-import { FindHostPreferencesQueryHandler } from './queries/find-host-preferences/find-host-preferences.query-handler';
 import { FindLatestSessionEventsQueryHandler } from './queries/find-latest-session-events/find-latest-session-events.query-handler';
 import { FindSessionHttpController } from './queries/find-session/find-session.http.controller';
 import { FindSessionQueryHandler } from './queries/find-session/find-session.query-handler';
@@ -199,17 +185,12 @@ import { FindSessionsHttpController } from './queries/find-sessions/find-session
 import { FindSessionsQueryHandler } from './queries/find-sessions/find-sessions.query-handler';
 import { FindSharedSessionHttpController } from './queries/find-shared-session/find-shared-session.http.controller';
 import { FindSharedSessionQueryHandler } from './queries/find-shared-session/find-shared-session.query-handler';
-import { SearchHostFoldersHttpController } from './queries/search-host-folders/search-host-folders.http.controller';
-import { SearchHostFoldersQueryHandler } from './queries/search-host-folders/search-host-folders.query-handler';
 import { SearchSessionsQueryHandler } from './queries/search-sessions/search-sessions.query-handler';
 import {
   ATTACH_TICKET_ISSUER,
   CLOUD_FILES,
   CLOUD_SESSION_REPLY,
-  HOST_BROWSER,
-  HOST_COMPUTER,
-  HOST_EXEC,
-  HOST_FOLDERS,
+  RECENT_FOLDERS,
   RECORD_SESSION_EVENTS,
   SESSION_ANALYTICS_READER,
   SESSION_ATTENTION_REPOSITORY,
@@ -284,11 +265,6 @@ const httpControllers = [
   AcknowledgeSessionReportHttpController,
   MoveSessionHttpController,
   CloseSessionHttpController,
-  // `hosts/:id/folders`: the folder picker, here because its recent folders are sessions.
-  FindHostFoldersHttpController,
-  FindHostPreferencesHttpController,
-  UpdateHostPreferencesHttpController,
-  SearchHostFoldersHttpController,
   FindSessionWindowsHttpController,
   FindSessionChangesHttpController,
   OpenSessionWindowHttpController,
@@ -336,10 +312,6 @@ const commandHandlers: Provider[] = [
   DeliverSessionWakeCommandHandler,
   CheckSessionIdleCommandHandler,
   WakeCloudSessionCommandHandler,
-  RunHostCommandCommandHandler,
-  SetHostSettingsCommandHandler,
-  UseHostComputerCommandHandler,
-  UseHostBrowserCommandHandler,
   DriveSessionTerminalCommandHandler,
   UploadSessionAttachmentCommandHandler,
   RecordSessionEventsCommandHandler,
@@ -352,10 +324,6 @@ const queryHandlers: Provider[] = [
   FindLatestSessionEventsQueryHandler,
   FindSessionShareQueryHandler,
   FindSharedSessionQueryHandler,
-  FindHostFoldersQueryHandler,
-  FindHostPreferencesQueryHandler,
-  UpdateHostPreferencesCommandHandler,
-  SearchHostFoldersQueryHandler,
   FindSessionWindowsQueryHandler,
   FindSessionChangesQueryHandler,
   FindSessionSharedPreviewQueryHandler,
@@ -382,10 +350,6 @@ const adapters: Provider[] = [
 const relayAdapters: Provider[] = [
   { provide: CLOUD_SESSION_REPLY, useClass: RelayCloudSessionReplyAdapter },
   { provide: SESSION_DISPATCH, useClass: RelayDispatchAdapter },
-  { provide: HOST_BROWSER, useClass: RelayHostBrowserAdapter },
-  { provide: HOST_COMPUTER, useClass: RelayHostComputerAdapter },
-  { provide: HOST_EXEC, useClass: RelayHostExecAdapter },
-  { provide: HOST_FOLDERS, useClass: RelayHostFoldersAdapter },
   { provide: SESSION_CHANGES, useClass: RelaySessionChangesAdapter },
   { provide: SESSION_SHARED_FILES, useClass: RelaySessionSharedFilesAdapter },
   { provide: SESSION_TERMINAL, useClass: RelaySessionTerminalAdapter },
@@ -496,6 +460,7 @@ const relayAdapters: Provider[] = [
     { provide: SESSION_ATTENTION_REPOSITORY, useClass: SessionAttentionRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
+    { provide: RECENT_FOLDERS, useExisting: WORK_SESSION_REPOSITORY },
     { provide: SESSION_LOADER, useExisting: SessionLoaderResolver },
     { provide: ATTACH_TICKET_ISSUER, useExisting: AttachTicketFactory },
   ],
@@ -504,9 +469,10 @@ const relayAdapters: Provider[] = [
   // would let the next slice read and append past `RECORD_SESSION_EVENTS`, which
   // is the door that checks the host. The readers only aggregate, so they can be
   // handed out.
-  // `SESSION_LOADER` and `ATTACH_TICKET_ISSUER` are for the modules in `modules/`.
+  // `SESSION_LOADER`, `ATTACH_TICKET_ISSUER` and `RECENT_FOLDERS` are for the modules in `modules/`.
   exports: [
     ATTACH_TICKET_ISSUER,
+    RECENT_FOLDERS,
     RECORD_SESSION_EVENTS,
     SESSION_LOADER,
     SESSION_LOOKUP,

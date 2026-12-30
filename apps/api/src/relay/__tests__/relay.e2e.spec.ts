@@ -43,8 +43,8 @@ import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import { RelayHostBrowserAdapter } from '../../sessions/infrastructure/relay-host-browser.adapter';
-import { RelayHostComputerAdapter } from '../../sessions/infrastructure/relay-host-computer.adapter';
+import { RelayHostBrowserAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-browser.adapter';
+import { RelayHostComputerAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-computer.adapter';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
 import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';

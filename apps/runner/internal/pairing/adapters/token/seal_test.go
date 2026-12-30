@@ -10,7 +10,7 @@ import (
 )
 
 // The vector was produced by the control plane's half
-// (`apps/api/src/relay/infrastructure/seal.util.ts`) for the Ed25519 seed
+// (`apps/api/src/hosts/infrastructure/seal.util.ts`) for the Ed25519 seed
 // 0x01..0x20; opening it here is what proves the two halves agree.
 const (
 	vectorPublic = "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664"
