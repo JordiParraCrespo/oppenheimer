@@ -164,7 +164,7 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 			// Grok writes nothing of a turn stopped before its first word: a
 			// prompt follows a prompt.
 			if kind == "user" && g.unanswered && apart(g.runAt, at) {
-				out = append(out, interrupted(id+":stopped", at)...)
+				out = append(out, interrupted(id+":stopped", g.runAt)...)
 			}
 			g.run, g.runID, g.runAt = kind, id, at
 		}

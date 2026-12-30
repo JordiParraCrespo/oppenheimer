@@ -2263,6 +2263,20 @@ describe('a turn the agent left without a word', () => {
     expect(stopped.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'interrupted' });
   });
 
+  // What breaks this: "You stopped this turn", or why one failed, gone from the
+  // chat as soon as the next message is sent.
+  it('keeps how a turn ended once the next one starts', () => {
+    const chat = new SessionChat();
+    chat.apply({ reset: true, entries: [sent] });
+    chat.setAtRest(true, '400 No images.');
+    vi.advanceTimersByTime(3000);
+    chat.setAtRest(false);
+    chat.apply({ entries: [JSON.stringify(user('u2', 'And now'))] });
+    const [failed, next] = chat.snapshot().turns;
+    expect(failed?.steps).toMatchObject([{ kind: 'reply', text: '**Error**: 400 No images.' }]);
+    expect(next).toMatchObject({ working: true, steps: [] });
+  });
+
   it('goes on while the agent works, and a prompt that has just landed is not taken for over', () => {
     const chat = new SessionChat();
     chat.apply({ reset: true, entries: [sent] });
@@ -2357,19 +2371,47 @@ it('ends a turn stopped on its last call, and not on one of several still runnin
   ]);
 });
 
-// What breaks this: the second message typed before the first one's Enter,
-// which sent both as one prompt ("curl ithello two").
-it('types a message sent right after another only once that one has gone', () => {
-  vi.useFakeTimers();
-  for (const clear of [undefined, { keys: '\u0015', settleMs: 100 }]) {
+describe('a message sent on the heels of another', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  // What breaks this: both typed as one prompt ("curl ithello two"), or the
+  // second one's Enter answering a permission the first turn opens on.
+  it('waits until that one has its turn, and goes when it ends', () => {
     const typed: string[] = [];
     const chat = new SessionChat();
-    chat.connect((data) => typed.push(data), undefined, { clear });
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [] });
     chat.post('curl it');
     chat.post('hello two');
     vi.advanceTimersByTime(1000);
-    const cleared = clear ? [clear.keys] : [];
-    expect(typed).toEqual([...cleared, 'curl it', '\r', ...cleared, 'hello two', '\r']);
-  }
-  vi.useRealTimers();
+    expect(typed).toEqual(['curl it', '\r']);
+    expect(chat.snapshot().queued.map(({ text }) => text)).toEqual(['hello two']);
+
+    chat.apply({ entries: [JSON.stringify(user('u1', 'curl it'))] });
+    vi.advanceTimersByTime(20_000);
+    expect(typed).toHaveLength(2);
+    chat.apply({ entries: [JSON.stringify(assistant('a1', [{ type: 'text', text: 'Ran it.' }]))] });
+    vi.advanceTimersByTime(1000);
+    expect(typed.slice(2)).toEqual(['hello two', '\r']);
+  });
+
+  it('is not held for a turn that never opens, and never joins a command', () => {
+    const typed: string[] = [];
+    const chat = new SessionChat();
+    chat.connect((data) => typed.push(data), undefined, {
+      clear: { keys: '\u0015', settleMs: 100 },
+    });
+    chat.post('gone');
+    chat.post('next');
+    vi.advanceTimersByTime(6000);
+    expect(typed).toEqual(['\u0015', 'gone', '\r', '\u0015', 'next', '\r']);
+
+    typed.length = 0;
+    vi.advanceTimersByTime(6000);
+    chat.post('/compact');
+    chat.post('go on');
+    vi.advanceTimersByTime(1000);
+    expect(typed).toEqual(['\u0015', '/compact', '\r', '\u0015', 'go on', '\r']);
+  });
 });

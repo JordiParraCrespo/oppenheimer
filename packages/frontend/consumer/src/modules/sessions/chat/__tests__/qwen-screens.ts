@@ -366,3 +366,17 @@ export const commandCut = [
   '',
   '  ⠏ Waiting for user confirmation...',
 ];
+
+/** A turn stopped while it retried, its message back in the box, under one that had failed. */
+export const stoppedUnderFailure = [
+  '  ●︎ Read context files: ~/.qwen/output-language.md',
+  '',
+  '  > key',
+  '  ✕ [API Error: 401 invalid x-api-key]',
+  '',
+  '',
+  '  ──────────────────────────────────────────────────────────────────────────────────────',
+  '  > overloaded ​',
+  '  ───────────────────────────────────────── ⏸ Ask permissions (shift + tab to cycle) ──',
+  '  ➜ w · git:(master) · qwen3.8-max',
+];

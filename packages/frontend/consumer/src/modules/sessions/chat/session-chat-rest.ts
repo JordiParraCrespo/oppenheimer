@@ -43,34 +43,52 @@ export class AgentRest {
   }
 }
 
-/** What is known of how an open turn ended, beside its steps. */
+/** What is known of how a turn its transcript left open ended, beside its steps. */
 export interface TurnEnd {
   /** The person pressed the chat's Stop during it. */
   stopped: boolean;
   /** Why it failed, off the screen of an agent whose transcript does not say. */
   failure: string | null;
+  /** How many steps it had: one that has more by now went on, and ends as its transcript says. */
+  steps: number;
 }
 
 /**
- * The turns with an open last one ended: a call still running got no result,
- * and what ended it is said: why it failed, the person's own Stop (one with
- * no steps too, stopped before the agent had said anything), or a cut.
+ * The turns with those the transcript left open ended as their `ends` say:
+ * the last one while the agent rests (`over`), and any before it, whose end
+ * only the screen showed and the next prompt took off it.
  */
-export function endOpenTurn(turns: ChatTurn[], { stopped, failure }: TurnEnd): ChatTurn[] {
-  const last = turns.at(-1);
-  if (!last?.working) return turns;
-  const steps = last.steps.map(
+export function endLeftTurns(
+  turns: ChatTurn[],
+  ends: ReadonlyMap<string, TurnEnd>,
+  over: boolean,
+): ChatTurn[] {
+  if (ends.size === 0) return turns;
+  return turns.map((turn, index) => {
+    const end = ends.get(turn.id);
+    const left = index < turns.length - 1 || (over && turn.working);
+    return end && left && turn.steps.length === end.steps ? endTurn(turn, end) : turn;
+  });
+}
+
+/**
+ * One turn ended: a call still running got no result, and what ended it is
+ * said: why it failed, the person's own Stop (one with no steps too, stopped
+ * before the agent had said anything), or a cut.
+ */
+function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
+  const steps = turn.steps.map(
     (step): ChatStep =>
       step.kind === 'tool' && step.call.status === 'running'
         ? { ...step, call: { ...step.call, status: 'failed' } }
         : step,
   );
-  const end = { id: `${last.id}:rest`, at: last.lastAt };
+  const end = { id: `${turn.id}:rest`, at: turn.lastAt };
   if (failure !== null) {
     steps.push({ kind: 'reply', ...end, text: `**Error**: ${failure}`, truncated: false });
   } else {
     const notice = stopped || steps.length === 0 ? 'interrupted' : 'cut';
     steps.push({ kind: 'notice', ...end, notice });
   }
-  return [...turns.slice(0, -1), { ...last, steps, working: false }];
+  return { ...turn, steps, working: false };
 }

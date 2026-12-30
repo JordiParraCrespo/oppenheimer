@@ -38,7 +38,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
-import { AgentRest, endOpenTurn } from './session-chat-rest';
+import { AgentRest, endLeftTurns, type TurnEnd } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
 import { Subagents } from './session-chat-subagents';
@@ -222,8 +222,8 @@ export class SessionChat {
   private olderLines: string[] | null = null;
   private state: ChatState = EMPTY;
   private readonly listeners = new Set<() => void>();
-  /** The last queued message sent: how many turns there were, and when. */
-  private sentQueued: { turns: number; at: number } | null = null;
+  /** The last message sent between turns: how many there were, and when. */
+  private sentLast: { turns: number; at: number } | null = null;
   /**
    * The turn the queue was started during. Nothing goes until it is in the
    * chat again and has ended: a reconnect replays the history in several
@@ -248,6 +248,8 @@ export class SessionChat {
   private failure: string | null = null;
   /** The turn the person last pressed Stop in. */
   private stoppedTurn: string | null = null;
+  /** How the turns the transcript left open ended, by the turn. */
+  private readonly endings = new Map<string, TurnEnd>();
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
   private visuals: readonly ChatSharedVisual[] = [];
 
@@ -421,9 +423,16 @@ export class SessionChat {
       files,
       this.visuals,
     );
-    if (!this.rest.over) return turns;
-    const stopped = this.stoppedTurn !== null && this.stoppedTurn === turns.at(-1)?.id;
-    return endOpenTurn(turns, { stopped, failure: this.failure });
+    const last = turns.at(-1);
+    // Said once: what the screen says later is of the next turn.
+    if (this.rest.over && last?.working && this.endings.get(last.id)?.steps !== last.steps.length) {
+      this.endings.set(last.id, {
+        stopped: this.stoppedTurn === last.id,
+        failure: this.failure,
+        steps: last.steps.length,
+      });
+    }
+    return endLeftTurns(turns, this.endings, this.rest.over);
   }
 
   /** A first load is still arriving. */
@@ -456,14 +465,19 @@ export class SessionChat {
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
    * where it can still be edited, sent now or taken back. One written while
-   * the agent starts, or asks something, waits there too.
+   * the agent starts, or asks something, waits there too, and one on the heels
+   * of another until that one's turn shows: its Enter could be what answers
+   * the first permission of that turn.
    */
   post(message: string): void {
     const text = message.trim();
     if (text === '') return;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
-    if (!this.held() && (!this.busy() || !this.state.interruptible)) {
+    const { interruptible } = this.state;
+    if (!this.held() && !this.opening() && (!this.busy() || !interruptible)) {
+      // A slash command may open no turn, so nothing waits for one.
+      if (interruptible && !text.startsWith('/')) this.goes();
       this.send(message);
       return;
     }
@@ -473,6 +487,22 @@ export class SessionChat {
       ...this.state,
       queued: [...this.state.queued, { id: `queued-${this.queuedIds}`, text: message }],
     });
+    if (this.opening()) setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
+  }
+
+  /** Notes that a message goes, whose turn is to open before the next one does. */
+  private goes(): void {
+    this.sentLast = { turns: this.state.turns.length, at: Date.now() };
+  }
+
+  /** A message went a moment ago, and its turn has not opened yet. */
+  private opening(): boolean {
+    const last = this.sentLast;
+    return (
+      last !== null &&
+      this.state.turns.length <= last.turns &&
+      Date.now() - last.at < QUEUE_SETTLE_MS
+    );
   }
 
   /** Takes a queued message back, for the composer to edit or to drop; its text, if it was there. */
@@ -501,15 +531,8 @@ export class SessionChat {
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
-    const waiting = this.sentQueued;
-    if (
-      waiting &&
-      this.state.turns.length <= waiting.turns &&
-      Date.now() - waiting.at < QUEUE_SETTLE_MS
-    ) {
-      return;
-    }
-    this.sentQueued = { turns: this.state.turns.length, at: Date.now() };
+    if (this.opening()) return;
+    this.goes();
     this.publish({ ...this.state, queued: rest });
     this.send(next.text);
     if (rest.length > 0) setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
@@ -528,7 +551,7 @@ export class SessionChat {
     this.quiet.watch(null, this.settled);
     this.transcript.endReplay();
     this.queuedDuring = null;
-    this.sentQueued = null;
+    this.sentLast = null;
     this.olderLines = null;
     this.sent.drop();
     if (this.loading) {

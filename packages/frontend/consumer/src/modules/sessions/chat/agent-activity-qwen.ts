@@ -117,12 +117,17 @@ export function qwenAtRest(screen: readonly string[]): boolean {
   );
 }
 
+/** The box with nothing typed in it. */
+const EMPTY_BOX = /^\s*>\s+Type your message\b/;
+
 /** Why the last turn on the screen failed; none when it did not. */
 export function qwenFailure(screen: readonly string[]): string | null {
   const rows = unbarred(screen);
   const box = lowestRow(rows, (row, index) => PROMPT.test(row) && RULE.test(rows[index - 1] ?? ''));
   const turn = lowestRow(rows.slice(0, Math.max(0, box)), (row) => PROMPT.test(row));
-  if (turn < 0) return null;
+  // A turn stopped before its first word leaves the screen, its message back
+  // in the box: the lowest turn drawn is the one before it.
+  if (turn < 0 || !EMPTY_BOX.test(rows[box] ?? '')) return null;
   const at = lowestRow(rows.slice(turn, box), (row) => FAILED.test(row));
   const reason = at < 0 ? null : reasonAt(rows, turn + at);
   return reason?.replace(/^\[(?:API Error: )?(.*)\]$/, '$1') ?? null;

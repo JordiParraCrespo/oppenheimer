@@ -438,6 +438,9 @@ describe('Qwen Code', () => {
     );
     // The one that failed is above the turn the person sent since.
     expect(readAgentFailure(qwen.refused, 'qwen')).toBeNull();
+    // The error on it is the turn before's: this one was stopped as it retried.
+    expect(readAgentAtRest(qwen.stoppedUnderFailure, 'qwen')).toBe(true);
+    expect(readAgentFailure(qwen.stoppedUnderFailure, 'qwen')).toBeNull();
   });
 
   it('asks at a permission and at a question, and not while it works or rests', () => {
