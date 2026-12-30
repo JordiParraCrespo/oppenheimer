@@ -11,15 +11,6 @@ const LABELS = {
   mode: 'sessions.chat.permission.allowOnce',
 } as const;
 
-const TONES = {
-  once: 'primary',
-  always: 'default',
-  decline: 'default',
-  deny: 'danger',
-  back: 'default',
-  mode: 'default',
-} as const;
-
 /** The question the card asks, by the kind of call; the agent's own when it names none. */
 const TITLES = {
   command: 'sessions.chat.permission.command',
@@ -42,7 +33,6 @@ export function permissionRow(choice: PermissionChoice, agent: string, t: TFunct
     // so it reads apart from Deny.
     label: choice.kind === 'decline' && choice.words ? choice.words : t(LABELS[choice.kind]),
     description: rowDescription(choice, agent, t),
-    tone: TONES[choice.kind],
   };
 }
 
@@ -53,18 +43,16 @@ function rowDescription(choice: PermissionChoice, agent: string, t: TFunction) {
 
 /**
  * The line at the card's foot: where the answer stands once a row is picked,
- * before that a caution over a command that can lose work, else the keys.
+ * the keys before that.
  */
 export function permissionStatus(
   {
     choices,
     picked,
-    caution,
     agent,
   }: {
     choices: readonly PermissionChoice[];
     picked: number | null;
-    caution: boolean;
     agent: string;
   },
   t: TFunction,
@@ -75,7 +63,6 @@ export function permissionStatus(
       ? t('sessions.chat.permission.allowed', { agent })
       : t('sessions.chat.permission.denied', { agent });
   }
-  if (caution) return t('sessions.chat.permission.caution');
   const keys = { first: 1, last: choices.length };
   return choices.some((choice) => choice.kind === 'deny')
     ? t('sessions.chat.permission.keys', keys)

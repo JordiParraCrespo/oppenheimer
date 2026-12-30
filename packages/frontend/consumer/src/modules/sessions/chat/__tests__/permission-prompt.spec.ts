@@ -855,7 +855,7 @@ describe('SessionChat.answerPermission', () => {
 
 describe('riskyCommand', () => {
   // What breaks this: a force push or a recursive delete allowed with the
-  // same calm card as `ls`, or every command tinted until the tint means nothing.
+  // same calm card as `ls`, or every command cautioned until the caution means nothing.
   it('flags what deletes a tree, rewrites shared history or hands the machine over', () => {
     for (const command of [
       'rm -rf node_modules',

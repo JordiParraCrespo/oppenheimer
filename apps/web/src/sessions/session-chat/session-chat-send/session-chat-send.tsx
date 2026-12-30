@@ -62,7 +62,7 @@ const FILES_SETTLE_MS = 1500;
  * While it waits on a permission (`pendingPermission`: the dialog on the
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
- * filled, until the transcript gives that call its result or a moment after
+ * marked, until the transcript gives that call its result or a moment after
  * the dialog left the terminal (`usePermissionAnswer`).
  *
  * While it waits on anything else (`waitingSince`, with no card of the two

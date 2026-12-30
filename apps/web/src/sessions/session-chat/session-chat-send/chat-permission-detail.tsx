@@ -32,9 +32,9 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
 
   if (call.kind === 'command' && call.target) {
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         {call.description ? (
-          <p className="m-0 text-[13px] text-fg-muted leading-snug">{call.description}</p>
+          <p className="m-0 text-[13.5px] text-fg-muted leading-normal">{call.description}</p>
         ) : null}
         <ApprovalCommand>
           <HighlightedCode code={call.target} language="bash" />
@@ -50,7 +50,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
       <div className="flex flex-col gap-2">
         <ApprovalFile name={name} folder={folder || undefined} />
         {patch ? (
-          <div className="max-h-56 overflow-y-auto rounded-sm border border-border-subtle">
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-border-subtle">
             <DiffView patch={patch} colorScheme={resolvedTheme} />
           </div>
         ) : null}

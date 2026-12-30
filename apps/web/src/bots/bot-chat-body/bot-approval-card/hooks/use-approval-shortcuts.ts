@@ -5,8 +5,12 @@ import type { BotApprovalDecision } from '@oppenheimer/shared/schemas/bot';
 import type { RefObject } from 'react';
 import { decisionForKey } from '../lib/approval-decisions';
 
+/** Where the card's keys are heard: anywhere on the bot's own page, or on the card alone beside a session. */
+export const APPROVAL_KEYS_FROM = ['page', 'card'] as const;
+export type ApprovalKeysFrom = (typeof APPROVAL_KEYS_FROM)[number];
+
 /**
- * The card's keys (`y`, `p`, `a`, `n`, `c`, as each button shows): a bare
+ * The card's keys (`y`, `p`, `a`, `n`, `c`, as each row's tile shows): a bare
  * press anywhere but a field picks that decision, or, beside a session, where
  * the rest of the screen is the session's, only one pressed inside the card's
  * `within`. Off while `enabled` is false (a request in flight, the note open).

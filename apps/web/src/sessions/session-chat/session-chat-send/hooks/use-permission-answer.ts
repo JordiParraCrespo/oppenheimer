@@ -23,7 +23,7 @@ interface Answered {
 /**
  * The permission the chat's card draws, and the answer it holds: the one
  * the agent waits on now (`live`), or the one just answered, its pick
- * filled, until the transcript gives its call a result or a moment after
+ * marked, until the transcript gives its call a result or a moment after
  * its dialog left the screen, whichever comes first. A new dialog always
  * wins over an answered one.
  */

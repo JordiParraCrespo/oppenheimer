@@ -571,6 +571,7 @@ describe('the chat of a session whose agent waits on the reader', () => {
     openSession('s-plan');
     screenIsRead();
     expect(screen.getByText(WAIT)).toBeTruthy();
+    expect(screen.getByText('sessions.chat.terminalWait.description')).toBeTruthy();
     expect(composer()).toBeNull();
     fireEvent.click(screen.getByText('sessions.chat.terminalWait.open'));
     expect(onScreen(PROMPT)).toBe(false);

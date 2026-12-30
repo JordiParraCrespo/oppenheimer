@@ -2094,11 +2094,20 @@ describe('permissions the agent waits on', () => {
     ).not.toBeNull();
     const card = document.querySelector<HTMLElement>('[data-slot="approval-panel"]');
     if (!card) throw new Error('the card is drawn');
+    expect(screen.getByRole('group', { name: 'sessions.chat.permission.command' })).toBe(card);
     expect(within(card).getByText('sessions.chat.permission.command')).toBeTruthy();
     expect(within(card).getByText('Remove the build output')).toBeTruthy();
     expect(card.querySelector('[data-slot="approval-command"]')?.textContent).toBe('rm -rf dist');
-    // A recursive delete is worth a second look.
-    expect(card.getAttribute('data-tone')).toBe('caution');
+    // A recursive delete is worth a second look, and the card still says what the keys do.
+    // It comes before the command, which may be long enough to push it out of sight.
+    const caution = within(card).getByText('sessions.chat.permission.caution');
+    const command = card.querySelector('[data-slot="approval-command"]') as Element;
+    expect(caution.compareDocumentPosition(command)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(card).getByText(/sessions\.chat\.permission\.keys/)).toBeTruthy();
+    expect(within(card).getByText('Bash')).toBeTruthy();
+    // Each row shows the number that picks it.
+    const keys = within(card).getAllByRole('button', { name: /permission\.(allow|always|deny)/i });
+    expect(keys.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3']);
     // Switching the whole session to auto mode is the terminal's, not a row here.
     expect(screen.queryByText(/auto mode/)).toBeNull();
     const allow = screen.getByRole('button', { name: /sessions\.chat\.permission\.allowOnce/ });
@@ -2161,6 +2170,11 @@ describe('permissions the agent waits on', () => {
     const { typed } = waiting();
     fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.permission.withNote' }));
     const note = screen.getByLabelText(/sessions\.chat\.permission\.noteLabel/);
+    // The note is for the refusal, so its row is the one marked while it is written.
+    const marked = screen.getAllByRole('button', { pressed: true });
+    expect(marked.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('sessions.chat.permission.denyHint'),
+    ]);
     fireEvent.change(note, { target: { value: 'Only remove dist/cache' } });
     fireEvent.keyDown(note, { key: 'Enter' });
     act(() => vi.runAllTimers());
@@ -2168,11 +2182,52 @@ describe('permissions the agent waits on', () => {
     expect(typed).toEqual([down, down, down, '\t', 'Only remove dist/cache', '\r']);
   });
 
+  // What breaks this: a caution under every command, which nobody reads by the
+  // third; or a dialog the transcript has not named yet that says no tool.
+  it('says who asks before the call is known, and cautions only over what can lose work', () => {
+    if (!claude) throw new Error('Claude Code reads a permission dialog');
+    const chat = new Chat();
+    chat.connect(() => {});
+    chat.apply({ reset: true, entries: [prompt] });
+    const listing = dialog.map((line) => line.replace('rm -rf dist', 'ls dist'));
+    act(() => chat.setPermission(readPermissionPrompt(claude, listing)));
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    expect(screen.getByText('Bash command')).toBeTruthy();
+    expect(screen.queryByText('sessions.chat.permission.caution')).toBeNull();
+    act(() => chat.setPermission(readPermissionPrompt(claude, dialog)));
+    expect(screen.getByText('sessions.chat.permission.caution')).toBeTruthy();
+  });
+
+  // What breaks this: a key pressed on the note's own buttons answering the
+  // dialog, so Back's Enter or a stray 1 allows what is being refused.
+  it('answers nothing while the note is written, and goes back to Deny without it', () => {
+    const { typed } = waiting();
+    const allow = screen.getByRole('button', { name: /allowOnce/ });
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.permission.withNote' }));
+    const back = screen.getByRole('button', { name: 'sessions.chat.permission.back' });
+    fireEvent.keyDown(back, { key: '1' });
+    fireEvent.keyDown(back, { key: 'Escape' });
+    fireEvent.click(allow);
+    act(() => vi.runAllTimers());
+    expect(typed).toEqual([]);
+    fireEvent.click(back);
+    expect(screen.queryAllByRole('button', { pressed: true })).toEqual([]);
+    expect(document.activeElement?.textContent).toContain('sessions.chat.permission.denyHint');
+  });
+
   it('holds the answer on the card, then gives the composer back once the call has its result', () => {
-    const { chat } = waiting();
-    fireEvent.click(screen.getByRole('button', { name: /allowOnce/ }));
+    const { chat, typed } = waiting();
+    expect(screen.queryAllByRole('button', { pressed: true })).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: /alwaysAllow/ }));
+    const typedOnce = [...typed];
     act(() => chat.setPermission(null));
     expect(screen.getByText(/sessions\.chat\.permission\.allowed/)).toBeTruthy();
+    // The row that was pressed is the one marked, and no key answers again.
+    const marked = screen.getByRole('button', { pressed: true });
+    expect(marked.textContent).toContain('sessions.chat.permission.alwaysAllow');
+    fireEvent.keyDown(marked, { key: '1' });
+    fireEvent.keyDown(marked, { key: 'Escape' });
+    expect(typed).toEqual(typedOnce);
     act(() =>
       chat.apply({
         entries: [
