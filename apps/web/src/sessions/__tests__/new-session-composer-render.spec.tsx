@@ -1,4 +1,4 @@
-import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
+import { accountStorage, activeAccountStore, unsavedInput } from '@oppenheimer/frontend-core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setNewSessionTask } from '../screens/new-session/new-session-form/lib/new-session-task';
@@ -242,6 +242,16 @@ describe('NewSessionComposer', () => {
       if (!input) throw new Error('no file input');
       fireEvent.change(input, { target: { files } });
     }
+
+    // What breaks this: a switch of account that drops the files unasked.
+    it('count as unsaved while they are held', () => {
+      const { container } = render(<NewSessionComposer voice={VOICE} onSubmit={vi.fn()} />);
+      expect(unsavedInput.any()).toBe(false);
+      pick(container, [png()]);
+      expect(unsavedInput.any()).toBe(true);
+      cleanup();
+      expect(unsavedInput.any()).toBe(false);
+    });
 
     it('hands the picked images up with the sentence, and lists each as a chip', () => {
       const onSubmit = vi.fn();

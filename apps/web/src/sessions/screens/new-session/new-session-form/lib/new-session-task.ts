@@ -4,9 +4,12 @@ import { type StoredTexts, storedTexts } from '@oppenheimer/frontend-web';
  * What is being written in New session's composer, kept while you are away
  * from the screen (the kit's `storedTexts`), so opening a session and coming
  * back, or reloading the page, keeps a half-written task. The files held
- * beside it are not kept.
+ * beside it are not kept. Two tabs here are two tasks, so neither follows the
+ * other; the one written last is what a new visit finds.
  */
-export const newSessionTexts: StoredTexts = storedTexts('oppenheimer.new-session.');
+export const newSessionTexts: StoredTexts = storedTexts('oppenheimer.new-session.', {
+  follow: false,
+});
 
 /** The task New session keeps, under `oppenheimer.new-session.task`. */
 export const NEW_SESSION_TASK = 'task';

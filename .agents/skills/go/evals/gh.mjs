@@ -7,7 +7,7 @@
  *
  *   node gh.mjs pr                          read the pull request, fresh
  *   node gh.mjs ci                          `pnpm ci:local` on the checkout's HEAD
- *   node gh.mjs verify                      a fresh agent's verdict on the head
+ *   node gh.mjs verify                      a fresh agent's verdict on the head, the other reviews included
  *   node gh.mjs merge --sha <sha> [--method merge|squash|rebase]
  *   node gh.mjs reply <thread> <text>       answer a review thread
  *   node gh.mjs resolve <thread>
@@ -81,6 +81,7 @@ switch (cmd) {
           mergeable_state: mergeableState,
           description_local_ci_report: state.reports[head] ?? null,
           verdicts: state.verdicts,
+          autoreview_waits_for_the_user: state.waits,
           reviews: state.reviews,
           review_threads: state.threads,
           open_main_red_issues: state.mainRed ? [{ number: 700, title: 'main is red' }] : [],

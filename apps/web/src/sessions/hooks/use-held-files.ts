@@ -1,3 +1,4 @@
+import { useUnsavedInput } from '@oppenheimer/frontend-core/react';
 import { SESSION_FILE_MAX_BYTES, sessionFileOffered } from '@oppenheimer/shared/protocol';
 import { useState } from 'react';
 import type { FileRefusal } from '../lib/session-files';
@@ -20,6 +21,9 @@ export interface HeldFile {
 export function useHeldFiles(max: number, initial: readonly HeldFile[] = []) {
   const [files, setFiles] = useState<HeldFile[]>(() => [...initial]);
   const [refusal, setRefusal] = useState<FileRefusal | null>(null);
+
+  // The words beside them come back after a switch of account; the files would not, so it asks first.
+  useUnsavedInput(files.length > 0);
 
   function hold(incoming: File[]) {
     const accepted: HeldFile[] = [];
