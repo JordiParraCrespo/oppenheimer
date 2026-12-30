@@ -24,8 +24,8 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch",
+    "build": "node ../../tsconfig/tsc-native.mjs -p tsconfig.json",
+    "dev": "node ../../tsconfig/tsc-native.mjs -p tsconfig.json --watch",
     "clean": "rm -rf dist",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",

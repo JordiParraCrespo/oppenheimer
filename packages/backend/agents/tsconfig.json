@@ -1,9 +1,17 @@
 {
-  "extends": "@oppenheimer/tsconfig/tsconfig.nestjs.json",
+  "extends": "@oppenheimer/tsconfig/tsconfig.node.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src",
-    "baseUrl": "./",
+    // Not the preset's `node20`, which leaves `import()` as it is: the engines
+    // load their SDKs lazily, and `CommonJS` compiles that to a `require`, so
+    // `openai` and `@openai/agents` stay the CommonJS builds.
+    "module": "CommonJS",
+    "moduleResolution": "bundler",
+    // The Claude SDK's types name the ES module build of `McpServer`, and ours
+    // is the CommonJS one: one class, declared twice, with private fields. Past
+    // the `exports` map, `@modelcontextprotocol/sdk` has one set of types.
+    "resolvePackageJsonExports": false,
     "types": ["node"]
   },
   "include": ["src"],

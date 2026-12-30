@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.0"
   }
 }

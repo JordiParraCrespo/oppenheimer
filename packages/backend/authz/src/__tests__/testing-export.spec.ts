@@ -118,6 +118,9 @@ beforeAll(() => {
   cpSync(join(root, 'package.json'), join(pkg, 'package.json'));
 
   write({
+    // A package of its own: without one, tsc takes the consumer for part of this
+    // package and resolves its name to the workspace's `dist`, stale or missing.
+    'package.json': JSON.stringify({ name: 'testing-consumer' }),
     'consumer.cjs': `
 const testing = require('@oppenheimer/backend-authz/testing');
 const root = require('@oppenheimer/backend-authz');
@@ -148,7 +151,7 @@ describe('@oppenheimer/backend-authz/testing, built', { timeout: 180_000 }, () =
 
   it.each([
     [
-      'node10 (the API and the backend packages)',
+      'node10 (the build of the API)',
       'consumer.ts',
       ['--module', 'commonjs', '--moduleResolution', 'node10', '--ignoreDeprecations', '6.0'],
     ],

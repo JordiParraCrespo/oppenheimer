@@ -1,0 +1,10 @@
+{
+  // A CommonJS package Node runs, built by TypeScript 7. `node20` resolves and
+  // emits the way the Node in `engines` loads it: through `exports` maps, with
+  // `require` of an ES module allowed (which `node16` refuses).
+  "extends": "./tsconfig.library.json",
+  "compilerOptions": {
+    "module": "node20",
+    "moduleResolution": "node16"
+  }
+}
