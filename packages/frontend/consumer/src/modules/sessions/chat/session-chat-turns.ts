@@ -140,7 +140,7 @@ export function buildTurns(
  * When the agent took a prompt: Claude Code stamps one sent while it worked
  * with when it was sent, before the lines above it, and takes it after them.
  * Read off those lines, back to the first the agent wrote, so a build that
- * starts at the prompt finds what a build of everything does.
+ * starts at the prompt finds what a build of every line held does.
  */
 function takenAt(
   prompt: ChatPrompt,
