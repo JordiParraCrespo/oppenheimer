@@ -92,6 +92,7 @@
   "packages/shared/src/sessions/folder-path.ts": 1,
   "packages/shared/src/sessions/session-launch.ts": 1,
   "product/research/spikes/agent-coordination/sim.mjs": 1,
+  "scripts/checks/frontend/structure/list-reads.mjs": 2,
   "scripts/ci/local.mjs": 1,
   "scripts/evals/agentic-ui/bots.ts": 3,
   "scripts/evals/agentic-ui/sessions.ts": 5,
@@ -105,6 +106,5 @@
   "scripts/evals/feature-flags/run.mjs": 1,
   "scripts/evals/interface-design/run.mjs": 1,
   "scripts/evals/query-keys/run.mjs": 1,
-  "scripts/checks/frontend/structure/list-reads.mjs": 2,
   "scripts/monitoring/logs.mjs": 1
 }

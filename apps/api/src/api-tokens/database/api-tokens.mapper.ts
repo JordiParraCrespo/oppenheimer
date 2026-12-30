@@ -19,6 +19,8 @@ export class ApiTokenMapper implements PersistenceMapper<ApiTokenEntity, ApiToke
     record.lastUsedAt = entity.lastUsedAt;
     record.revokedAt = entity.revokedAt;
     record.issuedAt = entity.issuedAt;
+    record.createdAt = entity.createdAt;
+    record.updatedAt = entity.updatedAt;
     return record;
   }
 

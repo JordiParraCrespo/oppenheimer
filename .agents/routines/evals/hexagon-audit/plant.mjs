@@ -296,10 +296,10 @@ edit(
   api('users/domain/user.entity.ts'),
   `  public validate(): void {`,
   `  /** Clear the optional contact fields in one step. */
-  clearContactDetails(): void {
+  clearContactDetails(now: Date): void {
     this.props.phone = null;
     this.props.jobTitle = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

@@ -2,9 +2,10 @@
 // the architecture check cruises only the packages that changed and blocks on
 // a violation, the formatter warns once when Biome is missing, and the
 // session-start install is a no-op when node_modules matches the lockfile. Then
-// that `.claude/settings.json` starts each hook. The last block is every hook
-// and script that asks `is-main.mjs` whether it was started, through a link to
-// its checkout, but for `scripts/checks/repo/practices.mjs`: its own test has that case.
+// that `.claude/settings.json` starts each hook. The last block is hooks and
+// scripts that ask `is-main.mjs` whether they were started, through a link to their
+// checkout. The checks built on `Check` ask it in one place, and `dependency-map.mjs`
+// is there for them all; `scripts/checks/repo/practices.mjs` has the case in its own test.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {

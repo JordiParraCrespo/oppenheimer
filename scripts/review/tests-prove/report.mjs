@@ -1,5 +1,6 @@
 import { basename, dirname } from 'node:path';
-import { counted, shortened } from '../../practices/support/text.mjs';
+import { counted } from '../../lib/text.mjs';
+import { shortened } from '../../practices/support/text.mjs';
 
 /** What a run found, as lines an agent can act on: one for each thing to prove. */
 export function reportOf(verdicts) {

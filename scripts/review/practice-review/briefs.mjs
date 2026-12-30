@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { documentsFor } from '../../../.agents/hooks/rules-first.mjs';
 import { ASKS_ABOUT_EXCUSES, questionsIn, raisedBy } from '../../../.agents/hooks/verification.mjs';
-import { counted, inShell } from '../../practices/support/text.mjs';
+import { counted } from '../../lib/text.mjs';
+import { inShell } from '../../practices/support/text.mjs';
 import { ROOT } from './change.mjs';
 
 const JOBS = join(ROOT, 'scripts/practices/jobs');

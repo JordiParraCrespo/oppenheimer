@@ -41,16 +41,16 @@
  */
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { readCommandLine } from '../../../.agents/hooks/command-line.mjs';
 import { isCommentLine } from '../../../.agents/hooks/file-kinds.mjs';
 import { isMain } from '../../../.agents/hooks/is-main.mjs';
+import { ROOT } from '../../lib/checkout.mjs';
+import { counted } from '../../lib/text.mjs';
 import { checkoutTree } from '../../practices/support/checkout.mjs';
 import { isSource } from '../../practices/support/paths.mjs';
-import { counted } from '../../practices/support/text.mjs';
 
-const ROOT = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
 const FOLDER = 'scripts/practices';
 const PRACTICES = join(ROOT, FOLDER);
 

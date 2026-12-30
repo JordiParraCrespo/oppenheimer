@@ -34,24 +34,20 @@
  *
  * Run: pnpm check:api-structure
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { INNER, modulesIn } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
+import { Check } from '../../lib/check.mjs';
+import { ROOT } from '../../lib/checkout.mjs';
 
-// `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
-// checkout under a directory with a space in it resolves to `/Macintosh%20SSD/...`
-// and every `readdirSync` below it fails — or, worse, still relativises, and the
-// paths silently match nothing they are compared against.
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
-const API_SRC = join(root, 'apps/api/src');
+const API_SRC = join(ROOT, 'apps/api/src');
 
 /**
  * The tree being checked, and what paths are reported relative to. Both are the
  * repository by default; the test suite points them at a fixture instead.
  */
 let srcDir = API_SRC;
-let reportRoot = root;
+let reportRoot = ROOT;
 /**
  * A problem is identified by the file it is about and the *kind* of breach,
  * not by the sentence describing it. The prose is output; `(path, kind)` is
@@ -893,14 +889,14 @@ function checkClock(dir, reads) {
       fail(
         rel(file),
         'clock-arithmetic',
-        `${rel(file)}: arithmetic on Date.now(). Use \`Time.now().add(Duration.…)\` or \`.since(…)\`, and performance.now() for time that passes inside the process`,
+        `${rel(file)}: arithmetic on Date.now(). Use \`this.clock.now().add(Duration.…)\`, on the injected \`Clock\`, or \`.since(…)\`, and performance.now() for time that passes inside the process`,
       );
     }
     if (!unread.delete(name) && !CLOCK_ARITHMETIC.test(source)) {
       fail(
         rel(file),
         'clock-read-unlisted',
-        `${rel(file)}: reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/checks/api/structure.mjs`,
+        `${rel(file)}: reads Date.now(). Read the injected \`Clock\` (\`this.clock.now()\`), or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/checks/api/structure.mjs`,
       );
     }
   }
@@ -925,7 +921,7 @@ function checkClock(dir, reads) {
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
   srcDir = dir;
-  reportRoot = options.root ?? root;
+  reportRoot = options.root ?? ROOT;
   errors = [];
 
   const modules = modulesIn(dir);
@@ -961,25 +957,26 @@ export function checkApiStructure(dir, options = {}) {
   return { modules, outstanding, ledgered: entries.length };
 }
 
-// Run as a script; imported by the fixture suite without any of this firing.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  if (!existsSync(API_SRC)) {
-    console.log('API structure: apps/api is not part of this project.');
-    process.exit(0);
-  }
+export class ApiStructure extends Check {
+  name = 'API structure';
+  advice = 'See apps/api/ARCHITECTURE.md';
 
-  const { modules, outstanding, ledgered } = checkApiStructure(API_SRC);
-
-  if (outstanding.length > 0) {
-    console.error(
-      `API structure: ${outstanding.length} problem${outstanding.length === 1 ? '' : 's'}\n`,
+  problems() {
+    if (!this.checkout.has('apps/api/src')) return [];
+    const { modules, outstanding, ledgered } = checkApiStructure(
+      this.checkout.path('apps/api/src'),
+      { root: this.checkout.root },
     );
-    for (const error of outstanding) console.error(`  ✖ ${error.message}`);
-    console.error('\nSee apps/api/ARCHITECTURE.md');
-    process.exit(1);
+    this.modules = modules.length;
+    this.ledgered = ledgered;
+    return outstanding.map(({ message }) => message);
   }
-  console.log(
-    `API structure: ${modules.length} modules conform` +
-      (ledgered ? `, with ${ledgered} ledgered violations.` : '.'),
-  );
+
+  summary() {
+    if (!this.modules) return 'apps/api is not part of this project';
+    const owed = this.ledgered ? `, with ${this.ledgered} ledgered violations` : '';
+    return `${this.modules} modules conform${owed}`;
+  }
 }
+
+await ApiStructure.runIfMain(import.meta.url);
