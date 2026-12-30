@@ -69,7 +69,9 @@ problem-document filter and its Postgres are all the real ones.
 
 All three run before the API, because the API reads their URLs at boot — and the
 configuration that points it at them is generated rather than committed, since
-it includes a GitHub App key and a control-plane signing key:
+it includes a GitHub App key and a control-plane signing key. These lines are for
+the test stack alone: they switch the sign-in limit off and let a client name its own
+address, so take them out of a `.env` that anything else will read.
 
 ```bash
 node --experimental-strip-types e2e/support/stub-env.ts >> .env   # keys, per run
@@ -260,8 +262,8 @@ helper that builds its own request context needs the same header.
 `newContext()` also sends an `X-Forwarded-For` of its own, and the stack trusts one
 proxy (`TRUST_PROXY=1`, from `support/stub-env.ts`). So the API's limits per address,
 five host registrations a minute among them, count each context on its own, and no
-test waits for another's. Against an API that trusts no proxy the header is ignored,
-and the tests that pair a host wait for the limit instead.
+test that pairs through it waits for another's. Against an API that trusts no proxy
+the header is ignored, and those tests wait for the limit instead.
 
 ## The rate-limit test
 
