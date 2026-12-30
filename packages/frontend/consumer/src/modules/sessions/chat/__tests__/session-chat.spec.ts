@@ -3256,6 +3256,23 @@ describe('a question held back until the prompt is empty', () => {
       expect(typed).toEqual([CTRL_C]);
       expect(dropped.mock.calls).toEqual([['silent']]);
 
+      // A reading just after it can be of what came before it.
+      const late = inTurn();
+      const told = vi.fn();
+      late.chat.interrupt(told);
+      vi.advanceTimersByTime(200);
+      late.chat.setActivity({ verb: null, detail: null });
+      vi.advanceTimersByTime(3000);
+      expect(told.mock.calls).toEqual([['silent']]);
+
+      // Nor of a terminal that closed.
+      const closed = inTurn();
+      const untold = vi.fn();
+      closed.chat.interrupt(untold);
+      closed.release();
+      vi.advanceTimersByTime(3000);
+      expect(untold).not.toHaveBeenCalled();
+
       const heard = inTurn();
       const kept = vi.fn();
       heard.chat.interrupt(kept);

@@ -1,4 +1,4 @@
-import { type CheckedPicker, EMOJI } from '@oppenheimer/shared/sessions';
+import type { CheckedPicker } from '@oppenheimer/shared/sessions';
 import type { ChatPicker } from './agent-screens';
 import type { AnswerDropped } from './session-chat-question';
 
@@ -52,9 +52,9 @@ export function typeAnswer({ keys, gapMs, type, stands, onDropped }: AnswerKeys)
   setTimeout(() => next(keys), 0);
 }
 
-interface CheckedAnswerKeys extends AnswerKeys, Omit<CheckedPicker, 'review'> {
-  /** What the picker says before the last key (`CheckedPicker.review`). */
-  review: string;
+interface CheckedAnswerKeys extends AnswerKeys, Omit<CheckedPicker, 'reviews'> {
+  /** Whether the review it shows is of this answer (`CheckedPicker.reviews`). */
+  reviews: (shown: string) => boolean;
   /** The picker as last drawn (`readAgentPicker`). */
   picker: () => ChatPicker | null;
 }
@@ -71,6 +71,7 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
   const { type, stands, picker, openField } = answer;
   const giveUp = () => answer.onDropped(stands() ? 'lost' : 'gone');
   let keys = answer.keys;
+  let unseen = false;
   while (keys.length > 0) {
     await sees(() => !stands() || picker() !== null, TAKEN_WITHIN_MS);
     const now = picker();
@@ -79,7 +80,8 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
     const [key = ''] = keys;
     const last = keys.length === 1;
     // Anywhere else than where the keys count to, someone else has answered too.
-    if (last !== now.reviews || (last && saysOther(now, answer.review))) return giveUp();
+    if (last !== now.reviews) return giveUp();
+    if (last && !(sentAs(now, answer.reviews) ?? !unseen)) return giveUp();
     if (key === openField) {
       const enter = keys.indexOf(ENTER);
       if (!(await writeWords(answer, keys.slice(2, enter)))) return giveUp();
@@ -88,13 +90,19 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
     }
     if (!(key === '1' && now.onFirst)) {
       type(key);
+      const picks = /^\d$/.test(key);
       const acted = () => {
         const then = picker();
         if (!then) return last;
         const moved = then.edge !== now.edge;
-        return /^\d$/.test(key) ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
+        return picks ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
       };
-      if (!(await sees(() => !stands() || acted(), TAKEN_WITHIN_MS))) return giveUp();
+      if (!(await sees(() => !stands() || acted(), TAKEN_WITHIN_MS))) {
+        // In a full box two options can share a row, which then says nothing of
+        // the second: the review has to.
+        if (!picks || !now.full) return giveUp();
+        unseen = true;
+      }
     }
     keys = keys.slice(1);
   }
@@ -109,18 +117,23 @@ async function writeWords(
   words: readonly string[],
 ): Promise<boolean> {
   const open = () => stands() && Boolean(picker()?.field);
+  // One reading of a screen half drawn is no field closed.
+  const stillOpen = async () => {
+    await sees(() => !stands() || picker() !== null, TAKEN_WITHIN_MS);
+    return open();
+  };
   for (let slower = 1; slower <= TRIES && stands(); slower++) {
     if (!open()) type(openField);
     if (!(await sees(() => !stands() || open(), SHOWN_WITHIN_MS))) continue;
     for (const key of [clearField, ...words]) {
       // Closed by someone else, the picker would take the letters as its own keys.
-      if (!open()) return false;
+      if (!(await stillOpen())) return false;
       type(key);
       await pause(gapMs * slower);
     }
     const written = await sees(() => holds(picker(), words.join('')), SHOWN_WITHIN_MS);
     if (written && picker()?.full) await pause(UNSEEN_END_MS);
-    if (!open()) return false;
+    if (!(await stillOpen())) return false;
     if (written) {
       type(ENTER);
       return sees(() => !stands() || picker()?.field === null, TAKEN_WITHIN_MS);
@@ -145,13 +158,10 @@ function holds(picker: ChatPicker | null, words: string): boolean {
   return rest === '' || (full && rest !== words.trim());
 }
 
-/** What is compared of a review: not where it wraps, nor its emoji, which a terminal may draw a cell off. */
-const compared = (text: string) => text.replace(EMOJI, '').replace(/\s/g, '');
-
-/** Whether the review says another answer than this one; not told from one its box may not show whole. */
-function saysOther({ rows, full }: ChatPicker, review: string): boolean {
+/** Whether the review is of this answer; null where its box may not show it whole. */
+function sentAs({ rows, full }: ChatPicker, reviews: (shown: string) => boolean): boolean | null {
   const hint = rows.findIndex((row) => row.startsWith('Enter submits'));
-  return !full && hint >= 0 && compared(rows.slice(0, hint).join('')) !== compared(review);
+  return full || hint < 0 ? null : reviews(rows.slice(0, hint).join(''));
 }
 
 /** What an option of a dialog with no numbers is picked through. */

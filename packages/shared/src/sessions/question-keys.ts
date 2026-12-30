@@ -36,8 +36,12 @@ export interface CheckedPicker {
   /** Opens the field for the person's own words, and empties it: the two keys before the words. */
   openField: string;
   clearField: string;
-  /** What it says of the answers before the last key, which sends them. */
-  review(questions: readonly ReviewedQuestion[], answers: readonly ChatAnswer[]): string;
+  /** Whether the review it shows before the last key, which sends, is of these answers. */
+  reviews(
+    shown: string,
+    questions: readonly ReviewedQuestion[],
+    answers: readonly ChatAnswer[],
+  ): boolean;
 }
 
 /** How one agent's question picker is answered: the keys, one write each, and the gap between two. */
@@ -298,7 +302,7 @@ function grokQuestionKeys(
 const CTRL_U = '\u0015';
 const ZCODE_FIELD = { openField: 'o', clearField: CTRL_U };
 /** A run of emoji, with what joins and colours them. */
-export const EMOJI =
+const EMOJI =
   /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f)+/gu;
 const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
 
@@ -336,6 +340,9 @@ function zcodeQuestionKeys(
   });
   return [...keys, ENTER];
 }
+
+/** What is compared of a review: not where it wraps, nor its emoji, which a terminal may draw a cell off. */
+const compared = (text: string) => text.replace(EMOJI, '').replace(/\s/g, '');
 
 /** ZCode's review: a row for each question, its header and what was answered, in the order it was ticked. */
 function zcodeReview(
@@ -397,7 +404,11 @@ const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
 const ZCODE_QUESTIONS: QuestionPicker = {
   keys: zcodeQuestionKeys,
   gapMs: 60,
-  checked: { ...ZCODE_FIELD, review: zcodeReview },
+  checked: {
+    ...ZCODE_FIELD,
+    reviews: (shown, questions, answers) =>
+      compared(shown) === compared(zcodeReview(questions, answers)),
+  },
 };
 
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {

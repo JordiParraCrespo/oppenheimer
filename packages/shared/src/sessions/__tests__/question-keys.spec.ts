@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionDecisionQuestion } from '../../schemas/session-decision.schema.js';
-import { permissionKeys, questionKeys, questionPickerOf } from '../question-keys.js';
+import {
+  type ChatAnswer,
+  permissionKeys,
+  questionKeys,
+  questionPickerOf,
+} from '../question-keys.js';
 
 /**
  * The keys that answer Claude Code's question picker. Each case is one that
@@ -356,28 +361,23 @@ describe('ZCode', () => {
       labelled('Colour', false, 'Red', 'Blue'),
       labelled('Sides', true, 'Top', 'Side', 'Back'),
     ];
+    const reviews = (shown: string, ...answers: ChatAnswer[]) =>
+      checked?.reviews(shown, [colour, sides], answers);
     const none = { picks: [], other: null };
-    expect(
-      checked?.review(
-        [colour, sides],
-        [
-          { picks: [1], other: null },
-          { picks: [2, 0], other: null },
-        ],
-      ),
-    ).toBe('Colour: Blue\nSides: Back, Top');
-    expect(
-      checked?.review(
-        [colour, sides],
-        [
-          { picks: [0], other: 'ok 👍' },
-          { picks: [1], other: 'mine' },
-        ],
-      ),
-    ).toBe('Colour: ok (emoji)\nSides: Side, mine');
-    expect(checked?.review([colour, sides], [none, none])).toBe(
-      'Colour: Red\nSides: (not answered)',
-    );
+    const picked = [
+      { picks: [1], other: null },
+      { picks: [2, 0], other: null },
+    ];
+    const own = [
+      { picks: [0], other: 'ok 👍' },
+      { picks: [1], other: 'mine' },
+    ];
+    // Wherever it wraps.
+    expect(reviews('Colour: BlueSides: Back,  Top', ...picked)).toBe(true);
+    expect(reviews('Colour: RedSides: Back, Top', ...picked)).toBe(false);
+    expect(reviews('Colour: BlueSides: Back', ...picked)).toBe(false);
+    expect(reviews('Colour: ok (emoji)Sides: Side, mine', ...own)).toBe(true);
+    expect(reviews('Colour: RedSides: (not answered)', none, none)).toBe(true);
   });
 
   it('skips one of several left without an answer, which Enter would not leave', () => {

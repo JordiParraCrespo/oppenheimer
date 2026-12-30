@@ -203,6 +203,8 @@ const ESCAPE = '\u001b';
 const REREAD_MS = 1000;
 /** A working agent's screen moves more often than this; one that does not is behind a link that is down. */
 const SILENT_MS = 1500;
+/** A screen is read this long after it was written to, at most: one read by then may not have moved since. */
+const READ_AFTER_MS = 300;
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
 /**
@@ -780,8 +782,8 @@ export class SessionChat {
           onDropped: (why: AnswerDropped) => onDropped?.(why),
         };
         if (!checked) return typeAnswer(typed);
-        const review = checked.review(questions, answers);
-        void typeCheckedAnswer({ ...typed, ...checked, review, picker: () => this.picker });
+        const reviews = (shown: string) => checked.reviews(shown, questions, answers);
+        void typeCheckedAnswer({ ...typed, ...checked, reviews, picker: () => this.picker });
       },
     });
   }
@@ -838,7 +840,7 @@ export class SessionChat {
     const heard = (at: number) => {
       if (
         this.type === type &&
-        this.readAt <= at &&
+        this.readAt <= at + READ_AFTER_MS &&
         this.busy() &&
         this.state.turns.at(-1)?.id === turn
       )

@@ -47,13 +47,25 @@ interface Host {
   drawsAs?: (row: string) => string;
   /** How many rows the question's own words take over its field. */
   crowds?: number;
+  /** The third and fourth options are drawn on one row, as four are at phone width. */
+  shares?: boolean;
 }
+
+/** A row drawn over another, whose letters stay in its spaces. */
+const drawnOver = (row = '', under = '') =>
+  [...row].map((c, at) => (c === ' ' ? (under[at] ?? c) : c)).join('');
 
 const wrapped = (text: string) => text.match(new RegExp(`.{1,${WIDTH}}`, 'g')) ?? [''];
 
 function zcode(
   questions: readonly Asked[],
-  { drops = () => false, hides = () => false, drawsAs = (row) => row, crowds = 0 }: Host = {},
+  {
+    drops = () => false,
+    hides = () => false,
+    drawsAs = (row) => row,
+    crowds = 0,
+    shares = false,
+  }: Host = {},
 ) {
   let at = 0;
   let cursor = 0;
@@ -79,6 +91,10 @@ function zcode(
     if (seen.sent || seen.declined) return ['  esc to interrupt'];
     const question = questions[at];
     let said = question ? options(question) : review();
+    if (question && field === null && shares) {
+      const [first = '', second = '', third, fourth, ...rest] = said;
+      said = ['Which of these', 'should it be?', first, second, drawnOver(fourth, third), ...rest];
+    }
     if (field !== null) {
       const asks = Array<string>(crowds).fill('Which?');
       said = [...asks, ...wrapped(`Other: ${field}`), 'Type custom answer.'];
@@ -87,8 +103,7 @@ function zcode(
       ? `Question ${at + 1}/${questions.length}: ${question.header}`
       : 'Review answers';
     // The rows past the end of the box: the first is drawn in the spaces of the last that fits.
-    const [last = '', under = ''] = [said.at(-1), said[ROOM - 1]];
-    const over = [...last].map((c, at) => (c === ' ' ? (under[at] ?? c) : c)).join('');
+    const over = drawnOver(said.at(-1), said[ROOM - 1]);
     const kept = said.length > ROOM ? [...said.slice(0, ROOM - 1), over, '+'] : said;
     const rows = ['', ...kept, ...Array<string>(ROOM + 2).fill('')].slice(0, ROOM + 2);
     return [
@@ -176,7 +191,7 @@ async function answered(questions: Asked[], answers: ChatAnswer[], host: Host = 
       stands: () => !seen.sent && !seen.declined,
       picker: read,
       ...checked,
-      review: checked.review(questions, answers),
+      reviews: (shown) => checked.reviews(shown, questions, answers),
       onDropped: dropped,
     });
   answer();
@@ -241,6 +256,20 @@ describe("ZCode's question", () => {
     expect({ sent, dropped }).toEqual({ sent: null, dropped: ['lost'] });
   });
 
+  // What breaks this: a right answer that can never be sent from a phone, for a
+  // tick drawn under another option; or a lost one sent, with a review that is cut.
+  it('is left to its review where two options share a row', async () => {
+    const four = asked('Checks', true, 'Lint', 'Types', 'Tests', 'None');
+    const shares = true;
+    const both = await answered([four], [pick(2, 3)], { shares });
+    expect([both.sent, both.dropped]).toEqual([['Tests, None'], []]);
+    const missing = await answered([four], [pick(2, 3)], { shares, drops: lost(2) });
+    expect([missing.sent, missing.dropped]).toEqual([null, ['lost']]);
+    const long = own(`${WORDS}, `.repeat(9));
+    const cut = await answered([four, COLOUR], [pick(2, 3), long], { shares, drops: lost(2) });
+    expect([cut.sent, cut.dropped]).toEqual([null, ['lost']]);
+  });
+
   // What breaks this: the rest of the words taken as the picker's own keys, where
   // `s` skips a question and a digit picks.
   it('gets no more words once someone closes its field, nor an Enter on another question', async () => {
@@ -292,7 +321,7 @@ describe("ZCode's question", () => {
         stands: () => stands,
         picker: () => shown,
         ...checked,
-        review: checked.review(questions, answers),
+        reviews: (shown) => checked.reviews(shown, questions, answers),
         onDropped: dropped,
       });
       await vi.advanceTimersByTimeAsync(60_000);
@@ -318,10 +347,8 @@ describe("ZCode's question", () => {
       () => Date.now() - started < 1000,
       () => (Date.now() - started) % 700 < 200,
     ]) {
-      expect((await answered([COLOUR, SIZE], [pick(1), pick(1)], { hides })).sent).toEqual([
-        'Blue',
-        'Large',
-      ]);
+      const { sent } = await answered([COLOUR, SIZE], [pick(1), own(WORDS)], { hides });
+      expect(sent).toEqual(['Blue', WORDS]);
     }
   });
 
