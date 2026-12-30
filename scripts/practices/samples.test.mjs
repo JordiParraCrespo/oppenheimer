@@ -15,9 +15,11 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** The path each block of code in a document is read at. Only the skeletons name it. */
 const SHOWN = {
-  // In the heading over it: "## The adapter: `database/bookmark.repository.ts`".
-  '.agents/skills/scaffold-module/references/templates.md': ({ heading }) =>
-    heading.replace(/^.*`(\S+)`$/, 'apps/api/src/bookmarks/$1'),
+  // In the heading over it: "## The adapter: `database/bookmark.repository.ts`", or a whole path.
+  '.agents/skills/scaffold-module/references/templates.md': ({ heading }) => {
+    const path = heading.replace(/^.*`(\S+)`$/, '$1');
+    return path.startsWith('packages/') ? path : `apps/api/src/bookmarks/${path}`;
+  },
   // In its first line: "// apps/web/src/things/dialogs/rename-thing.tsx: what it is".
   '.agents/skills/scaffold-feature/references/templates.md': ({ code }) =>
     code.match(/^\/\/ ([^\s:]+)/)?.[1],

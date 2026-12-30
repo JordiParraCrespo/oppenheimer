@@ -12,7 +12,7 @@ const isStatic = (node) => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags
 
 export default {
   rule: '.agents/rules/api-config.md#Swagger decorators required',
-  fix: 'Give the field `@ApiProperty`, or `@ApiPropertyOptional` where it can be left out, as `apps/api/src/projects/dtos/project.response.dto.ts` does, and run `pnpm generate:api-client`.',
+  fix: 'Answer a schema of `packages/api-contracts`, which names every field, as `apps/api/src/projects/dtos/project.response.dto.ts` does; in a class that is not one yet, give the field `@ApiProperty`, or `@ApiPropertyOptional` where it can be left out. Then run `pnpm generate:api-client`.',
   reads: (path) => isApi(path) && isProduction(path) && path.endsWith('.dto.ts'),
   on: {
     PropertyDeclaration(node, file) {

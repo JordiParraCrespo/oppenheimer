@@ -18,25 +18,25 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
-import { BotHostToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-tools.factory';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
-import { BotSessionToolsFactory } from '../../../apps/api/src/bots-chat/application/sessions/bot-session-tools.factory';
 import type {
   BotToolContext,
   BotToolDefinition,
 } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
-import {
-  type SessionWake,
-  sessionWakePrompt,
-  sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { sessionWakePrompt } from '../../../apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy';
+import { BotHostToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-tools.factory';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
+import { BotSessionToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/sessions/bot-session-tools.factory';
+import {
+  type SessionWake,
+  sessionWakeText,
+} from '../../../apps/api/src/bots-chat/modules/work/domain/subscriptions/bot-subscription.policy';
 import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

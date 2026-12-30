@@ -112,7 +112,8 @@ type LinePlacer interface {
 }
 
 // PageSource is a Source whose pages are read with their own transcriber,
-// not the chat view's.
+// not the chat view's. One that reads on from the middle of the file is given
+// the line before the page first, and what it makes of it is not on the page.
 type PageSource interface {
 	PageTranscriber() Transcriber
 }

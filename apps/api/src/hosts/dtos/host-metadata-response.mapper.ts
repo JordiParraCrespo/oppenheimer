@@ -24,16 +24,16 @@ export class HostMetadataResponseMapper {
       virtualization: inventory.virtualization,
       cloudProvider: inventory.cloudProvider,
       timezone: inventory.timezone,
-      bootedAt: inventory.bootedAt,
+      bootedAt: inventory.bootedAt?.toISOString() ?? null,
       channel: inventory.channel,
       serviceManager: inventory.serviceManager,
-      changedAt: inventory.changedAt,
+      changedAt: inventory.changedAt.toISOString(),
     };
   }
 
   static toVitalsResponse(vitals: HostVitals): HostVitalsResponseDto {
     return {
-      connectedAt: vitals.connectedAt,
+      connectedAt: vitals.connectedAt?.toISOString() ?? null,
       roundTripMillis: vitals.roundTripMillis,
       loadAverage: vitals.loadAverage,
       memoryAvailableBytes: vitals.memoryAvailableBytes,
@@ -49,8 +49,8 @@ export class HostMetadataResponseMapper {
       city: network.city,
       asn: network.asn,
       asnOrg: network.asnOrg,
-      firstSeenAt: network.firstSeenAt,
-      lastSeenAt: network.lastSeenAt,
+      firstSeenAt: network.firstSeenAt.toISOString(),
+      lastSeenAt: network.lastSeenAt.toISOString(),
     };
   }
 
@@ -59,7 +59,7 @@ export class HostMetadataResponseMapper {
       id: entry.id,
       kind: entry.kind,
       payload: entry.payload,
-      occurredAt: entry.occurredAt,
+      occurredAt: entry.occurredAt.toISOString(),
     };
   }
 }
