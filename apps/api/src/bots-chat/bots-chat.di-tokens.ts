@@ -10,7 +10,6 @@ export const BOT_NOTICE_REPOSITORY = Symbol('BOT_NOTICE_REPOSITORY');
 export const BOT_STREAM = Symbol('BOT_STREAM');
 /** The engines a turn runs on (`@oppenheimer/backend-agents`), bound once per process. */
 export const BOT_ENGINE = Symbol('BOT_ENGINE');
-export const WEB_PAGE = Symbol('WEB_PAGE');
 export const OWNER_HOSTS = Symbol('OWNER_HOSTS');
 export const BOT_CONVERSATION_SUMMARY_REPOSITORY = Symbol('BOT_CONVERSATION_SUMMARY_REPOSITORY');
 /** What is said to a bot, apart from its turns: Clear history's deletes, joined into the turn repository's transaction. */
@@ -18,6 +17,12 @@ export const BOT_CONVERSATION_REPOSITORY = Symbol('BOT_CONVERSATION_REPOSITORY')
 export const BOT_ATTACHMENT_REPOSITORY = Symbol('BOT_ATTACHMENT_REPOSITORY');
 /** A chat image's bytes, in the deployment's storage. */
 export const BOT_ATTACHMENT_FILES = Symbol('BOT_ATTACHMENT_FILES');
+/** The owner's Gmail accounts, as a tool's call names them. */
+export const BOT_MAIL_ACCOUNTS = Symbol('BOT_MAIL_ACCOUNTS');
+/** A bot's own images by id, for a tool that sends them on. */
+export const BOT_OWN_IMAGES = Symbol('BOT_OWN_IMAGES');
+/** Keeps an image that a tool shows the person, for the tools here and in `modules/`. */
+export const BOT_SHOWN_IMAGES = Symbol('BOT_SHOWN_IMAGES');
 /** What sessions each bot follows. */
 export const BOT_SUBSCRIPTION_REPOSITORY = Symbol('BOT_SUBSCRIPTION_REPOSITORY');
 /** Where a bot's hand-off is owed its stall check. */

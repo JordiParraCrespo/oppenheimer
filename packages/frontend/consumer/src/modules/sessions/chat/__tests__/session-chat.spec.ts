@@ -1435,6 +1435,52 @@ describe('how fast the model wrote', () => {
     ]);
     expect(turn?.output).toBeUndefined();
   });
+
+  // Claude Code stamps a message with when it was sent, and writes it down
+  // once its tool ends: the answer's speed counted the tool's run as writing,
+  // and a file shared meanwhile was drawn under the message.
+  it('starts the turn of a message sent while a tool ran when the agent took it', () => {
+    const sent = (uuid: string, at: string) => ({
+      ...user(uuid, `Message ${uuid}`),
+      timestamp: `2026-10-21T09:00:${at}.000Z`,
+    });
+    const entries = [
+      user('u1', 'Run the tests'),
+      line('a1', '10', 'm1', call, 300),
+      result,
+      sent('u2', '15'),
+      sent('u3', '20'),
+      line('a2', '45', 'm2', { type: 'text', text: 'Green.' }, 100),
+      {
+        type: 'oppenheimer.file',
+        id: 'f1',
+        timestamp: '2026-10-21T09:00:30.000Z',
+        name: 'report.txt',
+        path: '/w/report.txt',
+        size: 1,
+        media_type: 'text/plain',
+      },
+    ].map((entry) => JSON.stringify(entry));
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    const live = new SessionChat();
+    live.apply({ reset: true, history: 'end', entries: entries.slice(0, 1) });
+    for (const entry of entries.slice(1)) live.apply({ entries: [entry] });
+
+    for (const chat of [whole, live]) {
+      const { turns } = chat.snapshot();
+      expect(turns.map((turn) => turn.startedAt?.getUTCSeconds())).toEqual([0, 40, 40]);
+      // The tool's run is the first turn's, which it ended.
+      expect(turns.map((turn) => turn.lastAt?.getUTCSeconds())).toEqual([40, 40, 45]);
+      expect(turns.map((turn) => turn.prompt?.at?.getUTCSeconds())).toEqual([0, 15, 20]);
+      expect(turns[2]?.output).toEqual({ tokens: 100, ms: 5_000 });
+      expect(turns.map((turn) => kinds(turn.steps))).toEqual([
+        ['tool:command', 'file'],
+        [],
+        ['reply'],
+      ]);
+    }
+  });
 });
 
 describe('a message on its way', () => {
@@ -1478,7 +1524,7 @@ describe('a message on its way', () => {
   });
 
   // A message sent into the turn under way showed nothing until the agent
-  // took it: the agent takes it at its next call, where it opens no prompt.
+  // took it: the agent takes it at its next call, where not every agent writes a prompt.
   it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
