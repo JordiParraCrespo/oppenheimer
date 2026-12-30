@@ -117,7 +117,7 @@
         "ownAnswerLabel": "Your answer",
         "several": "Pick with A–{{last}}, as many as apply",
         "one": "Pick one with A–{{last}}, or answer in your own words",
-        "missing": "Question {{n}} has no answer yet",
+        "missing": "Answer question {{n}} before you send",
         "next": "Next",
         "submit_one": "Send answer",
         "submit_other": "Send answers",
@@ -2247,7 +2247,7 @@
         "answered": "You answered: {{summary}}",
         "dismissed": "You dismissed: {{summary}}",
         "failed": "Could not send your answers.",
-        "loadFailed": "Could not read the questions this bot is waiting on."
+        "loadFailed": "Could not check whether this bot has questions for you."
       },
       "form": {
         "label": "Form",
@@ -5910,7 +5910,7 @@
     "signOutAll": "Sign out of all accounts",
     "signOutAllFailed": "Could not sign out of every account. Try again.",
     "switchAccountTitle": "Switch to {{name}}?",
-    "switchAccountDescription": "Text you have not saved on this page is lost.",
+    "switchAccountDescription": "Text you have not saved and files you have not sent on this page are lost.",
     "switchAccount": "Switch account",
     "leavePageTitle": "Leave this page?",
     "leavePage": "Leave page"

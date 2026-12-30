@@ -15,4 +15,7 @@ first and what the agent says about it under it, each option a letter on a soft
 tile that also picks it, a chip on the one the agent recommends, and a check on
 what you picked. Once answered it folds to the question and the answer, a press
 bringing back what the agent said. Files attached and not sent are not kept, and
-a switch of account asks first while there are some.
+a switch of account asks first while there are some. A message still waiting for
+the agent when you leave the chat, or a cloud reply that could not be sent, comes
+back to the field instead of being lost. A bot's card of questions that could not
+be read now says so, and offers to try again.

@@ -122,17 +122,29 @@ describe('storedTexts', () => {
     expect(storedTexts('oppenheimer.test.').read('a')).toBe('another task');
   });
 
-  it('puts a text that did not go after what is there, for the account that sent it', () => {
+  it('puts a text that did not go ahead of what is there, for the account that sent it', () => {
     const texts = storedTexts('oppenheimer.test.');
     texts.write('a', 'being written');
     const giveBack = texts.returning('a');
     activeAccountStore.setState({ accountId: 'account-2' });
-    giveBack('one');
-    giveBack('two');
+    giveBack('did not go');
     const asSecond = texts.read('a');
     activeAccountStore.setState({ accountId: 'account-1' });
     expect(asSecond).toBe('');
-    expect(texts.read('a')).toBe('being written\n\none\n\ntwo');
+    expect(texts.read('a')).toBe('did not go\nbeing written');
+  });
+
+  // What breaks this: a full storage keeping the first half of a message that
+  // was sent whole, ready to be sent again after a reload.
+  it('forgets the older copy of a text that storage had no room for', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'half');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    texts.write('a', 'half and the rest');
+    texts.sending('a', 'half and the rest')();
+    expect(storedTexts('oppenheimer.test.').read('a')).toBe('');
   });
 
   it('keeps the text in memory when storage is blocked', () => {

@@ -34,8 +34,8 @@ const answered = (answer: ChatAnswer | undefined) =>
  * The questions an agent stopped on (a session's `AskUserQuestion`, a bot's
  * `ask_user`), answered where the composer was, one at a time, as Claude
  * Code's terminal picker asks them, each under
- * the agent's tag for it. Focus lands on the first option as the panel
- * appears, unless the person is writing in another field, so an option is
+ * the agent's tag for it. Focus lands on the option already picked, or
+ * the first, as the panel appears, unless the person is writing in another field, so an option is
  * picked by its letter or number at once, or by its row; where the agent allows several, each toggles. The person may answer in
  * their own words instead (one choice) or as well (several), and Enter in
  * the field moves on. Picking the one choice moves on to the next question;

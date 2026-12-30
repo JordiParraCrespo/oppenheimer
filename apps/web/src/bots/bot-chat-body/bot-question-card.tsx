@@ -23,7 +23,7 @@ const landed = (request: Promise<unknown>) =>
  * the chat. What is picked and written is kept until one of the two lands, so
  * leaving the chat loses none of it, and an answer that could not be sent
  * leaves the picker as it was, beside the error. It draws nothing while
- * no card waits.
+ * no card waits, and says so when it could not ask whether one does.
  */
 export function BotQuestionCard({ botId }: { botId: string }) {
   const { t } = useTranslation();

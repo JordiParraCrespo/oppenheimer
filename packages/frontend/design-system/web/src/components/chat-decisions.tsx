@@ -32,8 +32,8 @@ import { IconButton } from './icon-button';
  *   The person's own answer (`QuestionOwnAnswer`) is a box under them.
  *   Where the agent allows several, `value` is the set of picks and each row
  *   (and its key) toggles. `header` is the agent's short tag for the
- *   question ("Scope"), over it; `autoFocus` puts focus on its first row as
- *   it appears, so the keys answer without a click first, or on the person's
+ *   question ("Scope"), over it; `autoFocus` puts focus on the picked row, or
+ *   the first, as it appears, so the keys answer without a click first, or on the person's
  *   own answer where one is begun. A person writing in another field keeps it.
  * - `ChoiceRow`: one numbered choice: an 18px ring with the number in mono,
  *   the label at 14px medium and its line in subtle ink. `tone` rings the
@@ -76,7 +76,8 @@ function DecisionCard({
   autoFocus?: boolean;
   /**
    * Which of several requests the card shows. When it changes under the focus
-   * (a choice of the one before, a Next that became a disabled Send), focus
+   * (a choice of the one before, a Next that became a disabled Send, any
+   * control when the new one has words begun), focus
    * goes to the start of the new one, so the keys go on working.
    */
   step?: number;
@@ -502,7 +503,7 @@ function QuestionPanel({
   /** The note and the buttons (Cancel, Next). */
   foot?: React.ReactNode;
   labels?: Partial<QuestionLabels>;
-  /** Focus the first option, or an own answer already begun, as the panel appears, unless the person is writing in another field. */
+  /** Focus an own answer already begun, else the option picked, else the first, as the panel appears, unless the person is writing in another field. */
   autoFocus?: boolean;
   /** The answers, or a dismissal, are on their way: the stepper holds. */
   busy?: boolean;

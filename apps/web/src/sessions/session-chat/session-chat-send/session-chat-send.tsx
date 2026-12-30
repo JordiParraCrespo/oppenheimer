@@ -135,12 +135,17 @@ export function SessionChatSend({
       : null;
   const blocked = carded || elsewhere !== null;
 
-  function deliver(text: string, files: readonly File[]): ChatSendResult {
+  /** `held` are already on the host. */
+  function deliver(text: string, held: readonly HeldFile[]): ChatSendResult {
+    const files = held.map(({ file }) => file);
     // Words alone wait their turn while the agent works; with files, they
     // follow the paths the host already pasted, which cannot wait.
-    if (files.length > 0) {
-      chat.send(text, { files: files.length, images: files.filter(isPictureFile) });
-    } else chat.post(text);
+    const went =
+      files.length > 0
+        ? chat.send(text, { files: files.length, images: files.filter(isPictureFile) })
+        : chat.post(text);
+    // The pane went while the files uploaded: its words are kept for the next visit.
+    if (!went) return { sent: false, landed: held.map(({ id }) => id) };
     onSent();
     return { sent: true };
   }
@@ -179,10 +184,7 @@ export function SessionChatSend({
     }
     // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
     await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
-    return deliver(
-      text,
-      held.map(({ file }) => file),
-    );
+    return deliver(text, held);
   }
 
   return (

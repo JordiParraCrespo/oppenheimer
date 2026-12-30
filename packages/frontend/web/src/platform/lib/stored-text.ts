@@ -27,9 +27,9 @@ export interface StoredTexts {
    */
   sending(id: string, text: string): () => void;
   /**
-   * Called while what `id` sent may still come back: returns what puts such a
-   * text where it was written, after whatever is there by then, for the
-   * account the tab was on.
+   * Called before words leave `id`'s field: returns what puts the ones that did
+   * not go back there, ahead of what has been written since, for the account
+   * the tab was on.
    */
   returning(id: string): (text: string) => void;
   /** Called with the id whenever a text changes, here or in another tab; returns the unsubscribe. */
@@ -40,6 +40,8 @@ type Storage = Pick<typeof accountStorage, 'getItem' | 'setItem' | 'removeItem' 
 
 export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts {
   const texts = new Map<string, string>();
+  // What the browser's copy was when this tab last read or wrote it; not the text held, where a write was refused.
+  const copies = new Map<string, string>();
   const listeners = new Set<(id: string) => void>();
 
   // Held in memory by the key as stored, which names the tab's account: a
@@ -54,11 +56,15 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
     }
   }
 
-  function store(id: string, text: string, before: string, storage: Storage): void {
+  function store(id: string, text: string, storage: Storage): void {
+    const at = held(id, storage);
     try {
-      if (text) storage.setItem(prefix + id, text);
+      if (text) {
+        storage.setItem(prefix + id, text);
+        copies.set(at, text);
+      }
       // Another tab's text, written since, is not this one's to forget.
-      else if (storage.getItem(prefix + id) === before) storage.removeItem(prefix + id);
+      else if (storage.getItem(prefix + id) === copies.get(at)) storage.removeItem(prefix + id);
     } catch {
       // Blocked storage keeps the text in memory only.
     }
@@ -69,16 +75,16 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
     let text = texts.get(at);
     if (text === undefined) {
       text = stored(id, storage);
+      copies.set(at, text);
       texts.set(at, text);
     }
     return text;
   }
 
   function write(id: string, text: string, storage: Storage = accountStorage): void {
-    const before = read(id, storage);
-    if (before === text) return;
+    if (read(id, storage) === text) return;
     texts.set(held(id, storage), text);
-    store(id, text, before, storage);
+    store(id, text, storage);
     for (const listener of listeners) listener(id);
   }
 
@@ -104,7 +110,7 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
     },
     returning(id) {
       const storage = accountStorage.bound();
-      return (text) => write(id, [read(id, storage), text].filter(Boolean).join('\n\n'), storage);
+      return (text) => write(id, [text, read(id, storage)].filter(Boolean).join('\n'), storage);
     },
     subscribe(listener) {
       listeners.add(listener);

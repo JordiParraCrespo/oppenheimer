@@ -106,6 +106,18 @@ describe('BotQuestionCard', () => {
     await waitFor(() => expect(kept('bot-2')).toBeNull());
   });
 
+  // What breaks this: a card taken away, answers and all, by a read that failed.
+  it('stays, with its words, when it can neither be answered nor read again', async () => {
+    open('bot-5');
+    await screen.findByText('Which repository?');
+    write('both');
+    answerQuestion.mockRejectedValueOnce(new Error('offline'));
+    findPending = () => Promise.reject(new Error('offline'));
+    await press('submit');
+    await screen.findByRole('alert');
+    expect(field().value).toBe('both');
+  });
+
   it('keeps the answers when the API refuses the dismissal', async () => {
     open('bot-3');
     await screen.findByText('Which repository?');

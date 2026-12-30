@@ -11,8 +11,9 @@ import { sessionDrafts } from '../lib/session-drafts';
  * `key` (`session-chats.ts`), so a pane mounted again draws what it held.
  * The pane holds it without reading it, so a batch re-renders only what
  * subscribes below. Messages still waiting for the agent when the pane goes are
- * never typed out of sight: they go back to `sessionId`'s composer, whose they
- * were (none for a guest, who has none kept).
+ * never typed out of sight: their words go back to `sessionId`'s composer,
+ * ahead of what is being written there (a guest's go nowhere). A command
+ * (Compact) is no words of theirs.
  */
 export function useSessionChat(key: string, sessionId?: string): SessionChat {
   const [chat] = useState(() => sessionChatFor(key));
@@ -23,7 +24,8 @@ export function useSessionChat(key: string, sessionId?: string): SessionChat {
   // terminal's, in the same commit; the stream feeds the chat only from its
   // socket's messages, so nothing reaches it between the two.
   useOnUnmount(() => {
-    if (giveBack) for (const { text } of chat.snapshot().queued) giveBack(text);
+    const words = chat.snapshot().queued.filter(({ text }) => !text.startsWith('/'));
+    if (giveBack && words.length > 0) giveBack(words.map(({ text }) => text).join('\n'));
     chat.detach();
   });
   return chat;

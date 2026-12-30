@@ -118,7 +118,7 @@
         "ownAnswerLabel": "Tu respuesta",
         "several": "Marca con A–{{last}} todas las que apliquen",
         "one": "Elige una con A–{{last}}, o responde con tus palabras",
-        "missing": "La pregunta {{n}} está sin responder",
+        "missing": "Responde la pregunta {{n}} antes de enviar",
         "next": "Siguiente",
         "submit_one": "Enviar respuesta",
         "submit_other": "Enviar respuestas",
@@ -2305,7 +2305,7 @@
         "answered": "Respondiste: {{summary}}",
         "dismissed": "Descartaste: {{summary}}",
         "failed": "No se pudieron enviar tus respuestas.",
-        "loadFailed": "No se han podido leer las preguntas que espera este bot."
+        "loadFailed": "No se ha podido comprobar si este bot tiene preguntas para ti."
       },
       "form": {
         "label": "Formulario",
@@ -6068,7 +6068,7 @@
     "signOutAll": "Cerrar sesión en todas las cuentas",
     "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
     "switchAccountTitle": "¿Cambiar a {{name}}?",
-    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccountDescription": "Se perderán el texto que no hayas guardado y los archivos que no hayas enviado en esta página.",
     "switchAccount": "Cambiar de cuenta",
     "leavePageTitle": "¿Salir de esta página?",
     "leavePage": "Salir de la página"

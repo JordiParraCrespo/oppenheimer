@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepQuestionDraft, questionDrafts } from '../lib/question-draft';
 import { ChatQuestionPicker } from './chat-question-picker';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: { n?: number }) =>
+      values?.n === undefined ? key : `${key} ${values.n}`,
+  }),
+}));
 
 const card = { chatId: 'chat-1', cardId: 'card-1' };
 const asks = (question: string) => ({
@@ -16,7 +21,10 @@ const asks = (question: string) => ({
     { label: 'No', description: null },
   ],
 });
-const field = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+const field = () =>
+  screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'common.chat.question.ownAnswerLabel',
+  });
 const option = (name: RegExp) => screen.getByRole('button', { name });
 const previous = () => option(/question\.previous/);
 const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: /submit|sending/ });
@@ -95,6 +103,8 @@ describe('ChatQuestionPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' })),
     );
     expect(field().value).toBe('a long answer');
+    // Ready to be sent, or dismissed, again.
+    expect(submit().disabled).toBe(false);
   });
 
   // What breaks this: the card taking the focus from a message being written
@@ -121,6 +131,32 @@ describe('ChatQuestionPicker', () => {
       }),
     );
     expect(screen.getByText('Tag it?')).toBeTruthy();
+    expect(document.activeElement).toBe(composer);
+    composer.remove();
+  });
+
+  it('leaves the focus in another field when that question has words, too', () => {
+    const composer = document.createElement('textarea');
+    document.body.append(composer);
+    render(
+      <ChatQuestionPicker
+        card={card}
+        questions={[asks('Ship it?'), asks('Tag it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />,
+    );
+    composer.focus();
+    act(() =>
+      keepQuestionDraft(card, {
+        index: 1,
+        answers: [
+          { picks: [0], other: null },
+          { picks: [], other: 'v2' },
+        ],
+      }),
+    );
+    expect(field().value).toBe('v2');
     expect(document.activeElement).toBe(composer);
     composer.remove();
   });
@@ -311,6 +347,7 @@ describe('ChatQuestionPicker', () => {
         onDismiss={() => true}
       />,
     );
+    option(/No/).focus();
     fireEvent.click(option(/No/));
     expect(document.activeElement).toBe(option(/Yes/));
     previous().focus();
@@ -348,15 +385,22 @@ describe('ChatQuestionPicker', () => {
   it('says which question was passed over while Send waits for it', () => {
     render(
       <ChatQuestionPicker
-        questions={[asks('Ship it?'), asks('Tag it?')]}
+        questions={[asks('Ship it?'), asks('Tag it?'), asks('Post it?')]}
         onAnswer={() => true}
         onDismiss={() => true}
       />,
     );
-    fireEvent.click(option(/question\.nextQuestion/));
+    const next = () => fireEvent.click(option(/question\.nextQuestion/));
+    const how = 'common.chat.question.one';
+    fireEvent.click(option(/Yes/));
+    next();
     expect(submit().disabled).toBe(true);
-    expect(screen.getByText('common.chat.question.missing')).toBeTruthy();
+    expect(screen.getByText('common.chat.question.missing 2')).toBeTruthy();
     fireEvent.click(previous());
-    expect(screen.queryByText('common.chat.question.missing')).toBeNull();
+    expect(screen.getByText(how)).toBeTruthy();
+    fireEvent.click(option(/Yes/));
+    // Its own answer is the only one missing: how to give it, not that it is.
+    expect(screen.getByText('Post it?')).toBeTruthy();
+    expect(screen.getByText(how)).toBeTruthy();
   });
 });
