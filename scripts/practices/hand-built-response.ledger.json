@@ -2,7 +2,6 @@
   "apps/api/src/analytics/queries/find-bot-analytics/find-bot-analytics.query-handler.ts": 1,
   "apps/api/src/api-tokens/commands/create-api-token/create-api-token.http.controller.ts": 1,
   "apps/api/src/api-tokens/queries/find-current-credential/find-current-credential.http.controller.ts": 1,
-  "apps/api/src/api-tokens/queries/find-grantable-permissions/find-grantable-permissions.http.controller.ts": 1,
   "apps/api/src/authz/queries/find-access-grants/find-access-grants.http.controller.ts": 1,
   "apps/api/src/automations/queries/find-automation-runs/find-automation-runs.http.controller.ts": 1,
   "apps/api/src/automations/queries/find-automations/find-automations.http.controller.ts": 1,

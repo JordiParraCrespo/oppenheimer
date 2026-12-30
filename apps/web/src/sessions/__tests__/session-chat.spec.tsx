@@ -497,6 +497,23 @@ describe('a batch', () => {
     expect(result.current.turns[0]).toBe(settled);
     expect(result.current.turns[1]).not.toBe(live);
   });
+
+  // What breaks this: a reading that is kept when only this changed, so a
+  // message queued at the start has no Send now for the whole turn.
+  it('says the agent is up when nothing else changed', () => {
+    const chat = new Chat();
+    chat.setStarting(true);
+    chat.apply({
+      reset: true,
+      entries: [entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Fix it' } })],
+    });
+    const { result } = renderHook(() => useChatState(chat));
+    expect(result.current.starting).toBe(true);
+
+    act(() => chat.setStarting(false));
+
+    expect(result.current.starting).toBe(false);
+  });
 });
 
 describe('files on a message', () => {

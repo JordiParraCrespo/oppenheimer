@@ -496,6 +496,13 @@ export type AutomationSkipReason = (typeof AUTOMATION_SKIP_REASONS)[number];
 export const AUTOMATION_RUN_CAUSES = ['schedule', 'event', 'manual'] as const;
 export type AutomationRunCause = (typeof AUTOMATION_RUN_CAUSES)[number];
 
+/**
+ * What an automation is doing, as its row and page header say it: listening,
+ * paused (triggers ignored, Run now still works) or running (a run is live).
+ */
+export const AUTOMATION_STATUSES = ['active', 'paused', 'running'] as const;
+export type AutomationStatus = (typeof AUTOMATION_STATUSES)[number];
+
 /** Why an automation is paused. `user` is the one a person resumes without fixing anything. */
 export const AUTOMATION_PAUSED_REASONS = [
   'user',

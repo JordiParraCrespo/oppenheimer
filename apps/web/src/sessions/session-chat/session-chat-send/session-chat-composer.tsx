@@ -78,6 +78,7 @@ export function SessionChatComposer({
   files: handOff,
   unsent,
   queued,
+  starting,
   context,
   limits,
   onSend,
@@ -105,6 +106,8 @@ export function SessionChatComposer({
   unsent?: UnsentFiles;
   /** Messages written while the agent worked, waiting for its turn to end. */
   queued: readonly ChatQueued[];
+  /** The agent is not up yet, so nothing queued can go now. */
+  starting: boolean;
   /** How full the agent's context is, once the host sends its counts. */
   context: ChatUsageContext | null;
   /** The plan's usage windows, from the agent's status line on the host. */
@@ -138,7 +141,7 @@ export function SessionChatComposer({
           <ChatQueuedRow
             key={waiting.id}
             text={waiting.text}
-            onSendNow={() => onSendQueued(waiting.id)}
+            onSendNow={starting ? undefined : () => onSendQueued(waiting.id)}
             onEdit={() => {
               const text = onUnqueue(waiting.id);
               if (text !== null) setDraft((current) => (current ? `${text}\n${current}` : text));
@@ -148,7 +151,8 @@ export function SessionChatComposer({
         ))}
       </ComposerStack>
     ) : undefined;
-  const first = queued[0];
+  // What an Enter on the empty field sends now; nothing goes while the agent starts.
+  const first = starting ? undefined : queued[0];
   // Offered only over an empty field, while the agent waits for a message.
   const offered = suggestion && draft === '' && !busy ? suggestion : null;
   const meter =

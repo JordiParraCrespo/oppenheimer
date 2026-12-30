@@ -794,6 +794,7 @@ describe('SessionChat', () => {
       feedback: null,
       permission: null,
       interruptible: true,
+      starting: false,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -1436,6 +1437,52 @@ describe('how fast the model wrote', () => {
     ]);
     expect(turn?.output).toBeUndefined();
   });
+
+  // Claude Code stamps a message with when it was sent, and writes it down
+  // once its tool ends: the answer's speed counted the tool's run as writing,
+  // and a file shared meanwhile was drawn under the message.
+  it('starts the turn of a message sent while a tool ran when the agent took it', () => {
+    const sent = (uuid: string, at: string) => ({
+      ...user(uuid, `Message ${uuid}`),
+      timestamp: `2026-10-21T09:00:${at}.000Z`,
+    });
+    const entries = [
+      user('u1', 'Run the tests'),
+      line('a1', '10', 'm1', call, 300),
+      result,
+      sent('u2', '15'),
+      sent('u3', '20'),
+      line('a2', '45', 'm2', { type: 'text', text: 'Green.' }, 100),
+      {
+        type: 'oppenheimer.file',
+        id: 'f1',
+        timestamp: '2026-10-21T09:00:30.000Z',
+        name: 'report.txt',
+        path: '/w/report.txt',
+        size: 1,
+        media_type: 'text/plain',
+      },
+    ].map((entry) => JSON.stringify(entry));
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    const live = new SessionChat();
+    live.apply({ reset: true, history: 'end', entries: entries.slice(0, 1) });
+    for (const entry of entries.slice(1)) live.apply({ entries: [entry] });
+
+    for (const chat of [whole, live]) {
+      const { turns } = chat.snapshot();
+      expect(turns.map((turn) => turn.startedAt?.getUTCSeconds())).toEqual([0, 40, 40]);
+      // The tool's run is the first turn's, which it ended.
+      expect(turns.map((turn) => turn.lastAt?.getUTCSeconds())).toEqual([40, 40, 45]);
+      expect(turns.map((turn) => turn.prompt?.at?.getUTCSeconds())).toEqual([0, 15, 20]);
+      expect(turns[2]?.output).toEqual({ tokens: 100, ms: 5_000 });
+      expect(turns.map((turn) => kinds(turn.steps))).toEqual([
+        ['tool:command', 'file'],
+        [],
+        ['reply'],
+      ]);
+    }
+  });
 });
 
 describe('a message on its way', () => {
@@ -1478,8 +1525,24 @@ describe('a message on its way', () => {
     vi.useRealTimers();
   });
 
+  // Codex and OpenCode write no prompt for `/compact`: it stood below the next
+  // messages as on its way for half a minute.
+  it('lets go of a slash command once the conversation moves on without a prompt for it', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it')), settled] });
+    chat.post('/compact');
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({
+      entries: [JSON.stringify({ ...user('u2', 'compacted'), isCompactSummary: true })],
+    });
+    expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
+  });
+
   // A message sent into the turn under way showed nothing until the agent
-  // took it: the agent takes it at its next call, where it opens no prompt.
+  // took it: the agent takes it at its next call, where not every agent writes a prompt.
   it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
@@ -1501,28 +1564,31 @@ describe('a message on its way', () => {
   });
 
   // A cloud session's reply waits for the turn to end; the chat drew nothing for it.
-  it('shows a message for a source that cannot stop the turn until its own prompt comes', () => {
-    vi.useFakeTimers();
-    const chat = new SessionChat();
-    chat.connect(() => {}, undefined, { interruptible: false });
-    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
-    chat.post('Hello');
-    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
-    chat.apply({
-      entries: [
-        JSON.stringify(
-          assistant('a1', [
-            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
-          ]),
-        ),
-      ],
-    });
-    vi.advanceTimersByTime(60_000);
-    expect(chat.snapshot().sending).toHaveLength(1);
-    chat.apply({ entries: [JSON.stringify(user('u2', 'Hello'))] });
-    expect(chat.snapshot().sending).toEqual([]);
-    vi.useRealTimers();
-  });
+  it.each(['Hello', '/review'])(
+    'shows %s for a source that cannot stop the turn until its own prompt comes',
+    (message) => {
+      vi.useFakeTimers();
+      const chat = new SessionChat();
+      chat.connect(() => {}, undefined, { interruptible: false });
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
+      chat.post(message);
+      expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual([message]);
+      chat.apply({
+        entries: [
+          JSON.stringify(
+            assistant('a1', [
+              { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+            ]),
+          ),
+        ],
+      });
+      vi.advanceTimersByTime(60_000);
+      expect(chat.snapshot().sending).toHaveLength(1);
+      chat.apply({ entries: [JSON.stringify(user('u2', message))] });
+      expect(chat.snapshot().sending).toEqual([]);
+      vi.useRealTimers();
+    },
+  );
 
   // Files alone drew no card: nothing showed until the agent wrote the prompt down.
   it('shows files sent without words, counted, until their prompt comes', () => {
@@ -1536,6 +1602,63 @@ describe('a message on its way', () => {
     chat.apply({ entries: [JSON.stringify(user('u1', '/tmp/a.png /tmp/b.png'))] });
     expect(chat.snapshot().sending).toEqual([]);
     vi.useRealTimers();
+  });
+});
+
+// What breaks this: words typed before the agent has the terminal, whose Enter
+// it reads as a line break and leaves in its prompt.
+describe('a message written while the agent starts', () => {
+  it('waits, and goes once the agent has drawn', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.setStarting(true);
+    chat.connect((data) => typed.push(data));
+    chat.post('Fix the flaky test');
+    const [queued] = chat.snapshot().queued;
+    chat.sendQueued(queued?.id ?? '');
+    chat.apply({ reset: true, entries: [] });
+    vi.advanceTimersByTime(60_000);
+    expect(typed).toEqual([]);
+    expect(chat.snapshot().queued.map(({ text }) => text)).toEqual(['Fix the flaky test']);
+
+    chat.setStarting(false);
+    vi.advanceTimersByTime(1000);
+    expect(typed).toEqual(['Fix the flaky test', '\r']);
+    expect(chat.snapshot().queued).toEqual([]);
+    expect(chat.snapshot().sending.map(({ text }) => text)).toEqual(['Fix the flaky test']);
+    vi.useRealTimers();
+  });
+
+  it('tells files when they may go, and that they may not once the terminal is gone', async () => {
+    const chat = new SessionChat();
+    expect(await chat.started()).toBe(true);
+    chat.setStarting(true);
+    const release = chat.connect(() => {});
+    const drew = chat.started();
+    chat.setStarting(false);
+    expect(await drew).toBe(true);
+
+    chat.setStarting(true);
+    const left = chat.started();
+    release();
+    chat.setStarting(false);
+    expect(await left).toBe(false);
+  });
+
+  // What breaks this: a first load dropped on leaving that says the agent is
+  // up, so the files go into the prompt of the session the person left.
+  it('tells files they may not go when the pane is left while its history loads', async () => {
+    const chat = new SessionChat();
+    chat.setStarting(true);
+    const release = chat.connect(() => {});
+    chat.apply({ reset: true, entries: [], history: 'more' });
+    expect(chat.snapshot().loading).toBe(true);
+    const left = chat.started();
+    chat.detach();
+    release();
+    chat.setStarting(false);
+    expect(await left).toBe(false);
   });
 });
 

@@ -9,6 +9,7 @@ import type {
   AutomationRunOutcome,
   AutomationRunStatus,
   AutomationSkipReason,
+  AutomationStatus,
   GithubEventType,
   RunWindow,
   ScheduleFrequency,
@@ -24,11 +25,7 @@ import type { CloudAgentId } from '@oppenheimer/shared/schemas/cloud-agent';
  */
 export type AutomationAgentId = CodingAgentId | CloudAgentId;
 
-/**
- * What an automation is doing, as its row and page header say it: listening,
- * paused (triggers ignored, Run now still works) or running (a run is live).
- */
-export type AutomationStatus = 'active' | 'paused' | 'running';
+export type { AutomationStatus };
 
 /** A schedule trigger: a wall-clock rule in the zone it was set in. */
 export interface ScheduleTrigger {

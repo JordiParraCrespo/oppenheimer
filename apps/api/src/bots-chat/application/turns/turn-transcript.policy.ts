@@ -12,7 +12,7 @@ import {
   BOT_ALLOWED_BY_MAX,
 } from '../../domain/approvals/bot-approval.policy';
 import { QUIET_DATA_KEY, QuietTurn } from '../../domain/follow-ups/bot-routine.policy';
-import { toMailDraft } from '../../domain/mail/bot-mail-draft.policy';
+import { MAIL_DRAFT_DATA_KEY, toMailDraft } from '../../domain/messages/bot-mail-draft.policy';
 import {
   BOT_TOOL_OUTPUT_MAX,
   BotMessageEntity,
@@ -38,7 +38,6 @@ import {
   type BotTurnPlanLimits,
 } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamNudge } from '../../infrastructure/bot-stream.port';
-import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 import type { TurnInterruption } from './turn-cancel-watch.factory';
 
 /** What one engine event asks the runner to do. */

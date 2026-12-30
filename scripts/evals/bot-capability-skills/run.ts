@@ -15,9 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
-import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-browser-tools.factory';
-import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-computer-tools.factory';
-import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/application/mail/bot-mail-tools.factory';
 import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import { BotSelfToolsFactory } from '../../../apps/api/src/bots-chat/application/tools/bot-self-tools.factory';
 import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
@@ -32,6 +29,9 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/modules/mail/application/bot-mail-tools.factory';
+import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-browser-tools.factory';
+import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-computer-tools.factory';
 import {
   actualTurn,
   type EvalTool,
@@ -90,7 +90,7 @@ const GRADER = `You grade one reply a chat bot wrote to a person. Answer each nu
 const none = undefined as never;
 const AREAS = {
   mail: () => [
-    new BotMailToolsFactory(none, none, none, none),
+    new BotMailToolsFactory(none, none, none),
     new BotRoutineToolsFactory(none, none, none),
     new BotSkillToolsFactory(none, none, none),
     new BotSelfToolsFactory(none, none),
@@ -124,7 +124,13 @@ async function loadEveryArea() {
   }
   const names = everyArea.flatMap((area) => area.definitions().map(({ name }) => name));
   // A submodule's tools sit in a folder of their own, so a total alone would not miss them.
-  const missing = ['weather_forecast', 'places_search'].filter((name) => !names.includes(name));
+  const missing = [
+    'weather_forecast',
+    'places_search',
+    'web_fetch',
+    'product_lookup',
+    'mail_send',
+  ].filter((name) => !names.includes(name));
   if (missing.length > 0) throw new Error(`Not found in any area: ${missing.join(', ')}.`);
 }
 
