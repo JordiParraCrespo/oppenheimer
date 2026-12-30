@@ -5,6 +5,7 @@ import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
@@ -805,6 +806,16 @@ describe('bots (integration)', () => {
 
     await dataSource.query(`UPDATE whatsapp_account SET "answeringBotId" = NULL`);
     expect(await deleting(onWhatsapp)).toBe(onWhatsapp.id);
+  });
+
+  it('refuses to delete a bot that answers in an allowed WhatsApp chat: BOTS_043', async () => {
+    const { botId } = await allowWhatsappChat(dataSource, { userId, organizationId });
+    const remove = new DeleteBotCommandHandler(new BotLookupResolver(bots), bots);
+
+    await expect(
+      remove.execute(new DeleteBotCommand({ scope: scope(), botId })),
+    ).rejects.toMatchObject({ code: 'BOTS_043' });
+    expect((await bots.findOneById(scope(), botId)).isSome()).toBe(true);
   });
 
   describe('skills', () => {
