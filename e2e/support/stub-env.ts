@@ -88,8 +88,12 @@ const lines = [
   `PREVIEW_BASE_URL=${process.env.PREVIEW_BASE_URL ?? 'http://preview.localhost:3011'}`,
   '',
   "# Better Auth's limiter is on by default; the suites sign in hundreds of times",
-  '# from one address, which is exactly what it is there to refuse.',
+  '# and the browser ones from one address, which is what it is there to refuse.',
   'AUTH_RATE_LIMIT_ENABLED=false',
+  '',
+  '# The suites say which address each request context calls from, as a proxy would',
+  '# (`newContext`), so the limits per address count each test on its own.',
+  'TRUST_PROXY=1',
   '',
 ].join('\n');
 

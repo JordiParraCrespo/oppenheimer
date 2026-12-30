@@ -101,15 +101,13 @@ const FACTS = {
 };
 
 /**
- * Pairing is rate-limited at both ends, and both buckets are **this machine's
- * address**: registration is anonymous, and minting is authenticated but the
- * global throttler resolves a cookie session to its IP (the tracker says so —
- * `request.user` is populated only when the guard runs at route level). Every
- * worker of this suite shares one address, so a suite that pairs several
- * machines trips five registrations or ten mints a minute.
+ * Pairing is rate-limited at both ends: ten mints a minute for a signed-in session,
+ * and five registrations a minute for an address, because registering is anonymous.
+ * Each context of this suite calls from an address of its own (`newContext`), so only
+ * an API that trusts no proxy counts the whole suite as one caller.
  *
  * Those limits are the product's and are not a test's to weaken — one bounds
- * guessing at a route whose whole job is redeeming a secret (F5). So the tests
+ * guessing at a route whose whole job is redeeming a secret (F5). So there the tests
  * wait instead, and a test that pairs is `test.slow()` at its call site.
  */
 const THROTTLE_RETRY_MS = 5_000;
@@ -190,7 +188,7 @@ export function tokenFrom(installCommand: string): string {
 }
 
 /**
- * Mint and redeem a pairing token. Both routes are throttled by address (see
+ * Mint and redeem a pairing token. Both routes are throttled (see
  * `THROTTLE_WINDOW_MS`), so a test that calls this is `test.slow()`.
  */
 export async function pairHost(api: APIRequestContext, name: string): Promise<string> {

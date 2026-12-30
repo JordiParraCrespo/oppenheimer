@@ -34,7 +34,7 @@ let installationId: string;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  // Pairing waits out the shared registration limit when other files spent it.
+  // Pairing may wait out the registration limit.
   test.setTimeout(180_000);
   ({ api } = await signedUpContext('unattended'));
   runner = await SessionRunner.pair(api, 'Quiet box');
