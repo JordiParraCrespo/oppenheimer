@@ -1,5 +1,5 @@
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
-import { useSessionOpening, useSuspenseSession } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseSession } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { Link } from '@tanstack/react-router';
@@ -7,10 +7,14 @@ import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatViewIcons } from '../components/chat-view-icons';
 import { ChatViewToggle } from '../components/chat-view-toggle';
-import { useChatComing } from '../hooks/use-chat-coming';
 import { useChatAvailable, useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
-import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-view';
+import {
+  type ChatStart,
+  DEFAULT_SESSION_VIEW,
+  type PaneReading,
+  type SessionView,
+} from '../lib/chat-view';
 import { createFileHandOff } from '../lib/file-hand-off';
 import { createUnsentMessage } from '../lib/unsent-message';
 import { SessionChat } from '../session-chat/session-chat';
@@ -20,6 +24,7 @@ import { usePreviewsOffered } from './hooks/use-previews-offered';
 import { useReadOnOpen } from './hooks/use-read-on-open';
 import { useRestartOnOpen } from './hooks/use-restart-on-open';
 import { useSessionAttention } from './hooks/use-session-attention';
+import { useSessionStart } from './hooks/use-session-start';
 import { PreviewFrame } from './preview-frame';
 import { PreviewToggle } from './preview-toggle';
 import { SessionAgentMissing } from './session-agent-missing';
@@ -28,7 +33,9 @@ import { SessionCloud } from './session-cloud';
 import { SessionCloudChat } from './session-cloud-chat/session-cloud-chat';
 import { SessionProvisioning } from './session-provisioning/session-provisioning';
 import { SessionShareButton } from './session-share-button';
+import { SessionStartLine } from './session-start-line';
 import { SessionStopped, type StoppedSession } from './session-stopped';
+import { StartLogAlert } from './start-log-alert';
 
 /**
  * The side pane loads when first opened: the session pane is the console's
@@ -42,7 +49,8 @@ const SessionSidePane = lazy(() =>
 
 /**
  * One session once it has answered, in `SessionScreen`'s `QueryState.Data`:
- * a terminal, a pane watching a host start one, or a finished session. Each
+ * a terminal and its chat, from the start on when the agent has one; the steps
+ * of a start with none, or of one that failed; or a finished session. Each
  * is somebody's bookmark, so each answers on its own rather than a terminal
  * opening over a session with no PTY. The session is read here, under
  * Suspense, and shared by every branch. A refetch that fails is said beside
@@ -79,8 +87,9 @@ export function SessionPane({
    */
   readOnOpen?: boolean;
   /**
-   * The live terminal, once the session has one: the screen composes it, with
-   * whatever its status bar carries. `reading` is the session's chat and how
+   * The session's terminal, also while a session read as a chat is starting,
+   * when it attaches to nothing (`reading.startSteps`): the screen composes it,
+   * with whatever its status bar carries. `reading` is the session's chat and how
    * the pane reads it, held here because the chat is a view of its own, beside the terminal rather than inside it:
    * the terminal feeds it and draws it over its grid as `cover`. `status` is
    * what the terminal's status line carries beside the link: the view switch
@@ -129,15 +138,29 @@ export function SessionPane({
   useClearUnreadOnOpen(sessionId, readOnOpen);
   // The reader's time on it, open and attended, for Analytics.
   useSessionAttention(sessionId, readOnOpen);
-  const { coming, late, onLate, onNoChat } = useChatComing(session.agent, {
-    live: session.isLive,
-    available: useChatAvailable(chat),
-  });
+  const { opening, progress, read, isNew, coming, onChatLate, onNoChat } = useSessionStart(
+    session,
+    {
+      available: useChatAvailable(chat),
+    },
+  );
+  // Drawn while the chat is on its way, before the log answers too, and kept
+  // once the agent runs, until its first turn stands in its place.
+  const start: ChatStart | null =
+    isNew && (coming || progress)
+      ? {
+          task: progress?.task ?? null,
+          since: progress?.retriedAt ?? session.createdAt,
+          line: <SessionStartLine session={session} progress={progress} />,
+          note: progress?.downloading ? t('sessions.provisioning.downloading') : null,
+        }
+      : null;
   const sideOffered = Boolean(bar && side);
   const reading: PaneReading = {
     chat,
     coming,
-    onChatLate: onLate,
+    startSteps: opening ? <SessionProvisioning session={session} /> : null,
+    onChatLate,
     onNoChat,
     view,
     onViewChange: setView,
@@ -148,6 +171,7 @@ export function SessionPane({
         readOnly={false}
         attach={{ sessionId, files, unsent }}
         coming={coming}
+        start={start}
         waitingSince={session.state === 'waiting-on-you' ? session.observedSince : null}
         onOpenTerminal={() => setView('terminal')}
       />
@@ -159,11 +183,12 @@ export function SessionPane({
   // The way back from a stopped session. Held here because this screen is the
   // one that branches on the lifecycle; the pane below it takes props only.
   const comeback = useRestartOnOpen(session, restartOnOpen);
-  // A start watched here stays on its pane until the agent is running, not
-  // just until the host made the terminal it will run in. One opened mid-start
-  // is told by its chat, which a host sends only to a terminal attached after it.
-  const opening = useSessionOpening(session, { ask: late });
-  const switchOffered = session.isLive && !opening && chatOffered;
+  // A start is read where the session will be: in its chat, or in the
+  // terminal's place on Terminal, with the switch between them throughout.
+  const startsInPlace = opening && chatOffered;
+  // The chat draws the start, so it is the one to say that its log cannot be read.
+  const startIsRead = view === 'chat' && (startsInPlace || (coming && start !== null));
+  const switchOffered = chatOffered && (session.isLive || opening);
 
   // The view switch and Share have one home, decided here once: the session's
   // bar when the route lets this pane draw one, else the terminal's status
@@ -188,7 +213,7 @@ export function SessionPane({
         head: null,
         statusItems: (
           <>
-            {chatOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null}
+            {switchOffered ? <ChatViewToggle view={view} onViewChange={setView} /> : null}
             <SessionShareButton sessionId={session.id} place="status" />
           </>
         ),
@@ -218,7 +243,8 @@ export function SessionPane({
   // The **lifecycle** decides which pane this is, never the derived group: the
   // group is organised by what needs you, so an `idle` session has a live PTY
   // and a `waiting-on-you` one may be a terminal or a failure. What the pane
-  // turns on is whether a terminal exists to attach to.
+  // turns on is whether a terminal exists to attach to, or is on its way under
+  // a chat.
   // A cloud session the host has started is at its vendor from then on
   // (claude.ai/code, chatgpt.com/codex): no terminal to attach to, so it never
   // reaches the panes below.
@@ -240,7 +266,7 @@ export function SessionPane({
     );
   }
 
-  if (session.isProvisioning || opening || session.lifecycle === 'failed') {
+  if ((opening && !startsInPlace) || session.lifecycle === 'failed') {
     return (
       <>
         {alert}
@@ -249,7 +275,7 @@ export function SessionPane({
     );
   }
 
-  if (!session.isLive) {
+  if (!session.isLive && !startsInPlace) {
     return (
       <>
         {alert}
@@ -274,6 +300,10 @@ export function SessionPane({
        the bar's, and the chat scrolls the whole pane at the grid's measure. */
     <>
       {head}
+      {startsInPlace ? (
+        <ErrorAlert error={error} fallback={t('sessions.screen.loadFailed')} />
+      ) : null}
+      {startIsRead ? <StartLogAlert read={read} /> : null}
       {/* The terminal's column, and beside it the side pane when it is open
           (`SessionsConsole.dc.html`): a row, so the terminal keeps the width
           the pane leaves it. */}
@@ -283,7 +313,10 @@ export function SessionPane({
           {/* The agent's terminal says, in plain text, that its agent is not
               on the host and waits for it; this says it over the terminal,
               with Install, until the agent starts. */}
-          {session.hostId && isCodingAgentId(session.agent) && session.agent !== 'shell' ? (
+          {!opening &&
+          session.hostId &&
+          isCodingAgentId(session.agent) &&
+          session.agent !== 'shell' ? (
             <SessionAgentMissing
               sessionId={session.id}
               hostId={session.hostId}

@@ -104,7 +104,7 @@ export function SessionChatComposer({
   unsent?: UnsentMessage;
   /** Messages waiting until the agent is free (`SessionChat.post`). */
   queued: readonly ChatQueued[];
-  /** The agent is not up yet, or asks something, so nothing queued can go now. */
+  /** The agent is not up yet or asks something, or files are going to it, so nothing queued can go now. */
   held: boolean;
   /** It is a question that holds them, which the queue says. */
   asking: boolean;
@@ -131,8 +131,6 @@ export function SessionChatComposer({
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
   const { menu: slash, track } = useSessionSlash({ draft, setDraft, commands });
-  // Nothing queued goes now: files uploading would have its words land among their paths.
-  const stuck = held || sending;
   const tasks = openTasks(todos);
   const above =
     feedback || tasks || queued.length > 0 ? (
@@ -144,7 +142,7 @@ export function SessionChatComposer({
             key={waiting.id}
             text={waiting.text}
             afterAnswer={asking}
-            onSendNow={stuck ? undefined : () => onSendQueued(waiting.id)}
+            onSendNow={held ? undefined : () => onSendQueued(waiting.id)}
             onEdit={() => {
               const text = onUnqueue(waiting.id);
               if (text !== null) setDraft((current) => (current ? `${text}\n${current}` : text));
@@ -155,7 +153,7 @@ export function SessionChatComposer({
       </ComposerStack>
     ) : undefined;
   // What an Enter on the empty field sends now.
-  const first = stuck ? undefined : queued[0];
+  const first = held ? undefined : queued[0];
   // Offered only over an empty field, while the agent waits for a message.
   const offered = suggestion && draft === '' && !busy ? suggestion : null;
   const meter =

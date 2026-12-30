@@ -16,12 +16,14 @@ const state = vi.hoisted(() => ({
   card: null as null | { id: string; questions: { question: string }[] },
   answer: vi.fn(),
   dismiss: vi.fn(),
+  resetAnswer: vi.fn(),
+  resetDismiss: vi.fn(),
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBotPendingQuestion: () => ({ data: state.card, refetch: vi.fn() }),
-  useAnswerBotQuestion: () => ({ mutate: state.answer, error: null, reset: vi.fn() }),
-  useDismissBotQuestion: () => ({ mutate: state.dismiss, error: null, reset: vi.fn() }),
+  useAnswerBotQuestion: () => ({ mutate: state.answer, error: null, reset: state.resetAnswer }),
+  useDismissBotQuestion: () => ({ mutate: state.dismiss, error: null, reset: state.resetDismiss }),
 }));
 
 vi.mock('@oppenheimer/frontend-web', () => ({
@@ -73,7 +75,11 @@ describe('BotQuestionCard', () => {
       questionId: 'q-2',
       answers: [{ picks: [1], other: 'and tag it' }],
     });
+    // The other's failure goes, or a second one would leave the picker locked.
+    expect(state.resetDismiss).toHaveBeenCalledTimes(1);
+    expect(state.resetAnswer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'dismiss' }));
+    expect(state.resetAnswer).toHaveBeenCalledTimes(1);
     expect(state.dismiss).toHaveBeenLastCalledWith({ id: 'bot-1', questionId: 'q-2' });
   });
 });

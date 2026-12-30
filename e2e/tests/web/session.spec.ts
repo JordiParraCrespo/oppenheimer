@@ -79,7 +79,10 @@ test.describe('Session screen', () => {
     await signInAs(page, owner.user);
     await page.goto(`/sessions/${sessionId}`);
 
-    // `starting`: no PTY yet, so the provisioning pane rather than a terminal.
+    // `starting`: no PTY yet, so its chat says the start is on its way, and
+    // Terminal holds the steps rather than a terminal.
+    await expect(page.getByText('Starting your session')).toBeVisible();
+    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Starting your session' })).toBeVisible();
     // The steps are the host's, starting with reaching it.
     await expect(page.getByText('Connect to Quiet box')).toBeVisible();
@@ -103,6 +106,28 @@ test.describe('Session screen', () => {
     await expect(page.locator('.xterm')).toHaveCount(0);
     await page.getByRole('link', { name: 'New session' }).last().click();
     await expect(page).toHaveURL(/\/sessions\/new$/);
+
+    await owner.api.dispose();
+  });
+
+  test('a session started on a task opens on its chat, with what was sent and what its start waits on', async ({
+    page,
+  }) => {
+    const owner = await provisionedUser('sessiontask');
+    const hostId = await pairHost(owner.api, 'Away box');
+    const installationId = await connectInstallation(owner.api);
+    const prompt = 'Fix the empty wallet';
+    const sessionId = await createSession(owner.api, hostId, installationId, { prompt });
+
+    await signInAs(page, owner.user);
+    await page.goto(`/sessions/${sessionId}`);
+
+    const sent = page.locator('[data-slot="chat-user-message"]');
+    await expect(sent).toContainText(prompt);
+    await expect(page.locator('[data-slot="turn-header"]')).toContainText(
+      /Away box is offline|Waiting for the host/,
+    );
+    await expect(page.locator('.xterm')).toHaveCount(0);
 
     await owner.api.dispose();
   });

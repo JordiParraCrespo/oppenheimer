@@ -1,5 +1,7 @@
 import type { SessionChat as Chat } from '@oppenheimer/frontend-consumer';
 import { useChatTurn } from '../../hooks/use-session-chat';
+import type { ChatStart } from '../../lib/chat-view';
+import { startTurn } from '../lib/start-turn';
 import { ChatTurn } from './chat-turn';
 
 /**
@@ -11,6 +13,7 @@ export function SessionChatTurn({
   id,
   found = false,
   timed = false,
+  start = null,
 }: {
   chat: Chat;
   id: string;
@@ -18,7 +21,10 @@ export function SessionChatTurn({
   found?: boolean;
   /** Its agent stamps each line when it was written, so the turn's speed holds. */
   timed?: boolean;
+  /** The start this turn stands for, while the agent has written none. */
+  start?: ChatStart | null;
 }) {
-  const turn = useChatTurn(chat, id);
-  return turn ? <ChatTurn turn={turn} found={found} timed={timed} /> : null;
+  const written = useChatTurn(chat, id);
+  const turn = start ? startTurn(start) : written;
+  return turn ? <ChatTurn turn={turn} found={found} timed={timed} start={start} /> : null;
 }

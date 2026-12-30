@@ -255,6 +255,24 @@ describe('what a terminal says of its link', () => {
     expect(terminal.slowDial).toBe(true);
   });
 
+  // What breaks this: a terminal attached before its session is made, which the
+  // host sends no chat to, or one called slow though nothing was dialled.
+  it('attaches to nothing while held, and counts its dial from when it is let go', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Terminal held />);
+    act(() => vi.advanceTimersByTime(DIAL_GRACE_MS * 2));
+    expect(opened).toHaveLength(0);
+    expect(log).toEqual([]);
+    expect(terminal.slowDial).toBe(false);
+    rerender(<Terminal held={false} />);
+    expect(opened).toHaveLength(1);
+    expect(log).toEqual(['mount']);
+    act(() => vi.advanceTimersByTime(DIAL_GRACE_MS - 1));
+    expect(terminal.slowDial).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
+    expect(terminal.slowDial).toBe(true);
+  });
+
   it('keeps a slow dial slow through a drop that never reached the screen', () => {
     vi.useFakeTimers();
     render(<Terminal />);

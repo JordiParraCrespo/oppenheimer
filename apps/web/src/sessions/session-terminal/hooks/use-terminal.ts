@@ -49,12 +49,15 @@ export function useTerminal(
     chat?: TerminalChat;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
     requests?: TerminalRequests;
+    /** The session is still starting: nothing is attached until it is up. */
+    held?: boolean;
   } = {},
 ) {
+  const { agentWindow = false, readOnly = false, held = false, snapshotKey, chat } = options;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<SessionStream | null>(null);
   const redial = () => streamRef.current?.reconnectNow();
-  const { follow, ...link } = useTerminalLink(options.hostId, redial);
+  const { follow, ...link } = useTerminalLink(options.hostId, redial, { held });
   // Whether the far end has said anything on this attachment. A live link with
   // nothing on it is an agent still starting, and that is not the same picture
   // as a terminal — see `onFirstOutput`.
@@ -78,7 +81,6 @@ export function useTerminal(
     onFiles: options.onFiles,
     typeahead: useFeatureFlag('terminal_typeahead'),
   });
-  const { agentWindow = false, readOnly = false, snapshotKey, chat } = options;
 
   useTerminalRequests(options.requests, link.status === 'live' && hostWrote, (input) =>
     streamRef.current?.send(input),
@@ -99,7 +101,7 @@ export function useTerminal(
     chat?.permission,
     chat?.agent,
   );
-  useSubscription(builtFrom, () => {
+  useSubscription(held ? null : builtFrom, () => {
     const container = containerRef.current;
     if (!container) return;
 

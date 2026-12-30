@@ -116,7 +116,9 @@ export function SessionChatSend({
   const permission = agent ? answer.permission : null;
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
-  const asked = permission?.prompt.id ?? question?.id ?? last?.id ?? null;
+  const asked = permission
+    ? `${permission.prompt.id}:${permission.call?.id ?? ''}`
+    : (question?.id ?? last?.id ?? null);
   const notOpened =
     closed !== null && closed === asked && state.asking === 'held'
       ? t('sessions.chat.question.closed')
@@ -242,7 +244,7 @@ export function SessionChatSend({
       ) : null}
       {permission && agent ? (
         <ChatPermissionCard
-          key={`${permission.prompt.id}:${permission.call?.id ?? ''}`}
+          key={asked}
           pending={permission}
           agentName={sessionAgentLabel(agent)}
           picked={answer.picked}
@@ -270,7 +272,7 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
-          held={holdsMessages(state)}
+          held={holdsMessages(state) || state.pasting}
           asking={state.asking !== null}
           context={latestContext(state.turns, state.status)}
           limits={{

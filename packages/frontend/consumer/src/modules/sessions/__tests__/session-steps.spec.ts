@@ -3,6 +3,7 @@ import {
   deriveSessionStartProgress,
   type SessionStartEntry,
   settlesStart,
+  startedRecently,
   toStartEntry,
 } from '../session-steps';
 
@@ -181,7 +182,7 @@ describe('deriveSessionStartProgress', () => {
       step('host', 'done', 5),
       step('agent', 'running'),
       failedEntry('not signed in'),
-      { seq: ++seq, kind: 'retried' } as SessionStartEntry,
+      { seq: ++seq, kind: 'retried', at: null } as SessionStartEntry,
       step('host', 'running'),
     ];
     const progress = deriveSessionStartProgress(entries, { failed: false });
@@ -196,9 +197,22 @@ describe('deriveSessionStartProgress', () => {
   });
 
   it('reads a retry off the log the control plane writes', () => {
-    expect(toStartEntry({ seq: 9, kind: 'session.retry_requested', payload: {} })).toEqual({
+    const at = '2026-12-30T09:00:00.000Z';
+    const retried = toStartEntry({
       seq: 9,
-      kind: 'retried',
+      kind: 'session.retry_requested',
+      payload: {},
+      occurredAt: at,
+    }) as SessionStartEntry;
+    expect(retried).toEqual({ seq: 9, kind: 'retried', at: new Date(at) });
+    // The attempt's own time, so its clock does not count from the session's creation.
+    const { retriedAt } = deriveSessionStartProgress([retried], { failed: false });
+    expect(retriedAt).toEqual(new Date(at));
+    const again = { ...retried, seq: 10, at: new Date('2026-12-30T10:00:00.000Z') };
+    const up = [retried, again, { ...step('agent', 'done'), seq: 11 }] as SessionStartEntry[];
+    expect(deriveSessionStartProgress(up, { failed: false })).toMatchObject({
+      settled: true,
+      retriedAt: new Date('2026-12-30T10:00:00.000Z'),
     });
   });
 
@@ -212,6 +226,27 @@ describe('deriveSessionStartProgress', () => {
     expect(deriveSessionStartProgress([...cut, restarted], { failed: false }).settled).toBe(true);
   });
 
+  // What breaks this: a chat that draws its start with nothing sent, or loses
+  // it on Try again, whose log names the task once, before the first attempt.
+  it('says what the session was started on, through a retry too', () => {
+    const task = toStartEntry({
+      seq: 0,
+      kind: 'prompt.first',
+      payload: { text: 'Fix the empty wallet', images: ['a.png', 'b.png'] },
+    }) as SessionStartEntry;
+    const sent = { text: 'Fix the empty wallet', files: 2 };
+    expect(deriveSessionStartProgress([task], { failed: false }).task).toEqual(sent);
+    const retried = [
+      task,
+      failedEntry(),
+      { seq: ++seq, kind: 'retried', at: null } as SessionStartEntry,
+    ];
+    expect(deriveSessionStartProgress(retried, { failed: false }).task).toEqual(sent);
+    const up = [task, step('agent', 'done')];
+    expect(deriveSessionStartProgress(up, { failed: false }).task).toEqual(sent);
+    expect(deriveSessionStartProgress([started()], { failed: false }).task).toBeNull();
+  });
+
   it('reads the log in sequence order, not arrival order', () => {
     const running = step('clone', 'running');
     const done = step('clone', 'done', 10);
@@ -220,6 +255,15 @@ describe('deriveSessionStartProgress', () => {
 });
 
 describe('toStartEntry', () => {
+  // What breaks this: a task sent with no file, dropped at the first read of the log.
+  it('reads a task that names no files', () => {
+    expect(toStartEntry({ seq: 0, kind: 'prompt.first', payload: { text: 'Fix it' } })).toEqual({
+      seq: 0,
+      kind: 'task',
+      task: { text: 'Fix it', files: 0 },
+    });
+  });
+
   it('parses the runner’s payloads against the shared schema', () => {
     expect(
       toStartEntry({
@@ -295,5 +339,13 @@ describe('toStartEntry', () => {
         download: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe('startedRecently', () => {
+  it('holds for two minutes from the create', () => {
+    const session = { createdAt: new Date('2026-12-29T09:00:00Z') };
+    expect(startedRecently(session, Date.parse('2026-12-29T09:01:59Z'))).toBe(true);
+    expect(startedRecently(session, Date.parse('2026-12-29T09:02:00Z'))).toBe(false);
   });
 });

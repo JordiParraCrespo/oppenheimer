@@ -633,6 +633,25 @@ describe('files on a message', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: what was queued going with a file the failed upload left in
+  // the prompt, or never going where the prompt is emptied.
+  it.each([
+    [undefined, []],
+    [{ keys: 'CLEAR', settleMs: 10 }, ['CLEAR', 'CLEAR', 'Queued', '\r']],
+  ])('sends what was queued after a failed upload, unless a file is left', async (clear, went) => {
+    vi.useFakeTimers();
+    const { chat, files, typed } = renderAttaching(clear);
+    pasteFile
+      .mockReset()
+      .mockImplementationOnce(async () => chat.post('Queued'))
+      .mockRejectedValueOnce(new Error('The host is offline'));
+    act(() => files.deliver([png('a'), png('b')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.runAllTimersAsync());
+    expect(typed).toEqual(went);
+    vi.useRealTimers();
+  });
+
   // What breaks this: a permission that opens while a file uploads, allowed by
   // the message's Enter, or a file it swallowed never sent.
   it('waits for the answer to what the agent asks while a file uploads', async () => {

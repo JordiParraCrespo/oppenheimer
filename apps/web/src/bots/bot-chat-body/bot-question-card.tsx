@@ -22,6 +22,7 @@ export function BotQuestionCard({ botId }: { botId: string }) {
   const dismiss = useDismissBotQuestion({ onError: () => void refetch() });
 
   if (!card) return null;
+  // One failure at a time, so the picker starts over on each.
   const failed = answer.error ?? dismiss.error;
   return (
     <div className="flex flex-col gap-2">
@@ -29,6 +30,7 @@ export function BotQuestionCard({ botId }: { botId: string }) {
         key={failed ? 'retry' : 'first'}
         questions={card.questions}
         onAnswer={(answers) => {
+          dismiss.reset();
           answer.mutate({
             id: botId,
             questionId: card.id,
@@ -37,6 +39,7 @@ export function BotQuestionCard({ botId }: { botId: string }) {
           return true;
         }}
         onDismiss={() => {
+          answer.reset();
           dismiss.mutate({ id: botId, questionId: card.id });
           return true;
         }}

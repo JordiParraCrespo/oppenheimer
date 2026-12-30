@@ -798,6 +798,7 @@ describe('SessionChat', () => {
       starting: false,
       asking: null,
       answering: false,
+      pasting: false,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -2790,9 +2791,23 @@ it('keeps what is queued from files a failed upload left in the prompt', async (
   chat.pastingFiles()();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(typed).toEqual([]);
-  chat.send('With files', { files: 1 });
+  // The one that takes the file is written next, queued or not.
+  chat.setAsking('open');
+  chat.post('With the file');
+  chat.setAsking(null);
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(typed).toEqual(['With files', '\r', 'Queued', '\r']);
+  expect(typed).toEqual(['With the file', '\r', 'Queued', '\r']);
+
+  // Another terminal's prompt has no file in it.
+  typed.length = 0;
+  const lost = chat.pastingFiles();
+  chat.post('Queued');
+  lost(true);
+  chat.connect((data) => typed.push(data));
+  chat.setStarting(true);
+  chat.setStarting(false);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual(['Queued', '\r']);
   vi.useRealTimers();
 });
 

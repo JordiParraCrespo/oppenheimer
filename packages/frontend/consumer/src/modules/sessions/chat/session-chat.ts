@@ -126,13 +126,15 @@ export interface ChatState {
   /**
    * The agent is not up on the terminal yet (`setStarting`). Until it is, the terminal turns the Enter after a message into a line break and
    * the agent finds the words in its prompt, unsent: a message waits in the
-   * queue, and files wait to go (`started`).
+   * queue, and files wait to go (`started`). False while no terminal is attached.
    */
   starting: boolean;
   /** The agent's screen ends on a question of its own (`setAsking`): what is sent waits, as while it starts. */
   asking: ChatAsking | null;
   /** An answer waits for a question held back to open: it is not typed yet. */
   answering: boolean;
+  /** A message's files are on their way into the prompt (`SessionChat.pastingFiles`). */
+  pasting: boolean;
   /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
@@ -176,13 +178,13 @@ const EMPTY: ChatState = {
   starting: false,
   asking: null,
   answering: false,
+  pasting: false,
   commands: null,
 };
 
 /**
  * Whether the agent keeps a message waiting: it is not up yet, or asks
- * something. Another message's files on their way hold one too, which only the
- * chat knows (`SessionChat.pastingFiles`).
+ * something. Another message's files on their way hold one too (`pasting`).
  */
 export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): boolean {
   return state.starting || state.asking !== null;
@@ -235,13 +237,14 @@ export class SessionChat {
   private bracketed = false;
   private stop = ESCAPE;
   private stopAgainMs: number | null = null;
-  /** Files are on their way into the prompt (`pastingFiles`). */
-  private pasting = false;
-  /** An upload that failed left files in the prompt, for the next message to take. */
-  private strays = false;
+  /**
+   * The queued messages (their ids) that do not go by themselves: an upload that
+   * failed after they were written left files in the prompt, for a later one to take.
+   */
+  private behindFiles: ReadonlySet<string> = new Set();
   private readonly question = new HeldQuestion({
     asking: () => this.state.asking,
-    busy: () => this.pasting || Date.now() < this.typedAt,
+    busy: () => this.state.pasting || Date.now() < this.typedAt,
     empty: () => {
       if (this.clear) this.type?.(this.clear.keys);
     },
@@ -502,7 +505,7 @@ export class SessionChat {
 
   /** A message has to wait: for that, or for files on their way, among whose paths it would land. */
   private waits(): boolean {
-    return this.held() || this.pasting;
+    return this.held() || this.state.pasting;
   }
 
   /**
@@ -571,8 +574,9 @@ export class SessionChat {
    * never go into the same moment.
    */
   private flush(): void {
-    const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.waits() || this.strays || this.busy()) return;
+    const next = this.state.queued.find((queued) => !this.behindFiles.has(queued.id));
+    if (!next || !this.type || this.waits() || this.busy()) return;
+    const rest = this.state.queued.filter((queued) => queued !== next);
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -605,7 +609,12 @@ export class SessionChat {
       this.subagents.clear();
       this.heldFrom = 0;
       // Still starting: the terminal, whose cleanup is next, says when it no longer is.
-      this.publish({ ...EMPTY, starting: this.state.starting, asking: this.state.asking });
+      this.publish({
+        ...EMPTY,
+        starting: this.state.starting,
+        asking: this.state.asking,
+        pasting: this.state.pasting,
+      });
       return;
     }
     const older = this.olderState();
@@ -647,6 +656,8 @@ export class SessionChat {
     } = {},
   ): () => void {
     this.question.drop();
+    // Another terminal's prompt has none of them.
+    this.behindFiles = new Set();
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
@@ -686,7 +697,7 @@ export class SessionChat {
     const empty = message.trim() === '';
     const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
-    this.strays = false;
+    this.behindFiles = new Set();
     if (withFiles && !this.busy()) {
       this.goes();
       setTimeout(() => this.flush(), QUEUE_SETTLE_MS);
@@ -808,14 +819,14 @@ export class SessionChat {
    * Says that files are being pasted into the prompt, so nothing empties it or
    * is typed into it until the returned function is called. What waited goes
    * after the message the files are for, which is sent as that is called. When
-   * that one stopped and `left` files in the prompt, it waits on for the message
-   * that takes them, or for the person to send it.
+   * that one stopped and `left` files in the prompt, it waits on until a message
+   * written later has taken them, or the person sends it.
    */
   pastingFiles(): (left?: boolean) => void {
-    this.pasting = true;
+    this.publish({ ...this.state, pasting: true });
     return (left = false) => {
-      this.pasting = false;
-      this.strays ||= left;
+      if (left) this.behindFiles = new Set(this.state.queued.map(({ id }) => id));
+      this.publish({ ...this.state, pasting: false });
       setTimeout(() => this.flush(), 0);
     };
   }
@@ -984,7 +995,7 @@ export class SessionChat {
         if (!words) return;
         setTimeout(
           // Files that waited for the answer are on their way by now, or not yet.
-          () => (this.pasting ? this.post(words) : this.send(words)),
+          () => (this.state.pasting ? this.post(words) : this.send(words)),
           keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,
         );
       },
