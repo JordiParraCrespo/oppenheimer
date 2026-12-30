@@ -33,7 +33,7 @@ export function ChatView({
   };
 }) {
   const state = useChatState(chat);
-  const scroll = useEarlierTurns(chat, useStickToBottom());
+  const { scroll, onEarlierLayout } = useEarlierTurns(chat, useStickToBottom());
 
   if (!state.available || state.loading) {
     return (
@@ -65,8 +65,8 @@ export function ChatView({
       contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
     >
       {state.older === 'none' ? null : (
-        <View className="items-center" aria-label={labels.earlier}>
-          <LoadingIndicator />
+        <View key={state.older} className="items-center" onLayout={onEarlierLayout}>
+          <LoadingIndicator accessibilityLabel={labels.earlier} />
         </View>
       )}
       {state.turns.map((turn) => (
