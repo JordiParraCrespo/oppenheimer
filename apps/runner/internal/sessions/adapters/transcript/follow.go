@@ -41,9 +41,6 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	if own, ok := agent.(chat.Follower); ok {
 		return own.Follow(ctx, session, entryMax, batchMax, asks, emit)
 	}
-	if own, ok := agent.(chat.WholeFollower); ok {
-		return own.Follow(ctx, session, entryMax, batchMax, emit)
-	}
 	source, ok := agent.(chat.Source)
 	if !ok {
 		return app.ErrNoChat

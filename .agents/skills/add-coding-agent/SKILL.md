@@ -197,8 +197,10 @@ implements the interfaces of `transcript/chat` the agent supports.
   reader when the store's shape is undocumented.
 - The chat goes tail first, from its first version: an attach sends the last
   turns and the console asks for older ones (`chat.TurnCutter` for a file per
-  conversation). `sendsWholeHistory` in `transcript/agents_test.go` lists the
-  agents from before this rule; it only shrinks, so never add one to it.
+  conversation, `chat.Follower` with `Outbox.KeepEarlier` for any other).
+  `transcript/agents_test.go` refuses an agent that has neither. Call
+  `chattest.TailFirst` in the agent's own test: it alone checks that a
+  `chat.Follower` sends its tail, and any agent's pages against its whole chat.
 - `CHAT_AGENT_IDS` in `packages/shared/src/agents/chat-agents.ts` names the agent,
   so its session opens on the chat with no terminal drawn first.
 - The guide's Sessions page names the agents with a chat, and the runner README
