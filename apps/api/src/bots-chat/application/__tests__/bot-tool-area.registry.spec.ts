@@ -7,8 +7,10 @@ import { type BotToolArea, defineBotTool } from '../tools/bot-tool.factory';
 import { BOT_CONTRIBUTED_AREAS, BotToolAreaRegistry } from '../tools/bot-tool-area.registry';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
 
+/** Where the toolbox's constructor takes the tools of a bot's routines; WhatsApp's come next. */
+const ROUTINES = 20;
 /** Where the toolbox's constructor takes the tools of a bot's peers; those that draw come next. */
-const PEERS = 27;
+const PEERS = 24;
 
 const area = (name: string): BotToolArea => ({
   group: 'web',
@@ -32,9 +34,9 @@ describe('the tools that submodules contribute', () => {
   // What breaks this: a missing contribution read as an empty area.
   it('stop the start when one is missing', () => {
     const registry = new BotToolAreaRegistry();
-    registry.register('web', area('web_fetch'));
-    registry.register('weather', area('weather_forecast'));
-    registry.register('products', area('product_lookup'));
+    for (const name of BOT_CONTRIBUTED_AREAS) {
+      if (name !== 'places') registry.register(name, area(`from_${name}`));
+    }
     const toolbox = toolboxWith(registry);
     expect(() => toolbox.onApplicationBootstrap()).toThrow('"places"');
     registry.register('places', area('places_search'));
@@ -50,11 +52,22 @@ describe('the tools that submodules contribute', () => {
     registry.register('places', area('places_search'));
     registry.register('weather', area('weather_forecast'));
     registry.register('web', area('web_fetch'));
+    registry.register('mailOrganizing', area('archive_mail'));
+    registry.register('mailWrites', area('mail_send'));
+    registry.register('mail', area('search_mail'));
     // Each area of the module's own offers one tool, named by its place in the constructor.
     const own = Array.from({ length: BotToolboxFactory.length - 1 }, (_, i) => area(`own_${i}`));
     const names = toolboxWith(registry, own)
       .catalog(null, { preset: 'full', permissions: NO_PERMISSIONS })
       .map(({ name }) => name);
+    const mail = names.indexOf('search_mail');
+    expect(names.slice(mail - 1, mail + 4)).toEqual([
+      `own_${ROUTINES}`,
+      'search_mail',
+      'mail_send',
+      'archive_mail',
+      `own_${ROUTINES + 1}`,
+    ]);
     const at = names.indexOf('web_fetch');
     expect(names.slice(at - 1, at + 5)).toEqual([
       `own_${PEERS}`,

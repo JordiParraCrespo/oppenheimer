@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
@@ -12,21 +12,19 @@ import {
   rfc3339InstantSchema,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { CancelScheduledMailCommand } from '../../../mail/commands/cancel-scheduled-mail/cancel-scheduled-mail.command';
-import { CreateMailDraftCommand } from '../../../mail/commands/create-mail-draft/create-mail-draft.command';
-import { DeleteMailDraftCommand } from '../../../mail/commands/delete-mail-draft/delete-mail-draft.command';
-import { ScheduleMailCommand } from '../../../mail/commands/schedule-mail/schedule-mail.command';
-import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.command';
-import { UpdateMailDraftCommand } from '../../../mail/commands/update-mail-draft/update-mail-draft.command';
-import type { MailSendEntity } from '../../../mail/domain/mail-send.entity';
-import type { MailRequest } from '../../../mail/domain/mail-send.policy';
-import type { GmailDraftRef } from '../../../mail/infrastructure/gmail-provider.port';
-import { FindSentMailQuery } from '../../../mail/queries/find-sent-mail/find-sent-mail.query';
-import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
-import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
-import { uuidV5 } from '../../domain/follow-ups/bot-routine.policy';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { formatToolList, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
+import { CancelScheduledMailCommand } from '../../../../mail/commands/cancel-scheduled-mail/cancel-scheduled-mail.command';
+import { CreateMailDraftCommand } from '../../../../mail/commands/create-mail-draft/create-mail-draft.command';
+import { DeleteMailDraftCommand } from '../../../../mail/commands/delete-mail-draft/delete-mail-draft.command';
+import { ScheduleMailCommand } from '../../../../mail/commands/schedule-mail/schedule-mail.command';
+import { SendMailCommand } from '../../../../mail/commands/send-mail/send-mail.command';
+import { UpdateMailDraftCommand } from '../../../../mail/commands/update-mail-draft/update-mail-draft.command';
+import type { MailSendEntity } from '../../../../mail/domain/mail-send.entity';
+import type { MailRequest } from '../../../../mail/domain/mail-send.policy';
+import type { GmailDraftRef } from '../../../../mail/infrastructure/gmail-provider.port';
+import { FindSentMailQuery } from '../../../../mail/queries/find-sent-mail/find-sent-mail.query';
+import { PlanMailQuery } from '../../../../mail/queries/plan-mail/plan-mail.query';
+import { PlanMailDraftQuery } from '../../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
+import type { BotMailAccountsPort } from '../../../application/tools/bot-mail-accounts.port';
 import {
   type BotToolAnswer,
   type BotToolArea,
@@ -35,11 +33,14 @@ import {
   BotToolRefusal,
   defineBotTool,
   toolLimit,
-} from '../tools/bot-tool.factory';
-import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
+} from '../../../application/tools/bot-tool.factory';
+import { BOT_MAIL_ACCOUNTS } from '../../../bots-chat.di-tokens';
+import { uuidV5 } from '../../../domain/follow-ups/bot-routine.policy';
+import { describeAccount } from '../../../domain/tools/bot-mail-account.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { formatToolList, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
 import { BotMailChatFilesResolver } from './bot-mail-chat-files.resolver';
 import {
-  describeAccount,
   describePlan,
   describeSend,
   draftCardOf,
@@ -119,7 +120,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
-    private readonly accounts: BotMailAccountsResolver,
+    @Inject(BOT_MAIL_ACCOUNTS) private readonly accounts: BotMailAccountsPort,
     private readonly chatFiles: BotMailChatFilesResolver,
   ) {}
 
