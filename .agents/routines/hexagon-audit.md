@@ -61,7 +61,7 @@ violating lines); do not re-derive it by reading code.
 
 Known violations are ledgered in two places:
 
-- `LEDGER` in `scripts/checks/api/structure.mjs`
+- `LEDGER` in `scripts/checks/api/structure/ledger.mjs`
 - every `pathNot` list in `apps/api/.dependency-cruiser.cjs` that names a
   specific file (the file itself says these are ledger entries, not exemptions)
 
@@ -74,7 +74,7 @@ Count the ledgers with these exact commands, never by eye, so the number is
 comparable from one day to the next:
 
 ```bash
-grep -cE "path: 'apps/api/src/" scripts/checks/api/structure.mjs              # structure
+grep -cE "path: 'apps/api/src/" scripts/checks/api/structure/ledger.mjs       # structure
 grep -oE "'\^src/[^']*\\\\\.ts\\$'" apps/api/.dependency-cruiser.cjs | wc -l  # dependency
 ```
 

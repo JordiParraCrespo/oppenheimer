@@ -24,6 +24,12 @@ write('ignored.ts');
 checkout.git('add', '.');
 write('src/new.ts');
 
+test('what is directly in a folder is told apart: its files, and its folders', () => {
+  const { files, folders } = checkout.entries('src');
+  assert.deepEqual(files, ['a.ts', 'b.ts', 'new.ts']);
+  assert.deepEqual(folders, ['.expo', '.next', 'a', 'build', 'dist', 'node_modules']);
+});
+
 test('the files under a folder are named from the root, in order, without what an install left', () => {
   assert.deepEqual(checkout.filesUnder('src'), [
     'src/a.ts',

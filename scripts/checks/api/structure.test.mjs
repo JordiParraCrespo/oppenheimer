@@ -17,7 +17,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
-import { checkApiStructure } from './structure.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
+import { ApiStructure } from './structure.mjs';
 
 const roots = [];
 after(() => {
@@ -34,7 +35,15 @@ function check(files, options = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  return checkApiStructure(src, { root, ledger: [], clockReads: {}, ...options });
+  return resultOf(root, options);
+}
+
+/** What the check says of the `src` in `root`, with nothing owed unless a case says so. */
+function resultOf(root, { ledger = [], clockReads = {} } = {}) {
+  const structure = new ApiStructure(new Checkout(root));
+  Object.assign(structure, { src: 'src', debt: ledger, clockReads });
+  const outstanding = structure.breaches();
+  return { outstanding, modules: structure.tree.modules };
 }
 
 const kinds = (result) => result.outstanding.map((e) => e.kind).sort();
@@ -67,7 +76,7 @@ const CONFORMING = {
 test('a module that follows the contract reports nothing', () => {
   const result = check(CONFORMING);
   assert.deepEqual(result.outstanding, []);
-  assert.deepEqual(result.modules, ['widget']);
+  assert.deepEqual(result.modules, ['src/widget']);
 });
 
 test('a module with no aggregate needs no domain/ or database/', () => {
@@ -94,7 +103,7 @@ const INSIDE = {
 
 test('a module inside another is held to the same contract, by its own path', () => {
   assert.deepEqual(check(INSIDE).outstanding, []);
-  assert.deepEqual(check(INSIDE).modules, ['gallery', 'gallery/modules/widget']);
+  assert.deepEqual(check(INSIDE).modules, ['src/gallery', 'src/gallery/modules/widget']);
   const breaches = [
     ['widget.service.ts', '', 'service-at-module-root'],
     ['widget.resource.ts', '@Get()\nexport const R = {};', 'route-outside-slice'],
@@ -127,7 +136,7 @@ test('modules/ holds modules, and is one level deep', () => {
   // So a folder that is no layer is not sent into a `modules/` that the next run refuses.
   const advice = (files) =>
     check(files)
-      .outstanding.map(({ message }) => message)
+      .outstanding.map(({ says }) => says)
       .join();
   assert.match(advice({ ...CONFORMING, 'widget/cogs/cog.ts': '' }), /smaller modules in modules\//);
   assert.doesNotMatch(
@@ -332,11 +341,7 @@ test('an empty directory is a placeholder, not a layer', () => {
   }
   const empty = ['widget/application', 'widget/modules'];
   for (const folder of empty) mkdirSync(join(src, folder), { recursive: true });
-  const { outstanding } = checkApiStructure(src, {
-    root,
-    ledger: [],
-    clockReads: {},
-  });
+  const { outstanding } = resultOf(root);
   assert.deepEqual(
     outstanding.map(({ kind, path }) => [kind, path]),
     empty.map((folder) => ['empty-directory', `src/${folder}`]),
@@ -465,7 +470,7 @@ test('a ledger entry that no longer matches is itself an error', () => {
   const ledger = [
     { path: 'src/widget/gone.service.ts', kind: 'service-at-module-root', reason: 'owed' },
   ];
-  assert.deepEqual(kinds(check(CONFORMING, { ledger })), ['stale-ledger-entry']);
+  assert.deepEqual(kinds(check(CONFORMING, { ledger })), ['paid-debt']);
 });
 
 test('a ledger entry says why it is owed, or it is itself an error', () => {

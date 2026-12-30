@@ -115,8 +115,8 @@
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
-        "scripts/checks/api/structure.mjs#route-outside-slice",
-        "scripts/checks/api/structure.mjs#controller-over-cap",
+        "scripts/checks/api/structure/routes.mjs#route-outside-slice",
+        "scripts/checks/api/structure/controllers.mjs#controller-over-cap",
         "apps/api/src/config/__tests__/list-pages.integration.spec.ts"
       ],
       "review": [
@@ -129,7 +129,7 @@
     "Swagger decorators required": {
       "check": [
         "scripts/checks/api/client.mjs",
-        "scripts/checks/api/structure.mjs#controller-not-named-after-slice",
+        "scripts/checks/api/structure/controllers.mjs#controller-not-named-after-slice",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": ["excuse-is-true", "nothing-still-says-the-old-thing"],
@@ -137,7 +137,7 @@
     },
     "Validation": {
       "check": [
-        "scripts/checks/api/structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "apps/api/src/__tests__/typed-text.integration.spec.ts",
         "e2e/tests/api/typed-text.spec.ts",
         "e2e/tests/api/profile.spec.ts#refuses a handle outside the pattern"
@@ -376,7 +376,7 @@
     },
     "A list is read past its cap": {
       "check": [
-        "scripts/checks/api/structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "scripts/checks/frontend/structure/list-reads.mjs",
         "scripts/practices/failure-drawn-as-empty.mjs"
       ],
@@ -847,7 +847,7 @@
     },
     "There is no `services/`": {
       "check": [
-        "scripts/checks/api/structure.mjs#dissolved-directory",
+        "scripts/checks/api/structure/module-folders.mjs#dissolved-directory",
         "apps/api/.dependency-cruiser.cjs#only-adapters-do-io"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
@@ -873,8 +873,8 @@
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
         "scripts/practices/controller-skips-the-bus.mjs",
-        "scripts/checks/api/structure.mjs#controller-over-cap",
-        "scripts/checks/api/structure.mjs#handler-over-cap",
+        "scripts/checks/api/structure/controllers.mjs#controller-over-cap",
+        "scripts/checks/api/structure/handlers.mjs#handler-over-cap",
         "apps/api/.dependency-cruiser.cjs#no-cross-slice-imports",
         "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
         "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
@@ -952,10 +952,10 @@
     },
     "Mapper": {
       "check": [
-        "scripts/checks/api/structure.mjs#mapper-at-module-root",
-        "scripts/checks/api/structure.mjs#file-name-not-admitted",
-        "scripts/checks/api/structure.mjs#mapper-over-cap",
-        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure/mappers.mjs#mapper-over-cap",
+        "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "scripts/practices/hand-built-response.mjs"
@@ -1175,7 +1175,7 @@
     },
     "Files and functions": {
       "check": [
-        "scripts/checks/api/structure.mjs#handler-over-cap",
+        "scripts/checks/api/structure/handlers.mjs#handler-over-cap",
         "package.json#check:structure"
       ],
       "in part": "a function that grows by plain lines, with no new function beside it"
@@ -1327,7 +1327,7 @@
     "D1": {
       "check": [
         "package.json#check:api-structure",
-        "scripts/checks/api/structure.mjs#multiple-module-files",
+        "scripts/checks/api/structure/module-root.mjs#multiple-module-files",
         "scripts/checks/api/module-graph.mjs",
         "scripts/practices/event-skips-outbox.mjs"
       ],
@@ -1427,17 +1427,17 @@
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
         "scripts/practices/whole-entity-in-an-answer.mjs",
-        "scripts/checks/api/structure.mjs#mapper-at-module-root",
-        "scripts/checks/api/structure.mjs#file-name-not-admitted",
-        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
-        "scripts/checks/api/structure.mjs#mapper-over-cap"
+        "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure/mappers.mjs#mapper-over-cap"
       ],
       "review": ["outside-data-is-parsed-once", "file-does-what-its-suffix-says"],
       "in part": "a function of `domain/` that copies a shape and decides nothing, and a decorator that puts one together"
     },
     "No `as`-cast soup — narrow once, in the mapper": {
       "check": [
-        "scripts/checks/api/structure.mjs#plural-mappers-file",
+        "scripts/checks/api/structure/module-root.mjs#plural-mappers-file",
         "scripts/practices/cast.mjs"
       ],
       "review": ["outside-data-is-parsed-once"],
@@ -1578,7 +1578,7 @@
       "check": [
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/decision-outside-domain.mjs",
-        "scripts/checks/api/structure.mjs#handler-over-cap",
+        "scripts/checks/api/structure/handlers.mjs#handler-over-cap",
         "scripts/practices/block-without-its-base.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
@@ -1598,7 +1598,7 @@
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
         "scripts/practices/controller-skips-the-bus.mjs",
-        "scripts/checks/api/structure.mjs#controller-over-cap",
+        "scripts/checks/api/structure/controllers.mjs#controller-over-cap",
         "scripts/practices/undescribed-operation.mjs",
         "scripts/practices/hand-built-response.mjs",
         "apps/api/src/__tests__/route-auth-coverage.spec.ts",
@@ -1618,10 +1618,10 @@
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
         "scripts/practices/whole-entity-in-an-answer.mjs",
-        "scripts/checks/api/structure.mjs#mapper-at-module-root",
-        "scripts/checks/api/structure.mjs#file-name-not-admitted",
-        "scripts/checks/api/structure.mjs#mapper-over-cap",
-        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure/mappers.mjs#mapper-over-cap",
+        "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
@@ -1634,7 +1634,7 @@
     },
     "Lists": {
       "check": [
-        "scripts/checks/api/structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "scripts/practices/undescribed-operation.mjs",
         "scripts/practices/misdescribed-answer.mjs"
       ],
@@ -1665,8 +1665,8 @@
     },
     "Naming conventions": {
       "check": [
-        "scripts/checks/api/structure.mjs#file-name-not-admitted",
-        "scripts/checks/api/structure.mjs#file-not-named-after-slice"
+        "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure/slices.mjs#file-not-named-after-slice"
       ],
       "in part": "a name in camelCase, and one that begins with another module’s name"
     },
@@ -1763,7 +1763,7 @@
     },
     "3. Query boundaries": {
       "check": [
-        "scripts/checks/api/structure.mjs#list-route-unbounded",
+        "scripts/checks/api/structure/list-routes.mjs#list-route-unbounded",
         "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
         "scripts/practices/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter"
@@ -1825,7 +1825,7 @@
     },
     "7. DTOs and mappers": {
       "check": [
-        "scripts/checks/api/structure.mjs#response-dto-outside-mapper",
+        "scripts/checks/api/structure/responses.mjs#response-dto-outside-mapper",
         "scripts/practices/undecorated-field.mjs",
         "scripts/practices/unparsed-body.mjs",
         "scripts/practices/mapper-decides.mjs",
@@ -1834,10 +1834,10 @@
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
-        "scripts/checks/api/structure.mjs#mapper-at-module-root",
-        "scripts/checks/api/structure.mjs#file-name-not-admitted",
-        "scripts/checks/api/structure.mjs#mapper-over-cap",
-        "scripts/checks/api/structure.mjs#mapper-imports-domain-event",
+        "scripts/checks/api/structure/module-root.mjs#mapper-at-module-root",
+        "scripts/checks/api/structure/layer-files.mjs#file-name-not-admitted",
+        "scripts/checks/api/structure/mappers.mjs#mapper-over-cap",
+        "scripts/checks/api/structure/mappers.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
         "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/src/__tests__/route-documentation.spec.ts"
@@ -1870,8 +1870,8 @@
     "10. Time and money": {
       "check": [
         "scripts/practices/clock-in-domain.mjs",
-        "scripts/checks/api/structure.mjs#clock-read-unlisted",
-        "scripts/checks/api/structure.mjs#clock-arithmetic"
+        "scripts/checks/api/structure/clock.mjs#clock-read-unlisted",
+        "scripts/checks/api/structure/clock.mjs#clock-arithmetic"
       ],
       "review": ["one-instant-and-the-readers-day", "amount-is-rounded-once", "port-holds-one-job"],
       "in part": "token counts priced row by row instead of once as a tally"

@@ -47,8 +47,8 @@ Ask for / infer:
 
 **Do not work from a copy of it.** The closed set of layer directories and the
 file names each admits live in `apps/api/ARCHITECTURE.md`, and
-`pnpm check:api-structure` (`scripts/checks/api/structure.mjs`, its `LAYERS`
-table) is that table executable. Read the page, generate, then run the three
+`pnpm check:api-structure` (its `LAYERS` table, in
+`scripts/checks/api/structure/layout.mjs`) is that table executable. Read the page, generate, then run the three
 checks — they will name anything the skeleton got wrong, in the words the
 contract uses.
 

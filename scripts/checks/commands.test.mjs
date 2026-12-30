@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { EXIT } from '../lib/check.mjs';
 import { checkoutOf, ran } from '../lib/check-harness.mjs';
 import { Checkout, ROOT } from '../lib/checkout.mjs';
+import { Rule } from '../lib/rule-check.mjs';
 import { ModuleGraph } from './api/module-graph.mjs';
 import { PromptStrings } from './api/prompt-strings.mjs';
 import { PublicApi } from './api/public-api.mjs';
@@ -20,6 +21,7 @@ import { FirstLoad } from './frontend/bundle-size.mjs';
 import { ControlHeights, ROOTS } from './frontend/control-heights.mjs';
 import { ReactCompiler } from './frontend/react-compiler.mjs';
 import { Singletons } from './frontend/singletons.mjs';
+import { FrontendStructure } from './frontend/structure.mjs';
 import {
   CATALOG_FILES,
   DESIGN_SYSTEM_INDEX,
@@ -51,7 +53,7 @@ test('every check starts, and refuses an option that it does not know', () => {
     .filesUnder('scripts/checks')
     .filter((file) => file.endsWith('.mjs') && !file.endsWith('.test.mjs'))
     .filter((file) =>
-      /^export class \w+ extends Check\b/m.test(readFileSync(`${ROOT}/${file}`, 'utf8')),
+      /^export class \w+ extends (?:Rule)?Check\b/m.test(readFileSync(`${ROOT}/${file}`, 'utf8')),
     );
   assert.ok(checks.length > 0);
   for (const file of checks) {
@@ -64,6 +66,22 @@ test('every check starts, and refuses an option that it does not know', () => {
     );
     assert.equal(status, EXIT.couldNotRun, file);
     assert.match(stderr, /no-such-option/, file);
+  }
+});
+
+// Regression: a rule that its check does not list is held by nobody, and its check passes.
+test('every rule beside a check of rules is one that the check asks', async () => {
+  for (const check of [new ApiStructure(), new FrontendStructure()]) {
+    const area = check.debtFile.replace(/[^/]+$/, '');
+    const beside = [];
+    for (const file of new Checkout().filesUnder(area)) {
+      if (file.endsWith('.test.mjs')) continue;
+      const exported = Object.values(await import(`${ROOT}/${file}`));
+      beside.push(...exported.filter((one) => one.prototype instanceof Rule));
+    }
+    const namesOf = (rules) => rules.map(({ name }) => name).sort();
+    assert.ok(beside.length > 0, area);
+    assert.deepEqual(namesOf(check.rules), namesOf(beside), area);
   }
 });
 
@@ -83,6 +101,12 @@ test('the module graph names an import that is not listed', async (t) => {
 test('the API structure names a loose file in a module', async (t) => {
   const checkout = checkoutOf(t, { ...MODULE, 'apps/api/src/gadget/loose.ts': '' });
   await fails(t, new ApiStructure(checkout), /apps\/api\/src\/gadget\/loose\.ts: a module root/);
+});
+
+test('the frontend structure names a feature that is no module, and a debt that is paid', async (t) => {
+  const checkout = checkoutOf(t, { 'apps/mobile/features/gadget/lib/a.ts': '' });
+  const err = await fails(t, new FrontendStructure(checkout), /features\/gadget: not a module of/);
+  assert.match(err, /no longer breaks `one-component-per-file`; take it out of/);
 });
 
 test('the prompt strings name a sentence outside the prompts, and an entry that excuses nothing', async (t) => {

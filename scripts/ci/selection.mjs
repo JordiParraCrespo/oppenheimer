@@ -212,7 +212,7 @@ const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
   /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
-  /^scripts\/lib\/(check|checkout|text)\.mjs$/,
+  /^scripts\/lib\/(check|checkout|rule-check|source-file|text)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

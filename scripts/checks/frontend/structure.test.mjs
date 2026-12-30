@@ -2,74 +2,43 @@
  * The frontend layout contract, run against trees built for the purpose.
  *
  * Running the checker over the repository only says the repository conforms
- * today; it cannot exercise a rule nothing currently breaks. The script reads
- * the tree beside it, so each case copies it into a scratch root with a
- * minimal app and asserts on what it reports.
+ * today; it cannot exercise a rule nothing currently breaks. So each case builds a
+ * scratch repo with a minimal app and asserts on what the check says of it.
  *
  * The fixtures build `apps/web`, whose modules hold units, and `apps/mobile`,
  * whose features hold kind directories.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { EXIT } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
+import { counted } from '../../lib/text.mjs';
+import { FrontendStructure } from './structure.mjs';
 
 const roots = [];
 after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-/** The checker, and all that it imports. */
-const CHECKER = [
-  'scripts/checks/frontend/structure.mjs',
-  'scripts/checks/frontend/structure/list-reads.mjs',
-  'scripts/checks/frontend/structure/module-layout.mjs',
-  'scripts/checks/frontend/structure/query-state-slots.mjs',
-  'scripts/checks/frontend/structure/react-effects.mjs',
-  'scripts/checks/frontend/structure/reading-hooks.mjs',
-  'scripts/checks/frontend/structure/skeleton-shape.mjs',
-  'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
-  'packages/tsconfig/depcruise/frontend-modules.cjs',
-  '.agents/hooks/file-kinds.mjs',
-  '.agents/hooks/is-main.mjs',
-  'scripts/lib/check.mjs',
-  'scripts/lib/checkout.mjs',
-  'scripts/lib/text.mjs',
-];
-
 /**
- * The checker's report on a scratch repo that holds `apps/web` with `files`
+ * What the check says of a scratch repo that holds `apps/web` with `files`
  * (paths under the app), the kernel module `users` and the product module
- * `things`. `extra` holds files at other paths of the repo.
+ * `things`. `extra` holds files at other paths of the repo, and `owed` the lists
+ * of what is known, which are empty unless a case says so.
  */
-function check(files, extra = {}) {
+function check(files, extra = {}, { debt = [], slabDebt = new Map() } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'oppenheimer-structure-'));
   roots.push(root);
-  for (const path of CHECKER) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    copyFileSync(new URL(`../../../${path}`, import.meta.url), join(root, path));
-  }
-  // The effects are found with TypeScript.
-  mkdirSync(join(root, 'node_modules'));
-  symlinkSync(
-    fileURLToPath(new URL('../../../node_modules/typescript', import.meta.url)),
-    join(root, 'node_modules/typescript'),
-  );
   // A module of an app is named after one of the kernel or of the product package.
   mkdirSync(join(root, 'packages/frontend/core/src/modules/users'), { recursive: true });
   mkdirSync(join(root, 'packages/frontend/consumer/src/modules/things'), { recursive: true });
-  const base = {
+  const all = {
     // Every frontend surface carries an ARCHITECTURE.md; give the fixture its own.
     'apps/web/ARCHITECTURE.md': '# web\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
-    // The repository's own list names files that the fixture does not have.
-    'scripts/checks/frontend/structure/debt.mjs': 'export const STRUCTURE_DEBT = new Map();\n',
-  };
-  const all = {
-    ...base,
     ...Object.fromEntries(Object.entries(files).map(([path, body]) => [`apps/web/${path}`, body])),
     ...extra,
   };
@@ -78,10 +47,14 @@ function check(files, extra = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents);
   }
-  const run = spawnSync(process.execPath, [join(root, 'scripts/checks/frontend/structure.mjs')], {
-    encoding: 'utf8',
-  });
-  return { status: run.status, report: `${run.stdout}${run.stderr}` };
+  const structure = Object.assign(new FrontendStructure(new Checkout(root)), { debt, slabDebt });
+  const problems = structure.problems();
+  if (problems.length === 0) return { status: EXIT.passed, report: structure.summary() };
+  const lines = problems.map((problem) => `  ✖ ${problem}`);
+  return {
+    status: EXIT.failed,
+    report: [`${structure.name}: ${counted(problems.length, 'problem')}`, ...lines].join('\n'),
+  };
 }
 
 /** Files of the phone app, at paths under `apps/mobile`, for `check`'s `extra`. */
@@ -199,6 +172,22 @@ export function ThingsScreen() {
 `,
   });
   assert.doesNotMatch(report, /subscribes to/);
+});
+
+test('two queries held for a child each are both reported', () => {
+  const { report } = checkPhone({
+    'features/things/screens/things.tsx': `import { useThings, useUsers } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '@/features/things/sections/thing-list';
+import { UserList } from '@/features/things/sections/user-list';
+export function ThingsScreen() {
+  const things = useThings();
+  const users = useUsers();
+  return <Page><ThingList rows={things.data} /><UserList rows={users.data} /></Page>;
+}
+`,
+  });
+  assert.match(report, /subscribes to `things` only to hand it to <ThingList \/>/);
+  assert.match(report, /subscribes to `users` only to hand it to <UserList \/>/);
 });
 
 test('a screen that imports its one section from `../sections/` is reported too; one that reads the value itself passes', () => {
@@ -1236,9 +1225,7 @@ const SLAB = '<Skeleton className="h-60 w-full" />';
 // A file the fixture's own SLAB_DEBT holds to one slab: the repository's
 // list is empty, so the count is exercised on a list written for the case.
 const DEBTOR = 'src/things/old-list/old-list.tsx';
-const DEBT = {
-  'scripts/checks/frontend/structure/skeleton-slab-debt.mjs': `export const SLAB_DEBT = new Map([['apps/web/${DEBTOR}', 1]]);\n`,
-};
+const DEBT = { slabDebt: new Map([[`apps/web/${DEBTOR}`, 1]]) };
 
 test('a slab placeholder is reported with its file and line, in the design system too', () => {
   const { report } = check(
@@ -1252,16 +1239,16 @@ test('a slab placeholder is reported with its file and line, in the design syste
 });
 
 test('a debt-listed file is held to its count: one more slab is reported, as many pass', () => {
-  assert.doesNotMatch(check({ [DEBTOR]: slabbed(SLAB) }, DEBT).report, /old-list\.tsx.*slab/);
+  assert.doesNotMatch(check({ [DEBTOR]: slabbed(SLAB) }, {}, DEBT).report, /old-list\.tsx.*slab/);
   assert.match(
-    check({ [DEBTOR]: slabbed(SLAB, SLAB) }, DEBT).report,
+    check({ [DEBTOR]: slabbed(SLAB, SLAB) }, {}, DEBT).report,
     /old-list\.tsx:\d+: Skeleton is a slab/,
   );
 });
 
 test('a debt-listed file with fewer slabs than its count asks for the count to come down', () => {
   assert.match(
-    check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, DEBT).report,
+    check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, {}, DEBT).report,
     /old-list\.tsx: holds 0 slabs, SLAB_DEBT says 1 — lower its count/,
   );
 });
@@ -1395,11 +1382,13 @@ export function ThingRows() {
 // One rule owed is not leave to break the others, nor to keep a line that has been paid.
 test('a file in the debt passes for the rule it owes, and fails for another or for one it has paid', () => {
   const TWO = 'export function ThingList() {}\nexport function ThingRow() {}\n';
-  const owing = (rules) => ({
-    'scripts/checks/frontend/structure/debt.mjs': `export const STRUCTURE_DEBT = new Map([['apps/mobile/features/things/components/thing.tsx', ${JSON.stringify(rules)}]]);\n`,
-  });
-  const things = (body, rules) =>
-    check({}, { ...onThePhone({ 'features/things/components/thing.tsx': body }), ...owing(rules) });
+  const things = (body, kinds) =>
+    check({}, onThePhone({ 'features/things/components/thing.tsx': body }), {
+      debt: kinds.map((kind) => ({
+        path: 'apps/mobile/features/things/components/thing.tsx',
+        kind,
+      })),
+    });
 
   const owed = things(TWO, ['one-component-per-file']);
   assert.equal(owed.status, 0, owed.report);
