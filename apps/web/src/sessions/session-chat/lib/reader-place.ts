@@ -6,7 +6,7 @@ interface ReaderPlace {
   offset: number;
 }
 
-/** Kept as long as the chat is (`session-chats.ts`); none for a reader at the latest. */
+/** Kept as long as the chat is (the module's `lib/session-chats.ts`); none for a reader at the latest. */
 const places = new WeakMap<SessionChat, ReaderPlace>();
 
 /** The turn the reader left the chat on, if they were up in it. */

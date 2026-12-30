@@ -134,7 +134,8 @@ func (f *follower) askOlder(before int64) {
 // last, and where the first of them starts. It holds fewer once the next would
 // send more than chat.OlderSendMax, or once it has read olderReadMax: a page of
 // screenshots is short because of what it sends, never of what its lines hold.
-// Nothing, and nothing older, when the file cannot be read.
+// A read that fails keeps the turns read before it, to be asked again from
+// there; with none, nothing, and nothing older.
 func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	back, err := openTurnsBack(f.path, end, f.opens)
 	if err != nil {
@@ -154,6 +155,9 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	for len(page) < chat.OlderTurns {
 		got, ok, err := back.Next()
 		if err != nil {
+			if len(page) > 0 {
+				break
+			}
 			return nil, 0
 		}
 		opened, far := false, false

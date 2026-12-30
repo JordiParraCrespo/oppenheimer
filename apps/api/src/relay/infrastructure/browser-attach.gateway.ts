@@ -14,6 +14,8 @@ import {
   type AttachmentInputReceivedMessage,
   type AttachServerMessage,
   attachClientMessageSchema,
+  CHAT_IMAGE_ANSWER_WAIT_MS,
+  CHAT_IMAGES_IN_FLIGHT_MAX,
   type ChatImageRef,
 } from '@oppenheimer/shared/protocol';
 
@@ -86,12 +88,6 @@ const BROWSER_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
  * has not come: longer than the host takes to read and send one.
  */
 const HISTORY_ASK_WAIT_MS = 15_000;
-
-/** How many of a chat's images one browser may wait on at a time. */
-const CHAT_IMAGES_IN_FLIGHT = 8;
-
-/** How long an image that never came holds its place among them. */
-const CHAT_IMAGE_WAIT_MS = 15_000;
 
 /**
  * How often an open attachment is judged again, the way its ticket was. What
@@ -662,7 +658,7 @@ class BrowserAttachment implements AttachmentSink {
   }
 
   /**
-   * The reader scrolled to the top of the chat and asks for the turns before
+   * The reader nears the top of the chat and asks for the turns before
    * `before`: passed to a runner that sends its conversation tail first,
    * which is the only one that ever said where it starts. A browser the chat
    * is not for asks nothing of the host.
@@ -675,15 +671,17 @@ class BrowserAttachment implements AttachmentSink {
   /**
    * The chat draws an image its entries only name and asks for its preview:
    * passed to a runner that answers, for a browser the chat is for. At most
-   * `CHAT_IMAGES_IN_FLIGHT` wait at once: each answer rides the host's link
+   * `CHAT_IMAGES_IN_FLIGHT_MAX` wait at once: each answer rides the host's link
    * ahead of its PTY frames, so a guest asking for hundreds would hold up the
    * owner's terminals. The console asks for fewer than that at a time.
    */
   private chatImageAsk(ref: ChatImageRef): void {
     if (!this.attached || this.attachmentId === null || !this.chatAsksImages()) return;
-    const now = Date.now();
-    this.chatImagesAskedAt = this.chatImagesAskedAt.filter((at) => now - at < CHAT_IMAGE_WAIT_MS);
-    if (this.chatImagesAskedAt.length >= CHAT_IMAGES_IN_FLIGHT) return;
+    const now = performance.now();
+    this.chatImagesAskedAt = this.chatImagesAskedAt.filter(
+      (at) => now - at < CHAT_IMAGE_ANSWER_WAIT_MS,
+    );
+    if (this.chatImagesAskedAt.length >= CHAT_IMAGES_IN_FLIGHT_MAX) return;
     this.chatImagesAskedAt.push(now);
     this.link.send({
       type: 'attachment.chat.image',

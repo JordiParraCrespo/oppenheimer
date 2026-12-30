@@ -332,8 +332,8 @@ type planWindow struct {
 	ResetsAt      int64   `json:"resets_at"`
 }
 
-// chatReader reads one rollout from its start. It keeps the model the turn
-// runs (`turn_context`), and the entries each call became, so its output
+// chatReader reads one rollout, from its start or from where a turn opens
+// (OpensTurn). It keeps the model the turn runs (`turn_context`), and the entries each call became, so its output
 // lands on each.
 type chatReader struct {
 	model string

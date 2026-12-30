@@ -28,8 +28,9 @@ type Source interface {
 	// path, or "" while there is none yet. False when this session can have
 	// none (a conversation with no name to find it by).
 	Finder(session domain.Session) (func() string, bool)
-	// Transcriber reads one file from its start; a new one is made each time
-	// the history starts over.
+	// Transcriber reads one file, from its start or, for a TurnCutter, from
+	// where a turn opens; a new one is made each time the history starts over,
+	// and for each turn of an older page.
 	Transcriber() Transcriber
 }
 

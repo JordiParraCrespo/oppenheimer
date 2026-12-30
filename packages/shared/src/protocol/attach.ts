@@ -114,7 +114,7 @@ export const attachDeviceSelectSchema = z.object({
 
 /**
  * The turns of the chat before `before`, the offset the console holds its
- * conversation from (`chat`'s `before`): the reader scrolled to its top.
+ * conversation from (`chat`'s `before`): the reader nears its top.
  * Relayed as `attachment.chat.older`; answered with `chat` batches marked
  * `older`.
  */
