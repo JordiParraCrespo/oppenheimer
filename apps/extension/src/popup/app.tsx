@@ -127,6 +127,7 @@ export function App() {
                     <IconButton
                       size="xs"
                       aria-label={t('clearSearch')}
+                      title={t('clearSearch')}
                       onClick={() => setQuery('')}
                     >
                       <X />
@@ -149,38 +150,25 @@ export function App() {
         </div>
         <main key={view} className="min-h-32 flex-1 overflow-y-auto px-4 pb-3">
           {empty && (term || state.status?.ok) ? (
-            <EmptyState compact>
-              <EmptyState.Header>
-                <EmptyState.Media variant="icon">
-                  {term ? <Search /> : <CircleCheck />}
-                </EmptyState.Media>
-                <EmptyState.Title>
-                  {term ? t('noMatches') : history ? t('noDone') : t('clear.title')}
-                </EmptyState.Title>
-                {term ? (
-                  <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
-                    {t('clearSearch')}
-                  </Button>
-                ) : (
-                  !history && (
-                    <EmptyState.Description>{t('clear.nothingRunning')}</EmptyState.Description>
-                  )
-                )}
-              </EmptyState.Header>
-            </EmptyState>
-          ) : history ? (
-            <Section term={term} title={t('groups.done')} sessions={done} now={now} />
+            <ListEmpty term={term} history={history} onClearSearch={() => setQuery('')} />
           ) : (
             <>
-              {!term && state.status?.ok && !needsYou.length && running.length > 0 && (
+              {history ? (
+                <Section term={term} title={t('groups.done')} sessions={done} now={now} />
+              ) : null}
+              {!history && !term && state.status?.ok && !needsYou.length && running.length > 0 && (
                 <div className="flex items-center gap-2 px-1 py-2 text-sm text-fg-muted">
                   <CircleCheck className="size-4 text-success" />
                   <strong className="text-fg">{t('clear.title')}</strong>
                   {t('clear.stillRunning', { count: running.length })}
                 </div>
               )}
-              <Section term={term} title={t('groups.needsYou')} sessions={needsYou} now={now} />
-              <Section term={term} title={t('groups.running')} sessions={running} now={now} />
+              {history ? null : (
+                <>
+                  <Section term={term} title={t('groups.needsYou')} sessions={needsYou} now={now} />
+                  <Section term={term} title={t('groups.running')} sessions={running} now={now} />
+                </>
+              )}
             </>
           )}
         </main>
@@ -193,6 +181,50 @@ export function App() {
         />
       </div>
     </TooltipProvider>
+  );
+}
+
+/**
+ * A view with nothing to show: no match for the search, with the way out;
+ * nothing finished yet; or nothing needing you or running.
+ */
+function ListEmpty({
+  term,
+  history,
+  onClearSearch,
+}: {
+  term: string;
+  history: boolean;
+  onClearSearch: () => void;
+}) {
+  const { t } = useTranslation();
+  if (term) {
+    return (
+      <EmptyState compact>
+        <EmptyState.Header>
+          <EmptyState.Media variant="icon">
+            <Search />
+          </EmptyState.Media>
+          <EmptyState.Title>{t('noMatches')}</EmptyState.Title>
+          <Button variant="secondary" size="sm" onClick={onClearSearch}>
+            {t('clearSearch')}
+          </Button>
+        </EmptyState.Header>
+      </EmptyState>
+    );
+  }
+  return (
+    <EmptyState compact>
+      <EmptyState.Header>
+        <EmptyState.Media variant="icon">
+          <CircleCheck />
+        </EmptyState.Media>
+        <EmptyState.Title>{history ? t('noDone') : t('clear.title')}</EmptyState.Title>
+        {history ? null : (
+          <EmptyState.Description>{t('clear.nothingRunning')}</EmptyState.Description>
+        )}
+      </EmptyState.Header>
+    </EmptyState>
   );
 }
 
