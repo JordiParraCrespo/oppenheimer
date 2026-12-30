@@ -8,7 +8,7 @@ import {
 import { z } from 'zod';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
-import { NOT_ON_A_GITHUB_ASK } from '../../domain/github/bot-github-ask.policy';
+import { NOT_ON_A_GITHUB_ASK } from '../../domain/channels/bot-github-answer.policy';
 import { VISUALS_PER_TURN } from '../../domain/messages/bot-visual.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
