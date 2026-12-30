@@ -969,9 +969,18 @@ describe('Qwen Code asks', () => {
       head: `Shell ${RISKY} (Risky one)`,
       cut: null,
     });
-    expect(offered(prompt)?.map(([kind]) => kind)).toEqual(['once', 'always', 'always', 'deny']);
     const turn = waitingOn('Bash', { command: RISKY, description: 'Risky one' });
     expect(pendingPermission(turn, prompt)?.call?.target).toBe(RISKY);
+    const wide = readPermissionPrompt(qwen, qwenScreens.command);
+    expect(offered(wide)?.map(([kind]) => kind)).toEqual(['once', 'always', 'always', 'deny']);
+  });
+
+  // What breaks this: a dialog not known for one because its question is cut to
+  // fit, or a choice between two rows that read the same.
+  it('reads one cut to a phone, and leaves the rows it cannot tell apart to the terminal', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.commandCut);
+    expect(prompt?.head).toBe(`Shell ${RISKY} (Risky one)`);
+    expect(offered(prompt)?.map(([kind]) => kind)).toEqual(['once', 'mode', 'mode', 'deny']);
   });
 
   it('finds the call of a command its screen shows part of', () => {

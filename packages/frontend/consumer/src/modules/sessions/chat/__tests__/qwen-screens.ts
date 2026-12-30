@@ -336,3 +336,33 @@ export const failedNarrow: readonly string[] = [
   '  Context 4.6% used',
   '  4.6% used',
 ];
+
+/** On a phone, its question and both "Always allow" rows cut to fit. */
+export const commandCut = [
+  '    /reload-plugins to apply updates.',
+  '  ●︎ Read context files:',
+  '    ~/.qwen/output-language.md',
+  '',
+  '  > curl it',
+  '',
+  '  ◆︎ Asking.',
+  '  ? Shell rm -rf build && python3 -c ←',
+  "    'print(1)' && git push --force",
+  '    origin main (Risky one)',
+  '',
+  '     rm -rf build && python3 -c',
+  "     'print(1)' && git push",
+  '     --force origin main',
+  '',
+  "   Allow execution of: 'rm, python…",
+  '',
+  '   › 1. Yes, allow once',
+  "     2. Always allow run 'rm *' co…",
+  "     3. Always allow run 'rm *' co…",
+  '     4. No, suggest changes (esc)',
+  '',
+  '',
+  '',
+  '',
+  '  ⠏ Waiting for user confirmation...',
+];

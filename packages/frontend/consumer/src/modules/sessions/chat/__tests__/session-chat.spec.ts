@@ -2356,3 +2356,20 @@ it('ends a turn stopped on its last call, and not on one of several still runnin
     { kind: 'notice', notice: 'interrupted' },
   ]);
 });
+
+// What breaks this: the second message typed before the first one's Enter,
+// which sent both as one prompt ("curl ithello two").
+it('types a message sent right after another only once that one has gone', () => {
+  vi.useFakeTimers();
+  for (const clear of [undefined, { keys: '\u0015', settleMs: 100 }]) {
+    const typed: string[] = [];
+    const chat = new SessionChat();
+    chat.connect((data) => typed.push(data), undefined, { clear });
+    chat.post('curl it');
+    chat.post('hello two');
+    vi.advanceTimersByTime(1000);
+    const cleared = clear ? [clear.keys] : [];
+    expect(typed).toEqual([...cleared, 'curl it', '\r', ...cleared, 'hello two', '\r']);
+  }
+  vi.useRealTimers();
+});

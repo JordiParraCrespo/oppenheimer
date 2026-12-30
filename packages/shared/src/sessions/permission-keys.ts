@@ -239,7 +239,7 @@ const OPENCODE: PermissionPromptSpec = {
  * leave the mode too, which stays the terminal's.
  */
 const QWEN: PermissionPromptSpec = {
-  titles: [/^Apply this change\?$/, /^Do you want to proceed\?$/, /^Allow execution of\b.*\?$/],
+  titles: [/^Apply this change\?$/, /^Do you want to proceed\?$/, /^Allow execution of\b.*[?…]$/u],
   choices: [
     { kind: 'once', label: /^Yes, allow once$/ },
     { kind: 'always', label: /^(?:Yes, allow always|Always allow)\b/ },

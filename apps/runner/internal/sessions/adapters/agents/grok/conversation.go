@@ -143,7 +143,9 @@ type chatReader struct {
 	runFiles []json.RawMessage
 	runID    string
 	runAt    string
-	tools    map[string]*toolCall
+	// unanswered is whether a prompt was the last thing Grok wrote.
+	unanswered bool
+	tools      map[string]*toolCall
 }
 
 func (g *chatReader) Line(raw []byte, max int) [][]byte {
@@ -159,8 +161,14 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		var out [][]byte
 		if kind != g.run || kind == "user" && apart(g.runAt, at) {
 			out = g.flush(max)
+			// Grok writes nothing of a turn stopped before its first word: a
+			// prompt follows a prompt.
+			if kind == "user" && g.unanswered && apart(g.runAt, at) {
+				out = append(out, interrupted(id+":stopped", at)...)
+			}
 			g.run, g.runID, g.runAt = kind, id, at
 		}
+		g.unanswered = kind == "user"
 		if update.Meta.ModelID != "" {
 			g.model = update.Meta.ModelID
 		}
@@ -178,9 +186,11 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		return out
 	case "tool_call", "tool_call_update":
 		out := g.flush(max)
+		g.unanswered = false
 		return append(out, g.call(update, at)...)
 	case "turn_completed":
 		out := g.flush(max)
+		g.unanswered = false
 		if said := failure(update); said != "" {
 			cut, truncated := chat.Truncate("**Error**: "+said, chat.TextMax)
 			out = append(out, g.stop(at)...)
@@ -189,8 +199,7 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		if update.StopReason != "cancelled" {
 			return out
 		}
-		return append(append(out, g.stop(at)...),
-			chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})...)
+		return append(append(out, g.stop(at)...), interrupted(id, at)...)
 	case "plan":
 		out := g.flush(max)
 		var todos []any
@@ -201,6 +210,11 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		return append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
 	}
 	return nil
+}
+
+// interrupted is the line that says the person stopped the turn.
+func interrupted(id, at string) [][]byte {
+	return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 }
 
 // apart is whether two pieces of what the person sent are two messages: Grok

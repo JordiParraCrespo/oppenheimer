@@ -166,11 +166,14 @@ export function readPermissionPrompt(
   const { title, at: titleAt, end: titleEnd } = titled;
 
   const options: PermissionOption[] = [];
-  for (const [index, row] of found.entries()) {
-    const label = row.label.replace(KEY_HINT, '').trim();
+  const labels = found.map((row) => row.label.replace(KEY_HINT, '').trim());
+  for (const [index, label] of labels.entries()) {
     const rule = spec.choices.find((choice) => choice.label.test(label));
     if (!rule) return null;
-    options.push({ label, kind: rule.kind, index, key: rule.key ?? null });
+    // Cut to the same words on a narrow screen, two rows cannot be told apart
+    // (Qwen Code's "in this project" and "for this user"): the terminal's to answer.
+    const twin = label.endsWith('…') && labels.indexOf(label) !== labels.lastIndexOf(label);
+    options.push({ label, kind: twin ? 'mode' : rule.kind, index, key: rule.key ?? null });
   }
   const allows = options.some((option) => option.kind === 'once');
   const refuses = options.some((option) => option.kind === 'deny' || option.kind === 'decline');

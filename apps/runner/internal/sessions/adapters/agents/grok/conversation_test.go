@@ -207,11 +207,15 @@ func TestAFailedTurnSaysWhy(t *testing.T) {
 }
 
 // A message stopped before Grok's first word, and the one sent after it, are
-// two. Regression: read again, both were one prompt, "thinkhello".
+// two, with the stop between. Regression: read again, both were one prompt,
+// "thinkhello", and the turn said nothing of having been stopped.
 func TestAStoppedMessageIsNotJoinedToTheNext(t *testing.T) {
 	got := entriesOf(t, promptAt(began, "think"), promptAt(began+5022000, "hello "), promptAt(began+5022400, "again"))
-	if len(got) != 2 || chattest.Block(got[0])["text"] != "think" || chattest.Block(got[1])["text"] != "hello again" {
+	if len(got) != 3 || chattest.Block(got[0])["text"] != "think" || chattest.Block(got[2])["text"] != "hello again" {
 		t.Fatalf("entries = %v, want two prompts, the second whole", got)
+	}
+	if message, _ := got[1]["message"].(map[string]any); message["content"] != "[Request interrupted by user]" {
+		t.Fatalf("between them = %v, want the stop", got[1])
 	}
 }
 

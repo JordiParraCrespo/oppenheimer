@@ -212,6 +212,8 @@ export class SessionChat {
   private bracketed = false;
   private stop = ESCAPE;
   private stopAgainMs: number | null = null;
+  /** When the message being typed is past its Enter, for the next one to start. */
+  private typedAt = 0;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -615,22 +617,29 @@ export class SessionChat {
     const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files, images);
-    const typeMessage = () => {
-      // Several lines go as one paste, so a newline in them is not Enter.
-      if (!empty) type(this.bracketed || message.includes('\n') ? pasted(message) : message);
-      setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
-    };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
     // an Up arrow), which the message would be sent joined to: the clear keys
     // go first, and the words once the agent has acted on them, since words
     // in the same burst land in the prompt it has not emptied yet. Not with
     // files: their paths are already in the prompt, pasted for this message.
-    if (!empty && !withFiles && this.clear) {
-      type(this.clear.keys);
-      setTimeout(typeMessage, this.clear.settleMs);
-    } else {
-      typeMessage();
-    }
+    const clear = !empty && !withFiles ? this.clear : null;
+    const typeMessage = () => {
+      // Several lines go as one paste, so a newline in them is not Enter.
+      if (!empty) type(this.bracketed || message.includes('\n') ? pasted(message) : message);
+      setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
+    };
+    const typeAll = () => {
+      if (!clear) return typeMessage();
+      type(clear.keys);
+      setTimeout(typeMessage, clear.settleMs);
+    };
+    // Sent on the heels of another, a message waits for that one's Enter:
+    // typed before it, the two are one prompt.
+    const now = Date.now();
+    const wait = Math.max(0, this.typedAt - now);
+    this.typedAt = now + wait + (clear?.settleMs ?? 0) + 2 * SUBMIT_AFTER_TEXT_MS;
+    if (wait > 0) setTimeout(typeAll, wait);
+    else typeAll();
   }
 
   /**
