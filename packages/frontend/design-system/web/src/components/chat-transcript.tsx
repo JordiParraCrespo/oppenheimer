@@ -247,7 +247,8 @@ function ChatMention({
 type TurnState = 'working' | 'done' | 'stopped' | 'interrupted' | 'resumed';
 
 type TurnHeaderLabels = {
-  working: string;
+  /** A node, for work whose words change as it goes (a session's start). */
+  working: React.ReactNode;
   worked: string;
   stopped: string;
   interrupted: string;
