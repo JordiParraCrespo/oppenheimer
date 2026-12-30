@@ -93,8 +93,8 @@ export class SentMessages {
    * A message just typed, after the turn `after` (none when the chat has no
    * turn yet). `into` is the step count of that turn when it is still
    * running: the agent takes such a message at its next call, into that
-   * turn, where it opens no prompt, so the turn's next step lets it go.
-   * Its wait starts at the next `pace`.
+   * turn. Claude Code's comes back as a prompt; for one that does not, the
+   * turn's next step lets it go. Its wait starts at the next `pace`.
    */
   start(
     text: string,

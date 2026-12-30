@@ -1435,7 +1435,7 @@ describe('a message on its way', () => {
   });
 
   // A message sent into the turn under way showed nothing until the agent
-  // took it: the agent takes it at its next call, where it opens no prompt.
+  // took it: the agent takes it at its next call, where not every agent writes a prompt.
   it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
