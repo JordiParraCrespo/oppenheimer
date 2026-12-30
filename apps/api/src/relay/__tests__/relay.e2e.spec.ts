@@ -45,6 +45,7 @@ import type {
 } from '../../sessions/application/session-lookup.port';
 import { RelayHostBrowserAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-computer.adapter';
+import { sessionShareAdmissionFake } from '../../sessions/modules/sharing/__tests__/sharing-ports.spec-support';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
 import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
@@ -202,10 +203,10 @@ async function boot(): Promise<World> {
       .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
     settleStops: vi.fn().mockResolvedValue(undefined),
   };
+  const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
   const lookup: SessionLookupPort = {
     findAttachTarget: async (id) =>
       id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' } : null,
-    shareAdmits: vi.fn().mockResolvedValue(false),
     findCredentialTarget: vi.fn().mockResolvedValue(null),
   };
   const workspaces_: WorkspaceLookupPort = {
@@ -240,6 +241,7 @@ async function boot(): Promise<World> {
   );
   const browsers = new BrowserAttachGateway(
     cache,
+    shares,
     lookup,
     registry,
     workspaces_,

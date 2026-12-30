@@ -1778,34 +1778,6 @@ export const restoreProject = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * What a shared session’s address opens
- *
- * The session’s name and state, what the share lets the caller do and until when, and who shared it.
- */
-export const findSharedSession = <ThrowOnError extends boolean = false>(options: Options<FindSharedSessionData, ThrowOnError>): RequestResult<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError> => (options.client ?? client).post<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError>({
-    url: '/api/v1/shared-sessions/lookup',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Mint a terminal ticket for a shared session
- *
- * Single use, 60 seconds, the agent’s window (0) only, as `POST /sessions/{id}/attach-ticket`. The relay re-checks the share, and that whoever shared it may still open the session, at redemption and every minute after.
- */
-export const issueSharedAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueSharedAttachTicketData, ThrowOnError>): RequestResult<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError>({
-    url: '/api/v1/shared-sessions/attach-ticket',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * List the sessions in the caller’s workspace
  *
  * Last activity first unless `sort` says otherwise. Each session’s `state` is the derived group the sidebar shows; `lifecycle` is the stored fold of its log.
@@ -1892,58 +1864,6 @@ export const findSessionTranscript = <ThrowOnError extends boolean = false>(opti
 export const issueAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueAttachTicketData, ThrowOnError>): RequestResult<IssueAttachTicketResponses, IssueAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueAttachTicketResponses, IssueAttachTicketErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/sessions/{id}/attach-ticket',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Set who a session is shared with
- *
- * The people a share for specific people names, nothing else changed. To remove the last one, stop sharing.
- */
-export const setSessionSharePeople = <ThrowOnError extends boolean = false>(options: Options<SetSessionSharePeopleData, ThrowOnError>): RequestResult<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError> => (options.client ?? client).patch<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share/people',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Stop sharing this session
- *
- * Its address opens nothing again, and a terminal already open through it closes within a minute. Sharing again makes a new address.
- */
-export const stopSessionShare = <ThrowOnError extends boolean = false>(options: Options<StopSessionShareData, ThrowOnError>): RequestResult<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError> => (options.client ?? client).delete<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
-    ...options
-});
-
-/**
- * How this session is shared
- *
- * Its address, who may open it, what they may do and until when; `null` if it is not shared.
- */
-export const findSessionShare = <ThrowOnError extends boolean = false>(options: Options<FindSessionShareData, ThrowOnError>): RequestResult<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError> => (options.client ?? client).get<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
-    ...options
-});
-
-/**
- * Share this session’s terminal
- *
- * Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.
- */
-export const putSessionShare = <ThrowOnError extends boolean = false>(options: Options<PutSessionShareData, ThrowOnError>): RequestResult<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError> => (options.client ?? client).put<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -3035,6 +2955,86 @@ export const findSessionPorts = <ThrowOnError extends boolean = false>(options: 
 export const issueSessionPreview = <ThrowOnError extends boolean = false>(options: Options<IssueSessionPreviewData, ThrowOnError>): RequestResult<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError> => (options.client ?? client).post<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/sessions/{id}/previews',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Mint a terminal ticket for a shared session
+ *
+ * Single use, 60 seconds, the agent’s window (0) only, as `POST /sessions/{id}/attach-ticket`. The relay re-checks the share, and that whoever shared it may still open the session, at redemption and every minute after.
+ */
+export const issueSharedAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueSharedAttachTicketData, ThrowOnError>): RequestResult<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError>({
+    url: '/api/v1/shared-sessions/attach-ticket',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Stop sharing this session
+ *
+ * Its address opens nothing again, and a terminal already open through it closes within a minute. Sharing again makes a new address.
+ */
+export const stopSessionShare = <ThrowOnError extends boolean = false>(options: Options<StopSessionShareData, ThrowOnError>): RequestResult<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError> => (options.client ?? client).delete<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options
+});
+
+/**
+ * How this session is shared
+ *
+ * Its address, who may open it, what they may do and until when; `null` if it is not shared.
+ */
+export const findSessionShare = <ThrowOnError extends boolean = false>(options: Options<FindSessionShareData, ThrowOnError>): RequestResult<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError> => (options.client ?? client).get<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options
+});
+
+/**
+ * Share this session’s terminal
+ *
+ * Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.
+ */
+export const putSessionShare = <ThrowOnError extends boolean = false>(options: Options<PutSessionShareData, ThrowOnError>): RequestResult<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError> => (options.client ?? client).put<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set who a session is shared with
+ *
+ * The people a share for specific people names, nothing else changed. To remove the last one, stop sharing.
+ */
+export const setSessionSharePeople = <ThrowOnError extends boolean = false>(options: Options<SetSessionSharePeopleData, ThrowOnError>): RequestResult<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError> => (options.client ?? client).patch<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share/people',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * What a shared session’s address opens
+ *
+ * The session’s name and state, what the share lets the caller do and until when, and who shared it.
+ */
+export const findSharedSession = <ThrowOnError extends boolean = false>(options: Options<FindSharedSessionData, ThrowOnError>): RequestResult<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError> => (options.client ?? client).post<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError>({
+    url: '/api/v1/shared-sessions/lookup',
     ...options,
     headers: {
         'Content-Type': 'application/json',

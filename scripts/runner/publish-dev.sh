@@ -29,12 +29,9 @@ KEY="${2:?$usage}"
 CHANNEL="${3:-stable}"
 SSH_HOST="${DEV_SSH_HOST:?set DEV_SSH_HOST to the server (e.g. oppenheimer-dev)}"
 HOSTNAME_PUBLIC="${DEV_HOSTNAME:?set DEV_HOSTNAME to the public hostname (e.g. dev.example.com)}"
-SIGN="$(cd "$(dirname "$0")" && pwd)/sign-release.sh"
+# shellcheck source=scripts/runner/publish-common.sh
+. "$(dirname "$0")/publish-common.sh"
 
-die() {
-	echo "error: $*" >&2
-	exit 1
-}
 [ -r "$KEY" ] || die "cannot read the release key $KEY"
 case "$CHANNEL" in
 stable | beta) ;;
@@ -53,25 +50,13 @@ else
 		-p "runner_${VERSION}_*.tar.gz" -p SHA256SUMS -p install.sh -p "$CHANNEL.json"
 fi
 for f in "${files[@]}"; do [ -s "$work/$f" ] || die "runner-v$VERSION has no $f"; done
-jq -e --arg v "$VERSION" --arg c "$CHANNEL" '.version == $v and .channel == $c' "$work/$CHANNEL.json" >/dev/null ||
-	die "$CHANNEL.json is not the $CHANNEL manifest of $VERSION"
+check_manifest "$work" "$VERSION" "$CHANNEL"
 
-# The key must be one the installer, and so the binaries, carry: a release
-# signed by a key its own runners do not trust installs, then never updates.
-SIGNING_PUB="$("$SIGN" --pubkey "$KEY" | tr -d '\n')"
+# The keys the installer carries are the ones the binaries do.
 keys="$(sed -n 's/^RELEASE_PUBLIC_KEYS="\([^"]*\)"$/\1/p' "$work/install.sh" | head -n1)"
-case " $keys " in
-*" $SIGNING_PUB "*) ;;
-*) die "runner-v$VERSION was built with RELEASE_PUBLIC_KEYS=\"$keys\", which does not include $KEY's public key ($SIGNING_PUB)" ;;
-esac
-
-"$SIGN" "$work/$CHANNEL.json" "$KEY"
-"$SIGN" --verify "$work/$CHANNEL.json" "$work/$CHANNEL.json.sig" "$keys" || die "the signature just made does not verify"
+sign_manifest "$work/$CHANNEL.json" "$KEY" "$keys"
 
 echo "==> publishing runner $VERSION ($CHANNEL) to $SSH_HOST"
-# COPYFILE_DISABLE keeps macOS's tar from adding AppleDouble entries, which
-# the server refuses as files no manifest names.
 # shellcheck disable=SC2086 # PUBLISH_FLAGS is a flag list, split on purpose
-(cd "$work" && COPYFILE_DISABLE=1 tar -cf - -- *) |
-	ssh "admin@$SSH_HOST" sudo -u deploy oppctl publish-release ${PUBLISH_FLAGS:-} -
+send_release "$work" "$SSH_HOST" publish-release ${PUBLISH_FLAGS:-}
 echo "==> https://$HOSTNAME_PUBLIC/install.sh serves runner $VERSION"
