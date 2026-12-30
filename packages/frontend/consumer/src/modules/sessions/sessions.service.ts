@@ -129,7 +129,7 @@ export class SessionsService {
     chat: SessionChat,
     callbacks: {
       onPending: (pending: readonly PendingCloudReply[]) => void;
-      onReplyFailed: (error: unknown) => void;
+      onReplyFailed: (error: unknown, text: string) => void;
     },
   ): Promise<CloudChatFeed> {
     // Loaded with the first cloud chat opened, not with the console.
