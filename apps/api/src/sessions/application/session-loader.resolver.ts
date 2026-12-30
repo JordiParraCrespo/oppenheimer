@@ -46,6 +46,15 @@ export class SessionLoaderResolver implements SessionLoaderPort {
     });
   }
 
+  async findOnHost(scope: AccessScope, sessionId: string): Promise<HostSession> {
+    return requireOnHost(await this.find(scope, sessionId));
+  }
+
+  async findForMachine(sessionId: string): Promise<WorkSessionEntity | null> {
+    const found = await this.sessions.findOneByIdForMachine(sessionId);
+    return found.isSome() ? found.unwrap() : null;
+  }
+
   async requireLive(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {
     const session = await this.find(scope, sessionId);
     if (session.isResolved) {

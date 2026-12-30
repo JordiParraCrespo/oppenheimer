@@ -295,7 +295,7 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'opencode',
     label: 'OpenCode',
     command: 'opencode',
-    input: TYPED_INPUT,
+    input: Object.freeze({ ...TYPED_INPUT, stopAgainMs: 200 }),
     // OpenCode is not one vendor: `opencode auth login` signs in to whichever
     // provider is picked, so it prints OpenCode Zen's own login or that
     // provider's — Anthropic's, OpenAI's, or GitHub Copilot's device flow.
@@ -514,6 +514,11 @@ export function isCodingAgentId(value: unknown): value is CodingAgentId {
  */
 export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
+}
+
+/** How long after the first `agent` takes the second key that stops it (`CodingAgentInput.stopAgainMs`). */
+export function stopAgainMsOf(agent: string): number | undefined {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopAgainMs : undefined;
 }
 
 /** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */

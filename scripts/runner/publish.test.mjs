@@ -380,6 +380,34 @@ test('a publish whose API does not come back puts the previous set and api.env b
   assert.equal(readFileSync(join(root, 'config/api.env'), 'utf8'), apiEnv);
 });
 
+test('publish-dev.sh signs a build and hands it to the server, and refuses a key the runners do not trust', {
+  skip: linux,
+}, () => {
+  const root = server('srv-client');
+  const bin = join(tmp, 'client-bin');
+  mkdirSync(bin);
+  // Runs the remote command here: admin@host sudo -u deploy oppctl <args>.
+  writeFileSync(join(bin, 'ssh'), `#!/bin/sh\nshift 5\nexec bash "${OPPCTL}" "$@"\n`, {
+    mode: 0o755,
+  });
+  const client = (key) =>
+    run('bash', [join(ROOT, 'scripts/runner/publish-dev.sh'), '1.2.3', key], {
+      PATH: `${bin}:${env.PATH}`,
+      OPP_ROOT: root,
+      DEV_SSH_HOST: 'server',
+      DEV_HOSTNAME: HOST,
+      RELEASE_DIR: built,
+    });
+  const built = release('client', { signWith: null });
+  const refused = client(keyB);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /does not include .*b\.key's public key/);
+
+  const r = client(keyA);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(root, 'public/releases/stable.json.sig')));
+});
+
 test('the installer and sign-release.sh --verify agree on what is signed', {
   skip: !openssl3 && 'no OpenSSL 3',
 }, () => {

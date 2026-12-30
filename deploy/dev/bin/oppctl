@@ -10,6 +10,7 @@
 #   oppctl backup {daily|weekly|check}            dump → encrypt → R2 (weekly: B2)
 #   oppctl restore                                plaintext pg_dump -Fc on stdin
 #   oppctl publish-release [--check] [--new-keys] <dir | ->  a signed runner release (-: tar on stdin)
+#   oppctl publish-desktop [--check] <dir | ->     a signed desktop release (-: tar on stdin)
 #
 # Nothing is built here. A release is the deploy/dev directory of one commit
 # plus `release.env`, which pins the images the `Deploy dev` workflow built for
@@ -619,8 +620,9 @@ cmd_setup() {
   # and outside every release.
   install -d -m 0755 -o root -g root "$LIBEXEC"
   install -m 0755 -o root -g root "$HERE/bin/oppctl" "$HERE/bin/deploy-gate" "$LIBEXEC/"
-  # publish-release, and the one signature check it shares with release.sh.
-  install -m 0644 -o root -g root "$HERE/bin/publish-release.sh" "$LIBEXEC/"
+  # publish-release and publish-desktop, and the one signature check they share
+  # with release.sh.
+  install -m 0644 -o root -g root "$HERE/bin/publish-common.sh" "$HERE/bin/publish-release.sh" "$HERE/bin/publish-desktop.sh" "$LIBEXEC/"
   install -m 0755 -o root -g root "$HERE/../../scripts/runner/sign-release.sh" "$LIBEXEC/"
   ln -sfn "$LIBEXEC/oppctl" /usr/local/bin/oppctl
   if [ -n "$ci_key" ]; then
@@ -650,6 +652,11 @@ case "${1:-}" in
     # shellcheck source=deploy/dev/bin/publish-release.sh
     . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-release.sh"
     cmd_publish_release "$@" ;;
+  publish-desktop)
+    shift
+    # shellcheck source=deploy/dev/bin/publish-desktop.sh
+    . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-desktop.sh"
+    cmd_publish_desktop "$@" ;;
   status)   cmd_status ;;
   logs)     shift; load_host_env; compose "$(need_current)" logs --tail 200 "$@" ;;
   psql)     load_host_env; compose "$(need_current)" exec postgres psql -U oppenheimer oppenheimer ;;

@@ -93,7 +93,10 @@ export const ACROSS_WORKSPACES = {
     'artifacts/database/artifact.repository.ts': { findByShareSlug: 1 },
     'automations/database/automation-webhook.repository.ts': { findByTokenHash: 1 },
     'hosts/database/host-pairing-token.repository.ts': { findOneByHash: 1 },
-    'sessions/database/session-share.repository.ts': { findOneById: 1, findOneBySlug: 1 },
+    'sessions/modules/sharing/database/session-share.repository.ts': {
+      findOneById: 1,
+      findOneBySlug: 1,
+    },
   },
   'One person’s own rows, whichever workspace holds them': {
     'api-tokens/database/organization-membership.repository.ts': { findOrganizationIdsForUser: 1 },
