@@ -53,7 +53,7 @@ func NewConversations(opts ConversationsOptions) *Conversations {
 // its transcript entries to emit until ctx ends (Transcripts.Follow), and
 // with each Reset at most commandsMax of the project's slash commands.
 // ErrNoChat for a session whose agent's transcript this runner cannot read.
-func (c *Conversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(ChatBatch) error) error {
+func (c *Conversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, asks ChatAsks, emit func(ChatBatch) error) error {
 	if c.transcripts == nil {
 		return ErrNoChat
 	}
@@ -66,7 +66,7 @@ func (c *Conversations) FollowChat(ctx context.Context, id string, entryMax, bat
 	if reader == nil {
 		return ErrNoChat
 	}
-	return reader.Follow(ctx, session, entryMax, batchMax, older, func(batch ChatBatch) error {
+	return reader.Follow(ctx, session, entryMax, batchMax, asks, func(batch ChatBatch) error {
 		if batch.Reset {
 			batch.Commands = commands
 		}

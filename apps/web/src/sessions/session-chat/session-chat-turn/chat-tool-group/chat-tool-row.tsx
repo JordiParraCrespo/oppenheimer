@@ -1,8 +1,15 @@
 import { DiffStat, ToolCallRow } from '@oppenheimer/design-system-web';
-import { type ChatToolCall, commandPurposeOf, firstLine } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatToolCall,
+  commandPurposeOf,
+  firstLine,
+  onlyNamesImages,
+  shownImages,
+} from '@oppenheimer/frontend-consumer';
 import { ChatToolOutput } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { groupKindOf } from '../../../lib/chat-view';
+import { ChatImages } from '../chat-images';
 import { ChatToolTarget } from './chat-tool-target';
 import { chatToolIcon } from './lib/chat-icons';
 
@@ -11,7 +18,8 @@ import { chatToolIcon } from './lib/chat-icons';
  * said it was for, as its terminal shows it), what it acted on, and how it
  * ended — the lines an edit changed, or a failure in red with its first line
  * under the row, readable without opening it. A call that returned something
- * folds over its output on the terminal ground, a JSON answer as a tree.
+ * folds over its output on the terminal ground, a JSON answer as a tree, and
+ * over the images it read, which are asked of the host once it is open.
  */
 export function ChatToolRow({ call }: { call: ChatToolCall }) {
   const { t } = useTranslation();
@@ -27,10 +35,11 @@ export function ChatToolRow({ call }: { call: ChatToolCall }) {
   const changed = call.diff ? (
     <DiffStat additions={call.diff.additions} deletions={call.diff.deletions} />
   ) : undefined;
-  const output = !call.output ? undefined : (
-    <ChatToolOutput
-      text={call.truncated ? `${call.output}\n… ${t('sessions.chat.truncated')}` : call.output}
-    />
+  const images = shownImages(call.images);
+  // `[image]` alone stands for the images drawn under it.
+  const said = images.length > 0 && onlyNamesImages(call.output) ? null : call.output;
+  const output = !said ? undefined : (
+    <ChatToolOutput text={call.truncated ? `${said}\n… ${t('sessions.chat.truncated')}` : said} />
   );
   return (
     <ToolCallRow
@@ -49,6 +58,8 @@ export function ChatToolRow({ call }: { call: ChatToolCall }) {
       tone={failed ? 'danger' : 'default'}
       error={excerpt}
       output={output}
-    />
+    >
+      {images.length > 0 ? <ChatImages images={images} source={call.target} /> : null}
+    </ToolCallRow>
   );
 }
