@@ -22,6 +22,7 @@ export function FormEventLine({ event }: { event: BotFormEvent }) {
         <AnsweredQuestions
           items={event.values.map(({ label, value }) => ({
             question: label,
+            blank: !value,
             answer: value ? (
               <span className="whitespace-pre-wrap break-words">{value}</span>
             ) : (

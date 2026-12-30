@@ -18,7 +18,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
-import { createUnsentMessage } from '../lib/unsent-message';
+import { sessionDrafts } from '../lib/session-drafts';
+import { createUnsentFiles } from '../lib/unsent-files';
 import { SessionChat } from '../session-chat/session-chat';
 
 /**
@@ -54,7 +55,11 @@ beforeEach(() => {
   Element.prototype.scrollTo ??= () => {};
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // What a spec left in the composer of the session they share is kept for it.
+  sessionDrafts.write('s1', '');
+});
 
 const entry = (value: unknown) => JSON.stringify(value);
 
@@ -533,7 +538,7 @@ describe('files on a message', () => {
         attach={{
           sessionId: 's1',
           files,
-          unsent: createUnsentMessage(),
+          unsent: createUnsentFiles(),
         }}
       />,
     );
@@ -689,6 +694,48 @@ describe('files on a message', () => {
   });
 });
 
+describe('a message not sent', () => {
+  const field = () =>
+    screen.getByPlaceholderText<HTMLTextAreaElement>(
+      'sessions.chat.composer.placeholder{"agent":"Claude Code"}',
+    );
+  const open = (sessionId?: string) => {
+    const chat = new Chat();
+    chat.connect(() => {});
+    return render(
+      <SessionChat chat={chat} agent="claude-code" readOnly={false} sessionId={sessionId} />,
+    );
+  };
+
+  // What breaks this: a draft held in the composer alone, lost on opening
+  // another session, or one session's draft drawn in another's.
+  it('is there on coming back to its session, only there, and gone once sent', async () => {
+    const first = open('draft-1');
+    fireEvent.change(field(), { target: { value: 'Half a thought' } });
+    first.unmount();
+    const other = open('draft-2');
+    expect(field().value).toBe('');
+    other.unmount();
+    const back = open('draft-1');
+    expect(field().value).toBe('Half a thought');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    // The send ends after its composer has left.
+    back.unmount();
+    await act(async () => {});
+    open('draft-1');
+    expect(field().value).toBe('');
+  });
+
+  it('of a guest, who has no session of their own, is kept nowhere', () => {
+    const guest = open();
+    fireEvent.change(field(), { target: { value: 'A guest writes' } });
+    expect(field().value).toBe('A guest writes');
+    guest.unmount();
+    open();
+    expect(field().value).toBe('');
+  });
+});
+
 describe('questions the agent asks', () => {
   const ask = entry({
     type: 'assistant',
@@ -758,7 +805,7 @@ describe('questions the agent asks', () => {
     fireEvent.click(screen.getByRole('button', { name: /iOS/ }));
     fireEvent.click(screen.getByRole('button', { name: /iOS/ }));
     expect(typed).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.submit{"count":2}' }));
     act(() => vi.runAllTimers());
     const down = '\u001b[B';
     expect(typed).toEqual(['2', '1', '3', down, down, down, down, '\r', '1']);
@@ -775,10 +822,53 @@ describe('questions the agent asks', () => {
       target: { value: 'Only icons' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.next' }));
-    const submit = screen.getByRole('button', { name: 'common.chat.question.submit' });
+    const submit = screen.getByRole('button', { name: 'common.chat.question.submit{"count":2}' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
     expect(typed).toEqual(['\u001b']);
+  });
+
+  // What breaks this: the answers held in the card alone, gone with the chat
+  // when another session was opened, or shown on a card they were not given to.
+  it('keeps the answers for the session until its next card, a dismissal the host may have lost included', () => {
+    const open = (sessionId: string, asked = ask) => {
+      const chat = new Chat();
+      chat.connect(() => {});
+      chat.apply({ reset: true, entries: [prompt, asked] });
+      return render(
+        <SessionChat chat={chat} agent="claude-code" readOnly={false} sessionId={sessionId} />,
+      );
+    };
+    const own = () =>
+      screen.getByLabelText<HTMLTextAreaElement>('common.chat.question.ownAnswerLabel');
+    const first = open('kept-1');
+    fireEvent.click(screen.getByRole('button', { name: /Components/ }));
+    fireEvent.click(screen.getByRole('button', { name: /iOS/ }));
+    fireEvent.change(own(), { target: { value: 'and watchOS' } });
+    first.unmount();
+
+    const other = open('kept-2');
+    expect(screen.getByText('What should it cover?')).toBeTruthy();
+    expect(own().value).toBe('');
+    other.unmount();
+
+    const back = open('kept-1');
+    expect(screen.getByText('Which platforms?')).toBeTruthy();
+    expect(own().value).toBe('and watchOS');
+    // A digit typed next goes on with the words; on an option it would pick it.
+    expect(document.activeElement).toBe(own());
+    expect(screen.getByRole('button', { name: /iOS/ }).getAttribute('aria-pressed')).toBe('true');
+    back.unmount();
+
+    // What breaks this: forgetting them on the press, when the connection is
+    // down and the agent, never told, still asks.
+    const again = open('kept-1');
+    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    expect(own().value).toBe('and watchOS');
+    again.unmount();
+
+    open('kept-1', lone);
+    expect(own().value).toBe('');
   });
 
   it('keeps what was answered, says when they were dismissed, and gives the composer back', () => {
@@ -810,6 +900,53 @@ describe('questions the agent asks', () => {
     });
     render(<SessionChat chat={declined} agent="claude-code" readOnly={false} />);
     expect(screen.getByText('sessions.chat.question.dismissed')).toBeTruthy();
+  });
+
+  // What breaks this: an answer looked up by the question without the remark
+  // before it, or a question passed over drawn with a check.
+  it('folds what the agent said under its question, and checks only what was answered', () => {
+    const remarked = entry({
+      type: 'assistant',
+      uuid: 'a3',
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'q1',
+            name: 'AskUserQuestion',
+            input: {
+              questions: [
+                {
+                  question: 'Two branches are open. Which one should it target?',
+                  options: [{ label: 'main (Recommended)' }, { label: 'next' }],
+                },
+                { question: 'Tag it?', options: [{ label: 'Yes' }, { label: 'No' }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const chat = new Chat();
+    chat.apply({
+      reset: true,
+      entries: [
+        prompt,
+        remarked,
+        result(
+          'Your questions have been answered: "Two branches are open. Which one should it target?"="main (Recommended), next". You can now continue with these answers in mind.',
+        ),
+      ],
+    });
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    const answer = screen.getByText('main, next');
+    expect(answer.closest('dd')?.querySelector('svg')).toBeTruthy();
+    const blank = screen.getByText('sessions.chat.question.noAnswer');
+    expect(blank.closest('dd')?.querySelector('svg')).toBeNull();
+    expect(screen.queryByText('Two branches are open.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Which one should it target?' }));
+    expect(screen.getByText('Two branches are open.')).toBeTruthy();
   });
 
   const lone = entry({
@@ -852,7 +989,7 @@ describe('questions the agent asks', () => {
     act(() => vi.runAllTimers());
     // The picker sends a lone one-choice question on the pick: no review to confirm.
     expect(typed).toEqual(['2']);
-    expect(screen.getAllByText('common.chat.question.sending').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/question\.sending/).length).toBeGreaterThan(0);
     vi.useRealTimers();
   });
 
@@ -878,8 +1015,8 @@ describe('questions the agent asks', () => {
     chat.apply({ reset: true, entries: [prompt, lone] });
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     fireEvent.click(screen.getByRole('button', { name: /Components/ }));
-    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
-    const submit = screen.getByRole('button', { name: 'common.chat.question.submit' });
+    expect(screen.queryByText(/question\.sending/)).toBeNull();
+    const submit = screen.getByRole('button', { name: 'common.chat.question.submit{"count":1}' });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -1609,7 +1746,7 @@ describe('the / menu', () => {
         attach={{
           sessionId: 's1',
           files: createFileHandOff(),
-          unsent: createUnsentMessage(),
+          unsent: createUnsentFiles(),
         }}
       />,
     );
@@ -1747,7 +1884,7 @@ describe("the agent's suggestion", () => {
         attach={{
           sessionId: 's1',
           files,
-          unsent: createUnsentMessage(),
+          unsent: createUnsentFiles(),
         }}
       />,
     );
@@ -1833,7 +1970,7 @@ describe('feedback the agent drafted', () => {
         attach={{
           sessionId: 's1',
           files: createFileHandOff(),
-          unsent: createUnsentMessage(),
+          unsent: createUnsentFiles(),
         }}
         onOpenTerminal={openTerminal}
       />,
@@ -1994,10 +2131,21 @@ describe('permissions the agent waits on', () => {
     });
     act(() => chat.apply({ entries: [question] }));
     expect(screen.getByRole('button', { name: /allowOnce/ })).toBeTruthy();
-    expect(screen.queryByText('common.chat.question.submit')).toBeNull();
+    expect(screen.queryByText('common.chat.question.submit{"count":1}')).toBeNull();
     act(() => chat.setPermission(null));
     expect(screen.queryByRole('button', { name: /allowOnce/ })).toBeNull();
-    expect(screen.getByText('common.chat.question.submit')).toBeTruthy();
+    expect(screen.getByText('common.chat.question.submit{"count":1}')).toBeTruthy();
+  });
+
+  // What breaks this: a question's letters read on this card too, so the first
+  // letter of a message allows a command.
+  it('takes no letter for a row, and no browser shortcut', () => {
+    const { typed } = waiting();
+    const allow = screen.getByRole('button', { name: /allowOnce/ });
+    fireEvent.keyDown(allow, { key: 'a' });
+    fireEvent.keyDown(allow, { key: '1', ctrlKey: true });
+    act(() => vi.runAllTimers());
+    expect(typed).toEqual([]);
   });
 
   it('denies with Escape, the option the agent numbers last', () => {
