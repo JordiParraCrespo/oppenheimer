@@ -35,20 +35,6 @@ func (p Platform) Supported() bool {
 	return false
 }
 
-// PackageManager is the command that installs a missing dependency, or "" when
-// the user has to do it themselves.
-func (p Platform) PackageManager() string {
-	switch p {
-	case PlatformMacOS:
-		return "brew"
-	case PlatformDebian, PlatformUbuntu:
-		return "apt-get"
-	case PlatformLinuxOther, PlatformUnsupported:
-		return ""
-	}
-	return ""
-}
-
 // ServiceKind is the init system a runner registers with here.
 func (p Platform) ServiceKind() string {
 	switch p {

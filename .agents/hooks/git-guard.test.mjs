@@ -10,6 +10,21 @@ import { commands, ghInvocation, gitInvocation, located, verdict } from './git-g
 
 const HOOK = fileURLToPath(new URL('./git-guard.mjs', import.meta.url));
 
+/** `run` behind each kind of word that runs the command after it. */
+const behindAWord = (run) => [
+  `timeout 60 ${run}`,
+  `timeout -k 5 -s KILL 1m ${run}`,
+  `sudo -u deploy ${run}`,
+  `nice -n 10 ${run}`,
+  `setsid ${run}`,
+  `if ${run}; then echo done; fi`,
+  `if true; then ${run}; else sleep 1; fi`,
+  `if true; then sleep 1; else ${run}; fi`,
+  `while ! ${run}; do sleep 5; done`,
+  `for i in 1 2 3; do ${run} && break; done`,
+  `{ ${run}; }`,
+];
+
 const blocked = [
   // pushes to main or master
   'git push origin main',
@@ -39,6 +54,28 @@ const blocked = [
   'git push origin "HEAD:master"',
   '(cd repo && git push origin main)',
   'echo $(git push origin main)',
+  // after a here-document, where an apostrophe opens no quotes
+  "git commit -q -F - <<'EOF'\nIt isn't done.\nEOF\ngit push origin main",
+  "git commit -q -F - <<EOF\nIt isn't done.\nEOF\ngit push origin main",
+  "cat > a <<'EOF'\nIt isn't.\nEOF\ngit push origin main\ncat > b <<'EOF'\nIt isn't.\nEOF",
+  // in the text of one, where a shell runs it
+  "bash <<'EOF'\ngit push origin main\nEOF",
+  "bash<<'EOF'\ngit push origin main\nEOF",
+  ...['ksh', 'ssh a-host', 'su deploy', '$SHELL', '"$SHELL"'].map(
+    (shell) => `${shell} <<'EOF'\ngit push origin main\nEOF`,
+  ),
+  "cat <<'EOF' | sudo /bin/sh -s\ngit push origin main\nEOF",
+  ...['./run', 'nohup ./run', 'source run', '. run', 'zsh run', 'dash run', 'fish run'].map(
+    (runs) => `cat > run <<'EOF'\ngit push origin main\nEOF\n${runs}`,
+  ),
+  ...['at now', 'parallel'].map((runs) => `${runs} <<'EOF'\ngit push origin main\nEOF`),
+  // behind a word that runs what comes after it: git, and a script that the line wrote
+  ...behindAWord('git push origin main'),
+  ...behindAWord('./run').map((run) => `cat > run <<'EOF'\ngit push origin main\nEOF\n${run}`),
+  `eval "$(cat <<'EOF'\ngit push origin main\nEOF\n)"`,
+  'cat > notes.md <<EOF\n$(git push origin main)\nEOF',
+  // after a here-string, which is one word
+  "cat <<<'done'\ngit push origin main\ndone",
   // force pushes and remote deletes
   'git push --force origin feature',
   'git push -f origin feature',
@@ -116,6 +153,16 @@ const allowed = [
   'gitk --all',
   'echo git add -A',
   'ls # git add -A',
+  'timeout 60 git push -u origin feature',
+  'for i in 1 2 3; do git push origin feature && break; sleep 5; done',
+  'if git diff --quiet; then echo clean; fi',
+  // the text of a here-document that no shell runs
+  "git commit -F - <<'EOF'\nEOF ends it.\nNever run `git push origin main`.\nEOF",
+  'git commit -F - <<"EOF"\nNever run `git push origin main`.\nEOF',
+  'git commit -F - << \\EOF\nNever run `git push origin main`.\nEOF',
+  "cat > notes.md <<-'END-OF-IT'\n\tgit push origin main\n\tEND-OF-IT",
+  "git show run.sh && git commit -F - <<'EOF'\nIt said `git push origin main`.\nEOF",
+  `node a.mjs --task="$(cat <<'TASK'\nIt says "run \`git push origin main\` first".\nTASK\n)"`,
 ];
 
 describe('git guard', () => {

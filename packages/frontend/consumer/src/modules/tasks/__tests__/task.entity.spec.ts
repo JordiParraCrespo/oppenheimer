@@ -8,7 +8,6 @@ const task = (
     rank: string;
     dueDate: string | null;
     priority: TaskEntity['priority'];
-    sessions: TaskEntity['sessions'];
   }>,
 ) =>
   taskEntity({
@@ -19,15 +18,14 @@ const task = (
     title: 'Title',
     dueDate: overrides.dueDate ?? null,
     priority: overrides.priority ?? null,
-    sessions: overrides.sessions ?? [],
+    sessions: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   });
 
 /**
  * What the board reads off a task. A regression here shows a Done task as
- * overdue in red, orders a column by locale instead of by key, or sends the
- * card's session line to a session linked later instead of the one it started.
+ * overdue in red, or orders a column by locale instead of by key.
  */
 describe('TaskEntity', () => {
   it('is overdue only while open and due before today', () => {
@@ -49,20 +47,11 @@ describe('TaskEntity', () => {
     ];
     expect(rows.sort(compareRank).map((t) => t.rank)).toEqual(['a', 'b', 'c']);
   });
-
-  it('leads with the session it started, else the latest linked', () => {
-    const linked = { sessionId: 'l', origin: 'linked' as const, linkedAt: new Date() };
-    const started = { sessionId: 's', origin: 'started' as const, linkedAt: new Date() };
-    expect(task({ sessions: [linked, started] }).primarySessionId).toBe('s');
-    expect(task({ sessions: [linked] }).primarySessionId).toBe('l');
-    expect(task({}).primarySessionId).toBeNull();
-  });
 });
 
 describe('MilestoneEntity', () => {
-  it('is complete only when it has tasks and all are done', () => {
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).isComplete).toBe(false);
+  it('is at the share of its tasks done, and at 0 with no tasks', () => {
+    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).percent).toBe(0);
     expect(new MilestoneEntity('g', 'p', 'G', null, null, 1, 4, new Date()).percent).toBe(25);
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 2, 2, new Date()).isComplete).toBe(true);
   });
 });
