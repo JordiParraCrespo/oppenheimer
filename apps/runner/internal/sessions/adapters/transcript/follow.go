@@ -254,11 +254,9 @@ func (f *follower) check() {
 	if f.Reset && f.offset == 0 && f.opens != nil && info.Size() > 0 {
 		// The history is the tail: the last turns, from the line that opens
 		// the first of them.
-		start, err := pageStart(path, info.Size(), chat.TailTurns, f.opens)
-		if err != nil {
+		if f.startAtTail(info.Size()) != nil {
 			return
 		}
-		f.offset, f.Before = start, start
 	}
 	if info.Size() == f.offset {
 		if !f.Reset {
