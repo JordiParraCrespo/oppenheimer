@@ -153,7 +153,7 @@ func (h *Handler) Takes() []link.Take {
 			h.directInputOffset(m)
 		}),
 		link.On(func(m link.AttachmentChatOlder) {
-			// The reader scrolled to the top of the chat: its follower reads
+			// The reader nears the top of the chat: its follower reads
 			// the page, never the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
 				select {

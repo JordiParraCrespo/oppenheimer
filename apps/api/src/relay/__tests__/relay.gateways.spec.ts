@@ -1948,7 +1948,7 @@ describe('browser attach socket', () => {
         entries: [entry],
       });
 
-      // The reader scrolls to the top: the runner is asked for the turns before it.
+      // The reader nears the top: the runner is asked for the turns before it.
       const asked = nextMessage(runner);
       browser.send(JSON.stringify({ type: 'chat.older', before: 4096 }));
       expect((await asked).text).toEqual({
@@ -2041,6 +2041,12 @@ describe('browser attach socket', () => {
       await landed;
       ask(20);
       await vi.waitFor(() => expect(asked).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 20]));
+
+      // Eight that never come do not end a browser's images: each gives up its place in time.
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 15_000);
+      ask(30);
+      await vi.waitFor(() => expect(asked.at(-1)).toBe(30));
+      clock.mockRestore();
     });
 
     it.each([
