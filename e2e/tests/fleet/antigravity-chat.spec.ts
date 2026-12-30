@@ -127,6 +127,7 @@ print(json.dumps({"ranIn": ran_in, "trusted": trusted}))'`),
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the failing wallet test'),
   ).toBeVisible();
   await expect(page.getByText('had no initial value.')).toBeVisible();
+  await expect(page.getByText('Gemini 4 Neon')).toBeVisible();
   await page.getByRole('button', { name: /Worked for/ }).click();
   await expect(page.getByText('pnpm test wallet')).toBeVisible();
 

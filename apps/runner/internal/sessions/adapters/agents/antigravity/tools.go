@@ -50,23 +50,72 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		return "LS", map[string]any{"path": args["DirectoryPath"]}
 	case "search_web":
 		return "WebSearch", map[string]any{"query": args["query"]}
+	case "google_search":
+		return "WebSearch", map[string]any{"query": firstOrJoin(args["queries"], ", ")}
 	case "read_url_content":
 		return "WebFetch", map[string]any{"url": args["Url"]}
+	case "browse", "google:browse":
+		return "WebFetch", map[string]any{"url": firstString(args["urls"])}
+	case "manage_task":
+		switch action, _ := args["Action"].(string); action {
+		case "kill":
+			return "KillShell", map[string]any{"shell_id": args["TaskId"]}
+		case "status", "send_input":
+			return "BashOutput", map[string]any{"bash_id": args["TaskId"]}
+		}
 	case "update_steps":
 		return "TodoWrite", map[string]any{"todos": todosOf(args["steps"])}
 	case questionTool:
 		return questionUse(args)
 	case "invoke_subagent":
+		sub := args
+		if list, ok := args["Subagents"].([]any); ok && len(list) > 0 {
+			if first, ok := list[0].(map[string]any); ok {
+				sub = first
+			}
+		}
 		return "Task", map[string]any{
-			"subagent_type": args["TypeName"],
-			"description":   args["Role"],
-			"prompt":        args["Prompt"],
+			"subagent_type": sub["TypeName"],
+			"description":   sub["Role"],
+			"prompt":        sub["Prompt"],
+		}
+	case "send_message":
+		return "send_message", map[string]any{
+			"recipient": args["Recipient"],
+			"message":   args["Message"],
 		}
 	}
 	if name == "" {
 		name = "tool"
 	}
 	return name, args
+}
+
+func firstString(raw any) string {
+	items, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	for _, item := range items {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func firstOrJoin(raw any, sep string) string {
+	items, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	var out []string
+	for _, item := range items {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, sep)
 }
 
 // editsOf maps the changes one call makes to a file to `MultiEdit`'s, each

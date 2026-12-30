@@ -172,4 +172,27 @@ describe('a session chat with subagents', () => {
     chat.apply({ reset: true, history: 'end', entries });
     expect(callsOf(chat.snapshot().turns[0])[0]?.subagent?.steps).toHaveLength(1);
   });
+
+  // Antigravity's `invoke_subagent` answers with a prose prefix followed by a
+  // JSON block carrying `conversationId`. Regression: Antigravity subagents
+  // rendered as raw JSON tool results instead of expandable subagent cards.
+  it('attaches an Antigravity subagent by the conversationId in its Task output', () => {
+    const output =
+      'Created the following subagent:\n{\n  "conversationId": "sub-agy-1",\n  "logAbsoluteUri": "file:///home/dev/.gemini/antigravity-cli/brain/sub-agy-1/.system_generated/logs/transcript.jsonl"\n}\nThe subagent will send you a message when done.';
+    const chat = chatOf(
+      prompt('u1', 'Inspect'),
+      call('a1', 'agy:1:0', 'Task', { subagent_type: 'research', description: 'Code Inspector' }),
+      result('u2', 'agy:1:0', output),
+      own('sub-agy-1', call('s1', 'agy:2:0', 'Read', { file_path: '/tmp/math.js' })),
+      subagent({ id: 'sub-agy-1', agentType: 'research', state: 'completed', tokens: 5210 }),
+    );
+    const task = callsOf(chat.snapshot().turns[0])[0];
+    expect(task?.subagent).toMatchObject({
+      id: 'sub-agy-1',
+      type: 'research',
+      state: 'completed',
+      tokens: 5210,
+      calls: 1,
+    });
+  });
 });

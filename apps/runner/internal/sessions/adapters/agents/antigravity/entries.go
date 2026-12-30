@@ -2,7 +2,6 @@ package antigravity
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -64,8 +63,7 @@ type reading struct {
 // Reads takes the conversation's id from its transcript's path
 // (`brain/<id>/.system_generated/logs/<file>`).
 func (c *reading) Reads(path string) {
-	id := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
-	if chat.ConversationPattern.MatchString(id) {
+	if id := conversationIDOf(path); id != "" {
 		c.conversation = id
 	}
 }

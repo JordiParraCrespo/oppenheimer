@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks } from '../chat-blocks';
+import { latestContext } from '../chat-latest';
 import { modelName, planParts, tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
 
@@ -190,6 +191,37 @@ describe('modelName', () => {
     // without the provider it puts in front.
     expect(modelName('gpt-6.1-sol')).toBe('GPT-6.1 Sol');
     expect(modelName('glm-5.3')).toBe('GLM-5.3');
+    // Antigravity appends its effort level in transcripts (`gemini-4-neon-high`).
+    expect(modelName('gemini-4-neon-high')).toBe('Gemini 4 Neon');
+    expect(modelName('gemini-4-hydrogen-medium')).toBe('Gemini 4 Hydrogen');
+    expect(modelName('gemini-3.8-flash-xhigh')).toBe('Gemini 3.8 Flash');
+  });
+});
+
+describe('latestContext', () => {
+  // Gemini 3.8 and 4 models have a 1M context window. Regression: Antigravity
+  // sessions on Gemini models showing no context meter in the chat composer.
+  it('counts Gemini 3.8 and 4 turns against their 1M context window', () => {
+    const chat = new SessionChat();
+    chat.apply({
+      entries: [
+        JSON.stringify({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'hi' } }),
+        JSON.stringify({
+          type: 'assistant',
+          uuid: 'a1',
+          message: {
+            role: 'assistant',
+            model: 'gemini-4-hydrogen-medium',
+            content: [{ type: 'text', text: 'hello' }],
+            usage: { input_tokens: 2345, cache_read_input_tokens: 10776, output_tokens: 80 },
+          },
+        }),
+      ],
+    });
+    expect(latestContext(chat.snapshot().turns)).toEqual({
+      tokens: 13_121,
+      window: 1_048_576,
+    });
   });
 });
 

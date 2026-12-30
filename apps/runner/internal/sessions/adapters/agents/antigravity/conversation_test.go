@@ -721,3 +721,51 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 		})
 	}
 }
+
+// agy 1.6.5 web search (`google_search`), page fetch (`google:browse`),
+// background task control (`manage_task`), subagent messaging (`send_message`),
+// and batch `invoke_subagent` map onto the native chat tool shapes.
+func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
+	line := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:00Z","model":"gemini-4-neon-high","tool_calls":[` +
+		`{"name":"google_search","args":{"queries":["oppenheimer","antigravity"]}},` +
+		`{"name":"google:browse","args":{"urls":["https://antigravity.google/docs"]}},` +
+		`{"name":"manage_task","args":{"Action":"kill","TaskId":"conv/task-1"}},` +
+		`{"name":"manage_task","args":{"Action":"status","TaskId":"conv/task-2"}},` +
+		`{"name":"invoke_subagent","args":{"Subagents":[{"TypeName":"research","Role":"Inspector","Prompt":"Check it"}]}},` +
+		`{"name":"send_message","args":{"Recipient":"root-1","Message":"Found the bug"}}]}`
+
+	tr := (antigravity.Conversations{}).Transcriber()
+	out := tr.Line([]byte(line), 64<<10)
+	if len(out) != 1 {
+		t.Fatalf("entries = %d, want 1", len(out))
+	}
+	var entry map[string]any
+	if err := json.Unmarshal(out[0], &entry); err != nil {
+		t.Fatal(err)
+	}
+	blocks := chattest.Blocks(entry)
+	if len(blocks) != 6 {
+		t.Fatalf("blocks = %d, want 6", len(blocks))
+	}
+	want := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"WebSearch", "query", "oppenheimer, antigravity"},
+		{"WebFetch", "url", "https://antigravity.google/docs"},
+		{"KillShell", "shell_id", "conv/task-1"},
+		{"BashOutput", "bash_id", "conv/task-2"},
+		{"Task", "subagent_type", "research"},
+		{"send_message", "message", "Found the bug"},
+	}
+	for i, w := range want {
+		if blocks[i]["name"] != w.name {
+			t.Fatalf("block[%d].name = %v, want %q", i, blocks[i]["name"], w.name)
+		}
+		input, _ := blocks[i]["input"].(map[string]any)
+		if input[w.field] != w.value {
+			t.Fatalf("block[%d].input[%q] = %v, want %q", i, w.field, input[w.field], w.value)
+		}
+	}
+}

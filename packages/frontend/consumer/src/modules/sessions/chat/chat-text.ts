@@ -1,4 +1,4 @@
-import { CODING_AGENTS } from '@oppenheimer/shared/agents';
+import { CODING_AGENTS, MODEL_EFFORT_SUFFIX } from '@oppenheimer/shared/agents';
 import type { ChatCommandTail } from './agent-activity';
 import type { ChatToolCall } from './session-chat-types';
 
@@ -79,7 +79,7 @@ const MODEL_LABELS: ReadonlyMap<string, string> = new Map(
  */
 export function modelName(model: string | null): string | null {
   if (!model) return null;
-  const known = MODEL_LABELS.get(model);
+  const known = MODEL_LABELS.get(model) ?? MODEL_LABELS.get(model.replace(MODEL_EFFORT_SUFFIX, ''));
   if (known) return known;
   const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(model);
   if (!match) return model;
