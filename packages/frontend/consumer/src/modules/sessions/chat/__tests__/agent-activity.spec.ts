@@ -450,8 +450,10 @@ describe('Grok', () => {
   });
 });
 
-it('is not at rest on a screen of Grok’s with no prompt', () => {
+it('is not at rest on a screen with no prompt', () => {
   expect(readAgentAtRest(['  Sign in to Grok', '  Open this link'], 'grok')).toBe(false);
+  // A rule over anything but a prompt is not Qwen Code's box.
+  expect(readAgentAtRest(['─'.repeat(40), '  Sign in to go on'], 'qwen')).toBe(false);
 });
 
 // What breaks this: a question quoted in a reply, or one long answered, held
