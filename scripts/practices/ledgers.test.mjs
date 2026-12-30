@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { loadPractices } from '../check-practices.mjs';
+import { loadPractices } from '../checks/repo/practices.mjs';
 
 test('every ledger belongs to a practice', async () => {
   const ids = (await loadPractices()).map(({ id }) => `${id}.ledger.json`);

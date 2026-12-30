@@ -21,8 +21,9 @@ sentence still holds:
 
 - **Colour is rationed.** One blue for actions (`--primary`), one for links
   (`--link`). Status hues (green, amber, red) appear only as run state, never
-  as decoration and never as a CTA. Everything else is achromatic. One primary
-  button per view.
+  as decoration and never as a CTA. Everything else is achromatic, but for the
+  chip on the option an agent recommends (`QuestionPanel`), in `--info`. One
+  primary button per view.
 - **Two layers of colour.** The raw palette (`--op-gray-500`, `--op-blue-500`)
   is never referenced in product code. Semantic aliases (`--fg-muted`,
   `--card`, `--border-subtle`) re-point under `.dark` / `[data-theme="dark"]`,
@@ -93,7 +94,9 @@ sentence still holds:
   DeepSeek and OpenAI's for ChatGPT (it
   publishes none of its own), in the vendor's colour where it has one
   and the current ink otherwise. An agent with no published mark takes the
-  neutral glyph; never a redrawn imitation.
+  neutral glyph; never a redrawn imitation. `ClaudeCodeMascot`, the
+  character at the head of a Claude Code chat, is the CLI's own block
+  glyphs, quadrant by quadrant.
 - **The composer's foot row reads scope of action, then engine.** Left:
   attach and the `PermissionMenu`. Right: `AgentModelSelect`, one button
   for agent, model and effort (a tab per agent and one of starred
@@ -313,14 +316,15 @@ sentence still holds:
   person's turns are cards on the right, the agent's are unboxed prose
   opened by a `TurnHeader` on its hairline; what the agent did (tool calls,
   reasoning) is in muted ink so it never reads as the answer. Work in
-  flight breathes (`animate-shimmer`) and a streaming reply has its caret
+  flight breathes (`animate-shimmer` for words; it paints through the text,
+  so an image's empty tile takes `animate-pulse`) and a streaming reply has its caret
   (`animate-caret`), both behind `motion-safe:`. Panels on the composer
   fuse onto its top (`ComposerStack`, `ComposerNotice`); a blocking
   request takes the composer's place (`ApprovalPanel`, `QuestionPanel`),
-  and its number keys pick only while focus is inside it. In a bot's chat
-  the request fuses onto the composer instead (`ComposerApproval` in
-  `ChatComposer`'s `above`, under a Needs input line), so it can be answered
-  in words.
+  and its number keys (a question's letters too) pick only while focus is
+  inside it. In a bot's chat
+  the request stands over the composer instead, so it can be answered in
+  words, and an approval's rows carry their own keys (`shortcut`).
 - **A bot's chat is the Bots frame and AI Elements.** Your turns are
   28px bubbles, their time and copy on hover; the bot's answer has no
   header: a `Trace` line per tool call at 13px in subtle ink, under the reply, each

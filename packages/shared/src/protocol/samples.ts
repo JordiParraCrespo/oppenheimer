@@ -136,6 +136,21 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     ],
   },
   'attachment.chat.older': { type: 'attachment.chat.older', attachmentId: 7, before: 1_048_576 },
+  'attachment.chat.image': {
+    type: 'attachment.chat.image',
+    attachmentId: 7,
+    at: 1_048_576,
+    index: 0,
+    agentId: 'a5a17be5ab16db9bc',
+  },
+  'attachment.chat.image.data': {
+    type: 'attachment.chat.image.data',
+    attachmentId: 7,
+    at: 1_048_576,
+    index: 0,
+    agentId: 'a5a17be5ab16db9bc',
+    data: '/9j/4AAQSkZJRg==',
+  },
   'attachment.history': { type: 'attachment.history', attachmentId: 7, lines: 5000 },
   'attachment.history.page': {
     type: 'attachment.history.page',

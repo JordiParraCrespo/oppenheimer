@@ -455,18 +455,6 @@ func (s Session) Window(index int) (Window, bool) {
 	return Window{}, false
 }
 
-// NextWindow is the index a new tab gets: one past the highest, so closing a
-// tab never makes a later one reuse its number while a client is attached.
-func (s Session) NextWindow() int {
-	next := 0
-	for _, w := range s.Windows {
-		if w.Index >= next {
-			next = w.Index + 1
-		}
-	}
-	return next
-}
-
 // Clone returns a session that shares nothing with this one. Copying the
 // struct alone would hand the caller the same Windows backing array, and a
 // caller that appended or edited a window would be editing the service's own
@@ -476,12 +464,6 @@ func (s Session) Clone() Session {
 	if s.More != nil {
 		s.More = append([]Checkout(nil), s.More...)
 	}
-	return s
-}
-
-// WithState returns a copy in a new state, stamped.
-func (s Session) WithState(state State, now time.Time) Session {
-	s.State, s.Updated = state, now
 	return s
 }
 

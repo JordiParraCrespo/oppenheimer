@@ -51,13 +51,6 @@ func (v *AccountSessions) Admit(session domain.Session) error {
 	return domain.ErrNotFound.WithDetail("no session %q on this host", session.ID)
 }
 
-// Owns reports whether id is a session of this account, recorded or still
-// being created.
-func (v *AccountSessions) Owns(id string) bool {
-	session, err := v.svc.Get(id)
-	return err == nil && v.owns(session)
-}
-
 // HeldElsewhere reports whether id is a session this machine holds for
 // another account: what a command arriving on this account's link must be
 // refused for before any route sees it.
@@ -279,11 +272,11 @@ func (v *AccountSessions) Conversations(c *Conversations) AccountConversations {
 }
 
 // FollowChat is Conversations.FollowChat on one of the account's sessions.
-func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(ChatBatch) error) error {
+func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, asks ChatAsks, emit func(ChatBatch) error) error {
 	if err := a.view.check(id); err != nil {
 		return err
 	}
-	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, older, emit)
+	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, asks, emit)
 }
 
 // ReadTranscript is Conversations.ReadTranscript on one of the account's

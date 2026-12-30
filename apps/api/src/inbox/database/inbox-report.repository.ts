@@ -90,12 +90,13 @@ export class InboxReportRepository implements InboxReportRepositoryPort {
       const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE inbox_report
             SET status = 'answered', answer = $1, "answeredByUserId" = $2, "answeredAt" = $3,
-                "updatedAt" = now()
-          WHERE id = $4 AND "organizationId" = $5 AND status = 'open'`,
+                "updatedAt" = $4
+          WHERE id = $5 AND "organizationId" = $6 AND status = 'open'`,
         [
           report.answer,
           report.answeredByUserId,
           report.answeredAt,
+          report.updatedAt,
           report.id,
           report.organizationId,
         ],

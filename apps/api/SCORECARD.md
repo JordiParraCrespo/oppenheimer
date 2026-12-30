@@ -85,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/check-api-structure.mjs` says why each may |
+| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/checks/api/structure.mjs` says why each may |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |
@@ -174,7 +174,7 @@ What each one left behind:
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
-| REF-065 time | #1469 | `Clock` is bound nowhere in the API. #1512 moved the hand-written expiries and elapsed times that it found; B-23 is what is left, and the practice `raw-time` refuses new ones |
+| REF-065 time | #1469 | `Clock` was bound nowhere in the API then; `ClockModule` binds it now, and the practice `clock-not-injected` counts the reads that go round it. #1512 moved the hand-written expiries and elapsed times that it found; B-23 is what is left, and the practice `raw-time` refuses new ones |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
 | REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |
@@ -238,8 +238,8 @@ specs() { find $A -name '*.spec.ts' -o -path '*/__tests__/*.ts'; }
 modules() { sed -E "s#^$A/([^/]+/modules/[^/]+|[^/]+)/.*#\1#" | sort -u; }
 
 # The ledger, by kind
-node scripts/check-api-structure.mjs
-grep -oE "kind: '[a-z-]+'" scripts/check-api-structure.mjs | sort | uniq -c
+node scripts/checks/api/structure.mjs
+grep -oE "kind: '[a-z-]+'" scripts/checks/api/structure.mjs | sort | uniq -c
 
 # Size, and the mappers
 prod | wc -l; prod | xargs cat | wc -l
@@ -278,7 +278,7 @@ node -p "let n = 0; (function w(x) { if (x && typeof x === 'object') { if (x.nul
 # Tests, and duplication
 find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l
 specs | xargs grep -hvE '^\s*(\*|//|/\*)' | grep -oE '\bas (unknown as|never\b|any\b)' | wc -l   # not in comments
-node scripts/check-duplication.mjs
+node scripts/checks/repo/duplication.mjs
 ```
 
 The `kind:` count also lists two kinds the checker raises about the ledger

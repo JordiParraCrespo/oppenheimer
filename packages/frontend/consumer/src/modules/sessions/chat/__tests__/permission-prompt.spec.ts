@@ -3,6 +3,8 @@ import { type PermissionPromptSpec, permissionPromptOf } from '@oppenheimer/shar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pendingPermission, readPermissionPrompt, riskyCommand } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
+import * as grokScreens from './grok-screens';
+import * as qwenScreens from './qwen-screens';
 
 /**
  * The permission dialog read off the bottom of the screen, and the call it
@@ -22,6 +24,8 @@ const claude = specOf('claude-code');
 const codex = specOf('codex');
 const antigravity = specOf('antigravity');
 const openCode = specOf('opencode');
+const grok = specOf('grok');
+const qwen = specOf('qwen');
 
 const RULE = '─'.repeat(110);
 const DOTS = '╌'.repeat(110);
@@ -840,6 +844,39 @@ describe('SessionChat.answerPermission', () => {
     expect(typed).toEqual(['3', 'Read the cached copy instead', '\r']);
   });
 
+  // What breaks this: a queued message typed into the turn the refusal ended,
+  // with the note's words landing on top of it as one prompt.
+  it('sends the note before what was queued', async () => {
+    const { chat, typed, prompt } = connected(FETCH);
+    const turn = (uuid: string, content: string) =>
+      JSON.stringify({ type: 'user', uuid, message: { role: 'user', content } });
+    chat.apply({ reset: true, entries: [turn('u1', 'Go')] });
+    chat.post('Queued');
+    chat.answerPermission(prompt, 2, 'Read the cached copy instead');
+    await vi.advanceTimersByTimeAsync(100);
+    chat.apply({ entries: [turn('i', '[Request interrupted by user]')] });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(typed).toEqual(['3', 'Read the cached copy instead', '\r']);
+    expect(chat.snapshot().queued).toMatchObject([{ text: 'Queued' }]);
+  });
+
+  // What breaks this: the note typed among the paths of files being pasted.
+  it('keeps the note until files on their way have gone', () => {
+    const { chat, typed, prompt } = connected(FETCH);
+    chat.setAsking('open');
+    chat.post('Queued');
+    chat.answerPermission(prompt, 2, 'Read the cached copy instead');
+    chat.setAsking(null);
+    chat.pastingFiles();
+    vi.runAllTimers();
+    expect(typed).toEqual(['3']);
+    // Ahead of what was queued: it says why the answer was no.
+    expect(chat.snapshot().queued).toMatchObject([
+      { text: 'Read the cached copy instead' },
+      { text: 'Queued' },
+    ]);
+  });
+
   // What breaks this: a click on a card the screen has already replaced
   // answers the next dialog, which the person never saw.
   it('types nothing for a dialog that is no longer the one on screen', () => {
@@ -855,7 +892,7 @@ describe('SessionChat.answerPermission', () => {
 
 describe('riskyCommand', () => {
   // What breaks this: a force push or a recursive delete allowed with the
-  // same calm card as `ls`, or every command tinted until the tint means nothing.
+  // same calm card as `ls`, or every command cautioned until the caution means nothing.
   it('flags what deletes a tree, rewrites shared history or hands the machine over', () => {
     for (const command of [
       'rm -rf node_modules',
@@ -889,5 +926,198 @@ describe('riskyCommand', () => {
     ]) {
       expect(riskyCommand(command), command).toBe(false);
     }
+  });
+});
+
+const offered = (prompt: ReturnType<typeof readPermissionPrompt>) =>
+  prompt?.options.map(({ kind, key }) => [kind, key]);
+
+/** The chat of a session waiting on one call, its dialog on the screen. */
+function waitingOn(name: string, input: Record<string, unknown>) {
+  const chat = new SessionChat();
+  const at = '2026-12-30T08:00:00.000Z';
+  chat.apply({
+    reset: true,
+    history: 'end',
+    entries: [
+      { type: 'user', uuid: 'u1', timestamp: at, message: { role: 'user', content: 'go' } },
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        timestamp: at,
+        message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name, input }] },
+      },
+    ].map((entry) => JSON.stringify(entry)),
+  });
+  return chat.snapshot().turns.at(-1);
+}
+
+const RISKY = "rm -rf build && python3 -c 'print(1)' && git push --force origin main";
+
+describe('Grok asks', () => {
+  // What breaks this: its digits start at 2, so a number counted from the
+  // first option would refuse what the person allowed.
+  it('reads a command, wrapped or not, and the digit of each option', () => {
+    for (const screen of [grokScreens.command, grokScreens.commandNarrow]) {
+      const prompt = readPermissionPrompt(grok, screen);
+      expect(prompt).toMatchObject({ title: 'Risky one', detail: [`$ ${RISKY}`] });
+      expect(offered(prompt)).toEqual([
+        ['once', '2'],
+        ['deny', '3'],
+        ['mode', '4'],
+        ['mode', null],
+      ]);
+      const turn = waitingOn('Bash', { command: RISKY, description: 'Risky one' });
+      expect(pendingPermission(turn, prompt)?.call?.target).toBe(RISKY);
+    }
+  });
+
+  it('reads a file it would write, whose Yes is not its first option', () => {
+    for (const screen of [grokScreens.newFile, grokScreens.editNarrow]) {
+      expect(offered(readPermissionPrompt(grok, screen))).toEqual([
+        ['always', '2'],
+        ['once', '3'],
+        ['deny', '4'],
+        ['mode', null],
+      ]);
+    }
+    const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
+    const prompt = readPermissionPrompt(grok, grokScreens.newFile);
+    expect(prompt?.title).toBe('Allow Edit to /w/fresh.js?');
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
+  });
+
+  it('is no permission while it asks a question, works, or rests', () => {
+    for (const screen of [grokScreens.question, grokScreens.working, grokScreens.stopped]) {
+      expect(readPermissionPrompt(grok, screen)).toBeNull();
+    }
+  });
+});
+
+describe('Qwen Code asks', () => {
+  it('reads a command under the row it opens on, wrapped or not', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.commandNarrow);
+    expect(prompt).toMatchObject({
+      title: "Allow execution of: 'rm, python3, git'?",
+      head: `Shell ${RISKY} (Risky one)`,
+      cut: null,
+    });
+    const turn = waitingOn('Bash', { command: RISKY, description: 'Risky one' });
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe(RISKY);
+    const wide = readPermissionPrompt(qwen, qwenScreens.command);
+    expect(offered(wide)?.map(([kind]) => kind)).toEqual(['once', 'always', 'always', 'deny']);
+  });
+
+  // What breaks this: a dialog not known for one because its question is cut to
+  // fit, or a choice between two rows that read the same.
+  it('reads one cut to a phone, and leaves the rows it cannot tell apart to the terminal', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.commandCut);
+    expect(prompt?.head).toBe(`Shell ${RISKY} (Risky one)`);
+    expect(offered(prompt)?.map(([kind]) => kind)).toEqual(['once', 'mode', 'mode', 'deny']);
+  });
+
+  it('finds the call of a command its screen shows part of', () => {
+    const loop = 'for i in $(seq 1 14); do echo "step $i"; sleep 1; done';
+    const lost = readPermissionPrompt(qwen, qwenScreens.command);
+    expect(pendingPermission(waitingOn('Bash', { command: loop }), lost)?.call?.target).toBe(loop);
+
+    const parts = Array.from({ length: 30 }, (_, index) => index + 1).map(
+      (part) => `mkdir -p build/part-${part} && touch build/part-${part}/index.js`,
+    );
+    const tall = readPermissionPrompt(qwen, qwenScreens.tall);
+    expect(tall?.cut).toBe('bottom');
+    const command = parts.join('\n');
+    expect(pendingPermission(waitingOn('Bash', { command }), tall)?.call?.target).toBe(command);
+    // Another command that starts elsewhere is not the one asked about.
+    const other = waitingOn('Bash', { command: parts.slice(1).join('\n') });
+    expect(pendingPermission(other, tall)?.call).toBeNull();
+  });
+
+  it('reads a new file, and is no permission at a question', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.newFile);
+    expect(prompt).toMatchObject({
+      title: 'Apply this change?',
+      head: 'WriteFile Writing to fresh.js',
+    });
+    const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
+    expect(readPermissionPrompt(qwen, qwenScreens.question)).toBeNull();
+    // In auto mode it offers to leave the mode, which stays the terminal's.
+    const auto = qwenScreens.newFile.flatMap((row) =>
+      /^\s*3\. No, suggest/.test(row)
+        ? ['     3. Switch to Default Mode', '     4. No, suggest changes (esc)']
+        : [row],
+    );
+    expect(readPermissionPrompt(qwen, auto)?.options.map(({ kind }) => kind)).toEqual([
+      'once',
+      'always',
+      'mode',
+      'deny',
+    ]);
+    // The same words for another file are another question, never the same card.
+    const other = qwenScreens.newFile.map((row) => row.replaceAll('fresh', 'other'));
+    expect(readPermissionPrompt(qwen, other)?.id).not.toBe(prompt?.id);
+  });
+});
+
+// What breaks this: "1" for Allow written into the draft in the terminal, with
+// the card saying "Allowed" and Claude Code waiting for good.
+it('opens a dialog held back by a draft before the key that answers it', async () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
+  const prompt = readPermissionPrompt(claude, BASH);
+  if (!prompt) throw new Error('the captured dialog reads as one');
+  chat.setPermission(prompt);
+  chat.setAsking('held');
+  expect(chat.answerPermission(prompt, 0)).toBe(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed).toEqual(['CLEAR']);
+  chat.setAsking('open');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(typed.splice(0)).toEqual(['CLEAR', '1']);
+
+  // One whose draft would not go is let go of, not answered by what opens later.
+  const dropped = vi.fn();
+  chat.setAsking('held');
+  chat.answerPermission(prompt, 0, null, dropped);
+  await vi.advanceTimersByTimeAsync(7000);
+  chat.setAsking('open');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed.splice(0)).toEqual(['CLEAR', 'CLEAR', 'CLEAR']);
+  expect(dropped).toHaveBeenCalledTimes(1);
+
+  // Nor is another dialog answered.
+  chat.setAsking('held');
+  chat.answerPermission(prompt, 0, null, dropped);
+  // Its screen is read just after the reading that says it is open.
+  chat.setAsking('open');
+  chat.setPermission(readPermissionPrompt(claude, WRITE));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed.splice(0)).toEqual(['CLEAR']);
+  expect(dropped).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
+});
+
+// What breaks this: a write allowed off its last three lines, with no file
+// named: Qwen Code pads the numbers of the first nine lines of a longer file.
+it('reads a new file of more than nine lines whole, and one whose heading scrolled off as cut', () => {
+  const lines = Array.from({ length: 12 }, (_, n) => `  ${String(n + 1).padStart(4)} line${n + 1}`);
+  const foot = [
+    '',
+    ...qwenScreens.newFile.slice(qwenScreens.newFile.indexOf('   Apply this change?')),
+  ];
+  const whole = readPermissionPrompt(specOf('qwen'), [
+    '  ? WriteFile Writing to fresh.js ←',
+    '',
+    ...lines,
+    ...foot,
+  ]);
+  expect(whole).toMatchObject({ head: 'WriteFile Writing to fresh.js', cut: null });
+  expect(whole?.detail).toHaveLength(12);
+  expect(readPermissionPrompt(specOf('qwen'), [...lines, ...foot])).toMatchObject({
+    head: null,
+    cut: 'top',
   });
 });

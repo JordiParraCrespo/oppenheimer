@@ -6,10 +6,11 @@
  * A step is `{ id, job, name, command, args, env?, after?, lane? }`. The steps of
  * a job, or of a lane of it, run in order and stop at the first that fails; jobs
  * run side by side, and so do the lanes of one. `after` names steps of other jobs
- * this one waits for, and a step whose wait failed does not run. The waits are
- * what keeps two Turborepo runs from building the same package at once:
- * `test/turbo build` is the one build, and everything that reads `dist/` waits
- * for it.
+ * this one waits for, and a step whose wait failed does not run. Every job waits
+ * for `push-ready`, so nothing starts for a branch that no push guard would let
+ * through. The other waits are what keeps two Turborepo runs from building the
+ * same package at once: `test/turbo build` is the one build, and everything that
+ * reads `dist/` waits for it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -17,12 +18,13 @@ import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { laneOf } from './run.mjs';
 import { isTool } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** The jobs `--skip` accepts; `services`, the one other, follows from integration and e2e. */
-export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
+export const SKIPPABLE = ['push-ready', 'lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
 /** What builds the stack's API when the job above is skipped. */
@@ -83,7 +85,8 @@ const STACK_UP = 'services/stack up';
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
  *   left out; fresh: reuse no test result of an earlier run; cores: the
  *   machine's; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
- *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency)
+ *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency and leaves out what
+ *   a push waits for)
  */
 export function plan(
   {
@@ -112,7 +115,11 @@ export function plan(
   const steps = [];
   const add = (job, name, command, args, extra = {}) => {
     if (skip.has(job)) return;
-    steps.push({ id: `${job}/${name}`, job, name, command, args, ...extra });
+    const step = { id: `${job}/${name}`, job, name, command, args, ...extra };
+    const pushReady = steps.find((each) => each.job === 'push-ready');
+    const isFirst = !steps.some((each) => laneOf(each) === laneOf(step));
+    if (pushReady && isFirst) step.after = [pushReady.id, ...(extra.after ?? [])];
+    steps.push(step);
   };
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
@@ -147,6 +154,14 @@ export function plan(
   const evalsChanged =
     toolsChanged || lintOnly.some((file) => /^(scripts\/evals\/|package\.json$)/.test(file));
 
+  // The review, the run on the stack, the evals and the screenshots. The push guards ask for them
+  // too, but no hook runs in a session that was started outside the checkout. A job of its own, and
+  // the first: `services` stops the API that a run on the stack is recorded against. The records
+  // that answer it stay on the machine they were made on: GitHub has none.
+  if (!dirty && !env.GITHUB_ACTIONS) {
+    add('push-ready', 'What a push waits for', 'node', ['.agents/hooks/push-ready.mjs']);
+  }
+
   // The checks that read the API alone have nothing to say about a change to
   // the console; an edit to a check itself (`lintOnly`) runs them all.
   const backend = scope === 'all' || lintOnly.length > 0 || apiChanged || needsPublicApi;
@@ -165,12 +180,14 @@ export function plan(
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
   // The written rules a script can see (`scripts/practices/`), against ledgers of
-  // the old breaches. With them, the tests of our tools that read the repository: any
-  // branch can break one.
+  // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
+  // With them, the tests of our tools that read the repository: any branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
   if (toolsChanged) {
-    // The practices one by one.
+    // The practices one by one, the review step and the list of sentences that may be out of date.
     add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });
+    // The tool that breaks each new line to see whether a spec notices, on fixtures of its own.
+    add('lint', 'Tests prove', 'pnpm', ['check:tests-prove'], { lane: 'lint repo' });
     // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
     add('lint', 'Agent hooks', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
   }
@@ -186,6 +203,8 @@ export function plan(
   // repository, so it runs whatever changed.
   const evalTests = `scripts/evals/*/${evalsChanged ? '*' : 'run'}.test.mjs`;
   add('lint', 'Eval graders and cases', 'node', ['--test', evalTests]);
+  // What the checks share, and that each of them fails on what it is there for.
+  add('lint', 'Tests of the checks', 'pnpm', ['test:checks'], { lane: 'lint repo' });
   // This pipeline's own selection and runner.
   if (evalsChanged) {
     add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });
@@ -193,19 +212,22 @@ export function plan(
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
-  // How much of the code is a copy, held under `scripts/duplication-budget.json`;
+  // How much of the code is a copy, held under `scripts/checks/repo/duplication-budget.json`;
   // raising a ceiling is the user's call, like the bundle budget's.
   add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
   add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release'], { lane: 'lint repo' });
+  add('lint', 'Desktop release publishing', 'pnpm', ['check:desktop-release'], {
+    lane: 'lint repo',
+  });
   // A server's setting never breaks the release already running on it.
   add('lint', 'Dev deployment', 'pnpm', ['check:deploy'], { lane: 'lint repo' });
   add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
-  // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
+  // component has a row or an `// uncatalogued:` reason (`scripts/checks/frontend/ui-catalog.mjs`).
   add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog'], { lane: 'lint web' });
   // Every control stands on the 28 / 34 / 42 ramp; a hand-written height
-  // fails beyond its debt (`scripts/control-heights.mjs`).
+  // fails beyond its debt (`scripts/checks/frontend/control-heights.mjs`).
   add('lint', 'Control heights', 'pnpm', ['check:control-heights'], { lane: 'lint web' });
   // The React Compiler gives up silently on a function it cannot compile (the
   // build prints nothing). The web tier is at zero bail-outs; keep it.
@@ -237,7 +259,7 @@ export function plan(
     // commits, so it has nothing to say about uncommitted work.
     add('lint', 'Product notes in sync', 'sh', [
       '-c',
-      'node scripts/check-product-sync.mjs && node --test scripts/check-product-sync.test.mjs',
+      'node scripts/checks/repo/product-sync.mjs && node --test scripts/checks/repo/product-sync.test.mjs',
     ]);
   }
   // The guide every bot reads (`@oppenheimer/shared/guide`) is the docs
@@ -388,7 +410,7 @@ export function plan(
     if (needsApiClient) {
       add('test', 'API document and client are current', 'sh', [
         '-c',
-        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
+        'node scripts/checks/api/client.mjs && node --test scripts/checks/api/client.test.mjs',
       ]);
     }
     // The go job runs every Go module's tests once, or has none to run;

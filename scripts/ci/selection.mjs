@@ -37,46 +37,59 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Our own tools, with all that their tests read: the practices, and the hooks of
- * an agent's session. Those tests take minutes, so they wait for a change here. One
- * that reads anything else of the repository runs every time, in `check:practices`.
+ * Our own tools, with all that their tests read: the practices, the review step,
+ * the hooks of an agent's session, and what breaks a line to see whether a spec
+ * notices. Those tests take minutes, so they wait for a change here. One that
+ * reads anything else of the repository runs every time, in `check:practices`.
  */
 const TOOL_PATHS = [
   /^\.agents\/hooks\//,
   /^\.claude\/(hooks\/|settings\.json$)/,
+  // A test of the hooks starts these two.
+  /^scripts\/(checks\/repo\/dependency-map|evals\/record)\.mjs$/,
   // A practice asks this one in which files no effect may be called.
-  /^scripts\/react-effects\.mjs$/,
+  /^scripts\/checks\/frontend\/structure\/react-effects\.mjs$/,
   // The practices ask this one, as the import rules do, what a module of the API is.
   /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
-  /^scripts\/check-practices(\.test)?\.mjs$/,
-  /^scripts\/practices\//,
+  /^scripts\/checks\/repo\/(practices|rules-held)(\.test)?\.mjs$/,
+  /^scripts\/(practices|review)\//,
 ];
 
 /** What ordinary work changes in those folders. The checks that run every time read it. */
-const RECORDS = /^scripts\/practices\/[a-z-]+\.ledger\.json$/;
+const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
 
 /** Whether the tests of the tools have to run when this file changes. */
 export const isTool = (file) =>
   !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
 
 /**
- * Run or read by the lint job, which runs every time: the repo checks and their
- * tests, the tools above, and the evals' cases. A change here forces no full run.
+ * The checks that a job other than lint runs, and each package whose steps run
+ * them. One that names no package forces a full run. Every other file in
+ * `scripts/checks/` is the lint job's.
+ */
+const CHECKS_OF_OTHER_JOBS = [
+  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
+  [/^scripts\/checks\/frontend\/(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  // `API document and client are current`. The client's, not the API's: the
+  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
+  [/^scripts\/checks\/api\/client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // `Backend public API` reads the declarations of every backend package.
+  [/^scripts\/checks\/api\/public-api(\.test)?\.mjs$/],
+];
+
+const isCheckOfLint = (file) =>
+  file.startsWith('scripts/checks/') && !CHECKS_OF_OTHER_JOBS.some(([re]) => re.test(file));
+
+/**
+ * Run or read by the lint job, which runs every time, beside the checks that
+ * `isCheckOfLint` knows: the tools above, the scaffold, and the evals' cases. A change here forces no full run.
  * It selects the package that the file is in, if any, with all that depend on it
  * (the evals only for what they compile: `selectedPackages`), and those that
  * `OWNED_PATHS` has a row for.
  */
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,
-  /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  /^scripts\/check-(dependency-map|frontend-structure|react-compiler)(\.test)?\.mjs$/,
-  /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
-  /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
-  /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
-  /^scripts\/(module-boundaries|module-layout|scaffold-feature)(\.test)?\.mjs$/,
-  /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
-  /^scripts\/(control-heights|control-height-debt)(\.test)?\.mjs$/,
-  /^scripts\/duplication-budget\.json$/,
+  /^scripts\/scaffold\//,
   /^knip\.backend\.json$/,
   /^scripts\/evals\//,
 ];
@@ -90,13 +103,9 @@ export const LINT_ONLY_PATHS = [
  * and what that imports, and a row would start the API's whole e2e suite for it.
  */
 export const OWNED_PATHS = [
-  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
-  [/^scripts\/check-(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  ...CHECKS_OF_OTHER_JOBS,
   // Where there is no `.env`, the stack that the API's suites run against takes its values from this.
   [/^\.env\.example$/, '@oppenheimer/api'],
-  // `API document and client are current`. The client's, not the API's: the
-  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
-  [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
   // The API and the runner each have a test that looks up their error codes in this page.
   [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/api', '@oppenheimer/runner'],
   // The API's spec on access logs runs each path that holds a secret through the map in this file.
@@ -105,6 +114,8 @@ export const OWNED_PATHS = [
   [/^deploy\/dev\/monitoring\/(grafana|prometheus)\//, '@oppenheimer/api'],
   // The API reads what a person typed as the runner does, by the same cases.
   [/^apps\/runner\/.*\/typed-prompts\.json$/, '@oppenheimer/api'],
+  // The console reads the agents' screens that the runner's detection is held to.
+  [/^apps\/runner\/.*\/testdata\/screens\//, '@oppenheimer/web'],
   // The kit's theme says in code what these classes say in CSS.
   [/^apps\/mobile\/global\.css$/, '@oppenheimer/frontend-mobile'],
   // The test of the web design system asks the gallery whether it shows each component.
@@ -115,7 +126,7 @@ export const OWNED_PATHS = [
     '@oppenheimer/tsconfig',
   ],
   // A spec of the API's asks this test whether it still tries a rule that has no case there.
-  [/^scripts\/check-api-structure\.test\.mjs$/, '@oppenheimer/api'],
+  [/^scripts\/checks\/api\/structure\.test\.mjs$/, '@oppenheimer/api'],
   // The type check of `e2e` reads it by its path, so nothing in its manifest says so.
   [/^packages\/shared\/src\/sessions\/question-keys\.ts$/, '@oppenheimer/e2e'],
 ];
@@ -141,7 +152,7 @@ export function classify(changed, { manifest = 'global' } = {}) {
   const isLintOnly = (file) =>
     file === 'package.json'
       ? manifest === 'lint-only'
-      : LINT_ONLY_PATHS.some((re) => re.test(file));
+      : isCheckOfLint(file) || LINT_ONLY_PATHS.some((re) => re.test(file));
   const global = [];
   const lintOnly = [];
   const owners = new Set();
@@ -178,7 +189,8 @@ export function selectedPackages(affected, owners) {
  * app, or for a change of one of our tools. An edit of the script alone would start
  * none of them, so it forces a full run.
  */
-const LINT_ONLY_SCRIPT = /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons)$))/;
+const LINT_ONLY_SCRIPT =
+  /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons|tests-prove)$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that
@@ -200,9 +212,9 @@ export function rootManifestChange(before, after) {
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
-  /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
-  /^scripts\/(frontend-structure-debt|list-reads|query-state-slots|reading-hooks)\.mjs$/,
-  /^scripts\/(module-layout|react-effects|skeleton-shape|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
+  /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
+  /^scripts\/lib\/(check|checkout|text)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

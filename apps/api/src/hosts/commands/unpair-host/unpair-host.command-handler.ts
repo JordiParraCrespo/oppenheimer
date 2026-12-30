@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { HostNotFoundError } from '../../application/host-errors.factory';
 import { unpairHost } from '../../application/unpairing/host-unpair.policy';
@@ -33,14 +34,16 @@ export class UnpairHostCommandHandler implements ICommandHandler<UnpairHostComma
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UnpairHostCommand): Promise<AggregateID> {
     const outcome = await unpairHost(
       this.hosts,
+      this.clock,
       command.hostId,
       () => this.hosts.findOneById(command.scope, command.hostId),
-      { now: new Date(), wipe: command.wipe },
+      { wipe: command.wipe },
     );
     if (outcome === 'not-found') {
       throw new HostNotFoundError({ detail: `No host with id ${command.hostId}` });

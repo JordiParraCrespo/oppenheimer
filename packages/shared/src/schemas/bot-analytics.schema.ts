@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import type { AutomationSkipReason } from '../automations/catalog.js';
-import { timeZoneSchema } from './automation.schema.js';
 import type { BotDecisionKind, BotTurnFailure, BotTurnOrigin } from './bot.schema.js';
-import { planStatsDays } from './plan-stats.schema.js';
-import { calendarDateSchema } from './task.schema.js';
+import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
 
 /**
  * `GET /analytics/bots`: Analytics' Bots tab. What the bots did on their own
@@ -26,15 +24,9 @@ export type BotAnalyticsRunKind = (typeof BOT_ANALYTICS_RUN_KINDS)[number];
 
 export const botAnalyticsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= BOT_ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(BOT_ANALYTICS_MAX_DAYS));
 
 export type BotAnalyticsQueryDto = z.infer<typeof botAnalyticsQuerySchema>;
 

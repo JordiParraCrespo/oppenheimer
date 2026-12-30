@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { ungrantableScopes } from '@oppenheimer/shared';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
@@ -49,9 +50,11 @@ export class CreateApiTokenCommandHandler
     private readonly abilityFactory: AbilityFactory,
     @Inject(CREDENTIAL_ISSUANCE)
     private readonly issuance: CredentialIssuancePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: CreateApiTokenCommand): Promise<CreateApiTokenResult> {
+    const now = this.clock.now().toDate();
     await this.issuance.assertMayIssue(command.actor.id);
 
     const ability = await this.abilityFactory.createForUser(
@@ -63,7 +66,7 @@ export class CreateApiTokenCommandHandler
       ungrantableScopes(ability, command.scopes),
       command.actor.credential,
       command,
-      new Date(),
+      now,
     );
     if (refusal) {
       throw new ApiTokenScopesExceedGranterError({
@@ -82,12 +85,13 @@ export class CreateApiTokenCommandHandler
       ipAllowlist: command.ipAllowlist,
       expiresInDays: command.expiresInDays,
       issuedUnder: command.actor.issuedUnder,
+      now,
     });
 
     const outcome = await this.apiTokenRepository.insertWithinLimit(
       token,
       MAX_ACTIVE_TOKENS_PER_USER,
-      new Date(),
+      now,
     );
     if (outcome === 'limit_reached') throw new ApiTokenLimitReachedError();
 

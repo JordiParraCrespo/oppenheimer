@@ -73,6 +73,7 @@
       },
       "queue": {
         "queued": "En cola",
+        "afterAnswer": "Se envía tras tu respuesta",
         "sendNow": "Enviar ahora",
         "edit": "Editar",
         "remove": "Quitar de la cola",
@@ -116,12 +117,18 @@
       "question": {
         "ownAnswer": "O escribe tu propia respuesta…",
         "ownAnswerLabel": "Tu respuesta",
-        "several": "Marca con 1–{{last}} todas las que apliquen",
-        "one": "Elige una con 1–{{last}}, o responde con tus palabras",
+        "several": "Marca con A–{{last}} todas las que apliquen",
+        "one": "Elige una con A–{{last}}, o responde con tus palabras",
+        "missing": "Responde la pregunta {{n}} antes de enviar",
         "next": "Siguiente",
-        "submit": "Enviar respuestas",
+        "submit_one": "Enviar respuesta",
+        "submit_other": "Enviar respuestas",
+        "submit_many": "Enviar respuestas",
+        "recommended": "Recomendada",
         "dismiss": "Descartar",
-        "sending": "Enviando tus respuestas…",
+        "sending_one": "Enviando tu respuesta…",
+        "sending_many": "Enviando tus respuestas…",
+        "sending_other": "Enviando tus respuestas…",
         "previous": "Pregunta anterior",
         "nextQuestion": "Pregunta siguiente",
         "of": "{{n}} de {{total}}"
@@ -1123,6 +1130,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "coming": "Iniciando {{agent}}…",
           "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"
@@ -1620,8 +1628,7 @@
       },
       "loading": {
         "title": "Cargando la conversación",
-        "lead": "El historial del agente está llegando desde el host.",
-        "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
+        "sendLater": "Aún no se ha enviado: el chat todavía no está listo. Tu mensaje se conserva; envíalo cuando lo esté."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",
@@ -1683,8 +1690,10 @@
       "tasks_one": "{{done}} de {{count}} tarea hecha",
       "tasks_other": "{{done}} de {{count}} tareas hechas",
       "tasks_many": "{{done}} de {{count}} tareas hechas",
+      "recap": "Resumen:",
       "notice": {
         "interrupted": "Detuviste este turno",
+        "cut": "Este turno se cortó",
         "compacted": "Contexto compactado",
         "model": "Modelo cambiado a <model>{{model}}</model>"
       },
@@ -1692,6 +1701,7 @@
         "completed": "Tarea en segundo plano terminada",
         "failed": "Tarea en segundo plano fallida",
         "killed": "Tarea en segundo plano detenida",
+        "stopped": "Tarea en segundo plano sin terminar",
         "unknown": "Tarea en segundo plano finalizada"
       },
       "verb": {
@@ -1763,7 +1773,8 @@
       "question": {
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
-        "noAnswer": "No se pudo leer la respuesta"
+        "noAnswer": "No se pudo leer la respuesta",
+        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",
@@ -1789,6 +1800,7 @@
         "noteHint": "Enter para enviar · Esc para volver",
         "sendNote": "Denegar y enviar",
         "back": "Volver",
+        "opening": "Respondiendo…",
         "allowed": "Permitido · {{agent}} sigue",
         "denied": "Denegado · {{agent}} se detiene aquí",
         "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
@@ -2298,7 +2310,8 @@
       "question": {
         "answered": "Respondiste: {{summary}}",
         "dismissed": "Descartaste: {{summary}}",
-        "failed": "No se pudieron enviar tus respuestas."
+        "failed": "No se pudieron enviar tus respuestas.",
+        "loadFailed": "No se ha podido comprobar si este bot tiene preguntas para ti."
       },
       "form": {
         "label": "Formulario",
@@ -2319,7 +2332,7 @@
       "approval": {
         "needsInput": "Necesita tu respuesta",
         "title": "{{name}} quiere hacer esto",
-        "detail": "Se ejecuta una vez, en tu nombre, cuando lo apruebas. Si escribes a {{name}} en su lugar, la solicitud se descarta.",
+        "detail": "Se ejecuta en tu nombre. Si escribes a {{name}} en su lugar, la solicitud se descarta.",
         "approve": "Aprobar",
         "approving": "Aprobando…",
         "deny": "Denegar",
@@ -2336,8 +2349,7 @@
         "stop": "Denegar y detener",
         "stopping": "Deteniendo…",
         "denyHint": "{{name}} sabrá por qué y seguirá",
-        "stopHint": "No se ejecuta nada y {{name}} detiene este turno",
-        "shortcut": "Pulsa {{key}}"
+        "stopHint": "No se ejecuta nada y {{name}} detiene este turno"
       },
       "event": {
         "approved": "Aprobaste: {{summary}}",
@@ -3660,7 +3672,6 @@
       "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
       "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
       "open": "Abrir sesión",
-      "opening": "Abriendo",
       "backToAutomation": "Volver a la automatización"
     },
     "routines": {
@@ -6061,7 +6072,7 @@
     "signOutAll": "Cerrar sesión en todas las cuentas",
     "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
     "switchAccountTitle": "¿Cambiar a {{name}}?",
-    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccountDescription": "Se perderán el texto que no hayas guardado y los archivos que no hayas enviado en esta página.",
     "switchAccount": "Cambiar de cuenta",
     "leavePageTitle": "¿Salir de esta página?",
     "leavePage": "Salir de la página"

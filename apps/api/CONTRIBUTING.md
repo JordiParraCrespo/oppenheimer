@@ -242,7 +242,7 @@ and its summary cannot disagree about what a filter means.
   the only shape the check reads.
 - A list inside an object: in the `description` of its field, how many at most and
   where the rest is, as `grown` in
-  [`tool-analytics.response.dto.ts`](./src/analytics/dtos/tool-analytics.response.dto.ts).
+  [`tool-analytics.response.schema.ts`](../../packages/api-contracts/src/analytics/tool-analytics.response.schema.ts).
 - A `POST` that answers a row for each id it was sent: in its description, the
   `.max()` of its request, as [`lookup-inbox-marks/`](./src/inbox/queries/lookup-inbox-marks/).
 
@@ -496,8 +496,17 @@ resets what the caller left out. The global pipes drop the characters Postgres
 refuses (NUL, lone surrogates) from everything but passwords, and then validate.
 Markup arrives as typed, so escape it wherever text is written into HTML.
 
-**Responses.** A hand-written class with Swagger decorators in
-`dtos/*.response.dto.ts`. **Only a mapper builds one**, a page's `meta` included:
+**Responses.** The Zod schema lives in
+[`@oppenheimer/api-contracts`](../../packages/api-contracts/README.md), under the module's
+name, and its class in `dtos/*.response.dto.ts` is one line:
+
+```ts
+export class ProjectResponseDto extends createZodDto(projectResponseSchema) {}
+```
+
+([`project.response.dto.ts`](./src/projects/dtos/project.response.dto.ts)). An instant is an
+ISO string there, so the mapper calls `.toISOString()`. A class with
+fields of its own fails the check. **Only a mapper builds one**, a page's `meta` included:
 `new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
 fails the check. An object literal of two or more fields that becomes a response
 counts as building one, whether its type is written down, cast, or named by the
@@ -546,7 +555,7 @@ generated client would otherwise leave out of its type.
 > [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
 > (a description, a refusal for an id, the codes a use case raises), the
 > CI step "API document and client are current" and the practices
-> `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
+> `hand-written-response`, `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
 > `mapper-decides` and `command-returns-entity`.
 > **Status:** partial. No mapper is over the cap, but older controllers and handlers
 > write a response out as a literal, and older mappers still pick a default or a
@@ -699,7 +708,7 @@ there; everything else in the API imports the same classes from
 `@oppenheimer/backend-core`. Arithmetic on instants reads:
 
 ```ts
-Time.now().subtract(Duration.days(retentionDays)).toDate()
+this.clock.now().subtract(Duration.days(retentionDays)).toDate()
 ```
 
 ([`outbox-retention.processor.ts`](./src/outbox/infrastructure/outbox-retention.processor.ts)).
@@ -708,8 +717,16 @@ A length of time is a `Duration` too: `Duration.hours(1).toSeconds()`, never
 not "tomorrow at the same time"; a calendar day needs the reader's time zone.
 Ports and persistence keep taking `Date`: convert at the edge.
 
-A domain rule that depends on now takes the instant as an argument, which is
-also what makes it testable. Time that passes inside one process (a timeout, a
+What time it is comes from the injected `Clock`, which `ClockModule` binds for the
+whole API. A handler reads it once and hands that instant on, so two steps of one
+request never disagree; a domain rule and a stamp take it as an argument:
+
+```ts
+const now = this.clock.now().toDate();
+```
+
+([`create-api-token.command-handler.ts`](./src/api-tokens/commands/create-api-token/create-api-token.command-handler.ts);
+its spec passes `new FakeClock(…)` and moves it with `advance`). Time that passes inside one process (a timeout, a
 round trip) is measured on the monotonic clock, not with `Date.now()`, which
 jumps when the machine's clock is set: subtract two `performance.now()` readings.
 
@@ -730,12 +747,13 @@ price a tally once, not every row. Where a number still crosses, and the plan
 to end it, is in the [package README](../../packages/math/README.md).
 
 > **Enforced by** the packages' own specs, the practices `raw-time`,
-> `clock-in-domain` and `float-money`, and `check:api-structure`
+> `clock-in-domain`, `clock-not-injected` and `float-money`, and `check:api-structure`
 > (`clock-arithmetic`, `clock-read-unlisted`): `Date.now()` is read only in the
 > files that `CLOCK_READS` names, each with its reason.
 > **Status:** time is partial: the older places that work an instant or a length out
-> by hand are in the ledger of `raw-time`, and specs have more. `Clock` is not bound in
-> the API: pass the instant. Money is shipped but for the ledger of `float-money`.
+> by hand are in the ledger of `raw-time`, and specs have more. The
+> modules that still ask the system for the time are in the ledger of
+> `clock-not-injected`; `api-tokens` is the one to copy. Money is shipped but for the ledger of `float-money`.
 > Costs are still JavaScript numbers on the wire. That is temporary, for
 > compatibility: moving them to decimal strings goes
 > [in stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
@@ -983,7 +1001,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
-> spec fails when a line is wrong, nothing checks: break the line and run it.
+> spec fails when a line is wrong: `node scripts/review/tests-prove.mjs`, by hand.
 > **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
 > with none, and older specs that cast or write a port out by hand or sit outside their
 > handler's slice, are in the ledgers.
@@ -1014,8 +1032,9 @@ passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
-> which refuses a coding agent's push while an eval is owed. A push made by hand is on
-> its author.
+> which refuses a coding agent's push while an eval is owed, and by the first job of
+> `pnpm ci:local`, `push-ready`, which fails for the same. A push made by hand without
+> that run is on its author.
 > **Status:** shipped. Commands and cases:
 > [`scripts/evals/README.md`](../../scripts/evals/README.md).
 
@@ -1033,6 +1052,7 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
+  push["push-ready<br/>the review, the evals, the screenshots, the run on the stack"]
   lint["lint<br/>Biome, practices, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
@@ -1040,6 +1060,7 @@ flowchart LR
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
+  push --> lint & go & evals & test & services
   test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e
@@ -1048,6 +1069,12 @@ flowchart LR
 - The jobs run side by side and the first failure stops the run. Each step's
   output is in `.ci-local/logs/`.
 - The run refuses uncommitted files, because the report names a commit.
+- Its first job, [`push-ready`](../../.agents/hooks/push-ready.mjs), fails while the
+  branch owes what a push waits for: the review by fresh agents, an eval, screenshots,
+  and in a cloud session a run on the local stack. It says which, and how to record it.
+  Every other job waits for it. While you mend another job,
+  `pnpm ci:local --skip push-ready` runs the others without asking. A report made like
+  that is not one for a pull request.
 - Any change under `apps/api/`, this file included, selects the integration
   and e2e suites. Have Docker running and your own dev API stopped.
 - [`ci.yml`](../../.github/workflows/ci.yml) runs everything on `main` every
@@ -1057,7 +1084,9 @@ flowchart LR
   no step runs yet gets one in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
   else. Never raise a budget, a cap or a ledger to get green.
 
-> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> **Status:** shipped. What it does not run: the relay e2e, the model evals,
+> `node scripts/review/tests-prove.mjs` on the lines you changed, and the review by fresh
+> agents ([`/practice-review`](../../.agents/skills/practice-review/SKILL.md)).
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
@@ -1097,23 +1126,23 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 
 | Rule | Held by | Exceptions live in |
 | --- | --- | --- |
-| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
+| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`scripts/checks/api/structure.mjs`](../../scripts/checks/api/structure.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
 | layers, ports, purity, input and output behind adapters (but for what a `*.util.ts` or a `*.config.ts` of `infrastructure/` does), kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
 | each of those rules is an error and refuses what it should, and a new one needs a case | `module-boundary-rules.spec.ts` | two rules with a test of their own, named in the spec |
 | `main.ts` loads the error reporter first | `module-boundary-rules.spec.ts` | none |
-| what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
+| what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`scripts/checks/api/public-api.mjs`](../../scripts/checks/api/public-api.mjs) |
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
-| `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`check-api-client.mjs`](../../scripts/check-api-client.mjs)) | none |
+| `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`scripts/checks/api/client.mjs`](../../scripts/checks/api/client.mjs)) | none |
 | every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
-| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure` | `CLOCK_READS` in the script |
+| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in the script, and the practice's ledger |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
-| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
+| copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
@@ -1121,7 +1150,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | every method of a port on its fake | `port-fakes.spec.ts` | none |
 | migrations: names, timestamps, folders, headers, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration`, `rewritten-migration` and `breaking-migration` | `// allow(<id>): <why>` above the statement that takes something away (`breaking-migration`), or above the class of one on `main` that fails on a deployment's rows (`rewritten-migration`) |
 | the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
-| prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
+| prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`scripts/checks/api/prompt-strings.mjs`](../../scripts/checks/api/prompt-strings.mjs) |
 | the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves
@@ -1133,7 +1162,7 @@ such check: remove a dead one yourself.
 **A practice's ledger counts what each file had before the check, with no reason,
 and takes nothing new**: a file with one breach more fails. So does one with fewer,
 in the branch that mended the breach, also where the fix is in another file, until
-`node scripts/check-practices.mjs --shrink` writes the lower number. A line that is
+`node scripts/checks/repo/practices.mjs --shrink` writes the lower number. A line that is
 right to break the rule says why above it, `// allow(<id>): <why>`, where the
 practice accepts that: its message says so. The reason is read in review, and one
 that is not true is a finding.
@@ -1151,3 +1180,5 @@ that is not true is a finding.
 - [ ] A new constraint accepts all that the release before this one still writes.
 - [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
+      `node scripts/review/tests-prove.mjs` breaks each line you changed and lists the
+      breaks that no spec noticed.

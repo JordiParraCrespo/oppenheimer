@@ -40,7 +40,8 @@ export function firstLine(text: string | null): string | null {
   return line ?? null;
 }
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** A command without its spaces: a screen that wraps one breaks a long path too, where it had none. */
+const squash = (text: string) => text.replace(/\s+/g, '');
 
 /**
  * What a running command printed, off the agent's screen, if it is this

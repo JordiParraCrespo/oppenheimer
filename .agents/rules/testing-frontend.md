@@ -59,6 +59,8 @@ project of `vitest-frontend.mjs`, which picks them from their source).
 
 ## Prove the spec
 
-For each thing the ticket asks for, delete the line that mounts or wires it
-and run the spec. If nothing fails, nothing is tested. Say in the summary which
-lines you broke.
+`node scripts/review/tests-prove.mjs` breaks the conditions and the values of the lines
+you added, and lists the breaks that no spec noticed. It takes out no element
+that is always drawn, and no prop. Do that by hand: for each thing the ticket
+asks for, delete the line that mounts or wires it and run the spec. If nothing
+fails, nothing is tested. Say in the summary which lines you broke.

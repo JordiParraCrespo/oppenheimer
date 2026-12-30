@@ -7,7 +7,7 @@ import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { unsentTexts } from '../../domain/channels/bot-channel-turn.policy';
-import { githubAnswerOf } from '../../domain/github/bot-github-ask.policy';
+import { githubAnswerOf } from '../../domain/channels/bot-github-answer.policy';
 import { DeliverGithubAnswerCommand } from './deliver-github-answer.command';
 
 /**

@@ -120,7 +120,7 @@ describe('projects: the saved scope (integration)', () => {
     expect((await repository.findPage(other, {}, 50)).items).toEqual([]);
     expect((await repository.findOneById(other, project.id)).isNone()).toBe(true);
 
-    project.rename('XRP Mobile');
+    project.rename('XRP Mobile', new Date());
     expect((await repository.saveSettingsIfActive(other, project)).isNone()).toBe(true);
     expect((await repository.saveSettingsIfActive(caller, project)).unwrap().name).toBe(
       'XRP Mobile',
@@ -137,7 +137,7 @@ describe('projects: the saved scope (integration)', () => {
     await dataSource.query(`UPDATE "project" SET "archivedAt" = now() WHERE "id" = $1`, [
       project.id,
     ]);
-    project.rename('XRP Mobile');
+    project.rename('XRP Mobile', new Date());
 
     expect((await repository.saveSettingsIfActive(caller, project)).isNone()).toBe(true);
     const [row] = await dataSource.query(
@@ -337,13 +337,23 @@ describe('projects: the saved scope (integration)', () => {
     });
     await repository.insert(project);
 
-    project.configure({ repositories: [held('63')], defaultHostId: null, defaultAgent: 'codex' });
+    const at = new Date('2026-12-01T10:00:00.123Z');
+    project.configure(
+      { repositories: [held('63')], defaultHostId: null, defaultAgent: 'codex' },
+      at,
+    );
     const saved = (await repository.saveSettingsIfActive(caller, project)).unwrap();
 
     expect(saved.repositories.map((held) => held.githubRepoId)).toEqual(['63']);
     expect(saved.defaultAgent).toBe('codex');
+    expect(saved.updatedAt).toEqual(at);
 
-    const archived = await repository.archiveIfUnused(caller, project.id, async () => false);
+    const archived = await repository.archiveIfUnused(
+      caller,
+      project.id,
+      new Date(),
+      async () => false,
+    );
     expect(archived.result).toBe('archived');
     if (archived.result !== 'not-found') {
       expect(archived.project.repositories.map((held) => held.githubRepoId)).toEqual(['63']);
@@ -359,9 +369,9 @@ describe('projects: the saved scope (integration)', () => {
 
   it('keeps both of two edits made at once: a rename survives a new default agent', async () => {
     const [renamed, reassigned] = await readTwice(newProject('polaris'));
-    renamed.configure({ name: 'Polaris 2' });
+    renamed.configure({ name: 'Polaris 2' }, new Date());
     // The console sends every field of its form: the name as read is no change.
-    reassigned.configure({ name: reassigned.name, defaultAgent: 'codex' });
+    reassigned.configure({ name: reassigned.name, defaultAgent: 'codex' }, new Date());
 
     await repository.saveSettingsIfActive(scope(), renamed);
     const saved = (await repository.saveSettingsIfActive(scope(), reassigned)).unwrap();
@@ -374,8 +384,8 @@ describe('projects: the saved scope (integration)', () => {
 
   it('keeps the repositories an edit replaced when another edit left them alone', async () => {
     const [refilled, renamed] = await readTwice(newProject('vela'));
-    refilled.configure({ repositories: [held('71'), held('72', false)] });
-    renamed.configure({ name: 'Vela 2' });
+    refilled.configure({ repositories: [held('71'), held('72', false)] }, new Date());
+    renamed.configure({ name: 'Vela 2' }, new Date());
 
     await repository.saveSettingsIfActive(scope(), refilled);
     const saved = (await repository.saveSettingsIfActive(scope(), renamed)).unwrap();
@@ -409,15 +419,15 @@ describe('projects: the saved scope (integration)', () => {
   it('stages a settings change only when the write landed', async () => {
     const project = newProject('rigel');
     await repository.insert(project);
-    project.configure({ name: 'Rigel 2' });
+    project.configure({ name: 'Rigel 2' }, new Date());
     await repository.saveSettingsIfActive(scope(), project);
     expect(await eventsOf(project.id)).toEqual([
       'ProjectChangedDomainEvent',
       'ProjectChangedDomainEvent',
     ]);
 
-    await repository.archiveIfUnused(scope(), project.id, async () => false);
-    project.configure({ name: 'Rigel 3' });
+    await repository.archiveIfUnused(scope(), project.id, new Date(), async () => false);
+    project.configure({ name: 'Rigel 3' }, new Date());
     const refused = await repository.saveSettingsIfActive(scope(), project);
 
     expect(refused.isNone()).toBe(true);
@@ -434,9 +444,13 @@ describe('projects: the saved scope (integration)', () => {
     await Promise.all(drains);
     drains = [];
 
-    const archived = await repository.archiveIfUnused(scope(), project.id, async () => false);
+    const now = new Date('2026-12-01T10:00:00.123Z');
+    const archived = await repository.archiveIfUnused(scope(), project.id, now, async () => false);
 
-    expect(archived.result).toBe('archived');
+    expect(archived).toMatchObject({
+      result: 'archived',
+      project: { archivedAt: now, updatedAt: now },
+    });
     // The wake came from the commit, not from the relay's poll: one drain was
     // asked for, and once it ran the one row the archive owed is delivered.
     expect(drains).toHaveLength(1);
@@ -454,15 +468,17 @@ describe('projects: the saved scope (integration)', () => {
   it('restores an archived project through the caller’s scope, staging the change once', async () => {
     const project = newProject('deneb');
     await repository.insert(project);
-    await repository.archiveIfUnused(scope(), project.id, async () => false);
+    await repository.archiveIfUnused(scope(), project.id, new Date(), async () => false);
 
-    const restored = await repository.restoreIfArchived(scope(), project.id);
-    const again = await repository.restoreIfArchived(scope(), project.id);
+    const at = new Date('2026-12-01T10:00:00.123Z');
+    const restored = await repository.restoreIfArchived(scope(), project.id, at);
+    const again = await repository.restoreIfArchived(scope(), project.id, new Date());
 
     expect(restored.result).toBe('restored');
     if (restored.result !== 'not-found') {
       expect(restored.project.isArchived).toBe(false);
       expect(restored.project.slug).toBe('deneb');
+      expect(restored.project.updatedAt).toEqual(at);
     }
     expect(again.result).toBe('active');
     expect(await eventsOf(project.id)).toEqual([
@@ -471,17 +487,17 @@ describe('projects: the saved scope (integration)', () => {
       'ProjectChangedDomainEvent',
     ]);
     // The restored project takes work again: its settings can be changed.
-    project.configure({ name: 'Deneb 2' });
+    project.configure({ name: 'Deneb 2' }, new Date());
     expect((await repository.saveSettingsIfActive(scope(), project)).isSome()).toBe(true);
   });
 
   it('answers not-found for a project of another workspace, writing nothing', async () => {
     const project = newProject('altair');
     await repository.insert(project);
-    await repository.archiveIfUnused(scope(), project.id, async () => false);
+    await repository.archiveIfUnused(scope(), project.id, new Date(), async () => false);
     const outsider = { ...scope(), organizationId: randomUUID() };
 
-    const outcome = await repository.restoreIfArchived(outsider, project.id);
+    const outcome = await repository.restoreIfArchived(outsider, project.id, new Date());
 
     expect(outcome.result).toBe('not-found');
     expect(await eventsOf(project.id)).toEqual([
@@ -496,7 +512,12 @@ describe('projects: the saved scope (integration)', () => {
     await Promise.all(drains);
     drains = [];
 
-    const refused = await repository.archiveIfUnused(scope(), project.id, async () => true);
+    const refused = await repository.archiveIfUnused(
+      scope(),
+      project.id,
+      new Date(),
+      async () => true,
+    );
 
     expect(refused.result).toBe('in-use');
     expect(drains).toHaveLength(0);
@@ -578,7 +599,12 @@ describe('projects: the saved scope (integration)', () => {
       await repository.provisionUnassigned(organizationId);
       const unassigned = (await repository.findUnassigned(scope())).unwrap();
 
-      const outcome = await repository.archiveIfUnused(scope(), unassigned.id, async () => false);
+      const outcome = await repository.archiveIfUnused(
+        scope(),
+        unassigned.id,
+        new Date(),
+        async () => false,
+      );
 
       expect(outcome.result).toBe('unassigned');
       const [row] = await dataSource.query(`SELECT "archivedAt" FROM "project" WHERE "id" = $1`, [

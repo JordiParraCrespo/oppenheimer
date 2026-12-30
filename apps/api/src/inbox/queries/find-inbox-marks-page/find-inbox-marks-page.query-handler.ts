@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
 import { inboxMarkCursor } from '../../application/inbox-mark-cursor.policy';
 import type { InboxMarkRepositoryPort } from '../../database/inbox-mark.repository.port';
@@ -13,7 +14,10 @@ import { FindInboxMarksPageQuery } from './find-inbox-marks-page.query';
 export class FindInboxMarksPageQueryHandler
   implements IQueryHandler<FindInboxMarksPageQuery, ListPage<InboxMarkEntity>>
 {
-  constructor(@Inject(INBOX_MARK_REPOSITORY) private readonly marks: InboxMarkRepositoryPort) {}
+  constructor(
+    @Inject(INBOX_MARK_REPOSITORY) private readonly marks: InboxMarkRepositoryPort,
+    private readonly clock: Clock,
+  ) {}
 
   async execute({
     organizationId,
@@ -24,7 +28,7 @@ export class FindInboxMarksPageQueryHandler
     return this.marks.findInForcePage(
       organizationId,
       userId,
-      new Date(),
+      this.clock.now().toDate(),
       listPageRequestOf(page, inboxMarkCursor),
     );
   }

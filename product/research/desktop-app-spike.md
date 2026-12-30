@@ -14,7 +14,7 @@ console).
 - **Electron, loading the hosted console.** One window on the console's
   origin, every other link to the system browser, a sandboxed renderer with
   context isolation, and one bridge in the preload
-  (`window.oppenheimerDesktop`). Code: `spikes/desktop-spike/src/`.
+  (`window.oppenheimerDesktop`). Code: [desktop source](../../apps/desktop/src/).
 - **The runner's local socket carries the terminal.** The runner already
   listens on `~/.oppenheimer/run/runner.sock`, 0600 in a 0700 directory, for
   the credential helper. The spike adds `GET /v1/sessions/{id}/attach`

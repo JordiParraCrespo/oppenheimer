@@ -31,11 +31,10 @@ function RunSessionRoute() {
       key={sessionId}
       sessionId={sessionId}
       bar={{}}
-      closed={({ branch, restart, restarting }) => (
+      closed={({ branch, restart }) => (
         <RunClosed
           branch={branch}
           onOpen={restart}
-          opening={restarting}
           backToAutomation={<Link to="/automations/$automationId" params={{ automationId }} />}
         />
       )}

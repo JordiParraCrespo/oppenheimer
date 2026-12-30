@@ -40,6 +40,7 @@ type Conversations struct {
 var (
 	_ chat.Source         = Conversations{}
 	_ chat.TurnCutter     = Conversations{}
+	_ chat.ImageNamer     = Conversations{}
 	_ chat.PageSource     = Conversations{}
 	_ chat.StatusSource   = Conversations{}
 	_ chat.HeldSource     = Conversations{}
@@ -182,18 +183,6 @@ func projectFolder(dir string) string {
 	}, dir)
 }
 
-// promptLine is the part of one Claude Code transcript line this reads.
-type promptLine struct {
-	Type             string `json:"type"`
-	IsMeta           bool   `json:"isMeta"`
-	IsSidechain      bool   `json:"isSidechain"`
-	IsCompactSummary bool   `json:"isCompactSummary"`
-	Message          *struct {
-		Role    string          `json:"role"`
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
-}
-
 // firstPromptIn is the first line of the transcript that a person typed.
 // A line still being written (no newline yet) is left for the next read.
 func firstPromptIn(path string) (string, error) {
@@ -214,12 +203,10 @@ func firstPromptIn(path string) (string, error) {
 			}
 			return "", err
 		}
-		var entry promptLine
-		if json.Unmarshal(line, &entry) != nil {
-			continue
-		}
-		if text := entry.prompt(); text != "" {
-			return text, nil
+		if entry, ok := readMessage(line); ok {
+			if text := entry.prompt(); text != "" {
+				return text, nil
+			}
 		}
 	}
 }
@@ -227,8 +214,8 @@ func firstPromptIn(path string) (string, error) {
 // prompt is what the person typed on this line, or "" for every line that is
 // something else: the CLI's bookkeeping, a tool's result, a subagent's
 // conversation, a compaction summary.
-func (e promptLine) prompt() string {
-	if e.Type != "user" || e.IsMeta || e.IsSidechain || e.IsCompactSummary || e.Message == nil || e.Message.Role != "user" {
+func (e chatLine) prompt() string {
+	if e.Type != "user" || e.IsMeta || e.IsSidechain || e.IsCompactSummary || e.Message.Role != "user" {
 		return ""
 	}
 	text, ok := contentText(e.Message.Content)
@@ -383,11 +370,12 @@ func (c Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(c
 
 // OpensTurn implements chat.TurnCutter: a line is where a turn starts when it is
 // something the person typed (`prompt`), so the tail can be cut before it.
-func (Conversations) OpensTurn(line []byte) bool {
-	// Most lines are the agent's; only a user line is worth decoding.
-	if !bytes.Contains(line, []byte(`"user"`)) {
+func (Conversations) OpensTurn(line, _ []byte) bool {
+	// Most lines are the agent's; only one the person can have typed is worth decoding.
+	if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"`+queuedCommand+`"`)) &&
+		!bytes.Contains(line, []byte(`"`+localCommand+`"`)) {
 		return false
 	}
-	var entry promptLine
-	return json.Unmarshal(line, &entry) == nil && entry.prompt() != ""
+	entry, ok := readMessage(line)
+	return ok && entry.prompt() != ""
 }

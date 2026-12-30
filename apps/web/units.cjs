@@ -78,6 +78,10 @@ module.exports = {
   'bots/bot-chat-body': {
     reads: ['bot-engine', 'bot-question-card', 'bot-usage'],
   },
+  // It holds one call's answer, so a new call mounts it, and its decision, afresh.
+  'bots/bot-chat-body/bot-approval-card': {
+    reads: ['pending-approval'],
+  },
   'bots/bot-chat-body/bot-usage-card': {
     reads: ['bot-usage-summary'],
   },
@@ -286,7 +290,7 @@ module.exports = {
     reads: ['session-chat-attaching-send'],
   },
   'sessions/session-pane': {
-    reads: ['session-agent-missing', 'session-share-button'],
+    reads: ['session-agent-missing', 'session-share-button', 'session-start-line'],
   },
   'sessions/session-pane/session-cloud-chat': {
     reads: ['session-cloud-chat-setup'],

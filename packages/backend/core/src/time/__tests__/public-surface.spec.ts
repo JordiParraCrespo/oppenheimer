@@ -19,7 +19,6 @@ const BEFORE_TIME = [
   'METRICS_REGISTRY',
   'MetricsModule',
   'NDJSON_CONTENT_TYPE',
-  'PaginatedResponseDto',
   'ProblemDetailsDto',
   'QuietBootLogger',
   'RequestContextMiddleware',
@@ -33,7 +32,6 @@ const BEFORE_TIME = [
   'httpMetricRoute',
   'likeContains',
   'ndjsonLines',
-  'nullableEnum',
   'requestMemo',
   'requireFound',
   'storableJson',
@@ -44,6 +42,7 @@ const BEFORE_TIME = [
 
 /** Runtime exports added after the time primitives, each named here when it lands. */
 const AFTER_TIME = [
+  'ClockModule',
   'GUARD_FORBIDDEN',
   'appErrorOf',
   'escapeLike',

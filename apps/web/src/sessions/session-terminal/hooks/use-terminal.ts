@@ -49,12 +49,15 @@ export function useTerminal(
     chat?: TerminalChat;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
     requests?: TerminalRequests;
+    /** The session is still starting, or coming back from a stop: nothing is attached until it is up. */
+    held?: boolean;
   } = {},
 ) {
+  const { agentWindow = false, readOnly = false, held = false, snapshotKey, chat } = options;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<SessionStream | null>(null);
   const redial = () => streamRef.current?.reconnectNow();
-  const { follow, ...link } = useTerminalLink(options.hostId, redial);
+  const { follow, ...link } = useTerminalLink(options.hostId, redial, { held });
   // Whether the far end has said anything on this attachment. A live link with
   // nothing on it is an agent still starting, and that is not the same picture
   // as a terminal — see `onFirstOutput`.
@@ -78,7 +81,6 @@ export function useTerminal(
     onFiles: options.onFiles,
     typeahead: useFeatureFlag('terminal_typeahead'),
   });
-  const { agentWindow = false, readOnly = false, snapshotKey, chat } = options;
 
   useTerminalRequests(options.requests, link.status === 'live' && hostWrote, (input) =>
     streamRef.current?.send(input),
@@ -94,9 +96,12 @@ export function useTerminal(
     chat?.chat,
     chat?.clear,
     chat?.bracketed,
+    chat?.stop,
+    chat?.stopAgainMs,
     chat?.permission,
+    chat?.agent,
   );
-  useSubscription(builtFrom, () => {
+  useSubscription(held ? null : builtFrom, () => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -110,6 +115,7 @@ export function useTerminal(
     // to say over it. The pane may be a new session's, so this is set either way.
     setHasOutput(snapshot !== undefined);
     setHostWrote(false);
+    chat?.chat.setStarting(true);
     const unmount = mountSessionTerminal(container, stream, {
       agentWindow,
       readOnly,
@@ -139,6 +145,7 @@ export function useTerminal(
       setHistory(null);
       offStatus();
       releaseChat?.();
+      chat?.chat.setStarting(false);
       offEnd();
       unmount();
       stream.dispose();
@@ -159,6 +166,7 @@ export function useTerminal(
     /** A watcher's scrollback page, open or failed; null on the live grid. */
     history,
     hasOutput,
+    hostWrote,
     ended,
     retryNow,
   };

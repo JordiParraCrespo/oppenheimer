@@ -12,7 +12,7 @@ export {
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';
-export { AgentMark } from './components/agent-mark';
+export { AgentMark, ClaudeCodeMascot } from './components/agent-mark';
 export type {
   AgentModel,
   AgentModelEffort,
@@ -130,8 +130,8 @@ export {
   ApprovalCommand,
   ApprovalFile,
   ApprovalPanel,
-  ChoiceRow,
-  ComposerApproval,
+  optionLetter,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from './components/chat-decisions';
 export type { ChatCodeBlockLabels, ChatJsonBlockLabels } from './components/chat-elements';
@@ -160,7 +160,10 @@ export {
   ChatImage,
   ChatImageButton,
   ChatImageRemove,
+  ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from './components/chat-image';
 export type { ChatNavigatorItem } from './components/chat-navigator';

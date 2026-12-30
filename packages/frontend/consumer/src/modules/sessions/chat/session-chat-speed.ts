@@ -36,7 +36,7 @@ export class WritingClock<T extends { output?: { tokens: number; ms: number } }>
   /** When the agent was last handed something to answer, or last wrote. */
   private handed: Date | null = null;
 
-  /** Every line in order, so the next answer knows when its writing started. */
+  /** Every line in order but the asides (`isAside`), so the next answer knows when its writing started. */
   line(at: Date | null, answer?: { turn: T; message: string; tokens: number | null }): void {
     const since = this.handed;
     if (at) this.handed = at;

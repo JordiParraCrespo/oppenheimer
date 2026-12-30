@@ -131,8 +131,7 @@ type ComposerSendProps = Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
  * taller one, 128px at 15px, because the sentence above has already said where
  * the work happens.
  *
- * `above` fuses something the run is waiting on to the field's top edge (a
- * `ComposerApproval`): it brings its own top radius and hairline, and the
+ * `above` fuses a notice to the field's top edge: it brings its own top radius and hairline, and the
  * field squares its top to meet it, so the two read as one box.
  *
  * A bot's composer is `ChatComposer`, which shares the send rules and the
@@ -180,7 +179,7 @@ function Composer({
   engine?: React.ReactNode;
   /** The scope chips, in the band fused to the top of the field (`ChipSelectTrigger variant="tab"`). */
   scope?: React.ReactNode;
-  /** What the run waits on, fused to the field's top edge (`ComposerApproval`). */
+  /** A notice, fused to the field's top edge. */
   above?: React.ReactNode;
   minRows?: number;
   /** The icon buttons' accessible names; any left out stay in English. */

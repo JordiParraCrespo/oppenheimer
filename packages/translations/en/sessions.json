@@ -37,6 +37,7 @@
       "agent": {
         "label": "Start {{agent}}",
         "doing": "Launching in tmux…",
+        "coming": "Starting {{agent}}…",
         "doingCloud": "Starting in the cloud…",
         "done": "Ready",
         "shell": "Start shell"
@@ -527,8 +528,7 @@
     },
     "loading": {
       "title": "Loading conversation",
-      "lead": "The agent's history is on its way from the host.",
-      "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
+      "sendLater": "Not sent yet: the chat is not ready. Your message is kept, so send it once it is."
     },
     "empty": {
       "title": "Nothing said yet",
@@ -587,8 +587,10 @@
     "files_other": "{{count}} files attached",
     "tasks_one": "{{done}} of {{count}} task done",
     "tasks_other": "{{done}} of {{count}} tasks done",
+    "recap": "Recap:",
     "notice": {
       "interrupted": "You stopped this turn",
+      "cut": "This turn was cut off",
       "compacted": "Context compacted",
       "model": "Model changed to <model>{{model}}</model>"
     },
@@ -596,6 +598,7 @@
       "completed": "Background task finished",
       "failed": "Background task failed",
       "killed": "Background task stopped",
+      "stopped": "Background task didn't finish",
       "unknown": "Background task ended"
     },
     "verb": {
@@ -655,7 +658,8 @@
     "question": {
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
-      "noAnswer": "No answer read"
+      "noAnswer": "No answer read",
+      "closed": "The question did not open. Clear the words left unsent in the terminal, then try again."
     },
     "terminalWait": {
       "title": "{{agent}} is waiting for you",
@@ -681,6 +685,7 @@
       "noteHint": "Enter to send · Esc to go back",
       "sendNote": "Deny and send",
       "back": "Back",
+      "opening": "Answering…",
       "allowed": "Allowed · {{agent}} goes on",
       "denied": "Denied · {{agent}} stops here",
       "caution": "Look closely: this can delete or overwrite work",

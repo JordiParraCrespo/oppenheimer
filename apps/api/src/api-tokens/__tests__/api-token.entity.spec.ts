@@ -12,6 +12,7 @@ const issue = (overrides: Partial<Parameters<typeof ApiTokenEntity.issue>[0]> = 
     userId: 'user-1',
     name: 'CI deploy',
     scopes: ['users:read'],
+    now: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
   });
 
@@ -47,6 +48,8 @@ describe('ApiTokenEntity.issue', () => {
     const now = new Date('2026-01-01T00:00:00Z');
     const { token } = issue({ expiresInDays: 30, now });
     expect(token.expiresAt).toEqual(new Date('2026-01-31T00:00:00Z'));
+    expect(token.createdAt).toEqual(now);
+    expect(token.updatedAt).toEqual(now);
   });
 
   it('rejects a nonsensical lifetime', () => {
@@ -117,6 +120,10 @@ describe('ApiTokenEntity usability', () => {
     expect(token.revokedAt).toEqual(new Date('2026-01-01T00:00:00Z'));
     expect(token.domainEvents).toHaveLength(1);
     expect(token.domainEvents[0]).toBeInstanceOf(ApiTokenRevokedDomainEvent);
-    expect(token.domainEvents[0]).toMatchObject({ aggregateId: token.id, userId: 'user-1' });
+    expect(token.domainEvents[0]).toMatchObject({
+      aggregateId: token.id,
+      userId: 'user-1',
+      metadata: { timestamp: Date.parse('2026-01-01T00:00:00Z') },
+    });
   });
 });

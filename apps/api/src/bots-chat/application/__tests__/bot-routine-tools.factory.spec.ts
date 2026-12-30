@@ -16,7 +16,7 @@ import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
 import { routineTriggers } from '../follow-ups/bot-routine-triggers.factory';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();

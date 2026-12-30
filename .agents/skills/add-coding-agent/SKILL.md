@@ -8,8 +8,9 @@ description: Add a coding-agent CLI (a new agent a session can run, like Claude 
 A coding agent is a CLI the runner starts in a session's tmux window 0. Almost
 everything about it is **data in one catalog entry**
 (`packages/shared/src/agents/`), which the console reads directly and the
-runner reads through generated Go tables. The code is the runner's screen
-manifest, an optional chat reader, and the places that list agents by name.
+runner reads through generated Go tables. The code is the agent's folder in the
+runner (its screen manifest, an optional chat reader), and the places that list
+agents by name.
 
 This file is the process. The why behind each rule, with the commit that
 learnt it, is `references/lessons.md`, filed by step: read a step's section
@@ -84,7 +85,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
   for an updater seen working on that install. A failed install
   removes what it put on `PATH`. No terminal release: no `install`, and the
   catalog spec's install test names the agent and why.
-- A field the catalog lacks is three edits: `catalog.ts`, its line in
+- A field the catalog lacks is three edits: `definition.ts`, its line in
   `scripts/emit-agent-catalog.cjs` (emitted only for agents that set it), and
   the Go that reads it (`internal/sessions/domain/input.go` or `launch_args.go`),
   with a runner test.
@@ -161,8 +162,10 @@ them.
 ## 5. The chat view
 
 The runner turns the agent's conversation into the transcript lines the
-console already draws (`chat.Entry`, in `transcript/chat`); the console does
-not change. The reader is `conversation.go` in the agent's folder, and
+console already draws (`chat.Entry`, in `transcript/chat`). What the console
+reads off the agent's screen instead (its spinner, whether it rests, asks or
+failed, its permission dialog) is in `packages/frontend/consumer`, under
+`sessions/chat`, by agent, from the real CLI's captured screens. The reader is `conversation.go` in the agent's folder, and
 implements the interfaces of `transcript/chat` the agent supports.
 
 | The agent keeps | Read it with | Example, under `agents/` |
@@ -172,6 +175,10 @@ implements the interfaces of `transcript/chat` the agent supports.
 | a database in OpenCode's shapes | a `parts.Store` over the file | `zcode` |
 | a database of its own | a `chat.Follower`, and `chat.Pager` when it can page | `hermes` |
 
+- **What only its screen says**: an entry in `SCREENS` (`agent-screens.ts` in
+  the consumer's `sessions/chat`), which does not compile without one: what it
+  draws while it works, whether a stop or a failure leaves a turn open in its
+  transcript, and how it says that the next key answers a question.
 - **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
   field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
   into the adapter's `Options` in `agentReaders.over` there; its value in
@@ -194,9 +201,16 @@ implements the interfaces of `transcript/chat` the agent supports.
   `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
+- The chat goes tail first, from its first version: an attach sends the last
+  turns and the console asks for older ones (`chat.TurnCutter` for a file per
+  conversation, `chat.Follower` with `Outbox.KeepEarlier` for any other).
+  `transcript/agents_test.go` refuses an agent that has neither. Call
+  `chattest.TailFirst` in the agent's own test: it alone checks that a
+  `chat.Follower` sends its tail, and any agent's pages against its whole chat.
 - `CHAT_AGENT_IDS` in `packages/shared/src/agents/chat-agents.ts` names the agent,
   so its session opens on the chat with no terminal drawn first.
-- The guide's Sessions page and the runner README name the agents with a chat.
+- The guide's Sessions page names the agents with a chat, and the runner README
+  those of them that `transcript.read` refuses (`SESS_018`).
 
 ## 6. The console and the docs
 
@@ -246,7 +260,7 @@ The fresh verifier gets this recipe in its brief.
 ## 8. Before the pull request
 
 - `pnpm --filter @oppenheimer/shared check:generated`; the runner's
-  `go test ./internal/sessions/... ./internal/host/... ./internal/arch/...`;
+  `go test ./internal/sessions/... ./internal/host/... ./internal/cli/... ./internal/arch/...`;
   the shared `src/agents` specs; `pnpm ci:local`.
 - Another agent landing meanwhile conflicts in every list above: merge `main`,
   keep both sides, rebuild the generated files, and read `agent-mark.tsx`

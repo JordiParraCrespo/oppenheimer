@@ -131,7 +131,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         { type: 'node:http' },
         '@oppenheimer/backend-ddd/domain',
       ],
-      'src/bots-chat/domain/web/web-address.policy.ts': 'node:net',
+      'src/bots-chat/modules/web/domain/web-address.policy.ts': 'node:net',
       'src/mail/infrastructure/attachment-files.adapter.ts': 'node:fs',
       'src/mail/domain/__tests__/mail.policy.spec.ts': 'node:fs',
     },
@@ -384,6 +384,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/infrastructure/mail-archive.port.ts': {
         type: 'src/mail/database/mail.orm-entity.ts',
       },
+      'src/mail/infrastructure/mail-row.mapper.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/slack/application/__tests__/account.resolver.spec.ts':
         'src/mail/database/mail.orm-entity.ts',
     },
@@ -532,7 +533,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/bots-chat/application/tools/bot-tool.factory.ts',
     },
     allowed: {
-      'src/bots-chat/application/mail/bot-mail-tools.factory.ts':
+      'src/bots-chat/modules/mail/application/bot-mail-tools.factory.ts':
         'src/bots-chat/application/tools/bot-tool.factory.ts',
       'src/bots-chat/modules/places/application/bot-places-tools.factory.ts':
         'src/bots-chat/application/tools/bot-tool.factory.ts',
@@ -884,7 +885,7 @@ it('tries every rule on modules inside another one', () => {
 /** Rules with a test of their own, which tries more ways round them than a case here does. */
 const TRIED_ELSEWHERE = {
   'domain-loads-ddd-domain': 'apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts',
-  'production-imports-no-tests': 'scripts/check-api-structure.test.mjs',
+  'production-imports-no-tests': 'scripts/checks/api/structure.test.mjs',
 };
 
 it('has a case for every rule, here or in a test of its own', () => {

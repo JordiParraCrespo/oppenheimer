@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { PasswordResetDomainEvent } from '../../../auth/domain/events/password-reset.domain-event';
 import { API_TOKEN_REPOSITORY } from '../../api-tokens.di-tokens';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
@@ -23,6 +24,7 @@ export class PasswordResetDomainEventHandler {
   constructor(
     @Inject(API_TOKEN_REPOSITORY)
     private readonly apiTokens: ApiTokenRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   // `suppressErrors: false`: a failure is thrown for the outbox to retry; swallowed,
@@ -32,7 +34,7 @@ export class PasswordResetDomainEventHandler {
     const revoked = await this.apiTokens.revokeIssuedBefore(
       event.userId,
       new Date(event.resetAt),
-      new Date(),
+      this.clock.now().toDate(),
     );
     this.logger.log({
       message: 'Revoked API tokens after a password reset',

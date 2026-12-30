@@ -67,7 +67,8 @@ that can see the failure.
 every legal and illegal transition of an aggregate, every value-object
 invariant at its edges, and the whole decision table of a policy. Time is
 **injected** (the domain method takes `now`), so a domain spec needs no fake
-timers. Fake timers are for code that schedules (`setInterval`, a lease
+timers. A class that injects `Clock` gets a `FakeClock`, which the spec moves with
+`advance`. Fake timers are for code that schedules (`setInterval`, a lease
 heartbeat), not for code that reads the clock.
 
 **Handler specs** construct the handler with `new`, over doubles of its
@@ -156,6 +157,10 @@ integration tier.
   the command handler and reads it back, and a new read or delete has one with an
   id from another workspace. An optional field a handler forgets to pass on still
   compiles: delete the line, and a spec must fail.
+- **Before review, run `node scripts/review/tests-prove.mjs`** (with `--integration` when you
+  changed a repository, or code only an integration spec runs). It breaks each new
+  line in memory and lists the breaks no spec noticed. Add the case that fails, or
+  say in the pull request why the line cannot matter.
 - **Assert the negative half.** A refusal also asserts that nothing was
   written, staged or dispatched (`expect(sessions.save).not.toHaveBeenCalled()`).
 - **A conditional write is tested from both sides**: the winner applies and

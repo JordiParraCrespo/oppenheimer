@@ -107,7 +107,7 @@ A module too large to read may hold smaller ones, in its `modules/`:
 `<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
 `*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
 it is another module to it: a part imports only what that one publishes. The one
-around it never imports a part (`check-api-module-graph.mjs` refuses it); what it
+around it never imports a part (`scripts/checks/api/module-graph.mjs` refuses it); what it
 needs back, the part contributes at start ([CONTRIBUTING.md](./CONTRIBUTING.md),
 `BotsChatModule.contributeTools`). A part owns something, as every module does:
 rows, a vendor, a word of the product. What only sorts files is a capability folder.
@@ -181,7 +181,7 @@ users/
 │   └── event-handlers/
 │       └── user-deleted.domain-event-handler.ts
 ├── dtos/
-│   ├── user.response.dto.ts              # response contract (@ApiProperty)
+│   ├── user.response.dto.ts              # response DTO via createZodDto
 │   └── user-response.mapper.ts           # toResponse
 ├── user.di-tokens.ts                 # Symbol tokens (e.g. USER_REPOSITORY)
 └── user.module.ts                    # wires CqrsModule + handlers + repo binding
@@ -197,16 +197,17 @@ All base classes come from `@oppenheimer/backend-ddd`.
 
 Extends `AggregateRoot`/`Entity`. Always valid: invariants live in `validate()`.
 State changes go through methods that may raise domain events. No `@nestjs/*`,
-no `typeorm`.
+no `typeorm`. `now` is the instant that the handler read from the injected `Clock`:
+`users` itself still reads the system clock, and `api-tokens` is the module to copy.
 
 ```typescript
 export class UserEntity extends AggregateRoot<UserProps> {
   static create(create: CreateEntityProps<UserProps>): UserEntity {
     return new UserEntity(create);
   }
-  updateProfile(props: UpdateUserProps): void {
+  updateProfile(props: UpdateUserProps, now: Date): void {
     if (props.firstName !== undefined) this.props.firstName = props.firstName;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
   delete(): void {
@@ -302,11 +303,13 @@ export class UpdateUserCommandHandler implements ICommandHandler<
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
     @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
+    const now = this.clock.now().toDate();
     // The change is made on the row as it is now, held until it is committed.
     const found = await this.repo.edit(command.userId, (user) =>
-      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }, now),
     );
     // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
     const user = requireFound(found, UserNotFoundError);
@@ -396,9 +399,9 @@ How any other whole list states its bound is `CONTRIBUTING.md`, section 3.
 
 | Shape | In | Out | Built from | Model |
 | --- | --- | --- | --- | --- |
-| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering the rows and their `total` (`Paginated<T>`, `@oppenheimer/backend-ddd`), `toPageMeta` in the mapper and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `whatsapp/queries/find-whatsapp-chat-routes` |
+| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering the rows and their `total` (`Paginated<T>`, `@oppenheimer/backend-ddd`), `toPageMeta` in the mapper and `pageSchema(item, meta)` (`@oppenheimer/api-contracts/common`) | `whatsapp/queries/find-whatsapp-chat-routes` |
 | Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` (`@oppenheimer/backend-ddd/paging`) in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
-| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `roles/queries/find-user-roles-page` with `roles/application/user-role-cursor.policy.ts` |
+| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `pageSchema(item, listPageMetaSchema)` (`@oppenheimer/api-contracts/common`) and `toListPageResponse` (`src/config/list-page.dto.ts`) | `roles/queries/find-user-roles-page` with `roles/application/user-role-cursor.policy.ts` |
 | A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
 
 A keyset page fits a history ordered by time, where rows arrive at the top
@@ -611,12 +614,12 @@ is written**, as far as a script can see. None subsumes another: a file in the
 right directory can still import the wrong thing, and a correct import graph can
 still be unnavigable.
 
-- **`scripts/check-api-structure.mjs`** is the module contract above, executable
+- **`scripts/checks/api/structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
   completeness, the name of a controller, the dissolved buckets, the route rule,
   the line caps and the mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
-  **`scripts/check-api-module-graph.mjs`** holds the module graph on
+  **`scripts/checks/api/module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
   module may import from which (`auth` and `authz` are the kernel and need no entry;
   one inside another goes by its path, `<module>/modules/<part>`). A

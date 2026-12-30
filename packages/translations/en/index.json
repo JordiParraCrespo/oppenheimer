@@ -73,6 +73,7 @@
       },
       "queue": {
         "queued": "Queued",
+        "afterAnswer": "Goes after your answer",
         "sendNow": "Send now",
         "edit": "Edit",
         "remove": "Remove from the queue",
@@ -115,12 +116,16 @@
       "question": {
         "ownAnswer": "Or type your own answer…",
         "ownAnswerLabel": "Your answer",
-        "several": "Toggle with 1–{{last}}, as many as apply",
-        "one": "Pick one with 1–{{last}}, or answer in your own words",
+        "several": "Pick with A–{{last}}, as many as apply",
+        "one": "Pick one with A–{{last}}, or answer in your own words",
+        "missing": "Answer question {{n}} before you send",
         "next": "Next",
-        "submit": "Submit answers",
+        "submit_one": "Send answer",
+        "submit_other": "Send answers",
+        "recommended": "Recommended",
         "dismiss": "Dismiss",
-        "sending": "Sending your answers…",
+        "sending_one": "Sending your answer…",
+        "sending_other": "Sending your answers…",
         "previous": "Previous question",
         "nextQuestion": "Next question",
         "of": "{{n}} of {{total}}"
@@ -1107,6 +1112,7 @@
         "agent": {
           "label": "Start {{agent}}",
           "doing": "Launching in tmux…",
+          "coming": "Starting {{agent}}…",
           "doingCloud": "Starting in the cloud…",
           "done": "Ready",
           "shell": "Start shell"
@@ -1597,8 +1603,7 @@
       },
       "loading": {
         "title": "Loading conversation",
-        "lead": "The agent's history is on its way from the host.",
-        "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
+        "sendLater": "Not sent yet: the chat is not ready. Your message is kept, so send it once it is."
       },
       "empty": {
         "title": "Nothing said yet",
@@ -1657,8 +1662,10 @@
       "files_other": "{{count}} files attached",
       "tasks_one": "{{done}} of {{count}} task done",
       "tasks_other": "{{done}} of {{count}} tasks done",
+      "recap": "Recap:",
       "notice": {
         "interrupted": "You stopped this turn",
+        "cut": "This turn was cut off",
         "compacted": "Context compacted",
         "model": "Model changed to <model>{{model}}</model>"
       },
@@ -1666,6 +1673,7 @@
         "completed": "Background task finished",
         "failed": "Background task failed",
         "killed": "Background task stopped",
+        "stopped": "Background task didn't finish",
         "unknown": "Background task ended"
       },
       "verb": {
@@ -1725,7 +1733,8 @@
       "question": {
         "waiting": "Waiting for your answer",
         "dismissed": "You dismissed the questions",
-        "noAnswer": "No answer read"
+        "noAnswer": "No answer read",
+        "closed": "The question did not open. Clear the words left unsent in the terminal, then try again."
       },
       "terminalWait": {
         "title": "{{agent}} is waiting for you",
@@ -1751,6 +1760,7 @@
         "noteHint": "Enter to send · Esc to go back",
         "sendNote": "Deny and send",
         "back": "Back",
+        "opening": "Answering…",
         "allowed": "Allowed · {{agent}} goes on",
         "denied": "Denied · {{agent}} stops here",
         "caution": "Look closely: this can delete or overwrite work",
@@ -2242,7 +2252,8 @@
       "question": {
         "answered": "You answered: {{summary}}",
         "dismissed": "You dismissed: {{summary}}",
-        "failed": "Could not send your answers."
+        "failed": "Could not send your answers.",
+        "loadFailed": "Could not check whether this bot has questions for you."
       },
       "form": {
         "label": "Form",
@@ -2263,7 +2274,7 @@
       "approval": {
         "needsInput": "Needs input",
         "title": "{{name}} wants to do this",
-        "detail": "It runs once, as you, when you approve. Writing to {{name}} instead dismisses the request.",
+        "detail": "It runs as you. Writing to {{name}} instead dismisses the request.",
         "approve": "Approve",
         "approving": "Approving…",
         "deny": "Deny",
@@ -2280,8 +2291,7 @@
         "stop": "Deny and stop",
         "stopping": "Stopping…",
         "denyHint": "{{name}} is told why and carries on",
-        "stopHint": "Nothing runs, and {{name}} stops this turn",
-        "shortcut": "Press {{key}}"
+        "stopHint": "Nothing runs, and {{name}} stops this turn"
       },
       "event": {
         "approved": "You approved: {{summary}}",
@@ -3562,7 +3572,6 @@
       "description": "Its work is on {{branch}}. Opening it picks the session up where the run left off.",
       "descriptionNoBranch": "Opening it picks the session up where the run left off.",
       "open": "Open session",
-      "opening": "Opening",
       "backToAutomation": "Back to the automation"
     },
     "routines": {
@@ -5905,7 +5914,7 @@
     "signOutAll": "Sign out of all accounts",
     "signOutAllFailed": "Could not sign out of every account. Try again.",
     "switchAccountTitle": "Switch to {{name}}?",
-    "switchAccountDescription": "Text you have not saved on this page is lost.",
+    "switchAccountDescription": "Text you have not saved and files you have not sent on this page are lost.",
     "switchAccount": "Switch account",
     "leavePageTitle": "Leave this page?",
     "leavePage": "Leave page"
@@ -6360,5 +6369,20 @@
       "connectTitle": "Connect to Oppenheimer",
       "connectHint": "Send these sessions' states to your console, and hear about the sessions on your hosts."
     }
+  },
+  "desktop": {
+    "file": "File",
+    "view": "View",
+    "newWindow": "New Console Window",
+    "offline": "Could not reach the Oppenheimer console",
+    "retry": "Retry",
+    "close": "Close",
+    "ready": "Oppenheimer {{version}} is ready",
+    "restartWarning": "Restarting closes all console windows. Save your work first.",
+    "restart": "Restart and install",
+    "later": "Later",
+    "emailOnly": "Use email and password in the desktop app",
+    "browserOnly": "Google and GitHub sign-in work in the web console. Signing in there won’t sign you in here.",
+    "openBrowser": "Open web console"
   }
 }

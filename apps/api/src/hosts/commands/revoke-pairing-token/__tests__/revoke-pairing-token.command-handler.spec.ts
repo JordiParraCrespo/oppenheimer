@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
@@ -6,6 +7,8 @@ import type { HostPairingTokenRepositoryPort } from '../../../database/host-pair
 import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
 import { RevokePairingTokenCommand } from '../revoke-pairing-token.command';
 import { RevokePairingTokenCommandHandler } from '../revoke-pairing-token.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 function scope(): AccessScope {
   return {
@@ -45,7 +48,10 @@ describe('RevokePairingTokenCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(token())),
       revoke: vi.fn().mockResolvedValue(undefined),
     };
-    handler = new RevokePairingTokenCommandHandler(hostPairingTokenRepositoryFake(tokens));
+    handler = new RevokePairingTokenCommandHandler(
+      hostPairingTokenRepositoryFake(tokens),
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const command = () => new RevokePairingTokenCommand({ scope: scope(), tokenId: 'token-1' });
@@ -54,7 +60,8 @@ describe('RevokePairingTokenCommandHandler', () => {
     await handler.execute(command());
 
     const [revoked] = vi.mocked(tokens.revoke).mock.calls[0];
-    expect(revoked.revokedAt).toBeInstanceOf(Date);
+    expect(revoked.revokedAt).toEqual(NOW);
+    expect(revoked.updatedAt).toEqual(NOW);
   });
 
   it('reads through the caller’s own scope', async () => {

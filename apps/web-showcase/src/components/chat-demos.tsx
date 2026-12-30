@@ -24,8 +24,11 @@ import { ChatComposer } from '@oppenheimer/design-system-web/chat-composer';
 import {
   ChatImage,
   ChatImageButton,
+  ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageRemove,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web/chat-image';
 import {
@@ -49,7 +52,7 @@ import {
   ApprovalCommand,
   ApprovalFile,
   ApprovalPanel,
-  ComposerApproval,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from '@oppenheimer/design-system-web/chat-decisions';
 import {
@@ -61,7 +64,7 @@ import {
   ChatSuggestion,
   ChatSuggestions,
 } from '@oppenheimer/design-system-web/chat-elements';
-import { Composer, ComposerFile } from '@oppenheimer/design-system-web/composer';
+import { ComposerFile } from '@oppenheimer/design-system-web/composer';
 import {
   ChatEmptyState,
   ChatHeader,
@@ -350,19 +353,26 @@ const SAMPLE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9db7f5"/><stop offset="1" stop-color="#3b5bdb"/></linearGradient></defs><rect width="160" height="160" fill="url(#g)"/></svg>',
 )}`;
 
-const VIEWER_IMAGES = ['build-log.png', 'trace.png'];
+/** The last never came: its tile asks again, and the viewer says so when it is reached with →. */
+const VIEWER_IMAGES = ['build-log.png', 'trace.png', 'heap.png'];
+const MISSING_IMAGE = 'heap.png';
 
 /** Tiles that open whole in the viewer, ← and → through the others. */
 function ChatImageViewerDemo() {
   const [open, setOpen] = React.useState<number | null>(null);
   const name = VIEWER_IMAGES[open ?? 0] ?? '';
   return (
-    <div className="flex gap-1.5">
-      {VIEWER_IMAGES.map((image, index) => (
-        <ChatImageButton key={image} label={`Open ${image}`} onClick={() => setOpen(index)}>
-          <ChatImage src={SAMPLE_IMAGE} alt={image} size="lg" />
-        </ChatImageButton>
-      ))}
+    <div className="flex flex-wrap gap-1.5">
+      {VIEWER_IMAGES.map((image, index) =>
+        image === MISSING_IMAGE ? (
+          <ChatImageRetry key={image}>Try again</ChatImageRetry>
+        ) : (
+          <ChatImageButton key={image} label={`Open ${image}`} onClick={() => setOpen(index)}>
+            <ChatImage src={SAMPLE_IMAGE} alt={image} size="lg" />
+          </ChatImageButton>
+        ),
+      )}
+      <ChatImageUnavailable>This image couldn&apos;t be loaded.</ChatImageUnavailable>
       <ChatImageViewer
         open={open !== null}
         onOpenChange={(next) => {
@@ -372,7 +382,7 @@ function ChatImageViewerDemo() {
         count={VIEWER_IMAGES.length}
         onIndexChange={setOpen}
         name={name}
-        download={{ href: SAMPLE_IMAGE, filename: name }}
+        download={name === MISSING_IMAGE ? undefined : { href: SAMPLE_IMAGE, filename: name }}
         labels={{
           close: 'Close',
           previous: 'Previous image',
@@ -381,7 +391,13 @@ function ChatImageViewerDemo() {
           position: (position, count) => `${position} of ${count}`,
         }}
       >
-        <ChatImageViewerImage src={SAMPLE_IMAGE} alt={name} />
+        {name === MISSING_IMAGE ? (
+          <ChatImageViewerFailed retry={{ label: 'Try again', onClick: () => {} }}>
+            This image couldn&apos;t be loaded.
+          </ChatImageViewerFailed>
+        ) : (
+          <ChatImageViewerImage src={SAMPLE_IMAGE} alt={name} />
+        )}
       </ChatImageViewer>
     </div>
   );
@@ -557,7 +573,7 @@ function ChatCardsBody() {
         </div>
         <AnsweredQuestions
           items={[
-            { question: 'Which branch should the PR target?', answer: 'main' },
+            { question: 'Which branch should the PR target?', answer: 'main', context: 'Two branches are open for this release.' },
             { question: 'Keep the 5s grace period configurable?', answer: 'Yes, per workspace' },
           ]}
         />
@@ -854,14 +870,15 @@ function ChatStackBody() {
 // Decisions
 
 const APPROVAL_CHOICES = [
-  { label: 'Yes', description: 'Run it once', tone: 'primary' as const },
+  { label: 'Yes', description: 'Run it once' },
   { label: 'Yes, and don’t ask again', description: 'for pnpm test in this project' },
-  { label: 'No, and tell the agent what to do differently', tone: 'danger' as const },
+  { label: 'No, and tell the agent what to do differently' },
 ];
 
 function ChatDecisionsBody() {
   const [kind, setKind] = React.useState<'command' | 'file' | 'computer'>('command');
   const [pick, setPick] = React.useState<number | null>(0);
+  const [own, setOwn] = React.useState('');
   const detail =
     kind === 'command' ? (
       <ApprovalCommand>pnpm test runner -- --run cancel.test.ts</ApprovalCommand>
@@ -882,27 +899,34 @@ function ChatDecisionsBody() {
         </div>
         <ApprovalPanel
           title={kind === 'command' ? 'Run this command?' : kind === 'file' ? 'Apply these changes?' : 'Allow computer use?'}
-          tool={kind === 'command' ? 'Bash' : kind === 'file' ? 'Edit' : 'Computer'}
-          position="1/2"
+          header={kind === 'command' ? 'Bash' : kind === 'file' ? 'Edit' : 'Computer'}
+          end="1/2"
           detail={detail}
           choices={APPROVAL_CHOICES}
           onChoose={() => {}}
         />
       </div>
-      <ComposerApprovalDemo />
+      <BotApprovalDemo />
       <QuestionPanel
         header="Base branch"
         question="Which branch should the pull request target?"
         index={0}
         total={2}
         options={[
-          { label: 'main', description: 'The default branch' },
+          { label: 'main', description: 'The default branch', note: 'Recommended' },
           { label: 'release/0.9', description: 'Ships with Thursday’s cut' },
           { label: 'acme/cancel-path', description: 'Stack on the open PR' },
         ]}
         value={pick}
         onValueChange={setPick}
-        answer={<Textarea rows={2} placeholder="Or type your own answer…" aria-label="Your answer" />}
+        answer={
+          <QuestionOwnAnswer
+            value={own}
+            onChange={(event) => setOwn(event.target.value)}
+            placeholder="Or type your own answer…"
+            aria-label="Your answer"
+          />
+        }
         foot={
           <>
             <span className="flex-1">The agent keeps working while you answer</span>
@@ -938,36 +962,29 @@ function QuestionPanelSeveralDemo() {
       foot={
         <>
           <span className="flex-1">Pick as many as apply</span>
-          <Button size="sm">Submit answers</Button>
+          <Button size="sm">Send answers</Button>
         </>
       }
     />
   );
 }
 
-function ComposerApprovalDemo() {
-  const [draft, setDraft] = React.useState('');
+function BotApprovalDemo() {
   return (
-    <Composer
-      value={draft}
-      onValueChange={setDraft}
-      onSubmit={() => setDraft('')}
-      minRows={1}
-      placeholder="Or tell Release Bot what to do instead"
-      above={
-        <ComposerApproval
-          reason="Ask for approval is on"
-          title="Tag v0.9.0 and push it?"
-          tool="Bash"
-          detail={<ApprovalCommand>git tag v0.9.0 && git push origin v0.9.0</ApprovalCommand>}
-          choices={[
-            { label: 'Approve', description: 'Run it this once' },
-            { label: 'Always allow', description: 'Tags on release branches, for this bot' },
-            { label: 'Deny', description: 'Stop, keep the tag local' },
-          ]}
-          onChoose={() => {}}
-        />
-      }
+    <ApprovalPanel
+      header="Release Bot wants to do this"
+      end="push_tag"
+      title="Tag v0.9.0 and push it?"
+      caution="A pushed tag starts the release"
+      choices={[
+        { label: 'Approve once', shortcut: 'Y' },
+        { label: 'Always allow', shortcut: 'A' },
+        { label: 'Deny', description: 'Release Bot is told why and carries on', shortcut: 'N' },
+      ]}
+      picked={0}
+      disabled
+      onChoose={() => {}}
+      foot={<span className="flex-1">Approving…</span>}
     />
   );
 }
@@ -1297,7 +1314,7 @@ export function ChatSection() {
         id="chatcards"
         title="Cards"
         meta="chat-cards.tsx"
-        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record. ContextCard is an object made or given, one row that opens it."
+        desc="What a turn leaves in the transcript. ChangedFilesCard closes a turn that edited files: one file is its row alone, several sit under a head with the total, each row opening its diff. BotExchange is what one bot said to another and the reply, the arrow pointing the way the words went. ProposedFile is the instructions a bot proposes for itself: the added lines in green, quiet ProposedFileActions and Accept while it waits, the outcome once decided. ProposedPlanCard is plan mode's answer on the 16px-radius card, folding past ten lines, with Refine and the split Implement. SubagentRunCard lists the subagents a turn launched, live or finished, with Stop all. QuestionsPill folds questions asked without stopping; AnsweredQuestions keeps the record: each question over the answer, folded to what was chosen. ContextCard is an object made or given, one row that opens it."
         code={`<ChangedFilesCard title="3 files changed" additions={80} deletions={12} actions={…}><ChangedFileRow path="runner/step.ts" additions={42} deletions={8} /></ChangedFilesCard>`}
       >
         <ChatCardsDemo />
@@ -1327,8 +1344,8 @@ export function ChatSection() {
         id="chatdecisions"
         title="Decisions"
         meta="chat-decisions.tsx"
-        desc="A blocking request takes the composer's place as a card. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and numbered choices, recommended first in blue and stop-everything last in red. QuestionPanel asks a question; a pick fills and takes a check, and the person may type their own answer. ComposerApproval is the same request fused onto a bot's composer (Composer above), under a Needs input line, so the person can answer it another way. The number keys pick a row, only while focus is inside the card. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
-        code={`<ApprovalPanel title="Run this command?" tool="Bash" detail={<ApprovalCommand>pnpm test</ApprovalCommand>} choices={choices} onChoose={answer} />`}
+        desc="A blocking request takes the composer's place as a card, or stands over a bot's composer. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and one row per choice, each on its key, recommended first and stop-everything last; a caution marks a request worth a second look. QuestionPanel asks a question; its options are lettered, a pick takes the wash and a check, and the person may type their own answer. The panel's own keys (numbers, a question's letters) pick a row only while focus is inside the card; a choice with a `shortcut` shows that key, and whoever draws the panel listens for it. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
+        code={`<ApprovalPanel header="Bash" title="Run this command?" detail={<ApprovalCommand>pnpm test</ApprovalCommand>} choices={choices} onChoose={answer} />`}
       >
         <ChatDecisionsDemo />
       </Spec>

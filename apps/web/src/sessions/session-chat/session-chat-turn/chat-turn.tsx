@@ -15,12 +15,18 @@ import {
   type ChatTurn as Turn,
   workingSince,
 } from '@oppenheimer/frontend-consumer';
-import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import { CopyTextButton } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import { elapsedOf, formatChatElapsed } from '../../lib/chat-view';
+import {
+  type ChatStart,
+  elapsedOf,
+  formatChatElapsed,
+  formatStartElapsed,
+} from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
+import { ChatTime } from './chat-time';
 import { ChatTurnBlock } from './chat-turn-block';
 
 /** Every block and the prompt rise into place as they arrive; history fades in once. */
@@ -45,23 +51,24 @@ export function ChatTurn({
   turn,
   found = false,
   timed = false,
+  start = null,
 }: {
   turn: Turn;
   found?: boolean;
   /** Show how fast the model wrote: only where the agent's line times hold. */
   timed?: boolean;
+  /** The session's start, when this turn stands for it: its line is the header's. */
+  start?: ChatStart | null;
 }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const time = dateFormatter(locale, { timeStyle: 'short' });
   const blocks = blocksOf(turn);
   const live = turn.working;
   const since = workingSince(turn);
   const speed = timed ? speedOf(turn) : null;
   const clock =
     live && since ? (
-      <ElapsedClock since={since} ticking format={formatChatElapsed} />
+      <ElapsedClock since={since} ticking format={start ? formatStartElapsed : formatChatElapsed} />
     ) : (
       elapsedOf(turn)
     );
@@ -73,9 +80,15 @@ export function ChatTurn({
   const named = (turn.prompt?.files ?? 0) - pictures.length;
   const answer = live ? '' : answerTextOf(blocks);
   // When the turn ended and on which model, quiet beside its Copy.
-  const trail = [turn.lastAt ? time.format(turn.lastAt) : null, modelName(turn.model)].filter(
-    (part): part is string => Boolean(part),
-  );
+  const model = modelName(turn.model);
+  const trail =
+    turn.lastAt || model ? (
+      <>
+        {turn.lastAt ? <ChatTime at={turn.lastAt} /> : null}
+        {turn.lastAt && model ? ' · ' : null}
+        {model}
+      </>
+    ) : undefined;
 
   return (
     <div data-turn={turn.id} className="flex flex-col gap-4">
@@ -86,7 +99,7 @@ export function ChatTurn({
           // colour, so the turn takes the chat's grey wash, a code block's.
           tone="wash"
           className={ENTER}
-          time={turn.prompt.at ? time.format(turn.prompt.at) : undefined}
+          time={turn.prompt.at ? <ChatTime at={turn.prompt.at} /> : undefined}
           actions={
             turn.prompt.text ? (
               <CopyTextButton text={turn.prompt.text} label={t('sessions.chat.copyMessage')} />
@@ -95,7 +108,7 @@ export function ChatTurn({
           attachments={
             pictures.length > 0 || named > 0 ? (
               <>
-                {pictures.length > 0 ? <ChatImages images={pictures} align="end" /> : null}
+                {pictures.length > 0 ? <ChatImages images={pictures} /> : null}
                 {named > 0 ? (
                   <ChatMarker icon={<Paperclip />}>
                     {t('sessions.chat.files', { count: named })}
@@ -129,13 +142,14 @@ export function ChatTurn({
           open={shown}
           onToggle={live || found ? undefined : () => setOpen(!open)}
           labels={{
-            working: t('sessions.chat.turn.working'),
+            working: start ? start.line : t('sessions.chat.turn.working'),
             worked: t('sessions.chat.turn.worked'),
             stopped: t('sessions.chat.turn.stopped'),
             interrupted: t('sessions.chat.turn.interrupted'),
           }}
         />
       ) : null}
+      {start?.note ? <p className="text-sm text-fg-muted">{start.note}</p> : null}
       {visible.map((block, index) => {
         const last = index === visible.length - 1;
         return (
@@ -151,7 +165,7 @@ export function ChatTurn({
       {answer ? (
         <MessageTrail
           actions={<CopyTextButton text={answer} label={t('sessions.chat.copyReply')} />}
-          meta={trail.length > 0 ? trail.join(' · ') : undefined}
+          meta={trail}
         />
       ) : null}
     </div>

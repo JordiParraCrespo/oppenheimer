@@ -5,7 +5,7 @@ markup" in [`.agents/rules/frontend-ui.md`](../rules/frontend-ui.md), split
 out so the rule file stays short. Each row is a rule: when you need what the
 first column says, use the second, never the third. Read
 `packages/frontend/design-system/web/src/index.ts` in full as well.
-`pnpm check:ui-catalog` (`scripts/ui-catalog.mjs`) fails a row whose Use
+`pnpm check:ui-catalog` (`scripts/checks/frontend/ui-catalog.mjs`) fails a row whose Use
 column names a component that is not a public export, and a design-system
 module that no Use column here or in the rule names, unless it opens with
 `// uncatalogued: <why>`.
@@ -21,6 +21,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Label / value facts before moving on | `SummaryCard` | a `Card` of `div`s |
 | An onboarding step's opening | `StepHeader` | a hand-built eyebrow row |
 | A coding agent's logo | `AgentMark` | an `<img>` of a copied PNG |
+| The head of a Claude Code chat | `ClaudeCodeMascot`, once, where the conversation starts | a larger `AgentMark`, a redrawn character |
 | A text trigger in the composer's foot row | `ComposerToolButton` | a `Button variant="ghost"` |
 | Which agent and model drive a session | `AgentModelSelect` | two pickers |
 | How hard the agent thinks | `EffortPicker` | a dropdown of five words |
@@ -103,7 +104,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | What a bot said to another bot, and the instructions it proposes for itself | `BotExchange` + `BotExchangeTurn`; `ProposedFile` + `ProposedFileLine` (`ProposedFileAction` for its quiet choices, `outcome` once decided) | a `ChatUserMessage`, a `DiffView` of one file |
 | A boundary, a failed turn, a run notice, a floating pointer in the chat | `TranscriptDivider`, `ChatErrorBanner`, `ChatNotice`, `FloatingChip` (`round` for a bot chat's way back to the latest turn) | `Alert`, `ErrorAlert`, `Callout`, a `Separator` with a label |
 | Panels on top of the chat composer, or one notice there | `ComposerStack` + `ComposerStackRow`, `ComposerTaskList`; `ComposerNotice` | a `Card` above the `Composer` |
-| A blocking approval or question in the chat | `ApprovalPanel`, `QuestionPanel`; in a bot's chat, `ComposerApproval` in `ChatComposer`'s `above` | a `Dialog`, a `RadioGroup`, an `ApprovalPanel` stacked over the composer |
+| A blocking approval or question in the chat | `ApprovalPanel`, `QuestionPanel` with `QuestionOwnAnswer` as its `answer`; in the composer's place in a session, over the composer in a bot's chat | a `Dialog`, a `RadioGroup`, a `Textarea` under the options, a `Card` with a row of buttons |
 | A field someone writes prose into (a prompt, notes, a comment, a document) | dictation: a host that frames its own field (`Composer`, `ChatComposer`) takes `dictation={dictationSlots(useDictation(…))}`, a plain `Textarea` sits in the kit's `DictationField`; the text goes in through `dictateInto` / `dictateIntoField`, the `voice` is the product package's `useVoiceDictation()`, one per screen | a recorder of the feature's own, a mic `IconButton`, `getUserMedia` in a feature, an append written by hand |
 | The context meter, the `/` and `@` menus | `ComposerContextMeter`, `ComposerMenu` | a `Command`, a `Progress` |
 | The chat's header, open things (a session's or a bot's tab over Sessions, a side pane's), find, jumping between a long chat's messages, an empty thread | `ChatHeader`, `ChatTabStrip` + `ChatTab`, `ThreadFindBar`, `ChatNavigator` + `ChatNavigatorPreview` (marks in the margin; an agent's chat takes the kit's `ChatMessagesNavigator` + `ChatMessagePreview`, which place it and do the jump), `ChatEmptyState` (`align="center"` for a new bot) | a tab strip of your own |

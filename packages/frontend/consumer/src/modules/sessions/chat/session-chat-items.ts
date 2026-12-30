@@ -5,6 +5,7 @@ import type {
   ChatTurnStatus,
 } from '@oppenheimer/shared/schemas/chat-item';
 import { isoOf, toolItem } from '../../chat/chat-items';
+import { isAside } from './chat-asides';
 import type { ChatStep, ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
@@ -40,8 +41,9 @@ export function sessionChatItems(turns: readonly ChatTurn[]): ChatItemTurn[] {
 
 function turnStatus(turn: ChatTurn): ChatTurnStatus {
   if (turn.working) return 'in_progress';
-  const last = turn.steps.at(-1);
-  return last?.kind === 'notice' && last.notice === 'interrupted' ? 'interrupted' : 'completed';
+  const last = turn.steps.filter((step) => !isAside(step)).at(-1);
+  const stopped = last?.kind === 'notice' && last.notice !== 'compacted';
+  return stopped ? 'interrupted' : 'completed';
 }
 
 const CALL_STATUS: Record<ChatToolCall['status'], ChatItemStatus> = {
@@ -78,7 +80,7 @@ function itemOf(step: ChatStep): ChatItem {
         status: 'completed',
         startedAt: at,
         completedAt: at,
-        event: step.notice,
+        event: step.notice === 'cut' ? 'interrupted' : step.notice,
         text: null,
       };
     case 'model':
@@ -90,6 +92,16 @@ function itemOf(step: ChatStep): ChatItem {
         completedAt: at,
         event: 'notice',
         text: step.model,
+      };
+    case 'recap':
+      return {
+        type: 'event',
+        id: step.id,
+        status: 'completed',
+        startedAt: at,
+        completedAt: at,
+        event: 'notice',
+        text: step.text,
       };
     case 'output':
       return {

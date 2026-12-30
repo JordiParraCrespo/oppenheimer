@@ -22,7 +22,6 @@ export function SessionClosed({
   branch,
   newSession,
   onRestart,
-  restarting,
 }: {
   name: string;
   /** A deleted folder session's copy says the folder stays: it never had a worktree. */
@@ -32,7 +31,6 @@ export function SessionClosed({
   newSession: ReactElement;
   /** Absent: there is nothing to restart (a deleted session). */
   onRestart?: () => void;
-  restarting?: boolean;
 }) {
   const { t } = useTranslation();
   // The stopped sentence names the branch; with none to name it says the same
@@ -53,11 +51,7 @@ export function SessionClosed({
       </EmptyState.Header>
       <EmptyState.Content>
         {onRestart ? (
-          <Button
-            onClick={onRestart}
-            pending={restarting}
-            pendingLabel={t('sessions.closed.restarting')}
-          >
+          <Button onClick={onRestart}>
             <RotateCcw />
             {t('sessions.closed.restart')}
           </Button>

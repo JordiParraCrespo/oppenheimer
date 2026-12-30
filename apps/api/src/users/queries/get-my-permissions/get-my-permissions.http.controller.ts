@@ -42,6 +42,6 @@ export class GetMyPermissionsHttpController {
       }),
     );
 
-    return { permissions };
+    return { permissions: permissions.map((permission) => ({ ...permission })) };
   }
 }

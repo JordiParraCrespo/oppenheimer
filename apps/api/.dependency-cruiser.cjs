@@ -3,7 +3,7 @@
  * Run with: pnpm --filter @oppenheimer/api arch
  *
  * These police the direction of dependencies; the shape of a module (which
- * directories exist, what a file may be called) is `scripts/check-api-structure.mjs`.
+ * directories exist, what a file may be called) is `scripts/checks/api/structure.mjs`.
  *
  * A `pathNot` exception naming specific files is a ledger entry, not a carve-out: the
  * comment says why it is accepted, or which refactor a known violation waits on. Adding
@@ -149,7 +149,7 @@ module.exports = {
           ...TESTS,
           // Accepted: it takes `BlockList` and `isIP`, which judge an address and open
           // no connection. Node keeps them in `net`.
-          '^src/bots-chat/domain/web/web-address\\.policy\\.ts$',
+          '^src/bots-chat/modules/web/domain/web-address\\.policy\\.ts$',
         ],
       },
       to: {
@@ -312,6 +312,7 @@ module.exports = {
         path: [
           `^src/${MODULE}/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/`,
           `^src/${MODULE}/(database|infrastructure)/[^/]+\\.port\\.ts$`,
+          `^src/${MODULE}/infrastructure/[^/]+\\.mapper\\.ts$`,
         ],
       },
       to: { path: '\\.orm-entity\\.ts$' },

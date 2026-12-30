@@ -1,5 +1,7 @@
 import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import type { ChatPermissionPrompt } from './permission-prompt';
+import { cutColumn } from './screen-column';
+import { DIALOG_ROWS, lowestRow } from './screen-rows';
 
 /**
  * A dialog whose options are one row under its question (`Allow once   Allow
@@ -11,8 +13,6 @@ import type { ChatPermissionPrompt } from './permission-prompt';
 /** The colour behind a character, by its row and column on the screen: how a row of options shows its cursor. */
 export type ScreenShade = (row: number, column: number) => number | string | undefined;
 
-/** How many rows of the bottom of the screen a dialog may take. */
-const DIALOG_ROWS = 40;
 /** The bar down a dialog's left side, and what pads a line after it. */
 const BAR = /^[\s│┃]+/u;
 const GAP = / {2,}/;
@@ -29,10 +29,8 @@ interface Row {
 /** The bottom of the screen, its bar and the column drawn beside the dialog taken off. */
 function dialogRows(spec: AcrossSpec, screen: readonly string[]): Row[] {
   const from = Math.max(0, screen.length - DIALOG_ROWS);
-  const bottom = screen.slice(from);
-  const side = Math.max(...bottom.map((row) => row.search(spec.across.beside)));
-  return bottom.map((row, index) => {
-    const raw = (side > 0 ? row.slice(0, side) : row).trimEnd();
+  return cutColumn(screen.slice(from), spec.across.beside).map((row, index) => {
+    const raw = row.trimEnd();
     return { at: from + index, raw, text: raw.replace(BAR, '') };
   });
 }
@@ -57,15 +55,6 @@ function optionsOf(spec: AcrossSpec, row: Row): Array<PermissionOption & { colum
   return options;
 }
 
-/** The index of the lowest row that is one of these, or -1. */
-function lowest(rows: readonly Row[], is: (row: Row) => boolean): number {
-  for (let at = rows.length - 1; at >= 0; at--) {
-    const row = rows[at];
-    if (row && is(row)) return at;
-  }
-  return -1;
-}
-
 /** Whether everything under a dialog's last row is its own hints: a dialog is the last thing on the screen. */
 const endsWith = (rows: readonly Row[], hint: RegExp) =>
   rows.some((row) => hint.test(row.text)) &&
@@ -73,7 +62,7 @@ const endsWith = (rows: readonly Row[], hint: RegExp) =>
 
 /** The first row of the dialog `under` is in, whose bar runs down it without a break. */
 const topOver = (rows: readonly Row[], under: number) =>
-  lowest(rows.slice(0, under), (row) => row.raw === '') + 1;
+  lowestRow(rows.slice(0, under), (row) => row.raw === '') + 1;
 
 /**
  * The row its question is on: the first of the dialog's own, which its bar
@@ -111,7 +100,7 @@ function readNoteStep(
 ): ChatPermissionPrompt | null {
   const step = spec.noteStep;
   if (!step) return null;
-  const hintAt = lowest(rows, (row) => step.hint.test(row.text));
+  const hintAt = lowestRow(rows, (row) => step.hint.test(row.text));
   const at = titleOver(rows, hintAt, [step.title]);
   if (at < 0 || !endsWith(rows.slice(hintAt), step.hint)) return null;
   const title = words(rows[at]?.text ?? '');
@@ -138,7 +127,7 @@ export function readPermissionRow(
   shade: ScreenShade,
 ): ChatPermissionPrompt | null {
   const rows = dialogRows(spec, screen);
-  const optionsAt = lowest(rows, (row) => optionsOf(spec, row).length > 1);
+  const optionsAt = lowestRow(rows, (row) => optionsOf(spec, row).length > 1);
   const row = rows[optionsAt];
   // The hints may share the options' row, or have one of their own on a narrow screen.
   const hinted = row !== undefined && spec.across.hint.test(row.text);

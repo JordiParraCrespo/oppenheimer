@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, test as base, chromium, type Worker } from '@playwright/test';
-import { chromiumPath } from '../../../scripts/chromium.mjs';
+import { chromiumPath } from '../../../scripts/lib/chromium.mjs';
 import type { CloudSessionRecord } from '../src/sessions/session';
 
 const DIST = path.resolve(import.meta.dirname, '../dist');

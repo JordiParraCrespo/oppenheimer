@@ -105,9 +105,11 @@ describe('promptTyping', () => {
   });
 
   // What breaks this: a long one-line follow-up left in Claude Code's prompt,
-  // which takes the words and an Enter that arrive together for one paste.
-  it('types one line to Claude Code as a paste', () => {
+  // which takes the words and an Enter that arrive together for one paste; or sent
+  // joined to the message Claude Code took back when it was stopped.
+  it('empties Claude Code’s prompt, then types one line as a paste', () => {
     expect(promptTyping('run the tests', 'claude-code').keys).toEqual([
+      '\u0015'.repeat(32),
       '\u001b[200~run the tests\u001b[201~',
       '\r',
     ]);

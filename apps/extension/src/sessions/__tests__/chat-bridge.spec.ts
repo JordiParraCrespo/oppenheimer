@@ -10,8 +10,8 @@ const json = (body: unknown, status = 200) =>
 /** `chrome.storage.local` as a plain object, so a spec can read what the worker kept. */
 function fakeStorage(initial: Record<string, unknown>) {
   const data: Record<string, unknown> = { ...initial };
-  // Not a stub that is taken away after the spec: a loop still sleeping then
-  // reads storage once more, finds no connection and ends.
+  // Not a stub that is taken away after the spec: a loop in the middle of a
+  // turn then reads storage once more, finds no connection and ends.
   Object.assign(globalThis, {
     chrome: {
       storage: {
@@ -29,7 +29,28 @@ function fakeStorage(initial: Record<string, unknown>) {
   return data;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** Shorter than any wait of the loops, so nothing they write in between is stepped over. */
+const STEP_MS = 100;
+
+/** Moves the clock until the popup has a problem to say, for up to `withinMs`. */
+async function problemSaid(data: Record<string, unknown>, withinMs: number) {
+  for (let left = withinMs; left > 0 && data.chatProblem === undefined; left -= STEP_MS)
+    await vi.advanceTimersByTimeAsync(STEP_MS);
+  expect(data.chatProblem).toBeDefined();
+}
+
+/** Moves the clock `ms` on: the problem is there all along, not only said again by the end. */
+async function problemStays(data: Record<string, unknown>, ms: number) {
+  for (let left = ms; left > 0; left -= STEP_MS) {
+    await vi.advanceTimersByTimeAsync(STEP_MS);
+    expect(data.chatProblem).toBeDefined();
+  }
+}
 
 describe('a pass over the sessions that are moving', () => {
   it('keeps each session’s place as soon as it is carried, so a worker stopped mid-pass does not start over', async () => {
@@ -85,6 +106,7 @@ describe('a pass over the sessions that are moving', () => {
   });
 
   it('posts a reply while a long log is still being carried, so a reply never waits on the sync', async () => {
+    vi.useFakeTimers();
     const recent = new Date().toISOString();
     const data = fakeStorage({
       oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
@@ -127,13 +149,15 @@ describe('a pass over the sessions that are moving', () => {
     // Breaks if replies are claimed only between sync passes: this one would
     // wait behind a read that never ends.
     try {
-      await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1), { timeout: 4_000 });
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(posted).toHaveBeenCalledTimes(1);
     } finally {
       delete data.oppenheimer;
     }
   });
 
   it('posts replies again after a disconnect and reconnect that came while a log was being read', async () => {
+    vi.useFakeTimers();
     const recent = new Date().toISOString();
     const connection = { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' };
     const data = fakeStorage({
@@ -177,19 +201,20 @@ describe('a pass over the sessions that are moving', () => {
     });
     bridge.run();
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await vi.advanceTimersByTimeAsync(500);
       delete data.oppenheimer;
-      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      await vi.advanceTimersByTimeAsync(2_500);
       data.oppenheimer = connection;
       bridge.run();
       offer = true;
       // Breaks if one flag holds all three loops: the sync loop, still
       // reading, keeps it set, and the reply loop that ended never restarts.
-      await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1), { timeout: 4_000 });
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(posted).toHaveBeenCalledTimes(1);
     } finally {
       delete data.oppenheimer;
     }
-  }, 15_000);
+  });
 
   it('keeps no place for a log read across a disconnect', async () => {
     const recent = new Date().toISOString();
@@ -435,6 +460,7 @@ describe('a pass over the sessions that are moving', () => {
   });
 
   it('keeps saying a claim failed while the sync goes well', async () => {
+    vi.useFakeTimers();
     const data = fakeStorage({
       oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
       sessions: {},
@@ -456,18 +482,18 @@ describe('a pass over the sessions that are moving', () => {
       postToClaude: async () => ({ status: 500 }),
     }).run();
     try {
-      await vi.waitFor(() => expect(data.chatProblem).toBeDefined(), { timeout: 2_000 });
+      await problemSaid(data, 2_000);
       // Past the sync loop's next pass: with nothing due it comes every 10 s.
-      await new Promise((resolve) => setTimeout(resolve, 11_500));
       // Breaks if a clean sync pass clears it: a revoked token would read
       // as fine most of the time, while no reply is ever taken.
-      expect(data.chatProblem).toBeDefined();
+      await problemStays(data, 11_500);
     } finally {
       delete data.oppenheimer;
     }
-  }, 20_000);
+  });
 
   it('keeps saying a session just replied to cannot be read, while it is hot', async () => {
+    vi.useFakeTimers();
     const data = fakeStorage({
       oppenheimer: { apiUrl: 'http://localhost:3001', token: 'oppenheimer_pat_x' },
       sessions: {
@@ -506,14 +532,13 @@ describe('a pass over the sessions that are moving', () => {
       postToClaude: async () => ({ status: 200 }),
     }).run();
     try {
-      await vi.waitFor(() => expect(data.chatProblem).toBeDefined(), { timeout: 5_000 });
+      await problemSaid(data, 5_000);
       // Past the sync loop's next clean pass, which comes every 10 s.
-      await new Promise((resolve) => setTimeout(resolve, 11_500));
       // Breaks if the hot loop's failure has no slot of its own: the sync
       // loop, finding nothing wrong, clears it, and the popup reads fine.
-      expect(data.chatProblem).toBeDefined();
+      await problemStays(data, 11_500);
     } finally {
       delete data.oppenheimer;
     }
-  }, 25_000);
+  });
 });

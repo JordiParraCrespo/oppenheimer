@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
@@ -12,6 +12,8 @@ import { hashPairingTokenSecret } from '../../../domain/pairing/pairing-token-se
 import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { MintPairingTokenCommand } from '../mint-pairing-token.command';
 import { MintPairingTokenCommandHandler } from '../mint-pairing-token.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /** The pairing settings `hosts.config.ts` registers, at their defaults. */
 const MAX_SPENDABLE_TOKENS = 5;
@@ -61,6 +63,7 @@ describe('MintPairingTokenCommandHandler', () => {
       release,
       config,
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -108,7 +111,8 @@ describe('MintPairingTokenCommandHandler', () => {
 
     expect(tokens.findOneById).toHaveBeenCalledWith(scope, old.id);
     expect(fence().replacing).toBe(old);
-    expect(old.revokedAt).not.toBeNull();
+    expect(old.revokedAt).toEqual(NOW);
+    expect(fence().now).toEqual(NOW);
   });
 
   it('mints nothing when the token it should replace is not the caller’s', async () => {
@@ -156,13 +160,11 @@ describe('MintPairingTokenCommandHandler', () => {
       release,
       configWith({ 'hosts.pairingTokenTtlSeconds': 900 }),
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
+      new FakeClock(Time.fromDate(NOW)),
     );
-    const before = Date.now();
     await handler.execute(command());
 
-    const minutes = (inserted().expiresAt.getTime() - before) / 60_000;
-    expect(minutes).toBeGreaterThan(14.9);
-    expect(minutes).toBeLessThanOrEqual(15.1);
+    expect(inserted().expiresAt).toEqual(new Date('2026-12-01T10:15:00Z'));
 
     vi.mocked(tokens.insertWithinCap).mockResolvedValueOnce(false);
     await expect(handler.execute(command())).rejects.toMatchObject({

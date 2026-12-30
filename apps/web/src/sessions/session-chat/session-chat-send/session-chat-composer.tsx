@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { refusalText } from '../../lib/session-files';
-import type { UnsentMessage } from '../../lib/unsent-message';
+import type { UnsentFiles } from '../../lib/unsent-files';
 import { ChatFilePicker } from './chat-file-picker';
 import { ChatHeldFiles } from './chat-held-files';
 import { ChatTasks } from './chat-tasks';
@@ -37,7 +37,7 @@ import { SessionSlashMenu } from './session-slash-menu';
 /**
  * The chat view's composer. What it sends is typed into the session's
  * terminal, so the agent reads it the way it reads the grid — slash commands
- * included. While the agent works, send becomes Stop, which presses Escape.
+ * included. While the agent works, send becomes Stop, which presses the agent's own key (`stopOf`).
  * The agent's current task list is fused on top (`ChatTasks`). One row under
  * the conversation, its width, with the agent on the left of the line under it
  * and the model it last answered with on the right, then how full its context
@@ -46,9 +46,9 @@ import { SessionSlashMenu } from './session-slash-menu';
  * before it is sent: Enter while it records ends the recording, and the
  * next Enter sends.
  *
- * **The queue**: a message sent while the agent works waits on the stack,
- * under the tasks, until the turn ends (`SessionChat.post`). Each can be
- * sent now, taken back into the field to edit (ahead of whatever is being
+ * **The queue**: a message sent while the agent works, starts, asks or takes
+ * files waits on the stack, under the tasks, until it can go (`SessionChat.post`). Each can be
+ * sent now (not while the agent starts or asks, nor while files upload), taken back into the field to edit (ahead of whatever is being
  * written), or dropped. Enter on the empty field sends the first of them
  * now, so Enter twice sends a message into the turn under way. **The room left**: how full the agent's context is,
  * after the model, opening to the context in tokens (with Compact) and the
@@ -74,9 +74,12 @@ export function SessionChatComposer({
   todos,
   model,
   voice,
+  sessionId,
   files: handOff,
   unsent,
   queued,
+  held,
+  asking,
   context,
   limits,
   onSend,
@@ -98,10 +101,16 @@ export function SessionChatComposer({
   model: string | null;
   /** Where the pane hands the files it catches; present, a message can carry files. */
   files?: FileHandOff;
-  /** Where a message not sent waits while this composer is off the page. */
-  unsent?: UnsentMessage;
-  /** Messages written while the agent worked, waiting for its turn to end. */
+  /** The reader's own session, which a half-written message is kept for; none for a guest. */
+  sessionId?: string;
+  /** Where the files of a message not sent wait while this composer is off the page. */
+  unsent?: UnsentFiles;
+  /** Messages waiting until the agent is free (`SessionChat.post`). */
   queued: readonly ChatQueued[];
+  /** The agent is not up yet or asks something, or files are going to it, so nothing queued can go now. */
+  held: boolean;
+  /** It is a question that holds them, which the queue says. */
+  asking: boolean;
   /** How full the agent's context is, once the host sends its counts. */
   context: ChatUsageContext | null;
   /** The plan's usage windows, from the agent's status line on the host. */
@@ -120,7 +129,7 @@ export function SessionChatComposer({
   feedback?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const message = useChatMessage({ handOff, unsent, onSend });
+  const message = useChatMessage({ sessionId, handOff, unsent, onSend });
   const { draft, setDraft, files, refusal, sending } = message;
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
@@ -135,7 +144,8 @@ export function SessionChatComposer({
           <ChatQueuedRow
             key={waiting.id}
             text={waiting.text}
-            onSendNow={() => onSendQueued(waiting.id)}
+            afterAnswer={asking}
+            onSendNow={held ? undefined : () => onSendQueued(waiting.id)}
             onEdit={() => {
               const text = onUnqueue(waiting.id);
               if (text !== null) setDraft((current) => (current ? `${text}\n${current}` : text));
@@ -145,7 +155,8 @@ export function SessionChatComposer({
         ))}
       </ComposerStack>
     ) : undefined;
-  const first = queued[0];
+  // What an Enter on the empty field sends now.
+  const first = held ? undefined : queued[0];
   // Offered only over an empty field, while the agent waits for a message.
   const offered = suggestion && draft === '' && !busy ? suggestion : null;
   const meter =
@@ -181,8 +192,7 @@ export function SessionChatComposer({
           onValueChange={setDraft}
           onSubmit={(text) => void message.submit(text)}
           onStop={onStop}
-          // Not while files upload: the queued words would land among their paths.
-          onEmptyEnter={first && !sending ? () => onSendQueued(first.id) : undefined}
+          onEmptyEnter={first ? () => onSendQueued(first.id) : undefined}
           busy={busy && draft.trim() === '' && files.length === 0}
           sendBlockedReason={sending ? t('sessions.chat.composer.attaching') : undefined}
           allowEmpty={files.length > 0}

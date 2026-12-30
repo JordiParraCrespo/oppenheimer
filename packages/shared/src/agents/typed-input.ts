@@ -1,6 +1,6 @@
 import type { CodingAgentInput } from './definition.js';
 
-/** What every agent CLI here takes: Enter to send, Escape to interrupt, 200 ms. */
+/** What most agent CLIs here take: Enter to send, Escape to interrupt, 200 ms. An entry says what its own takes instead. */
 export const TYPED_INPUT: CodingAgentInput = Object.freeze({
   submit: '\r',
   stop: '\u001b',

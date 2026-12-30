@@ -82,7 +82,7 @@ function takerOf(value) {
   return parent.initializer === value ? parent.name.getText() : '';
 }
 
-/** How many rows are read, however it is asked. `list-reads.mjs` asks about a client's `limit: 50`. */
+/** How many rows are read, however it is asked. `scripts/checks/frontend/structure/list-reads.mjs` asks about a client's `limit: 50`. */
 function isRowsAsked(node, number) {
   const value = choiceOf(node);
   if (number <= 1 || !ROWS.test(takerOf(value))) return false;

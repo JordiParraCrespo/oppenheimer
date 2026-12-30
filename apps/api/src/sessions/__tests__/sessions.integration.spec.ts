@@ -29,7 +29,6 @@ import {
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { TURN_EVENT_KINDS } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**
  * The log, the fold and the composite keys, against a real Postgres: what the
@@ -1354,7 +1353,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     it('answers where a session runs and whether it still does, off its one row', async () => {
       const work = session();
       await repository.createIfUnclaimed(work, requested());
-      const lookup = new SessionLookupResolver(repository, sessionShareRepositoryFake());
+      const lookup = new SessionLookupResolver(repository);
       const attach = () => lookup.findAttachTarget(work.id);
       const target = { id: work.id, organizationId, hostId };
 
@@ -1759,7 +1758,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       const work = session();
 
       const [archive, create] = await Promise.allSettled([
-        projects.archiveIfUnused(scope(), projectId, () =>
+        projects.archiveIfUnused(scope(), projectId, new Date(), () =>
           repository.countUnresolvedForProject(scope(), projectId).then((open) => open > 0),
         ),
         repository.createIfUnclaimed(work, requested()),

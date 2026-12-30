@@ -29,6 +29,7 @@ import { workspaceLookupFake } from '../../organizations/__tests__/organizations
 import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { previewOrigin } from '../../sessions/modules/previews/domain/session-preview.policy';
+import { sessionShareAdmissionFake } from '../../sessions/modules/sharing/__tests__/sharing-ports.spec-support';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { previewCookieKey, verifyPreviewCookie } from '../infrastructure/preview-http.util';
 import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
@@ -190,6 +191,7 @@ describe('preview proxy', () => {
     });
     const attach = new BrowserAttachGateway(
       memoryCacheFake(),
+      sessionShareAdmissionFake(),
       sessionLookupFake(),
       linkRegistryFake(),
       workspaceLookupFake(),

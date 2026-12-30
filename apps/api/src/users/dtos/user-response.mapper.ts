@@ -14,8 +14,8 @@ export class UserResponseMapper implements ResponseMapper<UserEntity, UserRespon
     dto.role = entity.role;
     dto.isActive = entity.isActive;
     dto.emailVerified = entity.emailVerified;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 }

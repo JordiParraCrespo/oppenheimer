@@ -166,12 +166,12 @@ const CHECKS = [
   },
   {
     id: 'M-structure',
-    command: () => ['node', ['scripts/check-frontend-structure.mjs']],
+    command: () => ['node', ['scripts/checks/frontend/structure.mjs']],
     problem: (line) => /^\s*✖ ([^\s:]+)/.exec(line)?.[1],
   },
   {
     id: 'M-practices',
-    command: () => ['node', ['scripts/check-practices.mjs', '--changed']],
+    command: () => ['node', ['scripts/checks/repo/practices.mjs', '--changed']],
     // `    <file>` above its lines, and `✗ <practice>: <file> is down to …`.
     problem: (line) =>
       /^ {4}(\S+\/\S+\.\w+)(?: {2}\(|$)/.exec(line)?.[1] ??
@@ -233,7 +233,7 @@ function runAsync(cmd, cmdArgs, cwd) {
  * a problem in; null for a check whose output does not say, file by file.
  */
 async function mechanicalFailures(dir, files) {
-  const compiler = runAsync('node', ['scripts/check-react-compiler.mjs', '--json'], dir);
+  const compiler = runAsync('node', ['scripts/checks/frontend/react-compiler.mjs', '--json'], dir);
   const failed = await Promise.all(
     CHECKS.map(async ({ id, command, problem }) => {
       const result = await runAsync(...command(files), dir);
@@ -350,8 +350,12 @@ function runAgent(dir, prompt, { model, timeout }) {
     dir,
     // A case changes `apps/web`, and nothing here is photographed: without
     // this the screenshot guard refuses an auditor that pushes or opens a
-    // pull request, and the answer ends on that instead of the JSON block.
-    { timeoutMs: timeout * 60_000, env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off' } },
+    // pull request, and the answer ends on that instead of the JSON block. The
+    // verification guard would ask it for a review by other agents.
+    {
+      timeoutMs: timeout * 60_000,
+      env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off', OPPENHEIMER_VERIFY_GUARD: 'off' },
+    },
   );
   const summary = { ok: result.ok, seconds: Math.round((Date.now() - started) / 1000) };
   try {

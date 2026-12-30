@@ -2,6 +2,7 @@
 paths:
   - "apps/web/**/*"
   - "apps/web-showcase/**/*"
+  - "apps/landing/**/*"
   - "packages/frontend/design-system/web/**/*"
   - "packages/frontend/web/**/*"
 ---
@@ -28,7 +29,7 @@ requests, the diff, the chat, bots, settings, the drag layer, charts), is
 [`.agents/reference/frontend-ui-catalog.md`](../reference/frontend-ui-catalog.md):
 read it too before building anything these rows do not name. Its rows are
 rules of this section like these ones. `pnpm check:ui-catalog` keeps the two
-tables honest (`scripts/ui-catalog.mjs`): a row whose Use column names a
+tables honest (`scripts/checks/frontend/ui-catalog.mjs`): a row whose Use column names a
 component neither package exports publicly fails, and so does a
 design-system module no Use column names, unless the module opens with
 `// uncatalogued: <why>`. A new component lands with its row.
@@ -364,11 +365,11 @@ is the reference.
 `pnpm check:structure` fails a slab: a `Skeleton` 64px tall or more, or one
 that fills its frame with no height of its own, wherever it is drawn (a
 `QueryState.Pending`, a named `<View>Skeleton`, a pending branch, inside the
-real container or not; `scripts/skeleton-shape.mjs`). A placeholder that
+real container or not; `scripts/checks/frontend/structure/skeleton-shape.mjs`). A placeholder that
 really is one block (a terminal before its first frame, a field or a chart at
 its own height) says so on one of the three lines above it, or inside its
 `QueryState.Pending`: `{/* A block stands in here: <why> */}`. `SLAB_DEBT` in
-`scripts/skeleton-slab-debt.mjs` is empty and nothing is added to it. Whether a
+`scripts/checks/frontend/structure/skeleton-slab-debt.mjs` is empty and nothing is added to it. Whether a
 named placeholder has the right shape is `/frontend-audit`'s `U7`. Before a pull
 request, photograph each placeholder held beside its loaded page (`/local-stack`,
 "Show a visual change").

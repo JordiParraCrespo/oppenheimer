@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"net/url"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -63,20 +61,7 @@ func summaryConversation(home string, dirs map[string]bool, since time.Time) str
 
 // openSummaries opens `conversation_summaries.db` read-only.
 func openSummaries(home string) (*sql.DB, bool) {
-	dbPath := filepath.Join(home, "conversation_summaries.db")
-	if _, err := os.Stat(dbPath); err != nil {
-		return nil, false
-	}
-	dsn := (&url.URL{
-		Scheme:   "file",
-		Path:     dbPath,
-		RawQuery: "mode=ro&_pragma=busy_timeout(2000)&_pragma=query_only(1)",
-	}).String()
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, false
-	}
-	return db, true
+	return openDatabase(filepath.Join(home, "conversation_summaries.db"))
 }
 
 // summaryRun reads one conversation's run status (`CASCADE_RUN_STATUS_*`)

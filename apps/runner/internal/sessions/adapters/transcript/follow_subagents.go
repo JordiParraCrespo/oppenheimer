@@ -44,7 +44,8 @@ type subagentRead struct {
 	// same however far into the file an attachment starts sending.
 	from int64
 	// pending is what was read and not yet taken by the link: each line
-	// goes through the transcriber once, since Codex's numbers its lines.
+	// goes through the transcriber once, since one like Codex's keeps state
+	// from line to line.
 	pending []string
 	state   string
 	tokens  int64
@@ -223,7 +224,7 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 				r.tokens = tokens
 			}
 		}
-		entries := r.t.Line(line, max)
+		entries := lineAt(r.t, at, line, max)
 		if at >= r.from {
 			for _, entry := range entries {
 				if tagged, ok := sidechainEntry(entry, r.file.Meta.ID, max); ok {

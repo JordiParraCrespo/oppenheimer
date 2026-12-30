@@ -43,7 +43,7 @@ export function BotChatSkeleton({ tabs }: { tabs?: ReactNode }) {
           </IconButton>
         }
       />
-      <div className="min-h-0 flex-1 overflow-hidden px-4 pt-6 pb-10 sm:px-8">
+      <div className="min-h-0 flex-1 overflow-hidden px-4 pt-6 pb-4 sm:px-8">
         <BotTranscriptSkeleton />
       </div>
       <div className="@container">

@@ -12,6 +12,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"regexp"
 	"time"
@@ -27,8 +28,9 @@ type Source interface {
 	// path, or "" while there is none yet. False when this session can have
 	// none (a conversation with no name to find it by).
 	Finder(session domain.Session) (func() string, bool)
-	// Transcriber reads one file from its start; a new one is made each time
-	// the history starts over.
+	// Transcriber reads one file, from its start or, for a TurnCutter, from
+	// where a turn opens; a new one is made each time the history starts over,
+	// and for each turn of an older page.
 	Transcriber() Transcriber
 }
 
@@ -77,6 +79,16 @@ func (LineEntries) Quiet(time.Duration, int) [][]byte { return nil }
 // Holds implements Transcriber.
 func (LineEntries) Holds() bool { return false }
 
+func (LineByLine) readsLinesAlone()  {}
+func (LineEntries) readsLinesAlone() {}
+
+// ReadsLinesAlone is whether t says the same of a line whatever came before
+// it: a LineByLine or a LineEntries, or one made around them.
+func ReadsLinesAlone(t Transcriber) bool {
+	_, ok := t.(interface{ readsLinesAlone() })
+	return ok
+}
+
 // FileReader is a Transcriber that needs to know the file it reads: one
 // whose agent keeps what the file leaves out somewhere beside it.
 type FileReader interface {
@@ -84,15 +96,46 @@ type FileReader interface {
 }
 
 // TurnCutter is a Source whose transcript can be cut at a turn's opening:
-// every line reads on its own, and a person's message tells where a turn
-// starts. A Source with a transcriber that carries state from line to line
-// is not, and sends its whole history.
+// a person's message tells where a turn starts, and a new transcriber reads
+// from there as one that read the turns before would. A Source with a
+// transcriber that carries state from one turn to the next is not, and
+// would send its whole history, which no agent's may (`agents_test.go`).
 type TurnCutter interface {
-	OpensTurn(line []byte) bool
+	// OpensTurn is whether a line opens a turn. before is the line before it,
+	// nil for none, for an agent that writes a prompt over several lines.
+	OpensTurn(line, before []byte) bool
+}
+
+// TurnEnder is a TurnCutter's Transcriber that learns how a turn ended from
+// the opening of the next one.
+type TurnEnder interface {
+	// EndTurn is what is left to say of the turn read, once its last line is
+	// in. next is the line that opens the turn after it, for how this one
+	// ended alone: it is not read.
+	EndTurn(next []byte) [][]byte
+}
+
+// ImageNamer is a Source whose images can be read again from the line that
+// holds them, so its chat can name each one and leave its preview for when a
+// reader comes to it.
+type ImageNamer interface {
+	// NamingTranscriber is Transcriber with each image named (NameImages)
+	// instead of previewed.
+	NamingTranscriber() Transcriber
+	// LineImages is the sources of one line's images, in the order
+	// NamingTranscriber numbers them.
+	LineImages(line []byte) []json.RawMessage
+}
+
+// LinePlacer is a Transcriber that needs to know where each line starts in its
+// file: told before each Line.
+type LinePlacer interface {
+	LineAt(at int64)
 }
 
 // PageSource is a Source whose pages are read with their own transcriber,
-// not the chat view's.
+// not the chat view's. One that reads on from the middle of the file is given
+// the line before the page first, and what it makes of it is not on the page.
 type PageSource interface {
 	PageTranscriber() Transcriber
 }
@@ -195,9 +238,10 @@ type ToolKey struct {
 }
 
 // Follower is an agent whose conversation is not a file of lines, and that
-// follows it itself: app.Transcripts.Follow for its sessions.
+// follows it itself, tail first when asked for older turns
+// (Outbox.KeepEarlier): app.Transcripts.Follow for its sessions.
 type Follower interface {
-	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error
+	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
 }
 
 // Pager is a Follower whose conversation can also be read a page at a time:

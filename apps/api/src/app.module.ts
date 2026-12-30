@@ -9,6 +9,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { CacheModule } from '@oppenheimer/backend-cache';
 import {
   AllExceptionsFilter,
+  ClockModule,
   createAuthRouteLoggingMiddleware,
   Duration,
   LoggingModule,
@@ -39,7 +40,10 @@ import { AuthzModule } from './authz/authz.module';
 import { AutomationsModule } from './automations/automations.module';
 import { BotsModule } from './bots/bots.module';
 import { BotsChatModule } from './bots-chat/bots-chat.module';
+import { BotMailModule } from './bots-chat/modules/mail/mail.module';
 import { PlacesModule } from './bots-chat/modules/places/places.module';
+import { WebModule } from './bots-chat/modules/web/web.module';
+import { BotWorkModule } from './bots-chat/modules/work/work.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
@@ -96,6 +100,7 @@ import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
 import { HostAccessModule } from './sessions/modules/host-access/host-access.module';
 import { PreviewsModule } from './sessions/modules/previews/previews.module';
+import { SharingModule } from './sessions/modules/sharing/sharing.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -152,6 +157,8 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
         quietPaths: ['/api/v1/health', '/api/v1/ready'],
       }),
     }),
+    // What time it is, for every handler: `Clock`, a `FakeClock` in its spec.
+    ClockModule,
     // The registry `/api/v1/metrics` renders; every module's metrics register
     // on it. Process metrics (heap, event loop lag, GC) come with it.
     MetricsModule.forRoot({ defaultLabels: { app: 'api' } }),
@@ -303,6 +310,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     SessionsModule,
     HostAccessModule,
     PreviewsModule,
+    SharingModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
@@ -317,7 +325,10 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     PullRequestsModule,
     BotsModule,
     BotsChatModule,
+    BotMailModule,
     PlacesModule,
+    WebModule,
+    BotWorkModule,
     VoiceModule,
     InboxModule,
     ArtifactsModule,

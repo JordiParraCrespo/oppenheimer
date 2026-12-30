@@ -63,7 +63,11 @@ async function startServers(): Promise<StartedServers> {
       .withEnvironment({ POSTGRES_USER: 'test', POSTGRES_PASSWORD: 'test', POSTGRES_DB: 'test' })
       // Thirty-odd files each hold an app pool, an auth pool and a client of
       // their own at once; the default 100 connections is not enough.
-      .withCommand(['postgres', '-c', 'max_connections=1000'])
+      // The write log shares the memory below, and its default limit is 1 GB.
+      .withCommand(['postgres', '-c', 'max_connections=1000', '-c', 'max_wal_size=128MB'])
+      // In memory, some 1.3 GB at the end of a run: a database per file is a hundred
+      // thousand files, which Docker takes seconds to delete from a disk.
+      .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
       .withExposedPorts(5432)
       .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
       .start(),

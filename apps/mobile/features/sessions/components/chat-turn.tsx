@@ -10,7 +10,8 @@ const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 /**
  * One turn of the session's chat: what you sent, on the right; the work the
  * agent did folded to one line ("Worked for 1m 13s · 8 steps"); then what it
- * said, as Markdown. A command the CLI answered itself shows its output.
+ * said, as Markdown, and its recap, left while you were away or asked for.
+ * Any other command the CLI answered itself shows its output.
  */
 export function ChatTurn({
   turn,
@@ -22,6 +23,7 @@ export function ChatTurn({
     worked: string;
     steps: (count: number) => string;
     interrupted: string;
+    recap: string;
   };
 }) {
   const work = workOf(turn);
@@ -63,6 +65,13 @@ export function ChatTurn({
             >
               {step.text}
             </Text>
+          );
+        }
+        if (step.kind === 'recap') {
+          return (
+            <ChatMarkdown key={step.id} className="pr-2">
+              {`**${labels.recap}** ${step.text}`}
+            </ChatMarkdown>
           );
         }
         if (step.kind === 'notice' && step.notice === 'interrupted') {

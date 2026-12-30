@@ -2,6 +2,7 @@ package codex
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"io"
 	"os"
@@ -53,6 +54,8 @@ type Conversations struct {
 	heads *rolloutHeads
 }
 
+var _ chat.TurnCutter = Conversations{}
+
 // New reads the rollouts in the `sessions/` folder at sessions.
 func New(sessions string) Conversations {
 	return Conversations{sessions: sessions, heads: newRolloutHeads()}
@@ -71,6 +74,22 @@ func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 // Transcriber implements chat.Transcriber.
 func (Conversations) Transcriber() chat.Transcriber {
 	return &chatReader{calls: map[string][]string{}, asked: map[string][]question{}}
+}
+
+// OpensTurn implements chat.TurnCutter, by the line Codex starts each turn
+// with, ahead of the turn's model and the message that asked for it. A command
+// left running by an earlier turn is then drawn again where it ends.
+func (Conversations) OpensTurn(line, _ []byte) bool {
+	if !bytes.Contains(line, []byte(`"task_started"`)) {
+		return false
+	}
+	var opened struct {
+		Type    string `json:"type"`
+		Payload struct {
+			Type string `json:"type"`
+		} `json:"payload"`
+	}
+	return json.Unmarshal(line, &opened) == nil && opened.Type == "event_msg" && opened.Payload.Type == "task_started"
 }
 
 // rolloutScan finds one session's rollout, and remembers each rollout's
@@ -248,6 +267,11 @@ type rolloutLine struct {
 	Timestamp string          `json:"timestamp"`
 	Type      string          `json:"type"`
 	Payload   json.RawMessage `json:"payload"`
+	Metadata  struct {
+		// Compaction marks the summary a compaction wrote for the model, which
+		// Codex shows nobody.
+		Compaction bool `json:"compaction_output"`
+	} `json:"metadata"`
 }
 
 type textPart struct {
@@ -274,6 +298,10 @@ type rolloutPayload struct {
 		URL     string   `json:"url"`
 		Command []string `json:"command"`
 	} `json:"action"`
+	// Error is what a turn that failed ended on, on its `task_complete`.
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
 	Message string   `json:"message"`
 	Images  []string `json:"images"`
 	// LocalImages are the paths of the images attached by path, which is how
@@ -304,12 +332,13 @@ type planWindow struct {
 	ResetsAt      int64   `json:"resets_at"`
 }
 
-// chatReader reads one rollout from its start. It keeps the model the turn
-// runs (`turn_context`), and the entries each call became, so its output
+// chatReader reads one rollout, from its start or from where a turn opens
+// (OpensTurn). It keeps the model the turn runs (`turn_context`), and the entries each call became, so its output
 // lands on each.
 type chatReader struct {
 	model string
-	lines int
+	// at is where the line being read starts in the file.
+	at    int64
 	calls map[string][]string
 	// asked are the questions waiting for the person, by their call.
 	asked map[string][]question
@@ -330,10 +359,15 @@ func (c *chatReader) Quiet(time.Duration, int) [][]byte { return nil }
 
 func (c *chatReader) Holds() bool { return false }
 
+// LineAt implements chat.LinePlacer.
+func (c *chatReader) LineAt(at int64) { c.at = at }
+
 func (c *chatReader) Line(raw []byte, max int) [][]byte {
-	c.lines++
 	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil {
+		return nil
+	}
+	if line.Metadata.Compaction {
 		return nil
 	}
 	if line.Type == "turn_context" {
@@ -344,7 +378,7 @@ func (c *chatReader) Line(raw []byte, max int) [][]byte {
 	if json.Unmarshal(line.Payload, &p) != nil {
 		return nil
 	}
-	id := "codex-" + strconv.Itoa(c.lines)
+	id := "codex-" + strconv.FormatInt(c.at, 10)
 	at := line.Timestamp
 	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed" && p.Item.typed()) {
 		return c.typedIn(id, at, p, max)
@@ -395,6 +429,12 @@ func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
 	case "item_completed":
 		return c.ran(id, at, p.StartedAt, p.Item)
+	case "task_complete":
+		if p.Error == nil || p.Error.Message == "" {
+			return nil
+		}
+		text, cut := chat.Truncate("**Error**: "+errorText(p.Error.Message), chat.TextMax)
+		return c.say(id, at, chat.Block{Type: "text", Text: text, Truncated: cut})
 	case "turn_aborted":
 		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
@@ -533,6 +573,20 @@ func (c *chatReader) typedBy(id, at, message string, images, max int) [][]byte {
 		blocks = append(blocks, chat.ImageBlock(source))
 	}
 	return chat.PromptEntry(id, at, blocks, max)
+}
+
+// errorText is an error in the words of the API that answered it, or as Codex
+// wrote it: one it has no words for it writes as the JSON the API sent.
+func errorText(message string) string {
+	var sent struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(message), &sent) == nil && sent.Error.Message != "" {
+		return sent.Error.Message
+	}
+	return message
 }
 
 // say is one assistant entry.

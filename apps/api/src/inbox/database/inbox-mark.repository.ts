@@ -42,10 +42,10 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
       // One statement for the set; UQ_inbox_mark_item keeps each occurrence's
       // row, its id and createdAt.
       await manager.query(
-        `INSERT INTO inbox_mark (id, "organizationId", "userId", "itemKey", mark, "until")
-         SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::varchar[], $5::varchar[], $6::timestamptz[])
+        `INSERT INTO inbox_mark (id, "organizationId", "userId", "itemKey", mark, "until", "updatedAt")
+         SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::varchar[], $5::varchar[], $6::timestamptz[], $7::timestamptz[])
          ON CONFLICT ("organizationId", "userId", "itemKey")
-         DO UPDATE SET mark = EXCLUDED.mark, "until" = EXCLUDED."until", "updatedAt" = now()`,
+         DO UPDATE SET mark = EXCLUDED.mark, "until" = EXCLUDED."until", "updatedAt" = EXCLUDED."updatedAt"`,
         [
           records.map((record) => record.id),
           records.map((record) => record.organizationId),
@@ -53,6 +53,7 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
           records.map((record) => record.itemKey),
           records.map((record) => record.mark),
           records.map((record) => record.until),
+          records.map((record) => record.updatedAt),
         ],
       );
       await this.outbox.stageEvents(

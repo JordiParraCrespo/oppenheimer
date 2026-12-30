@@ -139,9 +139,14 @@ single-responsibility is enforced (no god-services).
   how many rows there may be: the write counts them, under a lock.
 - **Instants go through `Time` and `Duration`** (`@oppenheimer/shared/time`):
   `Time.fromDate(now).subtract(Duration.days(retentionDays))`, never `Date.now() - …`.
-  In a rule the instant is a required argument, without a default; only a stamp
-  (`this.setUpdatedAt(new Date())`) reads the clock in `domain/`. A `Duration`
-  day is 24 hours; a calendar day or month needs the reader's time zone.
+  A `Duration` day is 24 hours; a calendar day or month needs the reader's time zone.
+- **The time comes from the injected `Clock`, read once.** A handler, resolver,
+  listener or processor takes `private readonly clock: Clock`
+  (`@oppenheimer/backend-core`), calls `this.clock.now()` once and hands that
+  instant to every rule, entity and repository it calls. `domain/` takes it as a
+  required argument, `now`, a stamp (`this.setUpdatedAt(now)`) included. Read it
+  again only after a wait the work was meant to notice, or inside the retry of a
+  versioned write that lost, which decides again on a fresh row (`host-unpair.policy.ts`).
 - **Money and exact numbers never go through float arithmetic or `toFixed`.**
   Which helper fits is the table in `apps/api/CONTRIBUTING.md`, section 10.
 
@@ -299,7 +304,7 @@ A mapper is in the layer it serves. The interfaces are `@oppenheimer/backend-ddd
 - `toResponse()` — domain entity → response DTO (never expose sensitive fields)
 
 `projects/` is the example. No mapper is at a module's root
-(`scripts/check-api-structure.mjs`).
+(`scripts/checks/api/structure.mjs`).
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including

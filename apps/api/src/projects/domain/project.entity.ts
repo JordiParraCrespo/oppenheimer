@@ -202,7 +202,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
    * The repositories are replaced, not merged, so the list's invariants hold after
    * every call rather than after the last of several.
    */
-  configure(settings: ProjectSettings): void {
+  configure(settings: ProjectSettings, now: Date): void {
     const before = { ...this.props };
     if (settings.name !== undefined && settings.name !== this.props.name) {
       this.assertNotUnassigned('renamed');
@@ -215,7 +215,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     if (settings.name !== undefined) this.props.name = settings.name;
     if (settings.defaultHostId !== undefined) this.props.defaultHostId = settings.defaultHostId;
     if (settings.defaultAgent !== undefined) this.props.defaultAgent = settings.defaultAgent;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     // Only a real change is written and announced: the console re-reads on it.
     const changed = PROJECT_SETTINGS.filter(
@@ -233,11 +233,11 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
    * retired project can never land on a new one; `restore` brings the same
    * row back, slug and all.
    */
-  archive(at: Date): void {
+  archive(now: Date): void {
     this.assertNotUnassigned('archived');
     if (this.props.archivedAt) return;
-    this.props.archivedAt = at;
-    this.setUpdatedAt(new Date());
+    this.props.archivedAt = now;
+    this.setUpdatedAt(now);
     this.addEvent(
       new ProjectArchivedDomainEvent({
         aggregateId: this.id,
@@ -248,14 +248,14 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
   }
 
   /** Display only: the slug stays as it is. */
-  rename(name: string): void {
+  rename(name: string, now: Date): void {
     if (name !== this.props.name) {
       this.assertNotUnassigned('renamed');
       assertNameFree(name);
       this.edited.add('name');
     }
     this.props.name = name;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 
@@ -285,10 +285,10 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
    * an active project is left as it is and announces nothing. The automations
    * its archive paused stay paused, for the person to resume one by one.
    */
-  restore(): void {
+  restore(now: Date): void {
     if (!this.props.archivedAt) return;
     this.props.archivedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.announceChange('An archived project was restored; the console lists it again');
   }
 

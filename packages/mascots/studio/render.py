@@ -33,7 +33,7 @@ class Quality:
 QUALITIES = {
     # What the console loads: at most 96px on screen, so 256px is sharp on any display.
     "small": Quality(size=256, samples=12, density=0.65, crf=25),
-    # For a page or a post that shows one big. Never goes in `assets/`.
+    # For a page or a post that shows one big. Never goes in `assets/`, nor in the bucket.
     "large": Quality(size=720, samples=24, density=1, crf=20),
 }
 STILL_SIZE = 256

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks } from '../chat-blocks';
+import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks, shownImages } from '../chat-blocks';
 import { latestContext } from '../chat-latest';
 import { modelName, planParts, tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
+import { toTurns } from '../session-chat-turns';
 
 /**
  * How a turn reads as blocks: a run of calls folds into one group, only the
@@ -42,7 +43,7 @@ function turnOf(content: unknown[]) {
 }
 
 describe('blocksOf', () => {
-  it('puts the images a run of calls read after the run, which they do not split, and leaves out one the host only named', () => {
+  it('keeps the images a call read in the call, which does not split its run, and leaves out one the host only named', () => {
     const chat = new SessionChat();
     const jpeg = { source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } };
     chat.apply({
@@ -78,16 +79,18 @@ describe('blocksOf', () => {
     const turn = chat.snapshot().turns[0];
     if (!turn) throw new Error('no turn');
     const blocks = blocksOf(turn);
-    expect(blocks.map((block) => block.kind)).toEqual(['explored', 'images']);
+    expect(blocks.map((block) => block.kind)).toEqual(['explored']);
     expect(blocks[0]?.kind === 'explored' && blocks[0].calls.map((call) => call.id)).toEqual([
       '1',
       '2',
       '3',
     ]);
-    expect(blocks[1]).toMatchObject({
-      source: '/tmp/shot.png',
-      images: [{ src: 'data:image/jpeg;base64,AAAA' }],
-    });
+    const calls = blocks[0]?.kind === 'explored' ? blocks[0].calls : [];
+    expect(calls.map((call) => shownImages(call.images).map(({ src }) => src))).toEqual([
+      ['data:image/jpeg;base64,AAAA'],
+      [],
+      [],
+    ]);
   });
 
   it('folds reads into an Explored group that a command ends (a task list does not), keeps a reply and a plan apart, and leaves the task list to the composer', () => {
@@ -317,6 +320,37 @@ describe('the markers', () => {
     ];
     expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['v1', 'r1', 'v2']);
     expect(answerTextOf(blocks)).toBe('Eight done.');
+  });
+
+  // A thought is timed up to the step after it, and an aside can come a day later.
+  it('does not time a thought up to a recap left long after it', () => {
+    const [turn] = toTurns([
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        timestamp: '2026-10-21T09:00:00.000Z',
+        message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Hm.' }] },
+      },
+      {
+        type: 'system',
+        subtype: 'away_summary',
+        uuid: 's1',
+        timestamp: '2026-10-22T09:00:00.000Z',
+        message: { role: 'system', content: 'Next is a test.' },
+      },
+    ]);
+    expect(turn && blocksOf(turn)[0]).toMatchObject({ kind: 'thinking', seconds: null });
+  });
+
+  // Breaks if folding a turn hides the recap that follows it, or Copy takes the recap for the answer.
+  it('keeps a recap after the answer, and out of what Copy takes', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'All pushed.' },
+      { kind: 'recap', id: 's1', text: 'Next is a final test.' },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 's1']);
+    expect(answerTextOf(blocks)).toBe('All pushed.');
   });
 
   // Breaks if a background task that ends after the answer takes its place in the folded turn.

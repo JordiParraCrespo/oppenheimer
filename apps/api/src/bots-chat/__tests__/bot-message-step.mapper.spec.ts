@@ -2,7 +2,7 @@ import type { Visual } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { toMailDraft } from '../domain/mail/bot-mail-draft.policy';
+import { toMailDraft } from '../domain/messages/bot-mail-draft.policy';
 import { toShownImages } from '../domain/messages/bot-shown-image.policy';
 import { toVisual } from '../domain/messages/bot-visual.policy';
 import { toSubagentRuns } from '../domain/turns/bot-subagent.policy';
@@ -223,9 +223,19 @@ describe('a stored message', () => {
         botReaction: '👀',
       }),
     );
-    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message))).toBe(
-      '{"id":"message-1","turnId":"turn-1","role":"user","content":"Look","steps":[],"event":null,"attachments":[{"id":"image-1","mimeType":"image/png","sizeBytes":10,"name":"a.png"}],"reaction":"👍","botReaction":"👀","createdAt":"2026-12-01T08:00:00.000Z"}',
-    );
+    const answer = JSON.stringify(new BotMessageResponseMapper().toResponse(message));
+    expect(JSON.parse(answer)).toEqual({
+      id: 'message-1',
+      turnId: 'turn-1',
+      role: 'user',
+      content: 'Look',
+      steps: [],
+      event: null,
+      attachments: [{ id: 'image-1', mimeType: 'image/png', sizeBytes: 10, name: 'a.png' }],
+      reaction: '👍',
+      botReaction: '👀',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    });
   });
 
   it('is written back as it was read, its times left to the database', () => {

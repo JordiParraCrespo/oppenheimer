@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateRangeFields } from './date-range.schema.js';
 import { listPageSchema } from './pagination.schema.js';
 import { uuidSchema } from './scalars.js';
 import { calendarDateSchema, timeOfDaySchema } from './task.schema.js';
@@ -62,8 +63,7 @@ export type UpdateCalendarEventDto = z.infer<typeof updateCalendarEventSchema>;
  * itself (`CALENDAR_003`).
  */
 export const calendarRangeQuerySchema = z.object({
-  from: calendarDateSchema,
-  to: calendarDateSchema,
+  ...dateRangeFields,
 });
 
 export type CalendarRangeQueryDto = z.infer<typeof calendarRangeQuerySchema>;
@@ -73,10 +73,12 @@ export const calendarRangePageQuerySchema = calendarRangeQuerySchema.extend(list
 
 export type CalendarRangePageQueryDto = z.infer<typeof calendarRangePageQuerySchema>;
 
-/** `GET /calendar/google/events`: the range, and the zone to read Google's times in. */
+/**
+ * `GET /calendar/google/events`: the range, and the zone to read Google's times
+ * in. Google is who knows the zone, so one this runtime does not know goes on to it.
+ */
 export const googleCalendarEventsQuerySchema = z.object({
-  from: calendarDateSchema,
-  to: calendarDateSchema,
+  ...dateRangeFields,
   timeZone: z.string().min(1).max(64),
 });
 

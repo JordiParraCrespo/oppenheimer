@@ -4,6 +4,7 @@ import {
   betterAuthFields,
   unwrap,
 } from '../../auth/infrastructure/better-auth.util';
+import type { Invitation } from '../domain/invitation.types';
 import { organizationMetadataOf } from '../domain/organization-metadata.policy';
 import type {
   FullOrganizationResponseDto,
@@ -12,6 +13,7 @@ import type {
   MemberUserResponseDto,
   OrganizationResponseDto,
 } from '../dtos/organization.response.dto';
+import { OrganizationResponseMapper } from '../dtos/organization-response.mapper';
 import type {
   WorkspaceMemberResponseDto,
   WorkspaceResponseDto,
@@ -41,7 +43,7 @@ export class OrganizationAuthMapper {
       slug: fields.text(o, 'slug'),
       logo: (o.logo as string | null) ?? null,
       metadata: parseMetadata(o.metadata),
-      createdAt: fields.date(o, 'createdAt'),
+      createdAt: fields.date(o, 'createdAt').toISOString(),
     };
   }
 
@@ -66,7 +68,7 @@ export class OrganizationAuthMapper {
       organizationId: fields.id(m, 'organizationId'),
       userId: fields.id(m, 'userId'),
       role: fields.text(m, 'role'),
-      createdAt: fields.date(m, 'createdAt'),
+      createdAt: fields.date(m, 'createdAt').toISOString(),
       user: m.user ? OrganizationAuthMapper.toMemberUser(m.user) : null,
     };
   }
@@ -86,6 +88,12 @@ export class OrganizationAuthMapper {
   }
 
   static toInvitation(input: unknown): InvitationResponseDto {
+    return OrganizationResponseMapper.toInvitation(
+      OrganizationAuthMapper.toInvitationRecord(input),
+    );
+  }
+
+  static toInvitationRecord(input: unknown): Invitation {
     const i = asRecord(input);
     return {
       id: fields.id(i, 'id'),
@@ -103,7 +111,7 @@ export class OrganizationAuthMapper {
   /** What an acceptance answers, `{ invitation, member }`: the member is the account it admitted. */
   static toAcceptedInvitation(input: unknown): AcceptedInvitation {
     return {
-      invitation: OrganizationAuthMapper.toInvitation(unwrap(input, 'invitation')),
+      invitation: OrganizationAuthMapper.toInvitationRecord(unwrap(input, 'invitation')),
       userId: fields.id(asRecord(unwrap(input, 'member')), 'userId'),
     };
   }
@@ -130,8 +138,8 @@ export class OrganizationAuthMapper {
       id: fields.id(t, 'id'),
       name: fields.text(t, 'name'),
       organizationId: fields.id(t, 'organizationId'),
-      createdAt: fields.date(t, 'createdAt'),
-      updatedAt: fields.dateOrNull(t, 'updatedAt'),
+      createdAt: fields.date(t, 'createdAt').toISOString(),
+      updatedAt: fields.dateOrNull(t, 'updatedAt')?.toISOString() ?? null,
     };
   }
 
@@ -145,7 +153,7 @@ export class OrganizationAuthMapper {
       id: fields.id(tm, 'id'),
       teamId: fields.id(tm, 'teamId'),
       userId: fields.id(tm, 'userId'),
-      createdAt: fields.date(tm, 'createdAt'),
+      createdAt: fields.date(tm, 'createdAt').toISOString(),
     };
   }
 

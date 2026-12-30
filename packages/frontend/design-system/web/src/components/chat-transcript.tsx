@@ -247,7 +247,8 @@ function ChatMention({
 type TurnState = 'working' | 'done' | 'stopped' | 'interrupted' | 'resumed';
 
 type TurnHeaderLabels = {
-  working: string;
+  /** A node, for work whose words change as it goes (a session's start). */
+  working: React.ReactNode;
   worked: string;
   stopped: string;
   interrupted: string;
@@ -417,29 +418,30 @@ function ChatTable({ className, ...props }: React.ComponentProps<'div'>) {
 
 /**
  * The agent's answer, unboxed: markdown at 15px on 1.6 across the chat's
- * column, its blocks a whole line (24px) apart. Pass the rendered markdown as
- * children; it styles the elements the way `Prose` does at a chat's scale:
- * headings a step or two over the text, bold at `--weight-strong`, so an
- * agent that bolds a lot stays calm, lists with muted markers, underlined
- * links in the link blue, a quote behind a 2px rule, inline code in its own
- * ink with no fill, and tables full
- * width as a framed card (a hairline round its 10px corners and between its
- * rows and columns, the header row on the same wash), each scrolling
- * sideways in its own box when it is wider than the column. A fenced block is a `ChatCodeBlock` the renderer draws.
+ * column, its blocks half a line (12px) apart and a heading nearer the text it
+ * opens than the text before it. Pass the rendered markdown as children; it
+ * styles the elements the way `Prose` does at a chat's scale: headings a step
+ * or two over the text, bold at `--weight-strong`, so an agent that bolds a lot
+ * stays calm, lists with muted markers, underlined links in the link blue, a
+ * quote behind a 2px rule, inline code in its own ink with no fill, and tables
+ * full width as a framed card (a hairline round its 10px corners and between
+ * its rows and columns, the header row on the same wash), each scrolling
+ * sideways in its own box when it is wider than the column. A fenced block is a
+ * `ChatCodeBlock` the renderer draws.
  */
 function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="chat-reply"
       className={cn(
-        'flex min-w-0 flex-col gap-6 text-[15px] leading-[1.6] tracking-[-0.011em] text-pretty wrap-anywhere text-fg',
+        'flex min-w-0 flex-col gap-3 text-[15px] leading-[1.6] tracking-[-0.011em] text-pretty wrap-anywhere text-fg',
         // Headings
-        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&>:is(h1,h2,h3,h4,h5,h6)]:-mb-3 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
+        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&>:is(h1,h2,h3,h4,h5,h6):not(:first-child)]:mt-2 [&>:is(h1,h2,h3,h4,h5,h6)]:-mb-1.5 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
         '[&_h1]:text-[20px] [&_h2]:text-[18px] [&_h3]:text-[17px] [&_:is(h4,h5,h6)]:text-[15px]',
         // Text, lists, quotes, rules
         '[&_p]:m-0 [&_strong]:font-(--weight-strong) [&_b]:font-(--weight-strong) [&_em]:italic',
         '[&_:is(ul,ol)]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-0.5 [&_li:first-child]:mt-0 [&_li]:ps-0.5 [&_li]:marker:text-fg-subtle',
-        '[&_li_:is(ul,ol)]:mt-0.5 [&_li>p+p]:mt-2',
+        '[&_li_:is(ul,ol)]:mt-0.5 [&_li_*+p]:mt-2 [&_li:has(*+p)+li]:mt-2',
         '[&_[data-task-list]]:pl-0.5 [&_[data-task-list]>li]:flex [&_[data-task-list]>li]:list-none [&_[data-task-list]>li]:items-baseline [&_[data-task-list]>li]:gap-2 [&_[data-task-list]_input]:m-0 [&_[data-task-list]_input]:accent-primary',
         '[&_blockquote]:m-0 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3.5 [&_blockquote]:text-fg-muted',
         '[&_hr]:my-1 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-border-subtle',

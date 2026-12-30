@@ -12,6 +12,7 @@ other backend packages.
 ```
 src/
 ├── crypto/         # secrets at rest: the sealed-blob layout, and the config-keyed sealer modules bind to their own token
+├── clock/          # ClockModule: binds Clock for the whole application
 ├── errors/         # error types + the RFC 7807 problem-document contract
 ├── filters/        # NestJS exception filters
 ├── database/       # SQL helpers that need no ORM (likeContains, escapeLike)
@@ -22,7 +23,7 @@ src/
 ├── middleware/     # Nest middleware (RequestContextMiddleware)
 ├── pipes/          # validation & transform pipes
 ├── requests/       # request-scoped helpers
-├── responses/      # paginated response helpers (toPageMeta, PaginatedResponseDto)
+├── responses/      # paginated response helpers (toPageMeta)
 ├── services/       # shared base services
 ├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions
 ├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, a wait one caller can leave, the Google OAuth client Gmail and the calendar share

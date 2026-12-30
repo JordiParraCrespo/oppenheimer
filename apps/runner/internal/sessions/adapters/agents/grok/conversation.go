@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"path/filepath"
@@ -22,18 +23,26 @@ import (
 // ACP sends what the agent says and thinks as chunks, a word or a few at a
 // time, so the chat's entries are made of runs: a run of one kind of chunk
 // is one reply, one thought or one prompt, sent once a different update
-// arrives or the file has been quiet for quietFor. A tool call is an
-// `Edit`, `Bash` or the like by its ACP kind and its raw input, sent once it
-// runs and again, as its result, once it has ended; an edit waits for its
-// end, which is when its diff is known. A plan is the chat's task list. Beside
-// ACP's own, Grok says which of its tools a call is and how each turn ended
-// (seen on 1.0.116).
+// arrives or the file has been quiet for quietFor. Prompts more than
+// messageGap apart are two, the first stopped before Grok's first word. A tool
+// call is an `Edit`, `Bash` or the like by its ACP kind and its raw input,
+// sent once it runs and again, as its result, once it has ended; an edit whose
+// input does not say what it changes waits for its end, which is when its diff
+// is known. A plan is the chat's task list. Beside ACP's own, Grok says which
+// of its tools a call is and how each turn ended (seen on 1.0.116).
 const quietFor = 1500 * time.Millisecond
+
+// messageGap is more than separates the chunks of one message, which Grok
+// writes within a millisecond of each other. A line with no finer time than
+// its second can read a whole second after the chunk before it.
+const messageGap = time.Second
 
 // Conversations reads Grok's sessions, under its `sessions/` folder.
 type Conversations struct {
 	Sessions string
 }
+
+var _ chat.TurnCutter = Conversations{}
 
 // Finder implements chat.Finder.
 func (c Conversations) Finder(session domain.Session) (func() string, bool) {
@@ -55,6 +64,20 @@ func (Conversations) Transcriber() chat.Transcriber {
 	return &chatReader{tools: map[string]*toolCall{}}
 }
 
+// OpensTurn implements chat.TurnCutter: a prompt comes in chunks, as a reply
+// does, and opens with the first.
+func (Conversations) OpensTurn(line, before []byte) bool {
+	return promptChunk(line) && !promptChunk(before)
+}
+
+func promptChunk(line []byte) bool {
+	if !bytes.Contains(line, []byte(`"user_message_chunk"`)) {
+		return false
+	}
+	update, _ := acpOf(line)
+	return update != nil && runOf[update.SessionUpdate] == "user"
+}
+
 // acpUpdate is one ACP session update, read loosely: each kind uses a few of
 // these fields.
 type acpUpdate struct {
@@ -65,9 +88,17 @@ type acpUpdate struct {
 	Kind          string          `json:"kind"`
 	Status        string          `json:"status"`
 	StopReason    string          `json:"stop_reason"`
-	RawInput      json.RawMessage `json:"rawInput"`
-	RawOutput     json.RawMessage `json:"rawOutput"`
-	Locations     []struct {
+	// Error is why a turn that failed did: `data` in the words of the API
+	// that refused it, where it has them.
+	Error *struct {
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data"`
+	} `json:"error"`
+	// AgentResult is what Grok itself says of a turn that failed.
+	AgentResult string          `json:"agent_result"`
+	RawInput    json.RawMessage `json:"rawInput"`
+	RawOutput   json.RawMessage `json:"rawOutput"`
+	Locations   []struct {
 		Path string `json:"path"`
 	} `json:"locations"`
 	Entries []struct {
@@ -122,9 +153,11 @@ var runOf = map[string]string{
 	"agent_thought_chunk": "thought",
 }
 
-// chatReader reads one session's updates from its start.
+// chatReader reads one session's updates, from its start or from where a turn
+// opens (OpensTurn).
 type chatReader struct {
-	lines int
+	// at is where the line being read starts in the file.
+	at int64
 	// model is the one the turn runs, said with its prompt.
 	model string
 	// run is the chunks of one kind not yet sent: "user", "agent" or
@@ -135,24 +168,34 @@ type chatReader struct {
 	runFiles []json.RawMessage
 	runID    string
 	runAt    string
-	tools    map[string]*toolCall
+	// unanswered is whether a prompt was the last thing Grok wrote.
+	unanswered bool
+	tools      map[string]*toolCall
 }
 
+// LineAt implements chat.LinePlacer.
+func (g *chatReader) LineAt(at int64) { g.at = at }
+
 func (g *chatReader) Line(raw []byte, max int) [][]byte {
-	g.lines++
 	update, at := acpOf(raw)
 	if update == nil {
 		return nil
 	}
-	id := "grok-" + strconv.Itoa(g.lines)
+	id := "grok-" + strconv.FormatInt(g.at, 10)
 	switch update.SessionUpdate {
 	case "user_message_chunk", "agent_message_chunk", "agent_thought_chunk":
 		kind := runOf[update.SessionUpdate]
 		var out [][]byte
-		if kind != g.run {
+		if kind != g.run || kind == "user" && apart(g.runAt, at) {
 			out = g.flush(max)
+			// Grok writes nothing of a turn stopped before its first word: a
+			// prompt follows a prompt.
+			if kind == "user" && g.unanswered && apart(g.runAt, at) {
+				out = append(out, interrupted(id+":stopped", g.runAt)...)
+			}
 			g.run, g.runID, g.runAt = kind, id, at
 		}
+		g.unanswered = kind == "user"
 		if update.Meta.ModelID != "" {
 			g.model = update.Meta.ModelID
 		}
@@ -170,14 +213,20 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		return out
 	case "tool_call", "tool_call_update":
 		out := g.flush(max)
+		g.unanswered = false
 		return append(out, g.call(update, at)...)
 	case "turn_completed":
 		out := g.flush(max)
+		g.unanswered = false
+		if said := failure(update); said != "" {
+			cut, truncated := chat.Truncate("**Error**: "+said, chat.TextMax)
+			out = append(out, g.stop(at)...)
+			return append(out, g.say(id, at, chat.Block{Type: "text", Text: cut, Truncated: truncated})...)
+		}
 		if update.StopReason != "cancelled" {
 			return out
 		}
-		return append(append(out, g.stop(at)...),
-			chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})...)
+		return append(append(out, g.stop(at)...), interrupted(id, at)...)
 	case "plan":
 		out := g.flush(max)
 		var todos []any
@@ -188,6 +237,40 @@ func (g *chatReader) Line(raw []byte, max int) [][]byte {
 		return append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
 	}
 	return nil
+}
+
+// interrupted is the line that says the person stopped the turn.
+func interrupted(id, at string) [][]byte {
+	return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
+}
+
+// apart is whether two pieces of what the person sent are two messages: Grok
+// writes one message's at once, and nothing between two when the first was
+// stopped before its first word.
+func apart(before, after string) bool {
+	from, err := time.Parse(time.RFC3339Nano, before)
+	if err != nil {
+		return false
+	}
+	to, err := time.Parse(time.RFC3339Nano, after)
+	return err == nil && to.Sub(from) > messageGap
+}
+
+// failure is why the turn failed, "" for one that did not.
+func failure(update *acpUpdate) string {
+	if update.Error == nil {
+		return ""
+	}
+	var said string
+	if json.Unmarshal(update.Error.Data, &said) != nil || said == "" {
+		said = update.AgentResult
+	}
+	if said == "" {
+		said = update.Error.Message
+	}
+	// What follows a blank line is Grok's account of its own setup.
+	said, _, _ = strings.Cut(said, "\n\n")
+	return said
 }
 
 func (g *chatReader) Quiet(since time.Duration, max int) [][]byte {
@@ -311,9 +394,10 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 	}
 	edits := call.does() == "edit" || call.does() == "delete"
 	var out [][]byte
-	// A call is sent once it runs; an edit once it has ended, with its diff.
+	// A call is sent once it runs; an edit whose input does not say what it
+	// changes once it has ended, with its diff.
 	runs := call.status == "in_progress" || ended || len(call.input) > 0
-	if !call.drawn && runs && (ended || !edits) {
+	if !call.drawn && runs && (ended || !edits || call.tellsEdit()) {
 		name, input := toolUse(call)
 		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
 		out = append(out, g.say(update.ToolCallID, call.at, chat.Block{
@@ -322,13 +406,30 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 		call.drawn = true
 	}
 	if call.drawn && ended {
-		text, cut := chat.Truncate(outputOf(call), chat.ToolResultMax)
+		output, failed := outputOf(call), call.failed()
+		if call.name == "ask_user_question" {
+			// Grok completes a question the person dismissed too.
+			if said, answered := answers(call.rawOutput); answered {
+				output = said
+			} else {
+				failed = true
+			}
+		}
+		text, cut := chat.Truncate(output, chat.ToolResultMax)
 		out = append(out, chat.UserEntry(update.ToolCallID+":result", at, []chat.Block{{
-			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.failed(), Content: text, Truncated: cut,
+			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: failed, Content: text, Truncated: cut,
 		}})...)
 		delete(g.tools, update.ToolCallID)
 	}
 	return out
+}
+
+// tellsEdit is whether the call's input alone says what it changes, so it can
+// be shown while Grok asks to make it.
+func (c *toolCall) tellsEdit() bool {
+	_, replaces := c.input["new_string"].(string)
+	_, writes := c.input["content"].(string)
+	return field(c.input, "file_path") != "" && (replaces || writes)
 }
 
 // failed is whether the call failed, or the command it ran did: Grok
@@ -362,7 +463,8 @@ func (c *toolCall) does() string {
 // toolUse is a call as the chat knows it, by its ACP kind and its raw input:
 // commands as `Bash`, reads as `Read`, edits as `Edit` (a `Write` for a new
 // file), searches as `Grep` or `LS`, the web as `WebFetch` or `WebSearch`, a
-// task list as `TodoWrite`, a subagent as `Task`. Any other keeps its title.
+// task list as `TodoWrite`, a subagent as `Task`, its questions as
+// `AskUserQuestion`. Any other keeps its title.
 func toolUse(call *toolCall) (string, map[string]any) {
 	in := call.input
 	if in == nil {
@@ -379,10 +481,7 @@ func toolUse(call *toolCall) (string, map[string]any) {
 		return "Task", in
 	}
 	if call.name == "ask_user_question" {
-		// Not `AskUserQuestion`: the console answers that by typing the keys of
-		// Claude Code's picker, and in Grok's a digit in the person's own
-		// words picks an option.
-		return call.name, in
+		return question(call.name, in)
 	}
 	switch call.does() {
 	case "execute":
@@ -396,6 +495,9 @@ func toolUse(call *toolCall) (string, map[string]any) {
 	case "edit":
 		if call.diff && (call.oldText == nil || *call.oldText == "") {
 			return "Write", map[string]any{"file_path": path, "content": call.newText}
+		}
+		if content, writes := in["content"].(string); writes && !call.diff {
+			return "Write", map[string]any{"file_path": path, "content": content}
 		}
 		old, updated := field(in, "old_string", "oldString"), field(in, "new_string", "newString")
 		if call.diff {
@@ -421,6 +523,58 @@ func toolUse(call *toolCall) (string, map[string]any) {
 		name = "tool"
 	}
 	return name, in
+}
+
+// numbered is how many options of Grok's picker have a digit to press.
+const numbered = 9
+
+// question is a question as the console asks it, answered with the keys of
+// Grok's own picker (`questionPickerOf`); under its own name, which leaves it
+// to the terminal, when an option has no key.
+func question(name string, in map[string]any) (string, map[string]any) {
+	asked, _ := in["questions"].([]any)
+	questions := make([]any, 0, len(asked))
+	for _, one := range asked {
+		from, _ := one.(map[string]any)
+		options, _ := from["options"].([]any)
+		if len(options) > numbered {
+			return name, in
+		}
+		questions = append(questions, map[string]any{
+			"question": from["question"], "options": options, "multiSelect": from["multi_select"],
+		})
+	}
+	if len(questions) == 0 {
+		return name, in
+	}
+	return chat.QuestionTool, map[string]any{"questions": questions, "dialog": "grok"}
+}
+
+// answers is what the person answered a question with, as the console reads
+// it: each question's picks and their own words, joined as Grok shows them.
+// False for a question they dismissed.
+func answers(raw json.RawMessage) (string, bool) {
+	var output struct {
+		UserAnswered struct {
+			Answers []struct {
+				Question string   `json:"question"`
+				Picked   []string `json:"picked"`
+				Typed    string   `json:"typed"`
+			} `json:"answers"`
+		} `json:"UserAnswered"`
+	}
+	if json.Unmarshal(raw, &output) != nil {
+		return "", false
+	}
+	given := map[string]string{}
+	for _, one := range output.UserAnswered.Answers {
+		said := one.Picked
+		if one.Typed != "" {
+			said = append(said, one.Typed)
+		}
+		given[one.Question] = strings.Join(said, ", ")
+	}
+	return chat.AnswersText(given)
 }
 
 func field(in map[string]any, keys ...string) string {
@@ -503,10 +657,10 @@ func acpOf(raw []byte) (*acpUpdate, string) {
 }
 
 // stampOf is when a line was written, as the chat reads a time, off the
-// first field that holds one: RFC 3339 text, or Unix seconds or
-// milliseconds. "" when none does.
+// first field that holds one: RFC 3339 text, or Unix seconds, milliseconds or
+// microseconds. "" when none does.
 func stampOf(fields map[string]json.RawMessage) string {
-	for _, key := range []string{"timestamp", "ts", "time", "createdAt", "created_at"} {
+	for _, key := range []string{"timestamp_us", "timestamp", "ts", "time", "createdAt", "created_at"} {
 		raw, ok := fields[key]
 		if !ok {
 			continue
@@ -520,8 +674,11 @@ func stampOf(fields map[string]json.RawMessage) string {
 		}
 		var number float64
 		if json.Unmarshal(raw, &number) == nil && number > 0 {
-			if number < 1e12 {
+			switch {
+			case number < 1e12:
 				number *= 1000
+			case number > 1e14:
+				number /= 1000
 			}
 			return time.UnixMilli(int64(number)).UTC().Format(time.RFC3339Nano)
 		}

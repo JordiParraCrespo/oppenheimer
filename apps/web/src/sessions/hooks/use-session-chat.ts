@@ -3,21 +3,31 @@ import { shareEntities, useFeatureFlag, useOnUnmount } from '@oppenheimer/fronte
 import { useState, useSyncExternalStore } from 'react';
 import type { PaneReading } from '../lib/chat-view';
 import { sessionChatFor } from '../lib/session-chats';
+import { sessionDrafts } from '../lib/session-drafts';
 
 /**
  * One terminal pane's chat view (0.7): the store the pane's stream feeds
  * (`useTerminal`'s `onChat`), the one this tab keeps for the session under
  * `key` (`session-chats.ts`), so a pane mounted again draws what it held.
  * The pane holds it without reading it, so a batch re-renders only what
- * subscribes below.
+ * subscribes below. Messages still waiting for the agent when the pane goes are
+ * never typed out of sight: their words go back to `sessionId`'s composer,
+ * ahead of what is being written there (a guest's go nowhere). What the
+ * Compact button queued is no words of theirs.
  */
-export function useSessionChat(key: string): SessionChat {
+export function useSessionChat(key: string, sessionId?: string): SessionChat {
   const [chat] = useState(() => sessionChatFor(key));
+  // Made now: by the time the pane goes, the tab may be another account's.
+  const [giveBack] = useState(() => sessionId && sessionDrafts.returning(sessionId));
   // The kept chat outlives this pane, so the pane hands it back on
   // unmount (`SessionChat.detach`). React runs this cleanup just before its
   // terminal's, in the same commit; the stream feeds the chat only from its
   // socket's messages, so nothing reaches it between the two.
-  useOnUnmount(() => chat.detach());
+  useOnUnmount(() => {
+    const words = chat.snapshot().queued.filter(({ text }) => text !== '/compact');
+    if (giveBack && words.length > 0) giveBack(words.map(({ text }) => text).join('\n'));
+    chat.detach();
+  });
   return chat;
 }
 
@@ -62,6 +72,10 @@ function sharedRead(chat: SessionChat): () => ChatState {
         next.available === shared.available &&
         next.queued === shared.queued &&
         next.sending === shared.sending &&
+        next.starting === shared.starting &&
+        next.asking === shared.asking &&
+        next.answering === shared.answering &&
+        next.pasting === shared.pasting &&
         next.status === shared.status &&
         next.older === shared.older &&
         next.interruptible === shared.interruptible &&
@@ -159,10 +173,31 @@ export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
   return useChatRead(chat, select);
 }
 
+/** Whether the chat has held a turn since this tab began keeping it (`session-chats.ts`), also once it is emptied. */
+export function useChatSpoken(chat: SessionChat): boolean {
+  return useChatRead(chat, () => chat.snapshot().spoken);
+}
+
 /** Whether the host holds turns before the first one the chat holds, and whether a page of them is coming. */
 export function useChatOlder(chat: SessionChat): ChatState['older'] {
   const older = () => chat.snapshot().older;
   return useChatRead(chat, older);
+}
+
+/** What the agent said of itself as the conversation started, for the chat's head. */
+export function useChatStart(chat: SessionChat): ChatState['start'] {
+  const start = () => chat.snapshot().start;
+  return useChatRead(chat, start);
+}
+
+/** Where the conversation is: its first message on its way, the agent in a turn, or neither. */
+export function useChatPhase(chat: SessionChat): 'sending' | 'working' | 'settled' {
+  const phase = () => {
+    const last = chat.snapshot().turns.at(-1);
+    if (!last) return 'sending';
+    return last.working ? 'working' : 'settled';
+  };
+  return useChatRead(chat, phase);
 }
 
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
