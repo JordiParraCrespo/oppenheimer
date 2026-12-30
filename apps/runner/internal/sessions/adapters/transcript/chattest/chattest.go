@@ -97,6 +97,17 @@ func (r *Recorder) batch(i int) app.ChatBatch {
 	return r.Got[i]
 }
 
+// sent is how many entries the batches from the from-th on hold.
+func (r *Recorder) sent(from int) int {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	n := 0
+	for _, batch := range r.Got[from:] {
+		n += len(batch.Entries)
+	}
+	return n
+}
+
 // lines is the conversation's entries in the batches from the from-th on: a
 // subagent's, and what is no entry of the conversation, left out.
 func (r *Recorder) lines(from int) []string {
@@ -163,6 +174,9 @@ func TailFirst(t *testing.T, reader Follower, session domain.Session) {
 		start := sink.batch(sink.count() - 1).Before
 		if start >= before {
 			t.Fatalf("the page before %d starts at %d", before, start)
+		}
+		if page := sink.lines(from); len(page) != sink.sent(from) {
+			t.Fatalf("the page before %d carries what is no line of the conversation", before)
 		}
 		got, before = append(sink.lines(from), got...), start
 	}

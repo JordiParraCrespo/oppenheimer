@@ -154,7 +154,8 @@ func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []stri
 	said := make([][]string, len(turn))
 	say := func(i int, out [][]byte) {
 		for _, entry := range out {
-			if len(entry) <= f.EntryMax {
+			// The status is the conversation's now, never an earlier turn's.
+			if len(entry) <= f.EntryMax && !chat.IsStatus(entry) {
 				said[i] = append(said[i], string(entry))
 			}
 		}

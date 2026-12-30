@@ -326,3 +326,18 @@ func TestACodexSessionsChatStaysOnThePersonsConversation(t *testing.T) {
 		t.Fatalf("entries = %v, want the person's conversation alone", got)
 	}
 }
+
+// A chat of Codex's goes tail first. What breaks this: a page cut past the line
+// that names its turn's model, or a turn's token count sent with an older page
+// and shown as the status now.
+func TestACodexChatGoesTailFirst(t *testing.T) {
+	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, turns, _ := strings.Cut(strings.TrimSpace(string(saved)), "\n")
+	sessions := t.TempDir()
+	writeRollout(t, sessions, "long", time.Now(), head, strings.TrimSpace(strings.Repeat(turns+"\n", 30)))
+	chattest.TailFirst(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)})
+}
