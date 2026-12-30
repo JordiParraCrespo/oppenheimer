@@ -90,7 +90,7 @@ export function BotChatSkeleton({ tabs }: { tabs?: ReactNode }) {
           <ActivityPanel aria-hidden>
             {/* A block stands in here: the face is one square picture. */}
             <ActivityPanelHead
-              avatar={<Skeleton className="size-26 rounded-[30%]" />}
+              avatar={<Skeleton shape="face" className="size-26" />}
               name={<Skeleton shape="sm" className="h-5 w-24" />}
             />
           </ActivityPanel>

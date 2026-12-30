@@ -146,7 +146,7 @@ function ChatFaceSkeleton() {
   return (
     <span aria-hidden data-slot="chat-face-skeleton" className="flex flex-col items-center">
       {/* A block stands in here: the face is one square picture. */}
-      <Skeleton className="size-19 rounded-[30%]" />
+      <Skeleton shape="face" className="size-19" />
       <span className="relative -mt-2.75 flex h-6.75 items-center rounded-pill bg-popover px-2.75 shadow-popover">
         <Skeleton shape="sm" className="h-3 w-14" />
       </span>

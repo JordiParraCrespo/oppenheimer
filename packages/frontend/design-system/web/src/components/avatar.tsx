@@ -3,17 +3,9 @@
 
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
 
+import { AVATAR_RADIUS_CLASS } from '../lib/avatar-radius';
 import { cn } from '../lib/utils';
 
-const AVATAR_RADIUS_CLASS = {
-  pill: 'rounded-pill',
-  xs: 'rounded-xs',
-  sm: 'rounded-sm',
-  md: 'rounded-md',
-  lg: 'rounded-lg',
-  // Not a rung: a big character's corner, which grows with it.
-  face: 'rounded-[30%]',
-} as const;
 type AvatarRadius = keyof typeof AVATAR_RADIUS_CLASS;
 
 /**
