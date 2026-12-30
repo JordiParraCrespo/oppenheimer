@@ -1,16 +1,6 @@
 import { Rule } from '../../../lib/rule-check.mjs';
+import { FEATURE_KINDS } from './apps.mjs';
 import { misplacedIn } from './file-kinds.mjs';
-
-const KINDS = [
-  'screens',
-  'sections',
-  'dialogs',
-  'forms',
-  'components',
-  'hooks',
-  'lib',
-  '__tests__',
-];
 
 /** A feature of the phone app is named after a module and holds the kind directories alone. */
 export class Features extends Rule {
@@ -38,7 +28,7 @@ export class Features extends Rule {
   }
 
   *#kinds(feature) {
-    const kinds = KINDS.join(', ');
+    const kinds = FEATURE_KINDS.join(', ');
     const { files, folders } = this.tree.entries(feature);
     for (const name of files) {
       yield {
@@ -48,7 +38,7 @@ export class Features extends Rule {
     }
     for (const name of folders) {
       const path = `${feature}/${name}`;
-      if (KINDS.includes(name)) yield* misplacedIn(this.tree, path);
+      if (FEATURE_KINDS.includes(name)) yield* misplacedIn(this.tree, path);
       else yield { path, says: `not a kind directory (${kinds})` };
     }
   }

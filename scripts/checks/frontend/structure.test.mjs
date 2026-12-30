@@ -146,17 +146,22 @@ test("the kernel's own `core` is no module that an app may have", () => {
   assert.match(report, /apps\/mobile\/features\/core: not a module of/);
 });
 
-test("a feature's test helper is held to the same: a query is not held for one section", () => {
-  const { report } = checkPhone({
-    'features/things/__tests__/things-harness.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+const HARNESS = `import { useThings } from '@oppenheimer/frontend-consumer/react';
 import { ThingList } from '../sections/thing-list';
 export function Harness() {
   const things = useThings();
   return <ThingList rows={things.data} />;
 }
-`,
+`;
+
+test("a feature's test helper is held to the same: a query is not held for one section", () => {
+  const { report } = checkPhone({
+    'features/things/__tests__/things-harness.tsx': HARNESS,
+    'features/things/__tests__/things.spec.tsx': HARNESS,
+    'features/things/panels/things.tsx': HARNESS,
   });
   assert.match(report, /things-harness\.tsx: subscribes to `things`/);
+  assert.doesNotMatch(report, /things(?:\.spec)?\.tsx: subscribes/);
 
   const inAFolder = checkPhone({
     'features/things/__tests__/components/things-harness.tsx': `import { useThings } from '../../hooks/use-things';

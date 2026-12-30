@@ -560,6 +560,7 @@ describe('the repository’s questions', () => {
         'scripts/checks/api/structure/clock-readers.mjs',
         "  'hosts/domain/host.entity.ts': HANDS_ON,",
       ],
+      ['scripts/checks/api/structure/layout.mjs', 'export const KEBAB_CASE = /hosts/;'],
       ['scripts/checks/api/structure/clock.mjs', 'const NOT_HELD = /hosts/;'],
       ['scripts/checks/api/structure/controllers.mjs', 'const LINE_CAP = 500;'],
       ['scripts/checks/api/prompt-strings.mjs', "    why: 'a log line',"],

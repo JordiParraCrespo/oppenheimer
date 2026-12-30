@@ -80,5 +80,17 @@ export const KITS = [
   },
 ];
 
+/** The kind directories of a feature of the phone app. */
+export const FEATURE_KINDS = [
+  'screens',
+  'sections',
+  'dialogs',
+  'forms',
+  'components',
+  'hooks',
+  'lib',
+  '__tests__',
+];
+
 /** Where a module of an app is, as a message says it. */
 export const homeOf = ({ features, src }) => `${features ?? src}/<module>`;

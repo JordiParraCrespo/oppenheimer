@@ -3,6 +3,7 @@ import {
   FAMILIES,
   TAKES_PROPS,
 } from '../../../../packages/tsconfig/depcruise/frontend-modules.cjs';
+import { FEATURE_KINDS } from './apps.mjs';
 
 /** The kinds of the phone app that are handed what they show, and those that may read it. */
 const PURE_KINDS = ['forms', 'components'];
@@ -81,7 +82,10 @@ export function componentsOf(tree, app) {
     // `<feature>/<kind>/<file>`: what a folder of `__tests__/` holds is only for the specs.
     const files = tree
       .filesUnder(root)
-      .filter(({ path }) => path.slice(root.length + 1).split('/').length === 3)
+      .filter(({ path }) => {
+        const [, kind, ...inside] = path.slice(root.length + 1).split('/');
+        return FEATURE_KINDS.includes(kind) && inside.length === 1;
+      })
       .filter(({ isTypeScript, isSpec }) => isTypeScript && !isSpec);
     return files.map((file) => ({
       file,
