@@ -12,6 +12,9 @@ import type { SessionCachePort } from '../../auth/application/session-cache.port
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { ApiTokenRepositoryPort } from '../database/api-token.repository.port';
 
+/** How long the outbox relay gets to deliver an event on a busy machine. */
+const DELIVERY_TIMEOUT_MS = 5_000;
+
 /**
  * This is the layer unit tests cannot reach: the migration's SQL, the guards
  * running in a real request pipeline, and the intersection of a token's scopes
@@ -756,18 +759,16 @@ describe('API tokens & scopes (integration)', () => {
         .get(CommandBus)
         .execute(new UpdateUserCommand({ userId: owner.id, isActive: false }));
 
-      // The relay is woken on commit; give it a moment to deliver.
-      for (let i = 0; i < 50 && (await countSessions()) > 0; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
+      // The relay is woken on commit, and marks the row once every listener is done.
+      await vi.waitFor(async () => {
+        const rows: { status: string }[] = await dataSource.query(
+          `SELECT "status" FROM "outbox_message"
+           WHERE "eventName" = 'UserDeactivatedDomainEvent' AND "aggregateId" = $1`,
+          [owner.id],
+        );
+        expect(rows).toEqual([{ status: 'processed' }]);
+      }, DELIVERY_TIMEOUT_MS);
       expect(await countSessions()).toBe(0);
-
-      const rows: { status: string }[] = await dataSource.query(
-        `SELECT "status" FROM "outbox_message"
-         WHERE "eventName" = 'UserDeactivatedDomainEvent' AND "aggregateId" = $1`,
-        [owner.id],
-      );
-      expect(rows).toEqual([{ status: 'processed' }]);
     });
   });
 
@@ -1050,8 +1051,9 @@ describe('API tokens & scopes (integration)', () => {
         expect(refused.status).toBe(401);
         expect(refused.body?.code).toBe('TOKEN_003');
 
-        // Nothing marked them revoked: the cutoff alone refused them.
-        expect(handle).toHaveBeenCalled();
+        // Nothing marked them revoked, though the reset was delivered: the cutoff
+        // alone refused them.
+        await vi.waitFor(() => expect(handle).toHaveBeenCalled(), DELIVERY_TIMEOUT_MS);
         const tokens: { revokedAt: Date | null }[] = await dataSource.query(
           'SELECT "revokedAt" FROM "api_token" WHERE "userId" = $1',
           [owner.id],
