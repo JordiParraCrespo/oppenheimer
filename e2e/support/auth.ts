@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { type APIRequestContext, type APIResponse, expect, request } from '@playwright/test';
 import { API_URL, WEB_URL } from '../playwright.config';
 import { query } from './db';
@@ -24,9 +25,14 @@ export function newUser(prefix = 'user') {
 
 export type TestUser = ReturnType<typeof newUser>;
 
+/** An address that no other context of this run or an earlier one is likely to have. */
+const ownAddress = () => `10.${[...randomBytes(3)].join('.')}`;
+
 /**
  * An isolated request context — its own cookie jar, so one test's sign-in
- * cannot leak into another's "unauthenticated" assertions.
+ * cannot leak into another's "unauthenticated" assertions, and its own address,
+ * so one test's requests do not use up another's rate limits. The stack trusts
+ * the header that says it (`stub-env.ts`); an API that trusts no proxy ignores it.
  */
 export async function newContext(): Promise<APIRequestContext> {
   return request.newContext({
@@ -35,7 +41,7 @@ export async function newContext(): Promise<APIRequestContext> {
     // `Origin` (MISSING_OR_NULL_ORIGIN) — its CSRF defence. A browser always
     // sends one; a bare API client does not, so the tests send the web app's
     // origin, which the API lists as trusted.
-    extraHTTPHeaders: { Origin: WEB_URL },
+    extraHTTPHeaders: { Origin: WEB_URL, 'X-Forwarded-For': ownAddress() },
   });
 }
 

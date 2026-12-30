@@ -91,6 +91,10 @@ const lines = [
   '# from one address, which is exactly what it is there to refuse.',
   'AUTH_RATE_LIMIT_ENABLED=false',
   '',
+  '# The suites say which address each request context calls from, as a proxy would',
+  '# (`newContext`), so the limits per address count each test on its own.',
+  'TRUST_PROXY=1',
+  '',
 ].join('\n');
 
 process.stdout.write(lines);

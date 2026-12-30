@@ -257,6 +257,12 @@ defence. Browsers always send one; a bare API client does not, so `newContext()`
 in `support/auth.ts` sends the web app's origin, which the API trusts. A new
 helper that builds its own request context needs the same header.
 
+`newContext()` also sends an `X-Forwarded-For` of its own, and the stack trusts one
+proxy (`TRUST_PROXY=1`, from `support/stub-env.ts`). So the API's limits per address,
+five host registrations a minute among them, count each context on its own, and no
+test waits for another's. Against an API that trusts no proxy the header is ignored,
+and the tests that pair a host wait for the limit instead.
+
 ## The rate-limit test
 
 `the API throttles a flood of requests @ratelimit` deliberately trips the global
