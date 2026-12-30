@@ -12,6 +12,8 @@ Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
 `apps/web-showcase`, the gallery of the web design system, `apps/landing`, the
 public landing page (Astro, static), `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
+`apps/desktop`, the console in an Electron window with a direct line to the
+runner on the same machine,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
 scripts and agents on other hosts drive the same API (0.6).
@@ -52,6 +54,7 @@ apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
              landing (Astro landing page, scaffolded with astro-ignite)
+             desktop (Electron window on the console, released like the runner)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
 packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
@@ -73,7 +76,7 @@ Who uses whom:
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
-mascots → design-system/web · translations → web, landing, frontend/web, api (email copy via backend/i18n)
+mascots → design-system/web · translations → web, landing, desktop, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, landing, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
 frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
@@ -205,7 +208,7 @@ a rule by the paths in its frontmatter; open it yourself all the same.
 | adding or reading a feature flag | `feature-flags.md` |
 | calling a system we do not run | `integrations.md` (rate-limit budgets); a new vendor is `/integrate-provider` and `provider-integrations.md` |
 | writing Go (`apps/runner`, `packages/go`) | `go.md`, `apps/runner/ARCHITECTURE.md`, `packages/go/README.md` |
-| writing anything in `apps/cli`, `apps/mcp`, `apps/extension` or `packages/agents-sdk` | the `AGENTS.md` there |
+| writing anything in `apps/cli`, `apps/mcp`, `apps/extension`, `apps/desktop` or `packages/agents-sdk` | the `AGENTS.md` there |
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
 | placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md` and the one of the app or kit (`apps/web`, `apps/mobile`, `packages/frontend/{web,mobile}`); a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
 | writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |

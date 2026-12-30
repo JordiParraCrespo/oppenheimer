@@ -4,7 +4,7 @@
 //   node bench/run.mjs [--runs 5] [--only electron|tauri]
 //
 // Needs: the console on OPPENHEIMER_CONSOLE_URL (default http://localhost:3000)
-// with BENCH_EMAIL / BENCH_PASSWORD able to sign in, the Electron spike
+// with BENCH_EMAIL / BENCH_PASSWORD able to sign in, the desktop app
 // installed (`../desktop-spike`, its README), the Tauri spike built
 // (`cargo build --release` in `src-tauri`), and Xvfb. Each run gets a fresh
 // profile (XDG_* under a temp dir) so every start is cold for the shell.
@@ -18,10 +18,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appDir as ELECTRON_DIR, executablePath } from '../../desktop-spike/desktop.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TAURI_DIR = resolve(HERE, '..');
-const ELECTRON_DIR = resolve(HERE, '../../desktop-spike');
 const CONSOLE_URL = process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000';
 const FLOOD_BYTES = 21 * 1024 * 1024;
 const args = process.argv.slice(2);
@@ -38,12 +38,9 @@ const SHELLS = {
   electron: {
     // The binary itself, not `.bin/electron` (a Node wrapper that would add a
     // process and its start-up to Electron's numbers).
-    cmd: join(ELECTRON_DIR, 'node_modules/electron/dist/electron'),
+    cmd: executablePath,
     // Root in a container has no user namespace for Chromium's sandbox.
-    args: [
-      ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-      join(ELECTRON_DIR, 'src/main.cjs'),
-    ],
+    args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ELECTRON_DIR],
     cwd: ELECTRON_DIR,
   },
   tauri: {
