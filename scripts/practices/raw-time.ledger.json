@@ -92,7 +92,7 @@
   "apps/api/src/inbox/commands/put-inbox-mark/__tests__/put-inbox-mark.command-handler.spec.ts": 2,
   "apps/api/src/inbox/commands/put-inbox-marks/__tests__/put-inbox-marks.command-handler.spec.ts": 1,
   "apps/api/src/mail/__tests__/mail-reply.policy.spec.ts": 4,
-  "apps/api/src/mail/__tests__/mail-track.policy.spec.ts": 2,
+  "apps/api/src/mail/__tests__/mail-track.policy.spec.ts": 1,
   "apps/api/src/mail/__tests__/mail-watch-health.policy.spec.ts": 1,
   "apps/api/src/mail/__tests__/mail.integration.spec.ts": 8,
   "apps/api/src/mail/commands/poll-watched-mail/__tests__/poll-watched-mail.match-budget.spec.ts": 1,
