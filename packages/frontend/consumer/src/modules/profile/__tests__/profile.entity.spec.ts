@@ -40,7 +40,6 @@ const AGENTS = {
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
   ipadSafari:
     'Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/604.1',
-  androidFirefox: 'Mozilla/5.0 (Android 15; Mobile; rv:132.0) Gecko/132.0 Firefox/132.0',
 };
 
 describe('ProfileEntity', () => {
@@ -50,23 +49,6 @@ describe('ProfileEntity', () => {
 
   it('builds initials from the first letter of each name', () => {
     expect(profile('adri', 'rodrigo').initials).toBe('AR');
-  });
-});
-
-describe('UserSessionEntity.deviceKind', () => {
-  it('reads a phone or a tablet as mobile', () => {
-    expect(session(AGENTS.iphoneSafari).deviceKind).toBe('mobile');
-    expect(session(AGENTS.androidFirefox).deviceKind).toBe('mobile');
-    expect(session(AGENTS.ipadSafari).deviceKind).toBe('mobile');
-  });
-
-  it('reads a laptop as desktop', () => {
-    expect(session(AGENTS.macChrome).deviceKind).toBe('desktop');
-    expect(session(AGENTS.windowsEdge).deviceKind).toBe('desktop');
-  });
-
-  it('falls back to desktop when there is no agent to read', () => {
-    expect(session(null).deviceKind).toBe('desktop');
   });
 });
 

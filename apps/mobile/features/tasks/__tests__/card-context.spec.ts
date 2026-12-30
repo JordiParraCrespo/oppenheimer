@@ -29,7 +29,6 @@ describe('a task row on the phone', () => {
       doneCount: 0,
       totalCount: 0,
       percent: 0,
-      isComplete: false,
       createdAt: at,
     },
   ];

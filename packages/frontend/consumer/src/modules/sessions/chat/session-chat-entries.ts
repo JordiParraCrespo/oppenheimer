@@ -233,7 +233,7 @@ function systemSteps(raw: string, id: string, at: Date | null): ChatStep[] | nul
  * `<synthetic>`, the name it gives a line it wrote itself (an API error, a
  * stop), which is no model the agent moved to.
  */
-function modelOf(value: unknown): string | null {
+export function modelOf(value: unknown): string | null {
   const model = text(value);
   return model && !model.startsWith('<') ? model : null;
 }
