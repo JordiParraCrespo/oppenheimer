@@ -2,7 +2,6 @@
   "apps/api/src/api-tokens/database/api-token.orm-entity.ts": 1,
   "apps/api/src/automations/commands/receive-routine-webhook/receive-routine-webhook.command-handler.ts": 1,
   "apps/api/src/automations/database/automation-revision.orm-entity.ts": 1,
-  "apps/api/src/automations/dtos/automation.response.dto.ts": 1,
   "apps/api/src/bots-chat/application/follow-ups/bot-automation-write-tools.factory.ts": 2,
   "apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory.ts": 2,
   "apps/api/src/bots-chat/application/github/bot-github-text.policy.ts": 1,

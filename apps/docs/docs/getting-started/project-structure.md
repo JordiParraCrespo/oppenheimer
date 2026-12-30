@@ -30,6 +30,7 @@ oppenheimer/
 │   │   ├── i18n/         # Server-side copy and formatting (@oppenheimer/backend-i18n)
 │   │   ├── llm/          # One interface over LLM providers (@oppenheimer/backend-llm)
 │   │   └── storage/      # File storage Local/S3 (@oppenheimer/backend-storage)
+│   ├── api-contracts/    # Zod schemas of what the API answers (@oppenheimer/api-contracts)
 │   ├── auth/             # Shared Better Auth config (@oppenheimer/auth)
 │   ├── env/              # Root .env loader (@oppenheimer/env)
 │   ├── evals-sdk/        # Cases, checks and judges for what a model does (@oppenheimer/evals-sdk)
@@ -57,11 +58,12 @@ oppenheimer/
 
 ```
 packages/tsconfig         → all apps and packages (tsconfig extends)
-packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}
+packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}, api-contracts
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/agents-sdk       → backend/agents
 packages/mascots          → frontend/design-system/web
+packages/api-contracts    → api
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
 packages/evals-sdk        → scripts/evals
