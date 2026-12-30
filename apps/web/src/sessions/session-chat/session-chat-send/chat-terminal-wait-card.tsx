@@ -24,7 +24,11 @@ export function ChatTerminalWaitCard({
     <ApprovalPanel
       className="motion-safe:animate-appear"
       title={t('sessions.chat.terminalWait.title', { agent: sessionAgentLabel(agent) })}
-      detail={t('sessions.chat.terminalWait.description')}
+      detail={
+        <p className="m-0 text-[13.5px] text-fg-muted leading-normal">
+          {t('sessions.chat.terminalWait.description')}
+        </p>
+      }
       choices={[
         { label: t('sessions.chat.terminalWait.open') },
         { label: t('sessions.chat.terminalWait.dismiss') },
