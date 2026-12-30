@@ -63,5 +63,7 @@ export function usePermissionAnswer(
     permission,
     picked,
     took: (pending: ChatPendingPermission, option: number) => setAnswered({ pending, option }),
+    /** The answer was not typed after all: the card takes another. */
+    dropped: () => setAnswered(null),
   };
 }

@@ -2560,6 +2560,39 @@ describe('a question held back until the prompt is empty', () => {
     expect(typed.length).toBeGreaterThan(1);
   });
 
+  // What breaks this: Dismiss pressed into the draft, with the question left open.
+  it('is opened before it is declined', () => {
+    const { chat, typed } = held();
+    chat.dismissQuestion();
+    expect(typed).toEqual(['CLEAR']);
+    chat.setAsking('open');
+    expect(typed).toEqual(['CLEAR', '\u001b']);
+  });
+
+  // What breaks this: Allow pressed while a message's files are on their way,
+  // which wiped the ones already in the prompt.
+  it('waits for files on their way, which open it as their message goes', async () => {
+    const { chat, typed } = held();
+    const release = chat.pastingFiles();
+    chat.dismissQuestion();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(typed).toEqual([]);
+    release();
+    chat.send('look', { files: 1 });
+    await vi.advanceTimersByTimeAsync(300);
+    chat.setAsking('open');
+    expect(typed).toEqual(['look', '\r', '\u001b']);
+  });
+
+  it('takes no answer where its prompt cannot be emptied, as on a guest’s share', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.setAsking('held');
+    expect(chat.answer([], [], null)).toBe(false);
+    expect(typed).toEqual([]);
+  });
+
   // What breaks this: files that hold the question back waiting for its answer,
   // which waits for them.
   it('waits for the files in the prompt to go, and not they for it', async () => {

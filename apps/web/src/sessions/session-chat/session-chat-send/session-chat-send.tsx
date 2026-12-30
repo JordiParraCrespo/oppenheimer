@@ -106,6 +106,8 @@ export function SessionChatSend({
   // Sent before the chat came: said until it does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
+  // Counts the answers that never reached the question, which is asked again.
+  const [unanswered, setUnanswered] = useState(0);
   const last = state.turns.at(-1);
   const live = agent ? pendingPermission(last, state.permission) : null;
   const answer = usePermissionAnswer(last, live);
@@ -185,16 +187,18 @@ export function SessionChatSend({
       />
       {question?.questions ? (
         <ChatQuestionPicker
-          key={question.id}
+          key={`${question.id}:${unanswered}`}
           questions={question.questions}
           onAnswer={(answers) => {
             const went = question.questions
-              ? chat.answer(question.questions, answers, question.dialog)
+              ? chat.answer(question.questions, answers, question.dialog, () =>
+                  setUnanswered((times) => times + 1),
+                )
               : false;
             if (went) onSent();
             return went;
           }}
-          onDismiss={() => chat.interrupt()}
+          onDismiss={() => chat.dismissQuestion()}
         />
       ) : null}
       {permission && agent ? (
@@ -204,7 +208,7 @@ export function SessionChatSend({
           agentName={sessionAgentLabel(agent)}
           picked={answer.picked}
           onAnswer={(option, note) => {
-            const went = chat.answerPermission(permission.prompt, option, note);
+            const went = chat.answerPermission(permission.prompt, option, note, answer.dropped);
             if (went) {
               answer.took(permission, option);
               onSent();

@@ -112,8 +112,12 @@ export function readAgentFailure(
 
 /** What the agent's screen asks (`AgentScreen.asks`, `AgentScreen.holdsQuestion`); none when nothing. */
 export function readAgentAsking(rows: readonly string[], agent?: string): ChatAsking | null {
-  const { asks, holdsQuestion } = screenOf(agent);
-  if (holdsQuestion?.(rows)) return 'held';
-  const drawn = rows.filter((row) => row.trim() !== '');
-  return asks && drawn.slice(-ANSWER_ROWS).some((row) => asks.test(row)) ? 'open' : null;
+  // A guest's share does not name its agent: any of their questions counts. But
+  // "esc to cancel" is how Antigravity says it works, and others that they ask.
+  if (agent === undefined && readAntigravity(rows)) return null;
+  const screens = agent === undefined ? Object.values(SCREENS) : [screenOf(agent)];
+  if (screens.some(({ holdsQuestion }) => holdsQuestion?.(rows))) return 'held';
+  const foot = rows.filter((row) => row.trim() !== '').slice(-ANSWER_ROWS);
+  const asked = screens.some(({ asks }) => asks && foot.some((row) => asks.test(row)));
+  return asked ? 'open' : null;
 }

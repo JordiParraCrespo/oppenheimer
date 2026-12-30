@@ -660,6 +660,27 @@ describe('files on a message', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: a file the question took for its own keys let go of when a
+  // later one fails, so the next try goes without it.
+  it('keeps every file when one fails after the agent asked something', async () => {
+    vi.useFakeTimers();
+    const { chat, files } = renderAttaching();
+    pasteFile
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(async () => {
+        chat.setAsking('open');
+        throw new Error('The host is offline');
+      });
+    act(() => files.deliver([png('a.png'), png('b.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.runAllTimersAsync());
+    expect(document.querySelectorAll('[data-slot="chat-composer-attachments"] img')).toHaveLength(
+      2,
+    );
+    vi.useRealTimers();
+  });
+
   // What breaks this: Claude Code holding its permission back until the file is
   // gone from its prompt, and the chat holding the file until it is answered.
   it('sends a file that keeps the agent from asking', async () => {

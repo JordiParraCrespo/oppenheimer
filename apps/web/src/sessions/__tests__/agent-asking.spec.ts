@@ -40,11 +40,14 @@ describe('readAgentAsking on the screens the runner knows', () => {
   // message goes to it and its Enter approves what the cursor is on.
   it.each(SCREENS.filter(({ blocked }) => blocked))('holds a message at $name', (screen) => {
     expect(readAgentAsking(screen.rows, screen.agent)).not.toBeNull();
+    // A guest's share does not say whose screen it is.
+    expect(readAgentAsking(screen.rows)).not.toBeNull();
   });
 
   // What breaks this: a pattern an agent at work or at its prompt draws too,
   // so nothing the person writes is ever sent.
   it.each(SCREENS.filter(({ blocked }) => !blocked))('lets one go at $name', (screen) => {
     expect(readAgentAsking(screen.rows, screen.agent)).toBeNull();
+    expect(readAgentAsking(screen.rows)).toBeNull();
   });
 });

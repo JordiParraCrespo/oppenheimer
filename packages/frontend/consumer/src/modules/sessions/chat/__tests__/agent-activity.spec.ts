@@ -334,8 +334,6 @@ describe('Claude Code 2.1.358’s screen', () => {
     expect(readAgentAtRest(claude.stoppedAtOnce, 'codex')).toBe(false);
   });
 
-  // What breaks this: a turn drawn as over while Claude Code thinks, on a
-  // phone's width, where the footer is cut before "esc to interrupt".
   // What breaks this: "This turn was cut off" over a permission that a draft in
   // the terminal holds back.
   it('is not back at its prompt while a draft holds its question back', () => {
@@ -350,10 +348,25 @@ describe('Claude Code 2.1.358’s screen', () => {
       '─'.repeat(60),
       '  ⏸ manual mode on',
     ];
-    expect(readAgentAsking(rows, 'claude-code')).toBe('held');
-    expect(readAgentAtRest(rows, 'claude-code')).toBe(false);
+    // The notice it draws for a plan, wrapped as a phone's width does.
+    const plan = [
+      '● Updated plan',
+      'Claude has a question for you. It',
+      'shows once you send or clear what',
+      "you're typing.",
+      '─'.repeat(36),
+      '❯ x0',
+      '─'.repeat(36),
+      '  ⏸ plan mode on',
+    ];
+    for (const held of [rows, plan]) {
+      expect(readAgentAsking(held, 'claude-code')).toBe('held');
+      expect(readAgentAtRest(held, 'claude-code')).toBe(false);
+    }
   });
 
+  // What breaks this: a turn drawn as over while Claude Code thinks, on a
+  // phone's width, where the footer is cut before "esc to interrupt".
   it('is not back at its prompt with a spinner line right over a narrow box', () => {
     const narrow = (over: string) => [
       '❯ Fix it',

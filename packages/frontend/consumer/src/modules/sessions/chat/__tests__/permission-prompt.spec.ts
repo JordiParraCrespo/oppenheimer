@@ -1030,26 +1030,23 @@ it('opens a dialog held back by a draft before the key that answers it', async (
   await vi.advanceTimersByTimeAsync(0);
   expect(typed.splice(0)).toEqual(['CLEAR', '1']);
 
-  // One that did not open in time is not answered by what opens later.
+  // One whose draft would not go is let go of, not answered by what opens later.
+  const dropped = vi.fn();
   chat.setAsking('held');
-  chat.answerPermission(prompt, 0);
-  await vi.advanceTimersByTimeAsync(5000);
+  chat.answerPermission(prompt, 0, null, dropped);
+  await vi.advanceTimersByTimeAsync(7000);
+  chat.setAsking('open');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed.splice(0)).toEqual(['CLEAR', 'CLEAR', 'CLEAR']);
+  expect(dropped).toHaveBeenCalledTimes(1);
+
+  // Nor is another dialog answered.
+  chat.setAsking('held');
+  chat.answerPermission(prompt, 0, null, dropped);
+  chat.setPermission(readPermissionPrompt(claude, WRITE));
   chat.setAsking('open');
   await vi.advanceTimersByTimeAsync(1000);
   expect(typed.splice(0)).toEqual(['CLEAR']);
-
-  // Nor is another dialog, nor a question that went away.
-  for (const next of [
-    () => chat.setPermission(readPermissionPrompt(claude, WRITE)),
-    () => chat.setAsking(null),
-  ]) {
-    chat.setPermission(prompt);
-    chat.setAsking('held');
-    chat.answerPermission(prompt, 0);
-    next();
-    chat.setAsking(chat.snapshot().asking && 'open');
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(typed.splice(0)).toEqual(['CLEAR']);
-  }
+  expect(dropped).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
 });

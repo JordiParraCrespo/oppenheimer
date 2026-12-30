@@ -41,19 +41,21 @@ export async function pasteFiles(
     const landed: string[] = [];
     let pasting = false;
     let asked = false;
+    let release: (() => void) | null = null;
     const off = chat.subscribe(() => {
       asked ||= pasting && chat.snapshot().asking === 'open';
     });
     const stopped = (error: Error | null): PastedFiles => ({
       stopped: true,
       error,
-      landed: emptied ? [] : landed,
+      landed: emptied || asked ? [] : landed,
     });
     try {
       for (const { id, file } of files) {
         if (!(await chat.started({ filesIn: pasting }))) return stopped(null);
         if (asked) break;
         pasting = true;
+        release ??= chat.pastingFiles();
         await put(file);
         landed.push(id);
       }
@@ -62,6 +64,7 @@ export async function pasteFiles(
       return stopped(error instanceof Error ? error : new Error(String(error)));
     } finally {
       off();
+      release?.();
     }
     if (!asked) return { stopped: false };
   }

@@ -259,13 +259,17 @@ export function claudeAtRest(rows: readonly string[]): boolean {
     .some((row) => SPINNER_BARE.test(row) || SPINNER_RETRY.test(row));
 }
 
-/** What Claude Code says right over its box while a question waits for the draft in it to go. */
-const HELD_BACK =
-  /^\s*(?:Send or clear your message to |Claude has a question for you\. It shows once )/;
+/**
+ * What Claude Code says over its box while a question waits for the draft in it
+ * to go, and how many rows over it that can start: the row with the model and its
+ * effort can stand between, and a narrow screen wraps the second.
+ */
+const HELD_BACK = [
+  { says: /^\s*Send or clear your message to /, rows: 2 },
+  { says: /^\s*Claude has a question for you\.(?: It\b|\s*$)/, rows: 4 },
+];
 /** A rule of the box, which a long draft writes how much of it is hidden on. */
 const BOX_EDGE = /^\s*─{3,}/u;
-/** How far over the box that is: the row with the model and its effort can stand between. */
-const HELD_BACK_ROWS = 2;
 
 /**
  * Whether Claude Code holds a question back until its prompt is empty, which
@@ -277,7 +281,9 @@ export function claudeHoldsQuestion(rows: readonly string[]): boolean {
   const foot = lowestRow(drawn, (row) => BOX_EDGE.test(row));
   const head = lowestRow(drawn.slice(0, Math.max(0, foot)), (row) => BOX_EDGE.test(row));
   if (head < 0) return false;
-  return drawn.slice(Math.max(0, head - HELD_BACK_ROWS), head).some((row) => HELD_BACK.test(row));
+  return HELD_BACK.some(({ says, rows: over }) =>
+    drawn.slice(Math.max(0, head - over), head).some((row) => says.test(row)),
+  );
 }
 
 /**
