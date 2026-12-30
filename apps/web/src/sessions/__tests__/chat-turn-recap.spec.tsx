@@ -54,7 +54,9 @@ it('shows the recap under the answer, with its links open to follow', () => {
   drawn([...answered, recap]);
   expect(screen.getByText('sessions.chat.recap')).toBeTruthy();
   expect(screen.getByText(/Next is a final test/)).toBeTruthy();
-  expect(screen.getByRole('link').getAttribute('href')).toBe('https://github.com/acme/app/pull/482');
+  expect(screen.getByRole('link').getAttribute('href')).toBe(
+    'https://github.com/acme/app/pull/482',
+  );
 });
 
 it('says how long the answered turn worked, not that it still works', () => {

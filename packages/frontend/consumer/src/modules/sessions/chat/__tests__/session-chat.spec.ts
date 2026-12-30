@@ -758,7 +758,11 @@ describe('toTurns', () => {
   it('leaves an answered turn as it ended when a resume says a task never finished', () => {
     const [turn, ...rest] = toTurns([...pushed, taskEnd('n', 'stopped', '20:55:00')]);
     expect(rest).toEqual([]);
-    expect(turn?.steps[1]).toMatchObject({ kind: 'task', status: 'stopped', summary: 'Dev server' });
+    expect(turn?.steps[1]).toMatchObject({
+      kind: 'task',
+      status: 'stopped',
+      summary: 'Dev server',
+    });
     expect(turn?.working).toBe(false);
     expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
     expect(turn?.idleMs).toBeUndefined();
@@ -789,6 +793,29 @@ describe('toTurns', () => {
     });
     expect(turn?.working).toBe(false);
     expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+  });
+
+  it('adds up the waits before each task that woke the agent, and none for what it wrote on its own', () => {
+    const said = (uuid: string, time: string) =>
+      assistant(uuid, [{ type: 'text', text: 'Up.' }], `2026-10-21T${time}.000Z`);
+    const [turn] = toTurns([
+      ...pushed,
+      taskEnd('n1', 'completed', '10:00:13'),
+      said('a2', '10:00:30'),
+      said('a3', '10:00:40'),
+      taskEnd('n2', 'completed', '11:00:40'),
+    ]);
+    expect(turn?.idleMs).toBe(2 * 60 * 60 * 1000);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T11:00:40.000Z');
+  });
+
+  it('counts the wait before a task that ends after a command the CLI answered', () => {
+    const [turn] = toTurns([
+      user('c', '<command-name>/clear</command-name>\n<command-args></command-args>'),
+      user('o', '<local-command-stdout></local-command-stdout>', at('09:00:01')),
+      taskEnd('n', 'completed', '10:00:01'),
+    ]);
+    expect(turn?.idleMs).toBe(60 * 60 * 1000);
   });
 
   it('leaves an answered turn as it ended when the context is compacted while nobody works', () => {

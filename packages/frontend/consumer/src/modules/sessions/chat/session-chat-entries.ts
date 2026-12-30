@@ -206,12 +206,7 @@ function stepOf(block: Loose | null, id: string, at: Date | null): ChatStep | nu
 const TASK_NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/g;
 const TASK_STATUS = /<status>([\s\S]*?)<\/status>/;
 const TASK_SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
-const TASK_STATUSES: ReadonlySet<string> = new Set([
-  'completed',
-  'failed',
-  'killed',
-  'stopped',
-]);
+const TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'killed', 'stopped']);
 
 /**
  * The steps a user line stands for when the CLI wrote it and nobody typed
