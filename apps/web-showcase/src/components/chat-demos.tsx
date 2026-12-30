@@ -24,8 +24,11 @@ import { ChatComposer } from '@oppenheimer/design-system-web/chat-composer';
 import {
   ChatImage,
   ChatImageButton,
+  ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageRemove,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web/chat-image';
 import {
@@ -350,19 +353,26 @@ const SAMPLE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9db7f5"/><stop offset="1" stop-color="#3b5bdb"/></linearGradient></defs><rect width="160" height="160" fill="url(#g)"/></svg>',
 )}`;
 
-const VIEWER_IMAGES = ['build-log.png', 'trace.png'];
+/** The last never came: its tile asks again, and the viewer says so when it is reached with →. */
+const VIEWER_IMAGES = ['build-log.png', 'trace.png', 'heap.png'];
+const MISSING_IMAGE = 'heap.png';
 
 /** Tiles that open whole in the viewer, ← and → through the others. */
 function ChatImageViewerDemo() {
   const [open, setOpen] = React.useState<number | null>(null);
   const name = VIEWER_IMAGES[open ?? 0] ?? '';
   return (
-    <div className="flex gap-1.5">
-      {VIEWER_IMAGES.map((image, index) => (
-        <ChatImageButton key={image} label={`Open ${image}`} onClick={() => setOpen(index)}>
-          <ChatImage src={SAMPLE_IMAGE} alt={image} size="lg" />
-        </ChatImageButton>
-      ))}
+    <div className="flex flex-wrap gap-1.5">
+      {VIEWER_IMAGES.map((image, index) =>
+        image === MISSING_IMAGE ? (
+          <ChatImageRetry key={image}>Try again</ChatImageRetry>
+        ) : (
+          <ChatImageButton key={image} label={`Open ${image}`} onClick={() => setOpen(index)}>
+            <ChatImage src={SAMPLE_IMAGE} alt={image} size="lg" />
+          </ChatImageButton>
+        ),
+      )}
+      <ChatImageUnavailable>This image couldn&apos;t be loaded.</ChatImageUnavailable>
       <ChatImageViewer
         open={open !== null}
         onOpenChange={(next) => {
@@ -372,7 +382,7 @@ function ChatImageViewerDemo() {
         count={VIEWER_IMAGES.length}
         onIndexChange={setOpen}
         name={name}
-        download={{ href: SAMPLE_IMAGE, filename: name }}
+        download={name === MISSING_IMAGE ? undefined : { href: SAMPLE_IMAGE, filename: name }}
         labels={{
           close: 'Close',
           previous: 'Previous image',
@@ -381,7 +391,13 @@ function ChatImageViewerDemo() {
           position: (position, count) => `${position} of ${count}`,
         }}
       >
-        <ChatImageViewerImage src={SAMPLE_IMAGE} alt={name} />
+        {name === MISSING_IMAGE ? (
+          <ChatImageViewerFailed retry={{ label: 'Try again', onClick: () => {} }}>
+            This image couldn&apos;t be loaded.
+          </ChatImageViewerFailed>
+        ) : (
+          <ChatImageViewerImage src={SAMPLE_IMAGE} alt={name} />
+        )}
       </ChatImageViewer>
     </div>
   );
