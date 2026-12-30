@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { addCalendarDays, calendarDaysBetween, mondayOf } from '../time/index.js';
-import { timeZoneSchema } from './automation.schema.js';
+import {
+  addCalendarDays,
+  calendarDaysBetween,
+  calendarDaysCovered,
+  mondayOf,
+} from '../time/index.js';
+import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
 import { uuidSchema } from './scalars.js';
-import { calendarDateSchema } from './task.schema.js';
 
 /**
  * `GET /plan/stats`: Plan's Stats, per week of a period and compared with the
@@ -13,17 +17,9 @@ import { calendarDateSchema } from './task.schema.js';
 /** The longest period one read covers: a year and a week. */
 export const PLAN_STATS_MAX_DAYS = 371;
 
-/** The days from `from` to `to`, both included. */
-export function planStatsDays(from: string, to: string): number {
-  return calendarDaysBetween(from, to) + 1;
-}
-
 export const planStatsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
     /** Also answer the period of the same length just before `from`. */
     compare: z
@@ -31,17 +27,17 @@ export const planStatsQuerySchema = z
       .default('true')
       .transform((value) => value === 'true'),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= PLAN_STATS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(PLAN_STATS_MAX_DAYS));
 
 export type PlanStatsQueryDto = z.infer<typeof planStatsQuerySchema>;
 export type PlanStatsQueryInput = z.input<typeof planStatsQuerySchema>;
 
 /** The period of the same length that ends the day before `from`. */
 export function previousPlanStatsPeriod(from: string, to: string): { from: string; to: string } {
-  return { from: addCalendarDays(from, -planStatsDays(from, to)), to: addCalendarDays(from, -1) };
+  return {
+    from: addCalendarDays(from, -calendarDaysCovered(from, to)),
+    to: addCalendarDays(from, -1),
+  };
 }
 
 /** The Mondays of the weeks that touch `from`..`to`, oldest first. */
