@@ -41,11 +41,6 @@ export class ProjectEntity {
   get defaultRepositories(): ProjectRepository[] {
     return this.repositories.filter((repository) => repository.isDefault);
   }
-
-  /** Each repository's own name, comma-separated: `xrp-mobile` for `acme/xrp-mobile`. */
-  get shortName(): string {
-    return this.repositories.map((repository) => shortName(repository.fullName)).join(', ');
-  }
 }
 
 /**

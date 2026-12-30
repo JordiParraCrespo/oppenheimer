@@ -32,6 +32,5 @@ describe('ProjectEntity', () => {
   it('prints repositories by their own name', () => {
     expect(shortName('acme/xrp-mobile')).toBe('xrp-mobile');
     expect(shortName('xrp-mobile')).toBe('xrp-mobile');
-    expect(project().shortName).toBe('atlas, xrp-mobile');
   });
 });

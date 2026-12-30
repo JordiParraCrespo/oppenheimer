@@ -28,7 +28,12 @@ type Entry struct {
 	IsCompactSummary bool   `json:"isCompactSummary,omitempty"`
 	// AgentID is the subagent whose conversation the line is, with
 	// IsSidechain (SubagentEntryType); none for the session's own.
-	AgentID string  `json:"agentId,omitempty"`
+	AgentID string `json:"agentId,omitempty"`
+	// Version and Cwd are the CLI's version and the folder it ran in, on what
+	// the person sent: the console heads the chat with the first ones, as the
+	// CLI heads its terminal.
+	Version string  `json:"version,omitempty"`
+	Cwd     string  `json:"cwd,omitempty"`
 	Message Message `json:"message"`
 }
 
