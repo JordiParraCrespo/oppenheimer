@@ -13,6 +13,7 @@ import { BotChatScroller } from './bot-chat-scroller';
 import { BotEngine } from './bot-engine';
 import { BotFormCard } from './bot-form-card/bot-form-card';
 import { BotHello } from './bot-hello';
+import { BotHelloLine } from './bot-hello-line';
 import { BotPermissionChip } from './bot-permission-chip';
 import { BotQuestionCard } from './bot-question-card';
 import { BotUsage } from './bot-usage';
@@ -26,8 +27,9 @@ import { useReadBotOnOpen } from './hooks/use-read-bot-on-open';
  * up, and the composer, whose chips are how the bot's turns start (its model,
  * effort and approval level), each saved on the bot as it is picked, after
  * the meter of the room the bot has left (`BotUsage`). An empty chat greets
- * quietly (`BotHello`) over the composer's one-row layout. Its own page draws
- * it under the `PageBar` (`BotChat`); a session's side pane under its tab.
+ * quietly (`BotHello`) over the composer's one-row layout. Its own page gives it
+ * the bot's face to stand over the messages (`head`), and the greeting is then
+ * its line alone; a session's side pane draws it under its tab, with none.
  * `children` lead the transcript: the head's failure to read the bot again.
  *
  * The chips are made here, not in the composer, so the draft the composer
@@ -40,6 +42,7 @@ export function BotChatBody({
   bot,
   toolCallsShown,
   dropsOn,
+  head,
   children,
 }: {
   bot: BotEntity;
@@ -48,9 +51,12 @@ export function BotChatBody({
   /**
    * What of the screen is the bot's, for a dropped image, Escape and an
    * approval's keys: the whole `pane` on its own page, its `box` and cards
-   * alone beside a session, where the rest is the session's.
+   * alone beside a session, where the rest is the session's, and under a
+   * panel that covers it.
    */
   dropsOn: 'pane' | 'box';
+  /** What floats over the top of the messages: the bot's face (`ChatFloatingHead`). */
+  head?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -67,7 +73,7 @@ export function BotChatBody({
   return (
     <>
       <ToolCallsShownContext value={toolCallsShown}>
-        <BotChatScroller>
+        <BotChatScroller head={head}>
           {children}
           <QueryState>
             <QueryState.Pending>
@@ -77,7 +83,10 @@ export function BotChatBody({
             </QueryState.Pending>
             <QueryState.Error fallback={t('bots.chat.loadFailed')} />
             <QueryState.Data>
-              <BotTranscript botId={bot.id} hello={<BotHello bot={bot} />} />
+              <BotTranscript
+                botId={bot.id}
+                hello={head ? <BotHelloLine name={bot.name} /> : <BotHello bot={bot} />}
+              />
             </QueryState.Data>
           </QueryState>
           <BotUsageCard botId={bot.id} />

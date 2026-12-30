@@ -2501,8 +2501,8 @@
       },
       "botReacted": "The bot reacted {{emoji}}",
       "panel": {
-        "show": "Show activity",
-        "hide": "Hide activity",
+        "show": "Show {{name}}'s panel",
+        "hide": "Hide {{name}}'s panel",
         "label": "Activity",
         "now": "Now",
         "working": "Working on an update",

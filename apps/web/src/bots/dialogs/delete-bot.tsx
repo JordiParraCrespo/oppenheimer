@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { sectionShowingChat } from '@/lib/nav';
 
 /**
- * Delete bot, from the sidebar row, the chat's menu or its settings: the bot,
+ * Delete bot, from the sidebar row, the menu in its panel or its settings: the bot,
  * its soul and instructions with their history, and its memory, for good. A
  * reader on one of the bot's pages lands on the Employees list, or on its chat
  * inside a section on that section's own page, since the page they were on is gone; the

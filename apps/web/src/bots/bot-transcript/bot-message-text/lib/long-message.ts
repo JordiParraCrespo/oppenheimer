@@ -5,7 +5,7 @@ const FOLD_CHARS = 1500;
 
 /**
  * Where a long message you sent folds in the chat, so a pasted log of a
- * thousand lines is a card of twelve with Show all under it: its first lines
+ * thousand lines is a bubble of twelve with Show all under it: its first lines
  * (or first characters, for one long line) and how many lines it has in
  * all. Null for a message short enough to show whole.
  */

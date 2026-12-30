@@ -3,6 +3,7 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelBody,
   ActivityPanelHead,
   ActivityPanelMore,
   ActivityPanelRow,
@@ -147,6 +148,9 @@ export {
 export type { ThreadFindLabels } from './components/chat-header';
 export {
   ChatEmptyState,
+  ChatFace,
+  ChatFaceSkeleton,
+  ChatFloatingHead,
   ChatHeader,
   ChatHeaderTag,
   ChatTab,
@@ -639,6 +643,7 @@ export { useDebouncedValue } from './hooks/use-debounced-value';
 export { useElement } from './hooks/use-element';
 export { useFileDrag } from './hooks/use-file-drag';
 export { useGlobalEvent } from './hooks/use-global-event';
+export { useMediaQuery } from './hooks/use-media-query';
 export { useIsMobile } from './hooks/use-mobile';
 export { useNow } from './hooks/use-now';
 export { useRowMenu } from './hooks/use-row-menu';

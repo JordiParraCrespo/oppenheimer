@@ -1,4 +1,5 @@
 // uncatalogued: a placeholder primitive; each screen draws it in the shape of what it stands in for
+import { AVATAR_RADIUS_CLASS } from '../lib/avatar-radius';
 import { cn } from '../lib/utils';
 
 /**
@@ -10,6 +11,7 @@ import { cn } from '../lib/utils';
  * - `pill`: a round mark, like the account avatar on Connect GitHub.
  * - `none`: a pane that fills its frame edge to edge (an opening session's
  *   terminal).
+ * - `face`: a bot's whole character, the avatar's own corner for it.
  *
  * A placeholder is hidden from assistive technology (the region it sits in
  * says it is loading, once) and pulses only when the reader allows motion.
@@ -20,6 +22,7 @@ const SHAPES = {
   md: 'rounded-md',
   lg: 'rounded-lg',
   pill: 'rounded-pill',
+  face: AVATAR_RADIUS_CLASS.face,
 } as const;
 
 function Skeleton({

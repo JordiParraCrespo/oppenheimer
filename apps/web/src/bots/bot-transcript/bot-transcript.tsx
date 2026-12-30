@@ -57,7 +57,7 @@ export function BotTranscript({
   hello,
 }: {
   botId: string;
-  /** What greets an empty chat (`BotHello`), made by the chat that knows the bot's face. */
+  /** What greets an empty chat (`BotHello`, or `BotHelloLine` under the bot's face), made by the chat that knows the bot. */
   hello: ReactNode;
 }) {
   const { t } = useTranslation();

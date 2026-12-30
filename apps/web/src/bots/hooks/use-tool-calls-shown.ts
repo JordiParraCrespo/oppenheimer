@@ -15,7 +15,7 @@ const TOOL_CALLS_ID = 'chat';
  * bot is thinking. Shown adds the work: each tool call, the routine runs that
  * did nothing else, a followed project's task updates, what the running call
  * is doing with its clock and subagents, a model switch, and each turn's
- * time, model and tokens. The wrench in the chat's bar switches them. The
+ * time, model and tokens. The wrench at the chat's top switches them. The
  * reader's, so the API never hears of it.
  */
 export function useToolCallsShown() {

@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 /**
  * Duplicate: a copy of the bot set up as it is, right after it, then the copy's
- * Profile, where it is renamed. The sidebar row, the chat and the settings start
+ * Profile, where it is renamed. The sidebar row, the chat's panel and the settings start
  * one the same way; the surface shows `error` until `reset`.
  */
 export function useDuplicateBotAction() {

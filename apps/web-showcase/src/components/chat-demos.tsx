@@ -64,9 +64,13 @@ import {
   ChatSuggestion,
   ChatSuggestions,
 } from '@oppenheimer/design-system-web/chat-elements';
+import { BotAvatar } from '@oppenheimer/design-system-web/avatar-picker';
 import { ComposerFile } from '@oppenheimer/design-system-web/composer';
 import {
   ChatEmptyState,
+  ChatFace,
+  ChatFaceSkeleton,
+  ChatFloatingHead,
   ChatHeader,
   ChatHeaderTag,
   ChatTab,
@@ -1174,6 +1178,27 @@ function ChatChromeBody() {
           }
         />
       </div>
+      <div className="relative h-32 rounded-lg border border-border-subtle bg-chat-ground">
+        <ChatFloatingHead
+          leading={
+            <IconButton variant="floating" aria-label="Toggle sidebar">
+              <PanelLeftIcon />
+            </IconButton>
+          }
+          actions={<ChatFaceSkeleton />}
+        >
+          <ChatFace
+            avatar={<BotAvatar option={{ initials: 'JU' }} size={76} face={{ color: 'mint' }} />}
+            status={
+              <StatusDot state="completed" density="compact">
+                <span className="sr-only">Connected</span>
+              </StatusDot>
+            }
+          >
+            Juno
+          </ChatFace>
+        </ChatFloatingHead>
+      </div>
       <div className="flex flex-wrap items-start gap-4">
         <ThreadFindBar value="" onValueChange={() => {}} onClose={() => {}} />
         <ThreadFindBar value={query} onValueChange={setQuery} current={2} total={7} onClose={() => setQuery('')} />
@@ -1284,7 +1309,7 @@ export function ChatSection() {
         id="chattranscript"
         title="Transcript"
         meta="chat-transcript.tsx"
-        desc="The chat's column: the person's turns are cards on the right at 82%, attachments above and the time and copy and edit under, the actions on hover; an @file is a ChatMention. Each agent turn opens on a TurnHeader, a 14px line over a hairline that spans the column: working (breathing), worked for its time with a chevron after it (folding the turn's work), and its model and time when given, stopped, interrupted, resumed. The answer is ChatReply, unboxed at 15px on 1.7, its inline code, fenced blocks and table headers on the chat's grey wash, a table framed as a card; MessageTrail carries copy, fork and retry, then the time or the tokens. StreamingCaret is the write head."
+        desc="The chat's column: the person's turns are blue bubbles on the right at 80%, attachments above and the time and copy and edit under, the actions on hover; an @file is a ChatMention. Each agent turn opens on a TurnHeader, a 14px line over a hairline that spans the column: working (breathing), worked for its time with a chevron after it (folding the turn's work), and its model and time when given, stopped, interrupted, resumed. The answer is ChatReply, unboxed at 15px on 1.7, its inline code, fenced blocks and table headers on the chat's grey wash, a table framed as a card; MessageTrail carries copy, fork and retry, then the time or the tokens. StreamingCaret is the write head."
         code={`<ChatTranscript><ChatUserMessage time="09:12" actions={…}>…</ChatUserMessage><TurnHeader state="done" elapsed="1m 13s" model="Claude Sonnet 4.5" onToggle={fold} /><ChatReply>{markdown}</ChatReply><MessageTrail actions={…} meta="3.1k tokens" /></ChatTranscript>`}
       >
         <ChatTranscriptDemo />
@@ -1364,7 +1389,7 @@ export function ChatSection() {
         id="chatchrome"
         title="Header, find, empty"
         meta="chat-header.tsx · chat-navigator.tsx"
-        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatNavigator stands in a long chat's margin, a mark per message: pointing at one opens its preview, pressing it goes there. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat."
+        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. A bot's chat has none: its ChatFace stands centred over the messages in a ChatFloatingHead, a floating button in each corner, and opens the bot's panel (at the right, its placeholder). Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatNavigator stands in a long chat's margin, a mark per message: pointing at one opens its preview, pressing it goes there. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat."
         code={`<ChatHeader title="Wire run cancel" meta={<ChatHeaderTag icon={<GitBranchIcon />}>acme/cancel-path</ChatHeaderTag>} status={<StatusDot state="running" pulse density="compact">Running</StatusDot>} actions={…} />`}
       >
         <ChatChromeDemo />

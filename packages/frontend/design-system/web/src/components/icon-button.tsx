@@ -1,4 +1,3 @@
-// uncatalogued: a plain primitive with no hand-built rival to warn against
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -18,6 +17,10 @@ const iconButtonVariants = cva(
           'text-fg-subtle hover:bg-hover-surface hover:text-fg active:bg-active-surface aria-expanded:bg-active-surface aria-expanded:text-fg data-dirty:bg-active-surface data-dirty:text-fg',
         solid: 'bg-control text-control-fg hover:bg-control-hover active:bg-control-active',
         outline: 'border-border text-fg hover:bg-hover-surface',
+        // Over what scrolls under it: its own ground and shadow, and on a phone
+        // a thumb's size whatever its rung.
+        floating:
+          'bg-popover text-fg shadow-float hover:text-link data-dirty:text-link max-md:size-(--control-h-lg) [&_svg:not([class*=size-])]:size-[18px]!',
         primary: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
         // Legacy alias.
         filled: 'bg-control text-control-fg hover:bg-control-hover active:bg-control-active',
@@ -60,6 +63,8 @@ type IconButtonProps = ButtonPrimitive.Props &
  *   sidebar's filter). `data-dirty` keeps it lit while a filter is on.
  * - `solid` — the neutral grey pill.
  * - `outline` — hairline on transparent.
+ * - `floating` — on the popover ground with its shadow, over a page that
+ *   scrolls under it (the corners of a bot's chat); 42px on a phone.
  * - `primary` — the round blue send button.
  *
  * `shape="square"` swaps the pill for the 10px control radius, for buttons that

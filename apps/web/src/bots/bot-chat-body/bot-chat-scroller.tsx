@@ -1,4 +1,4 @@
-import { FloatingChip } from '@oppenheimer/design-system-web';
+import { cn, FloatingChip } from '@oppenheimer/design-system-web';
 import { ChevronDown } from '@oppenheimer/design-system-web/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,8 +14,10 @@ import { useStickToBottom } from './hooks/use-stick-to-bottom';
  * you send stays at the foot, over the composer, and the answer grows under
  * it. The transcript reaches the pane through `ChatPaneContext`, and your
  * messages' marks in its margin where you are through `ChatPlaceContext`.
+ * A `head` floats over its top: the messages start under it, a jump lands
+ * under it (`scroll-pt`), and what scrolls past it fades.
  */
-export function BotChatScroller({ children }: { children: ReactNode }) {
+export function BotChatScroller({ head, children }: { head?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   const { scroller, content, jump, atLatest, toLatest } = useStickToBottom();
   return (
@@ -24,11 +26,20 @@ export function BotChatScroller({ children }: { children: ReactNode }) {
           beside a session, the page's 32px on its own. A size container,
           so the marks in the margin stand as tall as the pane. */}
       <div className="@container-[size] relative flex min-h-0 flex-1 flex-col">
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 pt-6 pb-4 @2xl:px-8">
+        <div
+          ref={scroller}
+          className={cn(
+            // `--chat-lead` is the room over the first message, which the marks stand clear of too.
+            'min-h-0 flex-1 overflow-y-auto px-3 pt-(--chat-lead) pb-4 [--chat-lead:--spacing(6)] @2xl:px-8',
+            head &&
+              'fade-under-head scroll-pt-32.5 [--chat-lead:--spacing(34)] max-md:[--chat-lead:--spacing(31)]',
+          )}
+        >
           <div ref={content}>
             <ChatPlaceContext value={{ atLatest, jump }}>{children}</ChatPlaceContext>
           </div>
         </div>
+        {head}
         {atLatest ? null : (
           <FloatingChip
             variant="round"

@@ -120,8 +120,9 @@ pane, the same way `AuthLayout` reads its legal note. Every console page
 opens on a bar the shell draws, the sidebar toggle (`SidebarToggle`) alone.
 A route that declares `staticData.bar: 'own'` gets none from the shell and
 its screen fills the slot with `PageBar`: the toggle, then `leading`, `title`,
-`meta`, `status`, `tabs` and `actions`, as a session and a bot's chat do. The
-model is `.agents/rules/frontend-architecture.md`, "The page frame is the
+`meta`, `status`, `tabs` and `actions`, as a session does. A bot's own chat
+fills no slot: its `SidebarToggle variant="floating"` stands in a corner over
+the messages. The model is `.agents/rules/frontend-architecture.md`, "The page frame is the
 shell's".
 
 ## How an app configures the auth layout
