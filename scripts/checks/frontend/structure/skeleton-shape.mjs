@@ -15,6 +15,8 @@
  * whether a named placeholder component has the right shape is the audit's
  * call (`/frontend-audit`, `U7`). The cases are `skeleton-shape.test.mjs`.
  */
+import { FileRule } from '../../../lib/rule-check.mjs';
+import { counted } from '../../../lib/text.mjs';
 
 /** Tall enough to be a block rather than a line or a row: 16 spacing units, 64px. */
 const SLAB_UNITS = 16;
@@ -116,4 +118,28 @@ export function skeletonSlabProblems(source) {
     });
   }
   return problems;
+}
+
+/** Holds each file to the slabs `skeleton-slab-debt.mjs` counts in it: none, for one that is not there. */
+export class SkeletonShape extends FileRule {
+  files() {
+    // The design system's records own their placeholders, so its components are read too.
+    return [
+      ...this.tree.allSources,
+      ...this.tree.sources('packages/frontend/design-system/web/src'),
+    ];
+  }
+
+  *breachesIn({ path, text }) {
+    const slabs = skeletonSlabProblems(text);
+    const owed = this.tree.slabDebt.get(path) ?? 0;
+    if (slabs.length < owed) {
+      yield {
+        says: `holds ${counted(slabs.length, 'slab')}, SLAB_DEBT says ${owed} — lower its count in scripts/checks/frontend/structure/skeleton-slab-debt.mjs (remove it at zero)`,
+      };
+    }
+    if (slabs.length > owed) {
+      for (const { line, message } of slabs) yield { line, says: message };
+    }
+  }
 }

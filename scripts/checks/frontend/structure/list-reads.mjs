@@ -13,10 +13,10 @@
  * Why: two pickers sent `{ limit: 100 }` and could not reach the 101st project,
  * and the Analytics sessions table drew a pager over a list the API sent whole
  * and capped at 500. Both looked right with the ten rows a local stack holds.
- *
- * Pure: takes a file's source, answers `{ line, kind, message }` per problem.
  */
 import { isCommentLine } from '../../../../.agents/hooks/file-kinds.mjs';
+import { FileRule } from '../../../lib/rule-check.mjs';
+import { APPS } from './apps.mjs';
 
 const FIXED_LIMIT = /\blimit:\s*\d+\b/;
 const BROWSER_PAGING = /\.slice\(\s*[^)]*\b(?:page|offset|pageIndex|pageSize|perPage)\w*\b/i;
@@ -34,6 +34,7 @@ function noteAbove(lines, index) {
   return null;
 }
 
+/** What is wrong in a file's source, as `{ line, kind, message }`. */
 export function listReadProblems(source) {
   const lines = source.split('\n');
   const problems = [];
@@ -60,4 +61,25 @@ export function listReadProblems(source) {
     });
   }
   return problems;
+}
+
+/** Every client of the API, and the packages that read for one. */
+const CLIENTS = [
+  ...['core', 'consumer', 'web', 'mobile'].map((name) => `packages/frontend/${name}/src`),
+  ...APPS.flatMap(({ app, folders }) => folders.map((folder) => `${app}/${folder}`)),
+  'apps/extension/src',
+  'apps/cli/src',
+  'apps/mcp/src',
+];
+
+export class ListReads extends FileRule {
+  files() {
+    return CLIENTS.flatMap((folder) => this.tree.sources(folder)).filter(
+      ({ path }) => !path.includes('.gen.'),
+    );
+  }
+
+  *breachesIn({ text }) {
+    for (const { line, message } of listReadProblems(text)) yield { line, says: message };
+  }
 }

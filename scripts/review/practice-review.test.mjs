@@ -554,16 +554,30 @@ describe('the repository’s questions', () => {
       ['apps/api/module-graph.json', '      "users"'],
       ['apps/api/module-graph.json', '    "bots": ["hosts", "links"],'],
       ['scripts/checks/repo/dependency-map.json', '    "e2e": ["env"],'],
-      ['scripts/checks/api/structure.mjs', "    reason: 'it is old',"],
-      ['scripts/checks/api/structure.mjs', '    reason:'],
+      ['scripts/checks/api/structure/ledger.mjs', "    reason: 'it is old',"],
+      ['scripts/checks/api/structure/ledger.mjs', '    reason:'],
+      [
+        'scripts/checks/api/structure/clock-readers.mjs',
+        "  'hosts/domain/host.entity.ts': HANDS_ON,",
+      ],
+      ['scripts/checks/frontend/structure/polling.mjs', "const POLICY = 'slow-poll.ts';"],
+      ['scripts/checks/api/structure/layout.mjs', 'export const KEBAB_CASE = /hosts/;'],
+      ['scripts/checks/api/structure/clock.mjs', 'const NOT_HELD = /hosts/;'],
+      ['scripts/checks/api/structure/controllers.mjs', 'const LINE_CAP = 500;'],
       ['scripts/checks/api/prompt-strings.mjs', "    why: 'a log line',"],
       ['scripts/checks/api/public-api.mjs', "    'pino-http',"],
       ['scripts/checks/api/public-api.mjs', "  '@oppenheimer/backend-cache': ['ioredis'],"],
       ['scripts/checks/repo/comments.mjs', '  /(^|\\/)old\\//,'],
-      ['scripts/checks/frontend/structure.mjs', "    allow: ['public', 'hosts'],"],
-      ['scripts/checks/frontend/structure.mjs', "const GROUND_OWNERS = ['public', 'hosts'];"],
+      ['scripts/checks/frontend/structure/apps.mjs', "    allow: ['public', 'hosts'],"],
+      [
+        'scripts/checks/frontend/structure/page-frame.mjs',
+        'const OWNS_ITS_GROUND = `${CONSOLE}/`;',
+      ],
       ['scripts/checks/frontend/control-height-debt.mjs', '      count: 2,'],
-      ['scripts/checks/frontend/structure/debt.mjs', "    reason: 'it is old',"],
+      [
+        'scripts/checks/frontend/structure/debt.mjs',
+        "    path: 'apps/mobile/features/bots/screens/bot.tsx',",
+      ],
       [
         'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
         "  ['apps/web/src/bots/screens/bot-page.tsx', 1],",
@@ -641,6 +655,14 @@ describe('the repository’s questions', () => {
       [
         'scripts/checks/frontend/structure/module-layout.mjs',
         '  if (SHARED.includes(group)) return null;',
+      ],
+      [
+        'scripts/checks/frontend/structure/app-components.mjs',
+        "  if (kind === 'panels') return true;",
+      ],
+      [
+        'scripts/checks/frontend/structure/declared-units.mjs',
+        "const PURE_KINDS = ['lib', 'model'];",
       ],
     ]) {
       assert.deepEqual(raisedOnExcuses(path, [line]), ASKED, `${path} gains ${line}`);

@@ -17,7 +17,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
-import { checkApiStructure } from './structure.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
+import { ApiStructure } from './structure.mjs';
 
 const roots = [];
 after(() => {
@@ -34,7 +35,15 @@ function check(files, options = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  return checkApiStructure(src, { root, ledger: [], clockReads: {}, ...options });
+  return resultOf(root, options);
+}
+
+/** What the check says of the `src` in `root`, with nothing owed unless a case says so. */
+function resultOf(root, { ledger = [], clockReads = {} } = {}) {
+  const structure = new ApiStructure(new Checkout(root));
+  Object.assign(structure, { src: 'src', debt: ledger, clockReads });
+  const outstanding = structure.breaches();
+  return { outstanding, modules: structure.tree.modules };
 }
 
 const kinds = (result) => result.outstanding.map((e) => e.kind).sort();
@@ -67,7 +76,7 @@ const CONFORMING = {
 test('a module that follows the contract reports nothing', () => {
   const result = check(CONFORMING);
   assert.deepEqual(result.outstanding, []);
-  assert.deepEqual(result.modules, ['widget']);
+  assert.deepEqual(result.modules, ['src/widget']);
 });
 
 test('a module with no aggregate needs no domain/ or database/', () => {
@@ -94,7 +103,7 @@ const INSIDE = {
 
 test('a module inside another is held to the same contract, by its own path', () => {
   assert.deepEqual(check(INSIDE).outstanding, []);
-  assert.deepEqual(check(INSIDE).modules, ['gallery', 'gallery/modules/widget']);
+  assert.deepEqual(check(INSIDE).modules, ['src/gallery', 'src/gallery/modules/widget']);
   const breaches = [
     ['widget.service.ts', '', 'service-at-module-root'],
     ['widget.resource.ts', '@Get()\nexport const R = {};', 'route-outside-slice'],
@@ -118,16 +127,17 @@ test('modules/ holds modules, and is one level deep', () => {
   assert.deepEqual(holding({ 'gallery/modules/widget/domain/widget.entity.ts': '' }), [
     'no-module-file',
   ]);
-  assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget.policy.ts': '' })), [
+  assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget.policy.ts': '@Get()' })), [
     'loose-file-among-modules',
   ]);
-  assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget/modules/cog/cog.ts': '' })), [
-    'module-too-deep',
-  ]);
+  assert.deepEqual(
+    kinds(check({ ...INSIDE, 'gallery/modules/widget/modules/cog/cog.ts': '@Get()' })),
+    ['module-too-deep'],
+  );
   // So a folder that is no layer is not sent into a `modules/` that the next run refuses.
   const advice = (files) =>
     check(files)
-      .outstanding.map(({ message }) => message)
+      .outstanding.map(({ says }) => says)
       .join();
   assert.match(advice({ ...CONFORMING, 'widget/cogs/cog.ts': '' }), /smaller modules in modules\//);
   assert.doesNotMatch(
@@ -295,6 +305,28 @@ test('a slice is named after itself, and its message and handler come as a pair'
   delete renamed['widget/commands/create-widget/create-widget.command.ts'];
   renamed['widget/commands/create-widget/create-thing.command.ts'] = '';
   assert.ok(kinds(check(renamed)).includes('file-not-named-after-slice'));
+
+  const unasked = { ...CONFORMING };
+  delete unasked['widget/commands/create-widget/create-widget.command.ts'];
+  assert.deepEqual(kinds(check(unasked)), ['handler-without-message']);
+});
+
+test('what is out of place in commands/ is reported by its kind', () => {
+  for (const [path, kind] of [
+    ['widget/commands/create.command.ts', 'loose-file-in-slice-root'],
+    ['widget/commands/dropWidget/dropWidget.command-handler.ts', 'slice-name-not-kebab'],
+    ['widget/commands/create-widget/helpers/size.ts', 'slice-not-flat'],
+    ['widget/commands/create-widget/__tests__/size.ts', 'file-name-not-admitted'],
+    ['widget/commands/drop-widget/drop-widget.request.dto.ts', 'unreachable-slice'],
+  ]) {
+    assert.ok(kinds(check({ ...CONFORMING, [path]: '' })).includes(kind), path);
+  }
+});
+
+test('a directory holds one module', () => {
+  assert.deepEqual(kinds(check({ ...CONFORMING, 'widget/extra.module.ts': '' })), [
+    'multiple-module-files',
+  ]);
 });
 
 test('a controller has the words of its slice in its name, and may have its module’s too', () => {
@@ -330,13 +362,9 @@ test('an empty directory is a placeholder, not a layer', () => {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  const empty = ['widget/application', 'widget/modules'];
+  const empty = ['widget/application', 'widget/commands/drop-widget', 'widget/modules'];
   for (const folder of empty) mkdirSync(join(src, folder), { recursive: true });
-  const { outstanding } = checkApiStructure(src, {
-    root,
-    ledger: [],
-    clockReads: {},
-  });
+  const { outstanding } = resultOf(root);
   assert.deepEqual(
     outstanding.map(({ kind, path }) => [kind, path]),
     empty.map((folder) => ['empty-directory', `src/${folder}`]),
@@ -437,14 +465,16 @@ test('domain/prompts/ nests one level of folders, of prose alone', () => {
 });
 
 test('the caps bite, and only on the file kind they name', () => {
-  const long = (n) => `${'// x\n'.repeat(n)}export class C {}`;
-  const over = { ...CONFORMING };
-  over['widget/commands/create-widget/create-widget.http.controller.ts'] = long(120);
-  assert.deepEqual(kinds(check(over)), ['controller-over-cap']);
-
-  const handler = { ...CONFORMING };
-  handler['widget/commands/create-widget/create-widget.command-handler.ts'] = long(130);
-  assert.deepEqual(kinds(check(handler)), ['handler-over-cap']);
+  const long = (lines) => `${'// x\n'.repeat(lines - 1)}export class C {}`;
+  for (const [path, cap, kind] of [
+    ['commands/create-widget/create-widget.http.controller.ts', 110, 'controller-over-cap'],
+    ['commands/create-widget/create-widget.command-handler.ts', 120, 'handler-over-cap'],
+    ['queries/find-widgets/find-widgets.query-handler.ts', 120, 'handler-over-cap'],
+  ]) {
+    const having = (lines) => kinds(check({ ...CONFORMING, [`widget/${path}`]: long(lines) }));
+    assert.deepEqual(having(cap), [], path);
+    assert.deepEqual(having(cap + 1), [kind], path);
+  }
 });
 
 test('a ledger entry silences exactly its own (path, kind), and nothing else', () => {
@@ -465,7 +495,7 @@ test('a ledger entry that no longer matches is itself an error', () => {
   const ledger = [
     { path: 'src/widget/gone.service.ts', kind: 'service-at-module-root', reason: 'owed' },
   ];
-  assert.deepEqual(kinds(check(CONFORMING, { ledger })), ['stale-ledger-entry']);
+  assert.deepEqual(kinds(check(CONFORMING, { ledger })), ['paid-debt']);
 });
 
 test('a ledger entry says why it is owed, or it is itself an error', () => {
@@ -620,7 +650,7 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   );
 });
 
-test('the CLI checks apps/api against the ledger in the script, and it is current', () => {
+test('the CLI checks apps/api against its ledger, and it is current', () => {
   // `fileURLToPath`, not `.pathname`: a URL's path is percent-encoded, so a
   // checkout under a directory with a space in it ("Macintosh SSD") spawns
   // node on a path that does not exist and the run fails for a reason that

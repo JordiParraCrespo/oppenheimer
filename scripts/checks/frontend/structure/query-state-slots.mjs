@@ -6,10 +6,9 @@
  * `Data`.
  *
  * A tripwire over the source text, not a parser: it pairs `<QueryState>` with
- * its closing tag and reads what is between them. `scripts/checks/frontend/structure.mjs`
- * runs it over every frontend source file; the cases are
- * `query-state-slots.test.mjs`.
+ * its closing tag and reads what is between them. The cases are `query-state-slots.test.mjs`.
  */
+import { FileRule } from '../../../lib/rule-check.mjs';
 
 const REQUIRED = ['Pending', 'Error', 'Data'];
 const ROOT = /<(\/?)QueryState(?=[\s>])/g;
@@ -57,4 +56,15 @@ export function queryStateSlotProblems(source) {
     }
   }
   return problems;
+}
+
+export class QueryStateSlots extends FileRule {
+  files() {
+    // The kit's own spec composes the slots conditionally, so specs are not read.
+    return this.tree.allSources;
+  }
+
+  *breachesIn({ text }) {
+    for (const { line, message } of queryStateSlotProblems(text)) yield { line, says: message };
+  }
 }

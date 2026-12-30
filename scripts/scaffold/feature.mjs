@@ -29,7 +29,7 @@ const APPS = {
   web: {
     dir: 'apps/web',
     product: 'consumer',
-    // The same allowlist as `scripts/checks/frontend/structure.mjs`.
+    // The same allowlist as `scripts/checks/frontend/structure/apps.mjs`.
     allow: ['public'],
   },
 };
@@ -40,7 +40,7 @@ if (!app || !args.module) {
   );
   process.exit(2);
 }
-// Mirrors `modulesOf` in scripts/checks/frontend/structure.mjs.
+// Mirrors `modulesAllowedIn` in scripts/checks/frontend/structure/frontend-tree.mjs.
 const modulesOf = (pkg) => {
   const dir = join(root, 'packages/frontend', pkg, 'src/modules');
   return existsSync(dir)

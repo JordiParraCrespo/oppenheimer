@@ -85,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/checks/api/structure.mjs` says why each may |
+| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/checks/api/structure/clock-readers.mjs` says why each may |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |
@@ -239,7 +239,7 @@ modules() { sed -E "s#^$A/([^/]+/modules/[^/]+|[^/]+)/.*#\1#" | sort -u; }
 
 # The ledger, by kind
 node scripts/checks/api/structure.mjs
-grep -oE "kind: '[a-z-]+'" scripts/checks/api/structure.mjs | sort | uniq -c
+grep -oE "kind: '[a-z-]+'" scripts/checks/api/structure/ledger.mjs | sort | uniq -c
 
 # Size, and the mappers
 prod | wc -l; prod | xargs cat | wc -l
@@ -280,9 +280,6 @@ find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l
 specs | xargs grep -hvE '^\s*(\*|//|/\*)' | grep -oE '\bas (unknown as|never\b|any\b)' | wc -l   # not in comments
 node scripts/checks/repo/duplication.mjs
 ```
-
-The `kind:` count also lists two kinds the checker raises about the ledger
-itself, once each. They are not entries.
 
 **To refresh this page**: merge the target into the branch, run the block, move
 the "After" commit, and move each finished row from *pending* to *shipped* with

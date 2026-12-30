@@ -1126,7 +1126,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 
 | Rule | Held by | Exceptions live in |
 | --- | --- | --- |
-| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`scripts/checks/api/structure.mjs`](../../scripts/checks/api/structure.mjs) |
+| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`scripts/checks/api/structure/ledger.mjs`](../../scripts/checks/api/structure/ledger.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
@@ -1139,7 +1139,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
 | `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`scripts/checks/api/client.mjs`](../../scripts/checks/api/client.mjs)) | none |
 | every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
-| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in the script, and the practice's ledger |
+| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and the practice's ledger |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |

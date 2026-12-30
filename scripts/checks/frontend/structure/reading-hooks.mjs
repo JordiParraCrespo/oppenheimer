@@ -9,10 +9,12 @@
  * that a file calls, its module's and the platform kit's, to the first that
  * reads.
  *
- * `scripts/checks/frontend/structure.mjs` asks it of each such file of an app. The cases
- * are `reading-hooks.test.mjs`.
+ * The cases are `reading-hooks.test.mjs`.
  */
 import { basename, dirname, join } from 'node:path';
+import { Rule } from '../../../lib/rule-check.mjs';
+import { componentsOf } from './app-components.mjs';
+import { PACKAGES } from './frontend-tree.mjs';
 
 const PORT_OR_ROUTER =
   /^@oppenheimer\/frontend-(?:core|consumer)\/react$|^@tanstack\/react-router$|^expo-router$/;
@@ -95,4 +97,16 @@ export function readsThroughHook(file, places) {
   if (!ofRoot && !hook) return undefined;
   const named = ofRoot ? `a hook of ${ofRoot.from}` : basename(hook).replace(/\.tsx?$/, '');
   return `calls ${named}, which reads the API or the address. A form or a component that others share is handed what it shows: call it in the screen, table, section or dialog that draws this one and pass the result down, as apps/web/src/automations/tables/automations-table/automations-table.tsx does`;
+}
+
+export class ReadingHooks extends Rule {
+  *breaches() {
+    const read = (path) => (this.tree.has(path) ? this.tree.file(path).code : undefined);
+    for (const { file, alias, takesProps } of this.tree.apps.flatMap((app) =>
+      componentsOf(this.tree, app),
+    )) {
+      const says = takesProps && readsThroughHook(file.path, { alias, packages: PACKAGES, read });
+      if (says) yield { path: file.path, says };
+    }
+  }
 }

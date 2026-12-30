@@ -617,7 +617,8 @@ still be unnavigable.
 - **`scripts/checks/api/structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
   completeness, the name of a controller, the dissolved buckets, the route rule,
-  the line caps and the mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
+  the line caps and the mapper rule, each rule a class in `structure/` beside it.
+  Its `LEDGER` (`structure/ledger.mjs`) lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
   **`scripts/checks/api/module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which

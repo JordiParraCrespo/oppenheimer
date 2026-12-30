@@ -1,7 +1,7 @@
 # Worked example: `bookmarks`
 
 A workspace-owned aggregate, cut to the module contract. Every file below was
-written into a disposable tree and run through `checkApiStructure` (no
+written into a disposable tree and run through `ApiStructure` (no
 problems), then dropped into `apps/api/src/` for `pnpm check:api-structure`,
 `pnpm --filter @oppenheimer/api arch` and `tsc --noEmit`. The only compile
 error was the one a real module fixes in `packages/shared`: `bookmarks:read`

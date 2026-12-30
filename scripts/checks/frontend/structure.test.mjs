@@ -2,74 +2,43 @@
  * The frontend layout contract, run against trees built for the purpose.
  *
  * Running the checker over the repository only says the repository conforms
- * today; it cannot exercise a rule nothing currently breaks. The script reads
- * the tree beside it, so each case copies it into a scratch root with a
- * minimal app and asserts on what it reports.
+ * today; it cannot exercise a rule nothing currently breaks. So each case builds a
+ * scratch repo with a minimal app and asserts on what the check says of it.
  *
  * The fixtures build `apps/web`, whose modules hold units, and `apps/mobile`,
  * whose features hold kind directories.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { EXIT } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
+import { counted } from '../../lib/text.mjs';
+import { FrontendStructure } from './structure.mjs';
 
 const roots = [];
 after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-/** The checker, and all that it imports. */
-const CHECKER = [
-  'scripts/checks/frontend/structure.mjs',
-  'scripts/checks/frontend/structure/list-reads.mjs',
-  'scripts/checks/frontend/structure/module-layout.mjs',
-  'scripts/checks/frontend/structure/query-state-slots.mjs',
-  'scripts/checks/frontend/structure/react-effects.mjs',
-  'scripts/checks/frontend/structure/reading-hooks.mjs',
-  'scripts/checks/frontend/structure/skeleton-shape.mjs',
-  'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
-  'packages/tsconfig/depcruise/frontend-modules.cjs',
-  '.agents/hooks/file-kinds.mjs',
-  '.agents/hooks/is-main.mjs',
-  'scripts/lib/check.mjs',
-  'scripts/lib/checkout.mjs',
-  'scripts/lib/text.mjs',
-];
-
 /**
- * The checker's report on a scratch repo that holds `apps/web` with `files`
+ * What the check says of a scratch repo that holds `apps/web` with `files`
  * (paths under the app), the kernel module `users` and the product module
- * `things`. `extra` holds files at other paths of the repo.
+ * `things`. `extra` holds files at other paths of the repo, and `owed` the lists
+ * of what is known, which are empty unless a case says so.
  */
-function check(files, extra = {}) {
+function check(files, extra = {}, { debt = [], slabDebt = new Map() } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'oppenheimer-structure-'));
   roots.push(root);
-  for (const path of CHECKER) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    copyFileSync(new URL(`../../../${path}`, import.meta.url), join(root, path));
-  }
-  // The effects are found with TypeScript.
-  mkdirSync(join(root, 'node_modules'));
-  symlinkSync(
-    fileURLToPath(new URL('../../../node_modules/typescript', import.meta.url)),
-    join(root, 'node_modules/typescript'),
-  );
   // A module of an app is named after one of the kernel or of the product package.
   mkdirSync(join(root, 'packages/frontend/core/src/modules/users'), { recursive: true });
   mkdirSync(join(root, 'packages/frontend/consumer/src/modules/things'), { recursive: true });
-  const base = {
+  const all = {
     // Every frontend surface carries an ARCHITECTURE.md; give the fixture its own.
     'apps/web/ARCHITECTURE.md': '# web\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
-    // The repository's own list names files that the fixture does not have.
-    'scripts/checks/frontend/structure/debt.mjs': 'export const STRUCTURE_DEBT = new Map();\n',
-  };
-  const all = {
-    ...base,
     ...Object.fromEntries(Object.entries(files).map(([path, body]) => [`apps/web/${path}`, body])),
     ...extra,
   };
@@ -78,10 +47,14 @@ function check(files, extra = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents);
   }
-  const run = spawnSync(process.execPath, [join(root, 'scripts/checks/frontend/structure.mjs')], {
-    encoding: 'utf8',
-  });
-  return { status: run.status, report: `${run.stdout}${run.stderr}` };
+  const structure = Object.assign(new FrontendStructure(new Checkout(root)), { debt, slabDebt });
+  const problems = structure.problems();
+  if (problems.length === 0) return { status: EXIT.passed, report: structure.summary() };
+  const lines = problems.map((problem) => `  ✖ ${problem}`);
+  return {
+    status: EXIT.failed,
+    report: [`${structure.name}: ${counted(problems.length, 'problem')}`, ...lines].join('\n'),
+  };
 }
 
 /** Files of the phone app, at paths under `apps/mobile`, for `check`'s `extra`. */
@@ -135,6 +108,79 @@ test('a fixed limit in a client, the product package included, is reported unles
       '// Bounded: three are named and the total counts the rest\nexport const QUERY = { limit: 3 };\n',
   });
   assert.equal(bounded.status, 0, bounded.report);
+});
+
+test('a fixed limit is reported in every client of the API', () => {
+  const files = ['extension', 'cli', 'mcp'].map((app) => `apps/${app}/src/hosts.ts`);
+  const extra = Object.fromEntries(files.map((path) => [path, 'const all = { limit: 100 };\n']));
+  const { report } = check({}, extra);
+  for (const path of files) assert.ok(report.includes(`${path}:1: a fixed \`limit\``), path);
+});
+
+test('a package without its documents, or whose map leads to no rule, is reported', () => {
+  const roots = [
+    'apps',
+    'packages',
+    ...['backend', 'go', 'frontend'].map((one) => `packages/${one}`),
+  ];
+  const bare = [...roots, 'packages/frontend/design-system'].map((root) => `${root}/gadget`);
+  const { report } = check(
+    { 'package.json': '{}', 'README.md': '', 'AGENTS.md': 'Read the code.\n' },
+    Object.fromEntries(bare.map((path) => [`${path}/package.json`, '{}'])),
+  );
+  for (const path of bare)
+    for (const name of ['README.md', 'AGENTS.md'])
+      assert.ok(report.includes(`${path}: missing ${name}`), `${path} ${name}`);
+  assert.match(report, /apps\/web\/AGENTS\.md: links no rule file/);
+});
+
+test("the kernel's own `core` is no module that an app may have", () => {
+  const { report } = check(
+    { 'src/core/screens/core.tsx': 'export function Core() {}\n' },
+    {
+      ...onThePhone({ 'features/core/screens/core.tsx': 'export function Core() {}\n' }),
+      'packages/frontend/core/src/modules/core/errors.ts': '',
+    },
+  );
+  assert.match(report, /apps\/web\/src\/core: a directory of src\//);
+  assert.match(report, /apps\/mobile\/features\/core: not a module of/);
+});
+
+const HARNESS = `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '../sections/thing-list';
+export function Harness() {
+  const things = useThings();
+  return <ThingList rows={things.data} />;
+}
+`;
+
+test("a feature's test helper is held to the same: a query is not held for one section", () => {
+  const { report } = checkPhone({
+    'features/things/__tests__/things-harness.tsx': HARNESS,
+    'features/things/__tests__/things.spec.tsx': HARNESS,
+    'features/things/panels/things.tsx': HARNESS,
+  });
+  assert.match(report, /things-harness\.tsx: subscribes to `things`/);
+  assert.doesNotMatch(report, /things(?:\.spec)?\.tsx: subscribes/);
+
+  const inAFolder = checkPhone({
+    'features/things/__tests__/components/things-harness.tsx': `import { useThings } from '../../hooks/use-things';
+export const Harness = () => useThings();
+`,
+    'features/things/hooks/use-things.ts': `import { useThings as read } from '@oppenheimer/frontend-consumer/react';
+export const useThings = () => read();
+`,
+  });
+  assert.equal(inAFolder.status, 0, inAFolder.report);
+});
+
+test('a barrel that draws a dialog is one problem', () => {
+  const { report } = check({
+    'src/things/screens/index.tsx': `import { Dialog } from '@oppenheimer/design-system-web';
+export const Thing = () => <Dialog open />;
+`,
+  });
+  assert.match(report, /: 1 problem\n.*screens\/index\.tsx: no barrels/, report);
 });
 
 test('a screen that subscribes only to feed one section is reported', () => {
@@ -199,6 +245,22 @@ export function ThingsScreen() {
 `,
   });
   assert.doesNotMatch(report, /subscribes to/);
+});
+
+test('two queries held for a child each are both reported', () => {
+  const { report } = checkPhone({
+    'features/things/screens/things.tsx': `import { useThings, useUsers } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '@/features/things/sections/thing-list';
+import { UserList } from '@/features/things/sections/user-list';
+export function ThingsScreen() {
+  const things = useThings();
+  const users = useUsers();
+  return <Page><ThingList rows={things.data} /><UserList rows={users.data} /></Page>;
+}
+`,
+  });
+  assert.match(report, /subscribes to `things` only to hand it to <ThingList \/>/);
+  assert.match(report, /subscribes to `users` only to hand it to <UserList \/>/);
 });
 
 test('a screen that imports its one section from `../sections/` is reported too; one that reads the value itself passes', () => {
@@ -963,11 +1025,12 @@ test("a component in an app's types/ is no declaration and is reported", () => {
   assert.match(report, /apps\/web\/src\/types: the code of apps\/web\/src is in/);
 });
 
+const FENCED = ['useQuery', 'useQueries', 'useSuspenseQuery', 'useSuspenseQueries'];
 test("a product query hook on TanStack's own useQuery is reported; the core's passes", () => {
   const { report } = check(
     {},
     {
-      'packages/frontend/consumer/src/react/things.queries.ts': `import { useMutation, useQuery } from '@tanstack/react-query';
+      'packages/frontend/consumer/src/react/things.queries.ts': `import { useMutation, ${FENCED.join(', ')} } from '@tanstack/react-query';
 export const useThings = () => useQuery({ queryKey: ['things'], queryFn: () => [] });
 `,
       'packages/frontend/consumer/src/react/other.queries.ts': `import { useQuery } from '@oppenheimer/frontend-core/react';
@@ -976,7 +1039,7 @@ export const useOther = () => useQuery({ queryKey: ['other'], queryFn: () => [] 
 `,
     },
   );
-  assert.match(report, /things\.queries\.ts: imports useQuery from @tanstack\/react-query/);
+  for (const hook of FENCED) assert.ok(report.includes(`things.queries.ts: imports ${hook} from`));
   assert.doesNotMatch(report, /other\.queries\.ts/);
 });
 test('a poll is LIVE_POLL: a raw refetchInterval fails, a hook that spreads pollWhile passes', () => {
@@ -1054,6 +1117,19 @@ test('a scroller around a centred column is reported, through cn() too; a scroll
   });
   assert.equal(rebuilt.status, 1);
   assert.match(rebuilt.report, /screens\/thing\.tsx: an element that scrolls around a centred/);
+
+  const underAHeader = check({
+    'src/things/screens/thing.tsx': `export function ThingScreen() {
+  return (
+    <div className="overflow-y-auto">
+      <div>things</div>
+      <div className="mx-auto max-w-180">thing</div>
+    </div>
+  );
+}
+`,
+  });
+  assert.match(underAHeader.report, /an element that scrolls around a centred/);
 
   const throughCn = check({
     'src/things/screens/thing.tsx': `import { cn } from '@/lib/cn';
@@ -1236,9 +1312,7 @@ const SLAB = '<Skeleton className="h-60 w-full" />';
 // A file the fixture's own SLAB_DEBT holds to one slab: the repository's
 // list is empty, so the count is exercised on a list written for the case.
 const DEBTOR = 'src/things/old-list/old-list.tsx';
-const DEBT = {
-  'scripts/checks/frontend/structure/skeleton-slab-debt.mjs': `export const SLAB_DEBT = new Map([['apps/web/${DEBTOR}', 1]]);\n`,
-};
+const DEBT = { slabDebt: new Map([[`apps/web/${DEBTOR}`, 1]]) };
 
 test('a slab placeholder is reported with its file and line, in the design system too', () => {
   const { report } = check(
@@ -1252,16 +1326,16 @@ test('a slab placeholder is reported with its file and line, in the design syste
 });
 
 test('a debt-listed file is held to its count: one more slab is reported, as many pass', () => {
-  assert.doesNotMatch(check({ [DEBTOR]: slabbed(SLAB) }, DEBT).report, /old-list\.tsx.*slab/);
+  assert.doesNotMatch(check({ [DEBTOR]: slabbed(SLAB) }, {}, DEBT).report, /old-list\.tsx.*slab/);
   assert.match(
-    check({ [DEBTOR]: slabbed(SLAB, SLAB) }, DEBT).report,
+    check({ [DEBTOR]: slabbed(SLAB, SLAB) }, {}, DEBT).report,
     /old-list\.tsx:\d+: Skeleton is a slab/,
   );
 });
 
 test('a debt-listed file with fewer slabs than its count asks for the count to come down', () => {
   assert.match(
-    check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, DEBT).report,
+    check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, {}, DEBT).report,
     /old-list\.tsx: holds 0 slabs, SLAB_DEBT says 1 — lower its count/,
   );
 });
@@ -1395,11 +1469,13 @@ export function ThingRows() {
 // One rule owed is not leave to break the others, nor to keep a line that has been paid.
 test('a file in the debt passes for the rule it owes, and fails for another or for one it has paid', () => {
   const TWO = 'export function ThingList() {}\nexport function ThingRow() {}\n';
-  const owing = (rules) => ({
-    'scripts/checks/frontend/structure/debt.mjs': `export const STRUCTURE_DEBT = new Map([['apps/mobile/features/things/components/thing.tsx', ${JSON.stringify(rules)}]]);\n`,
-  });
-  const things = (body, rules) =>
-    check({}, { ...onThePhone({ 'features/things/components/thing.tsx': body }), ...owing(rules) });
+  const things = (body, kinds) =>
+    check({}, onThePhone({ 'features/things/components/thing.tsx': body }), {
+      debt: kinds.map((kind) => ({
+        path: 'apps/mobile/features/things/components/thing.tsx',
+        kind,
+      })),
+    });
 
   const owed = things(TWO, ['one-component-per-file']);
   assert.equal(owed.status, 0, owed.report);
