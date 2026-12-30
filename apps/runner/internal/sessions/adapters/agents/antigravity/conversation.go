@@ -50,7 +50,10 @@ type Conversations struct {
 	Home string
 }
 
-var _ chat.Source = Conversations{}
+var (
+	_ chat.Source     = Conversations{}
+	_ chat.PageSource = Conversations{}
+)
 
 func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
@@ -67,6 +70,13 @@ func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 
 func (a Conversations) Transcriber() chat.Transcriber {
 	return &reading{home: a.Home}
+}
+
+// PageTranscriber implements chat.PageSource: a page says each request
+// that failed, where the chat view waits for the last. One with no line in
+// the transcript is said once the next prompt is there.
+func (a Conversations) PageTranscriber() chat.Transcriber {
+	return &reading{home: a.Home, paged: true}
 }
 
 type search struct {
