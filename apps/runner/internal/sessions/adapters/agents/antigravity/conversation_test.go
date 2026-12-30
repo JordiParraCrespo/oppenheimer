@@ -779,6 +779,25 @@ func TestAnAntigravityChatGoesTailFirst(t *testing.T) {
 			step(`{"step_index":0,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Skipped both."}`)
 		}
 	}
+	tailFirst(t, lines)
+}
+
+// One turn too long to find its opening near the end is cut inside. What
+// breaks this: the result after the cut reads as no call's.
+func TestAnAntigravityTurnCutInsideKeepsItsCallsTogether(t *testing.T) {
+	lines := []string{agyPrompt}
+	written := strings.Repeat("x", 40_000)
+	for step := 1; step < 400; step += 2 {
+		lines = append(lines,
+			fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Next.","tool_calls":[{"name":"write_to_file","args":{"TargetFile":"/f%d","CodeContent":"%s"}}]}`, step, step, written),
+			fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"CODE_ACTION","status":"DONE","content":"Created file %d"}`, step+1, step))
+	}
+	tailFirst(t, lines)
+}
+
+// tailFirst holds a conversation of lines to chattest.TailFirst.
+func tailFirst(t *testing.T, lines []string) {
+	t.Helper()
 	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
 	writeAgyTranscript(t, home, "conv-1", strings.Join(lines, "\n")+"\n", now)
 	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})

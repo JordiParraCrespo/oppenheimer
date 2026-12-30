@@ -78,6 +78,16 @@ func (LineEntries) Quiet(time.Duration, int) [][]byte { return nil }
 // Holds implements Transcriber.
 func (LineEntries) Holds() bool { return false }
 
+func (LineByLine) readsLinesAlone()  {}
+func (LineEntries) readsLinesAlone() {}
+
+// ReadsLinesAlone is whether t says the same of a line whatever came before
+// it: a LineByLine or a LineEntries, or one made around them.
+func ReadsLinesAlone(t Transcriber) bool {
+	_, ok := t.(interface{ readsLinesAlone() })
+	return ok
+}
+
 // FileReader is a Transcriber that needs to know the file it reads: one
 // whose agent keeps what the file leaves out somewhere beside it.
 type FileReader interface {
