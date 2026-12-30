@@ -1948,7 +1948,7 @@ describe('browser attach socket', () => {
         entries: [entry],
       });
 
-      // The reader scrolls to the top: the runner is asked for the turns before it.
+      // The reader nears the top: the runner is asked for the turns before it.
       const asked = nextMessage(runner);
       browser.send(JSON.stringify({ type: 'chat.older', before: 4096 }));
       expect((await asked).text).toEqual({

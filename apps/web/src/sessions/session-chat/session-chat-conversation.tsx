@@ -49,7 +49,7 @@ export function SessionChatConversation({
   first: number;
   /** The turns drawn (`useDrawnTurns`). */
   shown: readonly string[];
-  /** The spinner's ref: reaching it draws the turns above. */
+  /** The spinner's ref: coming near it draws the turns above. */
   earlier: (element: HTMLElement | null) => void;
   /** Whether the host holds turns before the first one the chat holds. */
   older: ReturnType<Chat['snapshot']>['older'];

@@ -8,6 +8,7 @@ import {
   heldTurn,
   TURNS_SHOWN,
 } from '../lib/drawn-window';
+import { keptTurn } from '../lib/reader-place';
 import { useEarlierOnReach } from './use-earlier-on-reach';
 
 /**
@@ -27,9 +28,10 @@ function keepingPlace(box: HTMLElement | null, grow: () => void): void {
  * held, so a turn arriving never takes one off the top of what the reader is
  * on. Back at the latest, it follows again.
  *
- * `earlier` is the ref of the spinner at the top: reaching it draws the turns
- * the chat holds above, or, past them, asks the host for a page
- * (`SessionChat.loadOlder`). `drawFrom` widens the window to a turn above it.
+ * `earlier` is the ref of the spinner at the top: coming near it draws the
+ * turns the chat holds above, or, past them, asks the host for a page
+ * (`SessionChat.loadOlder`), so neither is waited for at the top. `drawFrom`
+ * widens the window to a turn above it.
  */
 export function useDrawnTurns({
   chat,
@@ -43,7 +45,11 @@ export function useDrawnTurns({
   atLatest: boolean;
   scroller: RefObject<HTMLElement | null>;
 }) {
-  const [held, setHeld] = useState<HeldTurn | null>(null);
+  // A reader back where they left the chat has the window from their turn.
+  const [held, setHeld] = useState<HeldTurn | null>(() => {
+    const at = ids.indexOf(keptTurn(chat) ?? '');
+    return at >= 0 ? heldTurn(ids, at) : null;
+  });
   const [wasAtLatest, setWasAtLatest] = useState(atLatest);
   if (wasAtLatest !== atLatest) {
     setWasAtLatest(atLatest);
@@ -51,19 +57,15 @@ export function useDrawnTurns({
   }
   const first = firstDrawn(ids, held);
 
-  // A page asked of the host is drawn as soon as it is there: the reader
-  // already waited at the top for it.
-  const [askedHost, setAskedHost] = useState(false);
   const earlier = useEarlierOnReach(() => {
     if (first > 0) {
-      setAskedHost(false);
       keepingPlace(scroller.current, () =>
         setHeld(heldTurn(ids, Math.max(0, first - TURNS_SHOWN))),
       );
-    } else if (chat.loadOlder()) {
-      setAskedHost(true);
+    } else {
+      chat.loadOlder();
     }
-  }, askedHost);
+  }, scroller);
 
   function drawFrom(turnId: string) {
     const at = ids.indexOf(turnId);
