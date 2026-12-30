@@ -3,6 +3,7 @@ package transcript
 import (
 	"errors"
 	"io"
+	"math"
 	"os"
 	"slices"
 
@@ -39,8 +40,8 @@ const (
 // opens there; with none, the first whole line in it; at the start of the
 // file, 0. inside is whether that is in the middle of a turn: a cut is before a
 // turn's opening wherever one was found.
-func pageStart(path string, end int64, turns int, opens func([]byte) bool) (at int64, inside bool, err error) {
-	back, err := openLinesBack(path, end)
+func pageStart(path string, end int64, turns int, opens func(line, before []byte) bool) (at int64, inside bool, err error) {
+	back, err := openTurnsBack(path, end, opens)
 	if err != nil {
 		return 0, false, err
 	}
@@ -55,7 +56,7 @@ func pageStart(path string, end int64, turns int, opens func([]byte) bool) (at i
 			break
 		}
 		first = got.at
-		if !opens(got.text) {
+		if !got.opens {
 			continue
 		}
 		earliest = got.at
@@ -93,7 +94,7 @@ func (f *follower) startAtTail(size int64) error {
 // transcriber still holds some: said, from the line at before. A turn that
 // opens more than olderReadMax back is read on from end alone.
 func (f *follower) readTurnTo(end int64) (before int64, said [][]byte, err error) {
-	back, err := openLinesBack(f.path, end)
+	back, err := openTurnsBack(f.path, end, f.opens)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -110,8 +111,7 @@ func (f *follower) readTurnTo(end int64) (before int64, said [][]byte, err error
 		if end-got.at > olderReadMax {
 			return end, nil, nil
 		}
-		turn = append(turn, got)
-		opened = f.opens(got.text)
+		turn, opened = append(turn, got.line), got.opens
 	}
 	for _, l := range slices.Backward(turn) {
 		if !f.t.Holds() {
@@ -157,7 +157,7 @@ func (f *follower) askOlder(before int64) {
 // A read that fails keeps the turns read before it, to be asked again from
 // there; with none, nothing, and nothing older.
 func (f *follower) readOlder(end int64) (entries []string, start int64) {
-	back, err := openLinesBack(f.path, end)
+	back, err := openTurnsBack(f.path, end, f.opens)
 	if err != nil {
 		return nil, 0
 	}
@@ -166,7 +166,7 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	// next is the line that opens the turn after the one being read, nil when
 	// it is cut short of its end.
 	next, _ := lineOf(f.path, end)
-	if !f.opens(next) {
+	if !f.opens(next, nil) {
 		next = nil
 	}
 	var turn []line // the turn being read, its last line first
@@ -182,8 +182,8 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 		}
 		opened, far := false, false
 		if ok {
-			turn = append(turn, got)
-			opened, far = f.opens(got.text), end-got.at >= olderReadMax
+			turn = append(turn, got.line)
+			opened, far = got.opens, end-got.at >= olderReadMax
 			if !opened && !far {
 				continue
 			}
@@ -228,22 +228,31 @@ func (f *follower) turnEntries(turn []line, next []byte, max int) (entries []str
 			}
 		}
 	}
+	// held is whether the lines before each are still to be said: a cut
+	// there would say them twice.
+	held := make([]bool, len(turn))
 	for i, l := range slices.Backward(turn) {
+		held[i] = t.Holds()
 		say(i, lineAt(t, l.at, l.text, f.EntryMax))
 	}
 	if ender, ok := t.(chat.TurnEnder); ok && next != nil {
 		say(0, ender.EndTurn(next))
 	}
-	kept := 0
+	if t.Holds() {
+		say(0, t.Quiet(math.MaxInt64, f.EntryMax))
+	}
+	kept, sends := 0, 0
 	for i, l := range turn {
-		more := 0
 		for _, entry := range said[i] {
-			more += len(entry)
+			sends += len(entry)
 		}
-		if size+more > max && size > 0 {
+		if held[i] {
+			continue
+		}
+		if sends > max && kept > 0 {
 			break
 		}
-		size, from, kept = size+more, l.at, i+1
+		size, from, kept = sends, l.at, i+1
 	}
 	for _, lines := range slices.Backward(said[:kept]) {
 		entries = append(entries, lines...)

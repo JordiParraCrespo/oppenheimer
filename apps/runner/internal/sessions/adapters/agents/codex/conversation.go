@@ -79,7 +79,7 @@ func (Conversations) Transcriber() chat.Transcriber {
 // OpensTurn implements chat.TurnCutter, by the line Codex starts each turn
 // with, ahead of the turn's model and the message that asked for it. A command
 // left running by an earlier turn is then drawn again where it ends.
-func (Conversations) OpensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line, _ []byte) bool {
 	if !bytes.Contains(line, []byte(`"task_started"`)) {
 		return false
 	}

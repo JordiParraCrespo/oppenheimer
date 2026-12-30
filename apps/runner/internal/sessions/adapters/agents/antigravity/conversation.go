@@ -76,7 +76,7 @@ func (a Conversations) Transcriber() chat.Transcriber {
 
 // OpensTurn implements chat.TurnCutter: a prompt clears what the turn before
 // it left waiting.
-func (Conversations) OpensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line, _ []byte) bool {
 	if !bytes.Contains(line, []byte(`"USER_INPUT"`)) {
 		return false
 	}

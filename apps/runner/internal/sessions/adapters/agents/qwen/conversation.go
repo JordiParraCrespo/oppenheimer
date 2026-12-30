@@ -178,7 +178,7 @@ func (Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(ent
 
 // OpensTurn implements chat.TurnCutter: a turn opens where the person sent
 // something, so the console can page older turns.
-func (Conversations) OpensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line, _ []byte) bool {
 	if !bytes.Contains(line, []byte(`"real_user"`)) {
 		return false
 	}

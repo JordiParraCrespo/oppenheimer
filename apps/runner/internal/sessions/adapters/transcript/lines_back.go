@@ -21,6 +21,51 @@ type linesBack struct {
 	tooLong bool
 }
 
+// turnsBack walks a file's lines as linesBack does, and tells those that open
+// a turn (chat.TurnCutter).
+type turnsBack struct {
+	*linesBack
+	opens func(line, before []byte) bool
+	// ahead is the line before the one last given, and more whether there is
+	// one.
+	ahead line
+	more  bool
+	begun bool
+}
+
+// turnLine is a line and whether it opens a turn.
+type turnLine struct {
+	line
+	opens bool
+}
+
+func openTurnsBack(path string, end int64, opens func(line, before []byte) bool) (*turnsBack, error) {
+	back, err := openLinesBack(path, end)
+	if err != nil {
+		return nil, err
+	}
+	return &turnsBack{linesBack: back, opens: opens}, nil
+}
+
+// Next is linesBack's.
+func (b *turnsBack) Next() (got turnLine, ok bool, err error) {
+	if !b.begun {
+		b.begun = true
+		if b.ahead, b.more, err = b.linesBack.Next(); err != nil {
+			return turnLine{}, false, err
+		}
+	}
+	if !b.more {
+		return turnLine{}, false, nil
+	}
+	got.line = b.ahead
+	if b.ahead, b.more, err = b.linesBack.Next(); err != nil {
+		return turnLine{}, false, err
+	}
+	got.opens = b.opens(got.text, b.ahead.text)
+	return got, true, nil
+}
+
 // line is one line of a file, without its end, and where it starts. One longer
 // than lineReadMax has no text.
 type line struct {
