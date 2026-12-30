@@ -22,6 +22,7 @@ import {
   questionPickerOf,
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
+import type { ChatAsking } from './agent-screens';
 import {
   type ChatFeedbackAction,
   type ChatFeedbackDraft,
@@ -126,7 +127,7 @@ export interface ChatState {
    */
   starting: boolean;
   /** The agent's screen ends on a question of its own (`setAsking`): what is sent waits, as while it starts. */
-  asking: boolean;
+  asking: ChatAsking | null;
   /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
@@ -168,17 +169,19 @@ const EMPTY: ChatState = {
   permission: null,
   interruptible: true,
   starting: false,
-  asking: false,
+  asking: null,
   commands: null,
 };
 
 /** Whether a message has to wait before it is typed: the agent is not up yet, or asks something. */
 export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): boolean {
-  return state.starting || state.asking;
+  return state.starting || state.asking !== null;
 }
 
 /** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
+/** How long a question held back may take to open once the prompt is empty: Claude Code's took 0.8 s. */
+const QUESTION_OPENS_WITHIN_MS = 5000;
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
 /**
@@ -740,10 +743,34 @@ export class SessionChat {
     const type = this.type;
     if (!type || this.state.permission) return false;
     const { keys, gapMs } = questionPickerOf(dialog);
-    keys(questions, answers).forEach((key, index) => {
-      setTimeout(() => type(key), index * gapMs);
+    this.toQuestion(() => {
+      keys(questions, answers).forEach((key, index) => {
+        setTimeout(() => type(key), index * gapMs);
+      });
     });
     return true;
+  }
+
+  /**
+   * Types the answer to the question on the screen, once it is open: one held
+   * back until the prompt is empty is opened first, or the keys would go into
+   * the draft there. Not into one that does not open in time, nor once the
+   * terminal has gone.
+   */
+  private toQuestion(typeAnswer: () => void): void {
+    const { type, clear } = this;
+    if (this.state.asking !== 'held' || !clear || !type) {
+      typeAnswer();
+      return;
+    }
+    const late = setTimeout(() => off(), QUESTION_OPENS_WITHIN_MS);
+    const off = this.subscribe(() => {
+      if (this.state.asking === 'held' && this.type === type) return;
+      off();
+      clearTimeout(late);
+      if (this.state.asking === 'open' && this.type === type) typeAnswer();
+    });
+    type(clear.keys);
   }
 
   /**
@@ -771,13 +798,15 @@ export class SessionChat {
 
   /**
    * Resolves once the agent takes input: at once, unless it is starting or asks something.
-   * False when the terminal went away first.
+   * Not for a question that waits behind the message's own files (`filesIn`):
+   * it opens once the message has gone. False when the terminal went away first.
    */
-  started(): Promise<boolean> {
-    if (!this.held()) return Promise.resolve(true);
+  started({ filesIn = false }: { filesIn?: boolean } = {}): Promise<boolean> {
+    const waits = () => this.held() && !(filesIn && this.state.asking === 'held');
+    if (!waits()) return Promise.resolve(true);
     return new Promise((resolve) => {
       const off = this.subscribe(() => {
-        if (this.held()) return;
+        if (waits()) return;
         off();
         resolve(this.type !== null);
       });
@@ -805,11 +834,11 @@ export class SessionChat {
   }
 
   /**
-   * Whether the agent's screen ends on a question of its own (`asksOnScreen`):
+   * What the agent's screen asks (`readAgentAsking`):
    * a message typed then would answer it, so it waits in the queue, and files
    * wait to go, until the person has answered.
    */
-  setAsking(asking: boolean): void {
+  setAsking(asking: ChatAsking | null): void {
     if (this.state.asking === asking) return;
     this.publish({ ...this.state, asking });
     this.flush();
@@ -883,16 +912,18 @@ export class SessionChat {
     if (!type || this.state.permission?.id !== prompt.id) return false;
     const keys = permissionChoiceKeys(this.state.permission, choice, note);
     if (keys.length === 0) return false;
-    keys.forEach((key, index) => {
-      setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
-    });
-    const words = note?.trim();
-    if (words && this.state.permission.amendKey === null) {
+    const words = this.state.permission.amendKey === null ? note?.trim() : null;
+    this.toQuestion(() => {
+      if (this.state.permission?.id !== prompt.id) return;
+      keys.forEach((key, index) => {
+        setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
+      });
+      if (!words) return;
       setTimeout(
         () => this.send(words),
         keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,
       );
-    }
+    });
     return true;
   }
 

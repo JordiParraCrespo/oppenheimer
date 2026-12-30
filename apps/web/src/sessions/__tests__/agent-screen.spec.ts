@@ -77,9 +77,9 @@ it('holds a message while the agent asks, and lets it go with the question or th
   expect(typed).toEqual(['slow down', '\r']);
 
   await draw(ASKING);
-  expect(chat.snapshot().asking).toBe(true);
+  expect(chat.snapshot().asking).toBe('open');
   unbind();
-  expect(chat.snapshot().asking).toBe(false);
+  expect(chat.snapshot().asking).toBeNull();
 });
 
 // What breaks this: Stop on a Grok session pressing Escape, which Grok ignores.

@@ -75,6 +75,13 @@ const SCREENS: Readonly<Record<ChatAgentId, AgentScreen>> = {
   hermes: { activity: readClaude },
 };
 
+/**
+ * A question of the agent's own that its screen ends on: `open`, which takes
+ * the next key as its answer, or `held`, which opens as soon as its prompt is
+ * empty and until then leaves the keys to what is written there.
+ */
+export type ChatAsking = 'open' | 'held';
+
 const ANSWER_ROWS = 4;
 
 /** One not named is read as Claude Code, the agent a guest's share does not name. */
@@ -103,15 +110,10 @@ export function readAgentFailure(
   return screenOf(agent).failure?.(rows) ?? null;
 }
 
-/**
- * Whether the agent's screen ends on a question that takes the next key as its
- * answer (`AgentScreen.asks`), or on one that opens as soon as a message empties
- * the prompt (`AgentScreen.holdsQuestion`).
- */
-export function asksOnScreen(rows: readonly string[], agent?: string): boolean {
+/** What the agent's screen asks (`AgentScreen.asks`, `AgentScreen.holdsQuestion`); none when nothing. */
+export function readAgentAsking(rows: readonly string[], agent?: string): ChatAsking | null {
   const { asks, holdsQuestion } = screenOf(agent);
-  if (holdsQuestion?.(rows)) return true;
-  if (!asks) return false;
+  if (holdsQuestion?.(rows)) return 'held';
   const drawn = rows.filter((row) => row.trim() !== '');
-  return drawn.slice(-ANSWER_ROWS).some((row) => asks.test(row));
+  return asks && drawn.slice(-ANSWER_ROWS).some((row) => asks.test(row)) ? 'open' : null;
 }

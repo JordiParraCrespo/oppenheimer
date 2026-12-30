@@ -1,7 +1,8 @@
 import {
-  asksOnScreen,
   type ChatActivity,
+  type ChatAsking,
   readAgentActivity,
+  readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
 } from '@oppenheimer/frontend-consumer';
@@ -16,8 +17,8 @@ export interface AgentActivityWatch {
   onActivity: (activity: ChatActivity | null) => void;
   /** Whether it is back at its prompt (`readAgentAtRest`), and why its turn failed (`readAgentFailure`). */
   onAtRest: (atRest: boolean, failure: string | null) => void;
-  /** Whether it ends on a question the next keys would answer (`asksOnScreen`). */
-  onAsking: (asking: boolean) => void;
+  /** The question it ends on (`readAgentAsking`); none when it asks nothing. */
+  onAsking: (asking: ChatAsking | null) => void;
 }
 
 /** Reads the agent's screen off the grid as output lands, the way `agent` draws it. */
@@ -29,12 +30,12 @@ export function bindAgentActivity(
     const rows = screenRows(term);
     onActivity(readAgentActivity(rows, agent));
     onAtRest(readAgentAtRest(rows, agent), readAgentFailure(rows, agent));
-    onAsking(asksOnScreen(rows, agent));
+    onAsking(readAgentAsking(rows, agent));
   });
   return () => {
     stop();
     onActivity(null);
     onAtRest(false, null);
-    onAsking(false);
+    onAsking(null);
   };
 }

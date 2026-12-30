@@ -1,8 +1,8 @@
 import {
-  asksOnScreen,
   type ChatFeedbackDraft,
   type ChatPermissionPrompt,
   createResizeCoalescer,
+  readAgentAsking,
   type SessionStream,
 } from '@oppenheimer/frontend-consumer';
 import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
@@ -334,7 +334,7 @@ export function mountSessionTerminal(
   const start = options.onAgentStarted
     ? watchAgentStart(
         options.onAgentStarted,
-        () => !asksOnScreen(screenRows(term), options.activity?.agent),
+        () => readAgentAsking(screenRows(term), options.activity?.agent) === null,
       )
     : undefined;
   const offData = stream.onData((chunk, consumed) => {

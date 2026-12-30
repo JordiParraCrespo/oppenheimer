@@ -28,17 +28,8 @@ import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
 import type { ChatSendResult } from './hooks/use-chat-message';
 import { usePermissionAnswer } from './hooks/use-permission-answer';
 import { useTerminalWait } from './hooks/use-terminal-wait';
+import { pasteFiles } from './lib/paste-files';
 import { SessionChatComposer } from './session-chat-composer';
-
-/**
- * How long the words wait after the last file's upload answers. The upload
- * answers once the host has been told to fetch the file, not once its path
- * is in the prompt: the host still pulls it and pastes it (in the order sent,
- * on the session's lane), and words typed before that land ahead of the
- * paths, or Enter sends without them. The protocol has no frame for "pasted"
- * yet; when it does, this wait is that frame, and goes.
- */
-const FILES_SETTLE_MS = 1500;
 
 /**
  * Where the chat's messages leave: the composer, fed the agent's state, and
@@ -67,9 +58,10 @@ const FILES_SETTLE_MS = 1500;
  * the dialog left the terminal (`usePermissionAnswer`).
  *
  * While it waits on anything else (`waitingSince`, or a question its screen
- * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard` takes the composer's place and leads to the
- * terminal (`useTerminalWait`), or back to the composer: the host reads some
- * waits off the agent's screen and can take its words for one.
+ * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
+ * takes the composer's place and leads to the terminal (`useTerminalWait`), or
+ * back to the composer: the host reads some waits off the agent's screen and
+ * can take its words for one.
  */
 export function SessionChatSend({
   chat,
@@ -124,7 +116,7 @@ export function SessionChatSend({
   const wait = useTerminalWait(
     state.loading ? null : waitingSince,
     carded,
-    state.asking && !state.loading,
+    state.asking !== null && !state.loading,
   );
   const elsewhere =
     wait.told && agent && onOpenTerminal
@@ -163,26 +155,11 @@ export function SessionChatSend({
     held: HeldFile[],
     put: (file: File) => Promise<void>,
   ): Promise<ChatSendResult> {
-    const landed: string[] = [];
-    if (!(await chat.started())) return { sent: false, landed };
-    // Emptied for this try, and again for the next one: what arrived before a
-    // file that did not goes again with it, and stays in the composer.
-    const emptied = await chat.emptyPrompt();
-    const stopped = (): ChatSendResult => ({ sent: false, landed: emptied ? [] : landed });
-    for (const { id, file } of held) {
-      if (!(await chat.started())) return stopped();
-      try {
-        await put(file);
-        landed.push(id);
-      } catch (error) {
-        setFailure(error instanceof Error ? error : new Error(String(error)));
-        return stopped();
-      }
+    const pasted = await pasteFiles(chat, held, put);
+    if (pasted.stopped) {
+      setFailure(pasted.error);
+      return { sent: false, landed: pasted.landed };
     }
-    // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
-    await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
-    // The agent may have come to ask something meanwhile, which Enter would answer.
-    if (!(await chat.started())) return stopped();
     return deliver(
       text,
       held.map(({ file }) => file),
@@ -250,7 +227,7 @@ export function SessionChatSend({
           unsent={unsent}
           queued={state.queued}
           held={holdsMessages(state)}
-          asking={state.asking}
+          asking={state.asking !== null}
           context={latestContext(state.turns, state.status)}
           limits={{
             fiveHour: state.status?.fiveHour ?? null,

@@ -242,7 +242,8 @@ const BOX_PROMPT = /^\s*❯(?:\s|$)/u;
 /**
  * Whether Claude Code is back at its prompt: its input box is on the screen,
  * with nothing over it that says it works and no hint under it to interrupt.
- * A dialog takes the box's place, so one that asks is not at rest. A footer cut
+ * A dialog takes the box's place, or stands over it until its draft goes, so one
+ * that asks is not at rest. A footer cut
  * before its hint leaves a spinner line right over the box to say it works.
  */
 export function claudeAtRest(rows: readonly string[]): boolean {
@@ -250,7 +251,8 @@ export function claudeAtRest(rows: readonly string[]): boolean {
     rows,
     (row, index) => BOX_PROMPT.test(row) && BOX_RULE.test(rows[index - 1] ?? ''),
   );
-  if (box < 0 || rows.some((row) => AT_WORK.test(row)) || readClaude(rows) !== null) return false;
+  if (box < 0 || claudeHoldsQuestion(rows) || readClaude(rows) !== null) return false;
+  if (rows.some((row) => AT_WORK.test(row))) return false;
   const over = rows.slice(0, box - 1).filter((row) => row.trim() !== '');
   return !over
     .slice(-1 - WRAPPED_ROWS)

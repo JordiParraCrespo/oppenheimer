@@ -1011,3 +1011,45 @@ describe('Qwen Code asks', () => {
     expect(readPermissionPrompt(qwen, qwenScreens.question)).toBeNull();
   });
 });
+
+// What breaks this: "1" for Allow written into the draft in the terminal, with
+// the card saying "Allowed" and Claude Code waiting for good.
+it('opens a dialog held back by a draft before the key that answers it', async () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
+  const prompt = readPermissionPrompt(claude, BASH);
+  if (!prompt) throw new Error('the captured dialog reads as one');
+  chat.setPermission(prompt);
+  chat.setAsking('held');
+  expect(chat.answerPermission(prompt, 0)).toBe(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed).toEqual(['CLEAR']);
+  chat.setAsking('open');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(typed.splice(0)).toEqual(['CLEAR', '1']);
+
+  // One that did not open in time is not answered by what opens later.
+  chat.setAsking('held');
+  chat.answerPermission(prompt, 0);
+  await vi.advanceTimersByTimeAsync(5000);
+  chat.setAsking('open');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(typed.splice(0)).toEqual(['CLEAR']);
+
+  // Nor is another dialog, nor a question that went away.
+  for (const next of [
+    () => chat.setPermission(readPermissionPrompt(claude, WRITE)),
+    () => chat.setAsking(null),
+  ]) {
+    chat.setPermission(prompt);
+    chat.setAsking('held');
+    chat.answerPermission(prompt, 0);
+    next();
+    chat.setAsking(chat.snapshot().asking && 'open');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(typed.splice(0)).toEqual(['CLEAR']);
+  }
+  vi.useRealTimers();
+});

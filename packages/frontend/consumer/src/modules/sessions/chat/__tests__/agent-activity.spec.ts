@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { readCommandTail } from '../agent-activity';
 import {
-  asksOnScreen,
   readAgentActivity as readActivity,
+  readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
 } from '../agent-screens';
@@ -14,6 +14,8 @@ import * as grok from './grok-screens';
 import * as qwen from './qwen-screens';
 import * as working from './working-screens';
 
+const asksOnScreen = (rows: readonly string[], agent?: string) =>
+  readAgentAsking(rows, agent) !== null;
 const readAgentActivity = (rows: readonly string[]) => readActivity(rows, 'claude-code');
 
 /** A Claude Code screen's foot while it works: output, the spinner, the prompt box under it. */
@@ -334,6 +336,24 @@ describe('Claude Code 2.1.358’s screen', () => {
 
   // What breaks this: a turn drawn as over while Claude Code thinks, on a
   // phone's width, where the footer is cut before "esc to interrupt".
+  // What breaks this: "This turn was cut off" over a permission that a draft in
+  // the terminal holds back.
+  it('is not back at its prompt while a draft holds its question back', () => {
+    const rows = [
+      ' Do you want to proceed?',
+      '   1. Yes',
+      '   2. No',
+      '',
+      '  Send or clear your message to answer · ctrl+s to stash',
+      '─'.repeat(60),
+      '❯ half a thought',
+      '─'.repeat(60),
+      '  ⏸ manual mode on',
+    ];
+    expect(readAgentAsking(rows, 'claude-code')).toBe('held');
+    expect(readAgentAtRest(rows, 'claude-code')).toBe(false);
+  });
+
   it('is not back at its prompt with a spinner line right over a narrow box', () => {
     const narrow = (over: string) => [
       '❯ Fix it',

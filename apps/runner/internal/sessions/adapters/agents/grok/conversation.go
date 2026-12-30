@@ -385,13 +385,18 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 		call.drawn = true
 	}
 	if call.drawn && ended {
-		output := outputOf(call)
-		if said, ok := answers(call.rawOutput); ok && call.name == "ask_user_question" {
-			output = said
+		output, failed := outputOf(call), call.failed()
+		if call.name == "ask_user_question" {
+			// Grok completes a question the person dismissed too.
+			if said, answered := answers(call.rawOutput); answered {
+				output = said
+			} else {
+				failed = true
+			}
 		}
 		text, cut := chat.Truncate(output, chat.ToolResultMax)
 		out = append(out, chat.UserEntry(update.ToolCallID+":result", at, []chat.Block{{
-			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.failed(), Content: text, Truncated: cut,
+			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: failed, Content: text, Truncated: cut,
 		}})...)
 		delete(g.tools, update.ToolCallID)
 	}

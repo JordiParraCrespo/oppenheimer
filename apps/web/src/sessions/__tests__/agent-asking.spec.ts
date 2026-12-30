@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { asksOnScreen } from '@oppenheimer/frontend-consumer';
+import { readAgentAsking } from '@oppenheimer/frontend-consumer';
 import type { ChatAgentId } from '@oppenheimer/shared/agents';
 import { describe, expect, it } from 'vitest';
 
@@ -35,16 +35,16 @@ const SCREENS = FOLDERS.flatMap(([agent, folder]) => {
     }));
 });
 
-describe('asksOnScreen on the screens the runner knows', () => {
+describe('readAgentAsking on the screens the runner knows', () => {
   // What breaks this: a pattern that misses one of an agent's questions, so a
   // message goes to it and its Enter approves what the cursor is on.
   it.each(SCREENS.filter(({ blocked }) => blocked))('holds a message at $name', (screen) => {
-    expect(asksOnScreen(screen.rows, screen.agent)).toBe(true);
+    expect(readAgentAsking(screen.rows, screen.agent)).not.toBeNull();
   });
 
   // What breaks this: a pattern an agent at work or at its prompt draws too,
   // so nothing the person writes is ever sent.
   it.each(SCREENS.filter(({ blocked }) => !blocked))('lets one go at $name', (screen) => {
-    expect(asksOnScreen(screen.rows, screen.agent)).toBe(false);
+    expect(readAgentAsking(screen.rows, screen.agent)).toBeNull();
   });
 });

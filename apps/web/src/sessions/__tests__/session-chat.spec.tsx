@@ -634,7 +634,7 @@ describe('files on a message', () => {
   });
 
   // What breaks this: a permission that opens while a file uploads, allowed by
-  // the message's Enter.
+  // the message's Enter, or a file it swallowed never sent.
   it('waits for the answer to what the agent asks while a file uploads', async () => {
     vi.useFakeTimers();
     let arrive: () => void = () => {};
@@ -647,12 +647,29 @@ describe('files on a message', () => {
     act(() => files.deliver([png('a.png')]));
     fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
     await act(async () => {});
-    act(() => chat.setAsking(true));
+    act(() => chat.setAsking('open'));
+    pasteFile.mockResolvedValue(undefined);
     await act(async () => arrive());
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(typed).toEqual([]);
-    act(() => chat.setAsking(false));
+    act(() => chat.setAsking(null));
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(typed).toEqual(['\r']);
+    // The question took the first for its own keys.
+    expect(pasteFile).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: Claude Code holding its permission back until the file is
+  // gone from its prompt, and the chat holding the file until it is answered.
+  it('sends a file that keeps the agent from asking', async () => {
+    vi.useFakeTimers();
+    const { chat, files, typed } = renderAttaching();
+    pasteFile.mockReset().mockImplementation(async () => chat.setAsking('held'));
+    act(() => files.deliver([png('a.png'), png('b.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.runAllTimersAsync());
+    expect(pasteFile).toHaveBeenCalledTimes(2);
     expect(typed).toEqual(['\r']);
     vi.useRealTimers();
   });
@@ -1323,7 +1340,7 @@ describe('the queue and the context', () => {
     act(() => chat.post('Then the tests'));
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     expect(screen.getByText('common.chat.queue.queued')).toBeTruthy();
-    act(() => chat.setAsking(true));
+    act(() => chat.setAsking('open'));
     expect(screen.getByText('common.chat.queue.afterAnswer')).toBeTruthy();
   });
 
@@ -1383,14 +1400,14 @@ describe('the queue and the context', () => {
     const sendNow = () => screen.queryByRole('button', { name: 'common.chat.queue.sendNow' });
     expect(sendNow()).not.toBeNull();
 
-    act(() => chat.setAsking(true));
+    act(() => chat.setAsking('open'));
     expect(sendNow()).toBeNull();
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(screen.queryByText(/sessions\.chat\.terminalWait/)).toBeNull();
     act(() => vi.advanceTimersByTime(3500));
     expect(screen.getAllByText(/sessions\.chat\.terminalWait/).length).toBeGreaterThan(0);
 
-    act(() => chat.setAsking(false));
+    act(() => chat.setAsking(null));
     expect(screen.queryByText(/sessions\.chat\.terminalWait/)).toBeNull();
     expect(sendNow()).not.toBeNull();
     expect(typed.filter((data) => data !== '\u001b')).toEqual([]);

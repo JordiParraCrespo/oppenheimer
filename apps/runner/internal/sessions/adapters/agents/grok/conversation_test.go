@@ -287,6 +287,11 @@ func TestAGrokQuestionIsAnsweredInTheChat(t *testing.T) {
 	if said := chattest.Block(got[1])["content"]; said != `{"answers":{"Which parts?":"A, C, and 2 more"}}` {
 		t.Fatalf("answers = %v", said)
 	}
+	declined := updateAt(began+1e6, map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
+		"rawOutput": map[string]any{"type": "AskUserQuestion", "UserAnswered": map[string]any{"message": "User declined to answer the questions."}}})
+	if result := chattest.Block(entriesOf(t, ask(3), declined)[1]); result["is_error"] != true {
+		t.Fatalf("dismissed = %v, want an error, which the console reads as dismissed", result)
+	}
 	if call := chattest.Block(entriesOf(t, ask(9))[0]); call["name"] != "AskUserQuestion" {
 		t.Fatalf("nine options = %v, want them asked in the chat", call["name"])
 	}

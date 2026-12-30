@@ -796,7 +796,7 @@ describe('SessionChat', () => {
       permission: null,
       interruptible: true,
       starting: false,
-      asking: false,
+      asking: null,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -2374,7 +2374,7 @@ it('keeps what is sent while the agent asks something, until it is answered', ()
       JSON.stringify(assistant('a1', [{ type: 'text', text: 'Writing.' }])),
     ],
   });
-  chat.setAsking(true);
+  chat.setAsking('open');
   chat.post('slow down');
   const [held] = chat.snapshot().queued;
   expect(held?.text).toBe('slow down');
@@ -2382,7 +2382,7 @@ it('keeps what is sent while the agent asks something, until it is answered', ()
   vi.advanceTimersByTime(10_000);
   expect(typed).toEqual([]);
 
-  chat.setAsking(false);
+  chat.setAsking(null);
   vi.advanceTimersByTime(1000);
   expect(typed).toEqual(['slow down', '\r']);
   expect(chat.snapshot().queued).toEqual([]);
@@ -2506,14 +2506,14 @@ it('says whether it emptied the prompt, and lets the message before go first', a
 it('tells files to wait while the agent asks something', async () => {
   const chat = new SessionChat();
   chat.connect(() => {});
-  chat.setAsking(true);
+  chat.setAsking('open');
   let may: boolean | null = null;
   const started = chat.started().then((answer) => {
     may = answer;
   });
   await Promise.resolve();
   expect(may).toBeNull();
-  chat.setAsking(false);
+  chat.setAsking(null);
   await started;
   expect(may).toBe(true);
 });
@@ -2531,4 +2531,52 @@ it('hands two messages at once to a source that keeps them itself', () => {
   vi.runAllTimers();
   expect(typed).toEqual(['One', '\r', 'Two', '\r']);
   vi.useRealTimers();
+});
+
+describe('a question held back until the prompt is empty', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  function held() {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data), undefined, {
+      clear: { keys: 'CLEAR', settleMs: 100 },
+    });
+    chat.setAsking('held');
+    return { chat, typed };
+  }
+
+  it('is opened before the keys that answer its choices', async () => {
+    const { chat, typed } = held();
+    chat.answer(
+      [{ question: 'Which?', header: null, multiSelect: false, options: [] }],
+      [{ picks: [], other: 'Neither' }],
+      null,
+    );
+    expect(typed).toEqual(['CLEAR']);
+    chat.setAsking('open');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(typed.length).toBeGreaterThan(1);
+  });
+
+  // What breaks this: files that hold the question back waiting for its answer,
+  // which waits for them.
+  it('waits for the files in the prompt to go, and not they for it', async () => {
+    const { chat } = held();
+    expect(await chat.started({ filesIn: true })).toBe(true);
+    let words = false;
+    void chat.started().then(() => {
+      words = true;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(words).toBe(false);
+    chat.setAsking('open');
+    let files = false;
+    void chat.started({ filesIn: true }).then(() => {
+      files = true;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(files).toBe(false);
+  });
 });
