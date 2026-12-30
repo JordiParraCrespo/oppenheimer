@@ -152,6 +152,10 @@
       ],
       "in part": "a page that a helper of the controller with no return type puts together"
     },
+    "Responses": {
+      "check": ["packages/api-contracts/src/__tests__/contracts.spec.ts"],
+      "in part": "a schema with no `.meta({ id })`, an id that changes when a schema moves, an instant written as a string of its own instead of `instantSchema`, and a class in its one line over a schema that is not in `packages/api-contracts`"
+    },
     "Rate limiting": {
       "check": [
         "apps/api/src/__tests__/route-auth-coverage.spec.ts",
@@ -1694,7 +1698,7 @@
         "scripts/check-api-module-graph.mjs",
         "apps/api/src/relay/__tests__/relay.gateways.spec.ts",
         "apps/api/src/relay/__tests__/preview-proxy.spec.ts",
-        "apps/api/src/sessions/commands/issue-shared-attach-ticket/__tests__/issue-shared-attach-ticket.command-handler.spec.ts",
+        "apps/api/src/sessions/modules/sharing/commands/issue-shared-attach-ticket/__tests__/issue-shared-attach-ticket.command-handler.spec.ts",
         "apps/api/src/hosts/commands/issue-desktop-ticket/__tests__/issue-desktop-ticket.command-handler.spec.ts",
         "apps/runner/internal/sessions/adapters/terminal/direct_test.go#TestADroppedLinkStopsItsAttachmentsAndTheirDirectPeers"
       ],
