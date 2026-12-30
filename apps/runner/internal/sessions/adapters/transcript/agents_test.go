@@ -15,7 +15,6 @@ import (
 // day, and one made to is taken off here.
 var sendsWholeHistory = []domain.Agent{
 	domain.AgentHermes,
-	domain.AgentOpenCode,
 	domain.AgentZCode,
 }
 
@@ -34,9 +33,9 @@ func TestEveryAgentsChatGoesTailFirst(t *testing.T) {
 	for _, agent := range slices.Sorted(maps.Keys(readers)) {
 		_, follows := readers[agent].(chat.Follower)
 		_, cuts := readers[agent].(chat.TurnCutter)
-		tailFirst, listed := cuts && !follows, slices.Contains(sendsWholeHistory, agent)
+		tailFirst, listed := cuts || follows, slices.Contains(sendsWholeHistory, agent)
 		if !tailFirst && !listed {
-			t.Errorf("%s sends its whole history on every attach: page it (chat.TurnCutter)", agent)
+			t.Errorf("%s sends its whole history on every attach: page it (chat.TurnCutter, or chat.Follower)", agent)
 		}
 		if tailFirst && listed {
 			t.Errorf("%s goes tail first now: take it off sendsWholeHistory", agent)

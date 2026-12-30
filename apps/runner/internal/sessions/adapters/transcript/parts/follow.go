@@ -41,7 +41,10 @@ type Options struct {
 	Questions string
 
 	EntryMax, BatchMax int
-	Emit               func(app.ChatBatch) error
+	// Older is asks for the turns before an entry (app.ChatAsks); nil sends
+	// the whole history.
+	Older <-chan int64
+	Emit  func(app.ChatBatch) error
 }
 
 // Follow follows the session's conversation until ctx ends. A store that does
@@ -73,6 +76,7 @@ type follower struct {
 	entryMax  int
 	// questions is Options.Questions.
 	questions string
+	older     <-chan int64
 	out       *chat.Outbox
 
 	session string
@@ -119,9 +123,9 @@ const childTries = 5
 func newFollower(opts Options) *follower {
 	return &follower{
 		api: opts.Store, since: opts.Since, directory: opts.Directory, pick: opts.Pick, entryMax: opts.EntryMax,
-		questions: opts.Questions,
-		out:       &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true},
-		sent:      map[string]int{}, windowed: true, children: map[string]*subagent{},
+		questions: opts.Questions, older: opts.Older,
+		out:  &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true, History: chat.HistoryComing},
+		sent: map[string]int{}, windowed: true, children: map[string]*subagent{},
 	}
 }
 
@@ -149,6 +153,8 @@ func (f *follower) run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-poll.C:
+		case before := <-f.older:
+			f.out.AskEarlier(before)
 		case <-changed:
 			// Several events in a burst are one read.
 			select {
@@ -162,6 +168,7 @@ func (f *follower) run(ctx context.Context) error {
 
 // check reads what changed and sends it. An error is the store not answering.
 func (f *follower) check(ctx context.Context) error {
+	f.out.FlushOlder()
 	if len(f.out.Pending) > 0 && !f.out.Flush() {
 		return nil
 	}
@@ -169,14 +176,16 @@ func (f *follower) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if session != f.session {
+	starts := session != f.session
+	if starts {
 		// Another conversation (the first, or `/new`): its history from the top.
 		f.session, f.sent, f.newest, f.full = session, map[string]int{}, "", true
-		f.out.Pending, f.out.Reset = nil, true
+		f.out.Restart()
 		f.children, f.order = map[string]*subagent{}, nil
 	}
 	if session == "" {
 		// Nothing said yet: say so once, so the view can wait for it.
+		f.out.HistoryIn()
 		f.out.Flush()
 		return nil
 	}
@@ -193,6 +202,10 @@ func (f *follower) check(ctx context.Context) error {
 	if n := len(messages); n > 0 {
 		f.readEnd(ctx, messages[n-1].Info)
 	}
+	if starts && f.older != nil {
+		f.out.KeepEarlier()
+	}
+	f.out.HistoryIn()
 	f.out.Flush()
 	return nil
 }

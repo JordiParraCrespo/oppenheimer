@@ -34,11 +34,14 @@ const (
 // asks.Images, a source whose images can be read again (chat.ImageNamer)
 // names them in its entries, and each is previewed when asked for
 // (`follow_images.go`). An agent whose conversation is not a file of lines
-// follows it itself (chat.Follower). A batch emit refuses (the link's queue is full)
-// is offered again on the next check, so nothing is skipped.
+// follows it itself (chat.Follower). A batch emit refuses (the link's queue is
+// full) is offered again on the next check, so nothing is skipped.
 func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	agent := r.agents[session.Agent]
 	if own, ok := agent.(chat.Follower); ok {
+		return own.Follow(ctx, session, entryMax, batchMax, asks, emit)
+	}
+	if own, ok := agent.(chat.WholeFollower); ok {
 		return own.Follow(ctx, session, entryMax, batchMax, emit)
 	}
 	source, ok := agent.(chat.Source)
@@ -75,7 +78,7 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	defer ticker.Stop()
 	for {
 		f.check()
-		f.flushOlder()
+		f.FlushOlder()
 		f.checkStatus()
 		f.checkShared()
 		f.checkSubagents()
@@ -127,8 +130,6 @@ type follower struct {
 	// opens tells a line that opens a turn, for a transcript sent tail
 	// first; nil sends the whole history (`follow_older.go`).
 	opens func(line []byte) bool
-	// older is the page of older turns asked for, still to send.
-	older olderPage
 
 	// images reads an image's line again, for a console that asks for each
 	// image; nil sends the previews in the entries. previews keeps the ones
@@ -241,11 +242,10 @@ func (f *follower) check() {
 	if path != f.path || info.Size() < f.offset {
 		// A new file, or one that shrank: the CLI replaced it, so the
 		// history is read again from its start.
-		f.path, f.offset, f.partial, f.Reset = path, 0, nil, true
-		f.History = chat.HistoryComing
+		f.path, f.offset, f.partial = path, 0, nil
+		f.Restart()
 		f.t = f.fresh()
 		readsFile(f.t, path)
-		f.older = olderPage{}
 		if f.subs != nil {
 			// The history starts over, and the subagents' with it.
 			f.subs.main = ""
@@ -254,7 +254,7 @@ func (f *follower) check() {
 	if f.Reset && f.offset == 0 && f.opens != nil && info.Size() > 0 {
 		// The history is the tail: the last turns, from the line that opens
 		// the first of them.
-		start, err := pageStart(path, info.Size(), tailTurns, f.opens)
+		start, err := pageStart(path, info.Size(), chat.TailTurns, f.opens)
 		if err != nil {
 			return
 		}

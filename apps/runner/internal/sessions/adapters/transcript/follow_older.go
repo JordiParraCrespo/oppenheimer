@@ -8,26 +8,14 @@ import (
 	"slices"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
 
-// A conversation sent tail first: an attach sends the last turns, and the
-// console asks for the turns before an offset as the reader scrolls up. A long
-// conversation was otherwise megabytes read, previewed, sent and parsed to draw
-// its end.
+// A transcript sent tail first (`chat/older.go`): the console asks for the
+// turns before an offset in the file, and only those are read.
 const (
-	// tailTurns is how many turns an attach sends as the history: what the
-	// chat draws before the reader scrolls.
-	tailTurns = 40
-	// olderTurns is how many turns each older page holds.
-	olderTurns = 40
-	// olderSendMax is about how much one older page sends: a page stops
-	// before the turn that would take it past, and a turn longer than that
-	// on its own is cut at a line.
-	olderSendMax = 2 << 20
 	// olderReadMax is how far back one older page reads: what it sends is a
 	// small part of a transcript full of screenshots, so this is well past
-	// olderSendMax, and still a moment's read.
+	// chat.OlderSendMax, and still a moment's read.
 	olderReadMax = 32 << 20
 	// lineReadMax is the longest line read whole: one of screenshots can be
 	// several reads long, and nothing an agent writes is near this.
@@ -70,14 +58,6 @@ func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int6
 	return first, nil
 }
 
-// olderPage is a page of older turns asked for and not yet all sent.
-type olderPage struct {
-	pending []string
-	// before is where the page starts, which its last batch says.
-	before int64
-	asked  bool
-}
-
 // askOlder reads the turns before before, the offset the console holds the
 // conversation from, into the page to send. An offset this follower cannot
 // answer (it sends the whole history, it has not read that far, or it is
@@ -85,19 +65,19 @@ type olderPage struct {
 // page that says nothing is older, and a page already on its way is not
 // asked again.
 func (f *follower) askOlder(before int64) {
-	if f.older.asked {
+	if f.Asked() {
 		return
 	}
-	f.older = olderPage{asked: true}
 	if f.opens == nil || before <= 0 || before > f.offset || !lineStartsAt(f.path, before) {
+		f.SendOlder(nil, 0)
 		return
 	}
-	f.older.pending, f.older.before = f.readOlder(before)
+	f.SendOlder(f.readOlder(before))
 }
 
-// readOlder reads the olderTurns turns before end, a turn at a time from the
+// readOlder reads the chat.OlderTurns turns before end, a turn at a time from the
 // last, and where the first of them starts. It holds fewer once the next would
-// send more than olderSendMax, or once it has read olderReadMax: a page of
+// send more than chat.OlderSendMax, or once it has read olderReadMax: a page of
 // screenshots is short because of what it sends, never of what its lines hold.
 // Nothing, and nothing older, when the file cannot be read.
 func (f *follower) readOlder(end int64) (entries []string, start int64) {
@@ -112,7 +92,7 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	var turn []line        // the turn being read, its last line first
 	var page [][]string
 	sent := 0
-	for len(page) < olderTurns {
+	for len(page) < chat.OlderTurns {
 		got, ok, err := back.Next()
 		if err != nil {
 			return nil, 0
@@ -128,9 +108,9 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 		if len(turn) == 0 || (far && !opened && len(page) > 0) {
 			break
 		}
-		said, from, size := f.turnEntries(turn, ended, olderSendMax)
+		said, from, size := f.turnEntries(turn, ended, chat.OlderSendMax)
 		whole := from == turn[len(turn)-1].at
-		if len(page) > 0 && (!whole || sent+size > olderSendMax) {
+		if len(page) > 0 && (!whole || sent+size > chat.OlderSendMax) {
 			break
 		}
 		page, sent, start, turn = append(page, said), sent+size, from, nil
@@ -191,27 +171,6 @@ func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []stri
 		entries = append(entries, lines...)
 	}
 	return entries, from, size
-}
-
-// flushOlder sends what is left of the page asked for, in batches marked
-// older, the last with where the page starts. A batch the link refuses is
-// offered again on the next check.
-func (f *follower) flushOlder() {
-	for f.older.asked {
-		n := f.Fits(f.older.pending)
-		batch := app.ChatBatch{Older: app.HistoryMore, Entries: f.older.pending[:n]}
-		last := n == len(f.older.pending)
-		if last {
-			batch.Older, batch.Before = app.HistoryEnd, f.older.before
-		}
-		if f.Emit(batch) != nil {
-			return
-		}
-		f.older.pending = f.older.pending[n:]
-		if last {
-			f.older = olderPage{}
-		}
-	}
 }
 
 // lineStartsAt is whether offset is where a line of the file starts.
