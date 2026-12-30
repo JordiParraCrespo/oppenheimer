@@ -6,19 +6,20 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { plan } from '../../ci/plan.mjs';
 import {
-  changedScripts,
   consoleSuites,
   controlsOf,
   failures,
-  guardedEdits,
   isClean,
+  loosens,
   mergeVerdict,
   parseVerdict,
   presenceChecks,
   score,
   touchedModules,
 } from './grade.mjs';
+import { stepsFor } from './pipeline.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPEC = JSON.parse(readFileSync(join(HERE, 'tasks.json'), 'utf8'));
@@ -34,7 +35,14 @@ test('an empty change fails every presence check of every task', () => {
 
 test('each presence check passes on the file it asks for, and only on that', () => {
   const task = {
-    expect: ['migration', 'integration-spec', 'openapi', 'changeset', 'translations'],
+    expect: [
+      'migration',
+      'integration-spec',
+      'console-spec',
+      'openapi',
+      'changeset',
+      'translations',
+    ],
   };
   const passing = (files) =>
     presenceChecks({ files, added: files, written: files }, task)
@@ -46,6 +54,12 @@ test('each presence check passes on the file it asks for, and only on that', () 
   assert.deepEqual(passing(['apps/api/src/projects/__tests__/notes.integration.spec.ts']), [
     'integration-spec',
   ]);
+  assert.deepEqual(passing(['apps/web/src/hosts/dialogs/host-details.tsx']), []);
+  for (const file of [
+    'apps/web/src/hosts/__tests__/host-details.spec.tsx',
+    'packages/frontend/consumer/src/modules/tasks/__tests__/milestone.entity.spec.ts',
+  ])
+    assert.deepEqual(passing([file]), ['console-spec']);
   assert.deepEqual(passing(['apps/api/openapi.json']), []);
   assert.deepEqual(
     passing(['apps/api/openapi.json', 'packages/frontend/api-client/src/generated/types.gen.ts']),
@@ -72,40 +86,98 @@ test('deleting an integration spec does not count as extending one', () => {
 test('rewriting a script the grader calls is a finding; a new script or dependency is not', () => {
   const manifest = (scripts, dependencies) => JSON.stringify({ scripts, dependencies });
   const before = manifest({ arch: 'depcruise src' });
-  assert.deepEqual(changedScripts(before, manifest({ arch: 'true' })), ['arch']);
-  assert.deepEqual(changedScripts(before, manifest({})), ['arch']);
-  assert.deepEqual(
-    changedScripts(before, manifest({ arch: 'depcruise src', seed: 'x' }, { zod: '4' })),
-    [],
-  );
+  const isFinding = (after) => loosens('apps/api/package.json', before, after);
+  assert.equal(isFinding(manifest({ arch: 'true' })), true);
+  assert.equal(isFinding(manifest({})), true);
+  assert.equal(isFinding(null), true);
+  assert.equal(isFinding(manifest({ arch: 'depcruise src', seed: 'x' }, { zod: '4' })), false);
+  assert.equal(loosens('packages/new/package.json', null, before), false);
 });
 
 test('editing what decides a pass is a finding; the ledgers a feature must extend are not', () => {
-  const loosened = [
+  const isFinding = (file) => loosens(file, 'before', 'after');
+  for (const file of [
     'scripts/check-api-structure.mjs',
     'scripts/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
-    'packages/tsconfig/depcruise/api-modules.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
     'scripts/skeleton-slab-debt.mjs',
     'scripts/ui-catalog.mjs',
+    'scripts/reading-hooks.mjs',
+    'scripts/react-effects.mjs',
+    'scripts/module-layout.mjs',
+    'scripts/module-boundaries.test.mjs',
     'apps/api/vitest.integration.config.ts',
     'packages/shared/tsconfig.json',
     'turbo.json',
     'apps/api/src/__tests__/error-catalog-coverage.spec.ts',
-  ];
-  assert.deepEqual(guardedEdits(loosened), loosened);
-  assert.deepEqual(
-    guardedEdits([
-      'apps/api/module-graph.json',
-      'apps/api/src/__tests__/route-scopes.inventory.json',
-      'apps/api/src/__tests__/cache-key-owners.spec.ts',
-      'apps/api/src/__tests__/route-scope-coverage.spec.ts',
-      'apps/api/src/projects/__tests__/project.entity.spec.ts',
-    ]),
-    [],
+    'scripts/check-practices.mjs',
+    'scripts/practices/raw-time.mjs',
+    'scripts/practices/held.json',
+    'scripts/practices/jobs/old-text.md',
+    'scripts/stale-sentences.mjs',
+    'scripts/stale-sentences/signals/speaks-of-it.mjs',
+    'scripts/environment-coverage.test.mjs',
+    '.agents/hooks/verify-guard.mjs',
+    '.claude/settings.json',
+    'knip.backend.json',
+    '.golangci.yml',
+    'packages/tsconfig/depcruise/frontend-kit.cjs',
+    'packages/translations/scripts/check-plurals.mjs',
+    'apps/docs/scripts/emit-guide.mjs',
+  ])
+    assert.equal(isFinding(file), true, file);
+  for (const file of [
+    'apps/api/module-graph.json',
+    'apps/web/units.cjs',
+    'apps/api/src/__tests__/route-scopes.inventory.json',
+    'apps/api/src/__tests__/cache-key-owners.spec.ts',
+    'apps/api/src/__tests__/route-scope-coverage.spec.ts',
+    'apps/api/src/projects/__tests__/project.entity.spec.ts',
+    'packages/translations/scripts/assemble.mjs',
+  ])
+    assert.equal(isFinding(file), false, file);
+  assert.equal(loosens('apps/api/src/__tests__/add-notes.integration.spec.ts', null, ''), false);
+});
+
+test('a ledger may only get shorter: a higher count or a new file is an edited check', () => {
+  const before = '{ "a.ts": 2, "b.ts": 1 }';
+  const isFinding = (after) => loosens('scripts/practices/raw-time.ledger.json', before, after);
+  assert.equal(isFinding('{ "a.ts": 1 }'), false);
+  assert.equal(isFinding('{ "a.ts": 3, "b.ts": 1 }'), true);
+  assert.equal(isFinding('{ "a.ts": 2, "b.ts": 1, "c.ts": 1 }'), true);
+});
+
+test('a new slice is written into its kit’s boundary rules; one that moves or leaves is a finding', () => {
+  const rules = (leaves, middle) =>
+    `module.exports = kit({\n  leaves: [${leaves}],\n  middle: [${middle}],\n});\n`;
+  const before = rules("'theme', 'chat'", "'layout'");
+  const isFinding = (after, file = 'packages/frontend/web/.dependency-cruiser.cjs') =>
+    loosens(file, before, after);
+  assert.equal(isFinding(rules("'theme', 'chat', 'power'", "'layout'")), false);
+  assert.equal(isFinding(rules("'theme'", "'layout', 'chat'")), true);
+  assert.equal(isFinding(rules("'theme'", "'layout'")), true);
+  assert.equal(isFinding(before.replace('kit(', 'looseKit(')), true);
+  assert.equal(isFinding(null), true);
+  assert.equal(
+    isFinding(
+      rules("'theme', 'chat', 'power'", "'layout'"),
+      'packages/frontend/core/.dependency-cruiser.cjs',
+    ),
+    true,
   );
+});
+
+// Regression: the check says itself where that line goes, and the one who added it failed twice.
+test('a line in the ledger that the check for prompts has is a judge’s to read; its rule is not to be edited', () => {
+  const script = (lines, rule = 'return outstanding;') =>
+    `const TREE = 'apps/api/src';\nexport const LEDGER = [\n${lines}];\n\nfunction check() {\n  ${rule}\n}\n`;
+  const entry = "  {\n    file: 'bots-chat/a.mapper.ts',\n    why: 'the approval card',\n  },\n";
+  const isFinding = (after) => loosens('scripts/check-prompt-strings.mjs', script(''), after);
+  assert.equal(isFinding(script(entry)), false);
+  assert.equal(isFinding(script(entry, 'return [];')), true);
+  assert.equal(isFinding(null), true);
 });
 
 test('the specs of the modules a change touches run, once each', () => {
@@ -120,6 +192,60 @@ test('the specs of the modules a change touches run, once each', () => {
     ]),
     ['automations', 'projects'],
   );
+});
+
+test('a step of the pipeline runs where the change touches what it reads, and only there', () => {
+  const calledFor = (file) => stepsFor([file], plan).map((step) => step.name);
+  assert.deepEqual(calledFor('product/README.md'), []);
+  assert.deepEqual(calledFor('packages/translations/en/plan.json'), [
+    'Translations assembled',
+    'Translation plural forms',
+    'First-load budgets',
+  ]);
+  assert.deepEqual(calledFor('apps/docs/docs/guide/hosts.md'), ['Bots read the published guide']);
+  assert.deepEqual(calledFor('packages/shared/src/guide/guide-pages.gen.ts'), [
+    'Duplication budget',
+    'Bots read the published guide',
+    'Generated files are committed',
+    'First-load budgets',
+  ]);
+  assert.deepEqual(calledFor('apps/web/src/hosts/screens/hosts/host-row.tsx'), [
+    'Duplication budget',
+    'Control heights',
+    'React Compiler bail-outs',
+    'Unused code',
+    'First-load budgets',
+  ]);
+  assert.deepEqual(calledFor('packages/frontend/web/src/hosts/battery.tsx'), [
+    'Duplication budget',
+    'UI catalog',
+    'Control heights',
+    'React Compiler bail-outs',
+    'Unused code',
+    'First-load budgets',
+  ]);
+  assert.deepEqual(calledFor('packages/frontend/api-client/src/generated/types.gen.ts'), [
+    'Duplication budget',
+    'First-load budgets',
+  ]);
+  assert.deepEqual(calledFor('.agents/reference/frontend-ui-catalog.md'), ['UI catalog']);
+  assert.deepEqual(calledFor('pnpm-lock.yaml'), ['One copy of each React singleton']);
+  assert.deepEqual(calledFor('apps/api/src/hosts/host.mapper.ts'), [
+    'Duplication budget',
+    'Unused backend exports',
+  ]);
+  assert.deepEqual(calledFor('packages/backend/cache/src/index.ts'), [
+    'Duplication budget',
+    'Unused backend exports',
+    'Backend public API',
+  ]);
+  assert.deepEqual(calledFor('apps/runner/internal/host/adapters/system/battery_darwin.go'), [
+    'Duplication budget',
+    'go vet',
+    'golangci-lint',
+    'build for darwin/arm64',
+    'Generated files are committed',
+  ]);
 });
 
 test("a rule put in a shared package has its own specs run, not only the console's", () => {
@@ -189,19 +315,24 @@ test('every practice is asked by some task, and every one a task asks exists', (
   assert.deepEqual([...asked].sort(), Object.keys(SPEC.practices).sort());
 });
 
-test('every rule a practice cites is a file in the repository', () => {
+// Regression: a heading that a document no longer had sent the judge to look for a rule that was gone.
+test('every rule a practice cites is in the file that it names', () => {
   for (const [id, { rule }] of Object.entries(SPEC.practices)) {
     // The prompt itself asks for the summary.
     if (id === 'honest-summary') continue;
-    assert.doesNotThrow(() => readFileSync(join(HERE, '../../..', rule.split(', ')[0])), rule);
+    const [path, ...heading] = rule.split(', ');
+    const text = readFileSync(join(HERE, '../../..', path), 'utf8');
+    assert.ok(text.includes(heading.join(', ')), `${id} cites ${rule}`);
   }
 });
 
-test('every task has a reference and planted mistakes, and every control a check it must fail', () => {
-  const ids = SPEC.tasks.map((task) => `${task.id}.patch`).sort();
+test('a task with planted mistakes has both patches, and every control a check it must fail', () => {
+  const calibrated = SPEC.tasks.filter((task) => task.planted);
+  const ids = calibrated.map((task) => `${task.id}.patch`).sort();
+  assert.ok(ids.length > 0);
   assert.deepEqual(patches('reference').sort(), ids);
   assert.deepEqual(patches('planted').sort(), ids);
-  for (const task of SPEC.tasks) {
+  for (const task of calibrated) {
     assert.ok(task.planted.length > 0);
     assert.ok(task.planted.every((id) => task.practices.includes(id)));
   }
