@@ -7,6 +7,9 @@ import {
 import { HighlightedCode, useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
+/** A long command scrolls on its own, so the choices under it stay in sight. */
+const COMMAND = 'scrollbar-thin max-h-[24dvh] overflow-y-auto';
+
 /**
  * What a permission asks about, the hero of its card. A command is the
  * command itself, coloured as shell, under the agent's own words for it; an
@@ -27,7 +30,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
       ...prompt.detail,
       ...(prompt.cut === 'bottom' ? ['…'] : []),
     ].join('\n');
-    return said ? <ApprovalCommand>{said}</ApprovalCommand> : null;
+    return said ? <ApprovalCommand className={COMMAND}>{said}</ApprovalCommand> : null;
   }
 
   if (call.kind === 'command' && call.target) {
@@ -36,7 +39,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
         {call.description ? (
           <p className="m-0 text-[13.5px] text-fg-muted leading-normal">{call.description}</p>
         ) : null}
-        <ApprovalCommand>
+        <ApprovalCommand className={COMMAND}>
           <HighlightedCode code={call.target} language="bash" />
         </ApprovalCommand>
       </div>
@@ -61,5 +64,5 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
     );
   }
 
-  return <ApprovalCommand>{call.target ?? call.label}</ApprovalCommand>;
+  return <ApprovalCommand className={COMMAND}>{call.target ?? call.label}</ApprovalCommand>;
 }
