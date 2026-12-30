@@ -139,7 +139,8 @@ var runOf = map[string]string{
 	"agent_thought_chunk": "thought",
 }
 
-// chatReader reads one session's updates from its start.
+// chatReader reads one session's updates, from its start or from where a turn
+// opens (OpensTurn).
 type chatReader struct {
 	// at is where the line being read starts in the file.
 	at int64
