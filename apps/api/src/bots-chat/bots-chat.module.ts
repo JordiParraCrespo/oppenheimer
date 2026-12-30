@@ -64,11 +64,6 @@ import { BotHostCommandToolsFactory } from './application/hosts/bot-host-command
 import { BotHostSettingsToolsFactory } from './application/hosts/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from './application/hosts/bot-host-target.resolver';
 import { BotHostToolsFactory } from './application/hosts/bot-host-tools.factory';
-import { BotMailAccountsResolver } from './application/mail/bot-mail-accounts.resolver';
-import { BotMailChatFilesResolver } from './application/mail/bot-mail-chat-files.resolver';
-import { BotMailOrganizeToolsFactory } from './application/mail/bot-mail-organize-tools.factory';
-import { BotMailToolsFactory } from './application/mail/bot-mail-tools.factory';
-import { BotMailWriteToolsFactory } from './application/mail/bot-mail-write-tools.factory';
 import { BotDreamResolver } from './application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from './application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from './application/memory/bot-summary-trigger.policy';
@@ -78,6 +73,8 @@ import { BotEffectToolsFactory } from './application/messages/bot-effect-tools.f
 import { BotImageToolsFactory } from './application/messages/bot-image-tools.factory';
 import { BotMessageAttachmentsResolver } from './application/messages/bot-message-attachments.resolver';
 import { BotOpeningMediaResolver } from './application/messages/bot-opening-media.resolver';
+import { BotOwnImagesResolver } from './application/messages/bot-own-images.resolver';
+import { BotShownImagesResolver } from './application/messages/bot-shown-images.resolver';
 import { BotSuggestionResolver } from './application/messages/bot-suggestion.resolver';
 import { BotVisualToolsFactory } from './application/messages/bot-visual-tools.factory';
 import { BotNoticeToolsFactory } from './application/notices/bot-notice-tools.factory';
@@ -107,6 +104,7 @@ import { BotSkillToolsFactory } from './application/skills/bot-skill-tools.facto
 import { BotSubscriptionSubjectResolver } from './application/subscriptions/bot-subscription-subject.resolver';
 import { BotWatchToolsFactory } from './application/subscriptions/bot-watch-tools.factory';
 import { BotGuideToolsFactory } from './application/tools/bot-guide-tools.factory';
+import { BotMailAccountsResolver } from './application/tools/bot-mail-accounts.resolver';
 import { BotSelfToolsFactory } from './application/tools/bot-self-tools.factory';
 import type { BotToolArea } from './application/tools/bot-tool.factory';
 import {
@@ -130,8 +128,6 @@ import { BotTurnKeyFailoverResolver } from './application/turns/bot-turn-key-fai
 import { BotTurnOpeningResolver } from './application/turns/bot-turn-opening.resolver';
 import { TurnCancelWatchFactory } from './application/turns/turn-cancel-watch.factory';
 import { TurnWriteFactory } from './application/turns/turn-write.factory';
-import { BotProductToolsFactory } from './application/web/bot-product-tools.factory';
-import { BotWebToolsFactory } from './application/web/bot-web-tools.factory';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_ATTACHMENT_FILES,
@@ -146,12 +142,15 @@ import {
   BOT_HOST_TURNS,
   BOT_LEDGER_READER,
   BOT_LOOP_REPOSITORY,
+  BOT_MAIL_ACCOUNTS,
   BOT_MEMORY_DREAM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
   BOT_NOTICE_REPOSITORY,
   BOT_OPENING_MEDIA_READERS,
+  BOT_OWN_IMAGES,
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_QUESTION_REPOSITORY,
+  BOT_SHOWN_IMAGES,
   BOT_SKILL_REVIEWS,
   BOT_STALL_CHECKS,
   BOT_STREAM,
@@ -161,7 +160,6 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
-  WEB_PAGE,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
@@ -314,7 +312,6 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
-import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
   INNER_BOT_ENGINE,
@@ -609,6 +606,8 @@ const queryHandlers: Provider[] = [
     },
     BotApprovalStartedPolicy,
     BotMessageAttachmentsResolver,
+    { provide: BOT_OWN_IMAGES, useClass: BotOwnImagesResolver },
+    { provide: BOT_SHOWN_IMAGES, useClass: BotShownImagesResolver },
     BotSteeringFactory,
     TurnWriteFactory,
     BotTurnFailureReportPolicy,
@@ -686,26 +685,20 @@ const queryHandlers: Provider[] = [
     BotAutomationWriteToolsFactory,
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
-    BotWebToolsFactory,
-    BotProductToolsFactory,
     BotVisualToolsFactory,
     BotEffectToolsFactory,
     BotArtifactToolsFactory,
     BotImageToolsFactory,
-    BotMailToolsFactory,
     BotWhatsappToolsFactory,
     BotWhatsappGrantToolsFactory,
     BotWhatsappAccountsResolver,
     BotTelegramToolsFactory,
-    BotMailWriteToolsFactory,
-    BotMailOrganizeToolsFactory,
     BotMailAccountsResolver,
-    BotMailChatFilesResolver,
+    { provide: BOT_MAIL_ACCOUNTS, useExisting: BotMailAccountsResolver },
     BotPeerImagesResolver,
     BotChatImageResolver,
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
-    { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,
@@ -766,8 +759,16 @@ const queryHandlers: Provider[] = [
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
   // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
-  // `BotToolAreaRegistry` is what a submodule reaches across to contribute its tools.
-  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG, BotToolAreaRegistry],
+  // The rest is for the modules in `modules/`: where they contribute their tools, the Gmail
+  // account a call names, and the chat's images.
+  exports: [
+    BOT_LEDGER_READER,
+    BOT_MAIL_ACCOUNTS,
+    BOT_OWN_IMAGES,
+    BOT_SHOWN_IMAGES,
+    BOT_TOOL_CATALOG,
+    BotToolAreaRegistry,
+  ],
 })
 export class BotsChatModule {
   /**
