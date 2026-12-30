@@ -345,7 +345,7 @@ export interface InstallMethod {
  * `submit` is typed after `pasteGapMs`: a CLI that reads an Enter arriving
  * with the paste as part of the paste leaves the message unsent.
  *
- * The values are herdr-core's defaults, but for a CLI that takes another key (Grok's stop).
+ * The values are herdr-core's defaults, but for a CLI that takes another key (Grok's and Hermes' stop).
  */
 export interface CodingAgentInput {
   /** The keys that send what was typed. */
@@ -359,6 +359,12 @@ export interface CodingAgentInput {
    * Absent: once is enough. The chat reads it through `stopAgainMsOf`.
    */
   readonly stopAgainMs?: number;
+  /**
+   * `stop` quits the CLI when it comes twice within this long, in milliseconds,
+   * or at an empty prompt, so the chat never presses it twice within this
+   * long, nor at the prompt (Hermes). Absent: a second does not quit it. The chat reads it through `stopQuitsMsOf`.
+   */
+  readonly stopQuitsMs?: number;
   /** How long to wait between the paste and `submit`, in milliseconds. */
   readonly pasteGapMs: number;
   /**

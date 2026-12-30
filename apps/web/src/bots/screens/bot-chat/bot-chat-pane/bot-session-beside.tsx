@@ -5,6 +5,7 @@ import { useSession } from '@oppenheimer/frontend-consumer/react';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { focusOnMount } from '../../../lib/focus-on-mount';
 
 /** The dot of each tone, as the session's own bar colours it. */
 const DOTS = {
@@ -17,9 +18,6 @@ const DOTS = {
   done: 'completed',
 } as const satisfies Record<SessionDotTone, StatusState>;
 
-/** The link that opened the session may be covered by it, so the focus moves here. */
-const focusOnMount = (button: HTMLElement | null) => button?.focus();
-
 /**
  * One session beside the bot's chat, under a head with its name: back to the
  * activity panel when that is what it stands over, else a close, its state, its
@@ -30,12 +28,14 @@ const focusOnMount = (button: HTMLElement | null) => button?.focus();
 export function BotSessionBeside({
   sessionId,
   overPanel,
+  sidebarToggle,
   onClose,
   children,
 }: {
   sessionId: string;
   /** The activity panel is on, so closing the session shows it again. */
   overPanel: boolean;
+  sidebarToggle?: ReactNode;
   onClose: () => void;
   children: (controlsIn: HTMLElement | null) => ReactNode;
 }) {
@@ -52,12 +52,14 @@ export function BotSessionBeside({
       className="flex min-h-0 min-w-0 flex-1 flex-col border-border-subtle border-l"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 border-border-subtle border-b px-3">
+        {sidebarToggle}
         <IconButton
           size="sm"
           variant="quiet"
           aria-label={leave}
           title={leave}
           onClick={onClose}
+          // The link that opened the session may be covered by it.
           ref={focusOnMount}
         >
           {overPanel ? <ArrowLeft /> : <X />}

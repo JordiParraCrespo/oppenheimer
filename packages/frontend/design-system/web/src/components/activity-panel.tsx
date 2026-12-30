@@ -11,7 +11,9 @@ import { Disclosure, DisclosurePanel, DisclosureTrigger } from './disclosure';
  * each a heading over rows of one shape (an icon on a tile, a name, up to two
  * quieter lines under it). A section with nothing to say is left out by its
  * caller, never drawn empty; a long one ends in a way to all of it
- * (`ActivityPanelMore`). It takes the ground of the pane it stands in, which
+ * (`ActivityPanelMore`). The sections stand in an `ActivityPanelBody`, which
+ * alone scrolls, so who the bot is and the tabs stay in sight; only a window
+ * too short to hold both (under 520px) scrolls the whole panel. It takes the ground of the pane it stands in, which
  * its caller paints.
  */
 function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
@@ -19,7 +21,26 @@ function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
     <aside
       data-slot="activity-panel"
       className={cn(
-        'flex h-full w-88 min-w-0 flex-col gap-5 overflow-y-auto border-l border-border-subtle px-4 pt-3 pb-6 text-fg',
+        'no-scrollbar flex h-full w-88 min-w-0 flex-col gap-5 overflow-hidden border-l border-border-subtle px-4 pt-3 text-fg [@media(max-height:519px)]:overflow-y-auto',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * What the panel lists, under its head and tabs: the part that scrolls. It
+ * reaches the panel's edges, so a row's focus ring is not cut, and draws no
+ * scrollbar, as the sidebar's lists do: a bar takes width, and the rows would
+ * move when the list grows past the panel. Give it a `key` per tab, so each opens at its top.
+ */
+function ActivityPanelBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="activity-panel-body"
+      className={cn(
+        'no-scrollbar -mx-4 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-6 [@media(max-height:519px)]:flex-none [@media(max-height:519px)]:overflow-visible',
         className,
       )}
       {...props}
@@ -29,13 +50,15 @@ function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
 
 /**
  * The panel's top: the bot's face with its edit control on the corner, its
- * name, and one line of state. `action` stands at the top right (a close).
+ * name, and one line of state. `leading` stands at the top left (its menu),
+ * `action` at the top right (a close).
  */
 function ActivityPanelHead({
   avatar,
   edit,
   name,
   status,
+  leading,
   action,
   className,
   ...props
@@ -44,26 +67,31 @@ function ActivityPanelHead({
   edit?: React.ReactNode;
   name: React.ReactNode;
   status?: React.ReactNode;
+  leading?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
     <header
       data-slot="activity-panel-head"
-      className={cn('flex flex-col items-center', className)}
+      className={cn('relative -mb-1 flex shrink-0 flex-col items-center pt-3.5', className)}
       {...props}
     >
-      <div className="flex h-8 w-full items-center justify-end">{action}</div>
+      {/* In the corners, beside the face and not over it. */}
+      <div className="absolute -inset-x-1 top-0 z-10 flex items-center">
+        {leading}
+        <span className="ml-auto flex">{action}</span>
+      </div>
       <div className="relative">
         {avatar}
         {edit ? (
-          <span className="absolute -right-2.5 -bottom-2 flex rounded-pill bg-chat-ground p-1">{edit}</span>
+          <span className="absolute -right-2.25 -bottom-1.75 flex">{edit}</span>
         ) : null}
       </div>
-      <h2 className="m-0 mt-4 max-w-full truncate text-[20px] leading-tight font-medium tracking-[-0.012em]">
+      <h2 className="m-0 mt-3 max-w-full truncate text-h3 font-semibold">
         {name}
       </h2>
       {/* Its line is kept while the state is read, so what is under it never moves. */}
-      <div className="mt-1 flex min-h-5 max-w-full items-center text-[13.5px] text-fg-muted">{status}</div>
+      <div className="flex min-h-5.25 max-w-full items-center text-[14px] text-fg-muted">{status}</div>
     </header>
   );
 }
@@ -234,4 +262,4 @@ function ActivityFeedRow({
   );
 }
 
-export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelHead, ActivityPanelMore, ActivityPanelRow, ActivityPanelSection, ActivityPanelText };
+export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelBody, ActivityPanelHead, ActivityPanelMore, ActivityPanelRow, ActivityPanelSection, ActivityPanelText };

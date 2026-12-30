@@ -12,7 +12,7 @@ import { lowestRow } from './screen-rows';
  * hands it to the chat.
  */
 export interface ChatActivity {
-  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode, and Qwen Code between its phrases). */
+  /** None where the agent shows no words of its own (OpenCode, ZCode, and Qwen Code between its phrases), or only names the call the chat draws already (Hermes). */
   verb: string | null;
   /** The counts after the word, without the "esc to interrupt" hint; none when it shows none. */
   detail: string | null;

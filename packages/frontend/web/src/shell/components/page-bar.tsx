@@ -1,4 +1,10 @@
-import { ChatHeader, cn, IconButton, useSidebar } from '@oppenheimer/design-system-web';
+import {
+  ChatHeader,
+  cn,
+  IconButton,
+  type IconButtonProps,
+  useSidebar,
+} from '@oppenheimer/design-system-web';
 import { PanelLeft } from '@oppenheimer/design-system-web/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,15 +17,20 @@ const FLOATING =
  * The quiet panel glyph that folds the sidebar away and back (⌘B does the
  * same). The shell leads every console page's bar with it; a screen that
  * draws a toolbar of its own (`staticData.bar: 'own'`, a pull request's)
- * leads that toolbar with it.
+ * leads that toolbar with it. A bot's chat has no bar: it stands in a corner
+ * over the messages (`variant="floating"`).
  */
-export function SidebarToggle({ className }: { className?: string }) {
+export function SidebarToggle({
+  className,
+  variant = 'quiet',
+  size = 'sm',
+}: Pick<IconButtonProps, 'variant' | 'size'> & { className?: string }) {
   const { t } = useTranslation();
   const { toggleSidebar } = useSidebar();
   return (
     <IconButton
-      variant="quiet"
-      size="sm"
+      variant={variant}
+      size={size}
       // Over an image a screen lays under the whole pane it stands on a frosted chip.
       data-pane-chrome
       className={className}
@@ -41,7 +52,7 @@ export function FloatingSidebarToggle() {
   return <SidebarToggle className={FLOATING} />;
 }
 
-/** The terminal's ground with a hairline under it (`tone="ground"`), the bar a session or a bot's chat stands under. */
+/** The terminal's ground with a hairline under it (`tone="ground"`), the bar a session stands under. */
 const GROUND_BAR = 'border-b border-border-subtle bg-term-bg';
 
 /**
@@ -60,8 +71,8 @@ const TAB_BAR = `h-(--tab-bar-h) ${GROUND_BAR} [--chat-tab-ground:var(--term-bg)
 
 /**
  * The page bar with something in its slots, for a route that declares
- * `staticData.bar: 'own'` (a bot's chat): the sidebar toggle, then
- * `leading` (a bot's face), `title` and its `meta` in the free width, the run
+ * `staticData.bar: 'own'` (a session): the sidebar toggle, then
+ * `leading`, `title` and its `meta` in the free width, the run
  * `status`, the view `tabs` and the `actions` on the right. A page with
  * nothing to put there renders none: the shell draws the toggle alone.
  *
@@ -89,7 +100,8 @@ export function PageBar({
    * `chrome`: the bar is a strip of open tabs (`ChatTabStrip`) at the tab
    * bar's height (`--tab-bar-h`), on the terminal's ground (`TAB_BAR`).
    * `ground`: the page bar on the terminal's ground with its hairline
-   * (`GROUND_BAR`), over a session or a bot's chat without tabs.
+   * (`GROUND_BAR`), over a session without tabs, or a
+   * bot's chat that could not be read.
    */
   tone?: 'page' | 'chrome' | 'ground';
   /** The bar's ground and edge, when the page under it is not the shell's (a session's terminal). */

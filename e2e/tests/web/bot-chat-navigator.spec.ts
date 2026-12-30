@@ -6,7 +6,7 @@ import { provisionedUser, signInAs } from '../../support/web';
  * Your messages to a bot as marks in the chat's margin, over a conversation
  * longer than the window the API answers with. What breaks this: a strip with
  * no height or drawn over the messages, a press that leaves the chat where it
- * was or that the chat's follow pulls back to its end, older messages that
+ * was, puts the message behind the bot's face, or that the chat's follow pulls back to its end, older messages that
  * come in without their marks, a tall strip that
  * takes the wheel from the chat, or a strip left on a chat with no margin.
  */
@@ -46,6 +46,11 @@ test('the marks in a bot’s chat preview its messages and jump to them', async 
   await mark(count - 9).click();
   await expect(mark(count - 9)).toHaveAttribute('aria-current', 'location');
   await expect(message(count - 9)).toBeInViewport();
+  // Under the bot's face, not behind it.
+  const faceBox = await page.locator('[data-slot="chat-face"]').boundingBox();
+  const landed = await message(count - 9).boundingBox();
+  if (!faceBox || !landed) throw new Error('the face or the message has no box');
+  expect(landed.y).toBeGreaterThanOrEqual(faceBox.y + faceBox.height);
   await expect(message(count - 1)).not.toBeInViewport();
 
   // The oldest message the chat has read: going there reads the ones before

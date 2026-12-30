@@ -1,4 +1,12 @@
 import type { CodingAgentId } from '../agents/catalog.js';
+import {
+  type ChatAnswer,
+  type KeyedQuestion,
+  ownWords,
+  type QuestionPicker,
+  UNANSWERED,
+} from './question-picker.js';
+import { ZCODE_QUESTIONS } from './zcode-question.js';
 
 /**
  * The keys that answer the decisions a session waits on, the way a person
@@ -11,25 +19,6 @@ import type { CodingAgentId } from '../agents/catalog.js';
  * redraw ({@link QuestionPicker.gapMs}): it reads the next key against what it
  * drew, and two keys in one read are not two presses.
  */
-
-/** What the person chose for one question: the options picked, by index, and an answer of their own. */
-export interface ChatAnswer {
-  picks: readonly number[];
-  /** Their own words, in place of an option (single) or beside the picks (several). */
-  other: string | null;
-}
-
-/** The part of a question its keys depend on. */
-export interface KeyedQuestion {
-  multiSelect: boolean;
-  options: readonly unknown[];
-}
-
-/** How one agent's question picker is answered: the keys, one write each, and the gap between two. */
-export interface QuestionPicker {
-  keys(questions: readonly KeyedQuestion[], answers: readonly ChatAnswer[]): string[];
-  gapMs: number;
-}
 
 /**
  * The gap between the keys that answer Claude Code's picker: it redraws after
@@ -44,12 +33,6 @@ const LEFT = '\u001b[D';
 const ENTER = '\r';
 const SPACE = ' ';
 const TAB = '\t';
-
-/** The person's own words for a picker's field, or none. A newline in them would be Enter, so it becomes a space. */
-const ownWords = (answer: ChatAnswer): string | null =>
-  answer.other?.replace(/\s*\n\s*/g, ' ').trim() || null;
-
-const UNANSWERED: ChatAnswer = { picks: [], other: null };
 
 const PASTE_START = '\u001b[200~';
 const PASTE_END = '\u001b[201~';
@@ -278,6 +261,29 @@ function grokQuestionKeys(
   });
 }
 
+/**
+ * The keys that answer Hermes' `clarify`, one write each. Played into 1.1.0 in
+ * tmux: one choice is answered by its number, which moves on; several are
+ * ticked by their numbers, and Enter moves on. The row after the options takes
+ * the person's words: its number, the words, Enter, with one more Enter before
+ * the words where several go. The last question sends: no review.
+ */
+function hermesQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const own = String(question.options.length + 1);
+    if (question.multiSelect) {
+      const ticks = answer.picks.map((pick) => String(pick + 1));
+      return [...ticks, ...(other ? [own, ENTER, pasted(other), ENTER] : [ENTER])];
+    }
+    return other ? [own, pasted(other), ENTER] : [String((answer.picks[0] ?? 0) + 1)];
+  });
+}
+
 const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
   keys: questionKeys,
   gapMs: QUESTION_KEY_GAP_MS,
@@ -297,6 +303,8 @@ const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   antigravity: { keys: antigravityQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   qwen: QWEN_QUESTIONS,
   grok: { keys: grokQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  zcode: ZCODE_QUESTIONS,
+  hermes: { keys: hermesQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
 };
 
 /**

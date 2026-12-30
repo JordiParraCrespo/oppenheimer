@@ -8,7 +8,13 @@ import {
 } from '@oppenheimer/design-system-web';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { bracketedOf, clearOf, stopAgainMsOf, stopOf } from '@oppenheimer/shared/agents';
+import {
+  bracketedOf,
+  clearOf,
+  stopAgainMsOf,
+  stopOf,
+  stopQuitsMsOf,
+} from '@oppenheimer/shared/agents';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -108,6 +114,7 @@ export function SessionTerminal({
       bracketed: bracketedOf(agent),
       stop: stopOf(agent),
       stopAgainMs: stopAgainMsOf(agent),
+      stopQuitsMs: stopQuitsMsOf(agent),
       permission: permissionPromptOf(agent),
     },
     onEnd: refresh,

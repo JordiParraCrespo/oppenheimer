@@ -16,7 +16,8 @@ import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
  * this: a bot whose host is away reading as connected, a tab that draws
  * another's rows, an archived skill listed as one in use, a read that failed
- * drawn as an empty tab, or a tab with no way to where it is changed.
+ * drawn as an empty tab, a tab with no way to where it is changed, a head or
+ * tabs that scroll away with the list, or a focus left under the panel.
  */
 
 vi.mock('react-i18next', async (importOriginal) => ({
@@ -24,7 +25,10 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
 }));
 
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
+  useRouterState: () => '/bots/bot-1',
   Link: ({ to, params, ...props }: { to: string; params: { botId: string } }) => (
     <a href={to.replace('$botId', params.botId)} {...props} />
   ),
@@ -85,12 +89,14 @@ const app = kernelResolving((token) => {
 });
 
 const onClose = vi.fn();
-const open = () =>
+const open = ({ coversChat = false } = {}) =>
   render(
     <QueryClientProvider client={queryClient}>
       <OppenheimerProvider app={app}>
         <BotActivityPanel
           bot={bot}
+          coversChat={coversChat}
+          onDuplicate={() => undefined}
           onOpenFeed={() => undefined}
           onOpenSession={() => undefined}
           onClose={onClose}
@@ -135,6 +141,39 @@ describe('BotActivityPanel', () => {
     expect(linksTo('/bots/bot-1/settings/profile')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.hide' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the focus where it covers the face that opened it, and nowhere else', () => {
+    open();
+    expect(document.activeElement).toBe(document.body);
+    cleanup();
+    open({ coversChat: true });
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'bots.chat.panel.hide' }),
+    );
+  });
+
+  it('scrolls the list alone, under the face and the tabs', () => {
+    open();
+    const body = document.querySelector('[data-slot="activity-panel-body"]');
+    expect(body).not.toBeNull();
+    expect(body?.contains(screen.getByRole('heading', { name: 'Juno' }))).toBe(false);
+    expect(
+      body?.contains(screen.getByRole('button', { name: 'bots.chat.panel.tabs.memory' })),
+    ).toBe(false);
+  });
+
+  it('opens the settings and asks before a delete, from its menu', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.chat.settings' }));
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/bots/$botId/settings/profile',
+      params: { botId: 'bot-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.chat.delete' }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
   });
 
   it('says the host is offline', async () => {
@@ -208,5 +247,8 @@ describe('BotActivityPanel', () => {
       'bots.settings.memory.loadFailed',
     );
     expect(screen.queryByText('bots.chat.panel.noFacts')).toBeNull();
+    openTab('skills');
+    expect(await screen.findByText('/triage')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

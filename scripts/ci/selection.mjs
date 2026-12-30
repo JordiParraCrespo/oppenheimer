@@ -127,8 +127,11 @@ export const OWNED_PATHS = [
   ],
   // A spec of the API's asks this test whether it still tries a rule that has no case there.
   [/^scripts\/checks\/api\/structure\.test\.mjs$/, '@oppenheimer/api'],
-  // The type check of `e2e` reads it by its path, so nothing in its manifest says so.
-  [/^packages\/shared\/src\/sessions\/question-keys\.ts$/, '@oppenheimer/e2e'],
+  // The type check of `e2e` reads these by their path, so nothing in its manifest says so.
+  [
+    /^packages\/shared\/src\/sessions\/(question-keys|question-picker|zcode-question|terminal-cells)\.ts$/,
+    '@oppenheimer/e2e',
+  ],
 ];
 
 const EVALS = '@oppenheimer/evals';
@@ -214,7 +217,7 @@ const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
   /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
-  /^scripts\/lib\/(check|checkout|text)\.mjs$/,
+  /^scripts\/lib\/(check|checkout|rule-check|source-file|text)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

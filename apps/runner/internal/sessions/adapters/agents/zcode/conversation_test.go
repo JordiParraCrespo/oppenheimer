@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,6 +141,34 @@ func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 	chattest.Eventually(t, "the later reply", func() bool { return lastText(sink) == "Anything else?" })
 }
 
+// What breaks this: a question answered with the keys of another agent's picker,
+// or one that takes several answers shown as taking one.
+func TestAZCodeQuestionNamesItsOwnPicker(t *testing.T) {
+	z := newDatabase(t)
+	dir := t.TempDir()
+	start := time.UnixMilli(1_795_000_000_000)
+	z.conversation(t, "sess_mine", dir, start.UnixMilli()+10)
+	z.message(t, "sess_mine", "msg_a", start.UnixMilli()+1,
+		`{"role":"assistant","time":{"created":1795000000003,"completed":1795000000009},"modelId":"glm-5.4"}`,
+		`{"type":"tool","callID":"call_1","tool":"AskUserQuestion","state":{"status":"completed","input":{"questions":[{"question":"Which checks?","header":"Checks","multiSelect":true,"options":[{"label":"Lint","description":"Biome"},{"label":"Types","description":"tsc"}]}]},"output":"User has answered your questions: \"Which checks?\"=\"Lint, Types\".","metadata":{},"time":{"start":1795000000004,"end":1795000000005}}}`)
+
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
+	chattest.Eventually(t, "the question and its answer", func() bool { return len(sink.Entries()) == 2 })
+	question := chattest.Block(sink.Entries()[0])
+	input, _ := question["input"].(map[string]any)
+	asked, _ := input["questions"].([]any)
+	if question["name"] != "AskUserQuestion" || input["dialog"] != "zcode" || len(asked) != 1 {
+		t.Fatalf("the question = %v, want one for ZCode's own picker", question)
+	}
+	if one, _ := asked[0].(map[string]any); one["multiSelect"] != true {
+		t.Fatalf("the question = %v, want one that takes several answers", one)
+	}
+	if answer, _ := chattest.Block(sink.Entries()[1])["content"].(string); !strings.Contains(answer, `"Which checks?"="Lint, Types"`) {
+		t.Fatalf("the answer = %q, want the pair the console reads", answer)
+	}
+}
+
 // A session whose ZCode has not written its database yet waits for it, and
 // its conversation appears once ZCode makes it.
 // Regression: a missing database read as a broken chat that never recovers.
@@ -236,6 +266,60 @@ func TestAStoppedZCodeReplyReadsAsInterrupted(t *testing.T) {
 	}
 	if message, _ := got[1]["message"].(map[string]any); message["content"] != chat.Interrupted {
 		t.Errorf("last entry = %v, want the stop", got[1])
+	}
+}
+
+// What breaks this: a failed turn headed with the name of a library of ZCode's.
+func TestAFailedZCodeTurnSaysWhy(t *testing.T) {
+	z := newDatabase(t)
+	dir := t.TempDir()
+	start := time.UnixMilli(1_795_000_000_000)
+	z.conversation(t, "sess_mine", dir, start.UnixMilli()+1)
+	z.message(t, "sess_mine", "msg_a", start.UnixMilli()+1,
+		`{"role":"assistant","time":{"created":1795000000001,"completed":1795000000009},"error":{"name":"AiSdkModelAdapterError","data":{"message":"Provider rejected the model request.","code":"invalid_model_request"}},"modelId":"glm-5.4"}`)
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
+	chattest.Eventually(t, "the failure", func() bool { return len(sink.Entries()) == 1 })
+	if want := "**Error**: Provider rejected the model request."; lastText(sink) != want {
+		t.Fatalf("the turn says %q, want %q", lastText(sink), want)
+	}
+}
+
+// What breaks this: a command stopped halfway leaving the chat at work for
+// good, every message written after it held.
+func TestAZCodeTurnStoppedAtACallReadsAsInterrupted(t *testing.T) {
+	z := newDatabase(t)
+	dir := t.TempDir()
+	start := time.UnixMilli(1_795_000_000_000)
+	z.conversation(t, "sess_mine", dir, start.UnixMilli()+1)
+	z.message(t, "sess_mine", "msg_a", start.UnixMilli()+1,
+		`{"role":"assistant","time":{"created":1795000000001,"completed":1795000000002},"finish":"tool-calls","modelId":"glm-5.4"}`,
+		`{"type":"text","text":"It went on to another."}`)
+	z.message(t, "sess_mine", "msg_b", start.UnixMilli()+3,
+		`{"role":"assistant","time":{"created":1795000000003,"completed":1795000000009},"finish":"tool-calls","modelId":"glm-5.4"}`,
+		`{"type":"tool","callID":"call_1","tool":"Bash","state":{"status":"error","input":{"command":"sleep 20"},"error":"Bash was cancelled","time":{"start":1795000000004,"end":1795000000009}}}`)
+	z.message(t, "sess_mine", "msg_c", start.UnixMilli()+10,
+		`{"role":"user","time":{"created":1795000000010},"metadata":{"source":"interrupt_marker","visibility":"model-only"},"semantics":{"uiVisibility":"hidden"}}`,
+		`{"type":"text","text":"[Request interrupted by user for tool use]","synthetic":true}`)
+	z.message(t, "sess_mine", "msg_d", start.UnixMilli()+20,
+		`{"role":"user","time":{"created":1795000000020}}`, `{"type":"text","text":"Another way, then"}`)
+	// Another session's stop, in the one database they share.
+	z.conversation(t, "sess_other", t.TempDir(), start.UnixMilli()+1)
+	z.message(t, "sess_other", "msg_x", start.UnixMilli()+2,
+		`{"role":"user","time":{"created":1795000000002},"metadata":{"source":"interrupt_marker"}}`,
+		`{"type":"text","text":"[Request interrupted by user]","synthetic":true}`)
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
+
+	chattest.Eventually(t, "the turn after it", func() bool { return lastText(sink) == "Another way, then" })
+	var stops []int
+	for n, entry := range sink.Entries() {
+		if message, _ := entry["message"].(map[string]any); message["content"] == chat.Interrupted {
+			stops = append(stops, n)
+		}
+	}
+	if got := len(sink.Entries()); got != 5 || !slices.Equal(stops, []int{3}) {
+		t.Fatalf("%d entries, stopped at %v, want five with the one stop after its call: %v", got, stops, sink.Entries())
 	}
 }
 

@@ -33,8 +33,8 @@ import { ChatTurnBlock } from './chat-turn-block';
 const ENTER = 'motion-safe:animate-appear';
 
 /**
- * One turn of the chat view: what the person sent, as a card on the right,
- * the images pasted with it over the card, as tiles that open, then the
+ * One turn of the chat view: what the person sent, as a bubble on the right,
+ * the images pasted with it over the bubble, as tiles that open, then the
  * agent's turn under its header — working, with its clock running,
  * or how long it worked; when it ended and on which model are in the trail
  * under its answer, beside Copy. Its thinking and its calls are in
@@ -42,7 +42,7 @@ const ENTER = 'motion-safe:animate-appear';
  * cards. Codex's way with settled work: a turn is open while it works, and
  * once it settles it folds to its answer (its last words) and its cards, the
  * newest one too; the header opens it again. The prompt copies from under its
- * card, on hover, and a settled answer from the trail beneath it. While the
+ * bubble, on hover, and a settled answer from the trail beneath it. While the
  * chat's find is on a match in it (`found`), it stays open, so the match is
  * drawn; its prompt and replies are marked `data-chat-find`, the words the
  * find looks in.
@@ -95,9 +95,6 @@ export function ChatTurn({
       {turn.prompt ? (
         <ChatUserMessage
           data-chat-find=""
-          // A session's chat stands on its terminal's ground, the card's own
-          // colour, so the turn takes the chat's grey wash, a code block's.
-          tone="wash"
           className={ENTER}
           time={turn.prompt.at ? <ChatTime at={turn.prompt.at} /> : undefined}
           actions={

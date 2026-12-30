@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useBotPresence } from '../hooks/use-bot-presence';
 
 /**
- * A bot's empty chat, on its own page and beside a session: its
+ * A bot's empty chat where no face stands over it, beside a session: its
  * character doing what it does, its name and one line on what it is there for, centred and quiet, leaving the
  * room to the box under it. It asks for no job: a big prompt over four
  * tiles read as loud.

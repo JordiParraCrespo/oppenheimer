@@ -20,6 +20,7 @@ import {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelBody,
   ActivityPanelHead,
   ActivityPanelMore,
   ActivityPanelRow,
@@ -543,40 +544,42 @@ export function EmployeesSection() {
         id="activitypanel"
         title="ActivityPanel · ActivityFeed"
         meta="activity-panel.tsx"
-        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, then sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines); a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
-        code={`<ActivityPanel><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />}>2 updates, after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanel>`}
+        desc="Who a bot is and what it is doing, beside its chat, so the chat holds only the conversation. A full-height column at the chat's right: the bot's face, name and state, which stay, then an ActivityPanelBody that scrolls: sections that fold, each over rows of one shape (an icon on a tile, a name, up to two quieter lines); a section with nothing to say is left out. A long one ends in a way to all of it. The full list is an ActivityFeed: one row per thing that reached the bot, what came of it as a compact StatusDot, and a way to open the thing."
+        code={`<ActivityPanel><ActivityPanelHead … /><ActivityPanelBody><ActivityPanelSection label="Now"><ActivityPanelRow icon={<ZapIcon />}>2 updates, after you're done</ActivityPanelRow></ActivityPanelSection>…</ActivityPanelBody></ActivityPanel>`}
       >
         <div className="flex flex-wrap items-start gap-6">
           <ActivityPanel className="h-auto rounded-lg border">
             <ActivityPanelHead
-              avatar={<BotAvatar option={{ initials: 'JU' }} size={96} face={{ color: 'mint' }} />}
+              avatar={<BotAvatar option={{ initials: 'JU' }} size={104} face={{ color: 'mint' }} />}
               name="Juno"
-              status={<StatusDot state="completed" density="compact">Connected</StatusDot>}
+              status={<StatusDot state="active" density="compact" className="text-operate text-fg-muted">Connected</StatusDot>}
             />
-            <ActivityPanelSection label="Now">
-              <ActivityPanelRow icon={<ZapIcon />}>
-                2 updates, after you're done
-              </ActivityPanelRow>
-            </ActivityPanelSection>
-            <ActivityPanelSection label="Latest">
-              <ActivityPanelRow icon={<GitMergeIcon />} note="Told you" detail="12:37" onClick={() => {}}>
-                Pull request #1156 merged
-              </ActivityPanelRow>
-              <ActivityPanelMore>See all activity</ActivityPanelMore>
-            </ActivityPanelSection>
-            <ActivityPanelSection label="Watching">
-              <ActivityPanelRow icon={<EyeIcon />} detail="in 20 min">
-                Release v0.9.4 downloads
-              </ActivityPanelRow>
-            </ActivityPanelSection>
-            <ActivityPanelSection label="1 routine">
-              <ActivityPanelRow icon={<ClockIcon />} note="Tomorrow, 08:31" detail="Daily at 08:31">
-                Morning brief
-              </ActivityPanelRow>
-            </ActivityPanelSection>
-            <ActivityPanelSection label="Recap">
-              <ActivityPanelText>The Gmail fix is merged. AMM-07 is still running. Nothing waits on you.</ActivityPanelText>
-            </ActivityPanelSection>
+            <ActivityPanelBody>
+              <ActivityPanelSection label="Now">
+                <ActivityPanelRow icon={<ZapIcon />}>
+                  2 updates, after you're done
+                </ActivityPanelRow>
+              </ActivityPanelSection>
+              <ActivityPanelSection label="Latest">
+                <ActivityPanelRow icon={<GitMergeIcon />} note="Told you" detail="12:37" onClick={() => {}}>
+                  Pull request #1156 merged
+                </ActivityPanelRow>
+                <ActivityPanelMore>See all activity</ActivityPanelMore>
+              </ActivityPanelSection>
+              <ActivityPanelSection label="Watching">
+                <ActivityPanelRow icon={<EyeIcon />} detail="in 20 min">
+                  Release v0.9.4 downloads
+                </ActivityPanelRow>
+              </ActivityPanelSection>
+              <ActivityPanelSection label="1 routine">
+                <ActivityPanelRow icon={<ClockIcon />} note="Tomorrow, 08:31" detail="Daily at 08:31">
+                  Morning brief
+                </ActivityPanelRow>
+              </ActivityPanelSection>
+              <ActivityPanelSection label="Recap">
+                <ActivityPanelText>The Gmail fix is merged. AMM-07 is still running. Nothing waits on you.</ActivityPanelText>
+              </ActivityPanelSection>
+            </ActivityPanelBody>
           </ActivityPanel>
           <div className="w-90 rounded-lg border border-border-subtle bg-card">
             <ActivityFeed>

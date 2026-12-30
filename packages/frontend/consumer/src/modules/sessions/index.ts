@@ -3,10 +3,12 @@ export { lastMovedAt, sessionsOfBot } from './bot-sessions';
 export type { ChatActivity, ChatCommandTail } from './chat/agent-activity';
 export {
   type ChatAsking,
+  type ChatPicker,
   readAgentActivity,
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
+  readAgentPicker,
 } from './chat/agent-screens';
 export {
   answerTextOf,
@@ -47,7 +49,7 @@ export {
   readFeedbackDraft,
 } from './chat/feedback-draft';
 export { patchOfEdits } from './chat/file-patch';
-export { type PermissionChoice, permissionChoices } from './chat/permission-choices';
+export { dismissalOf, type PermissionChoice, permissionChoices } from './chat/permission-choices';
 export {
   type ChatPendingPermission,
   type ChatPermissionPrompt,

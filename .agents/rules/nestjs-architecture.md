@@ -304,7 +304,7 @@ A mapper is in the layer it serves. The interfaces are `@oppenheimer/backend-ddd
 - `toResponse()` — domain entity → response DTO (never expose sensitive fields)
 
 `projects/` is the example. No mapper is at a module's root
-(`scripts/checks/api/structure.mjs`).
+(`scripts/checks/api/structure/module-root.mjs`).
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including

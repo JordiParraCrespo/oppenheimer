@@ -395,7 +395,8 @@ name the jobs and split *those*.
   every page opens with, the sidebar toggle alone, so a new page needs
   nothing. A route whose screen has something for that bar declares
   `staticData.bar: 'own'` and its screen draws it: the kit's `PageBar` with
-  its slots filled (a bot's chat), or a head of its own led by `SidebarToggle`
+  its slots filled (a session, a bot's chat among Sessions' tabs), the toggle in
+  a corner over the page (a bot's own chat, `SidebarToggle variant="floating"`), or a head of its own led by `SidebarToggle`
   (the Inbox's list, which is the page on a phone), in every state it draws,
   its failure included. An empty `PageBar` on a route the shell draws for is
   never the answer.

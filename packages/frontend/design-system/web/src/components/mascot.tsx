@@ -7,17 +7,12 @@ import {
 } from '@oppenheimer/mascots';
 import * as React from 'react';
 
+import { useMediaQuery } from '../hooks/use-media-query';
 import { cn } from '../lib/utils';
 
 type MoodClips = Partial<Record<MascotMood, string>>;
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-
-function onReducedMotionChange(notify: () => void) {
-  const query = globalThis.matchMedia?.(REDUCED_MOTION);
-  query?.addEventListener('change', notify);
-  return () => query?.removeEventListener('change', notify);
-}
 
 /** The moods a small face acts out once and then rests from, so a long list is never all in motion. */
 const RESTFUL: ReadonlySet<MascotMood> = new Set(['idle', 'asleep']);
@@ -58,9 +53,6 @@ function useTurns(waits: boolean) {
   const rest = (clip: HTMLVideoElement) => playIn(clip, REST.least + Math.random() * (REST.most - REST.least));
   return { ref, rest };
 }
-
-/** Without a way to ask (a server, an old browser) the character stands still. */
-const prefersStill = () => globalThis.matchMedia?.(REDUCED_MOTION).matches ?? true;
 
 /**
  * The mood whose clip comes next. A character that was asleep wakes before it
@@ -126,7 +118,8 @@ function Moving({
   mood: MascotMood;
   className?: string;
 }) {
-  const still = React.useSyncExternalStore(onReducedMotionChange, prefersStill, () => true);
+  // Without a way to ask (a server, an old browser) the character stands still.
+  const still = useMediaQuery(REDUCED_MOTION, true);
   const [playing, setPlaying] = React.useState<MascotMood | null>(null);
   const [woken, setWoken] = React.useState(false);
   // Its clips left the page with the motion: once back, the first one is a first again.

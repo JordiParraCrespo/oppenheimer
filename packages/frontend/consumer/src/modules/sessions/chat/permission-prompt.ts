@@ -3,6 +3,7 @@ import type {
   PermissionOption,
   PermissionPromptSpec,
 } from '@oppenheimer/shared/sessions';
+import { readPermissionBox } from './permission-box';
 import { askedCall } from './permission-call';
 import { readPermissionRadio } from './permission-radio';
 import { readPermissionRow, type ScreenShade } from './permission-row';
@@ -123,8 +124,9 @@ function titleOver(
  * allow or to refuse is no dialog: the console never answers what it cannot
  * read. Only the lowest one counts, so one left in the scrollback is not.
  * `shade` is the colour behind each character, the one thing that shows the
- * cursor of an agent whose options are a row (`permission-row.ts`). That row, and
- * Grok's radio buttons (`permission-radio.ts`), are read apart; where the spec says
+ * cursor of an agent whose options are a row (`permission-row.ts`). That row,
+ * Grok's radio buttons (`permission-radio.ts`) and a dialog in a box
+ * (`permission-box.ts`) are read apart; where the spec says
  * how a dialog opens (`opens`), that row ends it and not a rule.
  */
 export function readPermissionPrompt(
@@ -134,6 +136,7 @@ export function readPermissionPrompt(
 ): ChatPermissionPrompt | null {
   if (spec.across) return readPermissionRow({ ...spec, across: spec.across }, screen, shade);
   if (spec.radio) return readPermissionRadio({ ...spec, radio: spec.radio }, screen);
+  if (spec.box) return readPermissionBox({ ...spec, box: spec.box }, screen);
   const rows = screen.slice(-DIALOG_ROWS).map((row) => row.trimEnd());
   let first = -1;
   for (let at = rows.length - 1; at >= 0; at--) {

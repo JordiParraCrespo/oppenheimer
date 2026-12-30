@@ -58,8 +58,8 @@ import { SessionChatComposer } from './session-chat-composer';
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * marked, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`). An answer that could
- * not be typed after all is let go of, and the card asks again (`giveAnswer`).
+ * the dialog left the terminal (`usePermissionAnswer`). An answer that did
+ * not go through after all is let go of, and the card asks again (`giveAnswer`).
  *
  * While it waits on anything else (`waitingSince`, or a question its screen
  * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
@@ -113,8 +113,8 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  // The question an answer did not open: said while the agent holds it back.
-  const [closed, setClosed] = useState<string | null>(null);
+  // Why the keys did not go through, and what was asked then: said while that still stands, but for `gone`.
+  const [dropped, setDropped] = useState<{ why: AnswerDropped; asked: string | null } | null>(null);
   // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
@@ -127,10 +127,11 @@ export function SessionChatSend({
   const asked = permission
     ? `${permission.prompt.id}:${permission.call?.id ?? ''}`
     : (question?.id ?? last?.id ?? null);
+  const why = dropped?.asked === asked ? dropped?.why : undefined;
   const notOpened =
-    closed !== null && closed === asked && state.asking === 'held'
-      ? t('sessions.chat.question.closed')
-      : null;
+    why === 'closed' && state.asking === 'held' ? t('sessions.chat.question.closed') : null;
+  const notTaken = why === 'lost' || why === 'cramped' ? t(`sessions.chat.question.${why}`) : null;
+  const notStopped = why === 'silent' && last?.working ? t('sessions.chat.stopNotHeard') : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
@@ -160,21 +161,22 @@ export function SessionChatSend({
 
   /**
    * Presses keys on what the agent asks: `keys` says whether they went, and
-   * calls back when they did not after all. Words left in the terminal are what
-   * keeps a question closed, so that is said (`notOpened`).
+   * calls back when they did not after all, or were not all taken, and why,
+   * which is said unless what was asked is gone.
+   * Words left in the terminal are what keeps a question closed (`notOpened`).
    */
   function press(
     keys: (dropped: (why: AnswerDropped) => void) => boolean,
     onDropped?: () => void,
   ): boolean {
     setRefusal(null);
-    setClosed(null);
+    setDropped(null);
     const went = keys((why) => {
       onDropped?.();
-      if (why === 'closed') setClosed(asked);
+      setDropped({ why, asked });
     });
     const { asking, answering } = chat.snapshot();
-    if (!went && asking === 'held' && !answering) setClosed(asked);
+    if (!went && asking === 'held' && !answering) setDropped({ why: 'closed', asked });
     return went;
   }
 
@@ -231,10 +233,10 @@ export function SessionChatSend({
         />
       ) : null}
       <ErrorAlert
-        message={refusal ?? notOpened ?? tooEarly}
+        message={refusal ?? notOpened ?? notTaken ?? notStopped ?? tooEarly}
         onDismiss={() => {
           setRefusal(null);
-          setClosed(null);
+          setDropped(null);
           setEarly(false);
         }}
       />

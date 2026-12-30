@@ -10,6 +10,9 @@ export interface PermissionChoice {
   words: string | null;
 }
 
+/** A refusal that says no more than the card's own Deny. */
+const PLAIN_REFUSAL = /^Deny$/;
+
 /** Sentence case for words cut out of the agent's label. */
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -36,15 +39,23 @@ export function permissionChoices(prompt: ChatPermissionPrompt): PermissionChoic
       // The row says "Always allow" itself, so the agent's words go on from there.
       const rest = option.label
         .replace(/^(?:Yes|No),?\s*(?:and\s+)?/i, '')
-        .replace(/^(?:always allow|allow always)\b\s*/i, '')
+        .replace(/^(?:always allow|allow always|allow(?= for\b))\b\s*/i, '')
         .trim();
       return {
         option: option.index,
         kind,
         // A step's "always" confirms the one picked before it, whose rule it says itself.
         words:
-          (kind === 'always' && !prompt.step) || kind === 'decline' ? capital(rest) || null : null,
+          (kind === 'always' && !prompt.step) || (kind === 'decline' && !PLAIN_REFUSAL.test(rest))
+            ? capital(rest) || null
+            : null,
       };
     })
     .sort((a, b) => rank[a.kind] - rank[b.kind] || a.option - b.option);
+}
+
+/** The choice Escape takes: refusing, or going back where that is all the dialog offers. */
+export function dismissalOf(choices: readonly PermissionChoice[]): PermissionChoice | null {
+  const of = (kind: PermissionChoiceKind) => choices.find((choice) => choice.kind === kind);
+  return of('deny') ?? of('decline') ?? of('back') ?? null;
 }

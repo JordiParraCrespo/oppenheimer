@@ -12,10 +12,13 @@ import { Skeleton } from './skeleton';
 /**
  * The chat's chrome (Chat Components, Header, find and empty state).
  *
- * - `ChatHeader`: 48px: what leads (the sidebar toggle, the bot's 26px
- *   photo), the title at 14px medium and its `meta` (a branch as a mono
+ * - `ChatHeader`: 48px: what leads (the sidebar toggle), the title at 14px medium and its `meta` (a branch as a mono
  *   pill, a role in muted ink), the run state, the view `tabs` (Chat ·
  *   View · Stats), then the actions (open in, terminal, diff, panels).
+ * - `ChatFloatingHead` · `ChatFace`: a bot's chat has no bar: its 76px face
+ *   (68px on a phone) stands centred over the messages, which scroll under
+ *   it, its name and state on a pill across its foot, a round button in each
+ *   corner.
  * - `ChatHeaderTag`: the 22px mono pill beside the title (a branch).
  * - `ChatTabStrip` · `ChatTab`: open things as tabs on the 28px rung, each with its
  *   mark and the dot of what it needs from the reader; the shown one lit on
@@ -66,6 +69,89 @@ function ChatHeader({
         {actions ? <span className="flex shrink-0 items-center gap-0.5">{actions}</span> : null}
       </span>
     </header>
+  );
+}
+
+/**
+ * The head of a chat with no bar: `children` (a `ChatFace`) centred over the
+ * messages, `leading` and `actions` (`IconButton`s, `floating`) in the
+ * corners. It goes in the chat's own box, over its scroller, which leaves room
+ * for it at its top and fades what passes under it (`fade-under-head`). Only
+ * its controls take the pointer.
+ */
+function ChatFloatingHead({
+  leading,
+  actions,
+  className,
+  children,
+}: {
+  leading?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <header
+      data-slot="chat-floating-head"
+      className={cn(
+        'pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-3.5 pt-3 max-md:px-2.5 [&>*>*]:pointer-events-auto',
+        className,
+      )}
+    >
+      <span className="flex pt-0.5 max-md:-mt-0.5 max-md:pt-0">{leading}</span>
+      <span className="flex min-w-0 justify-center">{children}</span>
+      <span className="flex justify-end gap-1.5 pt-0.5 max-md:-mt-0.5 max-md:pt-0">{actions}</span>
+    </header>
+  );
+}
+
+/**
+ * Who the chat is with, centred over it: the face (`avatar`, a 76px
+ * `BotAvatar`), and across its foot a pill with the name and `status`, a dot
+ * whose words are for a screen reader. Pressed, it opens what there is to know
+ * and to change about the bot, so it is one button with `aria-expanded`.
+ */
+function ChatFace({
+  avatar,
+  status,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<'button'>, 'type'> & {
+  avatar: React.ReactNode;
+  status?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="chat-face"
+      className={cn(
+        'group/face flex max-w-full min-w-0 flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-chat-ground',
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex transition-transform duration-fast ease-standard motion-safe:group-hover/face:scale-[1.04]">
+        {avatar}
+      </span>
+      <span className="relative -mt-2.75 flex h-6.75 max-w-full items-center gap-1.5 rounded-pill bg-popover px-2.75 text-[13.5px] font-semibold text-fg shadow-float">
+        {status}
+        <span className="truncate">{children}</span>
+      </span>
+    </button>
+  );
+}
+
+/** The face and its pill while the bot is read, in their places. */
+function ChatFaceSkeleton() {
+  return (
+    <span aria-hidden data-slot="chat-face-skeleton" className="flex flex-col items-center">
+      {/* A block stands in here: the face is one square picture. */}
+      <Skeleton shape="face" className="size-19 max-md:size-17" />
+      <span className="relative -mt-2.75 flex h-6.75 items-center rounded-pill bg-popover px-2.75 shadow-float">
+        <Skeleton shape="sm" className="h-3 w-14" />
+      </span>
+    </span>
   );
 }
 
@@ -488,6 +574,9 @@ function ChatTrayButton({
 
 export {
   ChatEmptyState,
+  ChatFace,
+  ChatFaceSkeleton,
+  ChatFloatingHead,
   ChatHeader,
   ChatHeaderTag,
   ChatTab,

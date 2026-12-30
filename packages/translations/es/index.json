@@ -1774,8 +1774,11 @@
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta",
-        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo."
+        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
+        "lost": "El agente no recibió la respuesta completa. Termínala en el terminal.",
+        "cramped": "En el terminal del agente no cabe esta respuesta entera, así que el chat no puede comprobarla. Responde en el terminal, acorta la respuesta o ensancha la ventana."
       },
+      "stopNotHeard": "Puede que no haya llegado al agente: su terminal no respondía. Vuelve a intentarlo.",
       "terminalWait": {
         "title": "{{agent}} te está esperando",
         "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
@@ -1803,6 +1806,7 @@
         "opening": "Respondiendo…",
         "allowed": "Permitido · {{agent}} sigue",
         "denied": "Denegado · {{agent}} se detiene aquí",
+        "declined": "Denegado · {{agent}} continúa",
         "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
         "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
       },
@@ -2573,8 +2577,8 @@
       },
       "botReacted": "El bot reaccionó con {{emoji}}",
       "panel": {
-        "show": "Mostrar actividad",
-        "hide": "Ocultar actividad",
+        "show": "Mostrar el panel de {{name}}",
+        "hide": "Ocultar el panel de {{name}}",
         "label": "Actividad",
         "now": "Ahora",
         "working": "Revisando una novedad",
