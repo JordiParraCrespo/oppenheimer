@@ -10,8 +10,9 @@ import { useChatPhase, useChatStart } from '../hooks/use-session-chat';
  * How Claude Code opens in its terminal, at the head of its chat: the mascot
  * and, beside it, the version, the model and the folder. The folder is known
  * once the first message is in the transcript and the model once the agent
- * answers; a placeholder holds each one's line until then, so the messages
- * under them do not move. The whole folder is in its `title`.
+ * answers; a placeholder holds each one's line until then, and the line stays
+ * where neither comes (a runner that sends no folder), so the messages under
+ * them do not move. The whole folder is in its `title`.
  */
 export function SessionChatStart({ chat }: { chat: Chat }) {
   const start = useChatStart(chat);
@@ -31,16 +32,14 @@ export function SessionChatStart({ chat }: { chat: Chat }) {
         <span className="flex min-h-lh items-center">
           {isModelComing ? <Skeleton shape="sm" className="h-3 w-16" /> : model}
         </span>
-        {isFolderComing ? (
-          <span className="flex min-h-lh items-center">
-            <Skeleton shape="sm" className="h-3 w-40" />
-          </span>
-        ) : null}
-        {folder ? (
-          <span className="truncate" title={folder}>
-            {folder}
-          </span>
-        ) : null}
+        <span className="flex min-h-lh items-center">
+          {isFolderComing ? <Skeleton shape="sm" className="h-3 w-40" /> : null}
+          {folder ? (
+            <span className="truncate" title={folder}>
+              {folder}
+            </span>
+          ) : null}
+        </span>
       </div>
     </div>
   );
