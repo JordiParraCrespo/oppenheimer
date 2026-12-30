@@ -1706,44 +1706,6 @@ export type UpdateProjectRequest = {
     defaultAgent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | null;
 };
 
-export type FindSharedSessionRequest = {
-    slug: string;
-};
-
-export type SharedSessionResponseDto = {
-    name: string;
-    /**
-     * `stopped` is tmux gone with the work kept; only a member can restart it.
-     */
-    state: 'live' | 'stopped';
-    access: 'read' | 'write';
-    /**
-     * Who shared it.
-     */
-    sharedBy?: string | null;
-    expiresAt?: string | null;
-};
-
-export type IssueSharedAttachTicketRequest = {
-    slug: string;
-};
-
-export type AttachTicketResponseDto = {
-    /**
-     * Single-use, 60 seconds. Present it in `Sec-WebSocket-Protocol` when opening the relay socket — never in the URL.
-     */
-    ticket: string;
-    /**
-     * The path to open the WebSocket on, on this API’s own origin.
-     */
-    url: string;
-    expiresAt: string;
-    /**
-     * The tmux window this ticket authorises. Tabs are tmux windows.
-     */
-    window: number;
-};
-
 export type SessionDecisionQuestionOptionResponseDto = {
     label: string;
     description: string | null;
@@ -2286,55 +2248,20 @@ export type IssueAttachTicketRequest = {
     target?: 'terminal' | 'device';
 };
 
-export type SetSessionSharePeopleRequest = {
-    people: Array<string>;
-};
-
-export type SessionShareOwnerResponseDto = {
-    id: string;
-    name: string;
-    email: string;
-};
-
-export type SessionShareResponseDto = {
-    id: string;
-    sessionId: string;
+export type AttachTicketResponseDto = {
     /**
-     * The share’s address, `/s/<slug>`. It opens nothing on its own: a guest signs in, and is on `people` unless `audience` is `link`.
+     * Single-use, 60 seconds. Present it in `Sec-WebSocket-Protocol` when opening the relay socket — never in the URL.
      */
-    slug: string;
+    ticket: string;
     /**
-     * `people`, only the accounts on `people`; `link`, anyone signed in with the address.
+     * The path to open the WebSocket on, on this API’s own origin.
      */
-    audience: 'people' | 'link';
+    url: string;
+    expiresAt: string;
     /**
-     * `read` watches the terminal; `write` types into it, as the person who shared it.
+     * The tmux window this ticket authorises. Tabs are tmux windows.
      */
-    access: 'read' | 'write';
-    /**
-     * Emails; empty unless `audience` is `people`.
-     */
-    people: Array<string>;
-    /**
-     * No expiry when `null`.
-     */
-    expiresAt?: string | null;
-    /**
-     * Who shared it, while their account is active.
-     */
-    sharedBy?: SessionShareOwnerResponseDto | null;
-    updatedAt: string;
-};
-
-export type SessionShareStateResponseDto = {
-    share?: SessionShareResponseDto | null;
-};
-
-export type PutSessionShareRequest = {
-    audience: 'people' | 'link';
-    access: 'read' | 'write';
-    people?: Array<string>;
-    lifetime: '1h' | '8h' | '24h' | '7d' | null;
+    window: number;
 };
 
 export type AnswerSessionDecisionRequest = {
@@ -3432,6 +3359,79 @@ export type SessionPreviewResponseDto = {
      * The ticket in `url` is refused after this.
      */
     expiresAt: string;
+};
+
+export type IssueSharedAttachTicketRequest = {
+    slug: string;
+};
+
+export type PutSessionShareRequest = {
+    audience: 'people' | 'link';
+    access: 'read' | 'write';
+    people?: Array<string>;
+    lifetime: '1h' | '8h' | '24h' | '7d' | null;
+};
+
+export type SessionShareOwnerResponseDto = {
+    id: string;
+    name: string;
+    email: string;
+};
+
+export type SessionShareResponseDto = {
+    id: string;
+    sessionId: string;
+    /**
+     * The share’s address, `/s/<slug>`. It opens nothing on its own: a guest signs in, and is on `people` unless `audience` is `link`.
+     */
+    slug: string;
+    /**
+     * `people`, only the accounts on `people`; `link`, anyone signed in with the address.
+     */
+    audience: 'people' | 'link';
+    /**
+     * `read` watches the terminal; `write` types into it, as the person who shared it.
+     */
+    access: 'read' | 'write';
+    /**
+     * Emails; empty unless `audience` is `people`.
+     */
+    people: Array<string>;
+    /**
+     * No expiry when `null`.
+     */
+    expiresAt?: string | null;
+    /**
+     * Who shared it, while their account is active.
+     */
+    sharedBy?: SessionShareOwnerResponseDto | null;
+    updatedAt: string;
+};
+
+export type SetSessionSharePeopleRequest = {
+    people: Array<string>;
+};
+
+export type SessionShareStateResponseDto = {
+    share?: SessionShareResponseDto | null;
+};
+
+export type FindSharedSessionRequest = {
+    slug: string;
+};
+
+export type SharedSessionResponseDto = {
+    name: string;
+    /**
+     * `stopped` is tmux gone with the work kept; only a member can restart it.
+     */
+    state: 'live' | 'stopped';
+    access: 'read' | 'write';
+    /**
+     * Who shared it.
+     */
+    sharedBy?: string | null;
+    expiresAt?: string | null;
 };
 
 export type AutomationRepositoryResponseDto = {
@@ -6636,34 +6636,6 @@ export type BotActivityResponseDto = {
     waitingOnYou: Array<string>;
 };
 
-export type WorkspaceBotNoticeResponseDto = {
-    /**
-     * The notice: a new id with each notice, so a mark on one never hides the next.
-     */
-    id: string;
-    /**
-     * The bot that sent it.
-     */
-    botId: string;
-    /**
-     * The bot's name, as the console shows it.
-     */
-    botName: string;
-    /**
-     * The line, as the bot wrote it.
-     */
-    text: string;
-    /**
-     * When it came.
-     */
-    at: string;
-};
-
-export type WorkspaceBotNoticePageResponseDto = {
-    data: Array<WorkspaceBotNoticeResponseDto>;
-    meta: ListPageMetaDto;
-};
-
 export type DecideBotApprovalRequest = {
     decision: 'approve' | 'approve_for_subject' | 'approve_always' | 'deny' | 'stop';
     note?: string;
@@ -8000,6 +7972,34 @@ export type PlacesUsageResponseDto = {
      */
     resetsAt: string;
     skus: Array<PlacesSkuUsageResponseDto>;
+};
+
+export type WorkspaceBotNoticeResponseDto = {
+    /**
+     * The notice: a new id with each notice, so a mark on one never hides the next.
+     */
+    id: string;
+    /**
+     * The bot that sent it.
+     */
+    botId: string;
+    /**
+     * The bot's name, as the console shows it.
+     */
+    botName: string;
+    /**
+     * The line, as the bot wrote it.
+     */
+    text: string;
+    /**
+     * When it came.
+     */
+    at: string;
+};
+
+export type WorkspaceBotNoticePageResponseDto = {
+    data: Array<WorkspaceBotNoticeResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type VoiceTranscriptionResponseDto = {
@@ -13799,78 +13799,6 @@ export type RestoreProjectResponses = {
 
 export type RestoreProjectResponse = RestoreProjectResponses[keyof RestoreProjectResponses];
 
-export type FindSharedSessionData = {
-    body: FindSharedSessionRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/shared-sessions/lookup';
-};
-
-export type FindSharedSessionErrors = {
-    /**
-     * SESSIONS_022 — Sign in to open it
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SESSIONS_021 — Not shared
-     */
-    404: ProblemDetailsDto;
-    /**
-     * RATE_001 — Rate limit reached
-     */
-    429: ProblemDetailsDto;
-};
-
-export type FindSharedSessionError = FindSharedSessionErrors[keyof FindSharedSessionErrors];
-
-export type FindSharedSessionResponses = {
-    200: SharedSessionResponseDto;
-};
-
-export type FindSharedSessionResponse = FindSharedSessionResponses[keyof FindSharedSessionResponses];
-
-export type IssueSharedAttachTicketData = {
-    body: IssueSharedAttachTicketRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/shared-sessions/attach-ticket';
-};
-
-export type IssueSharedAttachTicketErrors = {
-    /**
-     * SESSIONS_022 — Sign in to open it
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SESSIONS_021 — Not shared
-     */
-    404: ProblemDetailsDto;
-    /**
-     * RATE_001 — Rate limit reached
-     */
-    429: ProblemDetailsDto;
-    /**
-     * SESSIONS_008 — A terminal ticket could not be issued
-     */
-    503: ProblemDetailsDto;
-};
-
-export type IssueSharedAttachTicketError = IssueSharedAttachTicketErrors[keyof IssueSharedAttachTicketErrors];
-
-export type IssueSharedAttachTicketResponses = {
-    201: AttachTicketResponseDto;
-};
-
-export type IssueSharedAttachTicketResponse = IssueSharedAttachTicketResponses[keyof IssueSharedAttachTicketResponses];
-
 export type FindSessionsData = {
     body?: never;
     path?: never;
@@ -14248,144 +14176,6 @@ export type IssueAttachTicketResponses = {
 };
 
 export type IssueAttachTicketResponse = IssueAttachTicketResponses[keyof IssueAttachTicketResponses];
-
-export type SetSessionSharePeopleData = {
-    body: SetSessionSharePeopleRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/share/people';
-};
-
-export type SetSessionSharePeopleErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SESSIONS_021 — Not shared
-     *
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type SetSessionSharePeopleError = SetSessionSharePeopleErrors[keyof SetSessionSharePeopleErrors];
-
-export type SetSessionSharePeopleResponses = {
-    200: SessionShareResponseDto;
-};
-
-export type SetSessionSharePeopleResponse = SetSessionSharePeopleResponses[keyof SetSessionSharePeopleResponses];
-
-export type StopSessionShareData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/share';
-};
-
-export type StopSessionShareErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type StopSessionShareError = StopSessionShareErrors[keyof StopSessionShareErrors];
-
-export type StopSessionShareResponses = {
-    204: void;
-};
-
-export type StopSessionShareResponse = StopSessionShareResponses[keyof StopSessionShareResponses];
-
-export type FindSessionShareData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/share';
-};
-
-export type FindSessionShareErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-};
-
-export type FindSessionShareError = FindSessionShareErrors[keyof FindSessionShareErrors];
-
-export type FindSessionShareResponses = {
-    200: SessionShareStateResponseDto;
-};
-
-export type FindSessionShareResponse = FindSessionShareResponses[keyof FindSessionShareResponses];
-
-export type PutSessionShareData = {
-    body: PutSessionShareRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/share';
-};
-
-export type PutSessionShareErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * SESSIONS_021 — Sharing was stopped before this answered
-     *
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_005 — That session is closed
-     */
-    409: ProblemDetailsDto;
-};
-
-export type PutSessionShareError = PutSessionShareErrors[keyof PutSessionShareErrors];
-
-export type PutSessionShareResponses = {
-    200: SessionShareResponseDto;
-};
-
-export type PutSessionShareResponse = PutSessionShareResponses[keyof PutSessionShareResponses];
 
 export type PasteSessionImageData = {
     body: {
@@ -17789,6 +17579,216 @@ export type IssueSessionPreviewResponses = {
 
 export type IssueSessionPreviewResponse = IssueSessionPreviewResponses[keyof IssueSessionPreviewResponses];
 
+export type IssueSharedAttachTicketData = {
+    body: IssueSharedAttachTicketRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shared-sessions/attach-ticket';
+};
+
+export type IssueSharedAttachTicketErrors = {
+    /**
+     * SESSIONS_022 — Sign in to open it
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_021 — Not shared
+     */
+    404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SESSIONS_008 — A terminal ticket could not be issued
+     */
+    503: ProblemDetailsDto;
+};
+
+export type IssueSharedAttachTicketError = IssueSharedAttachTicketErrors[keyof IssueSharedAttachTicketErrors];
+
+export type IssueSharedAttachTicketResponses = {
+    201: AttachTicketResponseDto;
+};
+
+export type IssueSharedAttachTicketResponse = IssueSharedAttachTicketResponses[keyof IssueSharedAttachTicketResponses];
+
+export type StopSessionShareData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/share';
+};
+
+export type StopSessionShareErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type StopSessionShareError = StopSessionShareErrors[keyof StopSessionShareErrors];
+
+export type StopSessionShareResponses = {
+    204: void;
+};
+
+export type StopSessionShareResponse = StopSessionShareResponses[keyof StopSessionShareResponses];
+
+export type FindSessionShareData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/share';
+};
+
+export type FindSessionShareErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindSessionShareError = FindSessionShareErrors[keyof FindSessionShareErrors];
+
+export type FindSessionShareResponses = {
+    200: SessionShareStateResponseDto;
+};
+
+export type FindSessionShareResponse = FindSessionShareResponses[keyof FindSessionShareResponses];
+
+export type PutSessionShareData = {
+    body: PutSessionShareRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/share';
+};
+
+export type PutSessionShareErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * SESSIONS_021 — Sharing was stopped before this answered
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_005 — That session is closed
+     */
+    409: ProblemDetailsDto;
+};
+
+export type PutSessionShareError = PutSessionShareErrors[keyof PutSessionShareErrors];
+
+export type PutSessionShareResponses = {
+    200: SessionShareResponseDto;
+};
+
+export type PutSessionShareResponse = PutSessionShareResponses[keyof PutSessionShareResponses];
+
+export type SetSessionSharePeopleData = {
+    body: SetSessionSharePeopleRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/share/people';
+};
+
+export type SetSessionSharePeopleErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_021 — Not shared
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type SetSessionSharePeopleError = SetSessionSharePeopleErrors[keyof SetSessionSharePeopleErrors];
+
+export type SetSessionSharePeopleResponses = {
+    200: SessionShareResponseDto;
+};
+
+export type SetSessionSharePeopleResponse = SetSessionSharePeopleResponses[keyof SetSessionSharePeopleResponses];
+
+export type FindSharedSessionData = {
+    body: FindSharedSessionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shared-sessions/lookup';
+};
+
+export type FindSharedSessionErrors = {
+    /**
+     * SESSIONS_022 — Sign in to open it
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
+     */
+    403: ProblemDetailsDto;
+    /**
+     * SESSIONS_021 — Not shared
+     */
+    404: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+};
+
+export type FindSharedSessionError = FindSharedSessionErrors[keyof FindSharedSessionErrors];
+
+export type FindSharedSessionResponses = {
+    200: SharedSessionResponseDto;
+};
+
+export type FindSharedSessionResponse = FindSharedSessionResponses[keyof FindSharedSessionResponses];
+
 export type FindAutomationsData = {
     body?: never;
     path?: never;
@@ -20761,67 +20761,6 @@ export type FindBotActivityResponses = {
 
 export type FindBotActivityResponse = FindBotActivityResponses[keyof FindBotActivityResponses];
 
-export type FindWorkspaceBotNoticesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-notices';
-};
-
-export type FindWorkspaceBotNoticesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindWorkspaceBotNoticesError = FindWorkspaceBotNoticesErrors[keyof FindWorkspaceBotNoticesErrors];
-
-export type FindWorkspaceBotNoticesResponses = {
-    200: Array<WorkspaceBotNoticeResponseDto>;
-};
-
-export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
-
-export type FindWorkspaceBotNoticesPageData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Rows per page: 50 unless asked, at most 100.
-         */
-        limit?: number;
-        /**
-         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
-         */
-        cursor?: string;
-    };
-    url: '/api/v1/bot-notices/page';
-};
-
-export type FindWorkspaceBotNoticesPageErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
-
-export type FindWorkspaceBotNoticesPageResponses = {
-    200: WorkspaceBotNoticePageResponseDto;
-};
-
-export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
-
 export type DecideBotApprovalData = {
     body: DecideBotApprovalRequest;
     path: {
@@ -23475,6 +23414,67 @@ export type FindPlacesUsageResponses = {
 };
 
 export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
+
+export type FindWorkspaceBotNoticesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-notices';
+};
+
+export type FindWorkspaceBotNoticesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesError = FindWorkspaceBotNoticesErrors[keyof FindWorkspaceBotNoticesErrors];
+
+export type FindWorkspaceBotNoticesResponses = {
+    200: Array<WorkspaceBotNoticeResponseDto>;
+};
+
+export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
+
+export type FindWorkspaceBotNoticesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-notices/page';
+};
+
+export type FindWorkspaceBotNoticesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
+
+export type FindWorkspaceBotNoticesPageResponses = {
+    200: WorkspaceBotNoticePageResponseDto;
+};
+
+export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
 
 export type TranscribeVoiceData = {
     body: {

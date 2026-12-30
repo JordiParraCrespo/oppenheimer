@@ -314,7 +314,7 @@ const LEDGER = [
     reason: `pending cards are one per bot, but any other status is a history cut at WORKSPACE_BOT_APPROVALS_MAX and the older ones cannot be listed${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
+    path: 'apps/api/src/bots-chat/modules/work/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
     kind: 'list-route-unbounded',
     reason: `one notice per bot, and a workspace's bots are not capped${LIST_DEBT}`,
   },
@@ -442,7 +442,7 @@ const CLOCK_READS = {
   'auth/infrastructure/better-auth-session-cache.adapter.ts':
     'one instant shared by a comparison and a `Time` made from it',
   'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',
-  'bots-chat/application/sessions/bot-session-watch.resolver.ts':
+  'bots-chat/modules/work/application/sessions/bot-session-watch.resolver.ts':
     'one instant shared by the watch and a `Time` made from it',
   'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
   'database/new-migration.ts': "a migration's name carries the epoch milliseconds",

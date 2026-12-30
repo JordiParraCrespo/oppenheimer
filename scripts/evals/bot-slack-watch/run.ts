@@ -31,7 +31,6 @@ import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { composeRunPrompt } from '../../../apps/api/src/automations/domain/runs/run-launch.policy';
 import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import {
   QuietTurn,
   quietTurnAnswer,
@@ -42,6 +41,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
 import { actualTurn, type EvalTool, type Turn, transport, turnLine } from '../bot-turn';
 import { workspace } from '../bot-workspace';
 

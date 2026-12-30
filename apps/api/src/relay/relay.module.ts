@@ -4,6 +4,7 @@ import { GithubModule } from '../github/github.module';
 import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { SharingModule } from '../sessions/modules/sharing/sharing.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { HostUnpairedDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { BotHomeLinkProcessor } from './infrastructure/bot-home-link.processor';
@@ -32,6 +33,7 @@ import { WhatsappLinkProcessor } from './infrastructure/whatsapp-link.processor'
     CqrsModule,
     LinksModule,
     SessionsModule,
+    SharingModule,
     HostsModule,
     GithubModule,
     OrganizationsModule,

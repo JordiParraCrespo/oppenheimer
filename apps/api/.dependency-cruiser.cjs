@@ -149,7 +149,7 @@ module.exports = {
           ...TESTS,
           // Accepted: it takes `BlockList` and `isIP`, which judge an address and open
           // no connection. Node keeps them in `net`.
-          '^src/bots-chat/domain/web/web-address\\.policy\\.ts$',
+          '^src/bots-chat/modules/web/domain/web-address\\.policy\\.ts$',
         ],
       },
       to: {

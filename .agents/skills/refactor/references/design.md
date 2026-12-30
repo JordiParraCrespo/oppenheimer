@@ -762,7 +762,7 @@ Derived from the current structure checker. The descriptions summarize the exist
 | Owner | File | Reason and proposed resolution |
 | --- | --- | --- |
 | bots-chat | [find-workspace-bot-approvals.http.controller.ts](../../../../apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller.ts) | Page historical statuses beyond WORKSPACE_BOT_APPROVALS_MAX and bound the pending view as bots grow. |
-| bots-chat | [find-workspace-bot-notices.http.controller.ts](../../../../apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts) | One notice per bot still grows with the number of bots. |
+| bots-chat | [find-workspace-bot-notices.http.controller.ts](../../../../apps/api/src/bots-chat/modules/work/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts) | One notice per bot still grows with the number of bots. |
 | inbox | [find-inbox-marks.http.controller.ts](../../../../apps/api/src/inbox/queries/find-inbox-marks/find-inbox-marks.http.controller.ts) | The newest 1,000 marks omit older keys. Fetch visible keys directly or expose history. |
 | admin | [list-user-sessions.http.controller.ts](../../../../apps/api/src/admin/queries/list-user-sessions/list-user-sessions.http.controller.ts) | Session expiry alone places no fixed bound on sign-in volume. |
 | api-tokens | [find-api-tokens.http.controller.ts](../../../../apps/api/src/api-tokens/queries/find-api-tokens/find-api-tokens.http.controller.ts) | The active limit is 50. Provide access beyond the newest 50 inactive entries. |
@@ -794,7 +794,7 @@ Derived from the current structure checker. The descriptions summarize the exist
 | bots-chat | [bot-github-tool.mapper.ts](https://github.com/JordiParraCrespo/oppenheimer/blob/04cacce0732ab90f091681d6e2d97af0de90b712/apps/api/src/bots-chat/bot-github-tool.mapper.ts) | Give GitHub tool rendering and output budgets a dedicated renderer. |
 | bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/database/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
 | automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/database/automation-run.mapper.ts) | Move launch planning and cause selection to their business owners. |
-| bots-chat | [bot-session-text.policy.ts](../../../../apps/api/src/bots-chat/application/sessions/bot-session-text.policy.ts) | Separate session planning policy from text rendering. |
+| bots-chat | [bot-session-text.policy.ts](../../../../apps/api/src/bots-chat/modules/work/application/sessions/bot-session-text.policy.ts) | Separate session planning policy from text rendering. |
 
 ### Mapper reads domain events (1)
 

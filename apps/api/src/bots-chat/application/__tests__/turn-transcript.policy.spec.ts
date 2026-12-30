@@ -3,12 +3,12 @@ import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
+import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
 import { carrySkillNudge } from '../../domain/skills/bot-skill-learning.policy';
 import { RATE_LIMIT_DATA_KEY } from '../../domain/turns/bot-rate-limit.policy';
 import { SUBAGENT_DATA_KEY } from '../../domain/turns/bot-subagent.policy';
 import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
-import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 import {
   ADRIFT_ERROR,
   failureKindOf,
