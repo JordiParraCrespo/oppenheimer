@@ -370,7 +370,7 @@ func (c Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(c
 
 // OpensTurn implements chat.TurnCutter: a line is where a turn starts when it is
 // something the person typed (`prompt`), so the tail can be cut before it.
-func (Conversations) OpensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line, _ []byte) bool {
 	// Most lines are the agent's; only one the person can have typed is worth decoding.
 	if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"`+queuedCommand+`"`)) {
 		return false
