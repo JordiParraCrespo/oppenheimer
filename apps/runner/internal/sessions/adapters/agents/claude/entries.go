@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
@@ -9,17 +10,37 @@ import (
 // chatLine is the part of a Claude Code transcript line the chat view
 // reads.
 type chatLine struct {
-	Type             string       `json:"type"`
-	UUID             string       `json:"uuid"`
-	Timestamp        string       `json:"timestamp"`
-	IsMeta           bool         `json:"isMeta"`
-	IsSidechain      bool         `json:"isSidechain"`
-	IsCompactSummary bool         `json:"isCompactSummary"`
-	Version          string       `json:"version"`
-	Cwd              string       `json:"cwd"`
-	Message          *chatMessage `json:"message"`
-	Attachment       *attachment  `json:"attachment"`
+	Type             string `json:"type"`
+	Subtype          string `json:"subtype"`
+	UUID             string `json:"uuid"`
+	Timestamp        string `json:"timestamp"`
+	IsMeta           bool   `json:"isMeta"`
+	IsSidechain      bool   `json:"isSidechain"`
+	IsCompactSummary bool   `json:"isCompactSummary"`
+	// TranscriptOnly marks a note Claude Code wrote without handing it to the
+	// agent: a task its last process left unfinished, told on a resume.
+	TranscriptOnly bool         `json:"queueTranscriptOnly"`
+	Version        string       `json:"version"`
+	Cwd            string       `json:"cwd"`
+	Message        *chatMessage `json:"message"`
+	Attachment     *attachment  `json:"attachment"`
+	// Content is a `system` line's text: it carries no message.
+	Content json.RawMessage `json:"content"`
 }
+
+// The `system` lines the chat shows, by subtype. Claude Code writes a recap of
+// where the work stands once the person has been away from an idle session, and
+// a slash command it answered itself, as two lines: the command and what it printed.
+const (
+	awaySummary  = "away_summary"
+	localCommand = "local_command"
+)
+
+// A command's two lines start with its name and with the stream it printed on.
+const (
+	commandPrefix     = "<command-"
+	localOutputPrefix = "<local-command-std"
+)
 
 type chatMessage struct {
 	ID      string          `json:"id"`
@@ -51,9 +72,27 @@ func (a attachment) fromPerson() bool {
 	return a.Type == queuedCommand && a.Origin.Kind == "human" && !a.IsMeta
 }
 
-// readMessage reads a line that carries a message, the person's or the
-// agent's, and reports none for any other. One the person sent while the
-// agent worked reads as the `user` line it stands for.
+// systemMessage is what a `system` line says in the chat, and the type of the
+// entry it makes: a command and its output are the `user` lines Claude Code
+// writes for other commands, and a recap stays the CLI's own. None for any other.
+func (in chatLine) systemMessage() (string, *chatMessage) {
+	var text string
+	if json.Unmarshal(in.Content, &text) != nil || text == "" {
+		return in.Type, nil
+	}
+	switch {
+	case in.Subtype == awaySummary:
+		return in.Type, &chatMessage{Role: "system", Content: in.Content}
+	case in.Subtype == localCommand && (strings.HasPrefix(text, commandPrefix) || strings.HasPrefix(text, localOutputPrefix)):
+		return "user", &chatMessage{Role: "user", Content: in.Content}
+	}
+	return in.Type, nil
+}
+
+// readMessage reads a line that carries a message, the person's, the
+// agent's or one of the CLI's own the chat shows (systemMessage), and reports
+// none for any other. One the person sent while the agent worked reads as
+// the `user` line it stands for.
 func readMessage(line []byte) (chatLine, bool) {
 	var in chatLine
 	if json.Unmarshal(line, &in) != nil {
@@ -63,7 +102,25 @@ func readMessage(line []byte) (chatLine, bool) {
 		in.Type = "user"
 		in.Message = &chatMessage{Role: "user", Content: in.Attachment.Prompt}
 	}
+	if in.Type == "system" {
+		in.Type, in.Message = in.systemMessage()
+		return in, in.Message != nil
+	}
 	return in, in.Message != nil && (in.Type == "user" || in.Type == "assistant")
+}
+
+// entry is the line as an entry, with its message still to fill in.
+func (in chatLine) entry() chat.Entry {
+	out := chat.Entry{
+		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
+		IsMeta: in.IsMeta, IsSidechain: in.IsSidechain, IsCompactSummary: in.IsCompactSummary,
+		TranscriptOnly: in.TranscriptOnly,
+		Message:        chat.Message{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
+	}
+	if in.Type == "system" {
+		out.Subtype = in.Subtype
+	}
+	return out
 }
 
 // contentBlock is one content block, read loosely: each type uses a few of
@@ -150,11 +207,7 @@ func compactLine(line []byte) (entry chat.Entry, blocks []chat.Block, ok bool) {
 	if !ok {
 		return chat.Entry{}, nil, false
 	}
-	out := chat.Entry{
-		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
-		IsMeta: in.IsMeta, IsSidechain: in.IsSidechain, IsCompactSummary: in.IsCompactSummary,
-		Message: chat.Message{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
-	}
+	out := in.entry()
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
 	}

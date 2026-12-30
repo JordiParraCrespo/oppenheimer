@@ -15,7 +15,7 @@ import {
   type ChatTurn as Turn,
   workingSince,
 } from '@oppenheimer/frontend-consumer';
-import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-web';
+import { CopyTextButton } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
@@ -26,6 +26,7 @@ import {
   formatStartElapsed,
 } from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
+import { ChatTime } from './chat-time';
 import { ChatTurnBlock } from './chat-turn-block';
 
 /** Every block and the prompt rise into place as they arrive; history fades in once. */
@@ -60,9 +61,7 @@ export function ChatTurn({
   start?: ChatStart | null;
 }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const time = dateFormatter(locale, { timeStyle: 'short' });
   const blocks = blocksOf(turn);
   const live = turn.working;
   const since = workingSince(turn);
@@ -81,9 +80,15 @@ export function ChatTurn({
   const named = (turn.prompt?.files ?? 0) - pictures.length;
   const answer = live ? '' : answerTextOf(blocks);
   // When the turn ended and on which model, quiet beside its Copy.
-  const trail = [turn.lastAt ? time.format(turn.lastAt) : null, modelName(turn.model)].filter(
-    (part): part is string => Boolean(part),
-  );
+  const model = modelName(turn.model);
+  const trail =
+    turn.lastAt || model ? (
+      <>
+        {turn.lastAt ? <ChatTime at={turn.lastAt} /> : null}
+        {turn.lastAt && model ? ' · ' : null}
+        {model}
+      </>
+    ) : undefined;
 
   return (
     <div data-turn={turn.id} className="flex flex-col gap-4">
@@ -94,7 +99,7 @@ export function ChatTurn({
           // colour, so the turn takes the chat's grey wash, a code block's.
           tone="wash"
           className={ENTER}
-          time={turn.prompt.at ? time.format(turn.prompt.at) : undefined}
+          time={turn.prompt.at ? <ChatTime at={turn.prompt.at} /> : undefined}
           actions={
             turn.prompt.text ? (
               <CopyTextButton text={turn.prompt.text} label={t('sessions.chat.copyMessage')} />
@@ -160,7 +165,7 @@ export function ChatTurn({
       {answer ? (
         <MessageTrail
           actions={<CopyTextButton text={answer} label={t('sessions.chat.copyReply')} />}
-          meta={trail.length > 0 ? trail.join(' · ') : undefined}
+          meta={trail}
         />
       ) : null}
     </div>

@@ -19,6 +19,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ChatChanges } from './chat-changes';
 import { ChatCommandOutput } from './chat-command-output';
 import { ChatQuestionRecord } from './chat-question-record';
+import { ChatRecap } from './chat-recap';
 import { ChatReplyText } from './chat-reply-text';
 import { ChatSharedFileCard } from './chat-shared-file-card';
 import { ChatSubagents } from './chat-subagents/chat-subagents';
@@ -28,6 +29,7 @@ const TASK_ICONS: Record<ChatTaskStatus, ReactNode> = {
   completed: <CircleCheck />,
   failed: <CircleAlert />,
   killed: <CircleStop />,
+  stopped: <CircleDashed />,
   unknown: <CircleDashed />,
 };
 
@@ -37,8 +39,8 @@ const TASK_ICONS: Record<ChatTaskStatus, ReactNode> = {
  * printed in the terminal's font, thinking as a fold that is open while it is
  * what the agent is doing, calls as a group (the ones that only looked around as an Explored
  * one), the subagents a call started as rows that open to their own work,
- * a stop, a compaction, a move to another model or a background task that
- * ended as a note, each the same small marker.
+ * a stop, a compaction, a move to another model, a recap or a background
+ * task that ended as a note, each the same small marker.
  * `live` says the turn is still at work, and with `last` that this is where:
  * calls made together may be split over blocks, so each says for itself
  * whether it still runs.
@@ -119,6 +121,8 @@ export function ChatTurnBlock({
       );
     case 'output':
       return <ChatCommandOutput text={block.text} failed={block.failed} />;
+    case 'recap':
+      return <ChatRecap text={block.text} />;
     case 'task':
       return (
         <ChatMarker icon={TASK_ICONS[block.status]}>

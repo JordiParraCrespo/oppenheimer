@@ -4,6 +4,7 @@ import {
   type ChatTurn,
   type SessionChat,
   type SessionFirstTask,
+  workedMs,
 } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -132,6 +133,6 @@ export function formatStartElapsed(ms: number): string {
 
 /** How long a settled turn ran. */
 export function elapsedOf(turn: ChatTurn): string | null {
-  if (!turn.startedAt || !turn.lastAt) return null;
-  return formatChatElapsed(turn.lastAt.getTime() - turn.startedAt.getTime() - (turn.idleMs ?? 0));
+  const ms = workedMs(turn);
+  return ms === null ? null : formatChatElapsed(ms);
 }
