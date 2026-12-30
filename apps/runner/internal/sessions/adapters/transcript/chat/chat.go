@@ -129,6 +129,13 @@ type UsageSource interface {
 	NewMeter() LineMeter
 }
 
+// UsageSourceKey is a UsageSource whose transcript files share a basename
+// across conversations (such as Antigravity's `transcript_full.jsonl`) and
+// returns the conversation's own bucket key for each path.
+type UsageSourceKey interface {
+	SourceKey(path string) string
+}
+
 // RecountSource is a UsageSource whose way of counting has changed: a file
 // read again may come out lower than it was once reported.
 type RecountSource interface {

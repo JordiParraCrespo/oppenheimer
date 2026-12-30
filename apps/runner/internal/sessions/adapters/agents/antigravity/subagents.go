@@ -17,6 +17,13 @@ import (
 // console matches to attach the subagent card to that call. Read off agy
 // 1.6.5's live sessions.
 
+const (
+	// subagentDepthMax bounds recursive descendant traversal in SQLite.
+	subagentDepthMax = 8
+	// subagentRowsMax bounds how many descendants one session reads at once.
+	subagentRowsMax = 256
+)
+
 var _ chat.SubagentSource = Conversations{}
 
 // Subagents implements chat.SubagentSource: every descendant conversation of
@@ -29,32 +36,24 @@ func (a Conversations) Subagents(main string) []chat.Subagent {
 	if root == "" {
 		return nil
 	}
-	rows := summaryChildren(a.Home)
+	rows := summaryChildren(a.Home, root)
 	if len(rows) == 0 {
 		return nil
 	}
-	ours := map[string]bool{root: true}
 	var files []chat.Subagent
-	for grew := true; grew; {
-		grew = false
-		for _, row := range rows {
-			if ours[row.id] || (!ours[row.parent] && !ours[row.spawner]) {
-				continue
-			}
-			ours[row.id], grew = true, true
-			path, _, ok := transcriptFile(a.Home, row.id, time.Time{})
-			if !ok {
-				continue
-			}
-			files = append(files, chat.Subagent{
-				Path: path,
-				Meta: chat.SubagentMeta{
-					ID:        row.id,
-					AgentType: row.agentName,
-					State:     subagentState(row.status, row.killed),
-				},
-			})
+	for _, row := range rows {
+		path, _, ok := transcriptFile(a.Home, row.id, time.Time{})
+		if !ok {
+			continue
 		}
+		files = append(files, chat.Subagent{
+			Path: path,
+			Meta: chat.SubagentMeta{
+				ID:        row.id,
+				AgentType: row.agentName,
+				State:     subagentState(row.status, row.killed),
+			},
+		})
 	}
 	return files
 }
@@ -94,16 +93,16 @@ func subagentState(status string, killed bool) string {
 
 type summaryChild struct {
 	id        string
-	parent    string
-	spawner   string
 	agentName string
 	status    string
 	killed    bool
 }
 
-// summaryChildren reads every non-root conversation row from
-// `conversation_summaries.db` read-only.
-func summaryChildren(home string) []summaryChild {
+// summaryChildren queries `conversation_summaries.db` read-only for all
+// descendants of root (walking `parent_conversation_id` and
+// `spawner_conversation_id` recursively in SQLite so unrelated sessions never
+// crowd out a session's own subagents).
+func summaryChildren(home, root string) []summaryChild {
 	db, ok := openSummaries(home)
 	if !ok {
 		return nil
@@ -119,37 +118,44 @@ func summaryChildren(home string) []summaryChild {
 	}
 	colOrEmpty := func(name string) string {
 		if cols[name] {
-			return name
+			return "COALESCE(cs." + name + ", '')"
 		}
 		return "''"
 	}
 	colOrZero := func(name string) string {
 		if cols[name] {
-			return name
+			return "COALESCE(cs." + name + ", 0)"
 		}
 		return "0"
 	}
-	query := "SELECT conversation_id, " +
-		colOrEmpty("parent_conversation_id") + ", " +
-		colOrEmpty("spawner_conversation_id") + ", " +
+	var linkCond string
+	switch {
+	case cols["parent_conversation_id"] && cols["spawner_conversation_id"]:
+		linkCond = "(COALESCE(cs.parent_conversation_id, '') = d.id OR COALESCE(cs.spawner_conversation_id, '') = d.id)"
+	case cols["parent_conversation_id"]:
+		linkCond = "COALESCE(cs.parent_conversation_id, '') = d.id"
+	default:
+		linkCond = "COALESCE(cs.spawner_conversation_id, '') = d.id"
+	}
+	orderBy := ""
+	if cols["last_modified_time"] {
+		orderBy = " ORDER BY COALESCE(cs.last_modified_time, 0) DESC"
+	}
+	query := "WITH RECURSIVE desc(id, depth) AS (" +
+		"SELECT ?, 0 " +
+		"UNION " +
+		"SELECT cs.conversation_id, d.depth + 1 " +
+		"FROM conversation_summaries cs JOIN desc d ON " + linkCond + " " +
+		"WHERE d.depth < ? AND cs.conversation_id IS NOT NULL AND cs.conversation_id != ''" +
+		") " +
+		"SELECT cs.conversation_id, " +
 		colOrEmpty("agent_name") + ", " +
 		colOrEmpty("status") + ", " +
 		colOrZero("killed") +
-		" FROM conversation_summaries WHERE "
-	switch {
-	case cols["parent_conversation_id"] && cols["spawner_conversation_id"]:
-		query += "parent_conversation_id != '' OR spawner_conversation_id != ''"
-	case cols["parent_conversation_id"]:
-		query += "parent_conversation_id != ''"
-	default:
-		query += "spawner_conversation_id != ''"
-	}
-	if cols["last_modified_time"] {
-		query += " ORDER BY last_modified_time DESC"
-	}
-	query += " LIMIT ?"
+		" FROM conversation_summaries cs JOIN desc d ON cs.conversation_id = d.id " +
+		"WHERE d.depth > 0" + orderBy + " LIMIT ?"
 
-	rows, err := db.QueryContext(ctx, query, summariesMax)
+	rows, err := db.QueryContext(ctx, query, root, subagentDepthMax, subagentRowsMax)
 	if err != nil {
 		return nil
 	}
@@ -159,7 +165,7 @@ func summaryChildren(home string) []summaryChild {
 	for rows.Next() {
 		var row summaryChild
 		var killed int
-		if rows.Scan(&row.id, &row.parent, &row.spawner, &row.agentName, &row.status, &killed) != nil {
+		if rows.Scan(&row.id, &row.agentName, &row.status, &killed) != nil {
 			continue
 		}
 		row.killed = killed != 0

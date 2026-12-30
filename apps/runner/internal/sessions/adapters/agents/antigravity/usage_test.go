@@ -39,8 +39,8 @@ func TestAntigravityUsageMetersTokensAndToolFailures(t *testing.T) {
 		t.Fatalf("token buckets = %+v, want 1", report.Tokens)
 	}
 	tok := report.Tokens[0]
-	if tok.Model != "gemini-4-hydrogen-medium" || tok.Messages != 2 || tok.InputTokens != 1500 || tok.CacheReadTokens != 2800 || tok.OutputTokens != 130 {
-		t.Fatalf("tokens = %+v, want 2 msgs / 1500 in / 2800 cache / 130 out", tok)
+	if tok.Source != "usage-1" || tok.Model != "gemini-4-hydrogen-medium" || tok.Messages != 2 || tok.InputTokens != 1500 || tok.CacheReadTokens != 2800 || tok.OutputTokens != 130 {
+		t.Fatalf("tokens = %+v, want source usage-1 / 2 msgs / 1500 in / 2800 cache / 130 out", tok)
 	}
 	byTool := map[string]domain.UsageTool{}
 	for _, b := range report.Tools {
@@ -51,6 +51,21 @@ func TestAntigravityUsageMetersTokensAndToolFailures(t *testing.T) {
 	}
 	if byTool["Bash"].Calls != 1 || byTool["Bash"].Errors == nil || *byTool["Bash"].Errors != 1 {
 		t.Fatalf("Bash bucket = %+v, want 1 call / 1 error", byTool["Bash"])
+	}
+
+	// Rewriting the transcript shorter resets the file offset to 0; steps
+	// already counted must not be double-counted.
+	shorter := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-30T08:00:00Z","content":"<USER_REQUEST>\nFix it\n</USER_REQUEST>"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:01Z","model":"gemini-4-hydrogen-medium","input_tokens":1200,"cache_read_tokens":800,"output_tokens":90,"tool_calls":[{"name":"read_file","args":{"Path":"/tmp/a.js"}},{"name":"run_command","args":{"CommandLine":"false"}}]}
+{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-12-30T08:00:02Z","content":"ok"}
+{"step_index":3,"source":"MODEL","type":"GENERIC","status":"DONE","exit_code":1,"created_at":"2026-12-30T08:00:03Z","content":"failed"}
+`
+	writeAgyTranscript(t, home, "usage-1", shorter, now.Add(time.Second))
+	again := reader.Usage(domain.Session{
+		ID: "s-agy", Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute),
+	})
+	if len(again.Tokens) != 1 || again.Tokens[0].Messages != 2 || again.Tokens[0].InputTokens != 1500 {
+		t.Fatalf("tokens after rewrite = %+v, want unchanged (no double-count)", again.Tokens)
 	}
 	// Compile-time check that Conversations implements UsageSource.
 	_ = (antigravity.Conversations{}).NewMeter()

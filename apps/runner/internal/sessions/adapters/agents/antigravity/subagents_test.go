@@ -75,11 +75,27 @@ func TestAntigravitySubagentsFollowDescendantsAndStates(t *testing.T) {
 	insert("child-done", "", "root-1", "self", "CASCADE_RUN_STATUS_IDLE", 0)
 	insert("grandchild-killed", "child-running", "child-running", "research", "CASCADE_RUN_STATUS_IDLE", 1)
 	insert("other-child", "unrelated-root", "unrelated-root", "research", "CASCADE_RUN_STATUS_IDLE", 0)
+	// A row with SQL NULL optional columns must still be read, never silently dropped.
+	writeAgyTranscript(t, home, "child-nulls", "{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"created_at\":\"2026-12-30T08:00:05Z\",\"content\":\"Ok.\"}\n", now)
+	if _, err := db.Exec(
+		`INSERT INTO conversation_summaries (conversation_id, workspace_uris, parent_conversation_id, spawner_conversation_id, nesting_depth, agent_name, status, killed, last_modified_time, last_user_input_step_index) VALUES ('child-nulls', NULL, 'root-1', NULL, 1, NULL, NULL, NULL, 50, -1)`,
+	); err != nil {
+		t.Fatal(err)
+	}
+	// More than 50 newer subagents in unrelated sessions must never crowd out root-1's descendants.
+	for i := range 60 {
+		if _, err := db.Exec(
+			`INSERT INTO conversation_summaries (conversation_id, workspace_uris, parent_conversation_id, spawner_conversation_id, nesting_depth, agent_name, status, killed, last_modified_time, last_user_input_step_index) VALUES (?, '[]', 'other-session', 'other-session', 1, 'research', 'CASCADE_RUN_STATUS_IDLE', 0, ?, -1)`,
+			"crowd-"+string(rune('a'+i%26))+string(rune('0'+i/26)), 1000+i,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	mainPath := filepath.Join(home, "brain", "root-1", ".system_generated", "logs", "transcript_full.jsonl")
 	got := (antigravity.Conversations{Home: home}).Subagents(mainPath)
-	if len(got) != 3 {
-		t.Fatalf("Subagents = %d (%+v), want 3 descendants", len(got), got)
+	if len(got) != 4 {
+		t.Fatalf("Subagents = %d (%+v), want 4 descendants", len(got), got)
 	}
 	byID := map[string]chat.Subagent{}
 	for _, sub := range got {
@@ -93,6 +109,9 @@ func TestAntigravitySubagentsFollowDescendantsAndStates(t *testing.T) {
 	}
 	if byID["grandchild-killed"].Meta.State != chat.SubagentStopped {
 		t.Fatalf("grandchild-killed state = %q, want stopped", byID["grandchild-killed"].Meta.State)
+	}
+	if byID["child-nulls"].Meta.State != chat.SubagentRunning {
+		t.Fatalf("child-nulls meta = %+v, want running", byID["child-nulls"].Meta)
 	}
 	if _, leaked := byID["other-child"]; leaked {
 		t.Fatalf("unrelated conversation's subagent leaked into Subagents")

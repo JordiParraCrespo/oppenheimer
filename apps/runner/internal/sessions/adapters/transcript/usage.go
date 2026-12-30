@@ -106,11 +106,20 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 			meter.mains[main] = true
 		}
 	}
+	keyOf := usageSource
+	if keyed, ok := source.(chat.UsageSourceKey); ok {
+		keyOf = func(path string) string {
+			if key := keyed.SourceKey(path); key != "" {
+				return clampSource(key)
+			}
+			return usageSource(path)
+		}
+	}
 	for main := range meter.mains {
-		meter.read(main, usage.NewMeter)
+		meter.read(main, keyOf(main), usage.NewMeter)
 		if subs, ok := source.(chat.SubagentSource); ok {
 			for _, sub := range subs.Subagents(main) {
-				meter.read(sub.Path, usage.NewMeter)
+				meter.read(sub.Path, keyOf(sub.Path), usage.NewMeter)
 			}
 		}
 	}
@@ -155,10 +164,10 @@ func (r *Reader) PruneUsage(keep map[string]bool) {
 // read measures what was appended to the file at path since the last read.
 // A file that shrank was replaced: it is read again from its start, which
 // counts nothing twice because its messages are kept by id.
-func (m *usageMeter) read(path string, newLines func() chat.LineMeter) {
+func (m *usageMeter) read(path, source string, newLines func() chat.LineMeter) {
 	file := m.files[path]
 	if file == nil {
-		file = &meteredFile{source: usageSource(path), lines: newLines()}
+		file = &meteredFile{source: source, lines: newLines()}
 		m.files[path] = file
 	}
 	info, err := os.Stat(path)
@@ -218,7 +227,10 @@ func keepPartial(data []byte) []byte {
 // usageSource is a file's name as the report keys its buckets by: the
 // conversation's id for a conversation, the subagent's file name for one.
 func usageSource(path string) string {
-	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	return clampSource(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+}
+
+func clampSource(name string) string {
 	if len(name) > domain.UsageSourceMax {
 		name = name[len(name)-domain.UsageSourceMax:]
 	}

@@ -178,7 +178,7 @@ describe('a session chat with subagents', () => {
   // rendered as raw JSON tool results instead of expandable subagent cards.
   it('attaches an Antigravity subagent by the conversationId in its Task output', () => {
     const output =
-      'Created the following subagent:\n{\n  "conversationId": "sub-agy-1",\n  "logAbsoluteUri": "file:///home/dev/.gemini/antigravity-cli/brain/sub-agy-1/.system_generated/logs/transcript.jsonl"\n}\nThe subagent will send you a message when done.';
+      'Created subagent {research}:\n{\n  "conversationId": "sub-agy-1",\n  "logAbsoluteUri": "file:///home/dev/.gemini/antigravity-cli/brain/sub-agy-1/.system_generated/logs/transcript.jsonl"\n}\nThe subagent will send you a message when done.';
     const chat = chatOf(
       prompt('u1', 'Inspect'),
       call('a1', 'agy:1:0', 'Task', { subagent_type: 'research', description: 'Code Inspector' }),
