@@ -269,13 +269,13 @@ function readName(dir) {
   return JSON.parse(ts.sys.readFile(join(dir, 'package.json')) ?? '{}').name ?? dir;
 }
 
-class PublicApi extends Check {
+export class PublicApi extends Check {
   name = 'Backend public API';
   advice = 'See .agents/rules/backend-packages.md';
   options = { list: { type: 'boolean' } };
 
   #surfaces = [
-    ...backendPackages(),
+    ...backendPackages(this.checkout.path('packages/backend')),
     ...SDK_SURFACES.map((surface) => ({
       ...surface,
       entries: surface.entries ?? entriesOf(surface.dir),
@@ -284,12 +284,13 @@ class PublicApi extends Check {
 
   answersInstead() {
     if (!this.asked.list) return false;
-    const broken = this.#surfaces.find(({ diagnostics }) => diagnostics.length > 0);
-    if (broken) throw new CannotRun(this.#notCompiled(broken));
-    for (const { name, imports } of this.#surfaces) {
+    const isBroken = ({ diagnostics }) => diagnostics.length > 0;
+    for (const { name, imports } of this.#surfaces.filter((surface) => !isBroken(surface))) {
       const modules = [...new Set(imports.map(({ module }) => module))].sort();
       console.log(`${name}: ${modules.join(', ') || '(none)'}`);
     }
+    const broken = this.#surfaces.filter(isBroken).map(this.#notCompiled);
+    if (broken.length > 0) throw new CannotRun(broken.join('\n'));
     return true;
   }
 
@@ -299,7 +300,7 @@ class PublicApi extends Check {
       const { name, dir, imports, allowed } = surface;
       return judge(name, imports, allowed && { [name]: allowed }).map(
         ({ file, specifier }) =>
-          `${name}: ${relative(ROOT, join(dir, file))} exports a type from "${specifier}". ` +
+          `${name}: ${relative(this.checkout.root, join(dir, file))} exports a type from "${specifier}". ` +
           'Keep the driver library behind the abstract service, or add it to ALLOWED with its reason.',
       );
     });

@@ -1,6 +1,6 @@
 /**
- * What every check of the repository has in common: how it is started, what it
- * prints and how it ends. A check is a class that says what it looks for:
+ * What the checks built on this class have in common: how each is started, what
+ * it prints and how it ends. Such a check only says what it looks for:
  *
  *   class Licenses extends Check {
  *     name = 'Licenses';
@@ -13,14 +13,12 @@
 import { parseArgs } from 'node:util';
 import { isMain } from '../../.agents/hooks/is-main.mjs';
 import { Checkout } from './checkout.mjs';
+import { counted } from './text.mjs';
 
 export const EXIT = { passed: 0, failed: 1, couldNotRun: 2 };
 
 /** Why a check cannot answer, for whoever started it: no stack trace, and not the exit code of a problem found. */
 export class CannotRun extends Error {}
-
-/** `1 problem`, `2 problems`. */
-export const counted = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 export class Check {
   /** What the check is called in what it prints. */
@@ -77,8 +75,10 @@ export class Check {
   }
 
   #read(args) {
+    // `pnpm <script> -- --flag` hands the `--` on, and a flag after one is read as a name.
+    const own = args.filter((arg) => arg !== '--');
     try {
-      return parseArgs({ args, options: this.options }).values;
+      return parseArgs({ args: own, options: this.options }).values;
     } catch (error) {
       throw new CannotRun(error.message);
     }

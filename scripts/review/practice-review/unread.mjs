@@ -13,7 +13,8 @@ import {
   raisedBy,
 } from '../../../.agents/hooks/verification.mjs';
 import { substance } from '../../../.agents/hooks/visual-change.mjs';
-import { bareOf, counted } from '../../practices/support/text.mjs';
+import { counted } from '../../lib/text.mjs';
+import { bareOf } from '../../practices/support/text.mjs';
 import {
   changeNow,
   changeOfBranch,

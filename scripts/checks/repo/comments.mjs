@@ -25,8 +25,9 @@
  *      node scripts/checks/repo/comments.mjs --root <dir>   check another tree
  */
 import ts from 'typescript';
-import { Check, counted } from '../../lib/check.mjs';
+import { Check } from '../../lib/check.mjs';
 import { Checkout } from '../../lib/checkout.mjs';
+import { counted } from '../../lib/text.mjs';
 
 const TS_FILE = /\.(ts|tsx|mjs)$/;
 const TS_AREAS = /^(apps|packages|scripts)\//;
@@ -382,7 +383,7 @@ export function checkComments(root) {
   return { files, hits };
 }
 
-class CommentStandard extends Check {
+export class CommentStandard extends Check {
   name = 'Comment standard';
   options = { root: { type: 'string' } };
 

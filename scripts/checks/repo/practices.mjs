@@ -47,9 +47,9 @@ import { readCommandLine } from '../../../.agents/hooks/command-line.mjs';
 import { isCommentLine } from '../../../.agents/hooks/file-kinds.mjs';
 import { isMain } from '../../../.agents/hooks/is-main.mjs';
 import { ROOT } from '../../lib/checkout.mjs';
+import { counted } from '../../lib/text.mjs';
 import { checkoutTree } from '../../practices/support/checkout.mjs';
 import { isSource } from '../../practices/support/paths.mjs';
-import { counted } from '../../practices/support/text.mjs';
 
 const FOLDER = 'scripts/practices';
 const PRACTICES = join(ROOT, FOLDER);

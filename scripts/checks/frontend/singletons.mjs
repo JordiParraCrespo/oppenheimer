@@ -184,7 +184,7 @@ export function resolveSingletons({ lockfile, importer, singletons }) {
   }));
 }
 
-class Singletons extends Check {
+export class Singletons extends Check {
   name = 'Singletons';
   advice =
     'Each copy is a separate module instance in the bundle. Align what differs in the peer ' +
@@ -202,7 +202,9 @@ class Singletons extends Check {
       resolveSingletons({ lockfile, importer, singletons }).map((one) => ({ importer, ...one })),
     );
     this.installed = resolved.length;
-    return resolved.filter(({ variants }) => variants.length !== 1).map(this.#problem);
+    for (const { importer, variants } of resolved)
+      if (variants.length === 1) console.log(`${importer}: ${variants[0].key}`);
+    return resolved.filter(({ variants }) => variants.length !== 1).map(problemOf);
   }
 
   summary() {
@@ -219,15 +221,15 @@ class Singletons extends Check {
       return singletons ? [{ importer, singletons }] : [];
     });
   }
+}
 
-  #problem({ importer, name, variants }) {
-    if (variants.length === 0)
-      return `${importer}: ${name} is listed as a singleton, but nothing it uses installs it.`;
-    const copies = variants.map(
-      ({ key, via }) => `\n      ${key}\n        via ${via.slice(0, -1).join(' → ')}`,
-    );
-    return `${importer}: ${name} resolves to ${variants.length} installed copies:${copies.join('')}`;
-  }
+function problemOf({ importer, name, variants }) {
+  if (variants.length === 0)
+    return `${importer}: ${name} is listed as a singleton, but nothing it uses installs it.`;
+  const copies = variants.map(
+    ({ key, via }) => `\n      ${key}\n        via ${via.slice(0, -1).join(' → ')}`,
+  );
+  return `${importer}: ${name} resolves to ${variants.length} installed copies:${copies.join('')}`;
 }
 
 await Singletons.runIfMain(import.meta.url);

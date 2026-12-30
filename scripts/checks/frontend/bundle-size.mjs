@@ -11,7 +11,7 @@ import { join } from 'node:path';
  * deliberately excluded; they are fetched on navigation and are the thing
  * splitting is *for*.
  *
- * The budgets below are not aspirations, they are the measured size plus a
+ * The budgets are not aspirations, they are the measured size plus a
  * little headroom. Raising one is a decision, and a reviewable diff — which is
  * the point. Vite's own 500KB chunk warning is not: it prints on every build and
  * nothing fails, which is how ~1.1MB in one chunk went unnoticed.
@@ -20,8 +20,8 @@ import { gzipSync } from 'node:zlib';
 import { Check } from '../../lib/check.mjs';
 
 /**
- * Each app's critical-path budget, in KB of gzipped bytes. The number lives in
- * the app (`bundle-budget.json`), so raising it is a change to that app and
+ * The apps whose first load has a budget, in KB of gzipped bytes. The number lives
+ * in the app (`bundle-budget.json`), so raising it is a change to that app and
  * selects its checks alone; what goes in a vendor group is the rule in
  * `@oppenheimer/tsconfig/vite-chunks.mjs`. Each change and its reason is in
  * git history.
@@ -41,7 +41,7 @@ function initialAssets(html) {
 
 const inKB = (size) => `${size.toFixed(1).padStart(7)}KB`;
 
-class FirstLoad extends Check {
+export class FirstLoad extends Check {
   name = 'First load';
   advice =
     'Either find the regression (`npx vite build` prints per-chunk sizes) or raise the budget in' +

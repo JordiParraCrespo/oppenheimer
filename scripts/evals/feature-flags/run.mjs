@@ -52,7 +52,14 @@ const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
 const CATALOG = 'packages/shared/src/feature-flags/catalog.ts';
 // The grader's own inputs: copied in from this checkout before checking, so an
 // agent that edits them changes its diff, not its score.
-const GRADER_FILES = ['scripts/checks/repo/feature-flags.mjs'];
+const GRADER_FILES = [
+  'scripts/checks/repo/feature-flags.mjs',
+  // What it imports, which a commit that a patch was made on may not have.
+  'scripts/lib/check.mjs',
+  'scripts/lib/checkout.mjs',
+  'scripts/lib/text.mjs',
+  '.agents/hooks/is-main.mjs',
+];
 const CLIENT_DIRS = /^(apps\/web\/src|packages\/frontend\/[^/]+\/src)\//;
 const SERVER_DIRS = /^apps\/api\/src\//;
 const TEST_FILE = /(\.spec|\.test)\.[cm]?[jt]sx?$|\/__tests__\//;

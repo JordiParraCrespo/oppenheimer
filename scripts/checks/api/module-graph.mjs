@@ -162,7 +162,7 @@ export async function checkModuleGraph(apiDir) {
   return errors;
 }
 
-class ModuleGraph extends Check {
+export class ModuleGraph extends Check {
   name = 'API module graph';
 
   async problems() {

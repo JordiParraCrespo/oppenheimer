@@ -209,7 +209,7 @@ export function repositoryCatalogProblems(root) {
   });
 }
 
-class UiCatalog extends Check {
+export class UiCatalog extends Check {
   name = 'UI catalog';
   advice = 'See .agents/rules/frontend-ui.md, "Reach for the design system"';
 

@@ -74,13 +74,14 @@ function run(what, command, args, cwd, scratch) {
   });
   if (status === 0) return;
   const how = error?.message ?? (signal ? `killed by ${signal}` : `exit ${status}`);
-  throw new Error(`${what} failed (${how})\n${stdout ?? ''}${stderr ?? ''}`.trimEnd());
+  throw new CannotRun(`${what} failed (${how})\n${stdout ?? ''}${stderr ?? ''}`.trimEnd());
 }
 
-const outputs = (root) =>
-  [SPEC, CLIENT_BARREL, ...new Checkout(root).filesUnder(CLIENT_DIR)].filter((f) =>
-    existsSync(join(root, f)),
-  );
+function outputs(root) {
+  const checkout = new Checkout(root);
+  const generated = checkout.has(CLIENT_DIR) ? checkout.filesUnder(CLIENT_DIR) : [];
+  return [SPEC, CLIENT_BARREL, ...generated].filter((file) => checkout.has(file));
+}
 
 /** One line per generated file that differs, is missing, left over or not in git. */
 function differences(root, scratch) {
@@ -130,7 +131,7 @@ export function apiClientProblems(root) {
     const { scripts } = JSON.parse(readFileSync(join(scratch, CLIENT, 'package.json'), 'utf8'));
     run('Generating the client', 'sh', ['-c', scripts.generate], join(scratch, CLIENT), scratch);
     for (const file of [SPEC, CLIENT_BARREL, `${CLIENT_DIR}/index.ts`]) {
-      if (!existsSync(join(scratch, file))) throw new Error(`The generators wrote no ${file}`);
+      if (!existsSync(join(scratch, file))) throw new CannotRun(`The generators wrote no ${file}`);
     }
     return differences(root, scratch);
   } finally {
@@ -138,7 +139,7 @@ export function apiClientProblems(root) {
   }
 }
 
-class ApiClient extends Check {
+export class ApiClient extends Check {
   name = 'API client';
   advice = 'Run `pnpm generate:api-client` and commit what it writes.';
 

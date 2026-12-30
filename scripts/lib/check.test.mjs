@@ -1,18 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CannotRun, Check, EXIT } from './check.mjs';
-
-/** Runs `check` and answers with its exit code and what it wrote. */
-async function ran(t, check, ...args) {
-  const out = t.mock.method(console, 'log', () => {});
-  const err = t.mock.method(console, 'error', () => {});
-  const code = await check.run(args);
-  const said = ({ mock }) => mock.calls.map((call) => call.arguments.join(' ')).join('\n');
-  const answer = { code, out: said(out), err: said(err) };
-  out.mock.restore();
-  err.mock.restore();
-  return answer;
-}
+import { ran } from './check-harness.mjs';
 
 class Finds extends Check {
   name = 'Finds';
@@ -65,6 +54,10 @@ test('a flag that the check does not know, and one that cannot answer, are no pa
   }
   const { code, err } = await ran(t, new Unable());
   assert.deepEqual([code, err], [EXIT.couldNotRun, 'Unable: build it first']);
+});
+
+test('a flag is read after the `--` that pnpm hands on', async (t) => {
+  assert.equal((await ran(t, new Finds('a'), '--', '--list')).out, 'the list');
 });
 
 test('a fault in a check is thrown, and never taken for an answer', async () => {

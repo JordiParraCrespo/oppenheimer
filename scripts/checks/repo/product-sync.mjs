@@ -38,7 +38,7 @@ export function productSyncProblems({ changed, messages }) {
   ];
 }
 
-class ProductSync extends Check {
+export class ProductSync extends Check {
   name = 'Product sync';
   options = { base: { type: 'string', default: 'origin/main' } };
 

@@ -346,6 +346,8 @@ test('the example environment selects the API and its suites, not everything', (
 test('the frontend audit eval is needed when its cases or the checks it runs change', () => {
   assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/react-compiler.mjs']), true);
+  for (const shared of ['check', 'checkout', 'text'])
+    assert.equal(auditEvalNeeded([`scripts/lib/${shared}.mjs`]), true, shared);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/debt.mjs']), true);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/list-reads.test.mjs']), false);
   assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);

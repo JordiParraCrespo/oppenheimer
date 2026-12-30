@@ -52,36 +52,43 @@ async function compilerOf(checkout) {
   }
 }
 
-class ReactCompiler extends Check {
+export class ReactCompiler extends Check {
   name = 'React Compiler';
   options = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
 
   /** It judges only with `--strict`: whether a bail-out costs anything is for a person to say. */
   async answersInstead() {
     const { json, strict } = this.asked;
-    const { files, bailouts } = await this.#compiled();
-    this.files = files;
-    this.bailouts = bailouts;
-    if (json) console.log(JSON.stringify({ files, bailouts }, null, 2));
-    else if (!strict) {
-      for (const bailout of bailouts) console.log(sentence(bailout));
-      const bailed = new Set(bailouts.map(({ file }) => file)).size;
-      console.log(
-        `${this.name}: ${files} files compiled, ${bailed} with a function left uncompiled (${bailouts.length} diagnostics).`,
-      );
-    }
-    return Boolean(json || !strict);
+    if (json) console.log(JSON.stringify(await this.#compiled(), null, 2));
+    else if (!strict) this.#report(await this.#compiled());
+    return !strict;
   }
 
-  problems() {
-    return this.bailouts.map(sentence);
+  async problems() {
+    const { files, bailouts } = await this.#compiled();
+    this.files = files;
+    return bailouts.map(sentence);
   }
 
   summary() {
     return `${this.files} files compiled, no function left uncompiled`;
   }
 
-  async #compiled() {
+  #report({ files, bailouts }) {
+    for (const bailout of bailouts) console.log(sentence(bailout));
+    const bailed = new Set(bailouts.map(({ file }) => file)).size;
+    console.log(
+      `${this.name}: ${files} files compiled, ${bailed} with a function left uncompiled (${bailouts.length} diagnostics).`,
+    );
+  }
+
+  /** The files read and the bail-outs in them. They are compiled once, however often this is asked. */
+  #compiled() {
+    this.compiling ??= this.#compile();
+    return this.compiling;
+  }
+
+  async #compile() {
     const transform = await compilerOf(this.checkout);
     const sources = SOURCES.flatMap((folder) => this.checkout.filesUnder(folder))
       .filter((file) => /\.tsx?$/.test(file) && !SKIP.test(file))

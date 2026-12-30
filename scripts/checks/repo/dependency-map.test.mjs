@@ -97,7 +97,10 @@ test('the command goes by what is on disk, and passes once the map lists what a 
   };
   const refused = runWith({ shared: [], web: [] });
   assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /^ {2}✖ web now depends on shared, .*\n$/m);
+  assert.match(
+    refused.stderr,
+    /^Dependency map: 1 problem\n\n {2}✖ web now depends on shared, .*\n$/,
+  );
   const listed = runWith({ shared: [], web: ['shared'] });
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /^Dependency map: 1 dependencies/);

@@ -79,7 +79,7 @@ export function checkFeatureFlags({ catalog, today, sources }) {
   return { errors, warnings };
 }
 
-class FeatureFlags extends Check {
+export class FeatureFlags extends Check {
   name = 'Feature flags';
   advice = `See ${CATALOG}`;
 

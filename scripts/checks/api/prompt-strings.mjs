@@ -508,7 +508,7 @@ export function filesToRead(src) {
   return [...new Set(files)].filter(isRead);
 }
 
-class PromptStrings extends Check {
+export class PromptStrings extends Check {
   name = 'Prompt strings';
   advice = `A sentence for a model goes in the module's domain/prompts/ and is read with promptText
 (apps/api/AGENTS.md, "What a model is told is prose"). One that is not for a model goes in

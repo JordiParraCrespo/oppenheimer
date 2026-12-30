@@ -193,7 +193,7 @@ export function check(byFile, debt = CONTROL_HEIGHT_DEBT, exempt = NOT_A_CONTROL
   return errors;
 }
 
-class ControlHeights extends Check {
+export class ControlHeights extends Check {
   name = 'Control heights';
   advice =
     "A control's height comes from the ramp: h-(--control-h-sm|md|lg) or size-(--control-h-…), or a component's `size`.";

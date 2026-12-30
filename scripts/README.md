@@ -20,8 +20,8 @@ none sits beside this one. `package.json` names the commands.
 ## Adding a check
 
 1. Extend `Check` (`lib/check.mjs`): say what it is called, what is wrong and what
-   to do about it. It reads the command line, prints and ends the same way as
-   every other. `this.checkout` (`lib/checkout.mjs`) reads the repository. Put it in
+   to do about it. It then reads the command line, prints and ends as the
+   others that are built on it do. `this.checkout` (`lib/checkout.mjs`) reads the repository. Put it in
    `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
    of known exceptions or budget it reads, beside it. A rule that reads one file
    at a time is a [practice](practices/README.md) instead.

@@ -37,6 +37,7 @@ const CHECKER = [
   '.agents/hooks/is-main.mjs',
   'scripts/lib/check.mjs',
   'scripts/lib/checkout.mjs',
+  'scripts/lib/text.mjs',
 ];
 
 /**

@@ -82,7 +82,7 @@ export function manifestIn(directory, file) {
   }
 }
 
-class DependencyMap extends Check {
+export class DependencyMap extends Check {
   name = 'Dependency map';
 
   problems() {

@@ -17,9 +17,9 @@ execFileSync('git', ['init', '-q'], { cwd: root });
 write('src/b.ts');
 write('src/a/ñ.ts');
 write('src/a.ts');
-write('src/node_modules/x/index.ts');
+for (const folder of ['node_modules', 'dist', '.next', '.expo']) write(`src/${folder}/index.ts`);
 write('src/build/index.ts');
-write('.gitignore', 'ignored.ts\nnode_modules\n');
+write('.gitignore', 'ignored.ts\nnode_modules\ndist\n.next\n.expo\n');
 write('ignored.ts');
 checkout.git('add', '.');
 write('src/new.ts');
@@ -33,7 +33,8 @@ test('the files under a folder are named from the root, in order, without what a
     'src/build/index.ts',
     'src/new.ts',
   ]);
-  assert.deepEqual(checkout.filesUnder('nowhere'), []);
+  // Regression: a folder that a check reads was renamed, and the check passed over nothing.
+  assert.throws(() => checkout.filesUnder('nowhere'), /ENOENT/);
 });
 
 // Regression: without `-z`, git quotes a name that is not ASCII, and the file is read by nobody.
@@ -47,6 +48,9 @@ test('what git tracks comes by its real name, and a file not yet added only when
   ]);
 });
 
-test('with no folder named, it is this repository, wherever node was started', () => {
+test('with no folder named, it is this repository, wherever node was started', (t) => {
+  const from = process.cwd();
+  t.after(() => process.chdir(from));
+  process.chdir(root);
   assert.equal(new Checkout().json('package.json').name, 'oppenheimer');
 });

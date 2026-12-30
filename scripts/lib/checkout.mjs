@@ -32,9 +32,8 @@ export class Checkout {
     return JSON.parse(this.text(file));
   }
 
-  /** The files under `folder`, in order, less what a tool left there; none where the folder is not there. */
+  /** The files under `folder`, in order, less what a tool left there. A folder that is not there is an error, not an empty one: whoever reads a list of folders would pass over one that moved. */
   filesUnder(folder = '.') {
-    if (!this.has(folder)) return [];
     const entries = readdirSync(this.path(folder), { withFileTypes: true });
     return entries
       .flatMap((entry) => {

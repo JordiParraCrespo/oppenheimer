@@ -957,13 +957,16 @@ export function checkApiStructure(dir, options = {}) {
   return { modules, outstanding, ledgered: entries.length };
 }
 
-class ApiStructure extends Check {
+export class ApiStructure extends Check {
   name = 'API structure';
   advice = 'See apps/api/ARCHITECTURE.md';
 
   problems() {
     if (!this.checkout.has('apps/api/src')) return [];
-    const { modules, outstanding, ledgered } = checkApiStructure(API_SRC);
+    const { modules, outstanding, ledgered } = checkApiStructure(
+      this.checkout.path('apps/api/src'),
+      { root: this.checkout.root },
+    );
     this.modules = modules.length;
     this.ledgered = ledgered;
     return outstanding.map(({ message }) => message);

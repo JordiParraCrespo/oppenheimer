@@ -192,7 +192,7 @@ const isCopyInTests = ({ a, b }) => isTest(a.path) || isTest(b.path);
 const COPIES_LISTED = 50;
 const COPIES_NAMED = 15;
 
-class DuplicationBudget extends Check {
+export class DuplicationBudget extends Check {
   name = 'Duplication budget';
   options = {
     list: { type: 'boolean' },
@@ -228,13 +228,12 @@ class DuplicationBudget extends Check {
     return 'under both ceilings';
   }
 
-  get advice() {
-    return [
-      'The largest copies outside tests:',
-      ...this.#list(false, COPIES_NAMED),
-      '',
-      `Fold the copy you added into the code it repeats. Raising a ceiling in ${BUDGET} is the user’s call, in its own commit.`,
-    ].join('\n');
+  print(problems) {
+    super.print(problems);
+    console.error(
+      `\nThe largest copies outside tests:\n${this.#list(false, COPIES_NAMED).join('\n')}\n\n` +
+        `Fold the copy you added into the code it repeats. Raising a ceiling in ${BUDGET} is the user’s call, in its own commit.`,
+    );
   }
 
   #list(isInTests, count) {
