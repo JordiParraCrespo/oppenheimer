@@ -132,9 +132,10 @@ export interface ChatSubagent {
 
 /**
  * How a background task the agent started ended, as Claude Code reports it;
- * `unknown` for a status this does not know, never taken for a success.
+ * `stopped` for one with no end on record (Claude Code was closed while it
+ * ran), and `unknown` for a status this does not know, never taken for a success.
  */
-export type ChatTaskStatus = 'completed' | 'failed' | 'killed' | 'unknown';
+export type ChatTaskStatus = 'completed' | 'failed' | 'killed' | 'stopped' | 'unknown';
 
 /** `at` is when the agent wrote the step, from its transcript line. */
 export type ChatStep =
@@ -160,6 +161,8 @@ export type ChatStep =
       text: string;
       failed: boolean;
     }
+  /** Where the work stood, as Claude Code summed it up once the person had been away. */
+  | { kind: 'recap'; id: string; at: Date | null; text: string }
   /** A background task finished: the line Claude Code hands the agent, not a prompt. */
   | { kind: 'task'; id: string; at: Date | null; status: ChatTaskStatus; summary: string | null }
   /** A file the agent showed the person (`runner sessions send-file`), placed by when. */

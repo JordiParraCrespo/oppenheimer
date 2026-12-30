@@ -49,6 +49,8 @@ export type ChatBlock =
   | { kind: 'model'; id: string; model: string }
   /** What a command the CLI answered itself printed (`/context`). */
   | { kind: 'output'; id: string; text: string; failed: boolean }
+  /** Where the work stood, as Claude Code summed it up for a person who was away. */
+  | { kind: 'recap'; id: string; text: string }
   | { kind: 'task'; id: string; status: ChatTaskStatus; summary: string | null }
   | { kind: 'changes'; id: string; files: ChangedFile[] }
   /** What the call read them from, a path or a URL, when it says. */
@@ -122,6 +124,8 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
       return { kind: 'model', id: step.id, model: step.model };
     case 'output':
       return { kind: 'output', id: step.id, text: step.text, failed: step.failed };
+    case 'recap':
+      return { kind: 'recap', id: step.id, text: step.text };
     case 'task':
       return { kind: 'task', id: step.id, status: step.status, summary: step.summary };
     case 'file':
@@ -144,7 +148,7 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
 /**
  * What a folded turn keeps besides its answer: its cards and its pictures,
  * what was asked and answered among them, what a slash command printed,
- * which is that command's whole answer, that it was stopped or compacted,
+ * which is that command's whole answer, that it was stopped or compacted, a recap,
  * and a move to another model, which holds for the turns after it. The
  * words it said on the way there fold with the work they narrated.
  */
@@ -152,6 +156,7 @@ const SETTLED_KINDS = new Set<ChatBlock['kind']>([
   'model',
   'notice',
   'output',
+  'recap',
   'plan',
   'question',
   'changes',

@@ -731,6 +731,94 @@ describe('toTurns', () => {
     expect(turns[0]?.working).toBe(true);
   });
 
+  const at = (time: string) => ({ timestamp: `2026-10-21T${time}.000Z` });
+  const taskEnd = (uuid: string, status: string, time: string) =>
+    user(
+      uuid,
+      `<task-notification><status>${status}</status><summary>Dev server</summary></task-notification>`,
+      at(time),
+    );
+  const recap = (uuid: string, time: string) => ({
+    type: 'system',
+    subtype: 'away_summary',
+    uuid,
+    ...at(time),
+    message: { role: 'system', content: 'All pushed. Next is a final test.' },
+  });
+  const pushed = [
+    user('u1', 'Have we pushed everything?'),
+    assistant('a1', [{ type: 'text', text: 'Yes.' }], '2026-10-21T09:00:13.000Z'),
+  ];
+  const call = assistant('a1', [
+    { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+  ]);
+
+  // Regression: a session opened again the next day said "Working for 1195m"
+  // with a Stop button, over an answer that had taken 13 seconds.
+  it('leaves an answered turn as it ended when a resume says a task never finished', () => {
+    const [turn, ...rest] = toTurns([...pushed, taskEnd('n', 'stopped', '20:55:00')]);
+    expect(rest).toEqual([]);
+    expect(turn?.steps[1]).toMatchObject({ kind: 'task', status: 'stopped', summary: 'Dev server' });
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    expect(turn?.idleMs).toBeUndefined();
+  });
+
+  it('is still working when a task is stopped in the middle of the work', () => {
+    const [turn] = toTurns([user('u1', 'Go'), call, taskEnd('n', 'stopped', '09:01:00')]);
+    expect(turn?.working).toBe(true);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:01:00.000Z');
+  });
+
+  it('is still working on what the host woke it for when a task is stopped', () => {
+    const [turn] = toTurns([
+      ...pushed,
+      user('w', '<oppenheimer from="schedule">Check the deploy</oppenheimer>', at('10:00:00')),
+      taskEnd('n', 'stopped', '10:00:01'),
+    ]);
+    expect(turn?.working).toBe(true);
+  });
+
+  it('shows a recap where it came, and leaves the turn as it ended', () => {
+    const [turn] = toTurns([...pushed, recap('s', '09:03:15')]);
+    expect(turn?.steps[1]).toEqual({
+      kind: 'recap',
+      id: 's',
+      at: new Date('2026-10-21T09:03:15.000Z'),
+      text: 'All pushed. Next is a final test.',
+    });
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+  });
+
+  it('leaves an answered turn as it ended when the context is compacted while nobody works', () => {
+    const summary = (time: string) =>
+      user('k', 'This session is being continued…', { isCompactSummary: true, ...at(time) });
+    const [rested] = toTurns([...pushed, summary('09:55:00')]);
+    expect(rested?.lastAt?.toISOString()).toBe('2026-10-21T09:00:13.000Z');
+    const [busy] = toTurns([user('u1', 'Go'), call, summary('09:55:00')]);
+    expect(busy?.lastAt?.toISOString()).toBe('2026-10-21T09:55:00.000Z');
+  });
+
+  it("shows none of the CLI's other lines as a recap", () => {
+    const [turn] = toTurns([...pushed, { ...recap('s', '09:03:15'), subtype: 'informational' }]);
+    expect(kinds(turn?.steps ?? [])).toEqual(['reply']);
+  });
+
+  it("keeps the wait for a background task out of the turn's clock", () => {
+    const [turn] = toTurns([
+      ...pushed,
+      taskEnd('n1', 'completed', '12:00:13'),
+      // The second lands before the agent wrote: it is at work already.
+      taskEnd('n2', 'completed', '12:00:20'),
+      assistant('a2', [{ type: 'text', text: 'It is up.' }], '2026-10-21T12:00:30.000Z'),
+    ]);
+    expect(turn?.idleMs).toBe(3 * 60 * 60 * 1000);
+    expect(turn?.working).toBe(false);
+    const [busy] = toTurns([user('u1', 'Go'), call, taskEnd('n', 'completed', '09:05:00')]);
+    expect(busy?.idleMs).toBeUndefined();
+  });
+
   // Regression: `/context` showed its prompt and nothing under it, because
   // the CLI's answer only settled the turn and its text was dropped.
   it("shows what a command the CLI answered printed, without the terminal's colours", () => {

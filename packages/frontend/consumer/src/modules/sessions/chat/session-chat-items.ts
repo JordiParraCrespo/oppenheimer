@@ -91,6 +91,16 @@ function itemOf(step: ChatStep): ChatItem {
         event: 'notice',
         text: step.model,
       };
+    case 'recap':
+      return {
+        type: 'event',
+        id: step.id,
+        status: 'completed',
+        startedAt: at,
+        completedAt: at,
+        event: 'notice',
+        text: step.text,
+      };
     case 'output':
       return {
         type: 'event',

@@ -79,6 +79,11 @@ export function classify(value: unknown, index: number, sidechain = false): Read
       outputTokens: outputOf(message.usage),
     };
   }
+  if (entry.type === 'system') {
+    const recap = entry.subtype === 'away_summary' ? text(content) : null;
+    if (!recap) return null;
+    return { kind: 'steps', id, steps: [{ kind: 'recap', id, at, text: recap }], model: null, at };
+  }
   if (entry.type !== 'user') return null;
   if (entry.isCompactSummary === true) {
     return {
@@ -201,7 +206,12 @@ function stepOf(block: Loose | null, id: string, at: Date | null): ChatStep | nu
 const TASK_NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/g;
 const TASK_STATUS = /<status>([\s\S]*?)<\/status>/;
 const TASK_SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
-const TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'killed']);
+const TASK_STATUSES: ReadonlySet<string> = new Set([
+  'completed',
+  'failed',
+  'killed',
+  'stopped',
+]);
 
 /**
  * The steps a user line stands for when the CLI wrote it and nobody typed

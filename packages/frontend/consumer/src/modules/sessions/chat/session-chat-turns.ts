@@ -1,7 +1,7 @@
 import { answersOf, classify } from './session-chat-entries';
 import { WritingClock } from './session-chat-speed';
 import { ChatTaskLedger, foldTasks } from './session-chat-tasks';
-import type { ChatPrompt, ChatToolCall, ChatTurn } from './session-chat-types';
+import type { ChatPrompt, ChatStep, ChatToolCall, ChatTurn } from './session-chat-types';
 
 /** The entries in turns: a turn opens at each prompt the person typed. */
 export function toTurns(entries: readonly unknown[]): ChatTurn[] {
@@ -45,6 +45,15 @@ export function buildTurns(
     return open(turns, null, id, at);
   };
 
+  /** Nobody is at work on the turn. A wake before the agent wrote since the last one finds it at work. */
+  const isSettled = (turn: ChatTurn): boolean =>
+    woken.get(turn) !== turn.steps.length && (!isWorking(turn) || answered.has(turn));
+  /** The agent is woken at `at`: what a settled turn waited until then was nobody's work. */
+  const addWait = (turn: ChatTurn, at: Date | null): void => {
+    if (!at || !turn.lastAt || at <= turn.lastAt || !isSettled(turn)) return;
+    turn.idleMs = (turn.idleMs ?? 0) + (at.getTime() - turn.lastAt.getTime());
+  };
+
   for (let index = from; index < count; index += 1) {
     const reading = classify(entryAt(index), index, sidechain);
     if (!reading) continue;
@@ -62,6 +71,17 @@ export function buildTurns(
       }
       case 'steps': {
         const turn = current(reading.steps[0]?.id ?? `entry-${index}`, reading.at, index);
+        if (reading.steps.length > 0 && reading.steps.every(isAside)) {
+          // It changes nothing of the turn: settled stays settled, and when it ended stays.
+          const fresh = woken.get(turn) === turn.steps.length;
+          if (reading.at && !isSettled(turn)) turn.lastAt = reading.at;
+          turn.steps.push(...reading.steps);
+          if (fresh) woken.set(turn, turn.steps.length);
+          continue;
+        }
+        // A background task's end wakes the agent, as the host does.
+        if (reading.steps.some((step) => step.kind === 'task')) addWait(turn, reading.at);
+        const compactedAtRest = isSettled(turn) && reading.steps.every(isCompaction);
         // The agent at work again (a background task's end woke it) after a
         // command the CLI answered: the turn is no longer settled by that answer.
         if (reading.steps.length > 0) answered.delete(turn);
@@ -81,7 +101,7 @@ export function buildTurns(
         model = reading.model ?? model;
         turn.model = reading.model ?? turn.model;
         turn.contextTokens = reading.contextTokens ?? turn.contextTokens;
-        if (reading.at) turn.lastAt = reading.at;
+        if (reading.at && !compactedAtRest) turn.lastAt = reading.at;
         for (const step of reading.steps) {
           if (step.kind === 'tool') calls.set(step.call.id, step.call);
           turn.steps.push(step);
@@ -91,13 +111,7 @@ export function buildTurns(
       case 'woken': {
         const turn = turns.at(-1);
         if (turn) {
-          // Settled since its last step: the wait until this wake was nobody's work.
-          // A wake before the agent wrote since the last one finds it at work.
-          const fresh = woken.get(turn) === turn.steps.length;
-          const settled = !fresh && (!isWorking(turn) || answered.has(turn));
-          if (settled && reading.at && turn.lastAt && reading.at > turn.lastAt) {
-            turn.idleMs = (turn.idleMs ?? 0) + (reading.at.getTime() - turn.lastAt.getTime());
-          }
+          addWait(turn, reading.at);
           answered.delete(turn);
           woken.set(turn, turn.steps.length);
           if (reading.at) turn.lastAt = reading.at;
@@ -178,10 +192,24 @@ function open(turns: ChatTurn[], prompt: ChatPrompt | null, id: string, at: Date
   return turn;
 }
 
+/**
+ * What Claude Code notes in the conversation without the agent taking it up: a
+ * recap, and a task that its last process left unfinished, which it writes on
+ * a resume and starts no turn for.
+ */
+function isAside(step: ChatStep): boolean {
+  return step.kind === 'recap' || (step.kind === 'task' && step.status === 'stopped');
+}
+
+/** The context compacted, which Claude Code also does on its own while nobody works. */
+function isCompaction(step: ChatStep): boolean {
+  return step.kind === 'notice' && step.notice === 'compacted';
+}
+
 /** The last turn is the agent's while a call is open or it has not answered in words. */
 function isWorking(turn: ChatTurn): boolean {
-  // A model change says nothing about whether the agent is done.
-  const tail = turn.steps.filter((step) => step.kind !== 'model').at(-1);
+  // A model change says nothing about whether the agent is done, and neither does an aside.
+  const tail = turn.steps.filter((step) => step.kind !== 'model' && !isAside(step)).at(-1);
   if (tail === undefined) return true;
   if (turn.steps.some((step) => step.kind === 'tool' && step.call.status === 'running'))
     return true;

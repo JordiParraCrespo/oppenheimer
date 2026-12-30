@@ -277,6 +277,17 @@ describe('the markers', () => {
     expect(answerTextOf(blocks)).toBe('Eight done.');
   });
 
+  // Breaks if folding a turn hides the recap that follows it, or Copy takes the recap for the answer.
+  it('keeps a recap after the answer, and out of what Copy takes', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'All pushed.' },
+      { kind: 'recap', id: 's1', text: 'Next is a final test.' },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 's1']);
+    expect(answerTextOf(blocks)).toBe('All pushed.');
+  });
+
   // Breaks if a background task that ends after the answer takes its place in the folded turn.
   it('keeps the answer when a background task ends after it', () => {
     const blocks: ChatBlock[] = [
