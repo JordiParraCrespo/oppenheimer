@@ -1,6 +1,7 @@
 // Package hermes is what the runner knows of Hermes beyond its catalog entry:
 // how to read its conversations (`conversation.go`, out of `database.go`, as
-// the chat's `entries.go`) and its screen (`screen.json`).
+// the chat's `entries.go`, its questions in `question.go`) and its screen
+// (`screen.json`).
 package hermes
 
 import _ "embed" // the screen manifest

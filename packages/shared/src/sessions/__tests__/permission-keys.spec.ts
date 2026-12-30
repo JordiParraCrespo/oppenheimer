@@ -135,7 +135,9 @@ describe('permissionPromptOf', () => {
     expect(permissionPromptOf('opencode')?.across).toBeDefined();
     expect(permissionPromptOf('qwen')?.opens).toBeDefined();
     expect(permissionPromptOf('grok')?.radio).toBeDefined();
-    expect(permissionPromptOf('hermes')).toBeUndefined();
+    expect(permissionPromptOf('zcode')?.box?.stacked).toBe(true);
+    expect(permissionPromptOf('hermes')?.box?.stacked).toBe(false);
+    expect(permissionPromptOf('pi')).toBeUndefined();
     expect(permissionPromptOf('toString')).toBeUndefined();
   });
 });

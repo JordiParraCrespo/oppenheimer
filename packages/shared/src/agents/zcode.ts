@@ -4,7 +4,7 @@
  * 0.18.0): `apps/zcode-cli/packages/cli/src/arguments.ts` and `run.ts`, its
  * built-in provider catalog (`config/provider/zcode-builtin.json`), and its
  * usage guide (`docs/usage/02-cli-reference.md`, `05-permissions.md`,
- * `06-sessions.md`, `03-config.md`). Not yet watched in a live session.
+ * `06-sessions.md`, `03-config.md`). What the chat types was watched live.
  */
 import type { CodingAgentDefinition } from './definition.js';
 import { levels } from './effort-levels.js';

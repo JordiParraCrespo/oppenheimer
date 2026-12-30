@@ -1,10 +1,12 @@
 import {
   type ChatActivity,
   type ChatAsking,
+  type ChatPicker,
   readAgentActivity,
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
+  readAgentPicker,
 } from '@oppenheimer/frontend-consumer';
 import type { Terminal } from '@xterm/xterm';
 import { screenRows } from './screen-rows';
@@ -19,23 +21,27 @@ export interface AgentActivityWatch {
   onAtRest: (atRest: boolean, failure: string | null) => void;
   /** The question it ends on (`readAgentAsking`); none when it asks nothing. */
   onAsking: (asking: ChatAsking | null) => void;
+  /** The picker of its question (`readAgentPicker`). */
+  onPicker: (picker: ChatPicker | null) => void;
 }
 
 /** Reads the agent's screen off the grid as output lands, the way `agent` draws it. */
 export function bindAgentActivity(
   term: Terminal,
-  { agent, onActivity, onAtRest, onAsking }: AgentActivityWatch,
+  { agent, onActivity, onAtRest, onAsking, onPicker }: AgentActivityWatch,
 ): () => void {
   const stop = watchScreen(term, () => {
     const rows = screenRows(term);
     onActivity(readAgentActivity(rows, agent));
     onAtRest(readAgentAtRest(rows, agent), readAgentFailure(rows, agent));
     onAsking(readAgentAsking(rows, agent));
+    onPicker(readAgentPicker(rows, agent));
   });
   return () => {
     stop();
     onActivity(null);
     onAtRest(false, null);
     onAsking(null);
+    onPicker(null);
   };
 }

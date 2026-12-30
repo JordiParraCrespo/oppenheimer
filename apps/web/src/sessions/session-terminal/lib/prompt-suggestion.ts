@@ -42,7 +42,8 @@ export function bindPromptSuggestion(
       const line = buffer.getLine(buffer.baseY + row);
       let text = '';
       const faint: boolean[] = [];
-      for (let x = 0; line && x < line.length; x++) {
+      // No further than the grid: xterm keeps the cells a narrower one cut off.
+      for (let x = 0; line && x < Math.min(line.length, term.cols); x++) {
         if (!line.getCell(x, cell) || cell.getWidth() === 0) continue;
         const chars = cell.getChars() || ' ';
         text += chars;

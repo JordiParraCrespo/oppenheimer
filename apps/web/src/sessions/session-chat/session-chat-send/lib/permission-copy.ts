@@ -1,4 +1,8 @@
-import { type ChatPendingPermission, type PermissionChoice } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatPendingPermission,
+  dismissalOf,
+  type PermissionChoice,
+} from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 
 /** The card's words for each kind of row; an "always" or a "decline" row adds the agent's own after. */
@@ -29,8 +33,8 @@ export function permissionTitle({ call, prompt }: ChatPendingPermission, t: TFun
 /** One row of the card, in its own words. */
 export function permissionRow(choice: PermissionChoice, agent: string, t: TFunction) {
   return {
-    // A refusal that lets the agent go on is said in the agent's words,
-    // so it reads apart from Deny.
+    // A refusal that lets the agent go on is said in the agent's words where
+    // it has any of its own, so it reads apart from Deny.
     label: choice.kind === 'decline' && choice.words ? choice.words : t(LABELS[choice.kind]),
     description: rowDescription(choice, agent, t),
   };
@@ -61,13 +65,13 @@ export function permissionStatus(
 ): string {
   const kind = choices.find((choice) => choice.option === picked)?.kind;
   if (kind && opening) return t('sessions.chat.permission.opening');
+  if (kind === 'decline') return t('sessions.chat.permission.declined', { agent });
   if (kind && kind !== 'back') {
     return kind === 'once' || kind === 'always'
       ? t('sessions.chat.permission.allowed', { agent })
       : t('sessions.chat.permission.denied', { agent });
   }
   const keys = { first: 1, last: choices.length };
-  return choices.some((choice) => choice.kind === 'deny')
-    ? t('sessions.chat.permission.keys', keys)
-    : t('sessions.chat.permission.keysBack', keys);
+  const goesBack = dismissalOf(choices)?.kind === 'back';
+  return t(goesBack ? 'sessions.chat.permission.keysBack' : 'sessions.chat.permission.keys', keys);
 }

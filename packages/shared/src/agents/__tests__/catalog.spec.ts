@@ -67,9 +67,10 @@ describe('coding agent catalog', () => {
   });
 
   // What breaks this: Grok answers Escape with "Press Ctrl+c to cancel the
-  // turn" and works on.
-  it('stops Grok with Ctrl+C, and the others with Escape', () => {
+  // turn" and works on, and Hermes, which does nothing on it in a turn.
+  it('stops Grok and Hermes with Ctrl+C, and the others with Escape', () => {
     expect(stopOf('grok')).toBe('\u0003');
+    expect(stopOf('hermes')).toBe('\u0003');
     for (const agent of ['claude-code', 'codex', 'opencode', 'qwen', 'no-agent']) {
       expect(stopOf(agent), agent).toBe('\u001b');
     }

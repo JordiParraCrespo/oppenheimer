@@ -1,6 +1,7 @@
 import {
   SessionChat as Chat,
   type ChatFeedbackDraft,
+  readAgentPicker,
   readPermissionPrompt,
 } from '@oppenheimer/frontend-consumer';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
@@ -1250,6 +1251,44 @@ describe('questions the agent asks', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: an answer the agent took only a part of, back on the card
+  // with no word on why; or that said of the next question too.
+  it('says that the agent did not take the answer, of that question alone', async () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    chat.connect(() => {});
+    const asked = lone.replace('"questions"', '"dialog":"zcode","questions"');
+    chat.apply({ reset: true, entries: [prompt, asked] });
+    render(<SessionChat chat={chat} agent="zcode" readOnly={false} />);
+    const own = screen.getByLabelText('common.chat.question.ownAnswerLabel');
+    fireEvent.change(own, { target: { value: 'Only icons' } });
+    fireEvent.keyDown(own, { key: 'Enter' });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
+    fireEvent.click(screen.getByRole('button', { name: 'common.dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Given again: no longer said while it is on its way, and said once it is lost too.
+    for (const given of [1, 2]) {
+      fireEvent.keyDown(own, { key: 'Enter' });
+      expect(screen.queryByRole('alert'), `${given}`).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
+    }
+    const opened = [`┌─Question 1/1: Icons${'─'.repeat(18)}┐`, `└${'─'.repeat(38)}┘`];
+    // One its terminal has no room to show is said to have no room there, not to be lost.
+    act(() => chat.setPicker(readAgentPicker(opened, 'zcode')));
+    fireEvent.change(own, { target: { value: 'Only icons '.repeat(60) } });
+    fireEvent.keyDown(own, { key: 'Enter' });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.cramped');
+    const result = { type: 'tool_result', tool_use_id: 'q2', content: 'Tokens' };
+    const next = entry({ type: 'user', uuid: 'r2', message: { role: 'user', content: [result] } });
+    act(() => chat.apply({ reset: false, entries: [next] }));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
   // What breaks this: a guest's answer, or Stop, that goes nowhere without a word;
   // or a draft blamed for a question that went away.
   it('says why nothing went where a held-back question cannot be opened, and only then', () => {
@@ -1282,6 +1321,38 @@ describe('questions the agent asks', () => {
     act(() => chat.setAsking(null));
     act(() => vi.advanceTimersByTime(3000));
     expect(screen.queryByText(/question\.sending/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: Stop, or Dismiss, that types nothing into a terminal behind a
+  // link that is down, and says nothing.
+  it('says that Stop did not go to an agent whose screen is silent, while the turn goes on', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    const hermes = { stop: '\u0003', stopQuitsMs: 2500 };
+    chat.connect((data) => typed.push(data), undefined, hermes);
+    chat.apply({ reset: true, entries: [prompt] });
+    act(() => chat.setActivity({ verb: null, detail: null }));
+    render(<SessionChat chat={chat} agent="hermes" readOnly={false} />);
+    act(() => vi.advanceTimersByTime(2000));
+    const stop = () => screen.getByRole('button', { name: 'sessions.chat.composer.stop' });
+    fireEvent.click(stop());
+    expect(typed).toEqual([]);
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotHeard');
+    act(() => chat.setActivity({ verb: null, detail: null }));
+    fireEvent.click(stop());
+    expect(typed).toEqual(['\u0003']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Nor is it said once the turn is over.
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotHeard');
+    act(() => {
+      chat.setActivity(null);
+      chat.setAtRest(true);
+      vi.advanceTimersByTime(5000);
+    });
     expect(screen.queryByRole('alert')).toBeNull();
     vi.useRealTimers();
   });
@@ -2424,6 +2495,37 @@ describe('permissions the agent waits on', () => {
     '',
     ' Esc to cancel · Tab to amend',
   ];
+
+  // What breaks this: Escape doing nothing on a dialog whose one refusal lets
+  // the agent go on, with the card's foot saying that it denies.
+  it('is refused by Escape where the agent goes on after it too', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [prompt, call] });
+    const zcode = permissionPromptOf('zcode');
+    if (!zcode) throw new Error('ZCode reads a permission dialog');
+    const inside = [
+      ' Remove the build output',
+      ' rm -rf dist',
+      '   Allow once',
+      '   Always allow in this project',
+      ' > Deny',
+      ' Up/Down choose, Enter confirms, Esc denies',
+    ];
+    const box = [
+      ` ┌─Approval required: Bash${'─'.repeat(35)}┐`,
+      ...inside.map((row) => ` │${row.padEnd(60)}│`),
+      ` └${'─'.repeat(60)}┘`,
+    ];
+    chat.setPermission(readPermissionPrompt(zcode, box));
+    render(<SessionChat chat={chat} agent="zcode" readOnly={false} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /allowOnce/ }), { key: 'Escape' });
+    act(() => vi.runAllTimers());
+    expect(typed).toEqual(['\u001b']);
+    expect(screen.getByText(/permission\.declined/)).toBeTruthy();
+  });
 
   function waiting(clear?: { keys: string; settleMs: number }) {
     vi.useFakeTimers();

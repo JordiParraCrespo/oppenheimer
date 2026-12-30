@@ -15,7 +15,8 @@ const REST_ENDS_TURN_MS = 2000;
  * middle of a turn, so only its screen says so.
  */
 export class AgentRest {
-  private atRest = false;
+  /** The agent is at its prompt now. */
+  atRest = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** The agent has rested long enough: a turn still open is over. */
   over = false;

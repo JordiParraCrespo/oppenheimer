@@ -13,7 +13,7 @@
  * a line this does not recognise is skipped, never an error.
  */
 
-import { type CodingAgentClear, stopOf } from '@oppenheimer/shared/agents';
+import { type CodingAgentClear, stopOf, stopQuitsMsOf } from '@oppenheimer/shared/agents';
 import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
@@ -23,7 +23,8 @@ import {
   questionPickerOf,
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
-import type { ChatAsking } from './agent-screens';
+import type { ChatAsking, ChatPicker } from './agent-screens';
+import { pickOption, typeAnswer, typeCheckedAnswer } from './answer-typing';
 import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
@@ -42,12 +43,13 @@ import {
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { ChatImages } from './session-chat-images';
-import { HeldQuestion, type QuestionAnswer } from './session-chat-question';
+import { type AnswerDropped, HeldQuestion, type QuestionAnswer } from './session-chat-question';
 import { type ChatQueued, MessageQueue } from './session-chat-queue';
 import { AgentRest, endLeftTurns, type TurnEnd, workedSteps } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
+import { SafeStop } from './session-chat-stop';
 import { Subagents } from './session-chat-subagents';
 import { Transcript } from './session-chat-transcript';
 import { sidechainTurns } from './session-chat-turns';
@@ -236,6 +238,7 @@ export class SessionChat {
   private bracketed = false;
   private stop = ESCAPE;
   private stopAgainMs: number | null = null;
+  private stopQuitsMs: number | null = null;
   private readonly queue = new MessageQueue({
     turns: () => this.state.turns,
     queued: () => this.state.queued,
@@ -285,6 +288,8 @@ export class SessionChat {
   private failure: string | null = null;
   /** The turn the person last pressed Stop in. */
   private stoppedTurn: string | null = null;
+  private readonly safeStop = new SafeStop(() => this.rest.atRest);
+  private picker: ChatPicker | null = null;
   /** How the turns the transcript left open ended, by the turn. */
   private readonly endings = new Map<string, TurnEnd>();
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
@@ -593,7 +598,8 @@ export class SessionChat {
    * `clear` empties the agent's prompt before a message, its files, or an answer to
    * a question held back (`clearOf`, Claude Code's Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
    * `stop` is the key that stops a turn (`stopOf`, Grok's Ctrl+C), pressed again
-   * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's).
+   * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's), and never twice within
+   * `stopQuitsMs` (`stopQuitsMsOf`, Hermes').
    */
   connect(
     type: (data: string, sending?: string) => void,
@@ -604,6 +610,7 @@ export class SessionChat {
       bracketed = false,
       stop = ESCAPE,
       stopAgainMs,
+      stopQuitsMs,
       askImage,
     }: {
       interruptible?: boolean;
@@ -611,6 +618,7 @@ export class SessionChat {
       bracketed?: boolean;
       stop?: string;
       stopAgainMs?: number;
+      stopQuitsMs?: number;
       askImage?: (ref: ChatImageRef) => void;
     } = {},
   ): () => void {
@@ -622,6 +630,7 @@ export class SessionChat {
     this.bracketed = bracketed;
     this.stop = stop;
     this.stopAgainMs = stopAgainMs ?? null;
+    this.stopQuitsMs = stopQuitsMs ?? null;
     this.askOlder = askOlder ?? null;
     this.images.connect(askImage ?? null);
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
@@ -737,7 +746,7 @@ export class SessionChat {
    * picker it is (`ChatToolCall.dialog`). False when nothing is connected to
    * type them, a permission dialog is on screen, which would take the keys
    * for its own, or the question cannot be opened (`toQuestion`): the answers
-   * were not sent. `onDropped` hears later that they were not after all.
+   * were not sent. `onDropped` hears later that they did not go through after all, and why.
    */
   answer(
     questions: readonly ChatQuestion[],
@@ -747,15 +756,28 @@ export class SessionChat {
   ): boolean {
     const type = this.type;
     if (!type || this.state.permission) return false;
-    const { keys, gapMs } = questionPickerOf(dialog);
+    const { keys, gapMs, checked } = questionPickerOf(dialog);
     const asked = pendingQuestion(this.state.turns.at(-1))?.id;
+    const stands = () =>
+      !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked;
     return this.toQuestion({
-      stands: () =>
-        !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked,
+      stands,
       onDropped,
       type: () => {
-        keys(questions, answers).forEach((key, index) => {
-          setTimeout(() => type(key), index * gapMs);
+        const typed = {
+          keys: keys(questions, answers),
+          gapMs,
+          type,
+          stands: () => this.type === type && stands(),
+          onDropped: (why: AnswerDropped) => onDropped?.(why),
+        };
+        if (!checked) return typeAnswer(typed);
+        void typeCheckedAnswer({
+          ...typed,
+          ...checked,
+          fits: (width) => checked.fits(width, questions, answers),
+          reviews: (shown) => checked.reviews(shown, questions, answers),
+          picker: () => this.picker,
         });
       },
     });
@@ -796,26 +818,35 @@ export class SessionChat {
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    * A question is declined with the key of the agent whose picker it is
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
-   * False when it was not pressed, as from a source that cannot stop a turn;
-   * `onDropped` hears later that it never was.
+   * An agent that a key too many would quit gets it once that is safe (`SafeStop`). False when it could not be
+   * pressed, as from a source that cannot stop a turn. `onDropped` hears of a
+   * silent screen (`silent`), also of one that fell silent as it was pressed, but
+   * at the agent's prompt, and later of a Stop that waited and never went.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
     if (!type || !this.state.interruptible) return false;
+    const turn = this.state.turns.at(-1)?.id;
     const asked = pendingQuestion(this.state.turns.at(-1));
     const stop = asked?.dialog ? stopOf(asked.dialog) : this.stop;
-    return this.toQuestion({
-      stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id,
-      onDropped,
-      type: () => {
-        this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
-        type(stop);
-        if (this.stopAgainMs === null) return;
-        setTimeout(() => {
-          if (this.type === type && this.busy()) type(stop);
-        }, this.stopAgainMs);
-      },
-    });
+    const quitsMs = (asked?.dialog ? stopQuitsMsOf(asked.dialog) : this.stopQuitsMs) ?? 0;
+    const works = () => this.type === type && this.busy() && this.state.turns.at(-1)?.id === turn;
+    const stands = () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id;
+    const press = () =>
+      this.toQuestion({
+        stands,
+        onDropped,
+        type: () => {
+          this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
+          type(stop);
+          this.safeStop.pressed({ quitsMs, stands: works, onDropped });
+          if (this.stopAgainMs === null) return;
+          setTimeout(() => {
+            if (this.type === type && this.busy()) type(stop);
+          }, this.stopAgainMs);
+        },
+      });
+    return this.safeStop.ask({ quitsMs, press, stands: () => works() && stands(), onDropped });
   }
 
   /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
@@ -848,6 +879,7 @@ export class SessionChat {
    * says what the last one said publishes nothing.
    */
   setActivity(activity: ChatActivity | null): void {
+    this.safeStop.read();
     if (sameActivity(this.state.activity, activity)) return;
     const moved = (this.state.activity === null) !== (activity === null);
     this.publish({ ...this.state, activity });
@@ -866,6 +898,11 @@ export class SessionChat {
   setAtRest(atRest: boolean, failure: string | null = null): void {
     this.failure = failure;
     this.rest.set(atRest);
+  }
+
+  /** The picker of the agent's question, as its screen draws it (`readAgentPicker`). */
+  setPicker(picker: ChatPicker | null): void {
+    this.picker = picker;
   }
 
   /**
@@ -938,7 +975,7 @@ export class SessionChat {
    * else as the next message once the refusal has closed it. False when
    * nothing is connected to type them, or the dialog has moved on since it
    * was shown: an answer is never typed into a dialog nobody saw. `onDropped`
-   * hears later that it was not typed after all; false too when the dialog
+   * hears later that it did not go through after all, and why; false too when the dialog
    * cannot be opened (`toQuestion`).
    */
   answerPermission(
@@ -956,6 +993,17 @@ export class SessionChat {
       stands: () => this.state.permission?.id === prompt.id,
       onDropped,
       type: () => {
+        if (this.state.permission?.stacked && keys.length > 1) {
+          void pickOption({
+            keys: () => {
+              const now = this.type === type ? this.state.permission : null;
+              return now?.id === prompt.id ? permissionChoiceKeys(now, choice) : null;
+            },
+            type,
+            onDropped: (why) => onDropped?.(why),
+          });
+          return;
+        }
         keys.forEach((key, index) => {
           setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
         });

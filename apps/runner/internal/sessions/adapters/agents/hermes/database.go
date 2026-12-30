@@ -60,6 +60,8 @@ type message struct {
 	modelOnly bool
 	// interrupted is a row that ends a turn the person stopped.
 	interrupted bool
+	// failure is why the turn this row ends failed.
+	failure string
 	// held is a row Hermes hides until its turn ends, then shows or keeps
 	// hidden, rewriting it in place.
 	held bool
@@ -246,10 +248,12 @@ func messageOf(row map[string]any) message {
 		ModelOnly   any `json:"model_only"`
 		Interrupted any `json:"interrupted"`
 		Pending     any `json:"pending_silence_turn"`
+		Error       any `json:"error"`
 	}
 	if meta := text("display_metadata"); meta != "" && json.Unmarshal([]byte(meta), &display) == nil {
 		m.modelOnly = truthy(display.ModelOnly)
 		m.interrupted = truthy(display.Interrupted)
+		m.failure, _ = display.Error.(string)
 		m.held = truthy(display.Pending) && text("display_kind") == "hidden"
 	}
 	m.modelOnly = m.modelOnly || slices.Contains(unsaidKinds, text("display_kind"))
