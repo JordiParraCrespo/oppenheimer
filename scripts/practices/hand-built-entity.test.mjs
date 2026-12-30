@@ -38,7 +38,7 @@ test('a static method of the entity takes what a new one is made of', () => {
 test('the mapper, and the domain an entity belongs to, make it', () => {
   const made = `const bookmark = BookmarkEntity.create({ id: row.id, ${PROPS} });`;
   for (const path of [
-    `${MODULE}/bookmark.mapper.ts`,
+    `${MODULE}/database/bookmark.mapper.ts`,
     `${MODULE}/domain/bookmark.entity.ts`,
     `${MODULE}/domain/bookmark-import.policy.ts`,
     `${MODULE}/__tests__/bookmark.repository.integration.spec.ts`,

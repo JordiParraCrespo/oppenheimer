@@ -1,6 +1,6 @@
 ---
 name: correct
-description: "Find the mistakes agents keep repeating in this repo and make each one impossible: architecture first, then types, then a check whose error names the fix, then a test, and an agent rule last. Proves each new check fails on a real past mistake and keeps `.agents/enforcement.md`, the table pairing every rule with what enforces it, current (creating it on the first run). Use for /correct, or when the operator corrects an agent for a mistake the repo already has a rule about."
+description: "Find the mistakes agents keep repeating in this repo and make each one impossible: architecture first, then types, then a check whose message names the fix, then a test, then a question for a fresh reviewer, and a rule that only its text holds last. Proves each new check fails on a real past mistake and keeps `scripts/practices/held.json`, the map of what holds each rule, true. Use for /correct, or when the operator corrects an agent for a mistake the repo already has a rule about."
 disable-model-invocation: true
 argument-hint: "[a correction, a mistake class, or nothing to mine history]"
 ---
@@ -22,7 +22,8 @@ document, and nothing fails when one of them skips it.
 ## Find the mistake classes
 
 Start narrow. With an argument, the class is that correction. Without one,
-take the "Open" rows of `.agents/enforcement.md`, once it exists, and pick
+take the rules that nothing holds yet, which `node scripts/rules-held.mjs
+<file>` prints under each heading of a document as `left` or `text`, and pick
 the one that has cost the most. Mine wider only when neither gives a class,
 or when the operator asks for a sweep:
 
@@ -33,8 +34,7 @@ or when the operator asks for a sweep:
   issues;
 - the comments in the code that explain a workaround, and the rules in
   `.agents/rules/` and every `AGENTS.md` that say *never* or *always*;
-- every row of `.agents/enforcement.md` whose enforcer is "rule text
-  only".
+- every `left` and `text` that `rules-held.mjs` prints, document by document.
 
 Group what you find into classes. A class counts once it has happened twice.
 One incident is a bug fix, not a class.
@@ -63,9 +63,14 @@ One incident is a bug fix, not a class.
    - Go: a test under `apps/runner/internal/arch/`.
 3. **Test the behaviour.** Fix or delete any test that would still pass if
    every function it calls returned nothing; the bar is `test-audit`.
-4. **Write an agent rule last, only for judgment calls**, in the
-   `.agents/rules/` file whose `paths` cover the code, or the nearest
-   `AGENTS.md`.
+4. **Ask a fresh reviewer where it takes judgment**: a question in
+   `scripts/practices/questions/` (the same README, "A question").
+5. **Leave it to its text last**, and say in `held.json` why nothing better
+   holds it.
+
+A practice and a question name the heading that states their rule. Where no
+document states it yet, write it first, in the `.agents/rules/` file whose
+`paths` cover the code or the nearest `AGENTS.md`.
 
 ## Fix and prove
 
@@ -80,9 +85,10 @@ check and its config into it. Run the check, paste the failure, then drop the
 replay. A check that has never failed on real code proves nothing.
 
 Run the same command locally and in CI. CI is local here: its `Practices` step
-and the hook at the end of a task find a new practice by themselves. Only a check
-that no step runs yet needs one, in `scripts/ci/plan.mjs` and nowhere else, behind
-the root `package.json` script a contributor would type.
+and the hook at the end of a task find a new practice by themselves, and
+`/practice-review` finds a new question. Only a check that no step runs yet
+needs one, in `scripts/ci/plan.mjs` and nowhere else, behind the root
+`package.json` script a contributor would type.
 
 An exception goes on the offending line with its reason (`// allow(<id>):
 <why>` where the practice takes one, `biome-ignore lint/...: <why>`), and with
@@ -91,25 +97,29 @@ the pull request who approved it.
 
 ## Keep the rule table
 
-`.agents/enforcement.md` pairs every rule with what enforces it: the rule,
-where it is written, what fails when it is broken, and where that runs (the
-shell hook, the Stop hook, a `ci:local` step). Rules nothing enforces sit
-first, under an "Open" heading. If the file does not exist yet, create it,
-starting with the rules this run touched, and point at it from the
-guardrails rule ("Stage files by path") of the root `AGENTS.md`. Each correction updates
-it:
+`scripts/practices/held.json` says what holds each heading of the rule
+documents: a check, a question, or its text alone. `node
+scripts/rules-held.mjs <file>` prints it together with the practices and
+questions that name the heading themselves. `pnpm check:practices` fails for a
+heading that nothing holds, and for one that a check or a question holds while its
+line does not say how much of it. The README says what a line is ("A line in the
+map"). Each correction updates it:
 
-- a new rule gets a row naming its enforcer and the command that runs it;
-- if the rule was already there and its row says "rule text only", the
-  correction is a repeat: fix it at the highest level in the same change and
-  update the row;
-- a row whose enforcer is claimed but runs nowhere is the worst kind, because
-  it reads as safe; fix the claim or the enforcer;
-- drop a row's prose once its mistake cannot happen.
+- a practice or a question whose `rule` is that heading is not repeated in the
+  line, any other check or question is named there, and either way the line says
+  `"in part"`, with the rule that is still free, or `"no hole known": true`;
+- if the rule was already there and its line says `text`, or `in part` names
+  it, the correction is a repeat: fix it at the highest level in the same
+  change and update the line;
+- a line whose check does not fail for this rule is the worst kind, because it
+  reads as safe; fix the line or the check. The script sees that the file and the
+  name in it are there, that something starts a `scripts/check-*.mjs`, that the CI
+  plan runs a script of the root `package.json`, and that a package's script does
+  not pass when it fails, and no more;
+- drop a rule's text once its mistake cannot happen.
 
-Nothing checks the table yet, so a row this run finds stale or missing is
-this run's to fix, in the same change.
+A line this run finds stale is this run's to fix, in the same change.
 
 **Reply:** each class with its evidence (commits, comments, counts), the level
 you picked and why a higher level did not work, the past mistake each new
-check fails on, and the rows you changed in `.agents/enforcement.md`.
+check fails on, and the lines you changed in `held.json`.

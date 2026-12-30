@@ -992,7 +992,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
-> spec fails when a line is wrong, nothing checks: break the line and run it.
+> spec fails when a line is wrong: `node scripts/tests-prove.mjs`, by hand.
 > **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
 > with none, and older specs that cast or write a port out by hand or sit outside their
 > handler's slice, are in the ledgers.
@@ -1023,8 +1023,9 @@ passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
-> which refuses a coding agent's push while an eval is owed. A push made by hand is on
-> its author.
+> which refuses a coding agent's push while an eval is owed, and by the first job of
+> `pnpm ci:local`, `push-ready`, which fails for the same. A push made by hand without
+> that run is on its author.
 > **Status:** shipped. Commands and cases:
 > [`scripts/evals/README.md`](../../scripts/evals/README.md).
 
@@ -1042,6 +1043,7 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
+  push["push-ready<br/>the review, the evals, the screenshots, the run on the stack"]
   lint["lint<br/>Biome, practices, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
@@ -1049,6 +1051,7 @@ flowchart LR
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
+  push --> lint & go & evals & test & services
   test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e
@@ -1057,6 +1060,12 @@ flowchart LR
 - The jobs run side by side and the first failure stops the run. Each step's
   output is in `.ci-local/logs/`.
 - The run refuses uncommitted files, because the report names a commit.
+- Its first job, [`push-ready`](../../.agents/hooks/push-ready.mjs), fails while the
+  branch owes what a push waits for: the review by fresh agents, an eval, screenshots,
+  and in a cloud session a run on the local stack. It says which, and how to record it.
+  Every other job waits for it. While you mend another job,
+  `pnpm ci:local --skip push-ready` runs the others without asking. A report made like
+  that is not one for a pull request.
 - Any change under `apps/api/`, this file included, selects the integration
   and e2e suites. Have Docker running and your own dev API stopped.
 - [`ci.yml`](../../.github/workflows/ci.yml) runs everything on `main` every
@@ -1066,7 +1075,9 @@ flowchart LR
   no step runs yet gets one in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
   else. Never raise a budget, a cap or a ledger to get green.
 
-> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> **Status:** shipped. What it does not run: the relay e2e, the model evals,
+> `node scripts/tests-prove.mjs` on the lines you changed, and the review by fresh
+> agents ([`/practice-review`](../../.agents/skills/practice-review/SKILL.md)).
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
@@ -1160,3 +1171,5 @@ that is not true is a finding.
 - [ ] A new constraint accepts all that the release before this one still writes.
 - [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
+      `node scripts/tests-prove.mjs` breaks each line you changed and lists the
+      breaks that no spec noticed.
