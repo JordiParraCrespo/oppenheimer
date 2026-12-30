@@ -14,7 +14,7 @@ none sits beside this one. `package.json` names the commands.
 | `stack/` | the local stack, and the screenshots taken on it |
 | `scaffold/` | what writes the skeleton of new code |
 | `lib/` | what scripts and test suites share |
-| `dev/`, `deploy/`, `runner/`, `monitoring/`, `geoip/` | setting up a checkout, the dev deployment, the runner's releases, logs and metrics, the location database |
+| `dev/`, `deploy/`, `runner/`, `desktop/`, `monitoring/`, `geoip/` | setting up a checkout, the dev deployment, the runner's and the desktop app's releases, logs and metrics, the location database |
 
 ## Adding a check
 
