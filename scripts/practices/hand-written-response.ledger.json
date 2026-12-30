@@ -17,9 +17,6 @@
   "apps/api/src/bots-chat/dtos/workspace-bot-approval.response.dto.ts": 2,
   "apps/api/src/bots-chat/dtos/workspace-bot-notice.response.dto.ts": 2,
   "apps/api/src/bots-chat/modules/places/dtos/places-usage.response.dto.ts": 2,
-  "apps/api/src/sessions/dtos/host-folder-search.response.dto.ts": 2,
-  "apps/api/src/sessions/dtos/host-folders.response.dto.ts": 3,
-  "apps/api/src/sessions/dtos/host-preferences.response.dto.ts": 1,
   "apps/api/src/sessions/dtos/prepare-session.response.dto.ts": 1,
   "apps/api/src/sessions/dtos/report-cloud-status.response.dto.ts": 1,
   "apps/api/src/sessions/dtos/session-agent-report.response.dto.ts": 1,
@@ -32,5 +29,8 @@
   "apps/api/src/sessions/dtos/session-share.response.dto.ts": 4,
   "apps/api/src/sessions/dtos/session-transcript.response.dto.ts": 3,
   "apps/api/src/sessions/dtos/session.response.dto.ts": 17,
+  "apps/api/src/sessions/modules/host-access/dtos/host-folder-search.response.dto.ts": 2,
+  "apps/api/src/sessions/modules/host-access/dtos/host-folders.response.dto.ts": 3,
+  "apps/api/src/sessions/modules/host-access/dtos/host-preferences.response.dto.ts": 1,
   "apps/api/src/sessions/modules/previews/dtos/session-preview.response.dto.ts": 3
 }
