@@ -73,7 +73,10 @@ export const calendarRangePageQuerySchema = calendarRangeQuerySchema.extend(list
 
 export type CalendarRangePageQueryDto = z.infer<typeof calendarRangePageQuerySchema>;
 
-/** `GET /calendar/google/events`: the range, and the zone to read Google's times in. */
+/**
+ * `GET /calendar/google/events`: the range, and the zone to read Google's times
+ * in. Google is who knows the zone, so one this runtime does not know goes on to it.
+ */
 export const googleCalendarEventsQuerySchema = z.object({
   ...dateRangeFields,
   timeZone: z.string().min(1).max(64),

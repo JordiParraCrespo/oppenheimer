@@ -32,6 +32,14 @@ describe('analyticsSearchSchema', () => {
     expect(CUSTOM_MAX_DAYS).toBe(90);
   });
 
+  it('keeps a period of exactly the longest whole, and cuts one a day longer', () => {
+    const longest = { from: '2026-01-02', to: '2026-04-01' };
+    expect(analyticsSearchSchema.parse(longest)).toMatchObject(longest);
+    expect(analyticsSearchSchema.parse({ from: '2026-01-01', to: '2026-04-01' })).toMatchObject(
+      longest,
+    );
+  });
+
   it('drops one end without the other, and a day that is not one', () => {
     expect(analyticsSearchSchema.parse({ from: '2026-12-01' })).toMatchObject({
       from: undefined,

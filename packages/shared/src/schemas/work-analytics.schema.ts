@@ -35,6 +35,7 @@ export type WorkAnalyticsQueryInput = z.input<typeof workAnalyticsQuerySchema>;
 /**
  * `GET /plan/analytics/milestones`: one page of the open milestones, late ones
  * first, then by target date, over the same range, zone and project as the tab.
+ * A milestone's pace is read back from `to`.
  */
 export const workMilestonesQuerySchema = paginationSchema
   .extend({

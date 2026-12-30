@@ -12,9 +12,15 @@ describe('a range of days', () => {
     expect(pathsRefused('2026-01-01', '2026-01-07')).toEqual([]);
   });
 
-  // The console marks the field the path names.
+  // The path is the parameter that a refused request names as the wrong one.
   it('refuses a day more at `from`, and a range that runs backwards at `to`', () => {
     expect(pathsRefused('2026-01-01', '2026-01-08')).toEqual([['from']]);
     expect(pathsRefused('2026-01-02', '2026-01-01')).toEqual([['to']]);
+  });
+
+  // Past the schema, a day that does not exist reaches Postgres as a `date` and ends in a 500.
+  it('refuses a day that does not exist, at either end', () => {
+    expect(pathsRefused('2026-02-31', '2026-03-01')).toContainEqual(['from']);
+    expect(pathsRefused('2026-02-28', '2026-02-31')).toContainEqual(['to']);
   });
 });

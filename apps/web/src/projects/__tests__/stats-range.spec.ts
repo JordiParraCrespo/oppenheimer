@@ -23,6 +23,7 @@ describe('stats range', () => {
 
   it('falls back to the default rather than ask for a period longer than the API reports on', () => {
     expect(statsRangeOf({ from: '2024-01-01', to: today }, today)).toEqual(lastWeeks(8, today));
+    expect(statsRangeOf({ from: '2025-11-02', to: today }, today)).toEqual(lastWeeks(8, today));
     expect(statsRangeOf({ from: '2025-11-03', to: today }, today)).toEqual({
       from: '2025-11-03',
       to: today,
