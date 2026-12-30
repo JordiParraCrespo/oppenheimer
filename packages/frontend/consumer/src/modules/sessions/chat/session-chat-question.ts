@@ -21,7 +21,8 @@ interface Prompt {
 /**
  * Why an answer, or a Stop, did not go through: the question stayed closed, or
  * it (or the terminal, or the turn to stop) went first. `lost`: the agent still
- * asks, and did not take all that was typed, or its picker was begun already or
+ * asks, and was not seen to take all that was typed, or its review did not say
+ * the answer, or its picker was begun already or
  * never seen. `cramped`: its screen has no room to show the answer whole, so it
  * was not begun. `silent`, of a Stop or a Dismiss alone: the agent's screen says
  * nothing new, as behind a link that is down.

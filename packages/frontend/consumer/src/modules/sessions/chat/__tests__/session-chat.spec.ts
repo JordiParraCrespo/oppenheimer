@@ -3381,6 +3381,39 @@ describe('a question held back until the prompt is empty', () => {
       expect(typed).toEqual(['\u001b', '\u001b']);
     });
 
+    // What breaks this: Claude Code's Stop said to have gone nowhere, for a screen
+    // that only stood still.
+    it('says nothing of the screen of an agent that no key too many quits', () => {
+      const chat = new SessionChat();
+      chat.connect(() => {}, undefined, { stop: stopOf('claude-code') });
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go'))] });
+      const dropped = vi.fn();
+      expect(chat.interrupt(dropped)).toBe(true);
+      vi.advanceTimersByTime(3000);
+      expect(dropped).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: a third Ctrl+C for three quick clicks.
+    it('presses once more for however many Stops wait', () => {
+      const { chat, typed } = inTurn();
+      for (let press = 0; press < 3; press++) chat.interrupt();
+      pass(chat, 8000);
+      expect(typed).toEqual([CTRL_C, CTRL_C]);
+    });
+
+    // What breaks this: a Stop that worked said to have gone nowhere, since the
+    // prompt it left draws nothing more.
+    it('is heard once the agent is back at its prompt', () => {
+      const { chat } = inTurn();
+      const dropped = vi.fn();
+      chat.interrupt(dropped);
+      vi.advanceTimersByTime(100);
+      chat.setActivity(null);
+      chat.setAtRest(true);
+      vi.advanceTimersByTime(1500);
+      expect(dropped).not.toHaveBeenCalled();
+    });
+
     it('types nothing into a terminal that went away meanwhile', () => {
       const { chat, typed, release } = inTurn();
       const dropped = vi.fn();
@@ -3485,13 +3518,13 @@ describe('a question held back until the prompt is empty', () => {
       const dropped = vi.fn();
       chat.setPicker(zcodePickerOf(zcodeScreens.question));
       chat.answer(red, [{ picks: [0], other: null }], 'zcode', dropped);
-      await vi.advanceTimersByTimeAsync(0);
+      // The first option is on already as the question opens, and shows nothing new.
+      await vi.advanceTimersByTimeAsync(800);
       chat.setPicker(review(said));
       await vi.advanceTimersByTimeAsync(100);
       chat.setPicker(null);
       await vi.advanceTimersByTimeAsync(10_000);
-      // The first option is picked as the question opens.
-      expect(typed, said).toEqual(sent ? ['\r', '\r'] : ['\r']);
+      expect(typed, said).toEqual(sent ? ['1', '\r', '\r'] : ['1', '\r']);
       expect(dropped.mock.calls, said).toEqual(sent ? [] : [['lost']]);
     }
   });

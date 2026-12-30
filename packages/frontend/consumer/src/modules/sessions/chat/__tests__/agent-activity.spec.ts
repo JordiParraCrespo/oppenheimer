@@ -538,7 +538,11 @@ describe('ZCode', () => {
     const { typing, question } = zcode;
     const read = (rows: readonly string[]) => readAgentPicker(rows, 'zcode');
     const opened = { edge: 'Question 1/2: Database', full: false, field: null, begun: false };
-    expect(read(question)).toMatchObject(opened);
+    expect(read(question)).toMatchObject({ ...opened, onOption: 1, width: 94 });
+    const moved = question.map((row) =>
+      row.replace('> (*)', '  ( )').replace('  ( ) SQLite', '> (*) SQLite'),
+    );
+    expect(read(moved)).toMatchObject({ ...opened, onOption: 2 });
     expect(read(typing)).toMatchObject({ field: [''], begun: true });
     const at = typing.findIndex((row) => row.includes('Other:'));
     const row = (said: string) => ` │ ${said.padEnd(40)} │`;
@@ -553,7 +557,7 @@ describe('ZCode', () => {
     expect(read(redrawn('> (*) Postgres', '> [x] Postgres'))?.begun).toBe(true);
     // Ticked, with the cursor moved on.
     expect(read(redrawn('  ( ) SQLite', '  [x] SQLite'))?.begun).toBe(true);
-    expect(read(zcode.crowded)).toMatchObject({ ...opened, full: true });
+    expect(read(zcode.crowded)).toMatchObject({ ...opened, full: true, width: 36 });
     // Letters of the row under the hint, in its spaces.
     expect(read(zcode.crowdedWords)).toMatchObject({
       full: true,

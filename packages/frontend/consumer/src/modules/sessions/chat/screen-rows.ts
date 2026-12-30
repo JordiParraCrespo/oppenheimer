@@ -26,8 +26,8 @@ export function lowestBox(rows: readonly string[]) {
   if (edge === undefined) return null;
   return {
     edge,
-    // Its two sides, each with a blank.
-    width: (rows[top] ?? '').trim().length - 4,
+    // Of its bottom edge, which holds no words: its two sides, each with a blank.
+    width: (rows[bottom] ?? '').trim().length - 4,
     inside: rows.slice(top + 1, bottom).map((row) => INSIDE.exec(row)?.[1] ?? ''),
     under: rows.slice(bottom + 1).find((row) => row.trim() !== '') ?? '',
   };

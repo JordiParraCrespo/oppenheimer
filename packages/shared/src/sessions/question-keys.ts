@@ -1,4 +1,12 @@
 import type { CodingAgentId } from '../agents/catalog.js';
+import {
+  type ChatAnswer,
+  type KeyedQuestion,
+  ownWords,
+  type QuestionPicker,
+  UNANSWERED,
+} from './question-picker.js';
+import { ZCODE_QUESTIONS } from './zcode-question.js';
 
 /**
  * The keys that answer the decisions a session waits on, the way a person
@@ -11,52 +19,6 @@ import type { CodingAgentId } from '../agents/catalog.js';
  * redraw ({@link QuestionPicker.gapMs}): it reads the next key against what it
  * drew, and two keys in one read are not two presses.
  */
-
-/** What the person chose for one question: the options picked, by index, and an answer of their own. */
-export interface ChatAnswer {
-  picks: readonly number[];
-  /** Their own words, in place of an option (single) or beside the picks (several). */
-  other: string | null;
-}
-
-/** The part of a question its keys depend on. */
-export interface KeyedQuestion {
-  multiSelect: boolean;
-  options: readonly unknown[];
-}
-
-/** The part of a question that a review of its answer says. */
-interface ReviewedQuestion extends KeyedQuestion {
-  header: string | null;
-  options: readonly { label: string }[];
-}
-
-/** What a picker that can lose a key is checked with. */
-export interface CheckedPicker {
-  /** Opens the field for the person's own words, and empties it: the two keys before the words. */
-  openField: string;
-  clearField: string;
-  /** Whether its review of these answers is drawn whole in a box this many columns wide inside. */
-  fits(
-    width: number,
-    questions: readonly ReviewedQuestion[],
-    answers: readonly ChatAnswer[],
-  ): boolean;
-  /** Whether the rows of its review, shown before the last key, which sends, say these answers and nothing else. */
-  reviews(
-    shown: readonly string[],
-    questions: readonly ReviewedQuestion[],
-    answers: readonly ChatAnswer[],
-  ): boolean;
-}
-
-/** How one agent's question picker is answered: the keys, one write each, and the gap between two. */
-export interface QuestionPicker {
-  keys(questions: readonly KeyedQuestion[], answers: readonly ChatAnswer[]): string[];
-  gapMs: number;
-  /** For one that can lose a key (ZCode): what the screen is checked with as its keys are typed. */
-  checked?: CheckedPicker;
-}
 
 /**
  * The gap between the keys that answer Claude Code's picker: it redraws after
@@ -71,12 +33,6 @@ const LEFT = '\u001b[D';
 const ENTER = '\r';
 const SPACE = ' ';
 const TAB = '\t';
-
-/** The person's own words for a picker's field, or none. A newline in them would be Enter, so it becomes a space. */
-const ownWords = (answer: ChatAnswer): string | null =>
-  answer.other?.replace(/\s*\n\s*/g, ' ').trim() || null;
-
-const UNANSWERED: ChatAnswer = { picks: [], other: null };
 
 const PASTE_START = '\u001b[200~';
 const PASTE_END = '\u001b[201~';
@@ -305,98 +261,6 @@ function grokQuestionKeys(
   });
 }
 
-const CTRL_U = '\u0015';
-const ZCODE_FIELD = { openField: 'o', clearField: CTRL_U };
-/** A run of emoji, with what joins and colours them. */
-const EMOJI =
-  /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f)+/gu;
-const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
-
-/** The words as ZCode's field can take them: an emoji with a character of two code units in it named, any other such character marked as missing. */
-const inOneUnit = (words: string) =>
-  words
-    .replace(EMOJI, (emoji) => (ASTRAL.test(emoji) ? '(emoji)' : emoji))
-    .replace(new RegExp(ASTRAL, 'gu'), '\ufffd');
-
-/**
- * The keys that answer ZCode's `AskUserQuestion`, one write each. Played into
- * CLI 0.18.0 in tmux: a number moves the cursor to its option, or ticks it where
- * several go, and Enter moves on; `s` skips it. `o` opens a field for the
- * person's words, Enter puts them in, and one more moves on. The field takes no
- * paste, no character of two code units, and none that comes before it has drawn
- * the last one, so each is a write of its own; Ctrl+U first, for the words of
- * a try that lost some. Then a review, for a lone question too, where Enter
- * sends.
- */
-function zcodeQuestionKeys(
-  questions: readonly KeyedQuestion[],
-  answers: readonly ChatAnswer[],
-): string[] {
-  const keys = questions.flatMap((question, index) => {
-    const answer = answers[index] ?? UNANSWERED;
-    const other = ownWords(answer);
-    const words = other
-      ? [ZCODE_FIELD.openField, ZCODE_FIELD.clearField, ...Array.from(inOneUnit(other)), ENTER]
-      : [];
-    if (question.multiSelect) {
-      const ticks = answer.picks.map((pick) => String(pick + 1));
-      return ticks.length + words.length > 0 ? [...ticks, ...words, ENTER] : ['s'];
-    }
-    return [...(other ? words : [String((answer.picks[0] ?? 0) + 1)]), ENTER];
-  });
-  return [...keys, ENTER];
-}
-
-/** What is compared of a review: not its emoji, nor the blanks around them, which a terminal may draw a cell off. */
-const compared = (text: string) => text.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim();
-
-/** Whether these rows say `text` whole, wherever it wraps. */
-function saysAll(rows: readonly string[], text: string): boolean {
-  let rest = compared(text);
-  for (const row of rows) {
-    const shown = compared(row);
-    if (!rest.startsWith(shown)) return false;
-    rest = rest.slice(shown.length).trimStart();
-  }
-  return rest === '';
-}
-
-/** How many rows a line takes, wrapped between its words. */
-function rowsOf(line: string, width: number): number {
-  let [rows, used] = [1, 0];
-  for (const word of line.split(/\s+/)) {
-    const joined = used === 0 ? word.length : used + 1 + word.length;
-    if (joined <= width) used = joined;
-    else {
-      // A word longer than a row goes on over the next ones.
-      rows += (used === 0 ? 0 : 1) + Math.ceil(word.length / width) - 1;
-      used = word.length % width || width;
-    }
-  }
-  return rows;
-}
-
-/** The rows that ZCode's box has for what it says, whatever that is. */
-const ZCODE_ROOM = 6;
-const ZCODE_REVIEW_HINT = 'Enter submits, Tab edits, Esc declines';
-
-/** ZCode's review: a row for each question, its header and what was answered, in the order it was ticked. */
-function zcodeReview(
-  questions: readonly ReviewedQuestion[],
-  answers: readonly ChatAnswer[],
-): string {
-  return questions
-    .map(({ header, multiSelect, options }, index) => {
-      const answer = answers[index] ?? UNANSWERED;
-      const other = ownWords(answer);
-      const one = other ? [] : [answer.picks[0] ?? 0];
-      const picks = (multiSelect ? answer.picks : one).map((pick) => options[pick]?.label);
-      const said = other ? [...picks, inOneUnit(other)] : picks;
-      return `${header ?? ''}: ${said.join(', ') || '(not answered)'}`;
-    })
-    .join('\n');
-}
-
 /**
  * The keys that answer Hermes' `clarify`, one write each. Played into 1.1.0 in
  * tmux: one choice is answered by its number, which moves on; several are
@@ -431,25 +295,6 @@ const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
  * question's answer replaced the first's (watched, 0.33.1).
  */
 const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
-
-/**
- * ZCode takes the person's words a character at a time, so a long answer waits
- * this often: 20 ms lost none of them on an idle machine, and 60 two of 160 on
- * a busy one, which the chat sees on the screen and types again.
- */
-const ZCODE_QUESTIONS: QuestionPicker = {
-  keys: zcodeQuestionKeys,
-  gapMs: 60,
-  checked: {
-    ...ZCODE_FIELD,
-    fits: (width, questions, answers) =>
-      [...zcodeReview(questions, answers).split('\n'), ZCODE_REVIEW_HINT].reduce(
-        (rows, line) => rows + rowsOf(line, width),
-        0,
-      ) <= ZCODE_ROOM,
-    reviews: (shown, questions, answers) => saysAll(shown, zcodeReview(questions, answers)),
-  },
-};
 
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   'claude-code': CLAUDE_CODE_QUESTIONS,

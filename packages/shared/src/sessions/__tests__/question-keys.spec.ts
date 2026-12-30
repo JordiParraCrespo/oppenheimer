@@ -361,8 +361,9 @@ describe('ZCode', () => {
       labelled('Colour', false, 'Red', 'Blue'),
       labelled('Sides', true, 'Top', 'Side', 'Back'),
     ];
+    const hint = 'Enter submits, Tab';
     const reviews = (shown: string[], ...answers: ChatAnswer[]) =>
-      checked?.reviews(shown, [colour, sides], answers);
+      checked?.reviews([...shown, hint, 'edits, Esc declines', ''], [colour, sides], answers);
     const none = { picks: [], other: null };
     const picked = [
       { picks: [1], other: null },
@@ -379,6 +380,28 @@ describe('ZCode', () => {
     expect(reviews(['Colour: ok (emoji)', 'Sides: Side, mine'], ...own)).toBe(true);
     expect(reviews(['Colour: ok(emoji)', 'Sides: Side, mine'], ...own)).toBe(false);
     expect(reviews(['Colour: Red', 'Sides: (not answered)'], none, none)).toBe(true);
+    // Drawn only as far as its answers.
+    const undrawn = ['Colour: Blue', 'Sides: Back, Top', ''];
+    expect(checked?.reviews(undrawn, [colour, sides], picked)).toBe(false);
+  });
+
+  // What breaks this: the thumb up sent for the thumb down, or a label refused
+  // whose emoji a terminal draws another way, though nothing else reads like it.
+  it('goes by the emoji of an answer only where nothing else tells it', () => {
+    const asked = (...labels: string[]) => [
+      { header: 'Vote', multiSelect: false, options: labels.map((label) => ({ label })) },
+    ];
+    const reviews = (said: string, answer: ChatAnswer, ...labels: string[]) =>
+      checked?.reviews([`Vote: ${said}`, 'Enter submits'], asked(...labels), [answer]);
+    const second = { picks: [1], other: null };
+    expect(reviews('👎', second, '👍', '👎')).toBe(true);
+    expect(reviews('👍', second, '👍', '👎')).toBe(false);
+    expect(reviews('Yes ✅', second, 'Yes', 'Yes ✅')).toBe(true);
+    expect(reviews('Yes', second, 'Yes', 'Yes ✅')).toBe(false);
+    expect(reviews('Fast', second, 'Slow', '🚀 Fast')).toBe(true);
+    const own = { picks: [], other: 'go ❤️ now' };
+    expect(reviews('go ❤ now', own, 'Yes')).toBe(true);
+    expect(reviews('go now', own, 'Yes')).toBe(false);
   });
 
   // What breaks this: a minute of typing for an answer that its box cuts, or one
@@ -393,6 +416,15 @@ describe('ZCode', () => {
     const words = 'word '.repeat(26).trim();
     expect([fits(36, 1, words), fits(36, 1, `${words} word`)]).toEqual([true, false]);
     expect([fits(36, 1, 'x'.repeat(108)), fits(36, 1, 'x'.repeat(109))]).toEqual([true, false]);
+    // The hint to the last column, and a path that goes on into the next words.
+    expect([fits(38, 5, null), fits(37, 5, null)]).toEqual([true, false]);
+    expect(fits(36, 1, `${'x'.repeat(108)} more`)).toBe(false);
+    // Two cells a character, and a line that breaks after a slash.
+    expect([fits(36, 1, '漢'.repeat(54)), fits(36, 1, '漢'.repeat(55))]).toEqual([true, false]);
+    expect([
+      fits(36, 1, 'some/pathway/'.repeat(9)),
+      fits(36, 1, 'some/pathway/'.repeat(10)),
+    ]).toEqual([true, false]);
   });
 
   it('skips one of several left without an answer, which Enter would not leave', () => {

@@ -47,6 +47,8 @@ interface Host {
   drawsAs?: (row: string) => string;
   /** How many rows the question's own words take over its field. */
   crowds?: number;
+  /** The question's words end short of its field, which is drawn whole. */
+  clear?: boolean;
   /** The first option is drawn over the question's words, which are left in its spaces. */
   covers?: boolean;
   /** Whether what it draws now comes in two parts, the edge first. */
@@ -73,6 +75,7 @@ function zcode(
     crowds = 0,
     shares = false,
     covers = false,
+    clear = false,
     splits = () => false,
   }: Host = {},
 ) {
@@ -105,12 +108,12 @@ function zcode(
       said = ['Which of these', 'should it be?', first, second, drawnOver(fourth, third), ...rest];
     }
     if (question && field === null && covers)
-      said[0] = drawnOver(said[0], 'which one of these is it');
+      said[0] = drawnOver(said[0], 'choose one of these now');
     if (field !== null) {
       const asks = Array<string>(crowds).fill('Which?');
       const [first = '', ...rest] = wrapped(`Other: ${field}`);
       // Its first row over one of the question's, longer than it.
-      const over = crowds > 0 ? drawnOver(first.padEnd(WIDTH), 'x'.repeat(WIDTH)) : first;
+      const over = crowds > 0 && !clear ? drawnOver(first.padEnd(WIDTH), 'x'.repeat(WIDTH)) : first;
       said = [...asks, over, ...rest, 'Type custom answer.'];
     }
     const edge = question
@@ -287,10 +290,59 @@ describe("ZCode's question", () => {
   // What breaks this: the option under the cursor sent in place of the first one,
   // where the first cannot be told from the question's words.
   it('has the first option picked where the cursor was moved off it', async () => {
-    const host = { before: ['2'], covers: true };
-    const three = asked('Colour', false, 'Red', 'Blue', 'Green', 'Pink');
-    const { sent, dropped } = await answered([three, SIZE], [pick(0), pick(1)], host);
-    expect([sent, dropped]).toEqual([['Red', 'Large'], []]);
+    const five = asked('Colour', false, 'Red', 'Blue', 'Green', 'Pink', 'Grey');
+    const { take, redraw, read } = zcode([five], { covers: true });
+    take('3');
+    redraw();
+    // The second option reads as the first, so what it is on says nothing.
+    expect(read()).toMatchObject({ full: true, onOption: 2 });
+    for (const [at, before] of [
+      [1, '3'],
+      [0, '2'],
+    ] as const) {
+      const host = { before: [before], covers: true };
+      const { sent, dropped } = await answered([five, SIZE], [pick(at), pick(1)], host);
+      expect([sent, dropped]).toEqual([[five.options[at]?.label, 'Large'], []]);
+    }
+  });
+
+  // What breaks this: an answer that is refused each time it is given, once its
+  // option was left under the cursor.
+  it('has the option that its cursor is already on taken for picked', async () => {
+    const { sent, typed } = await answered([COLOUR], [pick(1)], { before: ['2'] });
+    expect([sent, typed]).toEqual([['Blue'], ['2', '\r', '\r']]);
+  });
+
+  // What breaks this: Enter pressed on what came after the question.
+  it('gets no last key when the question goes while its review is waited for', async () => {
+    const { checked } = questionPickerOf('zcode');
+    if (!checked) throw new Error('ZCode is checked');
+    const { take, redraw, read } = zcode([COLOUR]);
+    ['2', '\r'].forEach(take);
+    redraw();
+    let stands = true;
+    const type = vi.fn();
+    const onDropped = vi.fn();
+    const reviews = () => false;
+    void typeCheckedAnswer({
+      keys: ['\r'],
+      gapMs: 1,
+      type,
+      stands: () => stands,
+      picker: () => {
+        const picker = read();
+        return picker && { ...picker, begun: false };
+      },
+      ...checked,
+      fits: () => true,
+      reviews,
+      onDropped,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    stands = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(type).not.toHaveBeenCalled();
+    expect(onDropped.mock.calls).toEqual([['gone']]);
   });
 
   // What breaks this: the rest of an earlier drawing taken for what a lost key did.
@@ -451,6 +503,10 @@ describe("ZCode's question", () => {
       const { sent } = await answered([COLOUR], [own(words)], { crowds: 4, drops: lost(count) });
       expect(sent ?? [words], `key ${count}`).toEqual([words]);
     }
+    // An Enter before ZCode has drawn the last letter is dropped.
+    const drops = (key: string, _: number, since: number) => key === '\r' && since < READ_LATE_MS;
+    const early = await answered([COLOUR], [own(words)], { crowds: 4, clear: true, drops });
+    expect([early.sent, early.typed.filter((key) => key === 'o').length]).toEqual([[words], 2]);
   });
 
   // What breaks this: a field that shows none of the words taken to hold them.

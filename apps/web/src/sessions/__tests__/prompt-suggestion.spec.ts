@@ -15,8 +15,12 @@ const RULE = '─'.repeat(40);
 const foot = (input: string) =>
   `done\r\n\r\n${RULE}\r\n❯ \u001b[7m${input.slice(0, 1)}\u001b[27m${input.slice(1)}\u001b[0m\r\n${RULE}\r\n  ? for shortcuts`;
 
-async function read(screen: string): Promise<string | null> {
-  const term = new Terminal({ cols: 60, rows: 8, allowProposedApi: true });
+async function read(screen: string, wider?: string): Promise<string | null> {
+  const term = new Terminal({ cols: wider ? 90 : 60, rows: 8, allowProposedApi: true });
+  if (wider) {
+    await new Promise<void>((done) => term.write(wider, done));
+    term.resize(60, 8);
+  }
   const seen: (string | null)[] = [];
   const unbind = bindPromptSuggestion(term, (suggestion) => seen.push(suggestion));
   await new Promise<void>((done) => term.write(screen, done));
@@ -42,5 +46,15 @@ describe('bindPromptSuggestion', () => {
     ['white', '\u001b[38;2;255;255;255m'],
   ])('never offers words typed in %s', async (_, style) => {
     expect(await read(foot(`s${style}ave it to a file`))).toBeNull();
+  });
+
+  // What breaks this: no suggestion for as long as the pane stays narrower than
+  // it opened, for the words xterm keeps past its edge.
+  it('reads one on a screen that got narrower', async () => {
+    // The alternate screen, drawn over row by row as tmux does.
+    const wide = `\u001b[?1049h${'w'.repeat(90 * 8)}`;
+    const rows = foot('s\u001b[2mave it to a file').split('\r\n');
+    const drawn = rows.map((row, at) => `\u001b[${at + 1};1H${' '.repeat(60)}\r${row}`);
+    expect(await read(drawn.join(''), wide)).toBe('save it to a file');
   });
 });

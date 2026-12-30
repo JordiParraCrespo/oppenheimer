@@ -242,12 +242,12 @@ to `SKILL.md`.
 
 - **A field can drop a paste.** ZCode's own-words field takes neither a
   bracketed paste nor a key that comes before it has drawn the last one: its
-  keys are one write a character (`zcodeQuestionKeys`), and on a busy host some
+  keys are one write a character (`zcode-question.ts`), and on a busy host some
   were lost at any pace. A lost digit is a wrong answer sent, so the last
   key goes only on a review that says the answer whole, and one its box has no
-  room to review is not begun (`typeCheckedAnswer`). Trusting anything less was
-  wrong four times: a pick "seen" in a full box, a half-drawn one or an old
-  reading was another. No option, arrow or Enter is pressed again: come late,
+  room to review is not begun (`typeCheckedAnswer`). Trusting anything less went
+  wrong each time: a pick "seen" in a full box, a box half drawn, an old
+  reading, options that only an emoji tells apart. No option, arrow or Enter is pressed again: come late,
   two answer two things.
 - **Try four options and a long question at phone width.** ZCode's box is ten
   rows whatever it holds, and draws the rows that do not fit over each other

@@ -27,8 +27,8 @@ export interface ChatPicker {
   field: readonly string[] | null;
   /** It is at the review of the answers, whose Enter sends them. */
   reviews: boolean;
-  /** Its cursor is on the first of several options of which one goes, which is picked with no key; not to be trusted in a full box. */
-  onFirst: boolean;
+  /** The number of the option its cursor is on, where one goes; not to be trusted in a full box. */
+  onOption: number | null;
   /** It is not as it opened: past its first question, an option ticked, or the field open. */
   begun: boolean;
 }
@@ -70,6 +70,7 @@ function zcodePicker(rows: readonly string[]): ChatPicker | null {
   if (!box || !at) return null;
   const from = box.inside.findIndex((row) => /^Other:/.test(row));
   const hint = box.inside.findIndex((row) => /^Type.custom.answer\./.test(row));
+  const choices = box.inside.filter((row) => /^..\(.\) /.test(row));
   const words = from < 0 || hint < from ? null : box.inside.slice(from, hint);
   return {
     edge: box.edge,
@@ -79,7 +80,7 @@ function zcodePicker(rows: readonly string[]): ChatPicker | null {
     full: box.inside.at(-2) !== '',
     field: words?.map((row, index) => (index === 0 ? row.slice('Other: '.length) : row)) ?? null,
     reviews: at[1] === undefined,
-    onFirst: box.inside.find((row) => /^..\(.\) /.test(row))?.startsWith('>') ?? false,
+    onOption: choices.findIndex((row) => row.startsWith('>')) + 1 || null,
     // In a full box an option is drawn over the words before it, but not over its tick.
     begun: words !== null || at[1] !== '1' || box.inside.some((row) => /^..\[x\] /.test(row)),
   };

@@ -1736,7 +1736,7 @@
         "noAnswer": "No answer read",
         "closed": "The question did not open. Clear the words left unsent in the terminal, then try again.",
         "lost": "The agent did not take the whole answer. Finish it in the terminal.",
-        "cramped": "This answer is too long to be shown whole in the agent's terminal, so the chat can't check it. Shorten it, make the window wider, or answer in the terminal."
+        "cramped": "The agent's terminal has no room to show this answer whole, so the chat can't check it. Answer in the terminal, or make the answer shorter or the window wider."
       },
       "stopNotHeard": "That may not have reached the agent: its terminal was not answering. Try again.",
       "terminalWait": {

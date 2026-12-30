@@ -10,7 +10,14 @@ export * from './folder-path.js';
 export * from './occurrence-keys.js';
 export * from './permission-keys.js';
 export * from './question-keys.js';
+export type {
+  ChatAnswer,
+  CheckedPicker,
+  KeyedQuestion,
+  QuestionPicker,
+} from './question-picker.js';
 // What a client of the API (`opp`, the MCP server) builds a launch from and
 // decides a wait by.
 export * from './session-launch.js';
 export * from './session-wait.js';
+export { cellsOf } from './terminal-cells.js';

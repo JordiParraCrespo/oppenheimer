@@ -7,9 +7,9 @@ const ESCAPE = '\u001b';
 
 /** How often the screen is looked at for what a key did. */
 const LOOK_MS = 60;
-/** How long what a full box may not show is given to be drawn. */
+/** How long a key is given whose effect the screen may not show. */
 const UNSEEN_MS = 600;
-/** How long the screen may take to show what was typed, before it is typed again. */
+/** How long the screen may take to show words, before they are typed again, or the review an answer, before it is given up. */
 const SHOWN_WITHIN_MS = 1500;
 /** How long an option, an arrow or an Enter may take to be acted on. None is pressed again: come late, a second would undo the first, or answer the next question. */
 const TAKEN_WITHIN_MS = 5000;
@@ -63,7 +63,8 @@ interface CheckedAnswerKeys extends AnswerKeys, Omit<CheckedPicker, 'fits' | 're
 /**
  * Types an answer into a picker that can lose a key (ZCode drops one that comes
  * before it has drawn the last, as on a busy host): each key once the screen
- * shows what the last one did, and words checked together. What makes an answer
+ * shows what the last one did, or has had the time to where a pick may show
+ * nothing, and words checked together. What makes an answer
  * right is none of that but its review: the last key, which sends, goes only on
  * one that says this answer whole. So an answer whose review has no room is not
  * begun, nor is one in a picker that the person in the terminal, or an answer
@@ -83,7 +84,10 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
     const last = keys.length === 1;
     // Anywhere else than where the keys count to, someone else has answered too.
     if (last !== now.reviews) return giveUp();
-    const right = () => saysAnswer(picker(), answer.reviews);
+    const right = () => {
+      const then = picker();
+      return then?.reviews === true && answer.reviews(then.rows);
+    };
     if (last && !((await sees(() => !stands() || right(), SHOWN_WITHIN_MS)) && stands())) {
       return giveUp();
     }
@@ -93,28 +97,29 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
       keys = keys.slice(enter + 1);
       continue;
     }
-    const picked = key === '1' && now.onFirst;
-    if (!picked || now.full) {
-      type(key);
-      const picks = /^\d$/.test(key);
-      const acted = () => {
-        const then = picker();
-        if (!then) return last;
-        const moved = then.edge !== now.edge;
-        return picks ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
-      };
-      const taken = await sees(() => !stands() || acted(), picked ? UNSEEN_MS : TAKEN_WITHIN_MS);
-      // In a full box two options can share a row, which then says nothing of
-      // the second: the review does.
-      if (!taken && !(picks && now.full)) return giveUp();
-    }
+    type(key);
+    const picks = /^\d$/.test(key);
+    const acted = () => {
+      const then = picker();
+      if (!then) return last;
+      const moved = then.edge !== now.edge;
+      return picks ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
+    };
+    // One its cursor is on already changes nothing.
+    const already = key === String(now.onOption);
+    const taken = await sees(() => !stands() || acted(), already ? UNSEEN_MS : TAKEN_WITHIN_MS);
+    // In a full box two options can share a row, which then says nothing of
+    // the second: the review does.
+    if (!taken && !already && !(picks && now.full)) return giveUp();
     keys = keys.slice(1);
   }
 }
 
 /**
  * Puts the person's words in the picker's field, typed again and slower while
- * it does not hold them; false when it never does, or does not take them.
+ * it is not seen to hold them. A full box that draws the same twice gets their
+ * Enter all the same, for the review to settle. False when neither comes, or it
+ * does not take them.
  */
 async function writeWords(
   { gapMs, type, stands, picker, openField, clearField }: CheckedAnswerKeys,
@@ -167,13 +172,6 @@ function holds(picker: ChatPicker | null, words: string): boolean {
     rest = rest.slice(shown.length).trimStart();
   }
   return rest === '' || (full && rest !== words.trim());
-}
-
-/** Whether it is at the review, drawn to its hint, and that says this answer. */
-function saysAnswer(picker: ChatPicker | null, reviews: CheckedAnswerKeys['reviews']): boolean {
-  const rows = picker?.reviews ? picker.rows : [];
-  const hint = rows.findIndex((row) => row.startsWith('Enter submits'));
-  return hint >= 0 && reviews(rows.slice(0, hint));
 }
 
 /** What an option of a dialog with no numbers is picked through. */

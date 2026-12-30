@@ -47,7 +47,7 @@ export class SafeStop {
     this.pressedAt = at;
     if (quitsMs === 0) return;
     setTimeout(() => {
-      if (this.readAt <= at + READ_AFTER_MS && stands()) onDropped?.('silent');
+      if (this.readAt <= at + READ_AFTER_MS && !this.atRest() && stands()) onDropped?.('silent');
     }, SILENT_MS);
   }
 

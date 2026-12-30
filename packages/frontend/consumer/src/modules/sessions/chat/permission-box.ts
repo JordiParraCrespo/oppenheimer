@@ -1,4 +1,8 @@
-import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
+import {
+  cellsOf,
+  type PermissionOption,
+  type PermissionPromptSpec,
+} from '@oppenheimer/shared/sessions';
 import type { ChatPermissionPrompt } from './permission-prompt';
 import { DIALOG_ROWS, lowestBox, lowestRow } from './screen-rows';
 
@@ -11,11 +15,6 @@ import { DIALOG_ROWS, lowestBox, lowestRow } from './screen-rows';
 
 /** An option, under the cursor or not, with its number where it has one. */
 const OPTION = /^\s*(?:([❯>])\s+)?(?:([1-9])\.\s+)?(\S.*)$/u;
-
-/** The characters of one code unit that take two cells of a terminal: Chinese, Japanese, Korean, and some emoji. The others are two units long. */
-const WIDE =
-  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|(?=[\u2300-\u2bff])\p{Emoji_Presentation}/gu;
-const cellsOf = (text: string) => text.length + (text.match(WIDE)?.length ?? 0);
 
 type BoxSpec = PermissionPromptSpec & Required<Pick<PermissionPromptSpec, 'box'>>;
 

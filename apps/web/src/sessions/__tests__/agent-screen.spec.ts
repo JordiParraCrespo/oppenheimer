@@ -233,7 +233,7 @@ it('reads what is asked on a screen that got narrower', async () => {
     await vi.advanceTimersByTimeAsync(300);
   };
   await draw(question);
-  expect(setPicker).toHaveBeenLastCalledWith(expect.objectContaining({ onFirst: true }));
+  expect(setPicker).toHaveBeenLastCalledWith(expect.objectContaining({ onOption: 1 }));
   await draw(permissionRows);
   expect(chat.snapshot().permission?.options).toHaveLength(3);
   for (const stop of unbind) stop();
