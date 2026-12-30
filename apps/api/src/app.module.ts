@@ -9,6 +9,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { CacheModule } from '@oppenheimer/backend-cache';
 import {
   AllExceptionsFilter,
+  ClockModule,
   createAuthRouteLoggingMiddleware,
   Duration,
   LoggingModule,
@@ -156,6 +157,8 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
         quietPaths: ['/api/v1/health', '/api/v1/ready'],
       }),
     }),
+    // What time it is, for every handler: `Clock`, a `FakeClock` in its spec.
+    ClockModule,
     // The registry `/api/v1/metrics` renders; every module's metrics register
     // on it. Process metrics (heap, event loop lag, GC) come with it.
     MetricsModule.forRoot({ defaultLabels: { app: 'api' } }),

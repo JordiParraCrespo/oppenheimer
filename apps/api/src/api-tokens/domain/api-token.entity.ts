@@ -70,8 +70,8 @@ export interface IssueApiTokenProps {
    * omitted, or later than `now`, the token's chain begins at its mint.
    */
   issuedUnder?: Date | null;
-  /** Injected so the caller controls the clock (and tests stay deterministic). */
-  now?: Date;
+  /** When it is minted: its lifetime and, with no minter, its chain start here. */
+  now: Date;
 }
 
 /** The `kind` an API token's credential context carries. */
@@ -103,7 +103,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
     token: ApiTokenEntity;
     secret: string;
   } {
-    const now = props.now ?? new Date();
+    const { now } = props;
     const { secret, prefix, hash } = generateApiTokenSecret();
 
     if (props.expiresInDays != null) {
@@ -117,6 +117,8 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
 
     const token = new ApiTokenEntity({
       id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
       props: {
         userId: props.userId,
         name: props.name.trim(),
@@ -194,7 +196,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
     return this.props.revokedAt !== null;
   }
 
-  isExpired(now: Date = new Date()): boolean {
+  isExpired(now: Date): boolean {
     return this.props.expiresAt !== null && this.props.expiresAt.getTime() <= now.getTime();
   }
 
@@ -202,17 +204,15 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
    * Why this token may not be used right now, or `null` if it may. The source
    * address is required whenever the token carries an IP allowlist.
    */
-  rejectionReason(
-    options: { now?: Date; ipAddress?: string | null } = {},
-  ): ApiTokenRejection | null {
+  rejectionReason(options: { now: Date; ipAddress?: string | null }): ApiTokenRejection | null {
     if (this.isRevoked()) return 'revoked';
-    if (this.isExpired(options.now ?? new Date())) return 'expired';
+    if (this.isExpired(options.now)) return 'expired';
     if (!isIpAllowed(this.props.ipAllowlist, options.ipAddress)) return 'ip-not-allowed';
     return null;
   }
 
   /** Idempotent: revoking twice keeps the first timestamp. */
-  revoke(now: Date = new Date()): void {
+  revoke(now: Date): void {
     if (this.isRevoked()) return;
     this.props.revokedAt = now;
     this.addEvent(
@@ -220,6 +220,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
         aggregateId: this.id,
         userId: this.props.userId,
         tokenHash: this.props.tokenHash,
+        metadata: { timestamp: now.getTime() },
         reason:
           'Token was revoked; its cached delegated session must be dropped so the credential stops working immediately',
       }),

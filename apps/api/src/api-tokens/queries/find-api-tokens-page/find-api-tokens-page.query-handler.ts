@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
 import { API_TOKEN_REPOSITORY } from '../../api-tokens.di-tokens';
 import { apiTokenCursor } from '../../application/api-token-cursor.policy';
@@ -12,7 +13,11 @@ import { FindApiTokensPageQuery } from './find-api-tokens-page.query';
 export class FindApiTokensPageQueryHandler
   implements IQueryHandler<FindApiTokensPageQuery, ListPage<ApiTokenEntity>>
 {
-  constructor(@Inject(API_TOKEN_REPOSITORY) private readonly apiTokens: ApiTokenRepositoryPort) {}
+  constructor(
+    @Inject(API_TOKEN_REPOSITORY)
+    private readonly apiTokens: ApiTokenRepositoryPort,
+    private readonly clock: Clock,
+  ) {}
 
   async execute({
     userId,
@@ -21,7 +26,7 @@ export class FindApiTokensPageQueryHandler
   }: FindApiTokensPageQuery): Promise<ListPage<ApiTokenEntity>> {
     return this.apiTokens.findPageForUser(
       userId,
-      { state, now: new Date() },
+      { state, now: this.clock.now().toDate() },
       listPageRequestOf(page, apiTokenCursor),
     );
   }

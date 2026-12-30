@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { API_TOKEN_REPOSITORY } from '../../api-tokens.di-tokens';
 import { ApiTokenNotFoundError } from '../../application/api-token-errors.factory';
@@ -19,6 +19,7 @@ export class RevokeApiTokenCommandHandler
   constructor(
     @Inject(API_TOKEN_REPOSITORY)
     private readonly apiTokens: ApiTokenRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RevokeApiTokenCommand): Promise<AggregateID> {
@@ -30,7 +31,7 @@ export class RevokeApiTokenCommandHandler
 
     // Idempotent: a token revoked already, or by a request beside this one, is
     // what was asked for.
-    await this.apiTokens.revoke(token.id, new Date());
+    await this.apiTokens.revoke(token.id, this.clock.now().toDate());
 
     return token.id;
   }

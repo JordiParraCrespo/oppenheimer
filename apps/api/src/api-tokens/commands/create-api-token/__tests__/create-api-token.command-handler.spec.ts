@@ -1,4 +1,4 @@
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
@@ -16,12 +16,15 @@ import { CreateApiTokenCommandHandler } from '../create-api-token.command-handle
 const ADMIN_PERMISSIONS = [{ action: 'manage', subject: 'all' }];
 const READER_PERMISSIONS = [{ action: 'read', subject: 'User' }];
 
+const NOW = Time.fromDate(new Date('2026-03-03T10:00:00Z'));
+
 describe('CreateApiTokenCommandHandler', () => {
   let service: CreateApiTokenCommandHandler;
   let repo: Pick<ApiTokenRepositoryPort, 'insertWithinLimit'>;
   let memberships: OrganizationMembershipReaderPort;
   let abilityFactory: Pick<AbilityFactory, 'createForUser'>;
   let owners: CredentialOwnerPort;
+  let clock: FakeClock;
 
   const owner = (overrides: Partial<CredentialOwner> = {}): CredentialOwner => ({
     id: 'user-1',
@@ -64,11 +67,13 @@ describe('CreateApiTokenCommandHandler', () => {
       requireActiveOwner: vi.fn().mockResolvedValue(owner()),
     };
 
+    clock = new FakeClock(NOW);
     service = new CreateApiTokenCommandHandler(
       apiTokenRepositoryFake(repo),
       memberships,
       abilityFactoryFake(abilityFactory),
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
+      clock,
     );
   });
 
@@ -105,13 +110,10 @@ describe('CreateApiTokenCommandHandler', () => {
   });
 
   it('starts a token’s chain at its mint when the minter’s is unknown or in the future', async () => {
-    const before = Date.now();
-    await service.execute(
-      command({ actor: { id: 'user-1', role: 'user', issuedUnder: new Date(before + 60_000) } }),
-    );
+    const issuedUnder = NOW.add(Duration.minutes(1)).toDate();
+    await service.execute(command({ actor: { id: 'user-1', role: 'user', issuedUnder } }));
 
-    expect(insertedToken().issuedAt.getTime()).toBeGreaterThanOrEqual(before);
-    expect(insertedToken().issuedAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(insertedToken().issuedAt).toEqual(NOW.toDate());
   });
 
   it('never persists the secret, only its digest', async () => {
@@ -175,6 +177,19 @@ describe('CreateApiTokenCommandHandler', () => {
     expect(memberships.findOrganizationIdsForUser).not.toHaveBeenCalled();
   });
 
+  it('mints as of the instant it was asked, however long its reads take', async () => {
+    vi.mocked(abilityFactory.createForUser).mockImplementation(async () => {
+      clock.advance(Duration.minutes(1));
+      return defineAbilitiesFromPermissions(ADMIN_PERMISSIONS);
+    });
+
+    await service.execute(command({ expiresInDays: 1 }));
+
+    expect(insertedToken().issuedAt).toEqual(NOW.toDate());
+    expect(insertedToken().expiresAt).toEqual(NOW.add(Duration.days(1)).toDate());
+    expect(repo.insertWithinLimit).toHaveBeenCalledWith(insertedToken(), 50, NOW.toDate());
+  });
+
   it('refuses once the active token limit is reached', async () => {
     vi.mocked(repo.insertWithinLimit).mockResolvedValue('limit_reached');
 
@@ -182,14 +197,14 @@ describe('CreateApiTokenCommandHandler', () => {
       code: 'TOKEN_009',
     });
     // The limit is checked where the token is written, in one step.
-    expect(vi.mocked(repo.insertWithinLimit).mock.calls[0][1]).toBe(50);
+    expect(repo.insertWithinLimit).toHaveBeenCalledWith(insertedToken(), 50, NOW.toDate());
   });
 
   it('passes through the requested lifetime and IP allowlist', async () => {
     await service.execute(command({ expiresInDays: 7, ipAllowlist: ['203.0.113.0/24'] }));
 
     const stored = insertedToken();
-    expect(stored.expiresAt).toBeInstanceOf(Date);
+    expect(stored.expiresAt).toEqual(NOW.add(Duration.days(7)).toDate());
     expect(stored.ipAllowlist).toEqual(['203.0.113.0/24']);
   });
 
@@ -242,7 +257,7 @@ describe('CreateApiTokenCommandHandler', () => {
       expect(repo.insertWithinLimit).toHaveBeenCalledTimes(1);
     });
 
-    const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const inDays = (days: number) => NOW.add(Duration.days(days)).toDate();
 
     it('refuses a token that would outlive the presenting token, or never expire, and writes nothing', async () => {
       const expiring = { ...narrow, expiresAt: inDays(7) };

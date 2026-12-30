@@ -37,6 +37,7 @@ wired into the API.
 | `GoogleOAuthClient`                                       | A Google grant (Gmail, the calendar) over both: consent, tokens, and every call made with them |
 | `Time`, `Duration`                                        | Immutable instants and elapsed spans in checked whole milliseconds; a day is 24 elapsed hours |
 | `Clock`, `systemClock`, `FakeClock`                       | Where now comes from: `Clock` is the injection token, `FakeClock` moves only when told |
+| `ClockModule`                                             | Binds `Clock` to the system clock, globally, once per application |
 
 ## Usage
 
@@ -60,13 +61,13 @@ re-exported; here they throw this package's argument exceptions. Time is read
 from a clock, so a test can pin it:
 
 ```ts
-import { Clock, Duration, FakeClock, systemClock, Time } from "@oppenheimer/backend-core";
+import { ClockModule, Duration, FakeClock, Time } from "@oppenheimer/backend-core";
 
-const cutoff = Time.now().subtract(Duration.days(30)); // 30 × 24 elapsed hours, not calendar days
+const cutoff = this.clock.now().subtract(Duration.days(30)); // 30 × 24 elapsed hours, not calendar days
 const since = cutoff.toDate(); // a fresh Date; Time.fromDate(d) copies on the way in
 
-// a module binds the token; a handler takes `private readonly clock: Clock`
-@Module({ providers: [{ provide: Clock, useValue: systemClock }] })
+// the application imports `ClockModule` once; a handler takes `private readonly clock: Clock`
+@Module({ imports: [ClockModule] })
 export class SomeModule {}
 
 // its spec passes a clock that moves only when told
