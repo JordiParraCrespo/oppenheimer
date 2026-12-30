@@ -11,7 +11,7 @@ import { provisionedUser, signInAs } from '../../support/web';
  * or a copy that failed after the panel closed and said nothing.
  */
 test("a bot's face opens its panel, whose top stays while the list scrolls", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.setViewportSize({ width: 1440, height: 480 });
   const owner = await provisionedUser('bothead');
   await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
   const bot = (await (
