@@ -19,6 +19,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -168,7 +169,8 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 // When `cache/last_conversations.json` has no entry yet, the runner falls back
 // to `conversation_summaries.db` (read only), matching `workspace_uris`
 // (including URL-encoded spaces) and ignoring subagents (`parent_conversation_id`
-// / `nesting_depth`) and conversations from before the session started.
+// / `nesting_depth`) and conversations from before the session started. The
+// subagent still shows, as a sidechain of the conversation it was spawned from.
 // Regression: a subagent or older session hijacking the chat view.
 func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	home := t.TempDir()
@@ -222,8 +224,22 @@ func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: created}, sink)
 
-	chattest.Eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
-	if got := chattest.Block(sink.Entries()[0]); got["text"] != "from summary db" {
+	// The main thread is every entry that is neither a subagent's card nor one
+	// of its lines.
+	mainThread := func() []map[string]any {
+		var out []map[string]any
+		for _, entry := range sink.Entries() {
+			if entry["type"] != chat.SubagentEntryType && entry["isSidechain"] != true {
+				out = append(out, entry)
+			}
+		}
+		return out
+	}
+	chattest.Eventually(t, "fallback conversation and its subagent", func() bool {
+		_, lines := chattest.Subagents(sink)
+		return len(mainThread()) == 1 && len(lines["sub-conv"]) == 1
+	})
+	if got := chattest.Block(mainThread()[0]); got["text"] != "from summary db" {
 		t.Fatalf("got %v, want own-conv from summary db (never old-conv or sub-conv)", got)
 	}
 }
