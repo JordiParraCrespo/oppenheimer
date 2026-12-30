@@ -26,7 +26,7 @@ export function bindPermissionPrompt(
     const starts: number[] = [];
     for (let row = 0; row < term.rows; row++) {
       const line = buffer.getLine(buffer.baseY + row);
-      const text = line?.translateToString(false) ?? '';
+      const text = line?.translateToString(false, 0, term.cols) ?? '';
       if (line?.isWrapped && goesOn(rows.at(-1), text)) rows[rows.length - 1] += text;
       else {
         rows.push(text);

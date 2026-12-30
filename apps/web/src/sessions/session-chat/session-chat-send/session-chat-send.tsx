@@ -130,7 +130,7 @@ export function SessionChatSend({
   const why = dropped?.asked === asked ? dropped?.why : undefined;
   const notOpened =
     why === 'closed' && state.asking === 'held' ? t('sessions.chat.question.closed') : null;
-  const notTaken = why === 'lost' ? t('sessions.chat.question.lost') : null;
+  const notTaken = why === 'lost' || why === 'cramped' ? t(`sessions.chat.question.${why}`) : null;
   const notStopped = why === 'silent' && last?.working ? t('sessions.chat.stopNotHeard') : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;

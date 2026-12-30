@@ -47,6 +47,10 @@ interface Host {
   drawsAs?: (row: string) => string;
   /** How many rows the question's own words take over its field. */
   crowds?: number;
+  /** The first option is drawn over the question's words, which are left in its spaces. */
+  covers?: boolean;
+  /** Whether what it draws now comes in two parts, the edge first. */
+  splits?: (count: number) => boolean;
   /** The third and fourth options are drawn on one row, as four are at phone width. */
   shares?: boolean;
 }
@@ -55,7 +59,10 @@ interface Host {
 const drawnOver = (row = '', under = '') =>
   [...row].map((c, at) => (c === ' ' ? (under[at] ?? c) : c)).join('');
 
-const wrapped = (text: string) => text.match(new RegExp(`.{1,${WIDTH}}`, 'g')) ?? [''];
+const wrapped = (text: string) =>
+  (text.match(new RegExp(`.{1,${WIDTH}}(?=\\s|$)|.{1,${WIDTH}}`, 'g')) ?? ['']).map((row) =>
+    row.trim(),
+  );
 
 function zcode(
   questions: readonly Asked[],
@@ -65,6 +72,8 @@ function zcode(
     drawsAs = (row) => row,
     crowds = 0,
     shares = false,
+    covers = false,
+    splits = () => false,
   }: Host = {},
 ) {
   let at = 0;
@@ -95,9 +104,14 @@ function zcode(
       const [first = '', second = '', third, fourth, ...rest] = said;
       said = ['Which of these', 'should it be?', first, second, drawnOver(fourth, third), ...rest];
     }
+    if (question && field === null && covers)
+      said[0] = drawnOver(said[0], 'which one of these is it');
     if (field !== null) {
       const asks = Array<string>(crowds).fill('Which?');
-      said = [...asks, ...wrapped(`Other: ${field}`), 'Type custom answer.'];
+      const [first = '', ...rest] = wrapped(`Other: ${field}`);
+      // Its first row over one of the question's, longer than it.
+      const over = crowds > 0 ? drawnOver(first.padEnd(WIDTH), 'x'.repeat(WIDTH)) : first;
+      said = [...asks, over, ...rest, 'Type custom answer.'];
     }
     const edge = question
       ? `Question ${at + 1}/${questions.length}: ${question.header}`
@@ -160,6 +174,15 @@ function zcode(
     last = Date.now();
     if (!drops(key, seen.typed.length, since)) take(key);
     const drawn = draw();
+    if (splits(seen.typed.length)) {
+      setTimeout(() => {
+        shown = [...drawn.slice(0, 2), ...shown.slice(2)];
+      }, READ_LATE_MS);
+      setTimeout(() => {
+        shown = drawn;
+      }, 2 * READ_LATE_MS);
+      return;
+    }
     setTimeout(() => {
       shown = drawn;
     }, READ_LATE_MS);
@@ -191,6 +214,7 @@ async function answered(questions: Asked[], answers: ChatAnswer[], host: Host = 
       stands: () => !seen.sent && !seen.declined,
       picker: read,
       ...checked,
+      fits: (width) => checked.fits(width, questions, answers),
       reviews: (shown) => checked.reviews(shown, questions, answers),
       onDropped: dropped,
     });
@@ -240,8 +264,7 @@ describe("ZCode's question", () => {
     }
   });
 
-  // What breaks this: the same, where the review is not to be told from one that
-  // is cut, since it fills its box.
+  // What breaks this: the same, where the review leaves no row of its box empty.
   it('is sent as answered or not at all also when the review fills its box', async () => {
     const questions = [COLOUR, SIZE, CHECKS, asked('Wrap', false, 'On', 'Off')];
     const answers = [pick(1), pick(1), pick(0, 2), pick(1)];
@@ -251,9 +274,38 @@ describe("ZCode's question", () => {
       const { sent, dropped } = await answered(questions, answers, { drops: lost(count) });
       expect({ sent, dropped }, `key ${count}`).toEqual({ sent: null, dropped: ['lost'] });
     }
+  });
+
+  // What breaks this: a wrong answer sent from a review that cannot be read whole,
+  // or a minute of typing for one that can never be sent.
+  it('is not begun when its review has no room, and says so', async () => {
     const long = own(`${WORDS}, `.repeat(9));
-    const { sent, dropped } = await answered([COLOUR, SIZE], [pick(1), long], { drops: lost(1) });
-    expect({ sent, dropped }).toEqual({ sent: null, dropped: ['lost'] });
+    const { typed, sent, dropped } = await answered([COLOUR, SIZE], [pick(1), long]);
+    expect({ typed, sent, dropped }).toEqual({ typed: [], sent: null, dropped: ['cramped'] });
+  });
+
+  // What breaks this: the option under the cursor sent in place of the first one,
+  // where the first cannot be told from the question's words.
+  it('has the first option picked where the cursor was moved off it', async () => {
+    const host = { before: ['2'], covers: true };
+    const three = asked('Colour', false, 'Red', 'Blue', 'Green', 'Pink');
+    const { sent, dropped } = await answered([three, SIZE], [pick(0), pick(1)], host);
+    expect([sent, dropped]).toEqual([['Red', 'Large'], []]);
+  });
+
+  // What breaks this: the rest of an earlier drawing taken for what a lost key did.
+  it('is sent as answered or not at all when the screen is read half drawn', async () => {
+    const splits = (count: number) => count % 2 === 0;
+    const answers = [pick(1), pick(1), pick(1)];
+    const whole = await answered([COLOUR, SIZE, COLOUR], answers, { splits });
+    expect(whole.sent).toEqual(['Blue', 'Large', 'Blue']);
+    for (const count of [1, 3, 5]) {
+      const { sent } = await answered([COLOUR, SIZE, COLOUR], answers, {
+        splits,
+        drops: lost(count),
+      });
+      expect(sent, `key ${count}`).toBeNull();
+    }
   });
 
   // What breaks this: a right answer that can never be sent from a phone, for a
@@ -265,9 +317,6 @@ describe("ZCode's question", () => {
     expect([both.sent, both.dropped]).toEqual([['Tests, None'], []]);
     const missing = await answered([four], [pick(2, 3)], { shares, drops: lost(2) });
     expect([missing.sent, missing.dropped]).toEqual([null, ['lost']]);
-    const long = own(`${WORDS}, `.repeat(9));
-    const cut = await answered([four, COLOUR], [pick(2, 3), long], { shares, drops: lost(2) });
-    expect([cut.sent, cut.dropped]).toEqual([null, ['lost']]);
   });
 
   // What breaks this: the rest of the words taken as the picker's own keys, where
@@ -321,6 +370,7 @@ describe("ZCode's question", () => {
         stands: () => stands,
         picker: () => shown,
         ...checked,
+        fits: (width) => checked.fits(width, questions, answers),
         reviews: (shown) => checked.reviews(shown, questions, answers),
         onDropped: dropped,
       });
@@ -391,23 +441,23 @@ describe("ZCode's question", () => {
     expect(closed.typed).toEqual(['o', 'o', 'o']);
   });
 
-  // What breaks this: a long answer that can never be sent from a phone, whose
-  // box shows only the start of it.
-  it('gets words too long for its box when what it shows of them is right', async () => {
-    const long = `${WORDS}, `.repeat(9);
-    expect((await answered([COLOUR], [own(long)])).sent).toEqual([long.trim()]);
-    const drops = (_: string, count: number) => count === 6;
-    expect((await answered([COLOUR], [own(long)], { drops })).sent).toEqual([long.trim()]);
-    // Its end is not seen, so the Enter gives it time to be drawn.
-    const early = (key: string, _: number, since: number) => key === '\r' && since < READ_LATE_MS;
-    expect((await answered([COLOUR], [own(long)], { drops: early })).sent).toEqual([long.trim()]);
+  // What breaks this: a letter lost near the end, which the field showed only
+  // after a reading of the words' right start.
+  it('is sent with every letter, or not, when its field fills the box', async () => {
+    const words = 'use port 8080';
+    const right = await answered([COLOUR], [own(words)], { crowds: 4 });
+    expect(right.sent).toEqual([words]);
+    for (let count = 3; count < 3 + words.length; count++) {
+      const { sent } = await answered([COLOUR], [own(words)], { crowds: 4, drops: lost(count) });
+      expect(sent ?? [words], `key ${count}`).toEqual([words]);
+    }
   });
 
   // What breaks this: a field that shows none of the words taken to hold them.
   it('gets no Enter on words of which its full box shows none', async () => {
     const { typed, dropped } = await answered([COLOUR], [own('mine')], {
       drops: (key) => key.length === 1 && 'mine'.includes(key),
-      crowds: 4,
+      crowds: 6,
     });
     expect(typed).not.toContain('\r');
     expect(dropped).toEqual(['lost']);
@@ -432,7 +482,11 @@ describe('an option picked with the arrows', () => {
     '\r',
   ];
 
-  async function picked(to: number, drops: (count: number) => boolean = () => false) {
+  async function picked(
+    to: number,
+    drops: (count: number) => boolean = () => false,
+    late = READ_LATE_MS,
+  ) {
     let cursor = DENY;
     let shown: number | null = DENY;
     let count = 0;
@@ -448,7 +502,7 @@ describe('an option picked with the arrows', () => {
         const drawn = seen.took === null ? cursor : null;
         setTimeout(() => {
           shown = drawn;
-        }, READ_LATE_MS);
+        }, late);
       },
       onDropped,
     });
@@ -456,15 +510,17 @@ describe('an option picked with the arrows', () => {
     return { ...seen, dropped: onDropped.mock.calls.flat() };
   }
 
-  // What breaks this: Enter on "Always allow", since one of two arrows was lost.
-  it('is the one asked for, whichever arrow is lost', async () => {
+  // What breaks this: Enter on "Always allow", since one of two arrows was lost,
+  // or on "Allow once" for one pressed again that was only late.
+  it('is the one asked for or none, whichever arrow is lost, however late one is seen', async () => {
     for (const to of [ONCE, ALWAYS]) {
       const arrows = DENY - to;
       expect(await picked(to)).toEqual({ took: to, dropped: [] });
       for (let count = 1; count <= arrows; count++) {
         const { took } = await picked(to, (key) => key === count);
-        expect(took, `${to} without arrow ${count}`).toBe(to);
+        expect(took, `${to} without arrow ${count}`).toBeNull();
       }
+      expect((await picked(to, undefined, 3000)).took, `${to}, late`).toBe(to);
     }
   });
 

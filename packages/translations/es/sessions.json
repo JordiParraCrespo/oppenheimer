@@ -682,7 +682,8 @@
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta",
       "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
-      "lost": "El agente no recibió la respuesta completa. Termínala en el terminal."
+      "lost": "El agente no recibió la respuesta completa. Termínala en el terminal.",
+      "cramped": "Esta respuesta es demasiado larga para verse entera en el terminal del agente, así que el chat no puede comprobarla. Acórtala, ensancha la ventana o responde en el terminal."
     },
     "stopNotHeard": "Puede que no haya llegado al agente: su terminal no respondía. Vuelve a intentarlo.",
     "terminalWait": {

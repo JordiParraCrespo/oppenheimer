@@ -660,7 +660,8 @@
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read",
       "closed": "The question did not open. Clear the words left unsent in the terminal, then try again.",
-      "lost": "The agent did not take the whole answer. Finish it in the terminal."
+      "lost": "The agent did not take the whole answer. Finish it in the terminal.",
+      "cramped": "This answer is too long to be shown whole in the agent's terminal, so the chat can't check it. Shorten it, make the window wider, or answer in the terminal."
     },
     "stopNotHeard": "That may not have reached the agent: its terminal was not answering. Try again.",
     "terminalWait": {

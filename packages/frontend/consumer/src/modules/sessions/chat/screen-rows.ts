@@ -18,7 +18,7 @@ const TOP = /^\s*[╭┌]─*\s*(.*?)\s*─*[╮┐]\s*$/u;
 const BOTTOM = /^\s*[╰└]─{8,}[╯┘]\s*$/u;
 const INSIDE = /^\s*[│┃] ?(.*?)\s*[│┃]\s*$/u;
 
-/** The lowest box on the screen: what its edge says, its rows, and the first row under it. */
+/** The lowest box on the screen: what its edge says, its rows, how wide they can be, and the first row under it. */
 export function lowestBox(rows: readonly string[]) {
   const bottom = lowestRow(rows, (row) => BOTTOM.test(row));
   const top = lowestRow(rows.slice(0, Math.max(0, bottom)), (row) => !INSIDE.test(row));
@@ -26,6 +26,8 @@ export function lowestBox(rows: readonly string[]) {
   if (edge === undefined) return null;
   return {
     edge,
+    // Its two sides, each with a blank.
+    width: (rows[top] ?? '').trim().length - 4,
     inside: rows.slice(top + 1, bottom).map((row) => INSIDE.exec(row)?.[1] ?? ''),
     under: rows.slice(bottom + 1).find((row) => row.trim() !== '') ?? '',
   };

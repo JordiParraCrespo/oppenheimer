@@ -361,7 +361,7 @@ describe('ZCode', () => {
       labelled('Colour', false, 'Red', 'Blue'),
       labelled('Sides', true, 'Top', 'Side', 'Back'),
     ];
-    const reviews = (shown: string, ...answers: ChatAnswer[]) =>
+    const reviews = (shown: string[], ...answers: ChatAnswer[]) =>
       checked?.reviews(shown, [colour, sides], answers);
     const none = { picks: [], other: null };
     const picked = [
@@ -373,11 +373,26 @@ describe('ZCode', () => {
       { picks: [1], other: 'mine' },
     ];
     // Wherever it wraps.
-    expect(reviews('Colour: BlueSides: Back,  Top', ...picked)).toBe(true);
-    expect(reviews('Colour: RedSides: Back, Top', ...picked)).toBe(false);
-    expect(reviews('Colour: BlueSides: Back', ...picked)).toBe(false);
-    expect(reviews('Colour: ok (emoji)Sides: Side, mine', ...own)).toBe(true);
-    expect(reviews('Colour: RedSides: (not answered)', none, none)).toBe(true);
+    expect(reviews(['Colour: Blue', 'Sides: Back,', 'Top'], ...picked)).toBe(true);
+    expect(reviews(['Colour: Red', 'Sides: Back, Top'], ...picked)).toBe(false);
+    expect(reviews(['Colour: Blue', 'Sides: Back'], ...picked)).toBe(false);
+    expect(reviews(['Colour: ok (emoji)', 'Sides: Side, mine'], ...own)).toBe(true);
+    expect(reviews(['Colour: ok(emoji)', 'Sides: Side, mine'], ...own)).toBe(false);
+    expect(reviews(['Colour: Red', 'Sides: (not answered)'], none, none)).toBe(true);
+  });
+
+  // What breaks this: a minute of typing for an answer that its box cuts, or one
+  // refused that has just the room.
+  it('says whether its review has room for the answer', () => {
+    const colour = { header: 'Colour', multiSelect: false, options: [{ label: 'Red' }] };
+    const fits = (width: number, count: number, other: string | null) =>
+      checked?.fits(width, Array(count).fill(colour), Array(count).fill({ picks: [0], other }));
+    // Its hint takes two of the six rows at 36 columns, and one at 80.
+    expect([fits(36, 4, null), fits(36, 5, null)]).toEqual([true, false]);
+    expect([fits(80, 5, null), fits(80, 6, null)]).toEqual([true, false]);
+    const words = 'word '.repeat(26).trim();
+    expect([fits(36, 1, words), fits(36, 1, `${words} word`)]).toEqual([true, false]);
+    expect([fits(36, 1, 'x'.repeat(108)), fits(36, 1, 'x'.repeat(109))]).toEqual([true, false]);
   });
 
   it('skips one of several left without an answer, which Enter would not leave', () => {

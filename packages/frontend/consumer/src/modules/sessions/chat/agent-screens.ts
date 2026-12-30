@@ -19,13 +19,15 @@ export interface ChatPicker {
   /** What its edge says: which question it is at, or that it is at the review. */
   edge: string;
   rows: readonly string[];
+  /** The columns it has for what it says. */
+  width: number;
   /** It has no row to spare, so some of what it says may be cut, or have another row's letters in its spaces. */
   full: boolean;
   /** The rows of the field for the person's own words; none while it is closed. */
   field: readonly string[] | null;
   /** It is at the review of the answers, whose Enter sends them. */
   reviews: boolean;
-  /** Its cursor is on the first of several options of which one goes, which is picked with no key. */
+  /** Its cursor is on the first of several options of which one goes, which is picked with no key; not to be trusted in a full box. */
   onFirst: boolean;
   /** It is not as it opened: past its first question, an option ticked, or the field open. */
   begun: boolean;
@@ -72,9 +74,10 @@ function zcodePicker(rows: readonly string[]): ChatPicker | null {
   return {
     edge: box.edge,
     rows: box.inside,
+    width: box.width,
     // Under what it says it keeps one row empty.
     full: box.inside.at(-2) !== '',
-    field: words?.map((row, index) => (index === 0 ? row.slice('Other:'.length) : row)) ?? null,
+    field: words?.map((row, index) => (index === 0 ? row.slice('Other: '.length) : row)) ?? null,
     reviews: at[1] === undefined,
     onFirst: box.inside.find((row) => /^..\(.\) /.test(row))?.startsWith('>') ?? false,
     // In a full box an option is drawn over the words before it, but not over its tick.

@@ -49,6 +49,7 @@ import { AgentRest, endLeftTurns, type TurnEnd, workedSteps } from './session-ch
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
+import { SafeStop } from './session-chat-stop';
 import { Subagents } from './session-chat-subagents';
 import { Transcript } from './session-chat-transcript';
 import { sidechainTurns } from './session-chat-turns';
@@ -199,12 +200,6 @@ export function holdsQueue(state: Pick<ChatState, 'starting' | 'asking' | 'pasti
 
 /** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
-/** How long the screen of an agent takes to say that it left its prompt for a turn. */
-const REREAD_MS = 1000;
-/** A working agent's screen moves more often than this; one that does not is behind a link that is down. */
-const SILENT_MS = 1500;
-/** A screen is read this long after it was written to, at most: one read by then may not have moved since. */
-const READ_AFTER_MS = 300;
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
 /**
@@ -293,13 +288,8 @@ export class SessionChat {
   private failure: string | null = null;
   /** The turn the person last pressed Stop in. */
   private stoppedTurn: string | null = null;
-  /** When Stop's key went: a terminal whose link was down sends it once that is back. */
-  private stoppedAt = 0;
-  /** When the screen was last read. */
-  private readAt = 0;
+  private readonly safeStop = new SafeStop(() => this.rest.atRest);
   private picker: ChatPicker | null = null;
-  /** A Stop pressed while its key would have quit the agent, on its way. */
-  private stopLater: ReturnType<typeof setTimeout> | null = null;
   /** How the turns the transcript left open ended, by the turn. */
   private readonly endings = new Map<string, TurnEnd>();
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
@@ -782,8 +772,13 @@ export class SessionChat {
           onDropped: (why: AnswerDropped) => onDropped?.(why),
         };
         if (!checked) return typeAnswer(typed);
-        const reviews = (shown: string) => checked.reviews(shown, questions, answers);
-        void typeCheckedAnswer({ ...typed, ...checked, reviews, picker: () => this.picker });
+        void typeCheckedAnswer({
+          ...typed,
+          ...checked,
+          fits: (width) => checked.fits(width, questions, answers),
+          reviews: (shown) => checked.reviews(shown, questions, answers),
+          picker: () => this.picker,
+        });
       },
     });
   }
@@ -823,8 +818,7 @@ export class SessionChat {
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    * A question is declined with the key of the agent whose picker it is
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
-   * An agent that a key too many would quit gets it once that is safe (`stopQuitsMs`),
-   * and not at all while its screen says nothing new. False when it could not be
+   * An agent that a key too many would quit gets it once that is safe (`SafeStop`). False when it could not be
    * pressed, as from a source that cannot stop a turn. `onDropped` hears of a
    * silent screen (`silent`), also of one that fell silent as it was pressed, and
    * later of a Stop that waited and never went.
@@ -836,56 +830,23 @@ export class SessionChat {
     const asked = pendingQuestion(this.state.turns.at(-1));
     const stop = asked?.dialog ? stopOf(asked.dialog) : this.stop;
     const quitsMs = (asked?.dialog ? stopQuitsMsOf(asked.dialog) : this.stopQuitsMs) ?? 0;
+    const works = () => this.type === type && this.busy() && this.state.turns.at(-1)?.id === turn;
     const stands = () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id;
-    const heard = (at: number) => {
-      if (
-        this.type === type &&
-        this.readAt <= at + READ_AFTER_MS &&
-        this.busy() &&
-        this.state.turns.at(-1)?.id === turn
-      )
-        onDropped?.('silent');
-    };
     const press = () =>
       this.toQuestion({
         stands,
         onDropped,
         type: () => {
           this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
-          this.stoppedAt = Date.now();
           type(stop);
-          if (quitsMs > 0) setTimeout(heard, SILENT_MS, this.stoppedAt);
+          this.safeStop.pressed({ quitsMs, stands: works, onDropped });
           if (this.stopAgainMs === null) return;
           setTimeout(() => {
             if (this.type === type && this.busy()) type(stop);
           }, this.stopAgainMs);
         },
       });
-    const wait = () =>
-      Math.max(
-        this.stoppedAt + quitsMs - Date.now(),
-        quitsMs > 0 && this.rest.atRest ? REREAD_MS : 0,
-      );
-    if (this.stopLater !== null) clearTimeout(this.stopLater);
-    this.stopLater = null;
-    // A screen that says nothing new is behind a link that is down: the key would
-    // arrive once that is back, with the turn over, or beside the next one.
-    const silent = () => quitsMs > 0 && Date.now() - this.readAt >= SILENT_MS;
-    if (silent()) {
-      onDropped?.('silent');
-      return false;
-    }
-    if (wait() <= 0) return press();
-    const whenSafe = () => {
-      this.stopLater = null;
-      const working = this.busy() && this.state.turns.at(-1)?.id === turn && !this.rest.atRest;
-      if (this.type !== type || !working || !stands()) onDropped?.('gone');
-      else if (silent()) onDropped?.('silent');
-      else if (wait() > 0) this.stopLater = setTimeout(whenSafe, wait());
-      else if (!press()) onDropped?.('gone');
-    };
-    this.stopLater = setTimeout(whenSafe, wait());
-    return true;
+    return this.safeStop.ask({ quitsMs, press, stands: () => works() && stands(), onDropped });
   }
 
   /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
@@ -918,9 +879,7 @@ export class SessionChat {
    * says what the last one said publishes nothing.
    */
   setActivity(activity: ChatActivity | null): void {
-    const now = Date.now();
-    if (now - this.readAt >= SILENT_MS && this.stoppedAt > this.readAt) this.stoppedAt = now;
-    this.readAt = now;
+    this.safeStop.read();
     if (sameActivity(this.state.activity, activity)) return;
     const moved = (this.state.activity === null) !== (activity === null);
     this.publish({ ...this.state, activity });

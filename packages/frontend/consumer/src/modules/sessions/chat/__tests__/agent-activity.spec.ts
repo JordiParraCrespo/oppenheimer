@@ -544,7 +544,7 @@ describe('ZCode', () => {
     const row = (said: string) => ` │ ${said.padEnd(40)} │`;
     const words = [row('Other: a longer answer that goes'), row('on')];
     const longer = [...typing.slice(0, at), ...words, ...typing.slice(at + 1)];
-    expect(read(longer)?.field).toEqual([' a longer answer that goes', 'on']);
+    expect(read(longer)?.field).toEqual(['a longer answer that goes', 'on']);
 
     const redrawn = (from: string, to: string) => question.map((line) => line.replace(from, to));
     expect(read(redrawn('Question 1/2', 'Question 2/2'))?.begun).toBe(true);
@@ -557,7 +557,7 @@ describe('ZCode', () => {
     // Letters of the row under the hint, in its spaces.
     expect(read(zcode.crowdedWords)).toMatchObject({
       full: true,
-      field: [' a longer answer of my own,', 'which goes on for a while, a longer'],
+      field: ['a longer answer of my own,', 'which goes on for a while, a longer'],
     });
     expect(read(zcode.working)).toBeNull();
     // Another agent's table, on a guest's share, is no picker.

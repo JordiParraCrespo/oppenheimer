@@ -243,13 +243,18 @@ to `SKILL.md`.
 - **A field can drop a paste.** ZCode's own-words field takes neither a
   bracketed paste nor a key that comes before it has drawn the last one: its
   keys are one write a character (`zcodeQuestionKeys`), and on a busy host some
-  were lost at any pace. A lost digit is a wrong answer sent, so each option
-  and Enter waits to be seen on the screen, and the last one for a review that
-  says nothing else, where its box shows it whole (`typeCheckedAnswer`). An Enter is never pressed again: come late, two
-  answer two things.
+  were lost at any pace. A lost digit is a wrong answer sent, so the last
+  key goes only on a review that says the answer whole, and one its box has no
+  room to review is not begun (`typeCheckedAnswer`). Trusting anything less was
+  wrong four times: a pick "seen" in a full box, a half-drawn one or an old
+  reading was another. No option, arrow or Enter is pressed again: come late,
+  two answer two things.
 - **Try four options and a long question at phone width.** ZCode's box is ten
   rows whatever it holds, and draws the rows that do not fit over each other
   (`crowded` in `zcode-screens.ts`): read only what still can be.
+- **Make the terminal narrower while it asks.** On the alternate screen xterm
+  keeps the cells past the new width, with what they said: read each row to
+  `term.cols` (`screenRows`), or no box is found until the page is reloaded.
 - **A box as wide as the screen reads as wrapped.** xterm marks ZCode's
   full-width rows as going on to the next, and joined they are no box:
   `screenRows` keeps rows apart where one ends in a box's edge or blanks.

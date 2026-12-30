@@ -22,10 +22,11 @@ interface Prompt {
  * Why an answer, or a Stop, did not go through: the question stayed closed, or
  * it (or the terminal, or the turn to stop) went first. `lost`: the agent still
  * asks, and did not take all that was typed, or its picker was begun already or
- * never seen. `silent`, of a Stop or a Dismiss alone: the agent's screen says
+ * never seen. `cramped`: its screen has no room to show the answer whole, so it
+ * was not begun. `silent`, of a Stop or a Dismiss alone: the agent's screen says
  * nothing new, as behind a link that is down.
  */
-export type AnswerDropped = 'closed' | 'gone' | 'lost' | 'silent';
+export type AnswerDropped = 'closed' | 'gone' | 'lost' | 'cramped' | 'silent';
 
 /** An answer to a question on the screen: its keys, and what it needs to know. */
 export interface QuestionAnswer {

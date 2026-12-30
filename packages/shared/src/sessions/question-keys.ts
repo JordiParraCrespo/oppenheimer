@@ -36,9 +36,15 @@ export interface CheckedPicker {
   /** Opens the field for the person's own words, and empties it: the two keys before the words. */
   openField: string;
   clearField: string;
-  /** Whether the review it shows before the last key, which sends, is of these answers. */
+  /** Whether its review of these answers is drawn whole in a box this many columns wide inside. */
+  fits(
+    width: number,
+    questions: readonly ReviewedQuestion[],
+    answers: readonly ChatAnswer[],
+  ): boolean;
+  /** Whether the rows of its review, shown before the last key, which sends, say these answers and nothing else. */
   reviews(
-    shown: string,
+    shown: readonly string[],
     questions: readonly ReviewedQuestion[],
     answers: readonly ChatAnswer[],
   ): boolean;
@@ -341,8 +347,38 @@ function zcodeQuestionKeys(
   return [...keys, ENTER];
 }
 
-/** What is compared of a review: not where it wraps, nor its emoji, which a terminal may draw a cell off. */
-const compared = (text: string) => text.replace(EMOJI, '').replace(/\s/g, '');
+/** What is compared of a review: not its emoji, nor the blanks around them, which a terminal may draw a cell off. */
+const compared = (text: string) => text.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim();
+
+/** Whether these rows say `text` whole, wherever it wraps. */
+function saysAll(rows: readonly string[], text: string): boolean {
+  let rest = compared(text);
+  for (const row of rows) {
+    const shown = compared(row);
+    if (!rest.startsWith(shown)) return false;
+    rest = rest.slice(shown.length).trimStart();
+  }
+  return rest === '';
+}
+
+/** How many rows a line takes, wrapped between its words. */
+function rowsOf(line: string, width: number): number {
+  let [rows, used] = [1, 0];
+  for (const word of line.split(/\s+/)) {
+    const joined = used === 0 ? word.length : used + 1 + word.length;
+    if (joined <= width) used = joined;
+    else {
+      // A word longer than a row goes on over the next ones.
+      rows += (used === 0 ? 0 : 1) + Math.ceil(word.length / width) - 1;
+      used = word.length % width || width;
+    }
+  }
+  return rows;
+}
+
+/** The rows that ZCode's box has for what it says, whatever that is. */
+const ZCODE_ROOM = 6;
+const ZCODE_REVIEW_HINT = 'Enter submits, Tab edits, Esc declines';
 
 /** ZCode's review: a row for each question, its header and what was answered, in the order it was ticked. */
 function zcodeReview(
@@ -406,8 +442,12 @@ const ZCODE_QUESTIONS: QuestionPicker = {
   gapMs: 60,
   checked: {
     ...ZCODE_FIELD,
-    reviews: (shown, questions, answers) =>
-      compared(shown) === compared(zcodeReview(questions, answers)),
+    fits: (width, questions, answers) =>
+      [...zcodeReview(questions, answers).split('\n'), ZCODE_REVIEW_HINT].reduce(
+        (rows, line) => rows + rowsOf(line, width),
+        0,
+      ) <= ZCODE_ROOM,
+    reviews: (shown, questions, answers) => saysAll(shown, zcodeReview(questions, answers)),
   },
 };
 

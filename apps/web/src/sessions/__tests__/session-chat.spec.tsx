@@ -1,6 +1,7 @@
 import {
   SessionChat as Chat,
   type ChatFeedbackDraft,
+  readAgentPicker,
   readPermissionPrompt,
 } from '@oppenheimer/frontend-consumer';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
@@ -1273,6 +1274,13 @@ describe('questions the agent asks', () => {
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
     }
+    const opened = [`┌─Question 1/1: Icons${'─'.repeat(18)}┐`, `└${'─'.repeat(38)}┘`];
+    // One its terminal has no room to show is said to be too long, not lost.
+    act(() => chat.setPicker(readAgentPicker(opened, 'zcode')));
+    fireEvent.change(own, { target: { value: 'Only icons '.repeat(60) } });
+    fireEvent.keyDown(own, { key: 'Enter' });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.cramped');
     const result = { type: 'tool_result', tool_use_id: 'q2', content: 'Tokens' };
     const next = entry({ type: 'user', uuid: 'r2', message: { role: 'user', content: [result] } });
     act(() => chat.apply({ reset: false, entries: [next] }));
