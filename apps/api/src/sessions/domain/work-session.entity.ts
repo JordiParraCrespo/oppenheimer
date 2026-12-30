@@ -189,9 +189,9 @@ export interface CreateCloudSessionProps {
  * (Cursor's), whose log the API writes from what the vendor says about its
  * run.
  *
- * **`recordEvent` is the only mutator.** No `setState`, `setName` or
- * `setCwdCheckout`: every `work_session` column, launch checkout and sidebar inputs
- * included, is a projection of the append-only log, and a direct write would be a
+ * **`recordEvent` is the only mutator.** There are no setters:
+ * every `work_session` column, launch checkout and sidebar inputs included,
+ * is a projection of the append-only log, and a direct write would be a
  * second truth a replay disagrees with.
  *
  * The one non-fold is **adding a member**: a checkout is a row in another table with

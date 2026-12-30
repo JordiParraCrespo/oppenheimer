@@ -12,7 +12,7 @@ export class SendBotMessageCommand extends CommandBase {
   readonly timeZone: string | null;
   /** The scopes of the credential it was sent with; null for a browser session. */
   readonly credentialScopes: readonly Scope[] | null;
-  /** Into the turn under way, at its next tool call (`BotSteerPolicy`); text alone steers. */
+  /** Into the turn under way, at its next tool call (`takesSteer`); text alone steers. */
   readonly steer: boolean;
 
   constructor(props: CommandProps<SendBotMessageCommand>) {

@@ -26,4 +26,6 @@ export interface MascotFiles {
   still: string;
   /** 256px square, silent, H.264. */
   clips: Partial<Record<MascotMood, string>>;
+  /** Its face alone in each of those clips, 64px square: what a sidebar row plays. */
+  faceClips: Partial<Record<MascotMood, string>>;
 }

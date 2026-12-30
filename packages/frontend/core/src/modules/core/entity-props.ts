@@ -12,8 +12,7 @@
  *
  * It is for the wide entities, where positional parameters of the same type
  * can swap places unnoticed (`SessionEntity`, `PullRequestEntity`,
- * `PullRequestDetailEntity`, `AutomationRunEntity`). A small entity keeps
- * its positional constructor.
+ * `AutomationRunEntity`). A small entity keeps its positional constructor.
  *
  * ```ts
  * export type ThingEntityProps = Pick<ThingEntity, 'id'> &

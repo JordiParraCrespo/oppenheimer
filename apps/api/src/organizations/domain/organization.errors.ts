@@ -87,4 +87,9 @@ export const OrganizationErrors = {
     message: 'The organization service failed to handle this request',
     httpStatus: 502,
   },
+  HOLDS_SESSIONS: {
+    code: 'ORG_017',
+    message: 'An organization that holds sessions cannot be deleted',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

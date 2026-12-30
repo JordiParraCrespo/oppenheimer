@@ -2307,54 +2307,6 @@ export const moveSession = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * List a folder on a host
- *
- * The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.
- */
-export const findHostFolders = <ThrowOnError extends boolean = false>(options: Options<FindHostFoldersData, ThrowOnError>): RequestResult<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/folders',
-    ...options
-});
-
-/**
- * Read a host’s settings
- *
- * Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.
- */
-export const findHostPreferences = <ThrowOnError extends boolean = false>(options: Options<FindHostPreferencesData, ThrowOnError>): RequestResult<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError> => (options.client ?? client).get<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/preferences',
-    ...options
-});
-
-/**
- * Change a host’s settings
- *
- * Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.
- */
-export const updateHostPreferences = <ThrowOnError extends boolean = false>(options: Options<UpdateHostPreferencesData, ThrowOnError>): RequestResult<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError> => (options.client ?? client).put<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/preferences',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Search the folders on a host
- *
- * The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.
- */
-export const searchHostFolders = <ThrowOnError extends boolean = false>(options: Options<SearchHostFoldersData, ThrowOnError>): RequestResult<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/folders/search',
-    ...options
-});
-
-/**
  * List a session's terminal windows
  *
  * The session's tmux windows, asked of its host's runner now: window 0 is the agent, 1 and up the plain shells its Terminal tab opened in its worktree. An attach ticket's `window` names one. Nothing is cached.
@@ -3013,6 +2965,54 @@ export const findCloudAgentRepositories = <ThrowOnError extends boolean = false>
 export const findCloudAgentRepositoriesPage = <ThrowOnError extends boolean = false>(options: Options<FindCloudAgentRepositoriesPageData, ThrowOnError>): RequestResult<FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesPageErrors, ThrowOnError> => (options.client ?? client).get<FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/cloud-agents/providers/{provider}/repositories/page',
+    ...options
+});
+
+/**
+ * Read a host’s settings
+ *
+ * Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.
+ */
+export const findHostPreferences = <ThrowOnError extends boolean = false>(options: Options<FindHostPreferencesData, ThrowOnError>): RequestResult<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError> => (options.client ?? client).get<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/preferences',
+    ...options
+});
+
+/**
+ * Change a host’s settings
+ *
+ * Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.
+ */
+export const updateHostPreferences = <ThrowOnError extends boolean = false>(options: Options<UpdateHostPreferencesData, ThrowOnError>): RequestResult<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError> => (options.client ?? client).put<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/preferences',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List a folder on a host
+ *
+ * The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.
+ */
+export const findHostFolders = <ThrowOnError extends boolean = false>(options: Options<FindHostFoldersData, ThrowOnError>): RequestResult<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/folders',
+    ...options
+});
+
+/**
+ * Search the folders on a host
+ *
+ * The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.
+ */
+export const searchHostFolders = <ThrowOnError extends boolean = false>(options: Options<SearchHostFoldersData, ThrowOnError>): RequestResult<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/folders/search',
     ...options
 });
 

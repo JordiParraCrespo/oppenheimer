@@ -143,7 +143,6 @@ func CheckBotJobPublishSet(paths []string) error {
 
 // CheckBotJobPublish accepts a path under `files/` or `state/`, relative and
 // clean, the only places a job's output is moved into.
-
 func CheckBotJobPublish(p string) error {
 	if len(p) > BotJobPublishPathMax {
 		return ErrBotJobInvalid.WithDetail("a published path is at most %d bytes", BotJobPublishPathMax)
