@@ -1,6 +1,11 @@
 package parts
 
-import "time"
+import (
+	"strconv"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+)
 
 // How a conversation is made to read as the transcript the chat
 // already draws (`agents/claude/entries.go`): its times, and its tools and their
@@ -40,14 +45,43 @@ var fieldNames = map[string]string{
 	"replaceAll": "replace_all",
 }
 
-// tool is a call's tool and input as the chat reads them: a tool it
-// knows by its name there and its fields renamed, any other as it came.
-func tool(name string, input any) (string, any) {
-	known, ok := toolNames[name]
-	if !ok {
-		return name, input
+// use is one call as the chat draws it.
+type use struct {
+	name  string
+	input any
+}
+
+// toolUses is a call as the chat reads it: a tool it knows by its name there
+// and its fields renamed, a skill by the skill it loads, a patch as an edit
+// per file it changes, any other as it came.
+func toolUses(name string, input any) []use {
+	fields, _ := input.(map[string]any)
+	switch name {
+	case "skill":
+		return []use{{"Skill", map[string]any{"skill": fields["name"]}}}
+	case "apply_patch":
+		patch, _ := fields["patchText"].(string)
+		var uses []use
+		for _, file := range chat.PatchUses(patch) {
+			uses = append(uses, use{file.Name, file.Input})
+		}
+		if len(uses) > 0 {
+			return uses
+		}
 	}
-	return known, renameFields(input)
+	if known, ok := toolNames[name]; ok {
+		return []use{{known, renameFields(input)}}
+	}
+	return []use{{name, input}}
+}
+
+// useID is the id of the nth use a call became, from the call's own id, which
+// the first keeps.
+func useID(call string, n int) string {
+	if n == 0 {
+		return call
+	}
+	return call + "#" + strconv.Itoa(n+1)
 }
 
 func renameFields(value any) any {

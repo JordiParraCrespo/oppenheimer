@@ -9,6 +9,7 @@ oppenheimer/
 ├── apps/
 │   ├── api/              # NestJS REST API (the control plane)
 │   ├── cli/              # `opp`, the command line over the API
+│   ├── desktop/          # The console in an Electron window, released like the runner
 │   ├── docs/             # Docusaurus documentation
 │   ├── extension/        # Chrome extension for Claude Code cloud sessions
 │   ├── landing/          # The landing page: a static Astro site
@@ -73,7 +74,7 @@ packages/backend/cache    → api
 packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → api (email copy), web, landing, mobile, extension, frontend/{web,mobile}
+packages/translations     → api (email copy), web, landing, mobile, extension, desktop, frontend/{web,mobile}
 packages/frontend/design-system/web    → web, web-showcase, landing, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app

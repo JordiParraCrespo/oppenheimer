@@ -26,11 +26,11 @@
   "apps/api/src/sessions/dtos/session-decision.response.dto.ts": 5,
   "apps/api/src/sessions/dtos/session-event.response.dto.ts": 2,
   "apps/api/src/sessions/dtos/session-notice.response.dto.ts": 1,
-  "apps/api/src/sessions/dtos/session-share.response.dto.ts": 4,
   "apps/api/src/sessions/dtos/session-transcript.response.dto.ts": 3,
   "apps/api/src/sessions/dtos/session.response.dto.ts": 17,
   "apps/api/src/sessions/modules/host-access/dtos/host-folder-search.response.dto.ts": 2,
   "apps/api/src/sessions/modules/host-access/dtos/host-folders.response.dto.ts": 3,
   "apps/api/src/sessions/modules/host-access/dtos/host-preferences.response.dto.ts": 1,
-  "apps/api/src/sessions/modules/previews/dtos/session-preview.response.dto.ts": 3
+  "apps/api/src/sessions/modules/previews/dtos/session-preview.response.dto.ts": 3,
+  "apps/api/src/sessions/modules/sharing/dtos/session-share.response.dto.ts": 4
 }
