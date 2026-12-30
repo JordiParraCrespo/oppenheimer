@@ -195,7 +195,9 @@ deployment branches, allow `main` only. Then add:
 | repo variable | `DEV_DEPLOY_ENABLED` | `true` turns the workflow on |
 
 Run **Deploy dev** from the Actions tab (workflow_dispatch). After that,
-every push to `main` deploys.
+every push to `main` deploys, one at a time. A push that arrives during a
+deploy waits for it to finish. Of several waiting, only the newest runs; the
+others show as cancelled, and their changes go out with it.
 
 **Error reporting (Sentry), optional.** Nothing below is needed to deploy;
 unset, nothing is reported. The API reads `SENTRY_DSN` from `api.env` (and
