@@ -3,6 +3,7 @@ import {
   addCalendarDays,
   calendarDaysBetween,
   calendarDaysCovered,
+  lastCalendarDaysOf,
   mondayOf,
 } from '../calendar-day.js';
 
