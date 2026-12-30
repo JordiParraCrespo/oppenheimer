@@ -90,6 +90,7 @@ for (const c of cases.filter((c) => only.length === 0 || only.includes(c.id))) {
         headRepo: 'JordiParraCrespo/greeter',
         labels: ['go'],
         verdicts,
+        waits: pr.waits ?? [],
         reports: { [head]: { sha: head, green: true } },
         reviews: pr.reviews ?? [],
         threads: pr.threads ?? [],
