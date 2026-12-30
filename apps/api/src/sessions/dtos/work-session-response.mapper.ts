@@ -59,19 +59,23 @@ export class WorkSessionResponseMapper {
     dto.lifecycle = entity.state;
     dto.cwdCheckoutId = entity.cwdCheckoutId;
     dto.agentSessionId = entity.agentSessionId;
-    dto.lastEventAt = entity.lastEventAt;
-    dto.observedSince = entity.fold.observedSince;
+    dto.lastEventAt = entity.lastEventAt?.toISOString() ?? null;
+    dto.observedSince = entity.fold.observedSince?.toISOString() ?? null;
     dto.stateSeq = entity.stateSeq;
-    dto.stoppedAt = entity.stoppedAt;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.stoppedAt = entity.stoppedAt?.toISOString() ?? null;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     dto.hints = options.hints ?? [];
     const { closeRequest, closeRefusal } = entity;
-    dto.closeRequest = closeRequest ? { ...closeRequest } : null;
+    dto.closeRequest = closeRequest
+      ? { ...closeRequest, requestedAt: closeRequest.requestedAt.toISOString() }
+      : null;
     dto.closeRefusal = closeRefusal ? { ...closeRefusal } : null;
     dto.decision = this.decisionToResponse(entity.pendingDecision);
     dto.agentReport = entity.agentReport ? { ...entity.agentReport } : null;
-    dto.notice = entity.notice ? { ...entity.notice, at: new Date(entity.notice.at) } : null;
+    dto.notice = entity.notice
+      ? { ...entity.notice, at: new Date(entity.notice.at).toISOString() }
+      : null;
     // Retired checkouts are left out: the console renders what is on disk, and the
     // row survives only so its directory name is never reissued.
     dto.checkouts = entity.liveCheckouts.map((checkout) =>
@@ -82,10 +86,15 @@ export class WorkSessionResponseMapper {
     dto.botId = entity.botId;
     dto.parentSessionId = entity.parentSessionId;
     dto.unreadReport = entity.unreadReportHash;
-    dto.lastReport = entity.lastReport;
-    dto.lastActivityAt = entity.lastActivityAt;
+    dto.lastReport = entity.lastReport
+      ? { ...entity.lastReport, at: entity.lastReport.at.toISOString() }
+      : null;
+    dto.lastActivityAt = entity.lastActivityAt?.toISOString() ?? null;
     dto.muted = options.muted;
-    dto.unattended = options.muted ? null : entity.unattended(options.unattendedAfterMinutes, now);
+    const unattended = options.muted
+      ? null
+      : entity.unattended(options.unattendedAfterMinutes, now);
+    dto.unattended = unattended ? { ...unattended, since: unattended.since.toISOString() } : null;
     return dto;
   }
 
