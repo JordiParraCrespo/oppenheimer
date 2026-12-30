@@ -135,7 +135,7 @@ function flawOf(check, read) {
   const [path, name] = splitRule(check);
   const isStarted = ['package.json', PLAN].some((file) => read(file)?.includes(startedAs(path)));
   if (REPOSITORY_CHECK.test(startedAs(path)) && !isStarted) {
-    return `nothing starts it: put it back into the script of \`package.json\` or the step of \`${PLAN}\` that did`;
+    return `nothing starts ${startedAs(path)}: put it back into the script of \`package.json\` or the step of \`${PLAN}\` that did`;
   }
   const command = path.endsWith('package.json') ? JSON.parse(read(path)).scripts?.[name] : '';
   if (LETS_FAILURE_PASS.test(command))

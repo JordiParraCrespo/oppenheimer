@@ -560,6 +560,7 @@ describe('the repository’s questions', () => {
         'scripts/checks/api/structure/clock-readers.mjs',
         "  'hosts/domain/host.entity.ts': HANDS_ON,",
       ],
+      ['scripts/checks/api/structure/clock.mjs', 'const NOT_HELD = /hosts/;'],
       ['scripts/checks/api/structure/controllers.mjs', 'const LINE_CAP = 500;'],
       ['scripts/checks/api/prompt-strings.mjs', "    why: 'a log line',"],
       ['scripts/checks/api/public-api.mjs', "    'pino-http',"],
@@ -568,7 +569,7 @@ describe('the repository’s questions', () => {
       ['scripts/checks/frontend/structure/apps.mjs', "    allow: ['public', 'hosts'],"],
       [
         'scripts/checks/frontend/structure/page-frame.mjs',
-        "const GROUND_OWNERS = ['public', 'hosts'];",
+        'const OWNS_ITS_GROUND = `${CONSOLE}/`;',
       ],
       ['scripts/checks/frontend/control-height-debt.mjs', '      count: 2,'],
       [

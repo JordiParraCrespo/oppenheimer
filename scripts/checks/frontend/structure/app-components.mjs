@@ -77,8 +77,11 @@ function importedInFeature(file) {
  */
 export function componentsOf(tree, app) {
   if (app.features) {
+    const root = join(app.app, app.features);
+    // `<feature>/<kind>/<file>`: what a folder of `__tests__/` holds is only for the specs.
     const files = tree
-      .filesUnder(join(app.app, app.features))
+      .filesUnder(root)
+      .filter(({ path }) => path.slice(root.length + 1).split('/').length === 3)
       .filter(({ isTypeScript, isSpec }) => isTypeScript && !isSpec);
     return files.map((file) => ({
       file,

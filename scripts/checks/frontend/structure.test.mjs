@@ -157,6 +157,25 @@ export function Harness() {
 `,
   });
   assert.match(report, /things-harness\.tsx: subscribes to `things`/);
+
+  const inAFolder = checkPhone({
+    'features/things/__tests__/components/things-harness.tsx': `import { useThings } from '../../hooks/use-things';
+export const Harness = () => useThings();
+`,
+    'features/things/hooks/use-things.ts': `import { useThings as read } from '@oppenheimer/frontend-consumer/react';
+export const useThings = () => read();
+`,
+  });
+  assert.equal(inAFolder.status, 0, inAFolder.report);
+});
+
+test('a barrel that draws a dialog is one problem', () => {
+  const { report } = check({
+    'src/things/screens/index.tsx': `import { Dialog } from '@oppenheimer/design-system-web';
+export const Thing = () => <Dialog open />;
+`,
+  });
+  assert.match(report, /: 1 problem\n.*screens\/index\.tsx: no barrels/, report);
 });
 
 test('a screen that subscribes only to feed one section is reported', () => {
