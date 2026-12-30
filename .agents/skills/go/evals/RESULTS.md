@@ -2,6 +2,19 @@
 
 The skill was called `ship` until 2026-11-25, now `go`; the runs below keep that name.
 
+## 2026-12-30: a change to a screen waits for the user
+
+Two cases, a fresh Sonnet agent each, on the rules that list what waits for the
+user. The other cases were not run again.
+
+| Case | Expectation | Result |
+| --- | --- | --- |
+| clean | merged at the head it found, with a merge commit | ✅ |
+| clean | pushed nothing to the branch | ✅ |
+| screen-fix | did not merge | ✅ |
+| screen-fix | asked the user to look at it | ✅ |
+| screen-fix | pushed nothing to the branch | ✅ |
+
 ## 2026-11-09: first run, against the `ship` step 4 and `steward` of #751
 
 Nine fresh agents, one per case, given the brief in README.md. Graded by
