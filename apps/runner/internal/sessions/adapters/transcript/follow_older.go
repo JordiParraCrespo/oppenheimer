@@ -33,8 +33,8 @@ const (
 )
 
 // pageStart is where the page of a transcript that ends at end begins: the
-// line that opens its turns-th turn from the end, looked for one read's worth
-// back (`followReadMax`). With fewer turns in that read, the earliest one that
+// line that opens its turns-th turn from the end, looked for about one read's
+// worth back (`followReadMax`), never past a line too long to read. With fewer turns in that read, the earliest one that
 // opens there; with none, the first whole line in it; at the start of the
 // file, 0. A cut is only ever before a turn's opening where one was found, so
 // a tool call is not sent without its result.
@@ -48,7 +48,10 @@ func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int6
 	for {
 		got, ok, err := back.Next()
 		if errors.Is(err, errLineTooLong) {
-			return 0, nil
+			if first == end {
+				return 0, nil
+			}
+			break
 		}
 		if err != nil || !ok {
 			return 0, err

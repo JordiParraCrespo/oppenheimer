@@ -9,8 +9,8 @@ import { useEarlierOnReach } from '../session-chat/hooks/use-earlier-on-reach';
 /**
  * The chat is hidden behind the terminal, not unmounted, so its hooks stop
  * and start again with what they held. The regressions: earlier turns drawn
- * or asked for out of sight, or never again, a find that moves the reader as the chat comes back, and
- * a message sent on the way out that the chat does not follow to.
+ * or asked for out of sight, or never again, a find that moves the reader as
+ * the chat comes back, and a message sent on the way out that the chat does not follow to.
  */
 
 let mode: 'visible' | 'hidden';

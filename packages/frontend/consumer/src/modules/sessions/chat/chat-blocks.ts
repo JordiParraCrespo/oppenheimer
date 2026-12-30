@@ -31,9 +31,10 @@ export interface ChangedFile {
  * the other sort ends either run. A plan is a card of its
  * own, and so are questions the agent asked, with what was answered; the
  * images a call's result carried (a screenshot the agent read) stay in the
- * call (`shownImages`), seen once its row is opened; a turn that has settled after changing files ends on the
- * card that lists them, as Codex's does. The task list is not here: the composer keeps
- * it (`latestTodos`), because each `TodoWrite` restates the whole list.
+ * call (`shownImages`), seen once its row is opened; a turn that has settled
+ * after changing files ends on the card that lists them, as Codex's does. The
+ * task list is not here: the composer keeps it (`latestTodos`), because each
+ * `TodoWrite` restates the whole list.
  */
 export type ChatBlock =
   | { kind: 'reply'; id: string; text: string }
@@ -124,9 +125,8 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
 }
 
 /**
- * What a folded turn keeps besides its answer: its cards, what
- * was asked and answered among them, what a slash command printed,
- * which is that command's whole answer, that it was stopped or compacted,
+ * What a folded turn keeps besides its answer: its cards, what was
+ * asked and answered among them, what a slash command printed, which is that command's whole answer, that it was stopped or compacted,
  * and a move to another model, which holds for the turns after it. The
  * words it said on the way there fold with the work they narrated.
  */

@@ -92,8 +92,8 @@ func New(opts Options, port link.Port) *Handler {
 }
 
 // Capabilities names what an attachment can carry beside its bytes (the
-// chat, its older turns and its images, the scrollback), and the direct path, with its
-// proof, when the host can answer: the relay invites only a runner naming
+// chat, its older turns and its images, the scrollback), and the direct path,
+// with its proof, when the host can answer: the relay invites only a runner naming
 // both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
 	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentChatImage, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
