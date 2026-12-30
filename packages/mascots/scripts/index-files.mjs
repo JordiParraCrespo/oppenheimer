@@ -1,72 +1,64 @@
 /**
- * Writes `src/files.gen.ts` from what `assets/` holds. Every file is a literal
- * `new URL('…', import.meta.url)`: the one form Vite, webpack and Astro all
- * read, so each file is hashed and served without a loader or a plugin.
+ * Writes `src/files.gen.ts` from what `assets/` holds and what `clips.json` says
+ * is in the bucket. A picture is a literal `new URL('…', import.meta.url)`: the
+ * one form Vite, webpack and Astro all read, so it is hashed and served without
+ * a loader or a plugin. A clip is its address in the bucket.
  *
- *   node scripts/index-files.mjs           # after rendering a clip
+ *   node scripts/index-files.mjs           # after rendering a picture
  *   node scripts/index-files.mjs --check   # fails when the file is stale
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clipKey, listed, readClips } from './clips.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = join(root, 'src', 'files.gen.ts');
 const catalog = readFileSync(join(root, 'src', 'catalog.ts'), 'utf8');
 
-/** The quoted names of an `as const` list in `catalog.ts`. */
-function listed(name) {
-  const body = catalog.match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`))?.[1];
-  if (!body) throw new Error(`catalog.ts has no list called ${name}`);
-  return [...body.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-}
+const picture = (mascot, file) => `new URL('../assets/${mascot}/${file}', import.meta.url).href`;
 
-const url = (mascot, file) => `new URL('../assets/${mascot}/${file}', import.meta.url).href`;
-
-function filesOf(mascot, moods) {
+function filesOf(mascot, moods, hashes) {
   const missing = ['face.webp', 'still.webp'].filter(
     (file) => !existsSync(join(root, 'assets', mascot, file)),
   );
   if (missing.length > 0) throw new Error(`${mascot} has no ${missing.join(' and no ')}`);
-  const holds = (file) => existsSync(join(root, 'assets', mascot, file));
-  const uncut = moods.filter((mood) => holds(`${mood}.mp4`) !== holds(`${mood}-face.mp4`));
+  const uncut = moods.filter((mood) => mood in hashes !== `${mood}-face` in hashes);
   if (uncut.length > 0) {
-    throw new Error(`${mascot} needs \`render.py faces ${mascot}\`: ${uncut.join(', ')}`);
+    throw new Error(`${mascot} needs its clip and its face's both: ${uncut.join(', ')}`);
   }
-  const clips = moods.filter((mood) => holds(`${mood}.mp4`));
+  const strays = Object.keys(hashes).filter((clip) => !moods.includes(clip.replace(/-face$/, '')));
+  if (strays.length > 0)
+    throw new Error(`clips.json: ${mascot} has ${strays.join(', ')}, no mood's`);
+  const clips = moods.filter((mood) => mood in hashes);
+  const url = (clip) => `\`\${CLIPS_URL}/${clipKey(mascot, clip, hashes[clip])}\``;
   return [
     `  ${mascot}: {`,
-    `    face: ${url(mascot, 'face.webp')},`,
-    `    still: ${url(mascot, 'still.webp')},`,
+    `    face: ${picture(mascot, 'face.webp')},`,
+    `    still: ${picture(mascot, 'still.webp')},`,
     '    clips: {',
-    ...clips.map((mood) => `      ${mood}: ${url(mascot, `${mood}.mp4`)},`),
+    ...clips.map((mood) => `      ${mood}: ${url(mood)},`),
     '    },',
     '    faceClips: {',
-    ...clips.map((mood) => `      ${mood}: ${url(mascot, `${mood}-face.mp4`)},`),
+    ...clips.map((mood) => `      ${mood}: ${url(`${mood}-face`)},`),
     '    },',
     '  },',
   ];
 }
 
-const mascots = listed('MASCOTS');
-const moods = listed('MASCOT_MOODS');
-const known = new Set([
-  'face.webp',
-  'still.webp',
-  ...moods.flatMap((mood) => [`${mood}.mp4`, `${mood}-face.mp4`]),
-]);
-for (const mascot of readdirSync(join(root, 'assets'))) {
-  if (!mascots.includes(mascot)) throw new Error(`assets/${mascot} is no character of catalog.ts`);
-  const strays = readdirSync(join(root, 'assets', mascot)).filter((file) => !known.has(file));
-  if (strays.length > 0) throw new Error(`assets/${mascot} holds ${strays.join(', ')}, no mood's`);
+const mascots = listed(catalog, 'MASCOTS');
+const moods = listed(catalog, 'MASCOT_MOODS');
+const published = readClips();
+for (const mascot of [...readdirSync(join(root, 'assets')), ...Object.keys(published)]) {
+  if (!mascots.includes(mascot)) throw new Error(`${mascot} is no character of catalog.ts`);
 }
 
 const source = [
-  '// Written by scripts/index-files.mjs from assets/. Do not edit.',
-  "import type { Mascot, MascotFiles } from './catalog';",
+  '// Written by scripts/index-files.mjs from assets/ and clips.json. Do not edit.',
+  "import { CLIPS_URL, type Mascot, type MascotFiles } from './catalog';",
   '',
   'export const MASCOT_FILES: Record<Mascot, MascotFiles> = {',
-  ...mascots.flatMap((mascot) => filesOf(mascot, moods)),
+  ...mascots.flatMap((mascot) => filesOf(mascot, moods, published[mascot] ?? {})),
   '};',
   '',
 ].join('\n');

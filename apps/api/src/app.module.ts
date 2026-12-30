@@ -42,6 +42,7 @@ import { BotsChatModule } from './bots-chat/bots-chat.module';
 import { BotMailModule } from './bots-chat/modules/mail/mail.module';
 import { PlacesModule } from './bots-chat/modules/places/places.module';
 import { WebModule } from './bots-chat/modules/web/web.module';
+import { BotWorkModule } from './bots-chat/modules/work/work.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
@@ -324,6 +325,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     BotMailModule,
     PlacesModule,
     WebModule,
+    BotWorkModule,
     VoiceModule,
     InboxModule,
     ArtifactsModule,

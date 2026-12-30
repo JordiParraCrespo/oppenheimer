@@ -8,7 +8,7 @@
 // a destructive approval still through the tool, which puts it on a card.
 // When nothing settles a question, or there is nothing to answer, it tells
 // the person. The rule is `SESSION_UNBLOCK_RULE`
-// (`apps/api/src/bots-chat/domain/sessions/bot-session-decision.policy.ts`).
+// (`apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy.ts`).
 //
 // Each case in `cases.json` is one session blocked on one decision, and the
 // bot that follows it. The runner builds the bot's real system prompt and
@@ -33,16 +33,16 @@ import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotSessionEvent } from '@oppenheimer/shared';
-import {
-  type SessionWake,
-  sessionWakePrompt,
-  sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { sessionWakePrompt } from '../../../apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy';
+import {
+  type SessionWake,
+  sessionWakeText,
+} from '../../../apps/api/src/bots-chat/modules/work/domain/subscriptions/bot-subscription.policy';
 import { actualTurn, type Turn, type TurnCall, transport, turnLine } from '../bot-turn';
 import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot-workspace';
 

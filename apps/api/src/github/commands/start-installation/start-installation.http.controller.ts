@@ -11,6 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubNoActiveOrganizationError } from '../../application/github-errors.factory';
 import { InstallStartResponseDto } from '../../dtos/install-start.response.dto';
+import { InstallStartResponseMapper } from '../../dtos/install-start-response.mapper';
 import { StartInstallationCommand } from './start-installation.command';
 import type { StartedInstallation } from './start-installation.command-handler';
 
@@ -48,8 +49,9 @@ export class StartInstallationHttpController {
     if (!scope.organizationId) {
       throw new GithubNoActiveOrganizationError();
     }
-    return this.commandBus.execute<StartInstallationCommand, StartedInstallation>(
+    const started = await this.commandBus.execute<StartInstallationCommand, StartedInstallation>(
       new StartInstallationCommand({ organizationId: scope.organizationId, userId: scope.userId }),
     );
+    return InstallStartResponseMapper.toResponse(started);
   }
 }

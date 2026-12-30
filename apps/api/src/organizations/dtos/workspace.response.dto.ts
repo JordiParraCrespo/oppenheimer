@@ -1,37 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { ListPageResponseDto } from '../../config/list-page.dto';
+import {
+  workspaceMemberResponseSchema,
+  workspacePageResponseSchema,
+  workspaceResponseSchema,
+} from '@oppenheimer/api-contracts/organizations';
+import { createZodDto } from 'nestjs-zod';
 
 /** Response contract for a workspace (Better Auth team) inside an organization. */
-export class WorkspaceResponseDto {
-  @ApiProperty()
-  id!: string;
+export class WorkspaceResponseDto extends createZodDto(workspaceResponseSchema) {}
 
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty()
-  organizationId!: string;
-
-  @ApiProperty()
-  createdAt!: Date;
-
-  @ApiProperty({ nullable: true, type: Date })
-  updatedAt!: Date | null;
-}
-
-export class WorkspaceMemberResponseDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty()
-  teamId!: string;
-
-  @ApiProperty()
-  userId!: string;
-
-  @ApiProperty()
-  createdAt!: Date;
-}
+export class WorkspaceMemberResponseDto extends createZodDto(workspaceMemberResponseSchema) {}
 
 /** One page of workspaces, oldest first. */
-export class WorkspacePageResponseDto extends ListPageResponseDto(WorkspaceResponseDto) {}
+export class WorkspacePageResponseDto extends createZodDto(workspacePageResponseSchema) {}

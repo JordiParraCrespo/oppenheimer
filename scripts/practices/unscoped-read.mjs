@@ -47,7 +47,7 @@ export const ACROSS_WORKSPACES = {
     'bots-chat/database/bot-approval.repository.ts': { findForRun: 1 },
     'bots-chat/database/bot-attachment.repository.ts': { findUnclaimedBefore: 1 },
     'bots-chat/database/bot-loop.repository.ts': { findForRun: 1 },
-    'bots-chat/database/bot-subscription.repository.ts': {
+    'bots-chat/modules/work/database/bot-subscription.repository.ts': {
       findForTerminalWatch: 1,
       findForWake: 1,
     },

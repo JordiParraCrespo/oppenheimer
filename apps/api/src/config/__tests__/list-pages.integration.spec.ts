@@ -1,6 +1,5 @@
 import { PAGINATION } from '@oppenheimer/shared';
-import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
-import { vi } from 'vitest';
+import { statementsOfRequest } from '../../__tests__/sent-statements.spec-support';
 import {
   type CredentialApi,
   credentialFlows,
@@ -465,13 +464,26 @@ describe('Lists walked by key (integration)', () => {
     for (const statement of list.seed(owner, from, to)) await query(statement);
   }
 
-  async function read(path: string, token: string, params: Record<string, string> = {}) {
+  async function read(
+    path: string,
+    token: string,
+    params: Record<string, string> = {},
+    correlationId?: string,
+  ) {
     const search = new URLSearchParams(params).toString();
-    return call(`/api/v1${path}${path.includes('?') ? '&' : '?'}${search}`, { token });
+    return call(`/api/v1${path}${path.includes('?') ? '&' : '?'}${search}`, {
+      token,
+      headers: correlationId ? { 'x-correlation-id': correlationId } : {},
+    });
   }
 
-  async function page(path: string, token: string, params: Record<string, string> = {}) {
-    const answer = await read(path, token, params);
+  async function page(
+    path: string,
+    token: string,
+    params: Record<string, string> = {},
+    correlationId?: string,
+  ) {
+    const answer = await read(path, token, params, correlationId);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return answer.body as unknown as PageBody;
   }
@@ -519,19 +531,23 @@ describe('Lists walked by key (integration)', () => {
     });
 
     it('asks the database as often for a wide page as for a narrow one', async () => {
-      // The fewest over three reads: the app's own background work runs beside them.
+      // The fewest over three reads: one that finds a cache cold asks for more.
       const statements = async (limit: number) => {
         const counts: number[] = [];
         for (let run = 0; run < 3; run += 1) {
-          const spy = vi.spyOn(PostgresQueryRunner.prototype, 'query');
-          await page(list.path(me), token(), { limit: String(limit) });
-          counts.push(spy.mock.calls.length);
-          spy.mockRestore();
+          const correlationId = `page-of-${limit}-${run}`;
+          counts.push(
+            await statementsOfRequest(correlationId, () =>
+              page(list.path(me), token(), { limit: String(limit) }, correlationId),
+            ),
+          );
         }
         return Math.min(...counts);
       };
 
-      expect(await statements(PAGE)).toBe(await statements(2));
+      const narrow = await statements(2);
+      expect(narrow).toBeGreaterThan(0);
+      expect(await statements(PAGE)).toBe(narrow);
     });
 
     it('refuses a cursor it did not issue, and a page past the largest', async () => {

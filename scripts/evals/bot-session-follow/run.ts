@@ -31,12 +31,12 @@ import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
-import { BotWatchToolsFactory } from '../../../apps/api/src/bots-chat/application/subscriptions/bot-watch-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotWatchToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/subscriptions/bot-watch-tools.factory';
 import { actualTurn, type EvalTool, type Turn, transport, turnLine } from '../bot-turn';
 import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot-workspace';
 
