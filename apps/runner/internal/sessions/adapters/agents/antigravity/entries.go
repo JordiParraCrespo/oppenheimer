@@ -40,12 +40,13 @@ type attachment struct {
 	URI      string `json:"uri"`
 }
 
-// reading reads one Antigravity transcript from its start, pairing
-// tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
+// reading reads one Antigravity transcript, from its start or from where a
+// turn opens (OpensTurn), pairing tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
 // follow in order.
 type reading struct {
-	home        string
-	lines       int
+	home string
+	// at is where the line being read starts in the file.
+	at          int64
 	seenPlanner bool
 	pending     []string
 	// asked are the questions waiting for the person, by their call.
@@ -84,15 +85,44 @@ func (c *reading) Reads(path string) {
 	}
 }
 
+// LineAt implements chat.LinePlacer.
+func (c *reading) LineAt(at int64) { c.at = at }
+
+// EndTurn implements chat.TurnEnder.
+func (c *reading) EndTurn(next []byte) [][]byte {
+	var prompt record
+	if json.Unmarshal(next, &prompt) != nil {
+		return nil
+	}
+	return c.endedBy(prompt, c.last, c.retried)
+}
+
+// endedBy is how the turn read ended when prompt is what follows it: agy says
+// nothing of a turn stopped or failed until then. last and retried are as the
+// turn's last line left them.
+func (c *reading) endedBy(prompt record, last int, retried string) [][]byte {
+	if c.stopped {
+		return interrupted(c.open, c.openAt)
+	}
+	if c.open == "" {
+		return nil
+	}
+	out := c.failure(last, prompt.StepIndex)
+	if out == nil && retried != "" {
+		// No error ended it, so the person did, between two tries.
+		out = interrupted(c.open, c.openAt)
+	}
+	return out
+}
+
 func (c *reading) Line(raw []byte, max int) [][]byte {
-	c.lines++
 	var step record
 	if json.Unmarshal(raw, &step) != nil || step.Source == "" || step.Type == "" {
 		return nil
 	}
 	id := "agy:" + strconv.Itoa(step.StepIndex)
-	if step.StepIndex == 0 && c.lines > 1 {
-		id = "agy:line-" + strconv.Itoa(c.lines)
+	if step.StepIndex == 0 && c.at > 0 {
+		id = "agy:line-" + strconv.FormatInt(c.at, 10)
 	}
 
 	last, retried := c.last, c.retried
@@ -104,21 +134,11 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		// A page has no screen beside it, so there each try is said.
 		c.retried = step.Error
 		return nil
-	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
+	case step.typed():
+		out := c.endedBy(step, last, retried)
 		c.pending = nil
 		c.seenPlanner = true
 		c.prompt = step.StepIndex
-		var out [][]byte
-		switch {
-		case c.stopped:
-			out = interrupted(c.open, c.openAt)
-		case c.open != "":
-			out = c.failure(last, step.StepIndex)
-			if out == nil && retried != "" {
-				// No error ended it, so the person did, between two tries.
-				out = interrupted(c.open, c.openAt)
-			}
-		}
 		c.leaveOpen(id, step)
 		c.compacts = strings.HasPrefix(userText(step.Content), "/compact")
 		return append(out, c.userInput(id, step, max)...)
@@ -152,6 +172,11 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		return c.systemStep(id, step, max)
 	}
 	return nil
+}
+
+// typed is whether the step is a prompt the person sent.
+func (s record) typed() bool {
+	return s.Source == "USER_EXPLICIT" && s.Type == "USER_INPUT"
 }
 
 // stopped is whether the person stopped agy in this step: 1.5 says so in its
