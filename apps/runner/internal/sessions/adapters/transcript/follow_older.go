@@ -1,10 +1,10 @@
 package transcript
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
@@ -19,67 +19,56 @@ const (
 	tailTurns = 40
 	// olderTurns is how many turns each older page holds.
 	olderTurns = 40
-	// pageWindowMax bounds how far back a page's start is looked for when a
-	// line longer than a read (a screenshot's) leaves none in it.
-	pageWindowMax = 64 << 20
+	// olderSendMax is about how much one older page sends: a page stops
+	// before the turn that would take it past, and a turn longer than that
+	// on its own is cut at a line.
+	olderSendMax = 2 << 20
+	// olderReadMax is how far back one older page reads: what it sends is a
+	// small part of a transcript full of screenshots, so this is well past
+	// olderSendMax, and still a moment's read.
+	olderReadMax = 32 << 20
+	// lineReadMax is the longest line read whole: one of screenshots can be
+	// several reads long, and nothing an agent writes is near this.
+	lineReadMax = 64 << 20
 )
 
 // pageStart is where the page of a transcript that ends at end begins: the
-// line that opens its turns-th turn from the end, read back from there at
-// most one read's worth (`followReadMax`). With fewer turns in that read,
-// the earliest one that opens there; with none, the first whole line in it;
-// at the start of the file, 0. A cut is only ever before a turn's opening,
-// so a tool call is never sent without its result.
+// line that opens its turns-th turn from the end, looked for one read's worth
+// back (`followReadMax`). With fewer turns in that read, the earliest one that
+// opens there; with none, the first whole line in it; at the start of the
+// file, 0. A cut is only ever before a turn's opening where one was found, so
+// a tool call is not sent without its result.
 func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int64, error) {
-	file, err := os.Open(path) //nolint:gosec // the followed conversation's own file, found by the source's finder
+	back, err := openLinesBack(path, end)
 	if err != nil {
 		return 0, err
 	}
-	defer func() { _ = file.Close() }()
-	for window := int64(followReadMax); ; window *= 2 {
-		from := max(0, end-window)
-		data := make([]byte, end-from)
-		if _, err := file.ReadAt(data, from); err != nil && !errors.Is(err, io.EOF) {
+	defer back.Close()
+	first, earliest, found := end, int64(0), 0
+	for {
+		got, ok, err := back.Next()
+		if errors.Is(err, errLineTooLong) {
+			return 0, nil
+		}
+		if err != nil || !ok {
 			return 0, err
 		}
-		var starts []int64
-		if from == 0 {
-			starts = append(starts, 0)
+		if end-got.at > followReadMax && first < end {
+			break
 		}
-		for i, b := range data {
-			if b == '\n' && from+int64(i)+1 < end {
-				starts = append(starts, from+int64(i)+1)
-			}
-		}
-		if len(starts) == 0 {
-			if window >= pageWindowMax {
-				return 0, nil
-			}
+		first = got.at
+		if !opens(got.text) {
 			continue
 		}
-		earliest, found := int64(0), 0
-		for k := len(starts) - 1; k >= 0; k-- {
-			lineEnd := end
-			if k+1 < len(starts) {
-				lineEnd = starts[k+1] - 1
-			}
-			if opens(bytes.TrimRight(data[starts[k]-from:lineEnd-from], "\r\n")) {
-				earliest = starts[k]
-				found++
-				if found == turns {
-					return earliest, nil
-				}
-			}
-		}
-		switch {
-		case from == 0:
-			return 0, nil
-		case found > 0:
-			return earliest, nil
-		default:
-			return starts[0], nil
+		earliest = got.at
+		if found++; found == turns {
+			break
 		}
 	}
+	if found > 0 {
+		return earliest, nil
+	}
+	return first, nil
 }
 
 // olderPage is a page of older turns asked for and not yet all sent.
@@ -104,25 +93,83 @@ func (f *follower) askOlder(before int64) {
 	if f.opens == nil || before <= 0 || before > f.offset || !lineStartsAt(f.path, before) {
 		return
 	}
-	start, err := pageStart(f.path, before, olderTurns, f.opens)
+	f.older.pending, f.older.before = f.readOlder(before)
+}
+
+// readOlder reads the olderTurns turns before end, a turn at a time from the
+// last, and where the first of them starts. It holds fewer once the next would
+// send more than olderSendMax, or once it has read olderReadMax: a page of
+// screenshots is short because of what it sends, never of what its lines hold.
+// Nothing, and nothing older, when the file cannot be read.
+func (f *follower) readOlder(end int64) (entries []string, start int64) {
+	back, err := openLinesBack(f.path, end)
 	if err != nil {
-		return
+		return nil, 0
 	}
-	data, err := readRange(f.path, start, before)
-	if err != nil {
-		return
+	defer back.Close()
+	start = end
+	var turn []line // the turn being read, its last line first
+	var page [][]string
+	sent := 0
+	for len(page) < olderTurns {
+		got, ok, err := back.Next()
+		if err != nil {
+			return nil, 0
+		}
+		opened, far := false, false
+		if ok {
+			turn = append(turn, got)
+			opened, far = f.opens(got.text), end-got.at >= olderReadMax
+			if !opened && !far {
+				continue
+			}
+		}
+		if len(turn) == 0 || (far && !opened && len(page) > 0) {
+			break
+		}
+		said, from, size := f.turnEntries(turn, olderSendMax)
+		if len(page) > 0 && (sent+size > olderSendMax || from != turn[len(turn)-1].at) {
+			break
+		}
+		page, sent, start, turn = append(page, said), sent+size, from, nil
+		if far || !ok || sent >= olderSendMax {
+			break
+		}
 	}
-	t, at := f.fresh(), start
-	for _, line := range bytes.Split(bytes.TrimSuffix(data, []byte{'\n'}), []byte{'\n'}) {
-		entries := lineAt(t, at, line, f.EntryMax)
-		at += int64(len(line)) + 1
-		for _, entry := range entries {
+	for _, said := range slices.Backward(page) {
+		entries = append(entries, said...)
+	}
+	return entries, start
+}
+
+// turnEntries is what the lines of a turn, its last first, send, and where the
+// first line it is taken from starts: the turn's own, or, for one that sends
+// more than max, the earliest that keeps it under.
+func (f *follower) turnEntries(turn []line, max int) (entries []string, from int64, size int) {
+	t := f.fresh()
+	said := make([][]string, len(turn))
+	for i, l := range slices.Backward(turn) {
+		for _, entry := range lineAt(t, l.at, l.text, f.EntryMax) {
 			if len(entry) <= f.EntryMax {
-				f.older.pending = append(f.older.pending, string(entry))
+				said[i] = append(said[i], string(entry))
 			}
 		}
 	}
-	f.older.before = start
+	kept := 0
+	for i, l := range turn {
+		more := 0
+		for _, entry := range said[i] {
+			more += len(entry)
+		}
+		if size+more > max && size > 0 {
+			break
+		}
+		size, from, kept = size+more, l.at, i+1
+	}
+	for _, lines := range slices.Backward(said[:kept]) {
+		entries = append(entries, lines...)
+	}
+	return entries, from, size
 }
 
 // flushOlder sends what is left of the page asked for, in batches marked
