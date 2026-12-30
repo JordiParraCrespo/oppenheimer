@@ -410,6 +410,7 @@
       "ORG_014": "This organization has reached one of its limits.",
       "ORG_015": "That request could not be completed.",
       "ORG_016": "Organizations are temporarily unavailable. Please try again.",
+      "ORG_017": "This organization still has sessions, so it cannot be deleted.",
       "ADMIN_001": "That user could not be found.",
       "ADMIN_002": "A user with that email already exists.",
       "ADMIN_003": "Your account cannot perform that administrative action.",
@@ -6359,5 +6360,20 @@
       "connectTitle": "Connect to Oppenheimer",
       "connectHint": "Send these sessions' states to your console, and hear about the sessions on your hosts."
     }
+  },
+  "desktop": {
+    "file": "File",
+    "view": "View",
+    "newWindow": "New Console Window",
+    "offline": "Could not reach the Oppenheimer console",
+    "retry": "Retry",
+    "close": "Close",
+    "ready": "Oppenheimer {{version}} is ready",
+    "restartWarning": "Restarting closes all console windows. Save your work first.",
+    "restart": "Restart and install",
+    "later": "Later",
+    "emailOnly": "Use email and password in the desktop app",
+    "browserOnly": "Google and GitHub sign-in work in the web console. Signing in there won’t sign you in here.",
+    "openBrowser": "Open web console"
   }
 }

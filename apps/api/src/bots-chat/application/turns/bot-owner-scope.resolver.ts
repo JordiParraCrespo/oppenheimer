@@ -6,6 +6,7 @@ import {
 } from '@oppenheimer/backend-authz';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
+import type { BotOwnerScopePort } from './bot-owner-scope.port';
 
 /**
  * The scope a bot acts in: its owner's, in the bot's workspace, resolved fresh
@@ -16,13 +17,12 @@ import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens
  * and nothing once they leave.
  */
 @Injectable()
-export class BotOwnerScopeResolver {
+export class BotOwnerScopeResolver implements BotOwnerScopePort {
   constructor(
     @Inject(SCOPE_RESOLVER) private readonly scopes: ScopeResolverPort,
     @Inject(WORKSPACE_LOOKUP) private readonly workspaces: WorkspaceLookupPort,
   ) {}
 
-  /** The owner's scope, or null when the bot has no owner or they are no longer a member. */
   async resolve(organizationId: string, ownerUserId: string | null): Promise<AccessScope | null> {
     if (!ownerUserId) return null;
     if (!(await this.workspaces.isMember(organizationId, ownerUserId))) return null;

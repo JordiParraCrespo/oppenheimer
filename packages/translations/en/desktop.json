@@ -1,0 +1,15 @@
+{
+  "file": "File",
+  "view": "View",
+  "newWindow": "New Console Window",
+  "offline": "Could not reach the Oppenheimer console",
+  "retry": "Retry",
+  "close": "Close",
+  "ready": "Oppenheimer {{version}} is ready",
+  "restartWarning": "Restarting closes all console windows. Save your work first.",
+  "restart": "Restart and install",
+  "later": "Later",
+  "emailOnly": "Use email and password in the desktop app",
+  "browserOnly": "Google and GitHub sign-in work in the web console. Signing in there won’t sign you in here.",
+  "openBrowser": "Open web console"
+}

@@ -21,10 +21,10 @@ export class ApiTokenResponseMapper implements ResponseMapper<ApiTokenEntity, Ap
     dto.scopes = entity.scopes;
     dto.organizationIds = entity.organizationIds;
     dto.ipAllowlist = entity.ipAllowlist;
-    dto.expiresAt = entity.expiresAt;
-    dto.lastUsedAt = entity.lastUsedAt;
-    dto.revokedAt = entity.revokedAt;
-    dto.createdAt = entity.createdAt;
+    dto.expiresAt = entity.expiresAt?.toISOString() ?? null;
+    dto.lastUsedAt = entity.lastUsedAt?.toISOString() ?? null;
+    dto.revokedAt = entity.revokedAt?.toISOString() ?? null;
+    dto.createdAt = entity.createdAt.toISOString();
     return dto;
   }
 

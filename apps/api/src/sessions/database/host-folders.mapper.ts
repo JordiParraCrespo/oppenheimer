@@ -1,4 +1,4 @@
-import type { RecentFolder } from './work-session.repository.port';
+import type { RecentFolder } from '../application/recent-folders.port';
 
 /** The recent-folders aggregate's rows, as `WorkSessionRepository` reads them. */
 export class HostFoldersMapper {

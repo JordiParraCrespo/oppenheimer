@@ -55,7 +55,8 @@ export const calendarDateSchema = z
       date.getUTCMonth() === month - 1 &&
       date.getUTCDate() === day
     );
-  });
+  })
+  .meta({ format: 'date' });
 
 /** The runtime's own; this package's types carry neither the DOM nor Node. */
 declare const URL: new (value: string) => unknown;

@@ -25,7 +25,7 @@ import { FindAutomationQuery } from '../../../automations/queries/find-automatio
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
 import { cut } from '../../domain/tools/bot-tool-text.policy';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,

@@ -6,15 +6,21 @@ and [`README.md`](./README.md) for the files and how to render one.
 
 ## Rules
 
-- **No React here, and no dependency.** The package is files, a list and the
+- **No React here, and no dependency.** The package is pictures, a list and the
   scripts. What draws a character is `Mascot` in the design system, the only
   code that imports this package
   ([`frontend-ui.md`](../../.agents/rules/frontend-ui.md) on where it is used).
 - **The characters are ours.** They are drawn from physicists' lore, never
   from another product's mascot, and never a likeness of a real person's face.
-- **Only small clips in `assets/`.** 256px, H.264, no sound, the index first
-  (`+faststart`), under 100 KB: the console loads one for each large face.
-  `src/__tests__/files.spec.ts` holds it. A large clip goes where it is used.
+- **No clip in git.** They are in the public R2 bucket `oppenheimer-videos`,
+  served from `videos.oppenheimer.build`; `clips.json` records each by its hash.
+  `assets/*/*.mp4` is git-ignored: `render.py` writes there and
+  `pnpm --filter @oppenheimer/mascots clips publish` uploads it. Never delete or
+  overwrite a clip in the bucket: a console released before plays it.
+- **Only small clips are published.** 256px, H.264, no sound, the index first
+  (`+faststart`), under 100 KB: the console loads one for each large face. A
+  face's clip is 64px and under 15 KB: a sidebar loads one for each character in it.
+  `clipFault` in `scripts/clips.mjs` refuses any other.
 - **`src/files.gen.ts` is generated.** Never edit it; `pnpm generate` writes it
   and `pnpm test` fails when it is stale.
 - **Nothing in `assets/` is made by hand.** Each file comes out of
@@ -28,6 +34,7 @@ and [`README.md`](./README.md) for the files and how to render one.
 
 ```bash
 pnpm --filter @oppenheimer/mascots generate
+pnpm --filter @oppenheimer/mascots clips check     # every clip is in the bucket, byte for byte
 pnpm --filter @oppenheimer/mascots test
 pnpm --filter @oppenheimer/mascots typecheck
 ```

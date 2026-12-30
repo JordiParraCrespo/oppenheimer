@@ -1,28 +1,20 @@
-import { ToolCallGroup, ToolCallLive } from '@oppenheimer/design-system-web';
-import {
-  type ChatToolCall,
-  commandPurposeOf,
-  exploredPartsOf,
-} from '@oppenheimer/frontend-consumer';
+import { ToolCallGroup } from '@oppenheimer/design-system-web';
+import { type ChatToolCall, exploredPartsOf } from '@oppenheimer/frontend-consumer';
 import { useExploredLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { ElapsedClock } from '../../../components/elapsed-clock';
-import { formatChatElapsed, groupKindOf, summaryOf } from '../../../lib/chat-view';
-import { ChatCommandTail } from './chat-command-tail';
+import { summaryOf } from '../../../lib/chat-view';
 import { ChatExploredTitle } from './chat-explored-title';
+import { ChatToolLive } from './chat-tool-live';
 import { ChatToolRow } from './chat-tool-row';
-import { ChatToolTarget } from './chat-tool-target';
 
 /**
  * A run of calls the agent made one after another, folded into one line that
  * counts them by verb, the failures in red; the
  * line opens to the calls. It stays folded while the agent is still in it,
- * so a long run never pushes its words off screen: the call in flight is the
- * line under it, saying what it is doing now, in the present tense, with its
- * clock running, and for a command what it last printed under it, off the
- * terminal (`ChatCommandTail`). A run that only looked around (`explored`) says so instead
- * of counting, "Explored" ("Exploring" while it is still at it) with what it
- * read, searched and listed after it, and opens to the same rows.
+ * so a long run never pushes its words off screen: each call in flight is a
+ * line under it (`ChatToolLive`), and none is counted as done before it is. A
+ * run that only looked around (`explored`) says so instead of counting,
+ * "Explored" ("Exploring" while it is still at it) with what it read, searched and listed after it, and opens to the same rows.
  */
 export function ChatToolGroup({
   calls,
@@ -35,24 +27,19 @@ export function ChatToolGroup({
 }) {
   const { t } = useTranslation();
   const exploredLine = useExploredLine();
-  const running = live ? [...calls].reverse().find((call) => call.status === 'running') : undefined;
-  const done = calls.filter((call) => call !== running);
+  const running = live ? calls.filter((call) => call.status === 'running') : [];
+  const done = calls.filter((call) => !running.includes(call));
   const failed = calls.filter((call) => call.status === 'failed').length;
-  const runningKind = running ? groupKindOf(running.kind) : 'other';
-  // As on a settled row: a command's own words lead, the command goes quiet.
-  const runningPurpose = running ? commandPurposeOf(running) : null;
   const [only] = done;
   // A run still exploring keeps its heading over the one call it has done.
-  const grouped = done.length > 1 || (explored && running !== undefined && done.length > 0);
+  const grouped = done.length > 1 || (explored && running.length > 0 && done.length > 0);
 
   return (
     <div className="flex flex-col gap-1">
       {!grouped && only ? <ChatToolRow call={only} /> : null}
       {grouped ? (
         <ToolCallGroup
-          summary={
-            explored ? <ChatExploredTitle live={running !== undefined} /> : summaryOf(done, t)
-          }
+          summary={explored ? <ChatExploredTitle live={running.length > 0} /> : summaryOf(done, t)}
           detail={explored ? exploredLine(exploredPartsOf(done)) : undefined}
           failed={failed > 0 ? t('sessions.chat.failed', { count: failed }) : undefined}
         >
@@ -61,26 +48,9 @@ export function ChatToolGroup({
           ))}
         </ToolCallGroup>
       ) : null}
-      {running ? (
-        <ToolCallLive
-          verb={runningPurpose ?? t(`sessions.chat.verbLive.${runningKind}`)}
-          target={
-            runningPurpose && running.target ? (
-              <span title={running.target} className="text-fg-subtle">
-                {running.target}
-              </span>
-            ) : (
-              <ChatToolTarget call={running} />
-            )
-          }
-          elapsed={
-            running.startedAt ? (
-              <ElapsedClock since={running.startedAt} ticking format={formatChatElapsed} />
-            ) : undefined
-          }
-        />
-      ) : null}
-      {running?.kind === 'command' ? <ChatCommandTail command={running.target} /> : null}
+      {running.map((call) => (
+        <ChatToolLive key={call.id} call={call} />
+      ))}
     </div>
   );
 }

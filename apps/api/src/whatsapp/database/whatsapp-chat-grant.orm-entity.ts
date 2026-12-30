@@ -13,8 +13,8 @@ import {
 /**
  * A chat the owner allowed on one of their numbers besides their own: a group
  * or another person, and the bot that answers there (null for the number's
- * default). Goes with the number (`CASCADE`); a bot that answers in one is
- * not deleted (`NO ACTION`, `BOTS_043`).
+ * default). Goes with the number and with the workspace (`CASCADE`); a bot that
+ * answers in one is not deleted (`NO ACTION`, `BOTS_043`).
  */
 @Entity('whatsapp_chat_grant')
 @Index('UQ_whatsapp_chat_grant_chat', ['accountId', 'chatId'], { unique: true })

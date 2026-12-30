@@ -398,6 +398,63 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 	}
 }
 
+// OpenCode gives GPT models `apply_patch` in place of `edit`: one call that may
+// change several files, each drawn as its own edit and settled by the one
+// result; and a skill is named by what it loads. Regression: a row that said
+// `apply_patch`, with no file and no counts.
+func TestAnOpenCodePatchReadsAsAnEditPerFile(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_a", 1_700_000_000_000)
+	oc.say("ses_a", userMessage("msg_1", "fix it"))
+	call := func(id, tool string, input map[string]any) map[string]any {
+		return map[string]any{
+			"id": "prt-" + id, "type": "tool", "callID": id, "tool": tool,
+			"state": map[string]any{
+				"status": "completed", "output": "Done.", "input": input,
+				"time": map[string]any{"start": 1_700_000_002_000, "end": 1_700_000_003_000},
+			},
+		}
+	}
+	oc.say("ses_a", assistantMessage("msg_2", true,
+		call("call-s", "skill", map[string]any{"name": "deslop"}),
+		call("call-p", "apply_patch", map[string]any{"patchText": "*** Begin Patch\n*** Update File: a.ts\n@@\n-foo\n+bar\n*** Add File: b.ts\n+baz\n*** End Patch"}),
+		call("call-x", "apply_patch", map[string]any{"patchText": "not a patch"}),
+	))
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+
+	chattest.Eventually(t, "the calls and their results", func() bool { return len(sink.Entries()) >= 9 })
+	var got []string
+	for _, entry := range sink.Entries()[1:] {
+		message, _ := entry["message"].(map[string]any)
+		blocks, _ := message["content"].([]any)
+		for _, raw := range blocks {
+			block, _ := raw.(map[string]any)
+			input, _ := block["input"].(map[string]any)
+			line := fmt.Sprint(block["type"], " ", block["id"], block["tool_use_id"], " ", block["name"])
+			for _, key := range []string{"skill", "file_path", "old_string", "new_string", "content"} {
+				if value, ok := input[key]; ok {
+					line += fmt.Sprintf(" %s=%v", key, value)
+				}
+			}
+			got = append(got, strings.ReplaceAll(line, "<nil>", ""))
+		}
+	}
+	want := []string{
+		"tool_use call-s Skill skill=deslop",
+		"tool_result call-s ",
+		"tool_use call-p Edit file_path=a.ts old_string=foo new_string=bar",
+		"tool_use call-p#2 Write file_path=b.ts content=baz",
+		"tool_result call-p ",
+		"tool_result call-p#2 ",
+		"tool_use call-x apply_patch",
+		"tool_result call-x ",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // A permission refused ends the turn, though OpenCode leaves the reply as one
 // that goes on (1.19.6): only its status says it is idle. Regression: the chat
 // drew the turn as still working, and queued every message sent after it. A
@@ -428,6 +485,68 @@ func TestAnOpenCodeTurnRefusedAPermissionEnds(t *testing.T) {
 	last, _ := got[len(got)-1]["message"].(map[string]any)
 	if len(got) != 4 || last["content"] != "[Request interrupted by user]" {
 		t.Fatalf("entries = %v, want the turn ended once", got)
+	}
+}
+
+// OpenCode is idle a moment before it writes the error a reply failed with
+// (1.19.6, about 100 ms). Regression: "You stopped this turn" over an error
+// nobody caused.
+func TestAnOpenCodeReplyThatFailsIsNotOneThePersonStopped(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	reply := assistantMessage("msg_2", false)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", reply)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	chattest.Eventually(t, "the message", func() bool { return len(sink.Entries()) >= 1 })
+	failed := assistantMessage("msg_2", true)
+	failed["info"].(map[string]any)["error"] = map[string]any{"name": "APIError", "data": map[string]any{"message": "No images"}}
+	oc.say("ses_1", failed)
+	chattest.Eventually(t, "the error", func() bool { return len(sink.Entries()) >= 2 })
+	got := sink.Entries()
+	if said := chattest.Block(got[1]); len(got) != 2 || said["text"] != "**APIError**: No images" {
+		t.Fatalf("entries = %v, want the message and the error alone", got)
+	}
+}
+
+// A turn stopped while OpenCode waits to try a request again leaves a reply
+// finished with nothing in it (1.19.6). Regression: the chat drew it as at
+// work for ever, and held every message sent after it.
+func TestAnOpenCodeTurnStoppedBetweenTriesEnds(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", assistantMessage("msg_2", true))
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	chattest.Eventually(t, "the turn's end", func() bool { return len(sink.Entries()) >= 2 })
+	last, _ := sink.Entries()[1]["message"].(map[string]any)
+	if last["content"] != "[Request interrupted by user]" {
+		t.Fatalf("last = %v, want the turn ended", last)
+	}
+}
+
+// The summary OpenCode writes for the model is no reply, and a turn stopped
+// between tries still ends once another follows it.
+func TestAnOpenCodeConversationCompactedAndStoppedEarlierOn(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", assistantMessage("msg_2", true))
+	compact := userMessage("msg_3", "")
+	compact["parts"] = []any{map[string]any{"id": "prt-compact", "type": "compaction"}}
+	oc.say("ses_1", compact)
+	summary := assistantMessage("msg_4", true, map[string]any{"id": "prt-summary", "type": "text", "text": "Goal: look"})
+	info := summary["info"].(map[string]any)
+	info["mode"], info["finish"] = "compaction", "stop"
+	oc.say("ses_1", summary)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	oc.checked(t)
+	got := sink.Entries()
+	if len(got) != 3 || chattest.Block(got[1])["text"] != "[Request interrupted by user]" || got[2]["isCompactSummary"] != true {
+		t.Fatalf("entries = %v, want the message, its stop and the compaction", got)
 	}
 }
 

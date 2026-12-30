@@ -12,6 +12,8 @@ Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
 `apps/web-showcase`, the gallery of the web design system, `apps/landing`, the
 public landing page (Astro, static), `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
+`apps/desktop`, the console in an Electron window with a direct line to the
+runner on the same machine,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
 scripts and agents on other hosts drive the same API (0.6).
@@ -52,13 +54,15 @@ apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
              landing (Astro landing page, scaffolded with astro-ignite)
+             desktop (Electron window on the console, released like the runner)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
 packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
+             api-contracts (Zod schemas of what the API answers, by module)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
-             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
+             mascots (the bots' plush characters: stills, the Blender scripts, and where their clips are; no React)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
@@ -71,9 +75,9 @@ deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .g
 Who uses whom:
 
 ```
-tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
+tsconfig → everything · env → api · shared → api, auth, api-contracts, backend/core, frontend/* · api-contracts → api · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
-mascots → design-system/web · translations → web, landing, frontend/web, api (email copy via backend/i18n)
+mascots → design-system/web · translations → web, landing, desktop, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, landing, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
 frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
@@ -160,8 +164,8 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   package (`pnpm changeset`).
 - Biome lints and formats; the one ESLint-family tool is `pnpm lint:design`
   (`@shadcn/lint` through oxlint, design-system rules only).
-- Shared types and Zod schemas go in `packages/shared`, never duplicated in
-  an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
+- Shared types and Zod schemas go in `packages/shared`, and what a route answers in
+  `packages/api-contracts`, never duplicated in an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
   then `pnpm generate:api-client`. A new error code of the API or the runner needs
   a row in `apps/docs/docs/errors.md`; a client's own (`INBOX_CLIENT_001`), which
   no answer carries, does not. New copy goes in `packages/translations`.
@@ -229,7 +233,7 @@ a rule by the paths in its frontmatter; open it yourself all the same.
 | adding or reading a feature flag | `feature-flags.md` |
 | calling a system we do not run | `integrations.md` (rate-limit budgets); a new vendor is `/integrate-provider` and `provider-integrations.md` |
 | writing Go (`apps/runner`, `packages/go`) | `go.md`, `apps/runner/ARCHITECTURE.md`, `packages/go/README.md` |
-| writing anything in `apps/cli`, `apps/mcp`, `apps/extension` or `packages/agents-sdk` | the `AGENTS.md` there |
+| writing anything in `apps/cli`, `apps/mcp`, `apps/extension`, `apps/desktop` or `packages/agents-sdk` | the `AGENTS.md` there |
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
 | placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md` and the one of the app or kit (`apps/web`, `apps/mobile`, `packages/frontend/{web,mobile}`); a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
 | writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |

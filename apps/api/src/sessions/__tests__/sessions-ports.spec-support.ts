@@ -5,6 +5,7 @@ import type { SessionChangesPort } from '../application/checkouts/session-change
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
 import type { SessionDispatchPort } from '../application/launch/session-dispatch.port';
 import type { SessionSpawnPort } from '../application/launch/session-spawn.port';
+import type { RecentFoldersPort } from '../application/recent-folders.port';
 import type { SessionLoaderPort } from '../application/session-loader.port';
 import type { SessionLookupPort } from '../application/session-lookup.port';
 import type { AttachTicketIssuerPort } from '../application/terminal/attach-ticket-issuer.port';
@@ -14,7 +15,6 @@ import type { SessionTranscriptPort } from '../application/transcript/session-tr
 import type { SessionAnalyticsReader } from '../database/session-analytics.repository.port';
 import type { SessionCloudChatRepositoryPort } from '../database/session-cloud-chat.repository.port';
 import { type SessionMeterRepositoryPort } from '../database/session-meter.repository.port';
-import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 
 /**
  * The sessions module's ports as typed fakes: fresh per call, every method listed,
@@ -27,7 +27,6 @@ export function sessionLookupFake(answers: Partial<SessionLookupPort> = {}): Ses
   const fake = fakeOf<SessionLookupPort>('SessionLookupPort');
   return fake.track({
     findAttachTarget: vi.fn(answers.findAttachTarget ?? fake.unexpected('findAttachTarget')),
-    shareAdmits: vi.fn(answers.shareAdmits ?? fake.unexpected('shareAdmits')),
     findCredentialTarget: vi.fn(
       answers.findCredentialTarget ?? fake.unexpected('findCredentialTarget'),
     ),
@@ -69,22 +68,6 @@ export function sessionWakesFake(answers: Partial<SessionWakesPort> = {}): Sessi
   const fake = fakeOf<SessionWakesPort>('SessionWakesPort');
   return fake.track({
     schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
-  });
-}
-
-export type SessionShareRepositoryFake = PortFake<SessionShareRepositoryPort>;
-
-export function sessionShareRepositoryFake(
-  answers: Partial<SessionShareRepositoryPort> = {},
-): SessionShareRepositoryFake {
-  const fake = fakeOf<SessionShareRepositoryPort>('SessionShareRepositoryPort');
-  return fake.track({
-    upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
-    updatePeople: vi.fn(answers.updatePeople ?? fake.unexpected('updatePeople')),
-    findOneBySession: vi.fn(answers.findOneBySession ?? fake.unexpected('findOneBySession')),
-    findOneBySlug: vi.fn(answers.findOneBySlug ?? fake.unexpected('findOneBySlug')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
-    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });
 }
 
@@ -212,6 +195,8 @@ export function sessionLoaderFake(answers: Partial<SessionLoaderPort> = {}): Ses
   const fake = fakeOf<SessionLoaderPort>('SessionLoaderPort');
   return fake.track({
     find: vi.fn(answers.find ?? fake.unexpected('find')),
+    findOnHost: vi.fn(answers.findOnHost ?? fake.unexpected('findOnHost')),
+    findForMachine: vi.fn(answers.findForMachine ?? fake.unexpected('findForMachine')),
     requireLive: vi.fn(answers.requireLive ?? fake.unexpected('requireLive')),
     requireLiveOnHost: vi.fn(answers.requireLiveOnHost ?? fake.unexpected('requireLiveOnHost')),
   });
@@ -224,4 +209,13 @@ export function attachTicketIssuerFake(
 ): AttachTicketIssuerFake {
   const fake = fakeOf<AttachTicketIssuerPort>('AttachTicketIssuerPort');
   return fake.track({ issue: vi.fn(answers.issue ?? fake.unexpected('issue')) });
+}
+
+export type RecentFoldersFake = PortFake<RecentFoldersPort>;
+
+export function recentFoldersFake(answers: Partial<RecentFoldersPort> = {}): RecentFoldersFake {
+  const fake = fakeOf<RecentFoldersPort>('RecentFoldersPort');
+  return fake.track({
+    findRecentFolders: vi.fn(answers.findRecentFolders ?? fake.unexpected('findRecentFolders')),
+  });
 }

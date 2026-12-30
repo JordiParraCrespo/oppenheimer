@@ -41,7 +41,6 @@ function harness(target: Awaited<ReturnType<SessionLookupPort['findCredentialTar
     send: vi.fn().mockReturnValue(true),
   });
   const sessions = sessionLookupFake({
-    shareAdmits: vi.fn().mockResolvedValue(false),
     findCredentialTarget: vi.fn().mockResolvedValue(target),
   });
   const repositories = repositoryAccessFake({

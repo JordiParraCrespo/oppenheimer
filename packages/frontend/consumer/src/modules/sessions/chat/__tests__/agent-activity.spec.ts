@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { readAgentActivity, readCommandTail } from '../agent-activity';
+import { readAgentActivity as readActivity, readCommandTail } from '../agent-activity';
+import { tailLinesOf } from '../chat-text';
 import * as captured from './claude-screens';
+import * as working from './working-screens';
+
+const readAgentActivity = (rows: readonly string[]) => readActivity(rows, 'claude-code');
 
 /** A Claude Code screen's foot while it works: output, the spinner, the prompt box under it. */
 function screen(spinner: string): string[] {
@@ -142,5 +146,135 @@ describe('the running command’s tail', () => {
     expect(tail?.lines).toHaveLength(1);
     expect(Array.from(tail?.lines[0] ?? '')).toHaveLength(600);
     expect(tail?.lines[0]?.startsWith('…')).toBe(true);
+  });
+});
+
+describe('the other agents’ working lines', () => {
+  it('says the title of Codex’s last thought with its clock, at any width', () => {
+    const titled = (rows: readonly string[]) =>
+      rows.map((row) => row.replace('Working (', 'Checking the folder ('));
+    expect(readActivity(titled(working.codexWide), 'codex')).toEqual({
+      verb: 'Checking the folder',
+      detail: '6s',
+    });
+    expect(readActivity(titled(working.codexNarrow), 'codex')).toEqual({
+      verb: 'Checking the folder',
+      detail: '3s',
+    });
+    expect(readActivity(['◦ Fixing it (1m 02s • esc to interrupt)'], 'codex')?.detail).toBe(
+      '1m 02s',
+    );
+  });
+
+  // Breaks if a phone, whose screen cuts the line inside the hint, shows no title.
+  it('reads a Codex title whose line a narrow screen cut, and no bullet that only ends in one', () => {
+    const read = (row: string) => readActivity([row], 'codex');
+    expect(read('◦ Checking the folder first (0s • esc to …')).toEqual({
+      verb: 'Checking the folder first',
+      detail: '0s',
+    });
+    expect(read('◦ Checking every folder here first (1m 0…')).toEqual({
+      verb: 'Checking every folder here first',
+      detail: null,
+    });
+    expect(read('• Checked the folder (all of it, then so…')).toBeNull();
+  });
+
+  it('leaves out Codex’s bare "Working", which the turn’s header already says', () => {
+    expect(readActivity(working.codexWide, 'codex')).toBeNull();
+  });
+
+  it('says nothing for a Codex turn that ended, though its answer quotes a working line', () => {
+    expect(
+      readActivity(
+        ['• Checking it (8s • esc to interrupt)', '', '  Worked for 20s • 11:06 PM', '› '],
+        'codex',
+      ),
+    ).toBeNull();
+  });
+
+  it('reads what Antigravity is doing, and nothing once its footer says it rests', () => {
+    expect(readActivity(working.antigravity, 'antigravity')).toEqual({
+      verb: 'Running command',
+      detail: '3s',
+    });
+    expect(readActivity(['⣽ Generating...', '>', 'esc to cancel'], 'antigravity')).toEqual({
+      verb: 'Generating',
+      detail: null,
+    });
+    expect(
+      readActivity(['⣽ Generating...', '>', '? for shortcuts      Gemini 4'], 'antigravity'),
+    ).toBeNull();
+  });
+
+  it('reads what OpenCode’s running command printed for that command alone, wrapped or not', () => {
+    const command = 'for i in $(seq 1 20); do echo line $i; sleep 1; done';
+    const narrow = readActivity(working.opencodeNarrow, 'opencode');
+    expect(narrow?.verb).toBeNull();
+    expect(tailLinesOf(narrow?.tail, command)).toEqual(['line 2', 'line 3', 'line 4']);
+    expect(tailLinesOf(narrow?.tail, 'ls')).toBeNull();
+  });
+
+  it('says why OpenCode is waiting to try again, off a footer whole, cut or wrapped', () => {
+    const why = 'You exceeded your current quota, please check your plan and billing details';
+    expect(
+      readActivity([`   ⬝⬝⬝■■■⬝⬝ ${why}. [retrying in 4s atte`, `${' '.repeat(117)}s`], 'opencode'),
+    ).toEqual({ verb: why, detail: 'retrying in 4s' });
+    const wrapped = `   ⬝You■exceeded${why.slice('You exceeded'.length)}. [retrying`;
+    expect(readActivity([wrapped, '    in 1s attempt #4]'], 'opencode')).toEqual({
+      verb: why,
+      detail: 'retrying in 1s',
+    });
+    const phone = [
+      '   ⬝You⬝exceeded your current quota, pleas',
+      '    your plan and billing details. [retryi',
+      '    1s attempt #1]',
+    ];
+    expect(readActivity(phone, 'opencode')).toEqual({
+      verb: 'You exceeded your current quota, pleas',
+      detail: 'retrying in 1s',
+    });
+    expect(readActivity(['   ⬝⬝⬝■■■⬝⬝  esc interrupt'], 'opencode')).toBeNull();
+  });
+
+  // What breaks this: the column's words read as part of the command, which
+  // then matches no call, or as lines the command printed.
+  it('leaves out the column OpenCode draws beside the conversation on a wide screen', () => {
+    expect(readActivity(working.opencodeWide, 'opencode')?.tail).toEqual({
+      command: 'for i in $(seq 1 20); do echo line $i; sleep 1; done',
+      lines: ['line 3', 'line 4', 'line 5'],
+    });
+  });
+
+  // What breaks this: the space a wrapped row is joined with, compared as if
+  // the command had it, which hides the output of any command with a long path.
+  it('knows a command by its words where a narrow screen broke a path in two', () => {
+    const tail = readActivity(working.opencodeBrokenPath, 'opencode')?.tail;
+    const script = './packages/frontend/consumer/src/a-very-long-build-script.js';
+    const command = `for i in $(seq 1 20); do echo line $i ${script}; sleep 1; done`;
+    expect(tailLinesOf(tail, command)).toEqual([
+      'src/a-very-long-build-script.js',
+      'line 5 ./packages/frontend/consumer/',
+      'src/a-very-long-build-script.js',
+    ]);
+  });
+
+  it('ends on the mark of more where OpenCode cut the output, so old lines do not pass for the last', () => {
+    expect(readActivity(working.opencodeCut, 'opencode')?.tail?.lines).toEqual([
+      'line 9',
+      'line 10',
+      '…',
+    ]);
+  });
+
+  it('reads a session whose agent it is not told, a guest’s, as Claude Code', () => {
+    expect(readActivity(captured.running, undefined)?.verb).toBe('Doodling');
+  });
+
+  it('reads nothing off an OpenCode command that is done, or off another agent’s spinner', () => {
+    expect(
+      readActivity(['  ┃  $ mkdir -p two-dir', '  ┃', '  ┃  (no output)'], 'opencode'),
+    ).toBeNull();
+    expect(readActivity(['⠋ Building...'], 'claude-code')).toBeNull();
   });
 });
