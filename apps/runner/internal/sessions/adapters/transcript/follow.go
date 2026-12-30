@@ -126,7 +126,7 @@ type follower struct {
 
 	// opens tells a line that opens a turn, for a transcript sent tail
 	// first; nil sends the whole history (`follow_older.go`).
-	opens func(line []byte) bool
+	opens func(line, before []byte) bool
 
 	// images reads an image's line again, for a console that asks for each
 	// image; nil sends the previews in the entries. previews keeps the ones

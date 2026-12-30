@@ -28,7 +28,7 @@ const (
 // opens there; with none, the first whole line in it; at the start of the
 // file, 0. A cut is only ever before a turn's opening where one was found, so
 // a tool call is not sent without its result.
-func pageStart(path string, end int64, turns int, opens func([]byte) bool) (int64, error) {
+func pageStart(path string, end int64, turns int, opens func(line, before []byte) bool) (int64, error) {
 	back, err := openTurnsBack(path, end, opens)
 	if err != nil {
 		return 0, err
@@ -88,8 +88,8 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	defer back.Close()
 	start = end
 	next, _ := lineOf(f.path, end)
-	ended := f.opens(next) // whether the turn being read ends where another opens
-	var turn []line        // the turn being read, its last line first
+	ended := f.opens(next, nil) // whether the turn being read ends where another opens
+	var turn []line             // the turn being read, its last line first
 	var page [][]string
 	sent := 0
 	for len(page) < chat.OlderTurns {
