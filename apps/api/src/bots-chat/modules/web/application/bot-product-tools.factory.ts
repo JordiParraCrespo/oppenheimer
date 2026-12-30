@@ -1,18 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WEB_PAGE } from '../../bots-chat.di-tokens';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
-import { productListingsOf } from '../../domain/web/bot-product-listing.factory';
+import {
+  type BotToolArea,
+  type BotToolDefinition,
+  defineBotTool,
+} from '../../../application/tools/bot-tool.factory';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
+import { productListingsOf } from '../domain/bot-product-listing.factory';
 import {
   lookupAnswer,
   marketList,
   marketOf,
   type PageOutcome,
   verifyPage,
-} from '../../domain/web/bot-product-lookup.policy';
-import type { WebPagePort } from '../../infrastructure/web-page.port';
-import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';
+} from '../domain/bot-product-lookup.policy';
+import type { WebPagePort } from '../infrastructure/web-page.port';
+import { WEB_PAGE } from '../web.di-tokens';
 import { WEB_FETCHES_PER_TURN } from './bot-web-tools.factory';
 
 /** Retailer pages one `product_lookup` call checks. */

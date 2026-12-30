@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BotShownImagesPort } from '../application/messages/bot-shown-images.port';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotConversationRepositoryPort } from '../database/bot-conversation.repository.port';
@@ -378,4 +379,13 @@ export function botSkillReviewsFake(
 ): BotSkillReviewsFake {
   const fake = fakeOf<BotSkillReviewsPort>('BotSkillReviewsPort');
   return fake.track({ stage: vi.fn(answers.stage ?? fake.unexpected('stage')) });
+}
+
+export type BotShownImagesFake = PortFake<BotShownImagesPort>;
+
+export function botShownImagesFake(answers: Partial<BotShownImagesPort> = {}): BotShownImagesFake {
+  const fake = fakeOf<BotShownImagesPort>('BotShownImagesPort');
+  return fake.track({
+    store: vi.fn(answers.store ?? fake.unexpected('store')),
+  });
 }
