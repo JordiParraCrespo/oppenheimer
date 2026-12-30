@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
@@ -17,13 +18,14 @@ export class RunBotRoutineCommandHandler
     private readonly routines: BotRoutineResolver,
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RunBotRoutineCommand): Promise<AggregateID> {
     const routine = await this.routines.require(command.scope, command.botId, command.routineId);
     const run = AutomationRunEntity.fire(
       manualFiring(routine, command.scope.userId, command.idempotencyKey ?? command.id),
-      new Date(),
+      this.clock.now().toDate(),
     );
     return (await this.runs.insertFiring(run, command.metadata.correlationId)).runId;
   }

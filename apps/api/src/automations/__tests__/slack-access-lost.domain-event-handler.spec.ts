@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import type {
   SlackChannelAccess,
@@ -72,7 +73,11 @@ function setup(
     };
   });
   return {
-    handler: new SlackAccessLostPausesRoutinesDomainEventHandler(automations, queryBus),
+    handler: new SlackAccessLostPausesRoutinesDomainEventHandler(
+      automations,
+      queryBus,
+      new FakeClock(Time.fromDate(now)),
+    ),
     queryBus,
     saveForSystem,
   };
@@ -100,7 +105,7 @@ describe('SlackAccessLostPausesRoutinesDomainEventHandler', () => {
     const { handler, saveForSystem } = setup([alerts, deploys, daily]);
     await handler.handle(event('left_channel', 'C0OPS'));
     expect(alerts.isPaused).toBe(true);
-    expect(alerts.pausedReason).toBe('slack_access_lost');
+    expect(alerts).toMatchObject({ pausedReason: 'slack_access_lost', pausedAt: now });
     expect(deploys.isPaused).toBe(false);
     expect(daily.isPaused).toBe(false);
     expect(saveForSystem).toHaveBeenCalledTimes(1);
@@ -159,10 +164,10 @@ describe('SlackAccessLostPausesRoutinesDomainEventHandler', () => {
   it.each<[string, SlackNow]>([
     ['the bot has another app now', { app: 'acct-2', access: { C0ALERTS: 'readable' } }],
     ['Slack cannot be asked', { down: true }],
-  ])('pauses when %s, since nothing says this app reads the channel', async (_why, now) => {
+  ])('pauses when %s, since nothing says this app reads the channel', async (_why, slackNow) => {
     const alerts = routine('alerts', slack(['C0ALERTS']));
-    const { handler } = setup([alerts], now);
+    const { handler } = setup([alerts], slackNow);
     await handler.handle(event('revoked', null));
-    expect(alerts.pausedReason).toBe('slack_access_lost');
+    expect(alerts).toMatchObject({ pausedReason: 'slack_access_lost', pausedAt: now });
   });
 });

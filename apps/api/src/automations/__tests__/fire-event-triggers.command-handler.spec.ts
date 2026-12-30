@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -185,28 +186,24 @@ function setup(
     events,
     new AutomationLimitsResolver(settings, config),
     new BranchSessionBotsResolver(queryBus),
+    new FakeClock(Time.fromDate(now)),
   );
   return { handler, candidates, fireUnderCaps, find, decided, queryBus };
 }
 
 describe('FireEventTriggersCommandHandler', () => {
   it("reads the workspace's settings once, however many automations match", async () => {
-    vi.useFakeTimers({ now, toFake: ['Date'] });
-    try {
-      const { handler, candidates, fireUnderCaps, find } = setup({ automation: 0, workspace: 0 });
-      expect(await handler.execute(command())).toBe(3);
-      expect(find).toHaveBeenCalledTimes(1);
-      expect(find).toHaveBeenCalledWith('org-1');
-      expect(fireUnderCaps).toHaveBeenCalledTimes(3);
-      for (const [index, call] of fireUnderCaps.mock.calls.entries()) {
-        expect(call[0]).toBe('org-1');
-        expect(call[1]).toBe(candidates[index].automation.id);
-        expect(call[2].toISOString()).toBe('2026-09-27T09:00:00.000Z');
-        // The dispatch it stages stays traceable to the delivery's correlation id.
-        expect(call[4]).toBe('delivery-corr');
-      }
-    } finally {
-      vi.useRealTimers();
+    const { handler, candidates, fireUnderCaps, find } = setup({ automation: 0, workspace: 0 });
+    expect(await handler.execute(command())).toBe(3);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith('org-1');
+    expect(fireUnderCaps).toHaveBeenCalledTimes(3);
+    for (const [index, call] of fireUnderCaps.mock.calls.entries()) {
+      expect(call[0]).toBe('org-1');
+      expect(call[1]).toBe(candidates[index].automation.id);
+      expect(call[2].toISOString()).toBe('2026-09-27T09:00:00.000Z');
+      // The dispatch it stages stays traceable to the delivery's correlation id.
+      expect(call[4]).toBe('delivery-corr');
     }
   });
 

@@ -17,20 +17,20 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
   ) {}
 
   async issue(webhook: IssuedRoutineWebhook): Promise<RoutineWebhookView> {
-    // A new URL is a new row: issued now, never received.
+    // A new URL is a new row: issued at that instant, never received.
     const [row]: AutomationWebhookOrmEntity[] = await this.repository.query(
       `INSERT INTO automation_webhook
          ("organizationId", "automationId", "tokenHash", "tokenPrefix", "signingSecretSealed",
-          "issuedVerified")
-       VALUES ($1, $2, $3, $4, $5, $6)
+          "issuedVerified", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
        ON CONFLICT ("organizationId", "automationId") DO UPDATE SET
          "tokenHash" = EXCLUDED."tokenHash",
          "tokenPrefix" = EXCLUDED."tokenPrefix",
          "signingSecretSealed" = EXCLUDED."signingSecretSealed",
          "issuedVerified" = EXCLUDED."issuedVerified",
          "lastReceivedAt" = NULL,
-         "createdAt" = now(),
-         "updatedAt" = now()
+         "createdAt" = EXCLUDED."createdAt",
+         "updatedAt" = EXCLUDED."updatedAt"
        RETURNING *`,
       [
         webhook.organizationId,
@@ -39,6 +39,7 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
         webhook.tokenPrefix,
         webhook.signingSecretSealed,
         webhook.issuedVerified,
+        webhook.issuedAt,
       ],
     );
     return viewOf(row);

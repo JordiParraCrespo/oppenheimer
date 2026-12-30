@@ -18,6 +18,8 @@ import type {
 import { ListInstallationRepositoriesQuery } from '../list-installation-repositories.query';
 import { ListInstallationRepositoriesQueryHandler } from '../list-installation-repositories.query-handler';
 
+const CONNECTED_AT = new Date('2026-09-01T09:00:00Z');
+
 /**
  * The listing is live and never mirrored, so the only thing between the picker
  * and GitHub's rate limit is this cache. These tests pin the two halves that
@@ -45,16 +47,22 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-function installation(githubInstallationId = 45678901): GithubInstallationEntity {
-  return GithubInstallationEntity.connect({
-    organizationId: 'org-acme',
-    githubInstallationId,
-    accountLogin: 'acme-labs',
-    accountType: 'Organization',
-    repositorySelection: 'selected',
-    installedByUserId: 'ana',
-    suspendedAt: null,
-  });
+function installation(
+  githubInstallationId = 45678901,
+  suspendedAt: Date | null = null,
+): GithubInstallationEntity {
+  return GithubInstallationEntity.connect(
+    {
+      organizationId: 'org-acme',
+      githubInstallationId,
+      accountLogin: 'acme-labs',
+      accountType: 'Organization',
+      repositorySelection: 'selected',
+      installedByUserId: 'ana',
+      suspendedAt,
+    },
+    CONNECTED_AT,
+  );
 }
 
 /**
@@ -180,7 +188,7 @@ describe('list installation repositories', () => {
   });
 
   it('refuses a suspended installation instead of asking GitHub', async () => {
-    connected.suspend();
+    connected = installation(45678901, new Date('2026-09-01T09:00:00Z'));
     const subject = build(connected);
 
     await expect(

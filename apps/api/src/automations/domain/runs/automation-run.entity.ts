@@ -102,13 +102,15 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
    */
   static skipped(props: NewRunProps, reason: AutomationSkipReason, now: Date): AutomationRunEntity {
     const run = AutomationRunEntity.pending(props, now);
-    run.skip(reason);
+    run.skip(reason, now);
     return run;
   }
 
   private static pending(props: NewRunProps, now: Date): AutomationRunEntity {
     return new AutomationRunEntity({
       id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
       props: {
         ...props,
         webhookPayload: props.webhookPayload ?? null,
@@ -181,27 +183,27 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
     return this.props.outcome === 'pending';
   }
 
-  skip(reason: AutomationSkipReason): void {
+  skip(reason: AutomationSkipReason, now: Date): void {
     this.assertPending();
     this.props.outcome = 'skipped';
     this.props.skipReason = reason;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.changed(`the run was skipped: ${reason}`);
   }
 
-  expire(): void {
+  expire(now: Date): void {
     this.assertPending();
     this.props.outcome = 'expired';
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.changed('the run expired before it could start');
   }
 
   /** Not now: look again at `until`. Counts as an attempt. */
-  defer(until: Date): void {
+  defer(until: Date, now: Date): void {
     this.assertPending();
     this.props.availableAt = until;
     this.props.attempts += 1;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.changed('the run was deferred');
   }
 
@@ -210,7 +212,7 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
    * with, which is what actually ran: the current one at dispatch, or the one
    * a vendor had already been asked for.
    */
-  dispatched(ref: RunDispatchRef, revisionId: string, at: Date): void {
+  dispatched(ref: RunDispatchRef, revisionId: string, now: Date): void {
     this.assertPending();
     this.props.revisionId = revisionId;
     this.props.outcome = 'dispatched';
@@ -222,8 +224,8 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
         this.props.botTurnId = ref.turnId;
         break;
     }
-    this.props.dispatchedAt = at;
-    this.setUpdatedAt(new Date());
+    this.props.dispatchedAt = now;
+    this.setUpdatedAt(now);
     this.changed(
       ref.kind === 'session' ? 'the run started its session' : 'the run queued its turn',
     );

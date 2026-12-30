@@ -66,15 +66,18 @@ describe('GitHub installation writers (integration)', () => {
     owner = scope,
     githubInstallationId = randomInt(1_000_000, 2_000_000_000),
   ): Promise<GithubInstallationEntity> {
-    const installation = GithubInstallationEntity.connect({
-      organizationId: owner.organizationId ?? '',
-      githubInstallationId,
-      accountLogin: 'acme-labs',
-      accountType: 'Organization',
-      repositorySelection: 'selected',
-      installedByUserId: owner.userId,
-      suspendedAt: null,
-    });
+    const installation = GithubInstallationEntity.connect(
+      {
+        organizationId: owner.organizationId ?? '',
+        githubInstallationId,
+        accountLogin: 'acme-labs',
+        accountType: 'Organization',
+        repositorySelection: 'selected',
+        installedByUserId: owner.userId,
+        suspendedAt: null,
+      },
+      ASKED,
+    );
     await installations.insert(installation);
     return installation;
   }
@@ -102,18 +105,41 @@ describe('GitHub installation writers (integration)', () => {
   it('keeps a suspension GitHub reported while the row was being disconnected', async () => {
     const { id, githubInstallationId } = await connected();
     const copy = await read(id);
-    await installations.applyStatusChange({
-      githubInstallationId,
-      occurredAt: LATER,
-      suspendedAt: LATER,
-    });
+    await installations.applyStatusChange(
+      {
+        githubInstallationId,
+        occurredAt: LATER,
+        suspendedAt: LATER,
+      },
+      LATER,
+    );
 
-    copy.disconnect();
+    copy.disconnect(ASKED);
     await installations.saveDisconnect(copy);
 
     const row = await read(id);
     expect(row.deletedAt).toEqual(copy.deletedAt);
     expect(row.suspendedAt).toEqual(LATER);
+  });
+
+  // What breaks this: a row stamped by the database's clock instead of the instant of the change.
+  it('dates the row by the instant of each change', async () => {
+    const { id, githubInstallationId } = await connected();
+    expect(await read(id)).toMatchObject({ createdAt: ASKED, updatedAt: ASKED });
+    await installations.applyStatusChange(
+      { githubInstallationId, occurredAt: ASKED, suspendedAt: ASKED },
+      LATER,
+    );
+    const installation = await read(id);
+    expect(installation.updatedAt).toEqual(LATER);
+
+    installation.reconnect(refreshed(), ASKED);
+    await installations.saveReconnect(installation, { from: 'live', askedAt: ASKED });
+    expect((await read(id)).updatedAt).toEqual(ASKED);
+
+    installation.disconnect(LATER);
+    await installations.saveDisconnect(installation);
+    expect((await read(id)).updatedAt).toEqual(LATER);
   });
 
   it('keeps the first of two disconnects', async () => {
@@ -131,10 +157,10 @@ describe('GitHub installation writers (integration)', () => {
   it('does not bring back a row disconnected while a refresh of it was proven', async () => {
     const { id } = await connected();
     const [refresh, disconnect] = [await read(id), await read(id)];
-    disconnect.disconnect();
+    disconnect.disconnect(ASKED);
     await installations.saveDisconnect(disconnect);
 
-    refresh.reconnect(refreshed());
+    refresh.reconnect(refreshed(), LATER);
     await expect(
       installations.saveReconnect(refresh, { from: 'live', askedAt: ASKED }),
     ).resolves.toBe(false);
@@ -147,11 +173,11 @@ describe('GitHub installation writers (integration)', () => {
   it('revives a disconnected row once when two reconnects race, with one Connected event', async () => {
     const { id } = await connected();
     const gone = await read(id);
-    gone.disconnect();
+    gone.disconnect(ASKED);
     await installations.saveDisconnect(gone);
     const before = await revivals(id);
     const copies = [await read(id), await read(id)];
-    for (const copy of copies) copy.reconnect(refreshed());
+    for (const copy of copies) copy.reconnect(refreshed(), LATER);
 
     const won = await Promise.all(
       copies.map((copy) =>
@@ -170,13 +196,16 @@ describe('GitHub installation writers (integration)', () => {
   ])('%s', async (_case, suspendedAt, expected) => {
     const { id, githubInstallationId } = await connected();
     const copy = await read(id);
-    await installations.applyStatusChange({
-      githubInstallationId,
-      occurredAt: suspendedAt,
-      suspendedAt,
-    });
+    await installations.applyStatusChange(
+      {
+        githubInstallationId,
+        occurredAt: suspendedAt,
+        suspendedAt,
+      },
+      LATER,
+    );
 
-    copy.reconnect(refreshed());
+    copy.reconnect(refreshed(), LATER);
     await installations.saveReconnect(copy, { from: 'live', askedAt: ASKED });
 
     const row = await read(id);
@@ -187,11 +216,11 @@ describe('GitHub installation writers (integration)', () => {
   it('refuses a revival with GITHUB_003 when another workspace took the claim', async () => {
     const mine = await connected();
     const gone = await read(mine.id);
-    gone.disconnect();
+    gone.disconnect(ASKED);
     await installations.saveDisconnect(gone);
     await connected(await workspace(), mine.githubInstallationId);
 
-    gone.reconnect(refreshed());
+    gone.reconnect(refreshed(), LATER);
     await expect(
       installations.saveReconnect(gone, { from: 'disconnected', askedAt: ASKED }),
     ).rejects.toMatchObject({ code: 'GITHUB_003' });

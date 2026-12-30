@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
@@ -28,17 +29,16 @@ import {
  * this: a cutoff counted in calendar days, a days setting read wrong, or a
  * purge that samples the clock per batch and moves its cutoff mid-run.
  */
-const NOW = '2026-03-29T12:00:00.000Z';
+const NOW = Time.fromDate(new Date('2026-03-29T12:00:00.000Z'));
 const scope = emptyScope('owner-1', 'org-1');
+let clock: FakeClock;
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'Europe/Madrid');
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(NOW));
+  clock = new FakeClock(NOW);
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -54,7 +54,7 @@ describe('the automation retention purge', () => {
     const config = new ConfigService({
       retention: { automationRunDays, batchSize: 2, maxBatches: 5 },
     });
-    return { runs, purge: new AutomationRetentionProcessor(runs, queueFake({}), config) };
+    return { runs, purge: new AutomationRetentionProcessor(runs, queueFake({}), config, clock) };
   }
 
   it('deletes runs older than the configured days, counted in elapsed hours across DST', async () => {
@@ -68,7 +68,7 @@ describe('the automation retention purge', () => {
   it('keeps one cutoff for every batch while the clock moves between them', async () => {
     let batch = 0;
     const { runs, purge } = processor(45, () => {
-      vi.setSystemTime(Date.now() + 3_600_000);
+      clock.advance(Duration.hours(1));
       batch += 1;
       return batch < 3 ? 2 : 1;
     });
@@ -88,7 +88,7 @@ describe('the run-history window', () => {
     const automations = automationRepositoryFake({
       findOneById: vi.fn(async () => Some(sessionAutomation({}, 'auto-1'))),
     });
-    await new FindAutomationQueryHandler(automations, runs).execute(
+    await new FindAutomationQueryHandler(automations, runs, clock).execute(
       new FindAutomationQuery({ scope, automationId: 'auto-1' }),
     );
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
@@ -110,6 +110,7 @@ describe('the run-history window', () => {
       automations,
       runs,
       automationWebhookRepositoryFake(),
+      clock,
     );
     await resolver.page(scope, { runTarget: 'session', status: 'all' }, { page: 1, limit: 20 });
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
@@ -126,6 +127,7 @@ describe('the trigger preview window', () => {
     }));
     const result = await new PreviewTriggerQueryHandler(
       inboundEventLookupFake({ findMatching }),
+      clock,
     ).execute(
       new PreviewTriggerQuery({
         scope,

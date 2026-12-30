@@ -16,6 +16,7 @@ export interface IssuedRoutineWebhook {
   signingSecretSealed: Buffer | null;
   /** Whether the issuer's email was verified at the issue (`CredentialIssuance`). */
   issuedVerified: boolean;
+  issuedAt: Date;
 }
 
 export interface AutomationWebhookRepositoryPort {

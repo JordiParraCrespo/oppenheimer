@@ -77,6 +77,10 @@ function automation(triggers: AutomationTriggerProps[] = [daily()], active = tru
 }
 
 describe('the automation aggregate', () => {
+  it('is made, and last changed, at the instant it is given', () => {
+    expect(automation()).toMatchObject({ createdAt: now, updatedAt: now });
+  });
+
   it('starts listening when saved: a schedule gets its first slot, in its zone', () => {
     const entity = automation();
     expect(entity.name).toBe('Nightly audit');
@@ -259,6 +263,10 @@ describe('a bot routine', () => {
       now,
     });
 
+  it('is made, and last changed, at the instant it is given', () => {
+    expect(routine()).toMatchObject({ createdAt: now, updatedAt: now });
+  });
+
   it('runs on its bot, with no project and no host: its revision is its prompt', () => {
     const entity = routine();
     expect(entity).toMatchObject({ runTarget: 'bot', name: 'Morning PR digest' });
@@ -354,11 +362,12 @@ describe('the run', () => {
   it('is pending until the dispatcher decides, and records the revision that ran', () => {
     const run = AutomationRunEntity.fire(props, now);
     expect(run.isPending).toBe(true);
-    run.defer(new Date(now.getTime() + 60_000));
+    expect(run).toMatchObject({ createdAt: now, updatedAt: now });
+    run.defer(new Date(now.getTime() + 60_000), now);
     expect(run.attempts).toBe(1);
     run.dispatched({ kind: 'session', sessionId: 'session-1' }, 'r-2', now);
     expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1', revisionId: 'r-2' });
-    expect(() => run.skip('paused')).toThrow();
+    expect(() => run.skip('paused', now)).toThrow();
   });
 
   it('can be recorded skipped from the start', () => {

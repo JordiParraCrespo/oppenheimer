@@ -1,3 +1,4 @@
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
   githubAppFake,
@@ -15,6 +16,8 @@ import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolv
  * itself is safe is `cache-consistency.integration.spec.ts`'s.
  */
 const HOUR = 60 * 60_000;
+const NOW = Time.fromDate(new Date('2026-12-22T12:00:00Z'));
+const inMs = (ms: number) => NOW.add(Duration.milliseconds(ms)).toDate();
 
 const sealer: UserTokenSealerPort = {
   isConfigured: () => true,
@@ -27,9 +30,9 @@ const grant = (access: string, refresh: string, expiresInMs: number): GithubUser
   githubUserId: 1,
   login: 'ana-dev',
   accessTokenSealed: Buffer.from(access),
-  accessExpiresAt: new Date(Date.now() + expiresInMs),
+  accessExpiresAt: inMs(expiresInMs),
   refreshTokenSealed: Buffer.from(refresh),
-  refreshExpiresAt: new Date(Date.now() + 1_000 * HOUR),
+  refreshExpiresAt: inMs(1_000 * HOUR),
 });
 
 /** What each read of the grant answers in turn, the last one from then on. */
@@ -42,14 +45,15 @@ function setup(...reads: GithubUserGrantRecord[]) {
   const github = githubAppFake({
     refreshUserToken: vi.fn(async () => ({
       accessToken: 'new-access',
-      accessExpiresAt: new Date(Date.now() + 8 * HOUR),
+      accessExpiresAt: inMs(8 * HOUR),
       refreshToken: 'new-refresh',
-      refreshExpiresAt: new Date(Date.now() + 1_000 * HOUR),
+      refreshExpiresAt: inMs(1_000 * HOUR),
     })),
   });
   const cache = memoryCacheFake();
-  const resolver = new GithubUserGrantResolver(grants, sealer, github, cache);
-  return { resolver, grants, github, cache };
+  const clock = new FakeClock(NOW);
+  const resolver = new GithubUserGrantResolver(grants, sealer, github, cache, clock);
+  return { resolver, grants, github, cache, clock };
 }
 
 describe('GithubUserGrantResolver.actorFor', () => {
@@ -68,21 +72,16 @@ describe('GithubUserGrantResolver.actorFor', () => {
   });
 
   it('refreshes at five minutes before the expiry, and not a millisecond sooner', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
-    try {
-      const fresh = setup(grant('access', 'refresh', 5 * 60_000 + 1));
-      await expect(fresh.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'access' });
-      expect(fresh.cache.setIfAbsent).not.toHaveBeenCalled();
+    const fresh = setup(grant('access', 'refresh', 5 * 60_000 + 1));
+    await expect(fresh.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'access' });
+    expect(fresh.cache.setIfAbsent).not.toHaveBeenCalled();
 
-      const due = setup(grant('access', 'refresh', 5 * 60_000));
-      await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
-      // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
-      expect(due.cache.setIfAbsent.mock.calls).toEqual([
-        ['github:user-grant:refresh:ana', expect.any(String), 30],
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
+    const due = setup(grant('access', 'refresh', 5 * 60_000));
+    await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
+    // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
+    expect(due.cache.setIfAbsent.mock.calls).toEqual([
+      ['github:user-grant:refresh:ana', expect.any(String), 30],
+    ]);
   });
 
   it('uses what another request stored between its read and its lock, and spends no token', async () => {
@@ -96,6 +95,23 @@ describe('GithubUserGrantResolver.actorFor', () => {
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
     expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: the clock of the first read deciding on a grant that lapsed while it waited.
+  it('waits for the request that holds the refresh, and judges what it stored at that time', async () => {
+    const { resolver, grants, github, cache, clock } = setup(
+      lapsing(),
+      grant('their-access', 'their-refresh', 6 * 60_000),
+    );
+    cache.setIfAbsent.mockImplementation(async () => {
+      clock.advance(Duration.minutes(2));
+      return false;
+    });
+
+    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+
+    expect(github.refreshUserToken).not.toHaveBeenCalled();
+    expect(grants.drop).not.toHaveBeenCalled();
   });
 
   it('keeps the grant, and refreshes nothing, when Redis cannot give the lock', async () => {
@@ -115,6 +131,17 @@ describe('GithubUserGrantResolver.actorFor', () => {
     await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
 
     expect(grants.drop).not.toHaveBeenCalled();
+  });
+
+  it('drops a grant whose refresh token has lapsed too, without taking the lock', async () => {
+    const lapsed = { ...lapsing(), refreshExpiresAt: NOW.toDate() };
+    const { resolver, grants, github, cache } = setup(lapsed);
+
+    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+
+    expect(cache.setIfAbsent).not.toHaveBeenCalled();
+    expect(github.refreshUserToken).not.toHaveBeenCalled();
+    expect(grants.drop).toHaveBeenCalledWith(lapsed);
   });
 
   it('drops a grant GitHub refuses to refresh, and frees the lock', async () => {

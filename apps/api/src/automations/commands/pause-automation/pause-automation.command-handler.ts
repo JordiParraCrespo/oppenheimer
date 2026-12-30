@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   AutomationNotFoundError,
@@ -18,6 +18,7 @@ export class PauseAutomationCommandHandler
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: PauseAutomationCommand): Promise<AggregateID> {
@@ -25,7 +26,7 @@ export class PauseAutomationCommandHandler
       await this.automations.findOneById(command.scope, command.automationId),
       AutomationNotFoundError,
     );
-    automation.pause('user', new Date());
+    automation.pause('user', this.clock.now().toDate());
     if ((await this.automations.save(automation, automation.version)) === 'conflict') {
       throw new AutomationVersionConflictError();
     }

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { type KeySealer } from '@oppenheimer/backend-core';
+import { Clock, type KeySealer } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
 import {
@@ -53,6 +53,7 @@ export class IssueRoutineWebhookCommandHandler
     private readonly sealer: KeySealer,
     @Inject(CREDENTIAL_ISSUANCE)
     private readonly issuance: CredentialIssuancePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: IssueRoutineWebhookCommand): Promise<IssuedWebhook> {
@@ -76,6 +77,7 @@ export class IssueRoutineWebhookCommandHandler
       tokenPrefix: token.prefix,
       signingSecretSealed: signingSecret ? this.sealer.seal(signingSecret) : null,
       issuedVerified: issuance.ownerEmailVerified,
+      issuedAt: this.clock.now().toDate(),
     });
     return { view, token: token.token, signingSecret };
   }

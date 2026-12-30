@@ -42,8 +42,8 @@ describe('AutomationRunEntity raises a change per write', () => {
   it('when it is deferred, expired or dispatched', () => {
     const now = new Date();
     for (const move of [
-      (run: AutomationRunEntity) => run.defer(now),
-      (run: AutomationRunEntity) => run.expire(),
+      (run: AutomationRunEntity) => run.defer(now, now),
+      (run: AutomationRunEntity) => run.expire(now),
       (run: AutomationRunEntity) =>
         run.dispatched({ kind: 'session', sessionId: 's-1' }, 'rev-1', now),
     ]) {
