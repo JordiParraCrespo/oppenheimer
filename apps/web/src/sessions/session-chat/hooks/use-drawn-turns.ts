@@ -30,7 +30,8 @@ function keepingPlace(box: HTMLElement | null, grow: () => void): void {
  *
  * `earlier` is the ref of the spinner at the top: coming near it draws the
  * turns the chat holds above, or, past them, asks the host for a page
- * (`SessionChat.loadOlder`), so neither is waited for at the top. `drawFrom` widens the window to a turn above it.
+ * (`SessionChat.loadOlder`), so neither is waited for at the top. `drawFrom`
+ * widens the window to a turn above it.
  */
 export function useDrawnTurns({
   chat,
