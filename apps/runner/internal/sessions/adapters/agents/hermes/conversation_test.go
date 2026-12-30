@@ -1,6 +1,7 @@
 package hermes_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"maps"
@@ -601,4 +602,37 @@ func TestAHermesChatGoesTailFirst(t *testing.T) {
 	message(t, db, "tip", "assistant", "Nothing left.", nil)
 	chattest.TailFirst(t, transcript.New(transcript.Options{HermesState: path}),
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created})
+}
+
+// What breaks this: the first read of a conversation failing, its database
+// being busy, and the one that succeeds after it sending the whole history.
+func TestAHermesChatWhoseFirstReadFailsStillGoesTailFirst(t *testing.T) {
+	path, db := home(t)
+	worktree, created := t.TempDir(), time.Now().Add(-time.Minute)
+	conversation(t, db, "long", "cli", worktree, created.Add(time.Second))
+	for range 100 {
+		message(t, db, "long", "user", "Fix the wallet test", nil)
+		message(t, db, "long", "assistant", "Fixed.", nil)
+	}
+	exec(t, db, `ALTER TABLE messages RENAME TO busy`)
+	sink := &chattest.Recorder{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = transcript.New(transcript.Options{HermesState: path}).Follow(ctx,
+			domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created},
+			chattest.EntryMax, 256, app.ChatAsks{Older: make(chan int64)}, sink.Emit)
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	chattest.Eventually(t, "a first word", func() bool {
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) > 0
+	})
+	exec(t, db, `ALTER TABLE busy RENAME TO messages`)
+	chattest.Eventually(t, "the history", func() bool { return len(sink.Entries()) > 0 && sink.HistoryEnded() })
+	if got := len(sink.Entries()); got != 80 {
+		t.Fatalf("the attach sent %d entries, want the last forty turns' 80", got)
+	}
 }

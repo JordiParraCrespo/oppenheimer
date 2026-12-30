@@ -10,8 +10,10 @@ import (
 )
 
 // Every agent's chat goes tail first: an attach sends the last turns and the
-// console asks for older ones. No agent is let off it. What breaks this: a new agent whose chat reads,
-// sends and draws a day's conversation to show its end.
+// console asks for older ones. No agent is let off it. What breaks this: a new
+// agent whose chat reads, sends and draws a day's conversation to show its
+// end. An agent that follows its conversations itself could still ignore the
+// asks it is handed: its own test shows it does not, with chattest.TailFirst.
 func TestEveryAgentsChatGoesTailFirst(t *testing.T) {
 	var opts Options
 	folders := reflect.ValueOf(&opts).Elem()

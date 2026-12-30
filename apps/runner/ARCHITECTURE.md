@@ -113,8 +113,9 @@ conversation is cut at a turn's opening (`chat.TurnCutter`) and only what is
 asked for is read; an agent that keeps its conversations elsewhere follows them
 itself (`chat.Follower`) and keeps the earlier turns back
 (`Outbox.KeepEarlier`).
-`sessions/adapters/transcript/agents_test.go` holds every agent to it, and
-`chattest.TailFirst` checks that an agent's pages add up to its whole chat.
+`sessions/adapters/transcript/agents_test.go` refuses an agent that does
+neither, and `chattest.TailFirst`, in each agent's own test, checks that its
+chat is cut and that its pages add up to the whole of it.
 
 ## The wire: the link and the direct path
 
