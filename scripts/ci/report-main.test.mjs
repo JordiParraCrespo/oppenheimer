@@ -111,9 +111,12 @@ const parts = [...workflow.matchAll(/^ {10}- part: (\S+)\n {12}skip: (\S+)$/gm)]
   ([, part, skip]) => ({ part, skip: skip.split(',') }),
 );
 
+// The records that a push waits for stay on the machine they were made on, so GitHub never asks for them.
+const RUN_ON_GITHUB = SKIPPABLE.filter((job) => job !== 'push-ready');
+
 test('every job of the pipeline runs in exactly one part of the scheduled run', () => {
   assert.equal(parts.length, 4);
-  for (const job of SKIPPABLE) {
+  for (const job of RUN_ON_GITHUB) {
     const running = parts.filter(({ skip }) => !skip.includes(job)).map(({ part }) => part);
     assert.equal(running.length, 1, `${job} runs in ${running.join(', ') || 'no part'}`);
   }

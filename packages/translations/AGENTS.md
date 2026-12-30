@@ -50,9 +50,9 @@ template-string import.
 - **New translations go in `packages/translations/{locale}/{area}.json`** — not
   inline in app code. Run `pnpm --filter @oppenheimer/translations assemble` so
   `{locale}/index.json` matches. Call sites keep `t('auth.login')`.
-- **A key exists in every locale, with the same `{{parameters}}`**, and
-  `pnpm check:practices` says so. The build does not: it types `t()` over English
-  alone.
+- **A key of a namespace (`namespaces.json`) exists in every locale, with the same
+  `{{parameters}}`**, and `pnpm check:practices` says so. The build does not: it
+  types `t()` over English alone.
 - The console and the API's email templates consume the same bundles, so keys
   must stay platform-neutral.
 - The `validation.*` keys back form validation: `createZodErrorMap` in
