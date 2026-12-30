@@ -122,6 +122,8 @@ function Moving({
   const still = React.useSyncExternalStore(onReducedMotionChange, prefersStill, () => true);
   const [playing, setPlaying] = React.useState<MascotMood | null>(null);
   const [woken, setWoken] = React.useState(false);
+  // Its clips left the page with the motion: once back, the first one is a first again.
+  if (still && playing) setPlaying(null);
   const files = MASCOT_FILES[name];
   const clips = slot === 'mascot' ? files.clips : files.faceClips;
   const picture = slot === 'mascot' ? files.still : files.face;
@@ -143,7 +145,8 @@ function Moving({
             key={`${name}-${layer}`}
             src={clips[layer]}
             plays={playsOf(slot, layer)}
-            first={playing === null}
+            // Its still is awake, so one asleep starts at once.
+            waits={slot === 'mascot-face' && layer === 'idle' && playing === null}
             onPlaying={() => {
               if (layer !== next) return;
               setPlaying(layer);
@@ -174,7 +177,7 @@ function playsOf(slot: 'mascot' | 'mascot-face', mood: MascotMood): Plays {
 function Clip({
   src,
   plays,
-  first,
+  waits,
   onPlaying,
   onDone,
   onError,
@@ -182,15 +185,14 @@ function Clip({
 }: {
   src: string;
   plays: Plays;
-  /** Nothing plays before it, so a clip in turns may wait for its own. */
-  first: boolean;
+  /** It starts a moment later by itself, so the faces of a list take turns. */
+  waits: boolean;
   onPlaying: () => void;
   /** A clip that plays once has played. */
   onDone: () => void;
   onError: () => void;
   className: string;
 }) {
-  const waits = plays === 'in turns' && first;
   const { ref, rest } = useTurns(waits);
   return (
     <video

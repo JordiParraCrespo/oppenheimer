@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { BotAvatar, Mascot } from '@oppenheimer/design-system-web';
 import { BOT_AVATAR_COLORS, BOT_CHARACTERS } from '@oppenheimer/shared';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -9,13 +11,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * gives way to the next.
  */
 
-const motion = { reduced: false };
+const motion = { reduced: false, changed: () => undefined as unknown };
 
 beforeEach(() => {
   motion.reduced = false;
   vi.stubGlobal('matchMedia', () => ({
     matches: motion.reduced,
-    addEventListener: () => undefined,
+    addEventListener: (_: string, notify: () => void) => {
+      motion.changed = notify;
+    },
     removeEventListener: () => undefined,
   }));
 });
@@ -29,7 +33,7 @@ afterEach(() => {
 
 const clips = () => [...document.querySelectorAll('video')];
 const clipOf = (mood: string) => {
-  const clip = clips().find((video) => video.src.endsWith(`/${mood}.mp4`));
+  const clip = clips().find((video) => video.src.includes(`/${mood}.`));
   if (!clip) throw new Error(`no ${mood} clip on screen`);
   return clip;
 };
@@ -86,10 +90,19 @@ describe('Mascot', () => {
     expect(clips()).toEqual([]);
     expect(document.querySelector('img')?.src).toContain('/curie/still.webp');
   });
+
+  // Breaks when the clips move to a host the console's policy does not name:
+  // every character stands still in production, and nowhere else.
+  it('plays from a host the Content-Security-Policy lets it load from', () => {
+    render(<Mascot name="curie" />);
+    const nginx = readFileSync(resolve(import.meta.dirname, '../../nginx.conf'), 'utf8');
+    const media = nginx.match(/media-src ([^;]*)/)?.[1]?.split(' ');
+    expect(media).toContain(new URL(clipOf('idle').src).origin);
+  });
 });
 
 describe('BotAvatar', () => {
-  const row = (mood: 'idle' | 'working') => (
+  const row = (mood: 'idle' | 'working' | 'asleep') => (
     <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood={mood} />
   );
 
@@ -107,7 +120,7 @@ describe('BotAvatar', () => {
       <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood="working" />,
     );
     expect(clips().map((clip) => clip.src)).toEqual([
-      expect.stringContaining('/curie/working-face.mp4'),
+      expect.stringContaining('/curie/working-face.'),
     ]);
     expect(document.querySelector('img')?.src).toContain('/curie/face.webp');
   });
@@ -132,6 +145,27 @@ describe('BotAvatar', () => {
     fireEvent.ended(clipOf('idle-face'));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // Breaks when a bot whose host was already offline looks awake for its first seconds.
+  it('is asleep in a row at once, where idling waits for its turn', () => {
+    render(row('asleep'));
+    expect(clipOf('asleep-face').autoplay).toBe(true);
+  });
+
+  // Breaks when motion allowed again starts every face of the list at once.
+  it('waits for its first turn again once motion is allowed again', () => {
+    render(row('idle'));
+    fireEvent.playing(clipOf('idle-face'));
+    const allow = (reduced: boolean) =>
+      act(() => {
+        motion.reduced = reduced;
+        motion.changed();
+      });
+    allow(true);
+    expect(clips()).toEqual([]);
+    allow(false);
+    expect(clipOf('idle-face').autoplay).toBe(false);
   });
 
   // Breaks when a bot that stops working waits its turn, still at its laptop.

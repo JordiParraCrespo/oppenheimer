@@ -58,7 +58,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
-             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
+             mascots (the bots' plush characters: stills, the Blender scripts, and where their clips are; no React)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
