@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -757,4 +758,30 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A chat of agy's goes tail first. What breaks this: a turn the person
+// stopped, which only the next prompt says, with no end once a page is cut
+// between the two.
+func TestAnAntigravityChatGoesTailFirst(t *testing.T) {
+	var lines []string
+	step := func(line string) {
+		_, rest, _ := strings.Cut(line, ",")
+		lines = append(lines, fmt.Sprintf(`{"step_index":%d,%s`, len(lines), rest))
+	}
+	cancelled := `{"step_index":0,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`
+	for i := range 100 {
+		step(agyPrompt)
+		step(agyCommands)
+		step(cancelled)
+		step(cancelled)
+		if i%2 == 0 {
+			step(`{"step_index":0,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Skipped both."}`)
+		}
+	}
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	writeAgyTranscript(t, home, "conv-1", strings.Join(lines, "\n")+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	chattest.TailFirst(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)})
 }

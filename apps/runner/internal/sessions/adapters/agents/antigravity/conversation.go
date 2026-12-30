@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -50,7 +51,10 @@ type Conversations struct {
 	Home string
 }
 
-var _ chat.Source = Conversations{}
+var (
+	_ chat.Source     = Conversations{}
+	_ chat.TurnCutter = Conversations{}
+)
 
 func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
@@ -67,6 +71,16 @@ func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 
 func (a Conversations) Transcriber() chat.Transcriber {
 	return &reading{home: a.Home}
+}
+
+// OpensTurn implements chat.TurnCutter: a prompt clears what the turn before
+// it left waiting.
+func (Conversations) OpensTurn(line []byte) bool {
+	if !bytes.Contains(line, []byte(`"USER_INPUT"`)) {
+		return false
+	}
+	var step record
+	return json.Unmarshal(line, &step) == nil && step.typed()
 }
 
 type search struct {

@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
 
@@ -105,7 +106,9 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 	}
 	defer back.Close()
 	start = end
-	var turn []line // the turn being read, its last line first
+	next, _ := lineOf(f.path, end)
+	ended := f.opens(next) // whether the turn being read ends where another opens
+	var turn []line        // the turn being read, its last line first
 	var page [][]string
 	sent := 0
 	for len(page) < olderTurns {
@@ -124,12 +127,13 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 		if len(turn) == 0 || (far && !opened && len(page) > 0) {
 			break
 		}
-		said, from, size := f.turnEntries(turn, olderSendMax)
+		said, from, size := f.turnEntries(turn, ended, olderSendMax)
 		whole := from == turn[len(turn)-1].at
 		if len(page) > 0 && (!whole || sent+size > olderSendMax) {
 			break
 		}
 		page, sent, start, turn = append(page, said), sent+size, from, nil
+		ended = opened
 		// The rest of a turn that was cut is the next page's, before any other.
 		if !whole || far || !ok {
 			break
@@ -143,16 +147,23 @@ func (f *follower) readOlder(end int64) (entries []string, start int64) {
 
 // turnEntries is what the lines of a turn, its last first, send, and where the
 // first line it is taken from starts: the turn's own, or, for one that sends
-// more than max, the earliest that keeps it under.
-func (f *follower) turnEntries(turn []line, max int) (entries []string, from int64, size int) {
+// more than max, the earliest that keeps it under. ended is whether the line
+// after them opens another turn.
+func (f *follower) turnEntries(turn []line, ended bool, max int) (entries []string, from int64, size int) {
 	t := f.fresh()
 	said := make([][]string, len(turn))
-	for i, l := range slices.Backward(turn) {
-		for _, entry := range lineAt(t, l.at, l.text, f.EntryMax) {
+	say := func(i int, out [][]byte) {
+		for _, entry := range out {
 			if len(entry) <= f.EntryMax {
 				said[i] = append(said[i], string(entry))
 			}
 		}
+	}
+	for i, l := range slices.Backward(turn) {
+		say(i, lineAt(t, l.at, l.text, f.EntryMax))
+	}
+	if ender, ok := t.(chat.TurnEnder); ok && ended {
+		say(0, ender.EndTurn())
 	}
 	kept := 0
 	for i, l := range turn {

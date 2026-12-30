@@ -147,7 +147,7 @@ func readPage(path string, start, size int64, modified time.Time, t chat.Transcr
 		}
 		var out [][]byte
 		if !line.long {
-			out = t.Line(line.text, req.EntryMax)
+			out = lineAt(t, p.next, line.text, req.EntryMax)
 		}
 		if !p.line(out, line.long, line.size, t.Holds()) {
 			full = true

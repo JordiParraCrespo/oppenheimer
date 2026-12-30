@@ -43,8 +43,9 @@ type attachment struct {
 // tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
 // follow in order.
 type reading struct {
-	home        string
-	lines       int
+	home string
+	// at is where the line being read starts in the file.
+	at          int64
 	seenPlanner bool
 	pending     []string
 	// asked are the questions waiting for the person, by their call.
@@ -74,26 +75,34 @@ func (c *reading) Reads(path string) {
 	}
 }
 
+// LineAt implements chat.LinePlacer.
+func (c *reading) LineAt(at int64) { c.at = at }
+
+// EndTurn implements chat.TurnEnder: the prompt that opens the next turn says
+// a call the person stopped ended this one.
+func (c *reading) EndTurn() [][]byte {
+	if !c.stopped {
+		return nil
+	}
+	return interrupted(c.open, c.openAt)
+}
+
 func (c *reading) Line(raw []byte, max int) [][]byte {
-	c.lines++
 	var step record
 	if json.Unmarshal(raw, &step) != nil || step.Source == "" || step.Type == "" {
 		return nil
 	}
 	id := "agy:" + strconv.Itoa(step.StepIndex)
-	if step.StepIndex == 0 && c.lines > 1 {
-		id = "agy:line-" + strconv.Itoa(c.lines)
+	if step.StepIndex == 0 && c.at > 0 {
+		id = "agy:line-" + strconv.FormatInt(c.at, 10)
 	}
 
 	switch {
-	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
+	case step.typed():
 		c.pending = nil
 		c.seenPlanner = true
 		c.prompt = step.StepIndex
-		var out [][]byte
-		if c.stopped {
-			out = interrupted(c.open, c.openAt)
-		}
+		out := c.EndTurn()
 		c.leaveOpen(id, step)
 		return append(out, c.userInput(id, step, max)...)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
@@ -123,6 +132,11 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		return c.systemStep(id, step, max)
 	}
 	return nil
+}
+
+// typed is whether the step is a prompt the person sent.
+func (s record) typed() bool {
+	return s.Source == "USER_EXPLICIT" && s.Type == "USER_INPUT"
 }
 
 // stopped is whether the person stopped agy in this step: 1.5 says so in its

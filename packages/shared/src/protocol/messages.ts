@@ -183,7 +183,7 @@ export const RUNNER_CAPABILITIES = [
    */
   'attachment.chat',
   /**
-   * Sends a Claude Code conversation tail first to an attachment whose
+   * Sends a conversation tail first to an attachment whose
    * `session.attach` says `chatTail`: its `reset` carries the last turns and
    * `before`, the offset they start at, and `attachment.chat.older` is
    * answered with the turns before an offset.

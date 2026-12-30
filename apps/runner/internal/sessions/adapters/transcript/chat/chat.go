@@ -85,12 +85,21 @@ type FileReader interface {
 }
 
 // TurnCutter is a Source whose transcript can be cut at a turn's opening:
-// every line reads on its own, and a person's message tells where a turn
-// starts. A Source with a transcriber that carries state from line to line
-// is not, and sends its whole history, which no new agent's may
-// (`agents_test.go`, sendsWholeHistory).
+// a person's message tells where a turn starts, and a new transcriber reads
+// from there as one that read the turns before would. A Source with a
+// transcriber that carries state from one turn to the next is not, and sends
+// its whole history, which no new agent's may (`agents_test.go`,
+// sendsWholeHistory).
 type TurnCutter interface {
 	OpensTurn(line []byte) bool
+}
+
+// TurnEnder is a TurnCutter's Transcriber that learns how a turn ended from
+// the opening of the next one.
+type TurnEnder interface {
+	// EndTurn is what is left to say of the turn read, asked once its last
+	// line is in and the next line, which it is not given, opens another.
+	EndTurn() [][]byte
 }
 
 // ImageNamer is a Source whose images can be read again from the line that
