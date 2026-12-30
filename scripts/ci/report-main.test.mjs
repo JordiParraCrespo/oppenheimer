@@ -1,7 +1,8 @@
 // What the scheduled run tells the `main-red` issue, against a stand-in
 // GitHub. The regression these guard: a run that lost its runner failed with
 // nobody told, because only a job that reached its last step could report; and
-// a part of the split run that says nothing reads as one that found nothing.
+// a part of the split run that says nothing reads as one that found nothing;
+// and a run whose image did not build was called green, which closed the issue.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -17,9 +18,13 @@ const WORKFLOW = resolve(import.meta.dirname, '../../.github/workflows/ci.yml');
 
 /**
  * Runs the report with these issues open and these parts' reports downloaded,
- * and returns every write it made.
+ * and returns every write it made. GitHub skips the images of a pipeline that
+ * did not pass.
  */
-async function report(outcome, { open = [], parts = {} } = {}) {
+async function report(
+  pipeline,
+  { open = [], parts = {}, images = pipeline === 'success' ? 'success' : 'skipped' } = {},
+) {
   const writes = [];
   const server = createServer(async (req, res) => {
     let body = '';
@@ -49,7 +54,8 @@ async function report(outcome, { open = [], parts = {} } = {}) {
         GITHUB_REPOSITORY: 'o/r',
         GITHUB_SHA: 'f7fb4dabbf2c0000',
         RUN_URL: 'https://example.test/run',
-        OUTCOME: outcome,
+        PIPELINE: pipeline,
+        IMAGES: images,
         PARTS: 'checks,go,unit,suites',
       },
     });
@@ -84,6 +90,22 @@ test('a green run closes the open issue', async () => {
   const writes = await report('success', { open: [{ number: 3 }] });
   assert.equal(writes.at(-1).path, '/repos/o/r/issues/3');
   assert.equal(writes.at(-1).state, 'closed');
+});
+
+test('an image that did not build is a red main: it opens the issue and never closes one', async () => {
+  for (const images of ['failure', 'cancelled', 'skipped']) {
+    const [issue, ...rest] = await report('success', { images });
+    assert.equal(rest.length, 0);
+    assert.deepEqual(issue.labels, ['main-red']);
+    assert.match(issue.body, /Docker images did not all build/);
+    assert.doesNotMatch(issue.body, /lost runner/);
+
+    const writes = await report('success', { images, open: [{ number: 3 }] });
+    assert.deepEqual(
+      writes.map((w) => `${w.method} ${w.path}`),
+      ['POST /repos/o/r/issues/3/comments'],
+    );
+  }
 });
 
 const GREEN =
@@ -122,9 +144,11 @@ test('every job of the pipeline runs in exactly one part of the scheduled run', 
   }
 });
 
-test('a job of its own speaks for every part, whatever became of them', () => {
+test('a job of its own speaks for every part and image, whatever became of them', () => {
   const [, job] = workflow.split(/^ {2}report:$/m);
-  assert.match(job, /^ {4}needs: \[due, ci\]$/m);
+  assert.match(job, /^ {4}needs: \[due, ci, build-images\]$/m);
+  assert.match(job, /^ {10}PIPELINE: \$\{\{ needs\.ci\.result \}\}$/m);
+  assert.match(job, /^ {10}IMAGES: \$\{\{ needs\.build-images\.result \}\}$/m);
   // Not for a run with nothing to test, whose pipeline never started.
   assert.match(job, /^ {4}if: .*needs\.due\.outputs\.due != 'false'/m);
   assert.match(job, /^ {4}if: .*!cancelled\(\).*github\.ref == 'refs\/heads\/main' \}\}$/m);

@@ -274,6 +274,8 @@ function answer(item: Case): Promise<Turn> {
     message: withTurnContext(context, `${history}${item.message}`),
     tools,
     maxTurns: 5,
+    // A page is written in one call.
+    maxTokens: 8192,
   });
 }
 

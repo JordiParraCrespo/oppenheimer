@@ -22,6 +22,9 @@ export const SESSION_AGENT_REPORT_KINDS = ['permission', 'question', 'auth'] as 
 /** The runner's own bound on a decoded title or message, in bytes. */
 export const SESSION_AGENT_REPORT_TEXT_MAX = 500;
 
+/** `progress` is a percentage. */
+export const SESSION_AGENT_REPORT_PROGRESS_MAX = 100;
+
 /** Absent is null: the runner leaves out what the agent did not say. */
 const nullableText = z.string().max(SESSION_AGENT_REPORT_TEXT_MAX).nullable().default(null);
 
@@ -29,7 +32,7 @@ export const sessionAgentReportSchema = z.object({
   state: z.enum(SESSION_AGENT_REPORT_STATES),
   kind: z.enum(SESSION_AGENT_REPORT_KINDS).nullable().default(null),
   /** 0–100, on a working or blocked report that said. */
-  progress: z.number().int().min(0).max(100).nullable().default(null),
+  progress: z.number().int().min(0).max(SESSION_AGENT_REPORT_PROGRESS_MAX).nullable().default(null),
   message: nullableText,
   title: nullableText,
 });
