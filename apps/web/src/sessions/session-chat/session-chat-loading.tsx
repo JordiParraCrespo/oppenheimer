@@ -1,35 +1,18 @@
-import { AgentMark, Skeleton } from '@oppenheimer/design-system-web';
-import { type SessionAgent, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
+import { Skeleton } from '@oppenheimer/design-system-web';
 import { useTranslation } from 'react-i18next';
-import { SessionStatusHead } from '../components/session-status-head';
 
 /**
- * The chat while its history arrives: the provisioning pane's head at its
- * width (420px), led by the agent's mark breathing in its disc and the title
- * swept like the chat's own "Working…", over a faint ghost of the turns to
- * come, fading as it goes down. Every motion is `motion-safe`; the ghost is
- * hidden from assistive technology, which hears the title once.
+ * The chat while its history arrives: a faint ghost of the turns to come, from
+ * where the first of them will stand, fading as it goes down. It is the one
+ * thing drawn from the moment a session is opened or asked back until its
+ * conversation is there, so it has no words of its own to see: a screen reader
+ * hears them once.
  */
-export function SessionChatLoading({ agent }: { agent: SessionAgent | null }) {
+export function SessionChatLoading() {
   const { t } = useTranslation();
   return (
-    <div aria-busy role="status" className="flex flex-1 flex-col justify-center gap-12 py-8">
-      <div className="w-full max-w-105 self-center">
-        {agent ? (
-          <span className="relative mb-5 flex size-11 items-center justify-center">
-            <span className="absolute inset-0 rounded-pill bg-control motion-safe:animate-pulse-dot" />
-            <AgentMark agent={agent} className="relative size-5" />
-          </span>
-        ) : null}
-        <SessionStatusHead
-          eyebrow={agent ? sessionAgentLabel(agent) : undefined}
-          title={
-            <span className="motion-safe:animate-shimmer">{t('sessions.chat.loading.title')}</span>
-          }
-          lead={t('sessions.chat.loading.lead')}
-        />
-      </div>
-
+    <div aria-busy role="status" className="flex flex-1 flex-col gap-6">
+      <span className="sr-only">{t('sessions.chat.loading.title')}</span>
       <div aria-hidden className="flex flex-col gap-6">
         <div className="flex justify-end opacity-80">
           <Skeleton shape="md" className="h-11 w-60" />

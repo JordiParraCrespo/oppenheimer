@@ -784,6 +784,7 @@ describe('SessionChat', () => {
       available: true,
       loading: false,
       turns: [],
+      spoken: true,
       start: null,
       queued: [],
       sending: [],

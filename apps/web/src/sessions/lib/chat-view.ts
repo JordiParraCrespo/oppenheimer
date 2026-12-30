@@ -36,10 +36,11 @@ export interface PaneReading {
   /** The chat is expected and has not come (`useSessionStart`): the chat view draws the session's start, or says it loads when there is none. */
   coming?: boolean;
   /**
-   * The steps of a start in hand; null once the session is up. The terminal
-   * attaches to nothing until then, and draws them in its grid's place.
+   * What stands for a session with no terminal yet: the steps of a start, or a
+   * plain ground while a stopped one comes back; null once it is up. The
+   * terminal attaches to nothing until then, and draws it in its grid's place.
    */
-  startSteps?: ReactNode;
+  beforeUp?: ReactNode;
   /** Called by the terminal when the expected chat did not come as it attached. */
   onChatLate?: () => void;
   /** Called by the terminal once it is attached and the expected chat did not come. */

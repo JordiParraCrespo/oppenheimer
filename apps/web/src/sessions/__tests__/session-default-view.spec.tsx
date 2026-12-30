@@ -41,7 +41,9 @@ vi.mock('../session-pane/session-bar', () => ({
   SessionBar: ({ tabs }: { tabs: ReactNode }) => tabs,
 }));
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
-vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }));
+vi.mock('../session-pane/session-stopped', () => ({
+  SessionStopped: () => <p>{STOPPED}</p>,
+}));
 vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
   SessionProvisioning: () => <p>{STEPS}</p>,
 }));
@@ -66,6 +68,7 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
 }));
 
 const STEPS = 'the steps of the start';
+const STOPPED = 'the stopped page';
 const INSTALL = 'the agent is not on the host';
 const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
@@ -74,6 +77,8 @@ let opening: boolean;
 /** What the session was started on, as its log says; null for no task. */
 let task: SessionFirstTask | null;
 let stopped: boolean;
+let restarting: boolean;
+let restartError: Error | null;
 /** What the start log says to a pane that asks. */
 let startingStill: boolean;
 /** What the session's row says beyond the fixture's: where it runs, how old it is, that it failed. */
@@ -121,7 +126,12 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   },
   useHosts: () => ({ data: undefined }),
   useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
-  useRestartSession: () => ({ mutate: () => {}, isPending: false, isSuccess: false, error: null }),
+  useRestartSession: () => ({
+    mutate: () => {},
+    isPending: restarting,
+    isSuccess: false,
+    error: restartError,
+  }),
   useHostPresence: () => ({ data: true, isError: false }),
   useSessionStream: () => () => {},
   useSharedSessionStream: () => () => {},
@@ -185,6 +195,8 @@ beforeEach(() => {
   opening = false;
   task = null;
   stopped = false;
+  restarting = false;
+  restartError = null;
   startingStill = false;
   row = {};
   downloading = false;
@@ -307,6 +319,69 @@ describe('the view a session opens on', () => {
     render(<SharedSessionPane slug="abc" />);
     act(() => hostSendsChat('share:abc'));
     expect(onScreen(PROMPT)).toBe(false);
+  });
+});
+
+/**
+ * The regression: the stopped page with a busy button, then "Loading
+ * conversation" with an icon and a sentence, then the conversation.
+ */
+describe('a stopped session asked back', () => {
+  beforeEach(() => {
+    stopped = true;
+  });
+
+  it('is one skeleton, over the same composer, from Restart to its conversation', () => {
+    const pane = openSession('s-back');
+    expect(onScreen(STOPPED)).toBe(true);
+
+    restarting = true;
+    pane.rerender(sessionPane('s-back'));
+    expect(onScreen(STOPPED)).toBe(false);
+    const skeleton = screen.getByText(LOADING).parentElement;
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'typed early' } });
+
+    // The terminal is back, and the host has not sent the chat.
+    stopped = false;
+    restarting = false;
+    pane.rerender(sessionPane('s-back'));
+    expect(screen.getByText(LOADING).parentElement).toBe(skeleton);
+
+    act(() => hostSendsChat('s-back'));
+    expect(onScreen(LOADING)).toBe(false);
+    expect(onScreen(PROMPT)).toBe(true);
+    expect(screen.getByRole('textbox')).toBe(field);
+    expect((field as HTMLTextAreaElement).value).toBe('typed early');
+  });
+
+  // What breaks this: a session stopped and restarted within two minutes of
+  // its creation, drawn as a new one.
+  it('is the skeleton however lately it was created', () => {
+    row = { createdAt: new Date() };
+    restarting = true;
+    openSession('s-back-new');
+    expect(onScreen(LOADING)).toBe(true);
+    expect(onScreen(AGENT_COMING)).toBe(false);
+  });
+
+  it('is the stopped page again, with the reason, when the restart fails', () => {
+    restarting = true;
+    const pane = openSession('s-back-fails');
+    restarting = false;
+    restartError = new Error('host refused');
+    pane.rerender(sessionPane('s-back-fails'));
+    expect(onScreen(STOPPED)).toBe(true);
+    expect(onScreen(LOADING)).toBe(false);
+  });
+
+  it('is a ghost of the terminal for an agent with no chat', () => {
+    agent = 'pi';
+    restarting = true;
+    openSession('s-back-pi');
+    expect(onScreen('sessions.closed.restarting')).toBe(true);
+    expect(onScreen(STOPPED)).toBe(false);
+    expect(onScreen(LOADING)).toBe(false);
   });
 });
 
@@ -518,6 +593,12 @@ describe('a session just started', () => {
     act(() => hostSendsChat('s-cleared'));
     act(() => sessionChatFor('s-cleared').apply({ reset: true, history: 'end', entries: [] }));
     expect(onScreen(NOTHING_SAID)).toBe(true);
+    expect(onScreen(PROMPT)).toBe(false);
+
+    // Nor when it is left and opened again while it still counts as new.
+    pane.unmount();
+    row = { createdAt: new Date() };
+    openSession('s-cleared');
     expect(onScreen(PROMPT)).toBe(false);
   });
 

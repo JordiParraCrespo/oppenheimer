@@ -1598,7 +1598,6 @@
       },
       "loading": {
         "title": "Loading conversation",
-        "lead": "The agent's history is on its way from the host.",
         "sendLater": "Not sent yet: the chat is not ready. Your message is kept, so send it once it is."
       },
       "empty": {
@@ -3563,7 +3562,6 @@
       "description": "Its work is on {{branch}}. Opening it picks the session up where the run left off.",
       "descriptionNoBranch": "Opening it picks the session up where the run left off.",
       "open": "Open session",
-      "opening": "Opening",
       "backToAutomation": "Back to the automation"
     },
     "routines": {

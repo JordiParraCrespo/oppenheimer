@@ -9,13 +9,14 @@ import {
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PaneReading } from '../lib/chat-view';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { SessionPane } from '../session-pane/session-pane';
 
 /**
  * Opening a stopped session brings it back: its owner navigates to it and the
- * pane restarts it, drawing Restarting while the host brings the terminal
- * back. Nothing short of opening it does: a row in a list, a pointer resting
+ * pane restarts it, drawing only a skeleton while the host brings the terminal
+ * back (its words are for a screen reader). Nothing short of opening it does: a row in a list, a pointer resting
  * on its link (the router preloads on intent), or a guest's view of a share.
  * A session that cannot come back (deleted, its host offline) keeps the
  * stopped pane, and a restart that fails, or that the host never answers,
@@ -147,6 +148,10 @@ function stoppedSession(overrides: Session = {}): Session {
   };
 }
 
+/** The terminal in small: what stands before it is up, then itself. */
+const terminalOf = (_: unknown, reading: PaneReading) =>
+  reading.beforeUp ? <div>{reading.beforeUp}</div> : <p>terminal</p>;
+
 /** The console in small: a list of sessions linking to each, and the session's page. */
 function mountConsole(path: string, restartOnOpen = true) {
   const root = createRootRoute({ component: () => <Outlet /> });
@@ -163,7 +168,7 @@ function mountConsole(path: string, restartOnOpen = true) {
     getParentRoute: () => root,
     path: '/sessions/$sessionId',
     component: () => (
-      <SessionPane sessionId="s-1" restartOnOpen={restartOnOpen} terminal={() => <p>terminal</p>} />
+      <SessionPane sessionId="s-1" restartOnOpen={restartOnOpen} terminal={terminalOf} />
     ),
   });
   const fresh = createRoute({ getParentRoute: () => root, path: '/sessions/new' });
@@ -191,9 +196,12 @@ afterEach(() => {
 });
 
 describe('a stopped session opened by its owner', () => {
-  it('restarts on open and reads Restarting while it comes back', async () => {
+  it('restarts on open and draws a skeleton, not the stopped page, while it comes back', async () => {
     mountConsole('/sessions/s-1');
     expect(await screen.findByText('sessions.closed.restarting')).toBeTruthy();
+    expect(screen.queryByText('sessions.closed.descriptionNoBranch')).toBeNull();
+    expect(screen.queryByText('sessions.closed.description')).toBeNull();
+    expect(screen.queryByText('nav.newSession')).toBeNull();
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate).toHaveBeenCalledWith('s-1');
   });
@@ -226,6 +234,9 @@ describe('a stopped session opened by its owner', () => {
     mountConsole('/sessions/s-1');
     fireEvent.click(await screen.findByText('sessions.closed.restart'));
     expect(mutate).toHaveBeenCalledTimes(1);
+    // The press takes the stopped page away: there is nothing left to press twice.
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('sessions.closed.restarting')).toBeTruthy();
   });
 
   it('still waits for the button when its host’s late word that it started arrives', async () => {

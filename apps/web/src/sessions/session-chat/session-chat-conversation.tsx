@@ -5,9 +5,9 @@ import {
   type SessionAgent,
   writingIsTimed,
 } from '@oppenheimer/frontend-consumer';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../components/elapsed-clock';
+import { useChatSpoken } from '../hooks/use-session-chat';
 import { type ChatStart, formatStartElapsed } from '../lib/chat-view';
 import { CommandTailContext } from './hooks/use-command-tail';
 import { drawnTurns } from './lib/start-turn';
@@ -58,8 +58,7 @@ export function SessionChatConversation({
 }) {
   const { t } = useTranslation();
   // A conversation emptied later (`/clear`) is not starting again.
-  const [spoken, setSpoken] = useState(false);
-  if (shown.length > 0 && !spoken) setSpoken(true);
+  const spoken = useChatSpoken(chat);
   const start = spoken && shown.length === 0 ? null : startInHand;
   // A start in hand, with nothing of the conversation written yet.
   const starting = start !== null && shown.length === 0;
@@ -80,7 +79,7 @@ export function SessionChatConversation({
   const opens = agent === 'claude-code' && !hasEarlier;
   // The history is still arriving: the conversation is drawn once it has, at
   // its end, so until then the column says so, unless it has a start to draw.
-  if (loading && !drawsStart) return <SessionChatLoading agent={agent} />;
+  if (loading && !drawsStart) return <SessionChatLoading />;
   if (empty && !drawsStart) {
     return (
       <SessionChatPlaceholder agent={agent} title={t('sessions.chat.empty.title')}>

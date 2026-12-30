@@ -399,7 +399,6 @@
     "description": "Its work is on {{branch}}. Opening it picks the session up where the run left off.",
     "descriptionNoBranch": "Opening it picks the session up where the run left off.",
     "open": "Open session",
-    "opening": "Opening",
     "backToAutomation": "Back to the automation"
   },
   "routines": {
