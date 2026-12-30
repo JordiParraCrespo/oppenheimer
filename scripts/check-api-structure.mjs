@@ -64,6 +64,8 @@ const fail = (path, kind, message) => errors.push({ path, kind, message });
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
 const MAPPER_LINE_CAP = 300;
+/** The mapper of a layer that sends no answer. Its name says so: an answer's is in dtos/. */
+const OWN_MAPPER = /(?<!-response)\.mapper\.ts$/;
 
 /**
  * A response DTO assembled where it is not mapped: `new FooResponseDto()`, or a
@@ -115,7 +117,7 @@ const LAYERS = {
   },
   database: {
     what: 'persistence: the ORM model, the repository port, its TypeORM adapter, and the *.mapper.ts between rows and the domain',
-    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, /\.mapper\.ts$/],
+    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, OWN_MAPPER],
     dirs: {
       __tests__: { files: [/\.spec\.ts$/] },
       // The module's own migrations (apps/api/src/config/migration-paths.ts).
@@ -131,7 +133,7 @@ const LAYERS = {
       /\.port\.ts$/,
       /\.adapter\.ts$/,
       /\.gateway\.ts$/,
-      /\.mapper\.ts$/,
+      OWN_MAPPER,
       /\.processor\.ts$/,
       /\.config\.ts$/,
       /\.util\.ts$/,
@@ -237,7 +239,7 @@ const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
 /**
  * A `@Get` route that answers a bare array, and does not say why it cannot grow.
  *
- * A list the workspace grows is paged by the API (`PaginatedResponseDto`: a
+ * A list the workspace grows is paged by the API (`pageSchema`: a
  * limit and a page or cursor in, `meta.total` out). A bare array is right only
  * when something keeps it small, and the route names it on a
  * `// Bounded: <why>` line among its decorators: a cap enforced on write, a
@@ -838,7 +840,7 @@ function checkModule(name) {
           rel(file),
           'list-route-unbounded',
           route.reason === null
-            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (PaginatedResponseDto: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
+            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (pageSchema: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
             : `${rel(file)}:${route.line}: \`// Bounded: ${route.reason}\` names no reason; say what keeps the array small`,
         );
       }

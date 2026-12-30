@@ -242,7 +242,7 @@ and its summary cannot disagree about what a filter means.
   the only shape the check reads.
 - A list inside an object: in the `description` of its field, how many at most and
   where the rest is, as `grown` in
-  [`tool-analytics.response.dto.ts`](./src/analytics/dtos/tool-analytics.response.dto.ts).
+  [`tool-analytics.response.schema.ts`](../../packages/api-contracts/src/analytics/tool-analytics.response.schema.ts).
 - A `POST` that answers a row for each id it was sent: in its description, the
   `.max()` of its request, as [`lookup-inbox-marks/`](./src/inbox/queries/lookup-inbox-marks/).
 
@@ -496,8 +496,17 @@ resets what the caller left out. The global pipes drop the characters Postgres
 refuses (NUL, lone surrogates) from everything but passwords, and then validate.
 Markup arrives as typed, so escape it wherever text is written into HTML.
 
-**Responses.** A hand-written class with Swagger decorators in
-`dtos/*.response.dto.ts`. **Only a mapper builds one**, a page's `meta` included:
+**Responses.** The Zod schema lives in
+[`@oppenheimer/api-contracts`](../../packages/api-contracts/README.md), under the module's
+name, and its class in `dtos/*.response.dto.ts` is one line:
+
+```ts
+export class ProjectResponseDto extends createZodDto(projectResponseSchema) {}
+```
+
+([`project.response.dto.ts`](./src/projects/dtos/project.response.dto.ts)). An instant is an
+ISO string there, so the mapper calls `.toISOString()`. A class with
+fields of its own fails the check. **Only a mapper builds one**, a page's `meta` included:
 `new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
 fails the check. An object literal of two or more fields that becomes a response
 counts as building one, whether its type is written down, cast, or named by the
@@ -546,7 +555,7 @@ generated client would otherwise leave out of its type.
 > [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
 > (a description, a refusal for an id, the codes a use case raises), the
 > CI step "API document and client are current" and the practices
-> `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
+> `hand-written-response`, `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
 > `mapper-decides` and `command-returns-entity`.
 > **Status:** partial. No mapper is over the cap, but older controllers and handlers
 > write a response out as a literal, and older mappers still pick a default or a
@@ -983,7 +992,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
-> spec fails when a line is wrong, nothing checks: break the line and run it.
+> spec fails when a line is wrong: `node scripts/tests-prove.mjs`, by hand.
 > **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
 > with none, and older specs that cast or write a port out by hand or sit outside their
 > handler's slice, are in the ledgers.
@@ -1014,8 +1023,9 @@ passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
-> which refuses a coding agent's push while an eval is owed. A push made by hand is on
-> its author.
+> which refuses a coding agent's push while an eval is owed, and by the first job of
+> `pnpm ci:local`, `push-ready`, which fails for the same. A push made by hand without
+> that run is on its author.
 > **Status:** shipped. Commands and cases:
 > [`scripts/evals/README.md`](../../scripts/evals/README.md).
 
@@ -1033,6 +1043,7 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
+  push["push-ready<br/>the review, the evals, the screenshots, the run on the stack"]
   lint["lint<br/>Biome, practices, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
@@ -1040,6 +1051,7 @@ flowchart LR
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
+  push --> lint & go & evals & test & services
   test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e
@@ -1048,6 +1060,12 @@ flowchart LR
 - The jobs run side by side and the first failure stops the run. Each step's
   output is in `.ci-local/logs/`.
 - The run refuses uncommitted files, because the report names a commit.
+- Its first job, [`push-ready`](../../.agents/hooks/push-ready.mjs), fails while the
+  branch owes what a push waits for: the review by fresh agents, an eval, screenshots,
+  and in a cloud session a run on the local stack. It says which, and how to record it.
+  Every other job waits for it. While you mend another job,
+  `pnpm ci:local --skip push-ready` runs the others without asking. A report made like
+  that is not one for a pull request.
 - Any change under `apps/api/`, this file included, selects the integration
   and e2e suites. Have Docker running and your own dev API stopped.
 - [`ci.yml`](../../.github/workflows/ci.yml) runs everything on `main` every
@@ -1057,7 +1075,9 @@ flowchart LR
   no step runs yet gets one in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
   else. Never raise a budget, a cap or a ledger to get green.
 
-> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> **Status:** shipped. What it does not run: the relay e2e, the model evals,
+> `node scripts/tests-prove.mjs` on the lines you changed, and the review by fresh
+> agents ([`/practice-review`](../../.agents/skills/practice-review/SKILL.md)).
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
@@ -1151,3 +1171,5 @@ that is not true is a finding.
 - [ ] A new constraint accepts all that the release before this one still writes.
 - [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
+      `node scripts/tests-prove.mjs` breaks each line you changed and lists the
+      breaks that no spec noticed.

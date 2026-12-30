@@ -1,4 +1,5 @@
 import { classify } from './session-chat-entries';
+import { type ChatStart, startOf } from './session-chat-start';
 import { ledgerOf } from './session-chat-tasks';
 import { buildTurns, lastModel } from './session-chat-turns';
 import type { ChatTurn } from './session-chat-types';
@@ -160,6 +161,11 @@ export class Transcript {
     if (open > 0) this.openFrom = starts[open] ?? this.openFrom;
     const last = turns[open];
     return last ? [...this.closed, last] : [...this.closed];
+  }
+
+  /** What the first lines held say of the agent that started. */
+  start(): ChatStart | null {
+    return startOf(this.lines);
   }
 
   /**

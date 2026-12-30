@@ -13,7 +13,7 @@ It shows the four pieces the generator most often gets wrong:
 
 - a **paginated read the module owns**: the list is declared on the module's
   own repository port, bounded by `page` and `limit`, read through the
-  request's `AccessScope`, and answered as a `PaginatedResponseDto` with
+  request's `AccessScope`, and answered as a `pageSchema` with
   `meta.total`;
 - a **repository port and its adapter**: tenant-scoped, so the port does not
   extend `RepositoryPort` and the adapter extends `ScopedRepositoryBase`; the
@@ -384,49 +384,54 @@ export class BookmarkMapper implements PersistenceMapper<BookmarkEntity, Bookmar
 }
 ```
 
-## The response: `dtos/bookmark.response.dto.ts`
+## The answer: `packages/api-contracts/src/bookmarks/bookmark.response.schema.ts`
 
-The page DTO extends `PaginatedResponseDto`, so the OpenAPI schema and the client type keep the module's name. It may live in its own `dtos/paginated-bookmarks.response.dto.ts`, as `users` does.
+The answer is a Zod schema. `.meta({ id })` is the name the OpenAPI document and the generated client give it. An instant is an ISO string (`instantSchema`). The folder's `index.ts` exports the file (`export * from './bookmark.response.schema.js';`), and the API reads it as `@oppenheimer/api-contracts/bookmarks`.
 
 ```typescript
-import { ApiProperty } from '@nestjs/swagger';
-import { PaginatedResponseDto } from '@oppenheimer/backend-core';
+import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
+import { z } from 'zod';
+import { pageSchema } from '../common/index.js';
 
-export class BookmarkResponseDto {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
+export const bookmarkResponseSchema = z
+  .object({
+    id: uuidSchema,
+    title: z.string(),
+    url: z.string(),
+    createdAt: instantSchema,
+    updatedAt: instantSchema,
+  })
+  .meta({ id: 'BookmarkResponseDto' });
 
-  @ApiProperty()
-  title!: string;
+export const bookmarkPageMetaSchema = z
+  .object({
+    total: z.number().meta({ description: 'Bookmarks that match, across all pages.' }),
+    page: z.number().meta({ description: '1-based page number.' }),
+    limit: z.number().meta({ description: 'Bookmarks per page.' }),
+    totalPages: z.number(),
+  })
+  .meta({ id: 'BookmarkPageMetaDto' });
 
-  @ApiProperty()
-  url!: string;
+export const bookmarkPageResponseSchema = pageSchema(
+  bookmarkResponseSchema,
+  bookmarkPageMetaSchema,
+).meta({ id: 'BookmarkPageResponseDto' });
+```
 
-  @ApiProperty()
-  createdAt!: Date;
+## Its classes: `dtos/bookmark.response.dto.ts`
 
-  @ApiProperty()
-  updatedAt!: Date;
-}
+One line for each schema a route names. A class with fields of its own fails `hand-written-response`.
 
-export class BookmarkPageMetaDto {
-  @ApiProperty({ description: 'Bookmarks that match, across all pages.' })
-  total!: number;
+```typescript
+import {
+  bookmarkPageResponseSchema,
+  bookmarkResponseSchema,
+} from '@oppenheimer/api-contracts/bookmarks';
+import { createZodDto } from 'nestjs-zod';
 
-  @ApiProperty({ description: '1-based page number.' })
-  page!: number;
+export class BookmarkResponseDto extends createZodDto(bookmarkResponseSchema) {}
 
-  @ApiProperty({ description: 'Bookmarks per page.' })
-  limit!: number;
-
-  @ApiProperty()
-  totalPages!: number;
-}
-
-export class BookmarkPageResponseDto extends PaginatedResponseDto(
-  BookmarkResponseDto,
-  BookmarkPageMetaDto,
-) {}
+export class BookmarkPageResponseDto extends createZodDto(bookmarkPageResponseSchema) {}
 ```
 
 ## The mapper that builds the answer: `dtos/bookmark-response.mapper.ts`
@@ -447,8 +452,8 @@ export class BookmarkResponseMapper implements ResponseMapper<BookmarkEntity, Bo
     dto.id = entity.id;
     dto.title = entity.title;
     dto.url = entity.url;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 

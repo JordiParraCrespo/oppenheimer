@@ -69,11 +69,12 @@ test('an adapter runs its statements, and a probe asks whether the database answ
     'chat/guards/chat.guard.ts',
     'chat/decorators/chat.decorator.ts',
     'chat/interceptors/chat.interceptor.ts',
-    'chat/chat.mapper.ts',
+    'chat/database/chat.mapper.ts',
+    'chat/infrastructure/chat-search.mapper.ts',
     'chat/chat.di-tokens.ts',
     'chat/chat.resource.ts',
     'chat/modules/drafts/application/draft.policy.ts',
-    'chat/modules/drafts/draft.mapper.ts',
+    'chat/modules/drafts/database/draft.mapper.ts',
   ])
     assert.deepEqual(at(text, `apps/api/src/${path}`), [2], path);
 });

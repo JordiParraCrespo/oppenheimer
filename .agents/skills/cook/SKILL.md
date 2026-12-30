@@ -7,7 +7,8 @@ argument-hint: "[the task]"
 # Cook
 
 The router over the three lanes in `.agents/skills/steward/SKILL.md`,
-"Merging". It picks one and runs that skill; it adds no steps of its own.
+"Merging". It picks one and runs that skill; it adds no steps of its own, but
+for what the hooks do where none runs.
 
 ## 1. Pick the lane
 
@@ -37,6 +38,22 @@ override it at any point ("make it a proposal"); switch lanes and say so.
 Open a todo list with the chosen skill's steps copied in, in order, then
 follow that skill (`go`, `propose` or `research`) as if it had been invoked
 with this task. A step you skip stays in the list with its reason.
+
+No hook runs in a session that began outside this checkout, as a thread of a
+cloud project does. There the list also holds what the hooks would do, each
+command in the root of the checkout:
+
+- first `pnpm install --frozen-lockfile`, and `scripts/stack/cloud-warmup.sh`
+  for the stack;
+- before the first edit in each area, `node .agents/hooks/rules-first.mjs --for
+  <path>…` with the files you are about to touch, and each document that it
+  names, opened whole;
+- with each commit and push, what the git guard refuses: no `git add -A`,
+  `git add .` or `git add` of an env file, no `git reset --hard` or
+  `git branch -D`, no push to `main`, none with force and none that deletes a
+  branch;
+- at the end the four steps of "Before you call it done" in the root
+  `AGENTS.md`.
 
 A lane can still change on the way: `go` turns into `propose` on its own
 terms, and `research` stops when its proof of concept needs product code.

@@ -146,7 +146,7 @@ there; do not lean on the check to catch it.
   own repository port, bounded by its arguments (`findPage(scope, { page,
   limit })` answering `Paginated<Entity>`); the base port has no list. The
   request DTO extends `paginationSchema`, the handler only asks the port, and
-  the controller answers a `PaginatedResponseDto` subclass whose `meta` comes
+  the controller answers a DTO over a `pageSchema` whose `meta` comes
   from `toPageMeta`. The order ends on the id so pages walk a total order. A
   `@Get` that answers a bare array fails `list-route-unbounded` unless a
   `// Bounded: <why>` line among its decorators names what keeps it small.
@@ -203,7 +203,7 @@ there; do not lean on the check to catch it.
 │   ├── <module>-errors.factory.ts     # namedCatalogErrors: the classes this module throws, never a plain AppError of its own catalog
 │   └── event-handlers/                # <event>.domain-event-handler.ts (only if there are any)
 ├── dtos/
-│   ├── <module>.response.dto.ts       # @ApiProperty fields, and the PaginatedResponseDto subclass a list answers; never expose sensitive data
+│   ├── <module>.response.dto.ts       # createZodDto(schema from @oppenheimer/api-contracts/<module>), a page's too; never expose sensitive data
 │   └── <module>-response.mapper.ts    # implements ResponseMapper<Entity, ResponseDto>; translation only
 ├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … }), registered by the module
 ├── <module>.di-tokens.ts              # export const <MODULE>_REPOSITORY = Symbol('<MODULE>_REPOSITORY')

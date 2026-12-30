@@ -27,7 +27,7 @@ export class AutomationRunResponseMapper {
     dto.title = optionalText(event.context.title);
     dto.actor = event.actor.login ?? undefined;
     dto.url = optionalText(event.context.url);
-    dto.occurredAt = event.occurredAt;
+    dto.occurredAt = event.occurredAt.toISOString();
     return dto;
   }
 
@@ -39,7 +39,7 @@ export class AutomationRunResponseMapper {
     dto.skipReason = run.skipReason;
     dto.cause = run.cause;
     Object.assign(dto, routineRunReportOf(run.status, run.routineTrace));
-    dto.createdAt = run.createdAt;
+    dto.createdAt = run.createdAt.toISOString();
     return dto;
   }
 
@@ -49,7 +49,7 @@ export class AutomationRunResponseMapper {
     dto.title = runTitleOf(run);
     dto.status = run.status;
     dto.sessionId = run.sessionId;
-    dto.createdAt = run.createdAt;
+    dto.createdAt = run.createdAt.toISOString();
     return dto;
   }
 
@@ -72,14 +72,16 @@ export class AutomationRunResponseMapper {
     dto.agent = run.agent;
     dto.model = run.model;
     dto.hostId = run.hostId;
-    dto.createdAt = run.createdAt;
-    dto.scheduledFor = run.scheduledFor;
-    dto.dispatchedAt = run.dispatchedAt;
-    dto.startedAt = run.turn?.startedAt ?? null;
-    dto.endedAt = run.turn?.endedAt ?? null;
+    dto.createdAt = run.createdAt.toISOString();
+    dto.scheduledFor = run.scheduledFor?.toISOString() ?? null;
+    dto.dispatchedAt = run.dispatchedAt?.toISOString() ?? null;
+    const startedAt = run.turn?.startedAt;
+    const endedAt = run.turn?.endedAt;
+    dto.startedAt = startedAt?.toISOString() ?? null;
+    dto.endedAt = endedAt?.toISOString() ?? null;
     dto.durationMs =
-      dto.startedAt && dto.endedAt
-        ? Time.fromDate(dto.endedAt).since(Time.fromDate(dto.startedAt)).toMilliseconds()
+      startedAt && endedAt
+        ? Time.fromDate(endedAt).since(Time.fromDate(startedAt)).toMilliseconds()
         : null;
     dto.turn = run.turn
       ? Object.assign(new RunTurnResponseDto(), {
