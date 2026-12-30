@@ -544,6 +544,11 @@ export function stopAgainMsOf(agent: string): number | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopAgainMs : undefined;
 }
 
+/** How long after one the key that stops `agent` would quit it (`CodingAgentInput.stopQuitsMs`). */
+export function stopQuitsMsOf(agent: string): number | undefined {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopQuitsMs : undefined;
+}
+
 /** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */
 export function bracketedOf(agent: string): boolean {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.bracketed === true : false;

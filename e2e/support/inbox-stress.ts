@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { type ChatAnswer, questionKeys } from '../../packages/shared/src/sessions/question-keys';
+import { questionKeys } from '../../packages/shared/src/sessions/question-keys';
+import type { ChatAnswer } from '../../packages/shared/src/sessions/question-picker';
 import type { FleetHost } from './fleet';
 import { appendTranscript, transcriptEntry } from './session-chat';
 import { STUB_REPOSITORIES } from './sessions';

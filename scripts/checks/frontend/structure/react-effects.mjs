@@ -4,9 +4,10 @@
  * calls one of those. The rule, and which hook answers which need, is "No
  * effects" in `.agents/rules/frontend-architecture.md`.
  *
- * Used by `scripts/checks/frontend/structure.mjs` and by the practice `effect-sets-state`.
+ * The practice `effect-sets-state` asks here too.
  */
 import { createRequire } from 'node:module';
+import { FileRule } from '../../../lib/rule-check.mjs';
 
 /** The shared hooks' files. The design system wraps the DOM, so it is not read at all. */
 const HOMES = ['packages/frontend/core/src/react/effects.ts'];
@@ -56,4 +57,19 @@ export function effectLines(source, name) {
   };
   visit(file);
   return lines;
+}
+
+/** Nothing in the console calls one of React's effects, nor do the packages it is made of. */
+export class ReactEffects extends FileRule {
+  files() {
+    return this.tree.allSources.filter(({ path }) => effectsBanned(path));
+  }
+
+  *breachesIn({ path, text }) {
+    const lines = effectLines(text, path);
+    if (lines.length === 0) return;
+    yield {
+      says: `a call to one of React's effects (line ${lines.join(', ')}) — derive it in render, do it in the event handler, or call a shared hook ("No effects" in .agents/rules/frontend-architecture.md)`,
+    };
+  }
 }

@@ -131,14 +131,16 @@ type (
 				Write int64 `json:"write"`
 			} `json:"cache"`
 		} `json:"tokens"`
-		Error *struct {
-			Name string `json:"name"`
-			Data struct {
-				Message string `json:"message"`
-				// Code is what ZCode calls the error.
-				Code string `json:"code"`
-			} `json:"data"`
-		} `json:"error"`
+		Error *Failure `json:"error"`
+	}
+	// Failure is why a reply ended before its turn did.
+	Failure struct {
+		Name string `json:"name"`
+		Data struct {
+			Message string `json:"message"`
+			// Code is what ZCode calls the error.
+			Code string `json:"code"`
+		} `json:"data"`
 	}
 	Part struct {
 		ID        string `json:"id"`

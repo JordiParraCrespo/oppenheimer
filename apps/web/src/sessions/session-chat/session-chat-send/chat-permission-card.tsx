@@ -1,6 +1,7 @@
 import { ApprovalPanel, Button, QuestionOwnAnswer } from '@oppenheimer/design-system-web';
 import {
   type ChatPendingPermission,
+  dismissalOf,
   type PermissionChoice,
   permissionChoices,
   riskyCommand,
@@ -47,7 +48,7 @@ export function ChatPermissionCard({
   const { call, prompt } = pending;
   const choices = permissionChoices(prompt);
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
-  const dismissal = refusal ?? choices.find((choice) => choice.kind === 'back');
+  const dismissal = dismissalOf(choices);
   const answered = picked !== null;
   const writing = noting && !answered;
   // With no call to read it off, each line the dialog says, past its `$`.
@@ -76,7 +77,7 @@ export function ChatPermissionCard({
       picked={marked}
       disabled={answered || noting}
       onChoose={(index) => choose(choices[index])}
-      onDismiss={() => choose(dismissal)}
+      onDismiss={() => choose(dismissal ?? undefined)}
       foot={
         writing && refusal ? (
           <div className="flex w-full flex-col gap-2">

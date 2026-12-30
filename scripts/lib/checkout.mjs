@@ -32,6 +32,18 @@ export class Checkout {
     return JSON.parse(this.text(file));
   }
 
+  /** The names of the files and of the folders directly in `folder`, each in order. */
+  entries(folder) {
+    const entries = readdirSync(this.path(folder), { withFileTypes: true });
+    const [folders, files] = [true, false].map((isFolder) =>
+      entries
+        .filter((entry) => entry.isDirectory() === isFolder)
+        .map(({ name }) => name)
+        .sort(),
+    );
+    return { files, folders };
+  }
+
   /** The files under `folder`, in order, less what a tool left there. A folder that is not there is an error, not an empty one: whoever reads a list of folders would pass over one that moved. */
   filesUnder(folder = '.') {
     const entries = readdirSync(this.path(folder), { withFileTypes: true });

@@ -16,6 +16,8 @@ export interface TerminalChat {
   stop?: string;
   /** When the chat's Stop presses its key a second time (`stopAgainMsOf`). */
   stopAgainMs?: number;
+  /** Within how long a second Stop would quit the agent (`stopQuitsMsOf`). */
+  stopQuitsMs?: number;
   /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
   permission?: PermissionPromptSpec;
 }
@@ -40,6 +42,7 @@ export function chatWatchers({
       onActivity: (activity) => chat.setActivity(activity),
       onAtRest: (atRest, failure) => chat.setAtRest(atRest, failure),
       onAsking: (asking) => chat.setAsking(asking),
+      onPicker: (picker) => chat.setPicker(picker),
     },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),
@@ -55,7 +58,7 @@ export function chatWatchers({
  * how to let go.
  */
 export function connectChat(
-  { chat, clear, bracketed = false, stop, stopAgainMs }: TerminalChat,
+  { chat, clear, bracketed = false, stop, stopAgainMs, stopQuitsMs }: TerminalChat,
   stream: Pick<SessionStream, 'onChat' | 'send' | 'askOlderChat' | 'onChatImage' | 'askChatImage'>,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
@@ -68,6 +71,7 @@ export function connectChat(
       bracketed,
       stop,
       stopAgainMs,
+      stopQuitsMs,
       askImage: stream.askChatImage ? (ref) => stream.askChatImage?.(ref) : undefined,
     },
   );

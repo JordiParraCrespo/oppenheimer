@@ -102,7 +102,7 @@ someone approved.
 - **The 22 public array routes.** They answer a bare array because clients read
   them that way. Each has a paged sibling for new clients. Removing or capping one
   is **not** authorized here. The list is `LEDGER` in
-  `scripts/checks/api/structure.mjs`, and the reason is in
+  `scripts/checks/api/structure/ledger.mjs`, and the reason is in
   [ARCHITECTURE.md](./ARCHITECTURE.md).
 
   | Module | Queries |

@@ -6,7 +6,7 @@
  *
  * Everything below is read off the CLI reference and the configuration and
  * security guides of its documentation site (`website/docs/` in the
- * repository), not yet watched in a live session.
+ * repository). What the chat types was watched in 1.1.0.
  */
 import type { CodingAgentDefinition } from './definition.js';
 import { TYPED_INPUT } from './typed-input.js';
@@ -20,7 +20,15 @@ export const HERMES_AGENT: CodingAgentDefinition = Object.freeze({
   // a stopped session would keep working. `/stop` ends the turn and `/quit`
   // the chat and its background work (the CLI guide's "The classic CLI is a
   // gateway client").
-  input: Object.freeze({ ...TYPED_INPUT, quit: Object.freeze(['/stop', '/quit']) }),
+  // Ctrl+C interrupts a turn, and Escape does nothing in one. A second within
+  // two seconds, or one at an empty prompt, quits Hermes; the rest is for a
+  // network that hands two over closer together than they were pressed.
+  input: Object.freeze({
+    ...TYPED_INPUT,
+    stop: '\u0003',
+    stopQuitsMs: 2500,
+    quit: Object.freeze(['/stop', '/quit']),
+  }),
   // `hermes auth add openai-codex --type oauth` signs in to a ChatGPT
   // subscription through OpenAI's own OAuth. The Nous Portal's sign-in
   // (`hermes setup --portal`) is left off until a session shows which URL it

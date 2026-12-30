@@ -17,7 +17,7 @@ func (f *follower) asks(part Part) bool {
 }
 
 // questionsOf is what a `question` call asks. It says a question takes several
-// answers with `multiple`.
+// answers with `multiple`, or as the console does (ZCode).
 func questionsOf(input json.RawMessage) []chat.Question {
 	var asked struct {
 		Questions []struct {
@@ -29,7 +29,7 @@ func questionsOf(input json.RawMessage) []chat.Question {
 	questions := make([]chat.Question, len(asked.Questions))
 	for n, one := range asked.Questions {
 		questions[n] = one.Question
-		questions[n].MultiSelect = one.Multiple
+		questions[n].MultiSelect = one.Multiple || one.MultiSelect
 	}
 	return questions
 }

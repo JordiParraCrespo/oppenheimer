@@ -98,6 +98,7 @@ export function useTerminal(
     chat?.bracketed,
     chat?.stop,
     chat?.stopAgainMs,
+    chat?.stopQuitsMs,
     chat?.permission,
     chat?.agent,
   );
