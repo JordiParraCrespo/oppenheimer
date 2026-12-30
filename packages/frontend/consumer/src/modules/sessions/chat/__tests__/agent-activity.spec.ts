@@ -6,14 +6,17 @@ import {
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
+  readAgentField,
 } from '../agent-screens';
 import { tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
 import * as captured from './claude-screens';
 import * as claude from './claude-working-screens';
 import * as grok from './grok-screens';
+import * as hermes from './hermes-screens';
 import * as qwen from './qwen-screens';
 import * as working from './working-screens';
+import * as zcode from './zcode-screens';
 
 const asksOnScreen = (rows: readonly string[], agent?: string) =>
   readAgentAsking(rows, agent) !== null;
@@ -465,6 +468,93 @@ it('reads a question on the last rows alone, and none of an agent it does not kn
   expect(asksOnScreen([footer, 'one', 'two', 'three', 'four'])).toBe(false);
   expect(asksOnScreen([footer], 'hermes')).toBe(false);
   expect(asksOnScreen([footer], 'toString')).toBe(false);
+});
+
+describe('Hermes', () => {
+  // What breaks this: a call named twice, on its own line and in the activity.
+  it('says what it does in its own words, and leaves a call to the call', () => {
+    expect(readActivity(hermes.compacting, 'hermes')?.verb).toBe('Compressing context...');
+    for (const busy of [hermes.working, hermes.workingNarrow, hermes.draftedNarrow]) {
+      expect(readActivity(busy, 'hermes')).toEqual({ verb: null, detail: null });
+    }
+    const retrying = ['── ⠸ ⏳ waiting on provider — retrying in 3s (attempt 1/3) · 2s ──── run ─'];
+    expect(readActivity(retrying, 'hermes')).toEqual({
+      verb: 'waiting on provider — retrying in 3s (attempt 1/3)',
+      detail: '2s',
+    });
+    expect(readActivity(hermes.stopped, 'hermes')).toBeNull();
+  });
+
+  // What breaks this: a Stop at its prompt, which quits it, taken for one in a turn.
+  it('rests at its prompt, and not while it works or asks', () => {
+    for (const rested of [hermes.stopped, hermes.stoppedNarrow]) {
+      expect(readAgentAtRest(rested, 'hermes')).toBe(true);
+    }
+    const { working: busy, workingNarrow, draftedNarrow, compacting, command, question } = hermes;
+    for (const rows of [busy, workingNarrow, draftedNarrow, compacting, command, question]) {
+      expect(readAgentAtRest(rows, 'hermes'), rows.join('\n')).toBe(false);
+    }
+    // Its rule scrolled away by a long draft: the prompt's own mark still says it works.
+    expect(readAgentAtRest(['☤ and one more thing'], 'hermes')).toBe(false);
+    const menu = ['  ↑↓ navigate  ENTER/SPACE select  ESC cancel', '❯ '];
+    expect(readAgentAtRest(menu, 'hermes')).toBe(false);
+  });
+
+  it('asks while its panel stands over the prompt, and not once a reply quotes one', () => {
+    const { command, commandNarrow, question, questionNarrow, ownWords } = hermes;
+    for (const rows of [command, commandNarrow, question, questionNarrow, ownWords]) {
+      expect(asksOnScreen(rows, 'hermes'), rows.join('\n')).toBe(true);
+    }
+    expect(asksOnScreen(['  ↑↓ navigate  ENTER/SPACE select  ESC cancel'], 'hermes')).toBe(true);
+    for (const [hint, under] of [
+      [
+        '  type 1/2/3, or ↑/↓ to select, Enter to confirm  (119s)',
+        '⚠ type 1/2/3, or use ↑/↓ then Enter',
+      ],
+      ['  password hidden · Enter to skip', '🔐 '],
+      ['  secret hidden · Enter to skip', '🔑 '],
+      ['  shown as you type · Enter to send', '✎ '],
+      ['  type the value, Enter for the default', '⚙ '],
+      ['  Enter to open in browser', '? '],
+    ] as const) {
+      expect(asksOnScreen([hint, under], 'hermes'), hint).toBe(true);
+    }
+    const quoted = ['  ↑/↓ to select, Enter to confirm  (9s)', 'is its hint.', ...hermes.stopped];
+    for (const rows of [quoted, hermes.working, hermes.stoppedNarrow]) {
+      expect(asksOnScreen(rows, 'hermes')).toBe(false);
+    }
+  });
+});
+
+describe('ZCode', () => {
+  it('is at work while Escape stops it', () => {
+    expect(readActivity(zcode.working, 'zcode')).toEqual({ verb: null, detail: null });
+    expect(readActivity(zcode.stopped, 'zcode')).toBeNull();
+  });
+
+  it('says what its field for the words of the person holds, on every row', () => {
+    const { typing, question } = zcode;
+    expect(readAgentField(typing, 'zcode')).toEqual(['']);
+    const at = typing.findIndex((row) => row.includes('Other:'));
+    const row = (said: string) => ` │ ${said.padEnd(40)} │`;
+    const words = [row('Other: a longer answer that goes'), row('on')];
+    const longer = [...typing.slice(0, at), ...words, ...typing.slice(at + 1)];
+    expect(readAgentField(longer, 'zcode')).toEqual([' a longer answer that goes', 'on']);
+    expect(readAgentField(question, 'zcode')).toBeNull();
+    expect(readAgentField(typing, 'codex')).toBeUndefined();
+    // On a guest's share, which does not name its agent.
+    expect(readAgentField(typing, undefined)).toEqual(['']);
+  });
+
+  // What breaks this: a message typed into its approval, whose Enter answers it.
+  it('asks while a dialog stands in place of its prompt', () => {
+    const { command, commandNarrow, question, typing } = zcode;
+    for (const rows of [command, commandNarrow, question, typing]) {
+      expect(asksOnScreen(rows, 'zcode'), rows.join('\n')).toBe(true);
+    }
+    expect(asksOnScreen(zcode.working, 'zcode')).toBe(false);
+    expect(asksOnScreen(zcode.stopped, 'zcode')).toBe(false);
+  });
 });
 
 describe('Qwen Code', () => {

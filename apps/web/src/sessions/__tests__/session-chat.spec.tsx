@@ -1250,6 +1250,29 @@ describe('questions the agent asks', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: an answer the agent took only a part of, back on the card
+  // with no word on why; or that said of the next question too.
+  it('says that the agent did not take the answer, of that question alone', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    chat.connect(() => {});
+    const asked = lone.replace('"questions"', '"dialog":"zcode","questions"');
+    chat.apply({ reset: true, entries: [prompt, asked] });
+    render(<SessionChat chat={chat} agent="zcode" readOnly={false} />);
+    const own = screen.getByLabelText('common.chat.question.ownAnswerLabel');
+    chat.setField(['nothing of it']);
+    fireEvent.change(own, { target: { value: 'Only icons' } });
+    fireEvent.keyDown(own, { key: 'Enter' });
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
+    const result = { type: 'tool_result', tool_use_id: 'q2', content: 'Tokens' };
+    const next = entry({ type: 'user', uuid: 'r2', message: { role: 'user', content: [result] } });
+    act(() => chat.apply({ reset: false, entries: [next] }));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
   // What breaks this: a guest's answer, or Stop, that goes nowhere without a word;
   // or a draft blamed for a question that went away.
   it('says why nothing went where a held-back question cannot be opened, and only then', () => {
@@ -2424,6 +2447,37 @@ describe('permissions the agent waits on', () => {
     '',
     ' Esc to cancel · Tab to amend',
   ];
+
+  // What breaks this: Escape doing nothing on a dialog whose one refusal lets
+  // the agent go on, with the card's foot saying that it denies.
+  it('is refused by Escape where the agent goes on after it too', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [prompt, call] });
+    const zcode = permissionPromptOf('zcode');
+    if (!zcode) throw new Error('ZCode reads a permission dialog');
+    const inside = [
+      ' Remove the build output',
+      ' rm -rf dist',
+      '   Allow once',
+      '   Always allow in this project',
+      ' > Deny',
+      ' Up/Down choose, Enter confirms, Esc denies',
+    ];
+    const box = [
+      ` ┌─Approval required: Bash${'─'.repeat(35)}┐`,
+      ...inside.map((row) => ` │${row.padEnd(60)}│`),
+      ` └${'─'.repeat(60)}┘`,
+    ];
+    chat.setPermission(readPermissionPrompt(zcode, box));
+    render(<SessionChat chat={chat} agent="zcode" readOnly={false} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /allowOnce/ }), { key: 'Escape' });
+    act(() => vi.runAllTimers());
+    expect(typed).toEqual(['\u001b']);
+    expect(screen.getByText(/permission\.declined/)).toBeTruthy();
+  });
 
   function waiting(clear?: { keys: string; settleMs: number }) {
     vi.useFakeTimers();

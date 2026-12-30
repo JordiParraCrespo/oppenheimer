@@ -1,6 +1,7 @@
 import { type ChatPermissionPrompt, readPermissionPrompt } from '@oppenheimer/frontend-consumer';
 import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import type { Terminal } from '@xterm/xterm';
+import { goesOn } from './screen-rows';
 import { watchScreen } from './screen-watch';
 
 /**
@@ -26,7 +27,7 @@ export function bindPermissionPrompt(
     for (let row = 0; row < term.rows; row++) {
       const line = buffer.getLine(buffer.baseY + row);
       const text = line?.translateToString(false) ?? '';
-      if (line?.isWrapped && rows.length > 0) rows[rows.length - 1] += text;
+      if (line?.isWrapped && goesOn(rows.at(-1), text)) rows[rows.length - 1] += text;
       else {
         rows.push(text);
         starts.push(row);

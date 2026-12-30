@@ -1,9 +1,11 @@
 import { SessionChat } from '@oppenheimer/frontend-consumer';
-import { stopOf } from '@oppenheimer/shared/agents';
+import { stopOf, stopQuitsMsOf } from '@oppenheimer/shared/agents';
+import { permissionPromptOf } from '@oppenheimer/shared/sessions';
 import { Terminal } from '@xterm/xterm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bindAgentActivity } from '../session-terminal/lib/agent-activity';
 import { bindFeedbackDraft } from '../session-terminal/lib/feedback-draft';
+import { bindPermissionPrompt } from '../session-terminal/lib/permission-prompt';
 import { chatWatchers, connectChat } from '../session-terminal/lib/terminal-chat';
 
 /**
@@ -96,6 +98,18 @@ it('stops an agent with its own key, over the stream the terminal types on', () 
   release();
 });
 
+// What breaks this: Hermes' second Ctrl+C typed at once, which quits it, since
+// the chat was never told to hold it back.
+it('holds back a second Stop that would quit the agent', () => {
+  const chat = new SessionChat();
+  const send = vi.fn();
+  connectChat({ chat, stop: stopOf('hermes'), stopQuitsMs: stopQuitsMsOf('hermes') }, { send });
+  chat.apply({ reset: true, entries: [prompt] });
+  chat.interrupt();
+  chat.interrupt();
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
 // What breaks this: a title that filled the row to its last cell read with its
 // words run together, or the card not read at all.
 it('reads the feedback Claude Code drafted, whole where the screen wrapped it', async () => {
@@ -117,5 +131,81 @@ it('reads the feedback Claude Code drafted, whole where the screen wrapped it', 
   );
   await vi.advanceTimersByTimeAsync(300);
   expect(title).toBe('Took write actions again');
+  unbind();
+});
+
+// What breaks this: a dialog drawn to the last column of every row, as ZCode's
+// is, read as one long line that no rule knows.
+it('reads a dialog whose rows fill the screen, each of which xterm takes for wrapped', async () => {
+  const cols = 60;
+  const rows = [
+    // Text to its last cell, with the box right under it.
+    `   Tool Bash ${'.'.repeat(cols - 13)}`,
+    ` ┌─Approval required: Bash${'─'.repeat(33)}┐`,
+    ...[
+      ' mkdir -p one-dir',
+      '   Allow once',
+      '   Always allow in this project',
+      ' > Deny',
+      ' Up/Down choose, Enter confirms, Esc denies',
+    ].map((row) => ` │${row.padEnd(57)}│`),
+    ` └${'─'.repeat(57)}┘`,
+  ];
+  const chat = new SessionChat();
+  chat.connect(() => {});
+  const setField = vi.spyOn(chat, 'setField');
+  const { activity, permission } = chatWatchers({
+    chat,
+    agent: 'zcode',
+    permission: permissionPromptOf('zcode'),
+  });
+  if (!activity || !permission) throw new Error('a chat over a terminal reads its agent');
+  const term = new Terminal({ cols, rows: rows.length, allowProposedApi: true });
+  const unbind = [
+    bindAgentActivity(term, activity),
+    bindPermissionPrompt(term, permission.spec, permission.onPermission),
+  ];
+  term.write(`\u001b[2J\u001b[H${rows.map((row) => row.padEnd(cols)).join('')}`);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(term.buffer.active.getLine(2)?.isWrapped).toBe(true);
+  expect(chat.snapshot().asking).toBe('open');
+  expect(chat.snapshot().permission?.detail).toEqual(['mkdir -p one-dir']);
+
+  // Under a box, a row that starts with no edge of its own.
+  const working = [` ╰${'─'.repeat(57)}╯`, '  ⠹ esc to interrupt'];
+  term.write(`\u001b[2J\u001b[H${working.map((row) => row.padEnd(cols)).join('')}`);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(term.buffer.active.getLine(1)?.isWrapped).toBe(true);
+  expect(chat.snapshot().activity).not.toBeNull();
+
+  // What its field holds: the Enter that would send words it does not is kept back.
+  const edges = (said: string) => ` │ ${said.padEnd(56)}│`;
+  const typing = [edges('Other: blu'), edges('Type custom answer. Enter accepts, Esc cancels.')];
+  term.write(`\u001b[2J\u001b[H${typing.map((row) => row.padEnd(cols)).join('')}`);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(setField).toHaveBeenLastCalledWith([' blu']);
+  for (const stop of unbind) stop();
+});
+
+// What breaks this: a row that ends on the screen's last cell read as one with the next.
+it('keeps the rows of a dialog apart', async () => {
+  const spec = permissionPromptOf('qwen');
+  if (!spec) throw new Error('Qwen Code asks');
+  const term = new Terminal({ cols: 60, rows: 12, allowProposedApi: true });
+  let options: number | undefined;
+  const unbind = bindPermissionPrompt(term, spec, (permission) => {
+    options = permission?.options.length;
+  });
+  const dialog = [
+    // To the last cell of its row, and not wrapped.
+    `   rm -r ${'x'.repeat(51)}`,
+    "   Allow execution of: 'rm'?",
+    '',
+    '   › 1. Yes, allow once',
+    '     2. No, suggest changes (esc)',
+  ];
+  term.write(`${dialog.join('\r\n')}\r\n\r\n  ⠏ Waiting for user confirmation...`);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(options).toBe(2);
   unbind();
 });

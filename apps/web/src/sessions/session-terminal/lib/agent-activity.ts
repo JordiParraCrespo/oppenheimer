@@ -5,6 +5,7 @@ import {
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
+  readAgentField,
 } from '@oppenheimer/frontend-consumer';
 import type { Terminal } from '@xterm/xterm';
 import { screenRows } from './screen-rows';
@@ -19,23 +20,27 @@ export interface AgentActivityWatch {
   onAtRest: (atRest: boolean, failure: string | null) => void;
   /** The question it ends on (`readAgentAsking`); none when it asks nothing. */
   onAsking: (asking: ChatAsking | null) => void;
+  /** What its field for the person's own words holds (`readAgentField`). */
+  onField: (field: readonly string[] | null | undefined) => void;
 }
 
 /** Reads the agent's screen off the grid as output lands, the way `agent` draws it. */
 export function bindAgentActivity(
   term: Terminal,
-  { agent, onActivity, onAtRest, onAsking }: AgentActivityWatch,
+  { agent, onActivity, onAtRest, onAsking, onField }: AgentActivityWatch,
 ): () => void {
   const stop = watchScreen(term, () => {
     const rows = screenRows(term);
     onActivity(readAgentActivity(rows, agent));
     onAtRest(readAgentAtRest(rows, agent), readAgentFailure(rows, agent));
     onAsking(readAgentAsking(rows, agent));
+    onField(readAgentField(rows, agent));
   });
   return () => {
     stop();
     onActivity(null);
     onAtRest(false, null);
     onAsking(null);
+    onField(undefined);
   };
 }

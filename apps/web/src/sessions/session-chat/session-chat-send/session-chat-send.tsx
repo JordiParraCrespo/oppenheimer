@@ -115,6 +115,8 @@ export function SessionChatSend({
   const [refusal, setRefusal] = useState<string | null>(null);
   // The question an answer did not open: said while the agent holds it back.
   const [closed, setClosed] = useState<string | null>(null);
+  // The question whose agent did not take what was typed.
+  const [lost, setLost] = useState<string | null>(null);
   // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
@@ -131,6 +133,7 @@ export function SessionChatSend({
     closed !== null && closed === asked && state.asking === 'held'
       ? t('sessions.chat.question.closed')
       : null;
+  const notTaken = lost !== null && lost === asked ? t('sessions.chat.question.lost') : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
@@ -169,9 +172,11 @@ export function SessionChatSend({
   ): boolean {
     setRefusal(null);
     setClosed(null);
+    setLost(null);
     const went = keys((why) => {
       onDropped?.();
       if (why === 'closed') setClosed(asked);
+      if (why === 'lost') setLost(asked);
     });
     const { asking, answering } = chat.snapshot();
     if (!went && asking === 'held' && !answering) setClosed(asked);
@@ -231,7 +236,7 @@ export function SessionChatSend({
         />
       ) : null}
       <ErrorAlert
-        message={refusal ?? notOpened ?? tooEarly}
+        message={refusal ?? notOpened ?? notTaken ?? tooEarly}
         onDismiss={() => {
           setRefusal(null);
           setClosed(null);

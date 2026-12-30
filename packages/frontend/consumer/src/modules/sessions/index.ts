@@ -7,6 +7,7 @@ export {
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
+  readAgentField,
 } from './chat/agent-screens';
 export {
   answerTextOf,
@@ -47,7 +48,7 @@ export {
   readFeedbackDraft,
 } from './chat/feedback-draft';
 export { patchOfEdits } from './chat/file-patch';
-export { type PermissionChoice, permissionChoices } from './chat/permission-choices';
+export { dismissalOf, type PermissionChoice, permissionChoices } from './chat/permission-choices';
 export {
   type ChatPendingPermission,
   type ChatPermissionPrompt,

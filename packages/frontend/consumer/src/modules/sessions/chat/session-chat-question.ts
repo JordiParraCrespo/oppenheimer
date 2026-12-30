@@ -20,9 +20,10 @@ interface Prompt {
 
 /**
  * Why an answer was not typed: the question stayed closed, or it (or the
- * terminal) went before the answer could be.
+ * terminal) went before the answer could be. `lost`: the agent did not take what
+ * was typed, and still asks.
  */
-export type AnswerDropped = 'closed' | 'gone';
+export type AnswerDropped = 'closed' | 'gone' | 'lost';
 
 /** An answer to a question on the screen: its keys, and what it needs to know. */
 export interface QuestionAnswer {

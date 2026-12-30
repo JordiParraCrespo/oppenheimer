@@ -1774,7 +1774,8 @@
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta",
-        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo."
+        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
+        "lost": "El agente no recibió la respuesta completa. Envíala otra vez o responde en el terminal."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",
@@ -1803,6 +1804,7 @@
         "opening": "Respondiendo…",
         "allowed": "Permitido · {{agent}} sigue",
         "denied": "Denegado · {{agent}} se detiene aquí",
+        "declined": "Denegado · {{agent}} continúa",
         "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
         "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
       },

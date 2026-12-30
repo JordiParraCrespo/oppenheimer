@@ -82,7 +82,12 @@ func (c *reading) said(m message, id, at string) [][]byte {
 			thought, _ := chat.Truncate(m.reasoning, chat.TextMax)
 			blocks = append(blocks, chat.Block{Type: "thinking", Thinking: thought})
 		}
-		if text := textOf(m.content); strings.TrimSpace(text) != "" {
+		text := textOf(m.content)
+		if m.failure != "" {
+			// Its own words say only that the message was not processed.
+			text = strings.TrimSpace(text + "\n\n**Error**: " + m.failure)
+		}
+		if strings.TrimSpace(text) != "" {
 			clipped, cut := chat.Truncate(text, chat.TextMax)
 			blocks = append(blocks, chat.Block{Type: "text", Text: clipped, Truncated: cut})
 		}
@@ -97,9 +102,16 @@ func (c *reading) said(m message, id, at string) [][]byte {
 			return nil
 		}
 		text := textOf(m.content)
-		content, cut := chat.Truncate(outputOf(text), chat.ToolResultMax)
+		output, isError := outputOf(text), failed(text)
+		if c.names[callID] == questionCall {
+			if said, ok := answersOf(text); ok {
+				output = said
+			}
+			isError = isError || dismissed(text)
+		}
+		content, cut := chat.Truncate(output, chat.ToolResultMax)
 		return chat.UserEntry(id, at, []chat.Block{{
-			Type: "tool_result", ToolUseID: callID, IsError: failed(text), Content: content, Truncated: cut,
+			Type: "tool_result", ToolUseID: callID, IsError: isError, Content: content, Truncated: cut,
 		}})
 	}
 	return nil
@@ -142,11 +154,16 @@ func (c *reading) calls(m message) []chat.Block {
 // toolUses is a Hermes call as the chat knows it: its commands as `Bash`,
 // its file reads, writes and replacements as `Read`, `Write` and `Edit`, a
 // patch as an `Edit` per file (Codex's format, which Hermes' `patch` takes
-// in its `patch` mode), its search as `Grep` and its task list as
-// `TodoWrite`. Any other call keeps its name and its arguments. Read off
-// hermes-agent's tool schemas (`tools/`).
+// in its `patch` mode), its searches as `Grep` and `WebSearch`, its task
+// list as `TodoWrite`, and a question the console can answer as
+// `AskUserQuestion` (`question.go`). Any other call keeps its name and its
+// arguments. Read off hermes-agent's tool schemas (`tools/`).
 func toolUses(name string, args map[string]any) []chat.ToolUse {
 	switch name {
+	case questionCall:
+		if input, ok := questionInput(args); ok {
+			return []chat.ToolUse{{Name: chat.QuestionTool, Input: input}}
+		}
 	case "terminal":
 		return []chat.ToolUse{{Name: "Bash", Input: map[string]any{"command": args["command"]}}}
 	case "read_file":
@@ -244,14 +261,20 @@ func notRun(text string) bool {
 
 // outputOf is a tool's reply as the chat shows a result: its terminal's
 // `output` and `error` as text, a command's output as a person would read it;
-// any other reply as it came.
+// any other reply as it came. Of a command it did not run, what it says of that
+// to the person, not to the model.
 func outputOf(text string) string {
 	var reply struct {
-		Output *string `json:"output"`
-		Error  string  `json:"error"`
+		Output  *string `json:"output"`
+		Error   string  `json:"error"`
+		Status  string  `json:"status"`
+		Summary string  `json:"user_summary"`
 	}
 	if json.Unmarshal([]byte(strings.TrimSpace(text)), &reply) != nil || reply.Output == nil {
 		return text
+	}
+	if reply.Status == "blocked" && reply.Summary != "" {
+		return reply.Summary
 	}
 	return strings.TrimSpace(strings.Join([]string{*reply.Output, reply.Error}, "\n"))
 }

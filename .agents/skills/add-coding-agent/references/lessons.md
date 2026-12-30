@@ -240,6 +240,19 @@ to `SKILL.md`.
   Antigravity's labels go on at the screen's edge, not under their start; both
   made a dialog unreadable on a phone only.
 
+- **A field can drop a paste.** ZCode's own-words field takes neither a
+  bracketed paste nor a key that comes before it has drawn the last one: its
+  keys are one write a character (`zcodeQuestionKeys`), and on a busy host some
+  were lost at any pace, so the chat reads the field back (`answer-typing.ts`).
+- **A box as wide as the screen reads as wrapped.** xterm marks ZCode's
+  full-width rows as going on to the next, and joined they are no box:
+  `screenRows` keeps rows apart where one ends in a box's edge or blanks.
+- **A turn stopped in a tool call may write no end.** ZCode leaves the call
+  running and says it stopped only in a hidden message; unread, the chat
+  works for good and holds every message after it.
+- **A second Stop can quit.** Ctrl+C in Hermes stops a turn and, at rest or
+  twice in two seconds, leaves the CLI: `stopQuitsMs` in its catalog entry has the chat wait.
+
 ## 7. Proving it live
 
 - **Stand-ins prove wiring, not flags.** Every bug in §1, and the joined

@@ -226,7 +226,7 @@ function ChoiceRow({
       >
         {n}
       </span>
-      <span className="min-w-0 flex-1 text-[14px] leading-[1.35]">
+      <span className="min-w-0 flex-1 text-[14px] leading-[1.35] break-words">
         <span className="font-medium">{label}</span>
         {description ? <span className="ml-1.5 text-[13px] text-fg-subtle">{description}</span> : null}
       </span>

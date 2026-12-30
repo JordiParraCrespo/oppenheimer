@@ -23,7 +23,7 @@ export type PermissionChoiceKind = 'once' | 'always' | 'deny' | 'decline' | 'bac
 export interface PermissionChoiceRule {
   kind: PermissionChoiceKind;
   label: RegExp;
-  /** The key bound to it; none picks it by its number, or by the arrows in a row (`across`). */
+  /** The key bound to it; none picks it by its number, or by the arrows in a row (`across`) or a list with no numbers (`box.stacked`). */
   key?: string;
 }
 
@@ -87,6 +87,19 @@ export interface PermissionPromptSpec {
   leftOut?: RegExp;
   /** It draws only the start of a long command. */
   startsOnly?: boolean;
+  /** The dialog is a box, its options inside it (Hermes, ZCode). */
+  box?: {
+    /** Its options have no number: the arrows and Enter pick one, and a digit does nothing. */
+    stacked: boolean;
+    /** The line that closes it: under its options in the box, or right under the box. */
+    foot: RegExp;
+    /** What it puts at the end of what it asks about when it left out the rest. */
+    more: RegExp;
+    /** How many cells of it are drawn before that, where a whole one could end the same way: a wide character is two. */
+    cutAt?: number;
+    /** The lines under what it asks about that say what "always" would allow. */
+    scope?: RegExp;
+  };
 }
 
 const TAB = '\t';
@@ -279,6 +292,59 @@ const GROK: PermissionPromptSpec = {
   radio: { keys: /^\d(?:\/\d)?:select\b/ },
 };
 
+/**
+ * ZCode 4.0.0 (CLI 0.18.0), read off its TUI's source (`app-approval.ts`,
+ * `app-approval-panel.tsx`) and watched in tmux (a command, a new file, an
+ * edit). A box with the tool in its top edge: why, the command or the call's
+ * input as JSON, cut at 120 cells, what "always" would allow, then the options,
+ * with no numbers and the cursor on Deny as it opens. The arrows stop at the
+ * first and the last. Refusing one call lets the turn go on.
+ */
+const ZCODE: PermissionPromptSpec = {
+  titles: [/^Approval required: \S/],
+  choices: [
+    { kind: 'once', label: /^Allow once$/ },
+    { kind: 'always', label: /^Always allow(?: Computer Use)? in this project$/ },
+    { kind: 'decline', label: /^Deny$/, key: ESCAPE },
+  ],
+  amend: null,
+  detailAt: 'below',
+  noise: /^(?:Tool has side effects and|\S+(?: \S+)?) requires approval$/,
+  startsOnly: true,
+  box: {
+    stacked: true,
+    foot: /^Up\/Down choose, Enter confirms\b/,
+    more: /\.\.\.$/,
+    cutAt: 118, // Of 120, where a wide character may not fit.
+    scope: /^(?:Exact command only|Command prefix): /,
+  },
+};
+
+/**
+ * Hermes 1.1.0, watched in tmux (a command its patterns flag). A box headed
+ * "Dangerous Command" with the command, options where a digit answers at once,
+ * and why it asks under them. Refusing one call lets the turn go on. Its cards
+ * for a scheduled job have another heading, and stay the terminal's.
+ */
+const HERMES: PermissionPromptSpec = {
+  // One cell may still hold what was there before: tmux gives the sign one, the browser two.
+  titles: [/^⚠\uFE0F?\S?\s+Dangerous Command$/u],
+  choices: [
+    { kind: 'once', label: /^Allow once$/ },
+    { kind: 'always', label: /^(?:Allow for this session|Add to permanent allowlist)$/ },
+    { kind: 'decline', label: /^Deny$/ },
+    { kind: 'mode', label: /^Show full command$/ },
+  ],
+  amend: null,
+  detailAt: 'below',
+  startsOnly: true,
+  box: {
+    stacked: false,
+    foot: /^\s*↑\/↓ to select, Enter to confirm\b/u,
+    more: /(?:…|\.\.\.)\s*\((?:choose Show full command|command truncated\b.*)\)$/u,
+  },
+};
+
 const PERMISSION_PROMPTS: Partial<Record<CodingAgentId, PermissionPromptSpec>> = {
   'claude-code': CLAUDE_CODE,
   codex: CODEX,
@@ -286,6 +352,8 @@ const PERMISSION_PROMPTS: Partial<Record<CodingAgentId, PermissionPromptSpec>> =
   opencode: OPENCODE,
   qwen: QWEN,
   grok: GROK,
+  zcode: ZCODE,
+  hermes: HERMES,
 };
 
 /** How `agent`'s permission dialog reads, or undefined for one the console does not answer. */
@@ -301,7 +369,7 @@ export interface PermissionOption {
   kind: PermissionChoiceKind | null;
   /** Its place in the dialog, from 0, in screen order. */
   index: number;
-  /** The key bound to it, or none to pick it by its number, or by the arrows in a row. */
+  /** The key bound to it, or none to pick it by its number, or by the arrows in a row or a list with no numbers. */
   key: string | null;
 }
 
@@ -317,6 +385,8 @@ export interface KeyedPermission {
   amendKey: string | null;
   /** Its options are one row, picked with the arrows and Enter. */
   across?: boolean;
+  /** Its options are a list with no numbers, picked with the arrows and Enter. */
+  stacked?: boolean;
   /** A note goes in as one paste (`PermissionPromptSpec.pastesNote`). */
   pastesNote?: boolean;
 }
@@ -327,7 +397,7 @@ export const PERMISSION_KEY_GAP_MS = 120;
 /**
  * The keys that pick `choice` (an option's index) on a dialog on screen, one
  * write each. A bound key, the option's number, or the arrows to it along a
- * row and Enter. With a note and a
+ * row, or down a list with no numbers, and Enter. With a note and a
  * dialog that takes one in place: the arrows to the option from the cursor,
  * the key that opens its field, the words on one line, Enter. A note the
  * dialog cannot take is the caller's to send as the next message, once the
@@ -349,5 +419,6 @@ export function permissionChoiceKeys(
     return [...arrows(DOWN, UP), ...open, dialog.pastesNote ? pasted(words) : words, ENTER];
   }
   if (option.key) return [option.key];
-  return dialog.across ? [...arrows(RIGHT, LEFT), ENTER] : [String(option.index + 1)];
+  if (dialog.across) return [...arrows(RIGHT, LEFT), ENTER];
+  return dialog.stacked ? [...arrows(DOWN, UP), ENTER] : [String(option.index + 1)];
 }

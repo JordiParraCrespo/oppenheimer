@@ -1,4 +1,4 @@
-import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
+import { bracketedOf, stopAgainMsOf, stopOf, stopQuitsMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { speedOf } from '../chat-timing';
@@ -3180,6 +3180,208 @@ describe('a question held back until the prompt is empty', () => {
     quick.chat.interrupt();
     await vi.advanceTimersByTimeAsync(500);
     expect(quick.typed).toEqual(['look', '\r']);
+  });
+
+  const asking = (dialog: string) =>
+    JSON.stringify(
+      assistant('q1', [
+        {
+          type: 'tool_use',
+          id: 'q1',
+          name: 'AskUserQuestion',
+          input: { dialog, questions: [{ question: 'Which?', options: [{ label: 'Zero' }] }] },
+        },
+      ]),
+    );
+  const answered = JSON.stringify(
+    user('r1', [{ type: 'tool_result', tool_use_id: 'q1', content: 'Zero' }]),
+  );
+
+  describe('with Hermes, which a second Ctrl+C or one at its prompt quits', () => {
+    const CTRL_C = '\u0003';
+    const inTurn = () => {
+      const chat = new SessionChat();
+      const typed: string[] = [];
+      const agent = { stop: stopOf('hermes'), stopQuitsMs: stopQuitsMsOf('hermes') };
+      const release = chat.connect((data) => typed.push(data), undefined, agent);
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go'))] });
+      return { chat, typed, release };
+    };
+
+    /** Time passing over a screen that goes on moving, as a turn's does. */
+    const pass = (chat: SessionChat, ms: number) => {
+      for (let left = ms; left > 0; left -= 100) {
+        chat.setActivity({ verb: null, detail: null });
+        vi.advanceTimersByTime(Math.min(100, left));
+      }
+    };
+
+    // What breaks this: two of them held while the link is down and typed
+    // together once it is back.
+    it('counts from when the key can have arrived, on a link that was down', () => {
+      const { chat, typed } = inTurn();
+      pass(chat, 300);
+      chat.interrupt();
+      vi.advanceTimersByTime(2400);
+      chat.interrupt();
+      pass(chat, 2400);
+      expect(typed).toEqual([CTRL_C]);
+      pass(chat, 200);
+      expect(typed).toEqual([CTRL_C, CTRL_C]);
+
+      const dropped = vi.fn();
+      chat.interrupt(dropped);
+      vi.advanceTimersByTime(5000);
+      expect(typed).toHaveLength(2);
+      expect(dropped).toHaveBeenCalledWith('gone');
+    });
+
+    // What breaks this: the second press of a double click typed at once.
+    it('holds a second Stop until it is safe, and lets go of it if the turn is over', () => {
+      const { chat, typed } = inTurn();
+      expect([chat.interrupt(), chat.interrupt()]).toEqual([true, true]);
+      pass(chat, 2000);
+      chat.interrupt();
+      expect(typed).toEqual([CTRL_C]);
+      pass(chat, 500);
+      expect(typed).toEqual([CTRL_C, CTRL_C]);
+
+      chat.interrupt();
+      chat.setAtRest(true);
+      pass(chat, 5000);
+      expect(typed).toHaveLength(2);
+    });
+
+    // What breaks this: Stop pressed on the message that went as soon as the
+    // last turn was stopped, taken for that turn's and lost.
+    it('stops the next turn too, once it may', () => {
+      const { chat, typed } = inTurn();
+      chat.interrupt();
+      chat.apply({ reset: false, entries: [JSON.stringify(user('u2', 'Then this'))] });
+      chat.interrupt();
+      expect(typed).toHaveLength(1);
+      pass(chat, 2500);
+      expect(typed).toEqual([CTRL_C, CTRL_C]);
+    });
+
+    // What breaks this: a Stop on a message just sent, its screen not read yet,
+    // typed at the prompt or lost.
+    it('waits for the screen to leave the prompt', () => {
+      const { chat, typed } = inTurn();
+      chat.setAtRest(true);
+      expect(chat.interrupt()).toBe(true);
+      expect(typed).toEqual([]);
+      chat.setAtRest(false);
+      pass(chat, 1000);
+      expect(typed).toEqual([CTRL_C]);
+    });
+
+    // What breaks this: the second press of a double click stopping the message
+    // that went after the turn it was for.
+    it('lets go of a Stop whose turn is over, though another is on', () => {
+      const { chat, typed } = inTurn();
+      chat.interrupt();
+      chat.interrupt();
+      chat.apply({ reset: false, entries: [JSON.stringify(user('u2', 'Then this'))] });
+      pass(chat, 5000);
+      expect(typed).toEqual([CTRL_C]);
+
+      chat.interrupt();
+      chat.interrupt();
+      pass(chat, 2400);
+      chat.setAtRest(true);
+      pass(chat, 200);
+      expect(typed).toEqual([CTRL_C, CTRL_C]);
+    });
+
+    // What breaks this: the second press of Dismiss stopping the work that
+    // goes on after the question.
+    it('lets go of a Dismiss whose question is gone', () => {
+      const { chat, typed } = inTurn();
+      chat.apply({ reset: false, entries: [asking('hermes')] });
+      chat.interrupt();
+      chat.interrupt();
+      chat.apply({ reset: false, entries: [answered] });
+      pass(chat, 5000);
+      expect(typed).toEqual([CTRL_C]);
+    });
+
+    it('leaves other agents their key at once, at the prompt too', () => {
+      const chat = new SessionChat();
+      const typed: string[] = [];
+      chat.connect((data) => typed.push(data), undefined, { stop: stopOf('claude-code') });
+      chat.setAtRest(true);
+      chat.interrupt();
+      chat.interrupt();
+      expect(typed).toEqual(['\u001b', '\u001b']);
+    });
+
+    it('types nothing into a terminal that went away meanwhile', () => {
+      const { chat, typed, release } = inTurn();
+      const dropped = vi.fn();
+      chat.interrupt();
+      chat.interrupt(dropped);
+      release();
+      pass(chat, 5000);
+      expect(typed).toHaveLength(1);
+      expect(dropped).toHaveBeenCalledWith('gone');
+    });
+  });
+
+  // What breaks this: a page out of sight, whose late timers let every key of
+  // an answer go at once: ZCode's field keeps the first letter of them.
+  it('types a key of an answer only after the last, and stops with the terminal', () => {
+    const typedAt: number[] = [];
+    const chat = new SessionChat();
+    const release = chat.connect(() => typedAt.push(Date.now()));
+    const questions = [{ multiSelect: false, options: ['Red'] }] as unknown as Parameters<
+      SessionChat['answer']
+    >[0];
+    const dropped = vi.fn();
+    chat.answer(questions, [{ picks: [], other: 'blue' }], 'zcode', dropped);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(130);
+    expect(typedAt).toHaveLength(3);
+    release();
+    vi.advanceTimersByTime(5000);
+    expect(typedAt).toHaveLength(3);
+    expect(dropped).toHaveBeenCalledWith('gone');
+  });
+
+  // What breaks this: words sent with letters missing, since the chat was never
+  // told what the field holds, or a card that does not say why they were not.
+  it('sends no words that the field does not show', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    const questions = [{ multiSelect: false, options: ['Red'] }] as unknown as Parameters<
+      SessionChat['answer']
+    >[0];
+    const dropped = vi.fn();
+    chat.setField(null);
+    chat.answer(questions, [{ picks: [], other: 'blue' }], 'zcode', dropped);
+    vi.advanceTimersByTime(20);
+    chat.setField(['blu']);
+    vi.advanceTimersByTime(60_000);
+    expect(typed).not.toContain('\r');
+    expect(dropped).toHaveBeenCalledWith('lost');
+  });
+
+  // What breaks this: the rest of an answer typed into the prompt, once the
+  // question was answered in the terminal.
+  it('stops typing an answer when its question is gone', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asking('zcode')] });
+    const questions = [{ multiSelect: false, options: ['Zero'] }] as unknown as Parameters<
+      SessionChat['answer']
+    >[0];
+    chat.answer(questions, [{ picks: [], other: 'blue' }], 'zcode');
+    vi.advanceTimersByTime(70);
+    chat.apply({ reset: false, entries: [answered] });
+    vi.advanceTimersByTime(5000);
+    expect(typed).toEqual(['o', '\u0015']);
   });
 
   // What breaks this: a guest's Dismiss on Grok's question typed as Escape,

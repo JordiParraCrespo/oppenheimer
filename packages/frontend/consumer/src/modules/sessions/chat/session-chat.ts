@@ -13,7 +13,7 @@
  * a line this does not recognise is skipped, never an error.
  */
 
-import { type CodingAgentClear, stopOf } from '@oppenheimer/shared/agents';
+import { type CodingAgentClear, stopOf, stopQuitsMsOf } from '@oppenheimer/shared/agents';
 import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
@@ -24,6 +24,7 @@ import {
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
 import type { ChatAsking } from './agent-screens';
+import { typeAnswer } from './answer-typing';
 import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
@@ -198,6 +199,10 @@ export function holdsQueue(state: Pick<ChatState, 'starting' | 'asking' | 'pasti
 
 /** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
+/** How long the screen of an agent takes to say that it left its prompt for a turn. */
+const REREAD_MS = 1000;
+/** A working agent's screen moves more often than this; one that does not is behind a link that is down. */
+const SILENT_MS = 1500;
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
 /**
@@ -236,6 +241,7 @@ export class SessionChat {
   private bracketed = false;
   private stop = ESCAPE;
   private stopAgainMs: number | null = null;
+  private stopQuitsMs: number | null = null;
   private readonly queue = new MessageQueue({
     turns: () => this.state.turns,
     queued: () => this.state.queued,
@@ -285,6 +291,13 @@ export class SessionChat {
   private failure: string | null = null;
   /** The turn the person last pressed Stop in. */
   private stoppedTurn: string | null = null;
+  /** When Stop's key went: a terminal whose link was down sends it once that is back. */
+  private stoppedAt = 0;
+  /** When the screen was last read. */
+  private readAt = 0;
+  private field: readonly string[] | null | undefined;
+  /** A Stop pressed while its key would have quit the agent, on its way. */
+  private stopLater: ReturnType<typeof setTimeout> | null = null;
   /** How the turns the transcript left open ended, by the turn. */
   private readonly endings = new Map<string, TurnEnd>();
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
@@ -593,7 +606,8 @@ export class SessionChat {
    * `clear` empties the agent's prompt before a message, its files, or an answer to
    * a question held back (`clearOf`, Claude Code's Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
    * `stop` is the key that stops a turn (`stopOf`, Grok's Ctrl+C), pressed again
-   * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's).
+   * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's), and never twice within
+   * `stopQuitsMs` (`stopQuitsMsOf`, Hermes').
    */
   connect(
     type: (data: string, sending?: string) => void,
@@ -604,6 +618,7 @@ export class SessionChat {
       bracketed = false,
       stop = ESCAPE,
       stopAgainMs,
+      stopQuitsMs,
       askImage,
     }: {
       interruptible?: boolean;
@@ -611,6 +626,7 @@ export class SessionChat {
       bracketed?: boolean;
       stop?: string;
       stopAgainMs?: number;
+      stopQuitsMs?: number;
       askImage?: (ref: ChatImageRef) => void;
     } = {},
   ): () => void {
@@ -622,6 +638,7 @@ export class SessionChat {
     this.bracketed = bracketed;
     this.stop = stop;
     this.stopAgainMs = stopAgainMs ?? null;
+    this.stopQuitsMs = stopQuitsMs ?? null;
     this.askOlder = askOlder ?? null;
     this.images.connect(askImage ?? null);
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
@@ -749,15 +766,20 @@ export class SessionChat {
     if (!type || this.state.permission) return false;
     const { keys, gapMs } = questionPickerOf(dialog);
     const asked = pendingQuestion(this.state.turns.at(-1))?.id;
+    const stands = () =>
+      !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked;
     return this.toQuestion({
-      stands: () =>
-        !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked,
+      stands,
       onDropped,
-      type: () => {
-        keys(questions, answers).forEach((key, index) => {
-          setTimeout(() => type(key), index * gapMs);
-        });
-      },
+      type: () =>
+        typeAnswer({
+          keys: keys(questions, answers),
+          gapMs,
+          type,
+          stands: () => this.type === type && stands(),
+          field: () => this.field,
+          onDropped: (why) => onDropped?.(why),
+        }),
     });
   }
 
@@ -796,26 +818,51 @@ export class SessionChat {
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    * A question is declined with the key of the agent whose picker it is
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
-   * False when it was not pressed, as from a source that cannot stop a turn;
+   * An agent that a key too many would quit gets it once that is safe (`stopQuitsMs`).
+   * False when it could not be pressed, as from a source that cannot stop a turn;
    * `onDropped` hears later that it never was.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
     if (!type || !this.state.interruptible) return false;
+    const turn = this.state.turns.at(-1)?.id;
     const asked = pendingQuestion(this.state.turns.at(-1));
     const stop = asked?.dialog ? stopOf(asked.dialog) : this.stop;
-    return this.toQuestion({
-      stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id,
-      onDropped,
-      type: () => {
-        this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
-        type(stop);
-        if (this.stopAgainMs === null) return;
-        setTimeout(() => {
-          if (this.type === type && this.busy()) type(stop);
-        }, this.stopAgainMs);
-      },
-    });
+    const quitsMs = (asked?.dialog ? stopQuitsMsOf(asked.dialog) : this.stopQuitsMs) ?? 0;
+    const stands = () => pendingQuestion(this.state.turns.at(-1))?.id === asked?.id;
+    const press = () =>
+      this.toQuestion({
+        stands,
+        onDropped,
+        type: () => {
+          this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
+          this.stoppedAt = Date.now();
+          type(stop);
+          if (this.stopAgainMs === null) return;
+          setTimeout(() => {
+            if (this.type === type && this.busy()) type(stop);
+          }, this.stopAgainMs);
+        },
+      });
+    const wait = () =>
+      Math.max(
+        this.stoppedAt + quitsMs - Date.now(),
+        quitsMs > 0 && this.rest.atRest ? REREAD_MS : 0,
+      );
+    if (this.stopLater !== null) clearTimeout(this.stopLater);
+    this.stopLater = null;
+    if (wait() <= 0) return press();
+    const whenSafe = () => {
+      this.stopLater = null;
+      // A screen that says nothing new is one the last key may not have reached yet.
+      const live = Date.now() - this.readAt < SILENT_MS;
+      const working = this.busy() && this.state.turns.at(-1)?.id === turn && !this.rest.atRest;
+      if (this.type !== type || !live || !working || !stands()) onDropped?.('gone');
+      else if (wait() > 0) this.stopLater = setTimeout(whenSafe, wait());
+      else if (!press()) onDropped?.('gone');
+    };
+    this.stopLater = setTimeout(whenSafe, wait());
+    return true;
   }
 
   /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
@@ -848,6 +895,9 @@ export class SessionChat {
    * says what the last one said publishes nothing.
    */
   setActivity(activity: ChatActivity | null): void {
+    const now = Date.now();
+    if (now - this.readAt >= SILENT_MS && this.stoppedAt > this.readAt) this.stoppedAt = now;
+    this.readAt = now;
     if (sameActivity(this.state.activity, activity)) return;
     const moved = (this.state.activity === null) !== (activity === null);
     this.publish({ ...this.state, activity });
@@ -866,6 +916,11 @@ export class SessionChat {
   setAtRest(atRest: boolean, failure: string | null = null): void {
     this.failure = failure;
     this.rest.set(atRest);
+  }
+
+  /** What the field for the person's own words holds on the screen (`readAgentField`). */
+  setField(field: readonly string[] | null | undefined): void {
+    this.field = field;
   }
 
   /**

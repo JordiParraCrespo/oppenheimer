@@ -289,12 +289,96 @@ describe("Grok's question picker", () => {
   });
 });
 
+describe('ZCode', () => {
+  const { keys, gapMs } = questionPickerOf('zcode');
+  const one = { multiSelect: false, options: ['Red', 'Blue'] };
+  const several = { multiSelect: true, options: ['Top', 'Side', 'Back'] };
+
+  // What breaks this: the review left standing, or a number taken for an answer
+  // where it only moves the cursor.
+  it('moves on from each question with Enter, and sends from the review', () => {
+    expect(
+      keys(
+        [one, several],
+        [
+          { picks: [1], other: null },
+          { picks: [0, 2], other: null },
+        ],
+      ),
+    ).toEqual(['2', '\r', '1', '3', '\r', '\r']);
+    expect(keys([one], [{ picks: [0], other: null }])).toEqual(['1', '\r', '\r']);
+  });
+
+  // What breaks this: words given in one write, of which its field keeps the first letter.
+  it('types the words of the person a character at a time', () => {
+    expect(gapMs).toBeGreaterThan(20);
+    expect(keys([one], [{ picks: [], other: 'a é' }])).toEqual([
+      'o',
+      '\u0015',
+      'a',
+      ' ',
+      'é',
+      '\r',
+      '\r',
+      '\r',
+    ]);
+    expect(keys([several], [{ picks: [1], other: 'ok' }])).toEqual([
+      '2',
+      'o',
+      '\u0015',
+      'o',
+      'k',
+      '\r',
+      '\r',
+      '\r',
+    ]);
+  });
+
+  // What breaks this: an answer of one emoji, which its field takes no part of, sent as no answer.
+  it('says where an emoji stood, which the field cannot take', () => {
+    const typed = keys([one], [{ picks: [], other: 'ok 👍🏽👩‍💻!' }]).join('');
+    expect(typed).toBe('o\u0015ok (emoji)!\r\r\r');
+    const others = keys([one], [{ picks: [], other: '𠮷野 ©👩‍⚕️ 1' }]).join('');
+    expect(others).toBe('o\u0015\ufffd野 (emoji) 1\r\r\r');
+  });
+
+  it('skips one of several left without an answer, which Enter would not leave', () => {
+    expect(keys([several], [{ picks: [], other: null }])).toEqual(['s', '\r']);
+  });
+});
+
+describe('Hermes', () => {
+  const { keys } = questionPickerOf('hermes');
+  const one = { multiSelect: false, options: ['Zero', 'None'] };
+  const several = { multiSelect: true, options: ['Zero', 'None', 'Both'] };
+
+  // What breaks this: a review Hermes does not have, whose key would land in its
+  // prompt, or words typed before the field of the last row is open.
+  it('answers each question in turn, by number or in its last row, with no review', () => {
+    expect(
+      keys(
+        [several, one],
+        [
+          { picks: [0], other: 'and 2 more' },
+          { picks: [1], other: null },
+        ],
+      ),
+    ).toEqual(['1', '4', '\r', '\u001b[200~and 2 more\u001b[201~', '\r', '2']);
+    expect(keys([several], [{ picks: [0, 2], other: null }])).toEqual(['1', '3', '\r']);
+    expect(keys([one], [{ picks: [], other: 'Mine' }])).toEqual([
+      '3',
+      '\u001b[200~Mine\u001b[201~',
+      '\r',
+    ]);
+  });
+});
+
 describe('questionPickerOf', () => {
   it('answers any agent without a picker of its own as Claude Code', () => {
     const claude = questionPickerOf('claude-code');
     expect(claude).toEqual({ keys: questionKeys, gapMs: 120 });
     expect(questionPickerOf(null)).toBe(claude);
-    expect(questionPickerOf('zcode')).toBe(claude);
+    expect(questionPickerOf('pi')).toBe(claude);
     expect(questionPickerOf('toString')).toBe(claude);
   });
 });

@@ -1,0 +1,10 @@
+---
+"@oppenheimer/runner": patch
+"@oppenheimer/shared": minor
+"@oppenheimer/frontend-consumer": minor
+"@oppenheimer/web": minor
+"@oppenheimer/design-system-web": patch
+"@oppenheimer/translations": patch
+---
+
+Hermes' and ZCode's permissions and questions are answered in the chat, and Stop stops Hermes without closing it, also when it is pressed twice. A question of Hermes' with no choices, its card for a scheduled job and a command taller than the screen are still answered in the terminal. ZCode's field for your own words takes no emoji, so it gets "(emoji)" in its place. A turn of Hermes that failed says why, and one of ZCode's stopped in the middle of a command is over in the chat, which used to stay on "Working" and hold every later message. A long command in a permission scrolls, so the answers stay on screen.

@@ -7,6 +7,9 @@ import {
 import { HighlightedCode, useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
+/** A long one scrolls, so its answers stay on screen. */
+const SCROLLS = 'max-h-56 overflow-y-auto';
+
 /**
  * What a permission asks about, the hero of its card. A command is the
  * command itself, coloured as shell, under the agent's own words for it; an
@@ -27,7 +30,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
       ...prompt.detail,
       ...(prompt.cut === 'bottom' ? ['…'] : []),
     ].join('\n');
-    return said ? <ApprovalCommand>{said}</ApprovalCommand> : null;
+    return said ? <ApprovalCommand className={SCROLLS}>{said}</ApprovalCommand> : null;
   }
 
   if (call.kind === 'command' && call.target) {
@@ -36,7 +39,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
         {call.description ? (
           <p className="m-0 text-[13px] text-fg-muted leading-snug">{call.description}</p>
         ) : null}
-        <ApprovalCommand>
+        <ApprovalCommand className={SCROLLS}>
           <HighlightedCode code={call.target} language="bash" />
         </ApprovalCommand>
       </div>
@@ -61,5 +64,5 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
     );
   }
 
-  return <ApprovalCommand>{call.target ?? call.label}</ApprovalCommand>;
+  return <ApprovalCommand className={SCROLLS}>{call.target ?? call.label}</ApprovalCommand>;
 }

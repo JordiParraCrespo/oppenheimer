@@ -278,6 +278,67 @@ function grokQuestionKeys(
   });
 }
 
+const CTRL_U = '\u0015';
+const EMOJI =
+  /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f)+/gu;
+const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
+
+/** The words as ZCode's field can take them: an emoji named, any other character of two code units marked as missing. */
+const inOneUnit = (words: string) =>
+  words
+    .replace(EMOJI, (emoji) => (ASTRAL.test(emoji) ? '(emoji)' : emoji))
+    .replace(new RegExp(ASTRAL, 'gu'), '\ufffd');
+
+/**
+ * The keys that answer ZCode's `AskUserQuestion`, one write each. Played into
+ * CLI 0.18.0 in tmux: a number moves the cursor to its option, or ticks it where
+ * several go, and Enter moves on; `s` skips it. `o` opens a field for the
+ * person's words, Enter puts them in, and one more moves on. The field takes no
+ * paste, no character of two code units, and none that comes before it has drawn
+ * the last one, so each is a write of its own; Ctrl+U first, for words an
+ * answer cut short left in it. Then a review, for a lone question too, where Enter
+ * sends.
+ */
+function zcodeQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  const keys = questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const words = other ? ['o', CTRL_U, ...Array.from(inOneUnit(other)), ENTER] : [];
+    if (question.multiSelect) {
+      const ticks = answer.picks.map((pick) => String(pick + 1));
+      return ticks.length + words.length > 0 ? [...ticks, ...words, ENTER] : ['s'];
+    }
+    return [...(other ? words : [String((answer.picks[0] ?? 0) + 1)]), ENTER];
+  });
+  return [...keys, ENTER];
+}
+
+/**
+ * The keys that answer Hermes' `clarify`, one write each. Played into 1.1.0 in
+ * tmux: one choice is answered by its number, which moves on; several are
+ * ticked by their numbers, and Enter moves on. The row after the options takes
+ * the person's words: its number, the words, Enter, with one more Enter before
+ * the words where several go. The last question sends: no review.
+ */
+function hermesQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const own = String(question.options.length + 1);
+    if (question.multiSelect) {
+      const ticks = answer.picks.map((pick) => String(pick + 1));
+      return [...ticks, ...(other ? [own, ENTER, pasted(other), ENTER] : [ENTER])];
+    }
+    return other ? [own, pasted(other), ENTER] : [String((answer.picks[0] ?? 0) + 1)];
+  });
+}
+
 const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
   keys: questionKeys,
   gapMs: QUESTION_KEY_GAP_MS,
@@ -290,6 +351,13 @@ const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
  */
 const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
 
+/**
+ * ZCode takes the person's words a character at a time, so a long answer waits
+ * this often: 20 ms lost none of them on an idle machine, and 60 two of 160 on
+ * a busy one, which the chat sees on the screen and types again.
+ */
+const ZCODE_QUESTIONS: QuestionPicker = { keys: zcodeQuestionKeys, gapMs: 60 };
+
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   'claude-code': CLAUDE_CODE_QUESTIONS,
   codex: { keys: codexQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
@@ -297,6 +365,8 @@ const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   antigravity: { keys: antigravityQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   qwen: QWEN_QUESTIONS,
   grok: { keys: grokQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  zcode: ZCODE_QUESTIONS,
+  hermes: { keys: hermesQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
 };
 
 /**

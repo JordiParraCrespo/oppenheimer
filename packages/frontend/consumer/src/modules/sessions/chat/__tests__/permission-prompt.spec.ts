@@ -1,10 +1,17 @@
 // @vitest-environment node
-import { type PermissionPromptSpec, permissionPromptOf } from '@oppenheimer/shared/sessions';
+import {
+  type PermissionPromptSpec,
+  permissionChoiceKeys,
+  permissionPromptOf,
+} from '@oppenheimer/shared/sessions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { permissionChoices } from '../permission-choices';
 import { pendingPermission, readPermissionPrompt, riskyCommand } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
 import * as grokScreens from './grok-screens';
+import * as hermesScreens from './hermes-screens';
 import * as qwenScreens from './qwen-screens';
+import * as zcodeScreens from './zcode-screens';
 
 /**
  * The permission dialog read off the bottom of the screen, and the call it
@@ -26,6 +33,8 @@ const antigravity = specOf('antigravity');
 const openCode = specOf('opencode');
 const grok = specOf('grok');
 const qwen = specOf('qwen');
+const zcode = specOf('zcode');
+const hermes = specOf('hermes');
 
 const RULE = '─'.repeat(110);
 const DOTS = '╌'.repeat(110);
@@ -990,6 +999,236 @@ describe('Grok asks', () => {
   it('is no permission while it asks a question, works, or rests', () => {
     for (const screen of [grokScreens.question, grokScreens.working, grokScreens.stopped]) {
       expect(readPermissionPrompt(grok, screen)).toBeNull();
+    }
+  });
+});
+
+const COUNT = 'for i in $(seq 1 20); do echo line $i; sleep 1; done';
+const UP = '\u001b[A';
+
+describe('ZCode asks', () => {
+  // What breaks this: a digit typed into a list that has none, or arrows walked
+  // from its first option: it opens on Deny, and Enter there refuses.
+  it('is answered with the arrows from where the cursor is, and refused with Escape', () => {
+    const prompt = readPermissionPrompt(zcode, zcodeScreens.command);
+    if (!prompt) throw new Error('ZCode asks');
+    expect(prompt.options.map(({ kind }) => kind)).toEqual(['once', 'always', 'decline']);
+    expect(permissionChoiceKeys(prompt, 0)).toEqual([UP, UP, '\r']);
+    expect(permissionChoiceKeys(prompt, 1)).toEqual([UP, '\r']);
+    expect(permissionChoiceKeys(prompt, 2)).toEqual(['\u001b']);
+    const moved = readPermissionPrompt(zcode, zcodeScreens.commandMoved);
+    expect(moved && permissionChoiceKeys(moved, 0)).toEqual(['\r']);
+  });
+
+  it('asks about the command alone, and says what "always" would allow', () => {
+    const prompt = readPermissionPrompt(zcode, zcodeScreens.commandNarrow);
+    expect(prompt?.title).toBe('Approval required: Bash');
+    expect(prompt?.options[0]?.label).toBe('Allow once');
+    expect(prompt?.detail.join(' ')).toBe(`Count ${COUNT}`);
+    expect(prompt && permissionChoices(prompt)[1]?.words).toMatch(
+      /^In this project · Exact command only: for i in/,
+    );
+    const turn = waitingOn('Bash', { command: COUNT, description: 'Count' });
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe(COUNT);
+  });
+
+  it('names the file of an edit or a new one, in the JSON it draws', () => {
+    for (const [screen, name, file] of [
+      [zcodeScreens.edit, 'Edit', 'wallet.js'],
+      [zcodeScreens.editNarrow, 'Edit', 'wallet.js'],
+      [zcodeScreens.newFile, 'Write', 'fresh.js'],
+    ] as const) {
+      const prompt = readPermissionPrompt(zcode, screen);
+      const path = `/home/dev/app/${file}`;
+      const turn = waitingOn(name, { file_path: path });
+      expect(pendingPermission(turn, prompt)?.call?.target).toBe(path);
+      const other = waitingOn(name, { file_path: '/home/dev/app/other.js' });
+      expect(pendingPermission(other, prompt)?.call).toBeNull();
+    }
+  });
+
+  // What breaks this: a worktree's path, longer than the 120 cells it draws,
+  // shown as a piece of JSON instead of the file.
+  it('knows a file by the start of its path, and none of two that start alike', () => {
+    const folder = '/home/dev/oppenheimer/f1221e30-f9b7-4794-8fee-09e01c06a21c/sessions.noindex';
+    const at = zcodeScreens.edit.findIndex((row) => row.includes('file_path'));
+    const row = (said: string) => ` │ ${said.padEnd(94)} │`;
+    const screen = [
+      ...zcodeScreens.edit.slice(0, at),
+      row(`{"file_path":"${folder}`),
+      row('/dusty-thistle/xrp-mobile/wall...'),
+      ...zcodeScreens.edit.slice(at + 2),
+    ];
+    const prompt = readPermissionPrompt(zcode, screen);
+    const path = `${folder}/dusty-thistle/xrp-mobile/wallet.js`;
+    const call = waitingOn('Edit', { file_path: path });
+    expect(pendingPermission(call, prompt)?.call?.target).toBe(path);
+    const other = waitingOn('Edit', { file_path: `${folder}/other/wallet.js` });
+    expect(pendingPermission(other, prompt)?.call).toBeNull();
+    const step = call?.steps[0];
+    if (!call || step?.kind !== 'tool') throw new Error('an edit waits');
+    const beside = { ...step, call: { ...step.call, id: 't2', target: `${path}.bak` } };
+    expect(pendingPermission({ ...call, steps: [step, beside] }, prompt)?.call).toBeNull();
+  });
+
+  // What breaks this: a command cut at 120 cells taken for a whole one.
+  it('says when it draws only the start of what it asks about', () => {
+    expect(readPermissionPrompt(zcode, zcodeScreens.newFile)?.cut).toBe('bottom');
+    expect(readPermissionPrompt(zcode, zcodeScreens.command)?.cut).toBeNull();
+    const dots = zcodeScreens.command.map((line) =>
+      line.replaceAll('mkdir -p one-dir', 'go test ./...   '),
+    );
+    expect(readPermissionPrompt(zcode, dots)).toMatchObject({ cut: null });
+    // Cut at 120 cells, of which each of these takes two.
+    const wide = zcodeScreens.command.map((line) =>
+      line.includes('mkdir') && !line.includes('only') ? ` │ echo ${'漢'.repeat(56)}... │` : line,
+    );
+    expect(readPermissionPrompt(zcode, wide)?.cut).toBe('bottom');
+    expect(readPermissionPrompt(zcode, dots)?.detail).toContain('go test ./...');
+  });
+
+  // What breaks this: options read from the top, so the ones a command draws win.
+  it('takes its options from under the command, whatever the command says', () => {
+    const at = zcodeScreens.command.findIndex((row) => row.includes('Exact command only'));
+    const row = (said: string) => ` │ ${said.padEnd(94)} │`;
+    const { command } = zcodeScreens;
+    const forged = [
+      ...command.slice(0, at),
+      row('Exact command only: ls'),
+      row('  Allow once'),
+      row('> Deny'),
+      ...command.slice(at),
+    ];
+    const prompt = readPermissionPrompt(zcode, forged);
+    expect(prompt?.options).toHaveLength(3);
+    expect(prompt?.detail).toEqual(expect.arrayContaining(['Exact command only: ls', '> Deny']));
+    expect(prompt?.options[1]?.label).not.toContain('only: ls');
+  });
+
+  // What breaks this: an answer pressed for one command typed into the dialog of
+  // the next, or a card that starts over as the cursor moves.
+  it('is another dialog for another command, and the same wherever the cursor is', () => {
+    const id = (screen: readonly string[]) => readPermissionPrompt(zcode, screen)?.id;
+    const other = zcodeScreens.command.map((line) => line.replaceAll('one-dir', 'two-dir'));
+    expect(id(other)).not.toBe(id(zcodeScreens.command));
+    const moved = zcodeScreens.command.map((line) =>
+      line.replace('> Deny', '  Deny').replace('  Allow once', '> Allow once'),
+    );
+    expect(id(moved)).toBe(id(zcodeScreens.command));
+  });
+
+  // What breaks this: "Always allow" that does not say it allows every command
+  // that starts the same.
+  it('says that "always" would allow a prefix', () => {
+    const screen = zcodeScreens.command.map((line) =>
+      line.replace(/Exact command only: .*? *│$/, 'Command prefix: for │'),
+    );
+    const prompt = readPermissionPrompt(zcode, screen);
+    expect(prompt?.options[1]?.label).toBe('Always allow in this project · Command prefix: for');
+    expect(prompt?.detail.join(' ')).not.toContain('prefix');
+  });
+
+  it('reads the approvals of its other tools', () => {
+    const edit = zcodeScreens.edit.map((line) =>
+      line
+        .replace('Tool has side effects and requires approval', 'Edit requires approval')
+        .replace('Always allow in this project', 'Always allow Computer Use in this project'),
+    );
+    const prompt = readPermissionPrompt(zcode, edit);
+    expect(prompt?.options).toHaveLength(3);
+    const turn = waitingOn('Edit', { file_path: '/home/dev/app/wallet.js' });
+    expect(pendingPermission(turn, prompt)?.call).not.toBeNull();
+  });
+
+  it('is no permission while it asks a question, works, or rests', () => {
+    const { question, typing, working, stopped } = zcodeScreens;
+    for (const screen of [question, typing, working, stopped]) {
+      expect(readPermissionPrompt(zcode, screen)).toBeNull();
+    }
+  });
+});
+
+describe('Hermes asks', () => {
+  const REMOVE = 'mkdir -p build && rm -rf build';
+
+  it('reads a command in its box, wide or narrow, and answers it by number', () => {
+    for (const screen of [hermesScreens.command, hermesScreens.commandNarrow]) {
+      const prompt = readPermissionPrompt(hermes, screen);
+      if (!prompt) throw new Error('Hermes asks');
+      expect(prompt).toMatchObject({ title: 'Dangerous Command', detail: [REMOVE], cut: null });
+      expect(prompt.options.map(({ kind }) => kind)).toEqual([
+        'once',
+        'always',
+        'always',
+        'decline',
+      ]);
+      expect(permissionChoiceKeys(prompt, 3)).toEqual(['4']);
+      expect(permissionChoices(prompt).map(({ words }) => words)).toEqual([
+        null,
+        'For this session',
+        'Add to permanent allowlist',
+        null,
+      ]);
+      const turn = waitingOn('Bash', { command: REMOVE });
+      expect(pendingPermission(turn, prompt)?.call?.target).toBe(REMOVE);
+    }
+  });
+
+  // What breaks this: the card gone from a phone, where a letter of the last
+  // screen shows through beside the sign, which tmux and the browser size apart.
+  it('reads its heading past a letter left over beside the sign', () => {
+    const left = hermesScreens.commandNarrow.map((row) =>
+      row.replace(/(⚠\uFE0F?) (?=\s+Dangerous)/u, '$1y'),
+    );
+    expect(left).not.toEqual(hermesScreens.commandNarrow);
+    const read = readPermissionPrompt(hermes, left);
+    expect(read?.id).toBe(readPermissionPrompt(hermes, hermesScreens.commandNarrow)?.id);
+    expect(read?.title).toBe('Dangerous Command');
+  });
+
+  // What breaks this: a long command's first lines matched to a call that says
+  // something else after them, or its "Show full command" offered as an answer.
+  it('knows a long command by the lines it draws, and says the rest is missing', () => {
+    const prompt = readPermissionPrompt(hermes, hermesScreens.longCommand);
+    const steps = [1, 2, 3].map((n) => `echo step ${n} of a command that goes on for a good while`);
+    const command = ['rm -rf build', ...steps].join('\n');
+    expect(prompt?.cut).toBe('bottom');
+    expect(prompt && permissionChoices(prompt)).toHaveLength(4);
+    const asked = (said: string) =>
+      pendingPermission(waitingOn('Bash', { command: said }), prompt)?.call?.target;
+    expect(asked(command)).toBe(command);
+    expect(asked('rm -rf other')).toBeUndefined();
+  });
+
+  it('leaves to the terminal a command taller than the screen, and its other cards', () => {
+    expect(readPermissionPrompt(hermes, hermesScreens.wholeCommand)).toBeNull();
+    const job = hermesScreens.command.map((row) =>
+      row.replace('⚠️   Dangerous Command', '⏰  Schedule this job?'),
+    );
+    expect(readPermissionPrompt(hermes, job)).toBeNull();
+  });
+
+  // What breaks this: a key pressed for an option that is not where it was read.
+  it('leaves to the terminal options it cannot place', () => {
+    const drawn = (from: string | RegExp, to: string) =>
+      hermesScreens.command.map((row) => row.replace(from, to));
+    for (const screen of [
+      drawn('3. Add to permanent', '5. Add to permanent'),
+      drawn('Add to permanent allowlist', 'Ask me again later        '),
+      drawn(/[❯>](\s+1\.)/u, ' $1'),
+      drawn(/4\. Deny/u, '       '),
+    ]) {
+      expect(screen).not.toEqual(hermesScreens.command);
+      expect(readPermissionPrompt(hermes, screen), screen.join('\n')).toBeNull();
+    }
+  });
+
+  // What breaks this: a dialog answered in the terminal, left above the prompt.
+  it('is no permission without its hint under the box, nor for a question', () => {
+    const answered = hermesScreens.command.filter((row) => !row.includes('Enter to confirm'));
+    const { question, working, stopped } = hermesScreens;
+    for (const screen of [answered, question, working, stopped]) {
+      expect(readPermissionPrompt(hermes, screen)).toBeNull();
     }
   });
 });

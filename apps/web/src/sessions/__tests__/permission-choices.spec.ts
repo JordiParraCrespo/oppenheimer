@@ -58,6 +58,12 @@ describe('permissionChoices', () => {
         ]),
       ),
     ).toEqual([null, null, null]);
+    // What breaks this: an English "Deny" in a console in another language.
+    const refused = prompt([
+      ['decline', 'Deny'],
+      ['decline', 'No, continue without running it'],
+    ]);
+    expect(words(refused)).toEqual([null, 'Continue without running it']);
     expect(
       words(
         prompt(
@@ -94,5 +100,19 @@ describe('permissionStatus', () => {
     expect(said(0)).toBe('sessions.chat.permission.allowed');
     expect(said(0, true)).toBe('sessions.chat.permission.opening');
     expect(said(null, true)).toBe('sessions.chat.permission.keysBack');
+  });
+
+  // What breaks this: "stops here" over a refusal the agent goes on after.
+  it('says that an agent carries on, refused by one that only skips the call', () => {
+    const choices = permissionChoices(
+      prompt([
+        ['once', 'Allow once'],
+        ['decline', 'Deny'],
+      ]),
+    );
+    const said = (picked: number | null) =>
+      permissionStatus({ choices, picked, opening: false, caution: false, agent: 'ZCode' }, t);
+    expect(said(null)).toBe('sessions.chat.permission.keys');
+    expect(said(1)).toBe('sessions.chat.permission.declined');
   });
 });

@@ -341,7 +341,7 @@ var inputCatalog = map[string]agentInput{
 	"antigravity": {submit: "\r", stop: "\u001b", pasteGapMs: 200},
 	"zcode":       {submit: "\r", stop: "\u001b", pasteGapMs: 200, clear: "\u0015", clearSettleMs: 100},
 	"fx":          {submit: "\r", stop: "\u001b", pasteGapMs: 200},
-	"hermes":      {submit: "\r", stop: "\u001b", pasteGapMs: 200, quit: []string{"/stop", "/quit"}},
+	"hermes":      {submit: "\r", stop: "\u0003", pasteGapMs: 200, quit: []string{"/stop", "/quit"}},
 	"muse":        {submit: "\r", stop: "\u001b", pasteGapMs: 200},
 	"qwen":        {submit: "\r", stop: "\u001b", pasteGapMs: 200, clear: "\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015\u0005\u001bd\u0015", clearSettleMs: 50},
 }

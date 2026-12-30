@@ -8,7 +8,7 @@ import type { ChatToolCall } from './session-chat-types';
 const bare = (text: string) => text.replace(/\s+/gu, '');
 
 /** What a command's dialog calls it, in its head, its question or its first line. */
-const COMMAND = /\bcommand\b|^Allow execution of: /iu;
+const COMMAND = /\bcommand\b|^Allow execution of: |^Approval required: Bash$/iu;
 /** The shell prompt a dialog may draw a command after; what is over it says why it runs. */
 const PROMPT = /^\$\s/u;
 
@@ -75,11 +75,16 @@ function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
   return bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' ')).includes(bare(target));
 }
 
-/** Whether the dialog draws the start of this command, and stops. */
+/** A file's path in a call's input as JSON, cut before it ends. */
+const PATH_START = /^\{"file_path":"([^"]+)$/u;
+
+/** Whether the dialog draws the start of this command, or of this file's path, and stops. */
 function goesOn(
   prompt: ChatPermissionPrompt,
   { kind, target, description }: ChatToolCall,
 ): boolean {
+  const path = PATH_START.exec(prompt.detail[0] ?? '')?.[1];
+  if (path) return bare(target ?? '').startsWith(bare(path));
   const said = commandOf(prompt, description);
   const command = bare(target ?? '');
   return (
