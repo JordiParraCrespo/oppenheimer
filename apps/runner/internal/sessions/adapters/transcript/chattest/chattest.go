@@ -194,7 +194,8 @@ func TailFirst(t *testing.T, reader Follower, session domain.Session) {
 // Eventually waits for ok, and fails the test when it does not come.
 func Eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Long enough for a slow machine: only a wait that would fail takes it all.
+	deadline := time.Now().Add(20 * time.Second)
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)

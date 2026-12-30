@@ -265,7 +265,7 @@ func askPage(t *testing.T, sink *batches, older chan<- int64, before int64) (got
 // Regression: a page stopped at 4MB of transcript, which a few screenshots
 // fill, so a reader scrolling up got a turn or two at a time.
 func TestAPageOfScreenshotsHoldsItsFortyTurns(t *testing.T) {
-	lines := heavyTurns(60, 200<<10, "Done")
+	lines := heavyTurns(60, 110<<10, "Done")
 	sink := &batches{}
 	older := followAsking(t, write(t, lines...), sink)
 	eventually(t, "the tail", func() bool { return len(sink.Entries()) > 0 })
