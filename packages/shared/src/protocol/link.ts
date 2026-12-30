@@ -94,6 +94,13 @@ export const CHAT_ENTRY_MAX_BYTES = 64 * 1024;
 /** The most entries one `attachment.chat` holds; a longer history is several. */
 export const CHAT_BATCH_MAX_ENTRIES = 256;
 
+/**
+ * The largest picture one `attachment.chat.image.data` carries, as base64: a
+ * JPEG preview of an image in the agent's transcript, made when the reader
+ * comes to it. Well under a frame, since it rides ahead of PTY output.
+ */
+export const CHAT_IMAGE_MAX_BYTES = 128 * 1024;
+
 /** How many slash commands one chat `reset` names at most (`attachment.chat`'s `commands`). */
 export const CHAT_COMMANDS_MAX = 200;
 

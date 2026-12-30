@@ -2,7 +2,7 @@
 'use client';
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImageIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImageIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -125,6 +125,34 @@ function ChatImageButton({
       )}
       {...props}
     />
+  );
+}
+
+/**
+ * A `lg` tile whose image did not arrive: the press that asks for it again,
+ * its words under the glyph, in the room the image would take.
+ */
+function ChatImageRetry({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<'button'> & {
+  /** What the press does, in words: "Try again". */
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="chat-image-retry"
+      className={cn(
+        'inline-flex size-40 shrink-0 flex-col items-center justify-center gap-2 rounded-md bg-hover-surface text-meta text-fg-muted outline-none transition-colors duration-fast hover:text-fg focus-visible:ring-3 focus-visible:ring-ring',
+        className,
+      )}
+      {...props}
+    >
+      <RotateCwIcon aria-hidden className="size-4.5" />
+      {children}
+    </button>
   );
 }
 
@@ -294,4 +322,4 @@ function ChatImageViewerImage({ src, alt }: { src?: string; alt: string }) {
   );
 }
 
-export { ChatImage, ChatImageButton, ChatImageRemove, ChatImageViewer, ChatImageViewerImage };
+export { ChatImage, ChatImageButton, ChatImageRemove, ChatImageRetry, ChatImageViewer, ChatImageViewerImage };

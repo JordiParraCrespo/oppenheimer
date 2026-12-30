@@ -56,6 +56,9 @@ type Block struct {
 	Truncated bool   `json:"truncated,omitempty"`
 	// Source is an image's preview (PreviewImage); none when it did not fit.
 	Source *ImageSource `json:"source,omitempty"`
+	// Ref names an image left for the console to ask for (NameImages); none
+	// with a Source.
+	Ref *ImageRef `json:"ref,omitempty"`
 	// Images are the images a tool's result carried, in order, each with
 	// its preview when it fit (a screenshot the agent read).
 	Images []Image `json:"images,omitempty"`
@@ -77,9 +80,10 @@ func (b *Block) Slots() []**ImageSource {
 	return slots
 }
 
-// Image is one image of a tool's result.
+// Image is one image of a tool's result: its preview, or where it is.
 type Image struct {
 	Source *ImageSource `json:"source,omitempty"`
+	Ref    *ImageRef    `json:"ref,omitempty"`
 }
 
 // Usage is the tokens an assistant message was sent and wrote, in

@@ -95,7 +95,7 @@ export function ChatTurn({
           attachments={
             pictures.length > 0 || named > 0 ? (
               <>
-                {pictures.length > 0 ? <ChatImages images={pictures} align="end" /> : null}
+                {pictures.length > 0 ? <ChatImages images={pictures} /> : null}
                 {named > 0 ? (
                   <ChatMarker icon={<Paperclip />}>
                     {t('sessions.chat.files', { count: named })}

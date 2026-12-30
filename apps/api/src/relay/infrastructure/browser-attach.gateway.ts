@@ -8,11 +8,13 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, loggedError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
+  type AttachmentChatImageDataMessage,
   type AttachmentChatMessage,
   type AttachmentHistoryPageMessage,
   type AttachmentInputReceivedMessage,
   type AttachServerMessage,
   attachClientMessageSchema,
+  type ChatImageRef,
 } from '@oppenheimer/shared/protocol';
 
 type AttachClosedReason = Extract<AttachServerMessage, { type: 'closed' }>['reason'];
@@ -82,6 +84,12 @@ const BROWSER_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
  * has not come: longer than the host takes to read and send one.
  */
 const HISTORY_ASK_WAIT_MS = 15_000;
+
+/** How many of a chat's images one browser may wait on at a time. */
+const CHAT_IMAGES_IN_FLIGHT = 8;
+
+/** How long an image that never came holds its place among them. */
+const CHAT_IMAGE_WAIT_MS = 15_000;
 
 /**
  * How often an open attachment is judged again, the way its ticket was. What
@@ -404,6 +412,8 @@ class BrowserAttachment implements AttachmentSink {
   private attached = false;
   /** When the scrollback ask now in flight was sent; null while none is. */
   private historyAskedAt: number | null = null;
+  /** When each chat image ask still waited on was sent, oldest first. */
+  private chatImagesAskedAt: number[] = [];
   private finished = false;
   /** A read-only share's attachment: no input, and the host told so. */
   private readonly readOnly: boolean;
@@ -528,6 +538,18 @@ class BrowserAttachment implements AttachmentSink {
     });
   }
 
+  chatImage(message: AttachmentChatImageDataMessage): void {
+    this.chatImagesAskedAt.shift();
+    if (!this.chatView || this.finished || !this.keepsUp()) return;
+    this.tell({
+      type: 'chat.image.data',
+      at: message.at,
+      index: message.index,
+      ...(message.agentId ? { agentId: message.agentId } : {}),
+      ...(message.data ? { data: message.data } : {}),
+    });
+  }
+
   history(message: AttachmentHistoryPageMessage): void {
     this.historyAskedAt = null;
     if (this.finished || !this.keepsUp()) return;
@@ -603,6 +625,9 @@ class BrowserAttachment implements AttachmentSink {
       case 'chat.older':
         this.chatOlder(message.data.before);
         return;
+      case 'chat.image':
+        this.chatImageAsk(message.data);
+        return;
       case 'history.ask':
         this.historyAsk(message.data.lines);
         return;
@@ -644,6 +669,33 @@ class BrowserAttachment implements AttachmentSink {
   }
 
   /**
+   * The chat draws an image its entries only name and asks for its preview:
+   * passed to a runner that answers, for a browser the chat is for. At most
+   * `CHAT_IMAGES_IN_FLIGHT` wait at once: each answer rides the host's link
+   * ahead of its PTY frames, so a guest asking for hundreds would hold up the
+   * owner's terminals. The console asks for fewer than that at a time.
+   */
+  private chatImageAsk(ref: ChatImageRef): void {
+    if (!this.attached || this.attachmentId === null || !this.chatAsksImages()) return;
+    const now = Date.now();
+    this.chatImagesAskedAt = this.chatImagesAskedAt.filter((at) => now - at < CHAT_IMAGE_WAIT_MS);
+    if (this.chatImagesAskedAt.length >= CHAT_IMAGES_IN_FLIGHT) return;
+    this.chatImagesAskedAt.push(now);
+    this.link.send({
+      type: 'attachment.chat.image',
+      attachmentId: this.attachmentId,
+      at: ref.at,
+      index: ref.index,
+      ...(ref.agentId ? { agentId: ref.agentId } : {}),
+    });
+  }
+
+  /** Whether this attachment's chat may name its images: `chatAsksOlder`'s rule, for `chatImages`. */
+  private chatAsksImages(): boolean {
+    return this.chatView && this.link.capabilities.includes('attachment.chat.image');
+  }
+
+  /**
    * Whether this attachment's chat can be sent tail first: it reaches the
    * browser, and the runner answers asks for older turns. The browser says
    * its own half on the resize that starts the attach (`chatTail`).
@@ -682,6 +734,7 @@ class BrowserAttachment implements AttachmentSink {
     cols: number;
     rows: number;
     chatTail?: boolean;
+    chatImages?: boolean;
     inputStream?: string;
   }): void {
     if (this.attached || this.finished || this.attachmentId === null) return;
@@ -698,6 +751,7 @@ class BrowserAttachment implements AttachmentSink {
       rows: viewport.rows,
       ...(this.readOnly ? { readOnly: true } : {}),
       ...(viewport.chatTail && this.chatAsksOlder() ? { chatTail: true } : {}),
+      ...(viewport.chatImages && this.chatAsksImages() ? { chatImages: true } : {}),
       ...(inputStream ? { inputStream } : {}),
     });
     if (!sent) {

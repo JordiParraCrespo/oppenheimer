@@ -46,13 +46,19 @@ export function connectChat(
   stream: SessionStream,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
+  const offImages = stream.onChatImage?.((image) => chat.images.take(image));
   const release = chat.connect(
     (data) => stream.send(data),
     stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-    { clear, bracketed },
+    {
+      clear,
+      bracketed,
+      askImage: stream.askChatImage ? (ref) => stream.askChatImage?.(ref) : undefined,
+    },
   );
   return () => {
     offBatches?.();
+    offImages?.();
     release();
   };
 }

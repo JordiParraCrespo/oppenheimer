@@ -1,5 +1,10 @@
-import { ATTACH_CLOSE_CODES, type AttachClientMessage } from '@oppenheimer/shared/protocol';
+import {
+  ATTACH_CLOSE_CODES,
+  type AttachClientMessage,
+  type ChatImageRef,
+} from '@oppenheimer/shared/protocol';
 import type { ChatBatch } from '../chat/session-chat';
+import type { ChatImageAnswer } from '../chat/session-chat-images';
 import {
   openAttachSocket,
   readAttachMessage,
@@ -78,6 +83,13 @@ export interface SessionStream {
    * `older`. Optional, as `onChat` is.
    */
   askOlderChat?(before: number): void;
+  /**
+   * The preview of an image asked for with `askChatImage`: a JPEG in base64,
+   * or no `data` when the host has none to show. Optional, as `onChat` is.
+   */
+  onChatImage?(listener: (image: ChatImageAnswer) => void): () => void;
+  /** Asks the host for the preview of an image one of the chat's entries named. Optional, as `onChat` is. */
+  askChatImage?(ref: ChatImageRef): void;
   /**
    * A page of the pane's scrollback asked for with `askHistory`: its lines
    * and its screen, with their colours, the screen's last. `truncated` says
@@ -203,6 +215,7 @@ export class AttachSessionStream implements SessionStream {
   private readonly statusListeners = new Set<(status: StreamStatus) => void>();
   private readonly endListeners = new Set<(reason: StreamEnd) => void>();
   private readonly chatListeners = new Set<(batch: ChatBatch) => void>();
+  private readonly chatImageListeners = new Set<(image: ChatImageAnswer) => void>();
   /** Whether the host reads a watcher's scrollback; said on each `attached`. */
   private answersHistory = false;
   private readonly historyListeners = new Set<
@@ -272,6 +285,11 @@ export class AttachSessionStream implements SessionStream {
     return () => this.chatListeners.delete(listener);
   }
 
+  onChatImage(listener: (image: ChatImageAnswer) => void): () => void {
+    this.chatImageListeners.add(listener);
+    return () => this.chatImageListeners.delete(listener);
+  }
+
   onEnd(listener: (reason: StreamEnd) => void): () => void {
     this.endListeners.add(listener);
     return () => this.endListeners.delete(listener);
@@ -335,6 +353,10 @@ export class AttachSessionStream implements SessionStream {
     this.tell({ type: 'chat.older', before });
   }
 
+  askChatImage(ref: ChatImageRef): void {
+    this.tell({ type: 'chat.image', ...ref });
+  }
+
   onHistory(
     listener: (page: { text: string; truncated: boolean; failed: boolean }) => void,
   ): () => void {
@@ -351,7 +373,14 @@ export class AttachSessionStream implements SessionStream {
   resize(cols: number, rows: number): void {
     if (cols < 1 || rows < 1) return;
     this.viewport = { cols, rows };
-    this.tell({ type: 'resize', cols, rows, chatTail: true, inputStream: this.keys.stream });
+    this.tell({
+      type: 'resize',
+      cols,
+      rows,
+      chatTail: true,
+      chatImages: true,
+      inputStream: this.keys.stream,
+    });
   }
 
   reconnectNow(): void {
@@ -374,6 +403,7 @@ export class AttachSessionStream implements SessionStream {
     this.dataListeners.clear();
     this.endListeners.clear();
     this.chatListeners.clear();
+    this.chatImageListeners.clear();
     this.historyListeners.clear();
     this.paths.dispose();
     this.keys.clear();
@@ -460,6 +490,7 @@ export class AttachSessionStream implements SessionStream {
       if (thisEpoch !== this.epoch) return;
       // `chatTail`: this stream can ask for a chat's older turns
       // (`askOlderChat`), so its host may send the conversation tail first.
+      // `chatImages`: and for its images (`askChatImage`), so it may name them.
       if (this.viewport) this.resize(this.viewport.cols, this.viewport.rows);
     };
     ws.onmessage = (event: MessageEvent) => {
@@ -536,6 +567,9 @@ export class AttachSessionStream implements SessionStream {
         return;
       case 'chat':
         for (const listener of this.chatListeners) listener(message);
+        return;
+      case 'chat.image.data':
+        for (const listener of this.chatImageListeners) listener(message);
         return;
       case 'history': {
         const page = {

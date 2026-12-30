@@ -6,7 +6,7 @@ import {
   writingIsTimed,
 } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { CommandTailContext } from './hooks/use-command-tail';
+import { DrawnChatContext } from './hooks/use-drawn-chat';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatLoading } from './session-chat-loading';
 import { SessionChatSending } from './session-chat-sending';
@@ -64,7 +64,7 @@ export function SessionChatConversation({
     );
   }
   return (
-    <CommandTailContext.Provider value={chat}>
+    <DrawnChatContext value={chat}>
       <ChatTranscript className="max-w-none">
         {first > 0 || older !== 'none' ? (
           // Keyed by what is left above it and whether a page is
@@ -93,6 +93,6 @@ export function SessionChatConversation({
         <SessionChatSending chat={chat} />
         <SessionChatActivity chat={chat} />
       </ChatTranscript>
-    </CommandTailContext.Provider>
+    </DrawnChatContext>
   );
 }

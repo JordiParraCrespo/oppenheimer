@@ -160,6 +160,7 @@ export {
   ChatImage,
   ChatImageButton,
   ChatImageRemove,
+  ChatImageRetry,
   ChatImageViewer,
   ChatImageViewerImage,
 } from './components/chat-image';

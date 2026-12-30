@@ -63,6 +63,10 @@ const INTEGER_TYPES = {
   // A byte offset into a transcript file, as Go's `os` reads one.
   'attachment.chat.before': 'int64',
   'attachment.chat.older.before': 'int64',
+  'attachment.chat.image.at': 'int64',
+  'attachment.chat.image.index': 'int',
+  'attachment.chat.image.data.at': 'int64',
+  'attachment.chat.image.data.index': 'int',
   'attachment.history.lines': 'int',
   'transcript.read.after': 'int64',
   'transcript.read.limit': 'int',
@@ -181,6 +185,10 @@ const CONSTANT_DOCS = {
   chatEntryMaxBytes: [
     'ChatEntryMaxBytes is the largest transcript entry `attachment.chat`',
     'carries; the runner compacts each line first and drops one still bigger.',
+  ],
+  chatImageMaxBytes: [
+    'ChatImageMaxBytes is the largest picture `attachment.chat.image.data`',
+    'carries, as base64: the runner makes its preview to fit.',
   ],
   chatBatchMaxEntries: ['ChatBatchMaxEntries is the most entries one `attachment.chat` holds.'],
   chatCommandsMax: ['ChatCommandsMax is the most slash commands one `attachment.chat` names.'],
@@ -487,6 +495,9 @@ function render(schema = JSON.parse(renderSchema())) {
     '',
     ...comment(CONSTANT_DOCS.chatEntryMaxBytes),
     `const ChatEntryMaxBytes = ${constants.chatEntryMaxBytes}`,
+    '',
+    ...comment(CONSTANT_DOCS.chatImageMaxBytes),
+    `const ChatImageMaxBytes = ${constants.chatImageMaxBytes}`,
     '',
     ...comment(CONSTANT_DOCS.chatBatchMaxEntries),
     `const ChatBatchMaxEntries = ${constants.chatBatchMaxEntries}`,

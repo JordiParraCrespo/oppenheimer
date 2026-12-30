@@ -2,6 +2,7 @@ import {
   ChatImage,
   ChatImageButton,
   ChatImageRemove,
+  ChatImageRetry,
   ChatImageViewer,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web';
@@ -14,7 +15,8 @@ import type { ChatGalleryImage } from '../lib/chat-images';
  * press on one opens it whole in the viewer over the page, and ← and → go
  * through the others of the same message, the way Claude's own chat shows
  * them. An image still loading holds its tile, breathing; one that could
- * not be read says so on it and does not open. With `remove`, each tile
+ * not be read says so on it and does not open, or asks for it again where it
+ * can (`onRetry`). With `remove`, each tile
  * carries the cross that takes it off, for a composer's images.
  */
 export function ChatImageGallery({
@@ -32,6 +34,17 @@ export function ChatImageGallery({
   return (
     <>
       {images.map((image, index) => {
+        if (image.failed && image.onRetry) {
+          return (
+            <ChatImageRetry
+              key={image.key}
+              title={t('common.chat.images.unavailable')}
+              onClick={image.onRetry}
+            >
+              {t('common.retry')}
+            </ChatImageRetry>
+          );
+        }
         const tile = image.src ? (
           <ChatImageButton
             key={image.key}

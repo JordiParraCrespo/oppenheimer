@@ -211,17 +211,17 @@ func TestAnAgentWithNothingToFindHasNoChatToFollow(t *testing.T) {
 	reader := transcript.New(transcript.Options{ClaudeProjects: t.TempDir()})
 	none := func(app.ChatBatch) error { return nil }
 	// A runner told nowhere Codex keeps its rollouts has none to read.
-	err := reader.Follow(context.Background(), domain.Session{Agent: domain.AgentCodex, Worktree: t.TempDir()}, 1, 1, nil, none)
+	err := reader.Follow(context.Background(), domain.Session{Agent: domain.AgentCodex, Worktree: t.TempDir()}, 1, 1, app.ChatAsks{}, none)
 	if !errors.Is(err, app.ErrNoChat) {
 		t.Fatalf("codex without its folder: %v", err)
 	}
 	// An OpenCode launched before the runner served its API has none to read.
-	err = reader.Follow(context.Background(), domain.Session{Agent: domain.AgentOpenCode}, 1, 1, nil, none)
+	err = reader.Follow(context.Background(), domain.Session{Agent: domain.AgentOpenCode}, 1, 1, app.ChatAsks{}, none)
 	if !errors.Is(err, app.ErrNoChat) {
 		t.Fatalf("opencode without a server: %v", err)
 	}
 	// The blank terminal keeps no conversation at all.
-	err = reader.Follow(context.Background(), domain.Session{Agent: domain.AgentShell}, 1, 1, nil, none)
+	err = reader.Follow(context.Background(), domain.Session{Agent: domain.AgentShell}, 1, 1, app.ChatAsks{}, none)
 	if !errors.Is(err, app.ErrNoChat) {
 		t.Fatalf("shell: %v", err)
 	}

@@ -25,7 +25,8 @@ const InGroup = React.createContext(false);
  * - `ToolCallRow`: one call, 28px: the glyph (in a group), the verb, the
  *   target in mono in full ink, then a mono meta (a line range, "14 results", "exit 1"
  *   in red with `tone="danger"`, a `DiffStat`). `output` makes the row a
- *   fold over the call's output on the terminal ground, and `error` is a
+ *   fold over the call's output on the terminal ground, its children (the
+ *   images the call returned) under it or alone, and `error` is a
  *   failure's first line, in red under the verb.
  * - `ToolCallOutput`: a call's text output, compact: its first five lines,
  *   a line too long to read cut to its head and tail, and "+N lines" under
@@ -126,6 +127,7 @@ function ToolCallRow({
   error,
   output,
   className,
+  children,
 }: {
   icon: React.ReactNode;
   verb: React.ReactNode;
@@ -138,6 +140,8 @@ function ToolCallRow({
   /** The call's output; present, the row folds over it. */
   output?: React.ReactNode;
   className?: string;
+  /** What else the call returned (`ChatImage`s), under its output; drawn only while the row is open. */
+  children?: React.ReactNode;
 }) {
   const grouped = React.use(InGroup);
   const line = (
@@ -154,7 +158,7 @@ function ToolCallRow({
   const failure = error ? (
     <p className={cn('m-0 truncate font-mono text-[12px] text-danger', grouped && 'pl-5.75')}>{error}</p>
   ) : null;
-  if (!output) {
+  if (!output && !children) {
     return (
       <div data-slot="tool-call-row" className={box}>
         <div className="flex min-h-7 items-center gap-2.25">{line}</div>
@@ -166,14 +170,13 @@ function ToolCallRow({
     <Fold data-slot="tool-call-row" className={box}>
       <FoldTrigger className="flex min-h-7 items-center gap-2.25">{line}</FoldTrigger>
       {failure}
-      <FoldPanel
-        render={<pre />}
-        className={cn(
-          'mt-1 mb-2 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-term-fg',
-          grouped && 'ml-5.75',
-        )}
-      >
-        {output}
+      <FoldPanel className={cn(grouped && 'pl-5.75')}>
+        {output ? (
+          <pre className="mt-1 mb-2 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-term-fg">
+            {output}
+          </pre>
+        ) : null}
+        {children ? <div className="mt-1 mb-2 flex flex-wrap gap-1.5">{children}</div> : null}
       </FoldPanel>
     </Fold>
   );

@@ -356,11 +356,8 @@ type Transcripts interface {
 	// entry over entryMax bytes is left out and a batch holds at most
 	// batchMax. A batch emit refuses is offered again. ErrNoChat when this
 	// runner cannot read the agent's transcript.
-	// Each offset on older asks for the turns before it, sent as batches
-	// marked Older; a source that sends its whole history answers that
-	// nothing is older. A nil older is a reader that cannot ask: the whole
-	// history is sent.
-	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, older <-chan int64, emit func(ChatBatch) error) error
+	// asks is what the reader can ask for meanwhile (ChatAsks).
+	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks ChatAsks, emit func(ChatBatch) error) error
 	// ReadPage is one page of the session's conversation, read off its file
 	// once, for a reader with no browser attached (`transcript.read`): the
 	// same entries Follow sends, addressed by the conversation and a byte
@@ -399,6 +396,41 @@ type Transcripts interface {
 	// it is no longer asked about, or ctx ends. "" while it has said nothing,
 	// and for any other agent.
 	ServedConversation(ctx context.Context, session domain.Session) string
+}
+
+// ChatAsks is what the reader of a followed conversation can ask for. The
+// zero value is a reader that asks for nothing: it gets the whole history,
+// with a preview of each image in its entry.
+type ChatAsks struct {
+	// Older is offsets, each asking for the turns before it, sent as batches
+	// marked Older; a source that sends its whole history answers that
+	// nothing is older.
+	Older <-chan int64
+	// Images is images an entry named, each asking for its preview, handed to
+	// Image. With it, a source that can find an image again names it in the
+	// entry (chat.ImageRef) instead of sending its preview there.
+	Images <-chan ChatImageRef
+	// Image takes the answer to one of Images, which is offered again when it
+	// refuses. Set whenever Images is.
+	Image func(ChatImage) error
+	// ImageMax bounds an answer's Data.
+	ImageMax int
+}
+
+// ChatImageRef is where an image of a conversation is: the byte offset of its
+// line, its place among that line's images, and the subagent whose
+// transcript it is, "" for the session's own.
+type ChatImageRef struct {
+	At      int64
+	Index   int
+	AgentID string
+}
+
+// ChatImage is the preview of an image asked for, a JPEG as base64; no Data
+// when there is none to show.
+type ChatImage struct {
+	Ref  ChatImageRef
+	Data string
 }
 
 // ChatBatch is a run of transcript entries for the chat view, each one the
