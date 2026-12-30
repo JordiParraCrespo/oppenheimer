@@ -10,8 +10,8 @@ Sentry organization `buenavibra`. What the API sends, and what it withholds,
 is `packages/backend/error-reporting/README.md`; the console's side is
 `packages/frontend/web/src/error-reporting/`.
 
-A day with no new error is a good day: update the issue and stop. Never open
-a pull request to have something to show.
+A day with no new error and none left waiting is a good day: update the issue
+and stop. Never open a pull request to have something to show.
 
 ## Limits
 
@@ -62,9 +62,11 @@ day without errors.
 
 ## 2. Read the errors
 
-List the unresolved issues of both projects seen since the last run (the
-last 14 days on the first run). The body of the GitHub issue holds the
-date. For each one, take the short id, the type, how often it came, first
+List the unresolved issues of both projects seen since the last run (every
+unresolved one on the first run). The body of the GitHub issue holds the
+date. Add the bugs it lists as waiting: an earlier run found them and had no
+room for a pull request, or its fix did not reach green. They count whether
+or not they came again. For each one, take the short id, the type, how often it came, first
 and last seen, the release, and the latest event's stack and tags.
 
 - The release is the commit that was deployed. Read the code **at that
@@ -91,7 +93,8 @@ Each cause is one of these:
 | not reproducible, and the code does not explain it | record what you tried; look again when it comes back |
 
 Take the bugs in this order: came back after a fix, new since the last run,
-growing, then the most people and the most events. Leave aside what another
+growing, waiting from an earlier run, then the most people and the most
+events. A bug you do not get to stays in the issue as waiting. Leave aside what another
 open pull request already changes.
 
 ## 4. Fix it
@@ -116,7 +119,8 @@ For each bug, one after another in this checkout, never in parallel:
 6. Have a fresh agent that did not write it verify it, as `propose` step 3
    says.
 
-A fix that does not reach green leaves no pull request; record why.
+A fix that does not reach green leaves no pull request; record why, and list
+the bug as waiting.
 
 In Sentry, change nothing but this: once a fix is merged and a later release
 is deployed, mark its issue resolved, so that Sentry says so when the error
@@ -130,7 +134,7 @@ label, then the issue `Sentry: open errors`. Rewrite its **body**:
 
 - "Last read: <date and time>";
 - the open errors, one row each: short id, type and place, count, last seen,
-  which row of step 3 it is, and its pull request;
+  which row of step 3 it is, and its pull request or "waiting" with why;
 - "Needs a decision", each with your pick;
 - what was declined, one line each.
 
