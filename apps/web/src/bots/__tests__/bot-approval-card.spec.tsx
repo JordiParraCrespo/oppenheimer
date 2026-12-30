@@ -3,7 +3,7 @@ import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotApprovalCard } from '../bot-chat-body/bot-approval-card/bot-approval-card';
 
@@ -244,6 +244,50 @@ describe('BotApprovalCard', () => {
     expect(decideApproval).not.toHaveBeenCalled();
     await press(row('stop'));
     expect(decideApproval.mock.calls).toEqual([sent('stop', undefined, 'a-2')]);
+  });
+
+  const next = async (readAgain: () => Promise<void>) => {
+    // The stream closes a card before it reads the next one.
+    waiting = null;
+    await readAgain();
+    await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
+    waiting = cardOf('a-2', 'Merge acme/docs#4');
+    await readAgain();
+    await screen.findByText('Merge acme/docs#4');
+  };
+
+  it('takes no key from the page after a refused note was cut short', async () => {
+    const { readAgain } = await open();
+    await press(row('deny'));
+    decideApproval.mockRejectedValueOnce(new Error('offline'));
+    await press(screen.getByRole('button', { name: 'bots.chat.approval.deny' }));
+    await screen.findByRole('alert');
+    await next(readAgain);
+    await press(document.body, 'y');
+    expect(decideApproval).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: keys that stay off for every card after a note that was left unsent.
+  it('takes them again a moment after the cut', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const { readAgain } = await open();
+    await press(row('deny'));
+    await next(readAgain);
+    await press(document.body, 'y');
+    expect(decideApproval).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    await press(document.body, 'y');
+    expect(decideApproval.mock.calls).toEqual([sent('approve', undefined, 'a-2')]);
+  });
+
+  it('takes the next call’s keys at once when the note was sent', async () => {
+    const { readAgain } = await open();
+    await press(row('deny'));
+    await press(screen.getByRole('button', { name: 'bots.chat.approval.deny' }));
+    await next(readAgain);
+    await press(document.body, 'y');
+    expect(decideApproval.mock.calls.at(-1)).toEqual(sent('approve', undefined, 'a-2'));
   });
 
   it.each([

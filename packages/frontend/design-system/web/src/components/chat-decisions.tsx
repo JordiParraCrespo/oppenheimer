@@ -76,7 +76,10 @@ function DecisionCard({
    * goes to the start of the new one, so the keys go on working.
    */
   step?: number;
-  /** An answer is on its way. If it comes back, the focus it cost comes back with it. */
+  /**
+   * The choices are held: an answer is on its way, or its note is being
+   * written. Released, the focus goes back to the choice that was held.
+   */
   busy?: boolean;
   className?: string;
   /** What the card is, to a screen reader; its title when left out. */

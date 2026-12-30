@@ -6,8 +6,7 @@ import type { RefObject } from 'react';
 import { decisionForKey } from '../lib/approval-decisions';
 
 /** Where the card's keys are heard: anywhere on the bot's own page, or on the card alone beside a session. */
-export const APPROVAL_KEYS_FROM = ['page', 'card'] as const;
-export type ApprovalKeysFrom = (typeof APPROVAL_KEYS_FROM)[number];
+export type ApprovalKeysFrom = 'page' | 'card';
 
 /**
  * The card's keys (`y`, `p`, `a`, `n`, `c`, as each row's tile shows): a bare

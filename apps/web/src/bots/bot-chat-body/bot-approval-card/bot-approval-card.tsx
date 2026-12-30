@@ -1,6 +1,6 @@
 import { useBotPendingApproval } from '@oppenheimer/frontend-consumer/react';
-import { useState } from 'react';
 import type { ApprovalKeysFrom } from './hooks/use-approval-shortcuts';
+import { useInterruptedNote } from './hooks/use-interrupted-note';
 import { PendingApproval } from './pending-approval';
 
 /**
@@ -21,10 +21,8 @@ export function BotApprovalCard({
   keysFrom?: ApprovalKeysFrom;
 }) {
   const { data: approval, refetch } = useBotPendingApproval(botId);
-  // The card whose refusal is being written; when another takes its place, the person is mid-sentence.
-  const [notedId, setNotedId] = useState<string | null>(null);
+  const { interrupted, onNoting } = useInterruptedNote(approval?.id ?? null);
   if (!approval) return null;
-  const interrupted = notedId !== null && notedId !== approval.id;
   return (
     <PendingApproval
       key={approval.id}
@@ -32,7 +30,7 @@ export function BotApprovalCard({
       name={name}
       keysFrom={interrupted ? 'card' : keysFrom}
       approval={approval}
-      onNoting={(noting) => setNotedId(noting ? approval.id : null)}
+      onNoting={onNoting}
       onRefused={() => void refetch()}
     />
   );
