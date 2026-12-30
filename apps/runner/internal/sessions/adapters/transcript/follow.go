@@ -283,7 +283,8 @@ func (f *follower) check() {
 	}
 	at := f.offset - int64(len(f.partial))
 	f.offset += int64(len(chunk))
-	f.grew = time.Now()
+	// The file's own time: a first read finds what was written long ago.
+	f.grew = info.ModTime()
 	atEnd := f.offset >= info.Size()
 	data := append(append([]byte(nil), f.partial...), chunk...)
 	end := bytes.LastIndexByte(data, '\n')

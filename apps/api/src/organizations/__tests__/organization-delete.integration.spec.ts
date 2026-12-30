@@ -5,6 +5,7 @@ import {
   startCredentialApi,
   stopCredentialApi,
 } from '../../auth/__tests__/credential-flows.spec-support';
+import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 
 /**
  * Deleting an organization through the running API. Regression: the provider
@@ -104,6 +105,21 @@ describe('Deleting an organization (integration)', () => {
       invitations: 0,
       selectedBy: 0,
     });
+  });
+
+  // Regression: the grant holds its bot, and was only deleted with its number,
+  // after the bot had been checked.
+  it('takes a WhatsApp chat allowed for one bot with it', async () => {
+    const owner = await ownerOf('allows-a-chat@example.com');
+    await allowWhatsappChat(api.dataSource, {
+      userId: owner.id,
+      organizationId: owner.organizationId,
+    });
+
+    const removed = await remove(owner.organizationId, owner.sessionToken);
+
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    expect(await stateOf(owner.organizationId, owner.id)).toMatchObject({ organizations: 0 });
   });
 
   it('is refused to a member who may not delete it, and to a stranger', async () => {

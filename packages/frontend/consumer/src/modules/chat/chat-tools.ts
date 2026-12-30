@@ -155,7 +155,15 @@ const TARGET_FIELDS: Partial<Record<ChatToolKind, readonly string[]>> = {
   web: ['url', 'query'],
   agent: ['subagent_type', 'agent_type', 'description', 'task_name'],
 };
-const DEFAULT_TARGET_FIELDS = ['file_path', 'notebook_path', 'path', 'url', 'query', 'command'];
+const DEFAULT_TARGET_FIELDS = [
+  'file_path',
+  'notebook_path',
+  'path',
+  'url',
+  'query',
+  'command',
+  'skill',
+];
 
 const TARGET_MAX = 80;
 
