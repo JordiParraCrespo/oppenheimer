@@ -116,7 +116,7 @@ describe('HostFoldersResponseMapper.toResponse', () => {
         { name: 'notes', path: '/home/jordi/code/notes', branch: null },
       ],
       truncated: false,
-      recent: RECENT,
+      recent: [{ path: '/home/jordi/notes', lastUsedAt: '2026-10-14T10:00:00.000Z' }],
     });
   });
 
