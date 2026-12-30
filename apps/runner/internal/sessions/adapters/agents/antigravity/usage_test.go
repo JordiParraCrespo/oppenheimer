@@ -93,3 +93,41 @@ func TestAntigravityUsageCountsOmittedStepIndexLinesWithoutDoubleCounting(t *tes
 		t.Fatalf("first tokens = %+v, want 2 msgs / 1200 input", first.Tokens)
 	}
 }
+
+// Antigravity often records a failed shell command with `status: "DONE"` and no
+// top-level `exit_code`, encoding `Command exited with code 1.` in `content`
+// (as in captured fixture testdata/agy-1.5.20.jsonl). Usage metering must count
+// non-zero exit codes in result text as tool errors while leaving exit code 0
+// as success.
+func TestAntigravityUsageCountsCommandExitCodeInResultText(t *testing.T) {
+	sample, err := os.ReadFile(filepath.Join("testdata", "agy-1.5.20.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	body := string(sample) +
+		`{"step_index":12,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-30T19:07:30Z","model":"gemini-4-neon-high","tool_calls":[{"name":"run_command","args":{"CommandLine":"true"}}]}` + "\n" +
+		`{"step_index":13,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-11-30T19:07:31Z","content":"Created At: 2026-11-30T20:07:31+01:00\nCompleted At: 2026-11-30T20:07:31+01:00\nCommand exited with code 0.\n"}` + "\n"
+	writeAgyTranscript(t, home, "usage-exit", body, now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "usage-exit"})
+
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	report := reader.Usage(domain.Session{
+		ID: "s-exit", Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute),
+	})
+	byTool := map[string]domain.UsageTool{}
+	for _, b := range report.Tools {
+		byTool[b.Tool] = b
+	}
+	if byTool["Bash"].Calls != 2 || byTool["Bash"].Errors == nil || *byTool["Bash"].Errors != 1 {
+		t.Fatalf("Bash bucket = %+v, want 2 calls / 1 error (exit code 1 failed, code 0 succeeded)", byTool["Bash"])
+	}
+	if byTool["Read"].Calls != 1 || byTool["Read"].Errors == nil || *byTool["Read"].Errors != 1 {
+		t.Fatalf("Read bucket = %+v, want 1 call / 1 error", byTool["Read"])
+	}
+}

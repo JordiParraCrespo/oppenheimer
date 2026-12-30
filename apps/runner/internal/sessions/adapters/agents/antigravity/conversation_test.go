@@ -766,7 +766,9 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 
 // agy 1.6.5 web search (`google_search`), page fetch (`google:browse`),
 // background task control (`manage_task`), subagent messaging (`send_message`),
-// and batch `invoke_subagent` map onto the native chat tool shapes.
+// and batch `invoke_subagent` map onto the native chat tool shapes, with each
+// child in a batched `invoke_subagent` getting its own Task block and paired
+// conversationId result without shifting later FIFO tool results.
 func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 	line := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:00Z","model":"gemini-4-neon-high","tool_calls":[` +
 		`{"name":"google_search","args":{"queries":["oppenheimer","antigravity"]}},` +
@@ -787,8 +789,8 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := chattest.Blocks(entry)
-	if len(blocks) != 7 {
-		t.Fatalf("blocks = %d, want 7", len(blocks))
+	if len(blocks) != 8 {
+		t.Fatalf("blocks = %d, want 8", len(blocks))
 	}
 	want := []struct {
 		name  string
@@ -799,7 +801,8 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 		{"WebFetch", "url", "https://antigravity.google/docs"},
 		{"KillShell", "shell_id", "conv/task-1"},
 		{"BashOutput", "bash_id", "conv/task-2"},
-		{"Task", "description", "Inspector, Verifier"},
+		{"Task", "description", "Inspector"},
+		{"Task", "description", "Verifier"},
 		{"send_message", "message", "Found the bug"},
 	}
 	for i, w := range want {
@@ -811,10 +814,49 @@ func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
 			t.Fatalf("block[%d].input[%q] = %v, want %q", i, w.field, input[w.field], w.value)
 		}
 	}
-	todoInput, _ := blocks[6]["input"].(map[string]any)
+	todoInput, _ := blocks[7]["input"].(map[string]any)
 	todos, _ := todoInput["todos"].([]any)
 	if len(todos) != 1 || todos[0].(map[string]any)["status"] != "completed" {
 		t.Fatalf("skipped step mapped to %v, want completed", todos)
+	}
+
+	// Feed the 4 preceding tool results, then the single batched subagent result,
+	// then the send_message result to verify both children pair and FIFO stays aligned.
+	for step := 2; step <= 5; step++ {
+		res := fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"GENERIC","status":"DONE","content":"ok"}`, step)
+		if got := tr.Line([]byte(res), 64<<10); len(got) != 1 {
+			t.Fatalf("step %d results = %d, want 1", step, len(got))
+		}
+	}
+	batchRes := tr.Line([]byte(`{"step_index":6,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created subagents:\n[{\"conversationId\":\"sub-a\"},{\"conversationId\":\"sub-b\"}]"}`), 64<<10)
+	if len(batchRes) != 1 {
+		t.Fatalf("batch result entries = %d, want 1", len(batchRes))
+	}
+	var batchEntry map[string]any
+	if err := json.Unmarshal(batchRes[0], &batchEntry); err != nil {
+		t.Fatal(err)
+	}
+	resBlocks := chattest.Blocks(batchEntry)
+	if len(resBlocks) != 2 {
+		t.Fatalf("batch result blocks = %d, want 2", len(resBlocks))
+	}
+	if resBlocks[0]["tool_use_id"] != blocks[4]["id"] || resBlocks[0]["content"] != `{"conversationId":"sub-a"}` {
+		t.Fatalf("resBlocks[0] = %v, want id %v and sub-a", resBlocks[0], blocks[4]["id"])
+	}
+	if resBlocks[1]["tool_use_id"] != blocks[5]["id"] || resBlocks[1]["content"] != `{"conversationId":"sub-b"}` {
+		t.Fatalf("resBlocks[1] = %v, want id %v and sub-b", resBlocks[1], blocks[5]["id"])
+	}
+
+	msgRes := tr.Line([]byte(`{"step_index":7,"source":"MODEL","type":"GENERIC","status":"DONE","content":"delivered"}`), 64<<10)
+	if len(msgRes) != 1 {
+		t.Fatalf("send_message result entries = %d, want 1", len(msgRes))
+	}
+	var msgEntry map[string]any
+	if err := json.Unmarshal(msgRes[0], &msgEntry); err != nil {
+		t.Fatal(err)
+	}
+	if got := chattest.Block(msgEntry); got["tool_use_id"] != blocks[6]["id"] {
+		t.Fatalf("send_message result tool_use_id = %v, want %v", got["tool_use_id"], blocks[6]["id"])
 	}
 }
 

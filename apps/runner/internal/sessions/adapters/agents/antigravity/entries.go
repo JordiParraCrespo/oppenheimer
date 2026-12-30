@@ -3,12 +3,20 @@ package antigravity
 import (
 	"encoding/json"
 	"math"
-	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+)
+
+var (
+	// commandExitedNonZero matches Antigravity's leading status line when a
+	// shell command exits with a non-zero code (often recorded with
+	// `status: "DONE"` and no top-level `exit_code`).
+	commandExitedNonZero = regexp.MustCompile(`^Command exited with code ([1-9]\d*)\.(\r?\n|$)`)
+	subagentConvID       = regexp.MustCompile(`"conversationId"\s*:\s*"([^"]+)"`)
 )
 
 // record is one line of Antigravity's `transcript_full.jsonl` (or `transcript.jsonl`).
@@ -48,7 +56,9 @@ type reading struct {
 	// at is where the line being read starts in the file.
 	at          int64
 	seenPlanner bool
-	pending     []string
+	// pending holds the emitted tool_use IDs for each queued tool call (one
+	// slice per call, with multiple IDs for a batched `invoke_subagent`).
+	pending [][]string
 	// asked are the questions waiting for the person, by their call.
 	asked map[string][]chat.Question
 	// conversation is the id of the conversation read, from its file's path.
@@ -267,8 +277,22 @@ func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
 		cut, truncated := chat.Truncate(step.Content, chat.TextMax)
 		blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 	}
+	var groups []int
 	for i, tc := range step.ToolCalls {
 		callID := id + ":" + strconv.Itoa(i)
+		if tc.Name == "invoke_subagent" {
+			if batch := subagentBatch(tc.Args); len(batch) > 1 {
+				for j, sub := range batch {
+					subID := callID + ":" + strconv.Itoa(j)
+					compact, cut := chat.CompactValue(subagentInput(sub), chat.ToolInputMax)
+					blocks = append(blocks, chat.Block{
+						Type: "tool_use", ID: subID, Name: "Task", Input: compact, Truncated: cut,
+					})
+				}
+				groups = append(groups, len(batch))
+				continue
+			}
+		}
 		name, input := toolUse(tc.Name, tc.Args)
 		if tc.Name == questionTool {
 			if c.asked == nil {
@@ -280,6 +304,7 @@ func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
 		blocks = append(blocks, chat.Block{
 			Type: "tool_use", ID: callID, Name: name, Input: compact, Truncated: cut,
 		})
+		groups = append(groups, 1)
 	}
 	if len(blocks) == 0 {
 		return nil
@@ -305,7 +330,12 @@ func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
 		})
 	}
 	entries, callIDs := packBlocks(blocks, makeEntry, max)
-	c.pending = append(c.pending, callIDs...)
+	offset := 0
+	for _, size := range groups {
+		end := min(offset+size, len(callIDs))
+		c.pending = append(c.pending, callIDs[offset:end])
+		offset = end
+	}
 	return entries
 }
 
@@ -365,37 +395,74 @@ func toolIDs(blocks []chat.Block, emitted bool) []string {
 }
 
 func (c *reading) toolResult(id string, step record, max int) [][]byte {
-	var callID string
+	var callIDs []string
 	switch {
 	case len(c.pending) > 0:
-		callID = c.pending[0]
+		callIDs = c.pending[0]
 		c.pending = c.pending[1:]
-		if callID == "" {
-			return nil
-		}
 	case !c.seenPlanner:
 		// A ReadPage continuation (After > 0) starts mid-turn with a fresh
 		// transcriber; emit the result rather than dropping it silently.
-		callID = id
+		callIDs = []string{id}
 	default:
 		return nil
 	}
 
 	text := cleanResult(step.Content)
-	failed := step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0
+	failed := resultFailed(step, text)
 	if text == "" && step.Error != "" {
 		text = step.Error
 	}
+	cut, truncated := chat.Truncate(text, chat.ToolResultMax)
+
+	if len(callIDs) > 1 {
+		convMatches := subagentConvID.FindAllStringSubmatch(text, -1)
+		blocks := make([]chat.Block, 0, len(callIDs))
+		for j, cid := range callIDs {
+			if cid == "" {
+				continue
+			}
+			content, contentTruncated := cut, truncated
+			if j < len(convMatches) {
+				content = `{"conversationId":` + strconv.Quote(convMatches[j][1]) + `}`
+				contentTruncated = false
+			}
+			blocks = append(blocks, chat.Block{
+				Type:      "tool_result",
+				ToolUseID: cid,
+				IsError:   failed,
+				Content:   content,
+				Truncated: contentTruncated,
+			})
+		}
+		if len(blocks) == 0 {
+			return nil
+		}
+		entry := chat.Entry{
+			Type: "user", UUID: id, Timestamp: step.CreatedAt,
+			Message: chat.Message{Role: "user", Content: blocks},
+		}
+		encoded, err := json.Marshal(entry)
+		if err != nil {
+			return nil
+		}
+		return [][]byte{encoded}
+	}
+
+	if len(callIDs) == 0 || callIDs[0] == "" {
+		return nil
+	}
+	callID := callIDs[0]
 	if questions, ok := c.asked[callID]; ok {
 		delete(c.asked, callID)
 		// Every question skipped is the person's Escape: dismissed.
 		said, answered := answersOf(questions, text)
 		if answered {
 			text = said
+			cut, truncated = chat.Truncate(text, chat.ToolResultMax)
 		}
 		failed = failed || !answered
 	}
-	cut, truncated := chat.Truncate(text, chat.ToolResultMax)
 
 	imagePaths := imagesOf(c.home, step.Media)
 	var images []chat.Image
@@ -415,6 +482,11 @@ func (c *reading) toolResult(id string, step record, max int) [][]byte {
 		Message: chat.Message{Role: "user", Content: blocks},
 	}
 	return encodeWithMedia(entry, blocks, imagePaths, max)
+}
+
+func resultFailed(step record, cleaned string) bool {
+	return step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0 ||
+		commandExitedNonZero.MatchString(cleaned)
 }
 
 func (*reading) systemStep(id string, step record, _ int) [][]byte {

@@ -69,30 +69,10 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		return questionUse(args)
 	case "invoke_subagent":
 		sub := args
-		var roles []string
-		if list, ok := args["Subagents"].([]any); ok && len(list) > 0 {
-			for i, raw := range list {
-				item, ok := raw.(map[string]any)
-				if !ok {
-					continue
-				}
-				if i == 0 {
-					sub = item
-				}
-				if role, ok := item["Role"].(string); ok && strings.TrimSpace(role) != "" {
-					roles = append(roles, role)
-				}
-			}
+		if batch := subagentBatch(args); len(batch) > 0 {
+			sub = batch[0]
 		}
-		desc := sub["Role"]
-		if len(roles) > 1 {
-			desc = strings.Join(roles, ", ")
-		}
-		return "Task", map[string]any{
-			"subagent_type": sub["TypeName"],
-			"description":   desc,
-			"prompt":        sub["Prompt"],
-		}
+		return "Task", subagentInput(sub)
 	case "send_message":
 		return "send_message", map[string]any{
 			"recipient": args["Recipient"],
@@ -103,6 +83,28 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		name = "tool"
 	}
 	return name, args
+}
+
+func subagentBatch(args map[string]any) []map[string]any {
+	list, ok := args["Subagents"].([]any)
+	if !ok || len(list) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, raw := range list {
+		if item, ok := raw.(map[string]any); ok {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func subagentInput(sub map[string]any) map[string]any {
+	return map[string]any{
+		"subagent_type": sub["TypeName"],
+		"description":   sub["Role"],
+		"prompt":        sub["Prompt"],
+	}
 }
 
 func firstString(raw any) string {

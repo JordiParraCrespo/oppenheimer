@@ -77,7 +77,7 @@ func (m *meter) Line(line []byte, into chat.Tally, source string) {
 			return
 		}
 		m.seenResult[id] = true
-		if step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0 {
+		if resultFailed(step, cleanResult(step.Content)) {
 			into.Failed(key)
 		}
 	}
