@@ -17,7 +17,8 @@ test('a new module compiles with what the packages export', (t) => {
   // packages.
   const repo = mkdtempSync(join(tmpdir(), 'scaffold-feature-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
-  cpSync(join(ROOT, SCRIPT), join(repo, SCRIPT));
+  for (const path of [SCRIPT, 'scripts/lib'])
+    cpSync(join(ROOT, path), join(repo, path), { recursive: true });
   mkdirSync(join(repo, 'packages/frontend/consumer/src/modules/things'), { recursive: true });
   mkdirSync(join(repo, 'apps/web'), { recursive: true });
   for (const path of ['node_modules', 'apps/web/node_modules'])

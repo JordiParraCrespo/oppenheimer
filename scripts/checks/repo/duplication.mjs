@@ -200,9 +200,15 @@ export class DuplicationBudget extends Check {
     rebaseline: { type: 'boolean' },
   };
 
-  #budget = this.checkout.json(BUDGET);
-  #found = findCopies(this.#sources(), this.#budget.window);
-  #measured = shares(this.#found.perFile);
+  #budget;
+  #found;
+  #measured;
+
+  prepare() {
+    this.#budget = this.checkout.json(BUDGET);
+    this.#found = findCopies(this.#sources(), this.#budget.window);
+    this.#measured = shares(this.#found.perFile);
+  }
 
   answersInstead() {
     const { list, rebaseline } = this.asked;

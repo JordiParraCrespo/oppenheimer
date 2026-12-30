@@ -43,7 +43,12 @@ test('a call for something else is answered, and judges nothing', async (t) => {
 
 // Regression: the checks looked for the flags they know, and a mistyped one ran the whole check and passed.
 test('a flag that the check does not know, and one that cannot answer, are no pass', async (t) => {
-  const mistyped = await ran(t, new Finds(), '--lits');
+  class Reads extends Finds {
+    prepare() {
+      assert.fail('nothing is read for a call that is refused');
+    }
+  }
+  const mistyped = await ran(t, new Reads(), '--lits');
   assert.equal(mistyped.code, EXIT.couldNotRun);
   assert.match(mistyped.err, /--lits/);
 

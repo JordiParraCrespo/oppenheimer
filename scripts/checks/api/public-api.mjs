@@ -274,13 +274,17 @@ export class PublicApi extends Check {
   advice = 'See .agents/rules/backend-packages.md';
   options = { list: { type: 'boolean' } };
 
-  #surfaces = [
-    ...backendPackages(this.checkout.path('packages/backend')),
-    ...SDK_SURFACES.map((surface) => ({
-      ...surface,
-      entries: surface.entries ?? entriesOf(surface.dir),
-    })),
-  ].map((surface) => ({ ...surface, ...analyze(surface.dir, surface.entries) }));
+  #surfaces = [];
+
+  prepare() {
+    this.#surfaces = [
+      ...backendPackages(this.checkout.path('packages/backend')),
+      ...SDK_SURFACES.map((surface) => ({
+        ...surface,
+        entries: surface.entries ?? entriesOf(surface.dir),
+      })),
+    ].map((surface) => ({ ...surface, ...analyze(surface.dir, surface.entries) }));
+  }
 
   answersInstead() {
     if (!this.asked.list) return false;

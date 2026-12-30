@@ -516,10 +516,14 @@ LEDGER in scripts/checks/api/prompt-strings.mjs, with why.`;
   options = { excused: { type: 'boolean' } };
 
   #src = this.checkout.path(API_SRC);
-  #files = filesToRead(this.#src).map((file) => ({
-    file,
-    text: this.checkout.text(join(API_SRC, file)),
-  }));
+  #files = [];
+
+  prepare() {
+    this.#files = filesToRead(this.#src).map((file) => ({
+      file,
+      text: this.checkout.text(join(API_SRC, file)),
+    }));
+  }
 
   answersInstead() {
     if (!this.asked.excused) return false;

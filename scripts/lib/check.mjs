@@ -34,6 +34,9 @@ export class Check {
     this.checkout = checkout;
   }
 
+  /** Reads what both the problems and another answer need, once the options are known to be right. */
+  prepare() {}
+
   /** A sentence for each thing that is wrong. */
   problems() {
     throw new Error(`${this.name} does not say what it looks for`);
@@ -53,6 +56,7 @@ export class Check {
   async run(args = []) {
     try {
       this.asked = this.#read(args);
+      await this.prepare();
       if (await this.answersInstead()) return EXIT.passed;
       const problems = await this.problems();
       if (problems.length === 0) {

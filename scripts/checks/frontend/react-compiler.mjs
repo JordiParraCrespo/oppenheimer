@@ -56,22 +56,28 @@ export class ReactCompiler extends Check {
   name = 'React Compiler';
   options = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
 
-  /** It judges only with `--strict`: whether a bail-out costs anything is for a person to say. */
-  async answersInstead() {
-    const { json, strict } = this.asked;
-    if (json) console.log(JSON.stringify(await this.#compiled(), null, 2));
-    else if (!strict) this.#report(await this.#compiled());
-    return !strict;
+  /** How many files were read, and the bail-outs in them. */
+  #compiled = { files: 0, bailouts: [] };
+
+  async prepare() {
+    this.#compiled = await this.#compile();
   }
 
-  async problems() {
-    const { files, bailouts } = await this.#compiled();
-    this.files = files;
-    return bailouts.map(sentence);
+  /** It judges only with `--strict`: whether a bail-out costs anything is for a person to say. */
+  answersInstead() {
+    const { json, strict } = this.asked;
+    if (json) console.log(JSON.stringify(this.#compiled, null, 2));
+    else if (!strict) this.#report(this.#compiled);
+    // Whoever reads the JSON gets no sentence after it.
+    return !strict || (json && this.#compiled.bailouts.length === 0);
+  }
+
+  problems() {
+    return this.#compiled.bailouts.map(sentence);
   }
 
   summary() {
-    return `${this.files} files compiled, no function left uncompiled`;
+    return `${this.#compiled.files} files compiled, no function left uncompiled`;
   }
 
   #report({ files, bailouts }) {
@@ -80,12 +86,6 @@ export class ReactCompiler extends Check {
     console.log(
       `${this.name}: ${files} files compiled, ${bailed} with a function left uncompiled (${bailouts.length} diagnostics).`,
     );
-  }
-
-  /** The files read and the bail-outs in them. They are compiled once, however often this is asked. */
-  #compiled() {
-    this.compiling ??= this.#compile();
-    return this.compiling;
   }
 
   async #compile() {

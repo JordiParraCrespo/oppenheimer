@@ -2,14 +2,16 @@
  * Each check as `pnpm check:*` starts it, on a repository with one thing wrong.
  * The tests beside a check are of its rules; these are that what a rule finds
  * reaches whoever ran the check, and fails it. On this repository every check
- * passes, and would as well if it dropped what it found.
+ * passes, and would as well if it dropped what it found. The API client's is in
+ * `api/client.test.mjs`, beside the generators that it needs.
  */
 import assert from 'node:assert/strict';
-import { symlinkSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EXIT } from '../lib/check.mjs';
 import { checkoutOf, ran } from '../lib/check-harness.mjs';
-import { ROOT } from '../lib/checkout.mjs';
+import { Checkout, ROOT } from '../lib/checkout.mjs';
 import { ModuleGraph } from './api/module-graph.mjs';
 import { PromptStrings } from './api/prompt-strings.mjs';
 import { PublicApi } from './api/public-api.mjs';
@@ -42,6 +44,28 @@ async function fails(t, check, problem, ...args) {
   assert.match(err, problem);
   return err;
 }
+
+// Regression: without its last line a check does nothing when it is started, and passes.
+test('every check starts, and refuses an option that it does not know', () => {
+  const checks = new Checkout()
+    .filesUnder('scripts/checks')
+    .filter((file) => file.endsWith('.mjs') && !file.endsWith('.test.mjs'))
+    .filter((file) =>
+      /^export class \w+ extends Check\b/m.test(readFileSync(`${ROOT}/${file}`, 'utf8')),
+    );
+  assert.ok(checks.length > 0);
+  for (const file of checks) {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [`${ROOT}/${file}`, '--no-such-option'],
+      {
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(status, EXIT.couldNotRun, file);
+    assert.match(stderr, /no-such-option/, file);
+  }
+});
 
 const MODULE = { 'apps/api/src/gadget/gadget.module.ts': 'export class GadgetModule {}' };
 
@@ -145,6 +169,11 @@ test('the compiler reports a bail-out, and fails for one only when asked to', as
   assert.deepEqual([files, bailouts[0].file, bailouts[0].line], [1, 'apps/web/src/list.tsx', 2]);
   await fails(t, new ReactCompiler(checkout), /apps\/web\/src\/list\.tsx:2/, '--strict');
   await fails(t, new ReactCompiler(checkout), /list\.tsx:2/, '--strict', '--json');
+  // Regression: a sentence came after the JSON, and nothing could read it.
+  rmSync(checkout.path('apps/web/src/list.tsx'));
+  writeFileSync(checkout.path('apps/web/src/list.ts'), '');
+  const clean = await ran(t, new ReactCompiler(checkout), '--strict', '--json');
+  assert.deepEqual(JSON.parse(clean.out), { files: 0, bailouts: [] });
 });
 
 test('the singletons name one that nothing installs, and one installed twice', async (t) => {

@@ -25,6 +25,8 @@ none sits beside this one. `package.json` names the commands.
    `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
    of known exceptions or budget it reads, beside it. A rule that reads one file
    at a time is a [practice](practices/README.md) instead.
+   Then break its rule once in `checks/commands.test.mjs`, which proves that what
+   it finds fails the run.
 2. Give it a `check:<name>` command in the root `package.json`, and a step in
    `ci/plan.mjs`.
 3. A change to a check of the lint job forces no full run: that job runs every

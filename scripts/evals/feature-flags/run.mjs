@@ -55,9 +55,7 @@ const CATALOG = 'packages/shared/src/feature-flags/catalog.ts';
 const GRADER_FILES = [
   'scripts/checks/repo/feature-flags.mjs',
   // What it imports, which a commit that a patch was made on may not have.
-  'scripts/lib/check.mjs',
-  'scripts/lib/checkout.mjs',
-  'scripts/lib/text.mjs',
+  'scripts/lib',
   '.agents/hooks/is-main.mjs',
 ];
 const CLIENT_DIRS = /^(apps\/web\/src|packages\/frontend\/[^/]+\/src)\//;
@@ -330,7 +328,7 @@ function grade(dir, task, scratch, day) {
   const after = loadCatalog(dir, join(dir, CATALOG));
   const checks = flagChecks(dir, files, task, before, after);
 
-  for (const file of GRADER_FILES) cpSync(join(ROOT, file), join(dir, file));
+  for (const file of GRADER_FILES) cpSync(join(ROOT, file), join(dir, file), { recursive: true });
   // A flag of the catalog that has expired since then is no fault of the change.
   const flags = run('node', ['--no-warnings', 'scripts/checks/repo/feature-flags.mjs'], dir, {
     env: { FLAGS_TODAY: day },

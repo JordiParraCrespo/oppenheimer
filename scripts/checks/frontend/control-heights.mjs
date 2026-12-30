@@ -199,7 +199,11 @@ export class ControlHeights extends Check {
     "A control's height comes from the ramp: h-(--control-h-sm|md|lg) or size-(--control-h-…), or a component's `size`.";
   options = { list: { type: 'boolean' }, debt: { type: 'boolean' } };
 
-  #byFile = scan(this.checkout);
+  #byFile = new Map();
+
+  prepare() {
+    this.#byFile = scan(this.checkout);
+  }
 
   answersInstead() {
     const { list, debt } = this.asked;
