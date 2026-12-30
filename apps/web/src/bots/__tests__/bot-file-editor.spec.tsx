@@ -1,3 +1,5 @@
+import { isolateHistory } from '@codemirror/commands';
+import { Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { BotDocumentEntity, BotDocumentRevisionEntity } from '@oppenheimer/frontend-consumer';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
@@ -342,6 +344,64 @@ describe('BotFileEditor', () => {
     await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'Old draft', 2));
   });
 
+  it('keeps that revision however much is typed and undone in between', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
+    await open();
+    await pick(/discard/);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    act(() =>
+      editor().dispatch({
+        changes: { from: 0, insert: 'x' },
+        annotations: isolateHistory.of('full'),
+      }),
+    );
+    key('z', { ctrlKey: true });
+    key('z', { ctrlKey: true });
+    expect(editor().state.sliceDoc()).toBe('Old draft');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'Old draft', 2));
+  });
+
+  it('saves new words typed after a discard over the file as it is', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
+    await open();
+    await pick(/discard/);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    type(' New.');
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'You are Juno. New.', 3),
+    );
+  });
+
+  it('saves one file while another of the bot’s, or another bot’s, is being saved', async () => {
+    holdTheSave();
+    const first = await open();
+    type(' Sent.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    first.unmount();
+    const other = await open({ file: 'instructions' });
+    type('!');
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith('bot-1', 'instructions', '# Job!', 9),
+    );
+    other.unmount();
+    await open({ botId: 'bot-2' });
+    type(' Two.');
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith('bot-2', 'soul', 'You are Juno. Two.', 3),
+    );
+  });
+
+  it('calls a kept text that the file already says saved', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nYou are Juno.');
+    await open();
+    expect(screen.getByText(SAVED)).toBeTruthy();
+  });
+
   // What breaks this: the bot's own edit written over, with nobody told.
   it('saves a kept draft over the revision it was typed on, not the one of today', async () => {
     fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOne\n\nTwo');
@@ -375,6 +435,26 @@ describe('BotFileEditor', () => {
     type('!');
     press(SAVE);
     await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'One\r\n\r\nTwo!', 3));
+  });
+
+  it('keeps a Windows file’s line ends when the draft on the device has one line', async () => {
+    documents = [soul('One\r\n\r\nTwo', 3), rules];
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '3\nOne');
+    await open();
+    act(() => editor().dispatch({ changes: { from: 3, insert: Text.of(['', 'New']) } }));
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'One\r\nNew', 3));
+  });
+
+  it('takes a letter typed and undone in a file of mixed line ends as untouched', async () => {
+    documents = [soul('One\r\nTwo\nThree', 3), rules];
+    await open();
+    const before = editor();
+    type('!');
+    key('z', { ctrlKey: true });
+    expect(await screen.findByText(SAVED)).toBeTruthy();
+    expect(fileDrafts.read(fileDraftId('bot-1', 'soul'))).toBe('');
+    expect(editor()).toBe(before);
   });
 
   it('answers the keys: save once, bold without moving the sidebar, Enter and Backspace', async () => {

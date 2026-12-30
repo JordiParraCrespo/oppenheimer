@@ -29,25 +29,26 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   const id = fileDraftId(botId, document.name);
   const draft = unsavedDraft(useStoredText(fileDrafts, id), document.content);
   const { save, saving } = useBotDocumentSave(botId, document.name);
-  // From the press, before `isPending` has been drawn: a second one sends nothing.
+  // From the press, before `saving` has been drawn: a second one sends nothing.
   const sending = useRef(false);
-  /** What Discard gave up, which undo brings back over the revision it was typed on. */
-  const [discarded, setDiscarded] = useState<FileDraft | null>(null);
+  /** The drafts given up, which undo brings back, each over the revision it was typed on. */
+  const [givenUp, setGivenUp] = useState<readonly FileDraft[]>([]);
   const reload = useReloadBotDocuments();
   const content = draft?.content ?? document.content;
   const [held, setHeld] = useState({ content, opened: 0 });
-  if (held.content !== content) setHeld({ content, opened: held.opened + 1 });
+  if (!sameText(held.content, content)) setHeld({ content, opened: held.opened + 1 });
 
   const write = (next: string) => {
     setHeld((current) => ({ ...current, content: next }));
     // While a save is on its way the old text is a change like any other.
     const untouched = sameText(next, document.content) && !saving && !sending.current;
+    const undone = givenUp.find((given) => sameText(given.content, next));
     if (untouched) {
-      if (draft) setDiscarded(draft);
+      if (draft && !givenUp.some((given) => sameText(given.content, draft.content)))
+        setGivenUp([...givenUp, draft]);
       fileDrafts.write(id, '');
       return;
     }
-    const undone = discarded !== null && sameText(discarded.content, next) ? discarded : null;
     const base = draft?.base ?? undone?.base ?? document.revision;
     fileDrafts.write(id, keptFileDraft({ base, content: next }));
   };
@@ -82,6 +83,7 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
             // was would open the editor afresh, on the old text.
             flushSync(() => {
               setStored(saved);
+              setGivenUp([]);
               settle((kept) => {
                 const since = readFileDraft(forget(saved.content)(kept));
                 return since ? keptFileDraft({ ...since, base: saved.revision }) : '';

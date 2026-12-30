@@ -1,20 +1,18 @@
 import { KeepsakeCard } from '@oppenheimer/design-system-web';
 import { MessageCircle } from '@oppenheimer/design-system-web/icons';
 import { formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
  * The cover of what a bot remembers: how many facts, and when the last one
- * changed. Without `facts` (not read, or not readable) it says `caption`.
+ * changed. Without `facts` (not read, or not readable) it says neither.
  */
 export function BotMemoryCard({
   facts,
-  caption,
   ...opens
-}: Pick<ComponentProps<typeof KeepsakeCard>, 'render'> & {
+}: Pick<ComponentProps<typeof KeepsakeCard>, 'render' | 'aria-busy'> & {
   facts?: readonly { updatedAt: Date }[];
-  caption?: ReactNode;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -31,7 +29,7 @@ export function BotMemoryCard({
     <KeepsakeCard
       tone="tide"
       title={t('bots.settings.profile.keepsakes.memory')}
-      caption={facts ? count : caption}
+      caption={facts ? count : undefined}
       date={lastChange ? formatMediumDate(lastChange, locale) : undefined}
       icon={<MessageCircle />}
       {...opens}

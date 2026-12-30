@@ -23,7 +23,7 @@ export const botsKeys = {
   documentList: (id: string) => [...botsKeys.documents(id), 'list'] as const,
   revisions: (id: string, name: BotDocumentName) =>
     [...botsKeys.documents(id), name, 'revisions'] as const,
-  /** A save on its way, for whoever opens the file before it has landed. */
+  /** A save on its way from the editor beside the chat, for one opened before it has landed. */
   documentSave: (id: string, name: BotDocumentName) =>
     [...botsKeys.documents(id), name, 'save'] as const,
   memory: (id: string) => [...botsKeys.detail(id), 'memory'] as const,

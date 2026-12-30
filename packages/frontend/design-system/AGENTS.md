@@ -51,7 +51,8 @@ sentence still holds:
   A smaller or larger field is a `size` the caller asks for, never a height
   of the component's own.
 - **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl),
-  but for a bot's whole character (`BotAvatar` from 56px), softer: 30% of its side. Type into a 10,
+  but for a bot's whole character (`BotAvatar` from 56px), softer: 30% of its side, and the covers
+  of its soul and memory (`KeepsakeCard`, `rounded-cover`), 24px. Type into a 10,
   press a pill, read inside a 12. The navigation column (every sidebar
   and the settings nav) is one radius, `--radius-nav` (`rounded-nav`, the
   6): its rows, group heads, search and row actions, whatever their

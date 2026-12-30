@@ -135,7 +135,7 @@ export function BotFileBody({
           aria-label={closeLabel}
           title={closeLabel}
           onClick={onClose}
-          // The file opens from a row that is hidden with it: the focus moves here.
+          // The file opens from a cover or a row that is hidden with it: the focus moves here.
           ref={focusOnMount}
         >
           <X className="size-4.5" />

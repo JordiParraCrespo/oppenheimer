@@ -678,8 +678,8 @@ export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVar
 });
 
 /**
- * {@link useSaveBotDocument} for one file, and whether any save of it is on its
- * way: one begun by an editor that has closed since counts too.
+ * {@link useSaveBotDocument} for one file, and whether a save sent through
+ * here is on its way: one begun by an editor that has closed since counts too.
  */
 export function useBotDocumentSave(id: string, name: BotDocumentName) {
   const mutationKey = botsKeys.documentSave(id, name);

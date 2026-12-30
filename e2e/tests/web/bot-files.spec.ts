@@ -51,6 +51,19 @@ test("a bot's file is edited beside its chat, and reverted", async ({ page }) =>
   await expect(editor.getByText('Saved · revision 3')).toBeVisible();
   await expect(text).not.toContainText('Watch');
 
+  // The covers: the soul opens beside the chat too, the memory its own page.
+  await editor.getByRole('button', { name: 'Close the file' }).click();
+  await panel.getByRole('button', { name: /^Soul/ }).click();
+  await page
+    .getByRole('region', { name: 'SOUL.md' })
+    .getByRole('button', { name: 'Close the file' })
+    .click();
+  await panel.getByRole('link', { name: /^Memory/ }).click();
+  await expect(page).toHaveURL(`/bots/${bot.id}/settings/memory`);
+  await page.goBack();
+  await panel.getByRole('button', { name: 'Files' }).first().click();
+  await row.click();
+
   // On a phone the file covers the chat, and closing it leads back.
   await page.setViewportSize({ width: 390, height: 664 });
   await expect(text).toBeInViewport();

@@ -1,4 +1,5 @@
-import { QueryState } from '@oppenheimer/frontend-web';
+import { Button } from '@oppenheimer/design-system-web';
+import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BotMemoryCard } from '../../../../components/bot-memory-card';
@@ -12,10 +13,24 @@ export function BotPanelMemory({ botId }: { botId: string }) {
   return (
     <QueryState>
       <QueryState.Pending>
-        <BotMemoryCard render={link} />
+        <BotMemoryCard render={link} aria-busy />
       </QueryState.Pending>
       <QueryState.Error>
-        {() => <BotMemoryCard render={link} caption={t('bots.settings.memory.loadFailed')} />}
+        {(error, retry) => (
+          <>
+            <BotMemoryCard render={link} />
+            <ErrorAlert
+              className="order-last col-span-full"
+              error={error}
+              fallback={t('bots.settings.memory.loadFailed')}
+              action={
+                <Button variant="ghost" size="sm" onClick={retry}>
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          </>
+        )}
       </QueryState.Error>
       <QueryState.Data>
         <BotPanelMemoryCount botId={botId} link={link} />

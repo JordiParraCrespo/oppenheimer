@@ -11,7 +11,7 @@ import { BotPanelMemory } from './bot-panel-memory';
 /** The covers and the rules' row before the files are read; the memory does not wait for them. */
 export function BotPanelFilesSkeleton({ botId }: { botId: string }) {
   return (
-    <div className="flex flex-col">
+    <div aria-busy className="flex flex-col gap-0.5">
       <KeepsakeCardGrid className="mb-2">
         <KeepsakeCardSkeleton />
         <BotPanelMemory botId={botId} />

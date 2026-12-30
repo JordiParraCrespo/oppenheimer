@@ -9,11 +9,10 @@ export interface FileDraft {
 
 /**
  * The unsaved text of a bot's files, kept on this device so closing the
- * editor, or the tab, loses nothing. Two tabs on one file are two editors:
- * neither changes under the person as the other is written, and the API
- * refuses the later save of the two.
+ * editor, or the tab, loses nothing. Every tab open on the file shows it, so
+ * none writes over what was typed in another.
  */
-export const fileDrafts = storedTexts('oppenheimer.bot-file-draft.', { follow: false });
+export const fileDrafts = storedTexts('oppenheimer.bot-file-draft.');
 
 export function fileDraftId(botId: string, file: BotDocumentName): string {
   return `${botId}.${file}`;

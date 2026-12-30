@@ -120,6 +120,7 @@ beforeEach(() => {
   waitingOnYou = [];
   online = true;
   fileDrafts.write(fileDraftId('bot-1', 'soul'), '');
+  fileDrafts.write(fileDraftId('bot-1', 'instructions'), '');
   findSkills = async () => [skill('triage', null), skill('retired', NOW)];
   findDocuments = async () => [
     new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', NOW),
@@ -261,13 +262,40 @@ describe('BotActivityPanel', () => {
   });
 
   // What breaks this: a draft kept on the device that nobody is reminded of.
-  it('says on its card that a file has changes nobody saved', async () => {
-    act(() => fileDrafts.write(fileDraftId('bot-1', 'soul'), '7\nYou are'));
+  it.each([
+    ['soul', 'bots.chat.file.instructionsNote'],
+    ['instructions', 'bots.settings.profile.keepsakes.soulCaption'],
+  ] as const)('says that the %s has changes nobody saved, and only it', async (file, other) => {
+    act(() => fileDrafts.write(fileDraftId('bot-1', file), '7\nHalf a line'));
     open();
     openTab('files');
-    expect(await screen.findByText('bots.settings.instructions.unsaved')).toBeTruthy();
-    expect(screen.queryByText('bots.settings.profile.keepsakes.soulCaption')).toBeNull();
-    expect(screen.getByText('bots.chat.file.instructionsNote')).toBeTruthy();
+    expect(await screen.findAllByText('bots.settings.instructions.unsaved')).toHaveLength(1);
+    expect(screen.getByText(other)).toBeTruthy();
+  });
+
+  it('keeps the way to the memory while the files, or the facts, are read', async () => {
+    findDocuments = () => new Promise(() => {});
+    open();
+    openTab('files');
+    expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
+    cleanup();
+    queryClient.clear();
+    findMemory = () => new Promise(() => {});
+    open();
+    openTab('files');
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+  });
+
+  it('says that the facts could not be read again, beside the ones it has', async () => {
+    open();
+    openTab('files');
+    await screen.findByText('bots.settings.profile.keepsakes.memoryCaption');
+    findMemory = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
+    expect(screen.getByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
   });
 
   // One read that fails must not take the files that were read with it.
@@ -282,9 +310,10 @@ describe('BotActivityPanel', () => {
     expect(onOpenFile).toHaveBeenLastCalledWith('soul');
     expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
     expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'bots.settings.skills.loadFailed',
-    );
+    expect(await screen.findByText('bots.settings.skills.loadFailed')).toBeTruthy();
+    findMemory = async () => [];
+    fireEvent.click(screen.getAllByRole('button', { name: 'common.retry' })[0] as HTMLElement);
+    expect(await screen.findByText('bots.settings.profile.keepsakes.blank')).toBeTruthy();
   });
 
   it('says the files could not be read, never that there are none', async () => {

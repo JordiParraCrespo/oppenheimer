@@ -204,6 +204,14 @@ export const newParagraph: StateCommand = (target) => {
   return true;
 };
 
+/** Whether hidden signs, side by side, are all there is from `from` to `to`. */
+function onlySigns(state: EditorState, from: number, to: number): boolean {
+  let at = from;
+  for (const range of state.field(formattedMarkdown).hidden)
+    if (range.kind === 'inline' && range.from === at) at = range.to;
+  return at === to && to > from;
+}
+
 /**
  * Backspace over what is hidden: at a line's start it takes the bullet or the
  * heading off, or joins the paragraph to the one above; beside a bold word it
@@ -239,9 +247,7 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const start = line.from + findClusterBreak(line.text, at - line.from, false);
   const styled = syntaxTree(state).resolveInner(at, 1).parent;
   const lastLetter =
-    styled !== null &&
-    styled.to === main.head &&
-    styled.getChildren('EmphasisMark')[0]?.to === start;
+    styled !== null && styled.to === main.head && onlySigns(state, styled.from, start);
   dispatch(
     state.update({
       changes: lastLetter ? { from: styled.from, to: styled.to } : { from: start, to: at },
@@ -286,8 +292,8 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   if (at === main.head) return false;
   const end = line.from + findClusterBreak(line.text, at - line.from, true);
   const styled = syntaxTree(state).resolveInner(main.head, 1).parent;
-  const closing = hidden.some((range) => range.kind === 'inline' && range.from === end);
-  const lastLetter = styled !== null && styled.from === main.head && closing;
+  const lastLetter =
+    styled !== null && styled.from === main.head && onlySigns(state, end, styled.to);
   return lastLetter ? remove(styled.from, styled.to) : remove(at, end);
 };
 

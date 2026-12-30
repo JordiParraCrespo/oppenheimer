@@ -12,9 +12,8 @@ import { accountStorage } from '@oppenheimer/frontend-core';
  * that reads it (`useStoredText`). A text written or forgotten in another tab
  * of this browser is taken over here too, so a message sent there is not
  * still waiting in this one. `follow: false` is for a field that is not one
- * thing open twice (two tabs on New session are two tasks) or whose save is
- * checked where it lands (a bot's file): neither changes under the person as
- * the other is written. A reload finds the last written.
+ * thing open twice: two tabs on New session are two tasks, and neither changes
+ * under the person as the other is written. A reload finds the last written.
  */
 export interface StoredTexts {
   /** The text kept for `id`: what was last written, or what this browser kept. */
