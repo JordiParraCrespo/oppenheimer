@@ -87,9 +87,8 @@ type FileReader interface {
 // TurnCutter is a Source whose transcript can be cut at a turn's opening:
 // a person's message tells where a turn starts, and a new transcriber reads
 // from there as one that read the turns before would. A Source with a
-// transcriber that carries state from one turn to the next is not, and sends
-// its whole history, which no new agent's may (`agents_test.go`,
-// sendsWholeHistory).
+// transcriber that carries state from one turn to the next is not, and
+// would send its whole history, which no agent's may (`agents_test.go`).
 type TurnCutter interface {
 	// OpensTurn is whether a line opens a turn; of several in a row, the
 	// first does.
@@ -223,12 +222,6 @@ type ToolKey struct {
 // (Outbox.KeepEarlier): app.Transcripts.Follow for its sessions.
 type Follower interface {
 	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
-}
-
-// WholeFollower is a Follower that sends its whole history on every attach,
-// which no new agent's may (`agents_test.go`, sendsWholeHistory).
-type WholeFollower interface {
-	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error
 }
 
 // Pager is a Follower whose conversation can also be read a page at a time:

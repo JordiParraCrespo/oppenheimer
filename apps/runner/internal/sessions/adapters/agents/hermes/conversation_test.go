@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -575,4 +576,29 @@ func TestAHermesCallThatNeverRanReadsAsFailed(t *testing.T) {
 			t.Errorf("%q: failed = %v, want %v", text, got, want)
 		}
 	}
+}
+
+// A chat of Hermes' goes tail first. What breaks this: a page's place counted
+// from the copies a compaction makes too, which the chat shows once.
+func TestAHermesChatGoesTailFirst(t *testing.T) {
+	path, db := home(t)
+	worktree, created := t.TempDir(), time.Now().Add(-time.Minute)
+	conversation(t, db, "long", "cli", worktree, created.Add(time.Second))
+	for i := range 100 {
+		message(t, db, "long", "user", "Fix the wallet test", nil)
+		message(t, db, "long", "assistant", "", map[string]any{
+			"tool_calls": []any{call("c"+strconv.Itoa(i), "terminal", map[string]any{"command": "pnpm test"})},
+		})
+		message(t, db, "long", "tool", `{"output": "1 failed", "exit_code": 1}`, map[string]any{"tool_call_id": "c" + strconv.Itoa(i)})
+		message(t, db, "long", "assistant", "Fixed.", nil)
+	}
+	exec(t, db, `UPDATE sessions SET end_reason = 'compression' WHERE id = 'long'`)
+	conversation(t, db, "tip", "cli", worktree, created.Add(2*time.Second))
+	exec(t, db, `UPDATE sessions SET parent_session_id = 'long' WHERE id = 'tip'`)
+	exec(t, db, `INSERT INTO messages (session_id, role, content, tool_calls, tool_call_id, timestamp)
+		SELECT 'tip', role, content, tool_calls, tool_call_id, timestamp FROM messages WHERE id > 380 ORDER BY id`)
+	message(t, db, "tip", "user", "And now?", nil)
+	message(t, db, "tip", "assistant", "Nothing left.", nil)
+	chattest.TailFirst(t, transcript.New(transcript.Options{HermesState: path}),
+		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created})
 }

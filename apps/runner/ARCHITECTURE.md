@@ -108,9 +108,13 @@ names an agent: a new one raises at most two of the counts, its tool's in
 goes up.
 
 Every agent's chat goes tail first: an attach sends the last turns, and the
-console asks for the ones before as the reader nears them. The agents that
-still send their whole history are listed in
-`sessions/adapters/transcript/agents_test.go`, a list that only shrinks.
+console asks for the ones before as the reader nears them. A file per
+conversation is cut at a turn's opening (`chat.TurnCutter`) and only what is
+asked for is read; an agent that keeps its conversations elsewhere follows them
+itself (`chat.Follower`) and keeps the earlier turns back
+(`Outbox.KeepEarlier`).
+`sessions/adapters/transcript/agents_test.go` holds every agent to it, and
+`chattest.TailFirst` checks that an agent's pages add up to its whole chat.
 
 ## The wire: the link and the direct path
 
