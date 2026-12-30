@@ -440,7 +440,7 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
         // Text, lists, quotes, rules
         '[&_p]:m-0 [&_strong]:font-(--weight-strong) [&_b]:font-(--weight-strong) [&_em]:italic',
         '[&_:is(ul,ol)]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-0.5 [&_li:first-child]:mt-0 [&_li]:ps-0.5 [&_li]:marker:text-fg-subtle',
-        '[&_li_:is(ul,ol)]:mt-0.5 [&_li_*+p]:mt-2 [&_li:has(p+p)+li]:mt-2',
+        '[&_li_:is(ul,ol)]:mt-0.5 [&_li_*+p]:mt-2 [&_li:has(*+p)+li]:mt-2',
         '[&_[data-task-list]]:pl-0.5 [&_[data-task-list]>li]:flex [&_[data-task-list]>li]:list-none [&_[data-task-list]>li]:items-baseline [&_[data-task-list]>li]:gap-2 [&_[data-task-list]_input]:m-0 [&_[data-task-list]_input]:accent-primary',
         '[&_blockquote]:m-0 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3.5 [&_blockquote]:text-fg-muted',
         '[&_hr]:my-1 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-border-subtle',

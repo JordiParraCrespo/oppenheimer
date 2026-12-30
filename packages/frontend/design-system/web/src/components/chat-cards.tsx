@@ -195,7 +195,7 @@ function ProposedPlanCard({
       </div>
       <div
         className={cn(
-          'text-[15px] leading-[1.55] text-fg [&_li]:mt-1.5 [&_li:first-child]:mt-0 [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_li_*+p]:mt-2 [&_li:has(p+p)+li]:mt-2',
+          'text-[15px] leading-[1.55] text-fg [&_li]:mt-1.5 [&_li:first-child]:mt-0 [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_li_*+p]:mt-2 [&_li:has(*+p)+li]:mt-2',
           '[&_code]:font-mono [&_code]:text-[0.9em] [&_:not(pre)>code]:text-chat-code',
           collapsible && !open && 'max-h-[15.5em] overflow-hidden mask-b-from-70%',
         )}

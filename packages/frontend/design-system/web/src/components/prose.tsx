@@ -37,7 +37,7 @@ function Prose({ className, ...props }: React.ComponentProps<'div'>) {
         '[&_li]:my-[0.5em] [&_li]:min-h-[1.5em] [&_li]:ps-[0.375em] [&_li]:marker:font-medium [&_li]:marker:text-fg-muted',
         '[&_li>*:first-child]:my-0 [&_li_:is(ul,ol)]:mt-[0.25em] [&_li_:is(ul,ol)]:mb-0',
         '[&_[data-task-list]]:ps-1 [&_[data-task-list]>li]:flex [&_[data-task-list]>li]:list-none [&_[data-task-list]>li]:items-baseline [&_[data-task-list]>li]:gap-2 [&_[data-task-list]>li]:ps-0',
-        '[&_[data-task-list]>li>div>*:first-child]:mt-0 [&_[data-task-list]>li>div>*:last-child]:mb-0 [&_[data-task-list]>li:has(p+p)+li]:mt-[1em]',
+        '[&_[data-task-list]>li>div>*:first-child]:mt-0 [&_[data-task-list]>li>div>*:last-child]:mb-0 [&_[data-task-list]>li:has(*+p)+li]:mt-[1em]',
         '[&_[data-task-list]_input]:m-0 [&_[data-task-list]_input]:flex-none [&_[data-task-list]_input]:accent-primary',
         // Quotes
         '[&_blockquote]:relative [&_blockquote]:py-1 [&_blockquote]:ps-6 [&_blockquote]:text-fg-muted',
