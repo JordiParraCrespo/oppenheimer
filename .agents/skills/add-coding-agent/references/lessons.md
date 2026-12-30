@@ -243,7 +243,13 @@ to `SKILL.md`.
 - **A field can drop a paste.** ZCode's own-words field takes neither a
   bracketed paste nor a key that comes before it has drawn the last one: its
   keys are one write a character (`zcodeQuestionKeys`), and on a busy host some
-  were lost at any pace, so the chat reads the field back (`answer-typing.ts`).
+  were lost at any pace. A lost digit is a wrong answer sent, so each key waits
+  to be seen on the screen, and the last one for a review that says what was
+  answered (`typeSeenAnswer`). An Enter is never pressed again: come late, two
+  answer two things.
+- **Try four options and a long question at phone width.** ZCode's box is ten
+  rows whatever it holds, and draws the rows that do not fit over each other
+  (`crowded` in `zcode-screens.ts`): read only what still can be.
 - **A box as wide as the screen reads as wrapped.** xterm marks ZCode's
   full-width rows as going on to the next, and joined they are no box:
   `screenRows` keeps rows apart where one ends in a box's edge or blanks.
@@ -251,7 +257,9 @@ to `SKILL.md`.
   running and says it stopped only in a hidden message; unread, the chat
   works for good and holds every message after it.
 - **A second Stop can quit.** Ctrl+C in Hermes stops a turn and, at rest or
-  twice in two seconds, leaves the CLI: `stopQuitsMs` in its catalog entry has the chat wait.
+  twice in two seconds, leaves the CLI: `stopQuitsMs` in its catalog entry has
+  the chat wait, and refuse a Stop, saying so, while the screen is silent: a key
+  held by a dead link would arrive at the prompt.
 
 ## 7. Proving it live
 

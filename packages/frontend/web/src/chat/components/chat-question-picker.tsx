@@ -54,7 +54,7 @@ const answered = (answer: ChatAnswer | undefined) =>
  * nothing there. `onAnswer` says whether the answers went, at once or when the
  * server has answered; when they could not, the panel stays, as it was, to be
  * sent again. So it does when `onDropped` is called, for keys that turn out not
- * to have been typed. No Dismiss is drawn without `onDismiss`, where nothing can
+ * to have been typed, or not all taken. No Dismiss is drawn without `onDismiss`, where nothing can
  * decline.
  *
  * With `card`, what is picked and written is kept on this device until a

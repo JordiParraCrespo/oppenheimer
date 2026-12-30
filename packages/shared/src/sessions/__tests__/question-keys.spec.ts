@@ -290,7 +290,7 @@ describe("Grok's question picker", () => {
 });
 
 describe('ZCode', () => {
-  const { keys, gapMs } = questionPickerOf('zcode');
+  const { keys, gapMs, review } = questionPickerOf('zcode');
   const one = { multiSelect: false, options: ['Red', 'Blue'] };
   const several = { multiSelect: true, options: ['Top', 'Side', 'Back'] };
 
@@ -340,6 +340,42 @@ describe('ZCode', () => {
     expect(typed).toBe('o\u0015ok (emoji)!\r\r\r');
     const others = keys([one], [{ picks: [], other: '𠮷野 ©👩‍⚕️ 1' }]).join('');
     expect(others).toBe('o\u0015\ufffd野 (emoji) 1\r\r\r');
+    // Those of one unit it takes, and a flag is one emoji.
+    const kept = keys([one], [{ picks: [], other: '© 2026 ✅ 🇪🇸' }]).join('');
+    expect(kept).toBe('o\u0015© 2026 ✅ (emoji)\r\r\r');
+  });
+
+  // What breaks this: a right answer held back as a wrong one, or a wrong one sent.
+  it('says what its review will, for the answer to be checked before it is sent', () => {
+    const labelled = (header: string, multiSelect: boolean, ...labels: string[]) => ({
+      header,
+      multiSelect,
+      options: labels.map((label) => ({ label })),
+    });
+    const [colour, sides] = [
+      labelled('Colour', false, 'Red', 'Blue'),
+      labelled('Sides', true, 'Top', 'Side', 'Back'),
+    ];
+    const none = { picks: [], other: null };
+    expect(
+      review?.(
+        [colour, sides],
+        [
+          { picks: [1], other: null },
+          { picks: [2, 0], other: null },
+        ],
+      ),
+    ).toBe('Colour: Blue\nSides: Back, Top');
+    expect(
+      review?.(
+        [colour, sides],
+        [
+          { picks: [0], other: 'ok 👍' },
+          { picks: [1], other: 'mine' },
+        ],
+      ),
+    ).toBe('Colour: ok (emoji)\nSides: Side, mine');
+    expect(review?.([colour, sides], [none, none])).toBe('Colour: Red\nSides: (not answered)');
   });
 
   it('skips one of several left without an answer, which Enter would not leave', () => {

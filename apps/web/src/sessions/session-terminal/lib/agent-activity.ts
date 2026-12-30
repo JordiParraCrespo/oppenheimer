@@ -21,8 +21,8 @@ export interface AgentActivityWatch {
   onAtRest: (atRest: boolean, failure: string | null) => void;
   /** The question it ends on (`readAgentAsking`); none when it asks nothing. */
   onAsking: (asking: ChatAsking | null) => void;
-  /** How its question stands (`readAgentPicker`). */
-  onPicker: (picker: ChatPicker | undefined) => void;
+  /** The picker of its question (`readAgentPicker`). */
+  onPicker: (picker: ChatPicker | null) => void;
 }
 
 /** Reads the agent's screen off the grid as output lands, the way `agent` draws it. */
@@ -42,6 +42,6 @@ export function bindAgentActivity(
     onActivity(null);
     onAtRest(false, null);
     onAsking(null);
-    onPicker(undefined);
+    onPicker(null);
   };
 }

@@ -19,18 +19,19 @@ interface Prompt {
 }
 
 /**
- * Why an answer was not typed: the question stayed closed, or it (or the
- * terminal) went before the answer could be. `lost`: the agent did not take what
- * was typed, and still asks.
+ * Why an answer did not go through: the question stayed closed, or it (or the
+ * terminal) went before the answer was all typed. `lost`: the agent still asks,
+ * and did not take all that was typed, or its question was begun already.
+ * `silent`: its screen says nothing new, as behind a link that is down.
  */
-export type AnswerDropped = 'closed' | 'gone' | 'lost';
+export type AnswerDropped = 'closed' | 'gone' | 'lost' | 'silent';
 
 /** An answer to a question on the screen: its keys, and what it needs to know. */
 export interface QuestionAnswer {
   type: () => void;
   /** Whether it is still the question that was answered. */
   stands: () => boolean;
-  /** It was not typed after all. */
+  /** It did not go through after all. */
   onDropped?: (why: AnswerDropped) => void;
 }
 

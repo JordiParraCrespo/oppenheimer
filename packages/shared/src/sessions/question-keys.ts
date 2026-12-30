@@ -25,10 +25,21 @@ export interface KeyedQuestion {
   options: readonly unknown[];
 }
 
+/** The part of a question that a review of its answer says. */
+export interface ReviewedQuestion extends KeyedQuestion {
+  header: string | null;
+  options: readonly { label: string }[];
+}
+
 /** How one agent's question picker is answered: the keys, one write each, and the gap between two. */
 export interface QuestionPicker {
   keys(questions: readonly KeyedQuestion[], answers: readonly ChatAnswer[]): string[];
   gapMs: number;
+  /**
+   * What the picker says before the last key sends, for one that can lose a key
+   * (ZCode): each key then waits to be seen on the screen, and the last one for this.
+   */
+  review?(questions: readonly ReviewedQuestion[], answers: readonly ChatAnswer[]): string;
 }
 
 /**
@@ -283,7 +294,7 @@ const EMOJI =
   /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f)+/gu;
 const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
 
-/** The words as ZCode's field can take them: an emoji named, any other character of two code units marked as missing. */
+/** The words as ZCode's field can take them: an emoji of two code units or more named, any other character of two code units marked as missing. */
 const inOneUnit = (words: string) =>
   words
     .replace(EMOJI, (emoji) => (ASTRAL.test(emoji) ? '(emoji)' : emoji))
@@ -295,8 +306,8 @@ const inOneUnit = (words: string) =>
  * several go, and Enter moves on; `s` skips it. `o` opens a field for the
  * person's words, Enter puts them in, and one more moves on. The field takes no
  * paste, no character of two code units, and none that comes before it has drawn
- * the last one, so each is a write of its own; Ctrl+U first, for words an
- * answer cut short left in it. Then a review, for a lone question too, where Enter
+ * the last one, so each is a write of its own; Ctrl+U first, for the words of
+ * a try that lost some. Then a review, for a lone question too, where Enter
  * sends.
  */
 function zcodeQuestionKeys(
@@ -314,6 +325,23 @@ function zcodeQuestionKeys(
     return [...(other ? words : [String((answer.picks[0] ?? 0) + 1)]), ENTER];
   });
   return [...keys, ENTER];
+}
+
+/** ZCode's review: a row for each question, its header and what was answered, in the order it was ticked. */
+function zcodeReview(
+  questions: readonly ReviewedQuestion[],
+  answers: readonly ChatAnswer[],
+): string {
+  return questions
+    .map(({ header, multiSelect, options }, index) => {
+      const answer = answers[index] ?? UNANSWERED;
+      const other = ownWords(answer);
+      const one = other ? [] : [answer.picks[0] ?? 0];
+      const picks = (multiSelect ? answer.picks : one).map((pick) => options[pick]?.label);
+      const said = other ? [...picks, inOneUnit(other)] : picks;
+      return `${header ?? ''}: ${said.join(', ') || '(not answered)'}`;
+    })
+    .join('\n');
 }
 
 /**
@@ -356,7 +384,11 @@ const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
  * this often: 20 ms lost none of them on an idle machine, and 60 two of 160 on
  * a busy one, which the chat sees on the screen and types again.
  */
-const ZCODE_QUESTIONS: QuestionPicker = { keys: zcodeQuestionKeys, gapMs: 60 };
+const ZCODE_QUESTIONS: QuestionPicker = {
+  keys: zcodeQuestionKeys,
+  gapMs: 60,
+  review: zcodeReview,
+};
 
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   'claude-code': CLAUDE_CODE_QUESTIONS,

@@ -1252,7 +1252,7 @@ describe('questions the agent asks', () => {
 
   // What breaks this: an answer the agent took only a part of, back on the card
   // with no word on why; or that said of the next question too.
-  it('says that the agent did not take the answer, of that question alone', () => {
+  it('says that the agent did not take the answer, of that question alone', async () => {
     vi.useFakeTimers();
     const chat = new Chat();
     chat.connect(() => {});
@@ -1262,10 +1262,17 @@ describe('questions the agent asks', () => {
     const own = screen.getByLabelText('common.chat.question.ownAnswerLabel');
     fireEvent.change(own, { target: { value: 'Only icons' } });
     fireEvent.keyDown(own, { key: 'Enter' });
-    act(() => vi.advanceTimersByTime(20));
-    chat.setPicker({ field: ['nothing of it'], begun: true });
-    act(() => vi.advanceTimersByTime(60_000));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
+    fireEvent.click(screen.getByRole('button', { name: 'common.dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Given again: no longer said while it is on its way, and said once it is lost too.
+    for (const given of [1, 2]) {
+      fireEvent.keyDown(own, { key: 'Enter' });
+      expect(screen.queryByRole('alert'), `${given}`).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
+    }
     const result = { type: 'tool_result', tool_use_id: 'q2', content: 'Tokens' };
     const next = entry({ type: 'user', uuid: 'r2', message: { role: 'user', content: [result] } });
     act(() => chat.apply({ reset: false, entries: [next] }));
@@ -1306,6 +1313,29 @@ describe('questions the agent asks', () => {
     act(() => chat.setAsking(null));
     act(() => vi.advanceTimersByTime(3000));
     expect(screen.queryByText(/question\.sending/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: Stop, or Dismiss, that types nothing into a terminal behind a
+  // link that is down, and says nothing.
+  it('says that Stop did not go to an agent whose screen is silent, while the turn goes on', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    const hermes = { stop: '\u0003', stopQuitsMs: 2500 };
+    chat.connect((data) => typed.push(data), undefined, hermes);
+    chat.apply({ reset: true, entries: [prompt] });
+    act(() => chat.setActivity({ verb: null, detail: null }));
+    render(<SessionChat chat={chat} agent="hermes" readOnly={false} />);
+    act(() => vi.advanceTimersByTime(2000));
+    const stop = () => screen.getByRole('button', { name: 'sessions.chat.composer.stop' });
+    fireEvent.click(stop());
+    expect(typed).toEqual([]);
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.stopNotSent');
+    act(() => chat.setActivity({ verb: null, detail: null }));
+    fireEvent.click(stop());
+    expect(typed).toEqual(['\u0003']);
     expect(screen.queryByRole('alert')).toBeNull();
     vi.useRealTimers();
   });

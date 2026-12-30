@@ -130,6 +130,35 @@ export const question: readonly string[] = [
   ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
 ];
 
+/** Four options at 38 columns: the box is too short for them, so rows are drawn over each other. */
+export const crowded: readonly string[] = [
+  '   Tool AskUserQuestion pending',
+  '     questions: [2 items]',
+  ' ┌─Question 1/2: Database───────────────┐',
+  ' │                                      │',
+  ' │ Which database should the wallet     │',
+  ' │ >e(*)cPostgresr-iWhateweerunrom now  │',
+  ' │   ( ) SQLite - One file              │',
+  ' │   ( ) NoneL--Keeptithinomemory has   │',
+  ' │ Enter answers,Tspskips,sooeditswer   │',
+  ' │ Other, Esc declines                  │',
+  ' │                                      │',
+  ' └──────────────────────────────────────┘',
+];
+
+/** The same, with more words than fit in its field. */
+export const crowdedWords: readonly string[] = [
+  ' ┌─Question 1/2: Database───────────────┐',
+  ' │                                      │',
+  ' │ Which database should the wallet     │',
+  ' │ service use for its ledger from now  │',
+  ' │ Other: a longer answer of my own,    │',
+  ' │ which goes on for a while, a longer  │',
+  ' │ Typeicustomlanswer.nEnteroaccepts,,  │',
+  ' │ Esc cancels.                         │',
+  ' └──────────────────────────────────────┘',
+];
+
 export const typing: readonly string[] = [
   '     questions: [2 items]                   █',
   '                                            █',

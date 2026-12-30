@@ -24,7 +24,7 @@ import {
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
 import type { ChatAsking, ChatPicker } from './agent-screens';
-import { pickOption, typeAnswer } from './answer-typing';
+import { pickOption, typeAnswer, typeSeenAnswer } from './answer-typing';
 import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
@@ -43,7 +43,7 @@ import {
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { ChatImages } from './session-chat-images';
-import { HeldQuestion, type QuestionAnswer } from './session-chat-question';
+import { type AnswerDropped, HeldQuestion, type QuestionAnswer } from './session-chat-question';
 import { type ChatQueued, MessageQueue } from './session-chat-queue';
 import { AgentRest, endLeftTurns, type TurnEnd, workedSteps } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
@@ -295,7 +295,7 @@ export class SessionChat {
   private stoppedAt = 0;
   /** When the screen was last read. */
   private readAt = 0;
-  private picker: ChatPicker | undefined;
+  private picker: ChatPicker | null = null;
   /** A Stop pressed while its key would have quit the agent, on its way. */
   private stopLater: ReturnType<typeof setTimeout> | null = null;
   /** How the turns the transcript left open ended, by the turn. */
@@ -754,7 +754,7 @@ export class SessionChat {
    * picker it is (`ChatToolCall.dialog`). False when nothing is connected to
    * type them, a permission dialog is on screen, which would take the keys
    * for its own, or the question cannot be opened (`toQuestion`): the answers
-   * were not sent. `onDropped` hears later that they were not after all.
+   * were not sent. `onDropped` hears later that they did not go through after all, and why.
    */
   answer(
     questions: readonly ChatQuestion[],
@@ -764,22 +764,25 @@ export class SessionChat {
   ): boolean {
     const type = this.type;
     if (!type || this.state.permission) return false;
-    const { keys, gapMs } = questionPickerOf(dialog);
+    const { keys, gapMs, review } = questionPickerOf(dialog);
     const asked = pendingQuestion(this.state.turns.at(-1))?.id;
     const stands = () =>
       !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked;
     return this.toQuestion({
       stands,
       onDropped,
-      type: () =>
-        typeAnswer({
+      type: () => {
+        const typed = {
           keys: keys(questions, answers),
           gapMs,
           type,
           stands: () => this.type === type && stands(),
-          picker: () => this.picker,
-          onDropped: (why) => onDropped?.(why),
-        }),
+          onDropped: (why: AnswerDropped) => onDropped?.(why),
+        };
+        if (!review) return typeAnswer(typed);
+        const picker = () => this.picker;
+        void typeSeenAnswer({ ...typed, review: review(questions, answers), picker });
+      },
     });
   }
 
@@ -818,9 +821,10 @@ export class SessionChat {
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    * A question is declined with the key of the agent whose picker it is
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
-   * An agent that a key too many would quit gets it once that is safe (`stopQuitsMs`).
-   * False when it could not be pressed, as from a source that cannot stop a turn;
-   * `onDropped` hears later that it never was.
+   * An agent that a key too many would quit gets it once that is safe (`stopQuitsMs`),
+   * and not at all while its screen says nothing new. False when it could not be
+   * pressed, as from a source that cannot stop a turn; `onDropped` hears why, or
+   * later that it never was.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;
@@ -854,12 +858,16 @@ export class SessionChat {
     // A screen that says nothing new is behind a link that is down: the key would
     // arrive once that is back, with the turn over, or beside the next one.
     const silent = () => quitsMs > 0 && Date.now() - this.readAt >= SILENT_MS;
-    if (silent()) return false;
+    if (silent()) {
+      onDropped?.('silent');
+      return false;
+    }
     if (wait() <= 0) return press();
     const whenSafe = () => {
       this.stopLater = null;
       const working = this.busy() && this.state.turns.at(-1)?.id === turn && !this.rest.atRest;
-      if (this.type !== type || silent() || !working || !stands()) onDropped?.('gone');
+      if (this.type !== type || !working || !stands()) onDropped?.('gone');
+      else if (silent()) onDropped?.('silent');
       else if (wait() > 0) this.stopLater = setTimeout(whenSafe, wait());
       else if (!press()) onDropped?.('gone');
     };
@@ -920,8 +928,8 @@ export class SessionChat {
     this.rest.set(atRest);
   }
 
-  /** How the agent's question stands on the screen (`readAgentPicker`). */
-  setPicker(picker: ChatPicker | undefined): void {
+  /** The picker of the agent's question, as its screen draws it (`readAgentPicker`). */
+  setPicker(picker: ChatPicker | null): void {
     this.picker = picker;
   }
 
@@ -995,7 +1003,7 @@ export class SessionChat {
    * else as the next message once the refusal has closed it. False when
    * nothing is connected to type them, or the dialog has moved on since it
    * was shown: an answer is never typed into a dialog nobody saw. `onDropped`
-   * hears later that it was not typed after all; false too when the dialog
+   * hears later that it did not go through after all, and why; false too when the dialog
    * cannot be opened (`toQuestion`).
    */
   answerPermission(
@@ -1014,7 +1022,7 @@ export class SessionChat {
       onDropped,
       type: () => {
         if (this.state.permission?.stacked && keys.length > 1) {
-          pickOption({
+          void pickOption({
             keys: () => {
               const now = this.type === type ? this.state.permission : null;
               return now?.id === prompt.id ? permissionChoiceKeys(now, choice) : null;

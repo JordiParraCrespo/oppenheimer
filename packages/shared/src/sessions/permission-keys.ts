@@ -391,7 +391,7 @@ export interface KeyedPermission {
   pastesNote?: boolean;
 }
 
-/** The gap between the keys of one answer: the dialog redraws after each. */
+/** The gap between the keys of one answer: the dialog redraws after each. A list with no numbers waits for its cursor instead (`pickOption`). */
 export const PERMISSION_KEY_GAP_MS = 120;
 
 /**

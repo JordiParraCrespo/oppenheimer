@@ -181,11 +181,19 @@ it('reads a dialog whose rows fill the screen, each of which xterm takes for wra
 
   // What its field holds: the Enter that would send words it does not is kept back.
   const edges = (said: string) => ` │ ${said.padEnd(56)}│`;
-  const typing = [edges('Other: blu'), edges('Type custom answer. Enter accepts, Esc cancels.')];
+  const typing = [
+    ` ┌─Question 1/1: Colour${'─'.repeat(35)}┐`,
+    edges('Other: blu'),
+    edges('Type custom answer. Enter accepts, Esc cancels.'),
+    ` └${'─'.repeat(57)}┘`,
+  ];
   term.write(`\u001b[2J\u001b[H${typing.map((row) => row.padEnd(cols)).join('')}`);
   await vi.advanceTimersByTimeAsync(300);
-  expect(setPicker).toHaveBeenLastCalledWith({ field: [' blu'], begun: true });
+  const drawn = expect.objectContaining({ field: [' blu'], begun: true });
+  expect(setPicker).toHaveBeenLastCalledWith(drawn);
   for (const stop of unbind) stop();
+  // Nor is it read off a terminal that closed.
+  expect(setPicker).toHaveBeenLastCalledWith(null);
 });
 
 // What breaks this: a row that ends on the screen's last cell read as one with the next.

@@ -4,13 +4,31 @@ import type { AnswerDropped } from './session-chat-question';
 const ENTER = '\r';
 const ESCAPE = '\u001b';
 const CTRL_U = '\u0015';
+/** Opens ZCode's field for the person's own words. */
+const OPEN_FIELD = 'o';
 
-/** How long the screen may take to show the words as they were typed, before they are typed again. */
-const SHOWN_WITHIN_MS = 1500;
-/** How often the screen is looked at for a cursor that moves. */
+/** How often the screen is looked at for what a key did. */
 const LOOK_MS = 60;
-/** How many times words are typed: each time as slow again as the last. */
+/** How long an option may take to be drawn as picked. One that was already is drawn no differently. */
+const PICKED_WITHIN_MS = 600;
+/** How long the screen may take to show what was typed, before it is typed again. */
+const SHOWN_WITHIN_MS = 1500;
+/** How long an Enter may take to be acted on. It is never pressed again: come late, two would answer two things. */
+const TAKEN_WITHIN_MS = 5000;
+/** How many times words, or an arrow, are typed; words each time slower than the last. */
 const TRIES = 3;
+
+const pause = (ms: number) => new Promise<void>((over) => setTimeout(over, ms));
+
+/** Looks until `shown` is so; false when it is not within that time. */
+async function sees(shown: () => boolean, withinMs: number): Promise<boolean> {
+  const until = Date.now() + withinMs;
+  while (!shown()) {
+    if (Date.now() >= until) return false;
+    await pause(LOOK_MS);
+  }
+  return true;
+}
 
 /** What an answer's keys are typed through. */
 interface AnswerKeys {
@@ -19,74 +37,126 @@ interface AnswerKeys {
   type: (key: string) => void;
   /** Whether it is still the question, and the terminal, that was answered. */
   stands: () => boolean;
-  /** The picker as drawn; undefined where the agent's is not read (`readAgentPicker`). */
-  picker: () => ChatPicker | undefined;
   onDropped: (why: AnswerDropped) => void;
 }
 
 /**
  * Types an answer, each key a gap after the last one went: a page out of sight
- * runs its timers late, and those set up front would all go at once. Where the
- * field for the person's words can be read (ZCode's), the screen says that it
- * opened, that it holds the words, and that it took them; what was lost is
- * typed again, slower. ZCode drops a key that comes before it has drawn the
- * last one, as on a busy host. A picker that an answer cut short, or the person
- * in the terminal, has begun to answer is left alone: the keys count from its start.
+ * runs its timers late, and those set up front would all go at once.
  */
-export function typeAnswer({ keys, gapMs, type, stands, picker, onDropped }: AnswerKeys): void {
-  let last: string | null = null;
-  let words: string[] = [];
-  let tries = 1;
-  let waited = 0;
-
-  /** Leaves the picker where the terminal, or a Dismiss, goes on: Escape in an open field only closes it. */
-  const giveUp = () => {
-    if (picker()?.field) type(ESCAPE);
-    onDropped('lost');
-  };
-
-  /** The keys to type again before `key`, for the screen not to show what the last ones did; none when it does. */
-  const lost = (key: string): readonly string[] | null => {
-    const drawn = picker()?.field;
-    if (key === CTRL_U && drawn === null && last !== null) return [last];
-    if (key !== ENTER || !drawn) return null;
-    if (words.length === 0) return [ENTER];
-    return holds(drawn, words.join('')) ? null : [CTRL_U, ...words];
-  };
-
-  const next = ([key, ...rest]: readonly string[], checked = true) => {
+export function typeAnswer({ keys, gapMs, type, stands, onDropped }: AnswerKeys): void {
+  const next = ([key, ...rest]: readonly string[]) => {
     if (key === undefined) return;
     if (!stands()) return onDropped('gone');
-    const gap = gapMs * tries;
-    const again = checked ? lost(key) : null;
-    if (again && waited < SHOWN_WITHIN_MS) {
-      waited += gap;
-      setTimeout(() => next([key, ...rest]), gap);
-      return;
-    }
-    waited = 0;
-    if (again) {
-      if (tries === TRIES) return giveUp();
-      tries += 1;
-      return next([...again, key, ...rest], false);
-    }
-    words = key === CTRL_U || key === ENTER ? [] : [...words, key];
-    last = key;
     type(key);
-    if (rest.length > 0) setTimeout(() => next(rest), gap);
+    if (rest.length > 0) setTimeout(() => next(rest), gapMs);
   };
-  setTimeout(() => (picker()?.begun ? giveUp() : next(keys)), 0);
+  setTimeout(() => next(keys), 0);
 }
 
-/** Whether the rows, each cut where the field wrapped it, are these words. */
-function holds(rows: readonly string[], words: string): boolean {
+interface SeenAnswerKeys extends AnswerKeys {
+  /** What the picker says before the last key (`QuestionPicker.review`). */
+  review: string;
+  /** The picker as last drawn (`readAgentPicker`). */
+  picker: () => ChatPicker | null;
+}
+
+/**
+ * Types an answer into a picker that can lose a key (ZCode drops one that comes
+ * before it has drawn the last, as on a busy host): each key goes once the
+ * screen shows what the last one did, and the one that sends only on a review
+ * that says what was answered. A picker that the person in the terminal, or an
+ * answer cut short, has begun to answer is left alone: the keys count from its start.
+ */
+export async function typeSeenAnswer(answer: SeenAnswerKeys): Promise<void> {
+  const { gapMs, type, stands, picker, onDropped } = answer;
+  const over = () => !stands();
+  const giveUp = () => onDropped(over() ? 'gone' : 'lost');
+  await sees(() => over() || picker() !== null, TAKEN_WITHIN_MS);
+  if (picker()?.begun !== false) return giveUp();
+
+  let keys = answer.keys;
+  while (keys.length > 0) {
+    const [key = ''] = keys;
+    const before = picker();
+    if (over() || !before) return onDropped('gone');
+    const left = keys.length - 1;
+    if (left === 0 && saysOther(before, answer.review)) return giveUp();
+    if (key === OPEN_FIELD) {
+      const enter = keys.indexOf(ENTER);
+      // Without the Ctrl+U before the words: each try types its own.
+      if (!(await writeWords(answer, keys.slice(2, enter)))) return giveUp();
+      keys = keys.slice(enter + 1);
+      continue;
+    }
+    type(key);
+    if (/^\d$/.test(key)) {
+      await sees(() => over() || !sameRows(picker(), before), PICKED_WITHIN_MS);
+      await pause(gapMs);
+    } else {
+      const moved = () => {
+        const now = picker();
+        return now === null ? left === 0 : now.edge !== before.edge;
+      };
+      if (!(await sees(() => over() || moved(), TAKEN_WITHIN_MS))) return giveUp();
+    }
+    keys = keys.slice(1);
+  }
+}
+
+/**
+ * Puts the person's words in the picker's field, typed again and slower while
+ * it does not hold them; false when it never does, or does not take them.
+ */
+async function writeWords(
+  { gapMs, type, stands, picker }: SeenAnswerKeys,
+  words: readonly string[],
+): Promise<boolean> {
+  const field = () => picker()?.field ?? null;
+  for (let slower = 1; slower <= TRIES; slower++) {
+    if (!field()) type(OPEN_FIELD);
+    if (!(await sees(() => !stands() || field() !== null, SHOWN_WITHIN_MS))) continue;
+    for (const key of [CTRL_U, ...words]) {
+      if (!stands()) return false;
+      type(key);
+      await pause(gapMs * slower);
+    }
+    if (await sees(() => holds(picker(), words.join('')), SHOWN_WITHIN_MS)) {
+      // The end of words too long for the box is not seen to be drawn.
+      if (picker()?.full) await pause(PICKED_WITHIN_MS);
+      type(ENTER);
+      return sees(() => !stands() || field() === null, TAKEN_WITHIN_MS);
+    }
+  }
+  // Closes the field, for the terminal or a Dismiss to go on from there. In a
+  // closed one it would decline the question, so only in one seen open.
+  if (stands() && field()) type(ESCAPE);
+  return false;
+}
+
+const sameRows = (now: ChatPicker | null, before: ChatPicker) =>
+  now !== null && now.edge === before.edge && now.rows.join('\n') === before.rows.join('\n');
+
+/** Whether the field holds these words, each of its rows cut where it wrapped; as many of them as a full box shows. */
+function holds(picker: ChatPicker | null, words: string): boolean {
+  const full = picker?.full === true;
   let rest = words.trim();
-  for (const row of rows) {
+  for (const row of picker?.field ?? []) {
     const shown = row.trim();
-    if (!rest.startsWith(shown)) return false;
+    const same = [...shown].every((c, at) => c === rest[at] || (full && rest[at] === ' '));
+    if (!same) return false;
     rest = rest.slice(shown.length).trimStart();
   }
-  return rest === '';
+  return rest === '' || (full && rest !== words.trim());
+}
+
+/** What is compared of a review: not where it wraps, nor its emoji, which a terminal may draw a cell off. */
+const compared = (text: string) => text.replace(/\s|\ufe0f|\ufffd|\p{Extended_Pictographic}/gu, '');
+
+/** Whether the review says another answer than this one; not told from one its box cannot show whole. */
+function saysOther({ rows, full }: ChatPicker, review: string): boolean {
+  const hint = rows.findIndex((row) => row.startsWith('Enter submits'));
+  return !full && hint >= 0 && compared(rows.slice(0, hint).join('')) !== compared(review);
 }
 
 /** What an option of a dialog with no numbers is picked through. */
@@ -102,20 +172,20 @@ interface OptionKeys {
  * to have moved the cursor, and Enter only on the option itself: with an arrow
  * lost, "Allow once" would be the "Always allow" under it.
  */
-export function pickOption({ keys, type, onDropped }: OptionKeys): void {
-  const step = (tries: number) => {
+export async function pickOption({ keys, type, onDropped }: OptionKeys): Promise<void> {
+  let tries = 0;
+  for (;;) {
     const left = keys();
     const key = left?.[0];
     if (left === null || key === undefined) return onDropped('gone');
     type(key);
-    if (key === ENTER) return;
-    const moved = (waited: number) => {
-      const now = keys();
-      if (now?.length !== left.length) return step(1);
-      if (waited < SHOWN_WITHIN_MS) return void setTimeout(() => moved(waited + LOOK_MS), LOOK_MS);
-      return tries === TRIES ? onDropped('lost') : step(tries + 1);
-    };
-    setTimeout(() => moved(LOOK_MS), LOOK_MS);
-  };
-  step(1);
+    tries += 1;
+    const moved = () => keys()?.length !== left.length;
+    if (key === ENTER) {
+      if (!(await sees(moved, TAKEN_WITHIN_MS))) onDropped('lost');
+      return;
+    }
+    if (await sees(moved, SHOWN_WITHIN_MS)) tries = 0;
+    else if (tries === TRIES) return onDropped('lost');
+  }
 }

@@ -12,13 +12,18 @@ import {
 import { grokAtRest, readGrok } from './agent-activity-grok';
 import { hermesAsks, hermesAtRest, readHermes } from './agent-activity-hermes';
 import { qwenAtRest, qwenFailure, readQwen } from './agent-activity-qwen';
-import { lowestRow } from './screen-rows';
+import { lowestBox } from './screen-rows';
 
-/** How a question stands on the screen of an agent. */
+/** A question's picker, as an agent draws it. */
 export interface ChatPicker {
+  /** What its edge says: which question it is at, or that it is at the review. */
+  edge: string;
+  rows: readonly string[];
+  /** Its rows leave no room, so some of what it says may be cut, or have another row's letters in its spaces. */
+  full: boolean;
   /** The rows of the field for the person's own words; none while it is closed. */
   field: readonly string[] | null;
-  /** Something in it is answered, ticked or written already. */
+  /** It is not as it opened: past its first question, an option ticked, or the field open. */
   begun: boolean;
 }
 
@@ -42,8 +47,8 @@ interface AgentScreen {
    * whose prompt stands under what it asks.
    */
   asks?: RegExp | ((rows: readonly string[]) => boolean);
-  /** How its question stands, for one that can lose some of the keys that answer it (ZCode). */
-  picker?: (rows: readonly string[]) => ChatPicker;
+  /** Its question's picker, for one that can lose some of the keys that answer it (ZCode); none while none is drawn. */
+  picker?: (rows: readonly string[]) => ChatPicker | null;
   /** Whether a question waits to open until its prompt is empty, for one that holds it back. */
   holdsQuestion?: (rows: readonly string[]) => boolean;
 }
@@ -52,24 +57,22 @@ const ZCODE_WORKING = /^\s*[\u2801-\u28ff]\s+esc to interrupt\b/u;
 /** At work, with no words of its own for it. */
 const NO_WORDS: ChatActivity = { verb: null, detail: null };
 
-/** ZCode's question: "Question 2/3: <header>", its options, ticked or not, or "Other: <words>" over its hint. */
-function zcodePicker(rows: readonly string[]): ChatPicker {
-  const inside = rows.map((row) => /^\s*[│┌]─? ?(.*?)\s*[│┐]\s*$/u.exec(row)?.[1] ?? '');
-  const box = inside.slice(
-    Math.max(
-      0,
-      lowestRow(rows, (row) => /^\s*┌/u.test(row)),
-    ),
-  );
-  const from = box.findIndex((row) => /^Other:(?: |$)/.test(row));
-  const hint = box.findIndex((row) => row.startsWith('Type custom answer.'));
-  const words = from < 0 || hint < from ? null : box.slice(from, hint);
+/** ZCode's question: "Question 2/3: <header>", its options, ticked or not, or "Other: <words>" over its hint; then "Review answers". */
+function zcodePicker(rows: readonly string[]): ChatPicker | null {
+  const box = lowestBox(rows);
+  const at = /^(?:Question (\d+)\/\d+:|Review answers\b)/.exec(box?.edge ?? '');
+  if (!box || !at) return null;
+  const from = box.inside.findIndex((row) => /^Other:/.test(row));
+  const hint = box.inside.findIndex((row) => /^Type.custom.answer\./.test(row));
+  const words = from < 0 || hint < from ? null : box.inside.slice(from, hint);
   return {
-    field: words?.map((row, at) => (at === 0 ? row.slice('Other:'.length) : row)) ?? null,
-    begun:
-      from >= 0 ||
-      /^(?:Question (?!1\/)\d+\/\d+:|Review answers\b)/.test(box[0] ?? '') ||
-      box.some((row) => /^(?:> )?\[x\] /.test(row)),
+    edge: box.edge,
+    rows: box.inside,
+    // Under what it says it keeps one row empty.
+    full: box.inside.at(-2) !== '',
+    field: words?.map((row, index) => (index === 0 ? row.slice('Other:'.length) : row)) ?? null,
+    // In a full box an option is drawn over the words before it, but not over its tick.
+    begun: words !== null || at[1] !== '1' || box.inside.some((row) => /^..\[x\] /.test(row)),
   };
 }
 
@@ -127,7 +130,7 @@ export type ChatAsking = 'open' | 'held';
 
 const ANSWER_ROWS = 4;
 
-/** One not named, as on a guest's share, is read as Claude Code, but for what it asks (`readAgentAsking`). */
+/** One not named, as on a guest's share, is read as Claude Code, but for what it asks (`readAgentAsking`, `readAgentPicker`). */
 function screenOf(agent = 'claude-code'): AgentScreen {
   return hasChatOf(agent) ? SCREENS[agent] : { activity: readClaude };
 }
@@ -153,13 +156,13 @@ export function readAgentFailure(
   return screenOf(agent).failure?.(rows) ?? null;
 }
 
-/** How the agent's question stands (`AgentScreen.picker`); undefined where it is not read. */
+/** The picker of the agent's question (`AgentScreen.picker`); none while none is drawn, or where it is not read. */
 export function readAgentPicker(
   rows: readonly string[],
   agent: string | undefined,
-): ChatPicker | undefined {
+): ChatPicker | null {
   // A guest's share does not name its agent, and no other draws one like it.
-  return agent === undefined ? zcodePicker(rows) : screenOf(agent).picker?.(rows);
+  return agent === undefined ? zcodePicker(rows) : (screenOf(agent).picker?.(rows) ?? null);
 }
 
 /** What the agent's screen asks (`AgentScreen.asks`, `AgentScreen.holdsQuestion`); none when nothing. */

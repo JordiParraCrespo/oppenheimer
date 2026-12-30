@@ -1,6 +1,6 @@
 import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
 import type { ChatPermissionPrompt } from './permission-prompt';
-import { DIALOG_ROWS, lowestRow } from './screen-rows';
+import { DIALOG_ROWS, lowestBox, lowestRow } from './screen-rows';
 
 /**
  * A dialog drawn as a box with its options inside it, the way Hermes and ZCode
@@ -9,32 +9,15 @@ import { DIALOG_ROWS, lowestRow } from './screen-rows';
  * options.
  */
 
-/** The box's top edge, with what is written in it. */
-const TOP = /^\s*[╭┌]─*\s*(.*?)\s*─*[╮┐]\s*$/u;
-const BOTTOM = /^\s*[╰└]─{8,}[╯┘]\s*$/u;
-const INSIDE = /^\s*[│┃] ?(.*?)\s*[│┃]\s*$/u;
 /** An option, under the cursor or not, with its number where it has one. */
 const OPTION = /^\s*(?:([❯>])\s+)?(?:([1-9])\.\s+)?(\S.*)$/u;
 
-/** The characters that take two cells of a terminal: Chinese, Japanese, Korean, and emoji. */
+/** The characters of one code unit that take two cells of a terminal: Chinese, Japanese, Korean, and some emoji. The others are two units long. */
 const WIDE =
-  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/gu;
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|(?=[\u2300-\u2bff])\p{Emoji_Presentation}/gu;
 const cellsOf = (text: string) => text.length + (text.match(WIDE)?.length ?? 0);
 
 type BoxSpec = PermissionPromptSpec & Required<Pick<PermissionPromptSpec, 'box'>>;
-
-/** The lowest box on the screen: what its edge says, its rows, and the first row under it. */
-function lowestBox(rows: readonly string[]) {
-  const bottom = lowestRow(rows, (row) => BOTTOM.test(row));
-  const top = lowestRow(rows.slice(0, Math.max(0, bottom)), (row) => !INSIDE.test(row));
-  const edge = TOP.exec(rows[top] ?? '')?.[1];
-  if (edge === undefined) return null;
-  return {
-    edge,
-    inside: rows.slice(top + 1, bottom).map((row) => INSIDE.exec(row)?.[1] ?? ''),
-    under: rows.slice(bottom + 1).find((row) => row.trim() !== '') ?? '',
-  };
-}
 
 interface Row extends PermissionOption {
   cursor: boolean;

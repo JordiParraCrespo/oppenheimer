@@ -58,8 +58,8 @@ import { SessionChatComposer } from './session-chat-composer';
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * filled, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`). An answer that could
- * not be typed after all is let go of, and the card asks again (`giveAnswer`).
+ * the dialog left the terminal (`usePermissionAnswer`). An answer that did
+ * not go through after all is let go of, and the card asks again (`giveAnswer`).
  *
  * While it waits on anything else (`waitingSince`, or a question its screen
  * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
@@ -113,10 +113,8 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  // The question an answer did not open: said while the agent holds it back.
-  const [closed, setClosed] = useState<string | null>(null);
-  // The question whose agent did not take what was typed.
-  const [lost, setLost] = useState<string | null>(null);
+  // The keys that did not go through, and what was asked then: said while it still is.
+  const [dropped, setDropped] = useState<{ why: AnswerDropped; asked: string | null } | null>(null);
   // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
@@ -129,11 +127,11 @@ export function SessionChatSend({
   const asked = permission
     ? `${permission.prompt.id}:${permission.call?.id ?? ''}`
     : (question?.id ?? last?.id ?? null);
+  const why = dropped?.asked === asked ? dropped?.why : undefined;
   const notOpened =
-    closed !== null && closed === asked && state.asking === 'held'
-      ? t('sessions.chat.question.closed')
-      : null;
-  const notTaken = lost !== null && lost === asked ? t('sessions.chat.question.lost') : null;
+    why === 'closed' && state.asking === 'held' ? t('sessions.chat.question.closed') : null;
+  const notTaken = why === 'lost' ? t('sessions.chat.question.lost') : null;
+  const notStopped = why === 'silent' && last?.working ? t('sessions.chat.stopNotSent') : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
@@ -163,23 +161,21 @@ export function SessionChatSend({
 
   /**
    * Presses keys on what the agent asks: `keys` says whether they went, and
-   * calls back when they did not after all. Words left in the terminal are what
-   * keeps a question closed, so that is said (`notOpened`).
+   * calls back when they did not after all, or were not all taken, which is said.
+   * Words left in the terminal are what keeps a question closed (`notOpened`).
    */
   function press(
     keys: (dropped: (why: AnswerDropped) => void) => boolean,
     onDropped?: () => void,
   ): boolean {
     setRefusal(null);
-    setClosed(null);
-    setLost(null);
+    setDropped(null);
     const went = keys((why) => {
       onDropped?.();
-      if (why === 'closed') setClosed(asked);
-      if (why === 'lost') setLost(asked);
+      setDropped({ why, asked });
     });
     const { asking, answering } = chat.snapshot();
-    if (!went && asking === 'held' && !answering) setClosed(asked);
+    if (!went && asking === 'held' && !answering) setDropped({ why: 'closed', asked });
     return went;
   }
 
@@ -236,10 +232,10 @@ export function SessionChatSend({
         />
       ) : null}
       <ErrorAlert
-        message={refusal ?? notOpened ?? notTaken ?? tooEarly}
+        message={refusal ?? notOpened ?? notTaken ?? notStopped ?? tooEarly}
         onDismiss={() => {
           setRefusal(null);
-          setClosed(null);
+          setDropped(null);
           setEarly(false);
         }}
       />

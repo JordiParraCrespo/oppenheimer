@@ -537,8 +537,9 @@ describe('ZCode', () => {
   it('says how its question stands, and what its field holds on every row', () => {
     const { typing, question } = zcode;
     const read = (rows: readonly string[]) => readAgentPicker(rows, 'zcode');
-    expect(read(question)).toEqual({ field: null, begun: false });
-    expect(read(typing)).toEqual({ field: [''], begun: true });
+    const opened = { edge: 'Question 1/2: Database', full: false, field: null, begun: false };
+    expect(read(question)).toMatchObject(opened);
+    expect(read(typing)).toMatchObject({ field: [''], begun: true });
     const at = typing.findIndex((row) => row.includes('Other:'));
     const row = (said: string) => ` │ ${said.padEnd(40)} │`;
     const words = [row('Other: a longer answer that goes'), row('on')];
@@ -550,7 +551,20 @@ describe('ZCode', () => {
     expect(read(redrawn('Question 1/2: Database', 'Review answers'))?.begun).toBe(true);
     expect(read(redrawn('> (*) Postgres', '> [ ] Postgres'))?.begun).toBe(false);
     expect(read(redrawn('> (*) Postgres', '> [x] Postgres'))?.begun).toBe(true);
-    expect(readAgentPicker(typing, 'codex')).toBeUndefined();
+    // Ticked, with the cursor moved on.
+    expect(read(redrawn('  ( ) SQLite', '  [x] SQLite'))?.begun).toBe(true);
+    expect(read(zcode.crowded)).toMatchObject({ ...opened, full: true });
+    // Letters of the row under the hint, in its spaces.
+    expect(read(zcode.crowdedWords)).toMatchObject({
+      full: true,
+      field: [' a longer answer of my own,', 'which goes on for a while, a longer'],
+    });
+    expect(read(zcode.working)).toBeNull();
+    // Another agent's table, on a guest's share, is no picker.
+    const table = ['┌──────────┬──────┐', '│ [x] Auth │ done │', '└──────────┴──────┘'];
+    expect(readAgentPicker(table, undefined)).toBeNull();
+    expect(read([...table, ...question])).toMatchObject(opened);
+    expect(readAgentPicker(typing, 'codex')).toBeNull();
     // On a guest's share, which does not name its agent.
     expect(readAgentPicker(typing, undefined)?.field).toEqual(['']);
   });

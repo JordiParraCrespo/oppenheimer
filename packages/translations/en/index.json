@@ -1737,6 +1737,7 @@
         "closed": "The question did not open. Clear the words left unsent in the terminal, then try again.",
         "lost": "The agent did not take the whole answer. Finish it in the terminal."
       },
+      "stopNotSent": "Stop did not go: the agent's terminal is not answering. Try again once it is back.",
       "terminalWait": {
         "title": "{{agent}} is waiting for you",
         "description": "The chat can't show what it asks. Read it and answer in the terminal.",

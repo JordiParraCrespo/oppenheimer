@@ -1,118 +1,303 @@
 // @vitest-environment node
-import { questionPickerOf } from '@oppenheimer/shared/sessions';
+import { type ChatAnswer, questionPickerOf } from '@oppenheimer/shared/sessions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pickOption, typeAnswer } from '../answer-typing';
+import { readAgentPicker } from '../agent-screens';
+import { pickOption, typeSeenAnswer } from '../answer-typing';
 
 /**
- * An answer typed into a stand-in for ZCode's picker, which drops a key that
+ * An answer typed into a stand-in for ZCode's picker (CLI 0.18.0: its
+ * `app-question-state.ts` and `app-question-panel.tsx`), which drops a key that
  * comes before it has drawn the last one, and whose screen is read a quarter
  * of a second late (`READ_EVERY_MS`), as the real one's is.
  */
 
-const WIDTH = 12;
+const WIDTH = 24;
 const READ_LATE_MS = 250;
+/** The rows ZCode keeps for what the box says. */
+const ROOM = 6;
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
+interface Asked {
+  header: string;
+  multiSelect: boolean;
+  options: { label: string }[];
+}
+
+const asked = (header: string, multiSelect: boolean, ...labels: string[]): Asked => ({
+  header,
+  multiSelect,
+  options: labels.map((label) => ({ label })),
+});
+const COLOUR = asked('Colour', false, 'Red', 'Blue');
+const SIZE = asked('Size', false, 'Small', 'Large');
+const CHECKS = asked('Checks', true, 'Lint', 'Types', 'Tests');
+
 interface Host {
   /** Whether it loses this key, the `count`th, `since` milliseconds after the last. */
   drops?: (key: string, count: number, since: number) => boolean;
-  /** What its field holds as the answer starts; closed without. */
-  open?: string;
+  /** Keys pressed in the terminal before the answer. */
+  before?: string[];
 }
 
-function picker({ drops = () => false, open }: Host) {
-  let held = open ?? null;
-  const drawn = () =>
-    held === '' ? [''] : (held?.match(new RegExp(`.{1,${WIDTH}}`, 'g')) ?? null);
-  let shown: readonly string[] | null = drawn();
-  let picked = '';
-  let review = false;
-  let last = 0;
-  const seen = { answer: null as string | null, sent: false, astray: '', keys: 0 };
-  const take = (key: string) => {
-    if (held !== null) {
-      if (key === '\u0015') held = '';
-      else if (key === '\u001b') held = null;
-      else if (key === '\r') {
-        picked = held;
-        held = null;
-      } else held += key;
-    } else if (key === 'o') held = '';
-    else if (/^\d$/.test(key)) picked = `option ${key}`;
-    else if (key !== '\r') seen.astray += key;
-    else if (review) Object.assign(seen, { sent: true, answer: picked });
-    else review = true;
+const wrapped = (text: string) => text.match(new RegExp(`.{1,${WIDTH}}`, 'g')) ?? [''];
+
+function zcode(questions: readonly Asked[], drops: Host['drops'] = () => false) {
+  let at = 0;
+  let cursor = 0;
+  let field: string | null = null;
+  let ticks = new Set<string>();
+  let own = '';
+  const answers: string[] = [];
+  const seen = { sent: null as string[] | null, declined: false, typed: [] as string[] };
+
+  const options = ({ multiSelect, options }: Asked) =>
+    [...options.map(({ label }) => label), 'Other'].map((label, index) => {
+      const [left, right] = multiSelect ? '[]' : '()';
+      const mark = multiSelect ? 'x' : '*';
+      const on = multiSelect ? ticks.has(label) : cursor === index;
+      return `${cursor === index ? '>' : ' '} ${left}${on ? mark : ' '}${right} ${label}`;
+    });
+  const review = () => [
+    ...questions.flatMap(({ header }, index) => wrapped(`${header}: ${answers[index]}`)),
+    'Enter submits, Tab',
+    'edits, Esc declines',
+  ];
+  const draw = (): string[] => {
+    if (seen.sent || seen.declined) return ['  esc to interrupt'];
+    const question = questions[at];
+    let said = question ? options(question) : review();
+    if (field !== null) said = [...wrapped(`Other: ${field}`), 'Type custom answer.'];
+    const edge = question
+      ? `Question ${at + 1}/${questions.length}: ${question.header}`
+      : 'Review answers';
+    // The rows past the end of the box: the first is drawn in the spaces of the last that fits.
+    const [last = '', under = ''] = [said.at(-1), said[ROOM - 1]];
+    const over = [...last].map((c, at) => (c === ' ' ? (under[at] ?? c) : c)).join('');
+    const kept = said.length > ROOM ? [...said.slice(0, ROOM - 1), over, '+'] : said;
+    const rows = ['', ...kept, ...Array<string>(ROOM + 2).fill('')].slice(0, ROOM + 2);
+    return [
+      ` ┌─${edge.padEnd(WIDTH + 1, '─')}┐`,
+      ...rows.map((row) => ` │ ${row.padEnd(WIDTH)} │`),
+      ` └${'─'.repeat(WIDTH + 2)}┘`,
+    ];
   };
+
+  const toggle = (label: string) => void (ticks.delete(label) || ticks.add(label));
+  const next = (answer: string) => {
+    answers[at] = answer;
+    at += 1;
+    cursor = 0;
+    ticks = new Set();
+    own = '';
+  };
+  const take = (key: string) => {
+    const question = questions[at];
+    if (!question) {
+      if (key === '\r') seen.sent = [...answers];
+      return;
+    }
+    if (field !== null) {
+      if (key === '\u0015') field = '';
+      else if (key === '\u001b') field = null;
+      else if (key !== '\r') field += key;
+      else if (field) {
+        own = field;
+        field = null;
+        cursor = question.options.length;
+        if (question.multiSelect) ticks.add('Other');
+      }
+    } else if (key === '\u001b') seen.declined = true;
+    else if (key === 'o') field = own;
+    else if (key === 's') next('(not answered)');
+    else if (/^\d$/.test(key)) {
+      cursor = Number(key) - 1;
+      const label = question.options[cursor]?.label;
+      if (question.multiSelect && label) toggle(label);
+    } else if (key === '\r') {
+      const labels = question.multiSelect
+        ? [...ticks]
+        : [question.options[cursor]?.label ?? 'Other'];
+      if (labels.length > 0) next(labels.map((l) => (l === 'Other' ? own : l)).join(', '));
+    }
+  };
+
+  let shown = draw();
+  let last = 0;
   const type = (key: string) => {
-    seen.keys += 1;
+    seen.typed.push(key);
     const since = Date.now() - last;
     last = Date.now();
-    if (!drops(key, seen.keys, since)) take(key);
+    if (!drops(key, seen.typed.length, since)) take(key);
+    const drawn = draw();
     setTimeout(() => {
-      shown = drawn();
+      shown = drawn;
     }, READ_LATE_MS);
   };
-  return { type, read: () => ({ field: shown, begun: shown !== null }), seen };
+  return {
+    type,
+    take,
+    redraw: () => (shown = draw()),
+    read: () => readAgentPicker(shown, 'zcode'),
+    seen,
+  };
 }
 
-function answered(other: string | null, host: Host = {}) {
-  const { type, read, seen } = picker(host);
-  const { keys, gapMs } = questionPickerOf('zcode');
-  const onDropped = vi.fn();
-  typeAnswer({
-    keys: keys([{ multiSelect: false, options: ['Red'] }], [{ picks: other ? [] : [0], other }]),
-    gapMs,
-    type,
-    stands: () => true,
-    picker: read,
-    onDropped,
-  });
-  vi.advanceTimersByTime(60_000);
-  return { ...seen, dropped: onDropped.mock.calls.flat() };
+const pick = (...picks: number[]): ChatAnswer => ({ picks, other: null });
+const own = (other: string, ...picks: number[]): ChatAnswer => ({ picks, other });
+
+async function answered(questions: Asked[], answers: ChatAnswer[], host: Host = {}) {
+  const { type, take, redraw, read, seen } = zcode(questions, host.drops);
+  for (const key of host.before ?? []) take(key);
+  redraw();
+  const { keys, gapMs, review } = questionPickerOf('zcode');
+  const dropped = vi.fn();
+  const answer = () =>
+    void typeSeenAnswer({
+      keys: keys(questions, answers),
+      gapMs,
+      type,
+      stands: () => !seen.sent && !seen.declined,
+      picker: read,
+      review: review?.(questions, answers) ?? '',
+      onDropped: dropped,
+    });
+  answer();
+  await vi.advanceTimersByTimeAsync(120_000);
+  return { ...seen, dropped: dropped.mock.calls.flat() };
 }
 
 const WORDS = 'use the one we run now';
-const taken = { answer: WORDS, sent: true, astray: '', dropped: [] };
+const lost = (lostCount: number) => (_: string, count: number) => count === lostCount;
 
-it('types the words once where none is lost, however late the screen is read', () => {
-  // `o`, Ctrl+U, the words, and an Enter each for the field, the question and the review.
-  expect(answered(WORDS)).toEqual({ ...taken, keys: WORDS.length + 5 });
-});
-
-// What breaks this: an answer sent with letters missing.
-it('types the words again when the field lost some, slower until it loses none', () => {
-  expect(answered(WORDS, { drops: (_, count) => count === 6 || count === 9 })).toMatchObject(taken);
-  const slow = (key: string, _: number, since: number) => /\w/.test(key) && since < 150;
-  expect(answered(WORDS, { drops: slow })).toMatchObject(taken);
-});
-
-// What breaks this: the words read as the picker's own keys, where `s` skips.
-it('waits for the field to open, and opens it again', () => {
-  expect(answered(WORDS, { drops: (_, count) => count === 1 })).toMatchObject(taken);
-});
-
-it('presses Enter again when the field did not take it', () => {
-  const enter = 2 + WORDS.length + 1;
-  expect(answered(WORDS, { drops: (_, count) => count === enter })).toMatchObject(taken);
-});
-
-// What breaks this: an answer sent again from its first key, which unticks what
-// the last try ticked, or answers the second question with the first one's.
-it('leaves alone a question already begun, and closes the field left open', () => {
-  expect(answered(WORDS, { open: 'use the' })).toMatchObject({
-    keys: 1,
-    sent: false,
-    dropped: ['lost'],
+describe("ZCode's question", () => {
+  it('gets each answer once, however late the screen is read', async () => {
+    const { sent, typed, dropped } = await answered(
+      [COLOUR, CHECKS, SIZE],
+      [pick(1), pick(0, 2), own(WORDS)],
+    );
+    expect(sent).toEqual(['Blue', 'Lint, Tests', WORDS]);
+    expect(dropped).toEqual([]);
+    expect(typed.join('')).toBe(`2\r13\ro\u0015${WORDS}\r\r\r`);
+    expect((await answered([CHECKS], [own('and mine', 1)])).sent).toEqual(['Types, and mine']);
+    expect((await answered([CHECKS, COLOUR], [pick(), pick(0)])).sent).toEqual([
+      '(not answered)',
+      'Red',
+    ]);
   });
-});
 
-// What breaks this: half an answer sent, or a card that says it is on its way for good.
-it('gives up rather than send words that the field never holds', () => {
-  expect(answered(WORDS, { drops: (key) => key === 'w' })).toMatchObject({
-    sent: false,
-    dropped: ['lost'],
+  // What breaks this: a choice sent that the person did not make, or a card that
+  // says it is on its way for good, for one key lost on a busy host.
+  it('is sent as answered or not at all, whichever key is lost', async () => {
+    const questions = [CHECKS, COLOUR];
+    const answers = [pick(0, 2), pick(1)];
+    for (let count = 1; count <= 6; count++) {
+      const { sent, dropped, declined } = await answered(questions, answers, {
+        drops: lost(count),
+      });
+      expect({ sent, dropped, declined }, `key ${count}`).toEqual({
+        sent: null,
+        dropped: ['lost'],
+        declined: false,
+      });
+    }
+  });
+
+  // What breaks this: a key pressed before ZCode has drawn the last, which it drops.
+  it('gets no key before it has drawn the last one', async () => {
+    const drops = (_: string, __: number, since: number) => since < READ_LATE_MS;
+    const { sent } = await answered([CHECKS, COLOUR], [pick(0, 2), pick(1)], { drops });
+    expect(sent).toEqual(['Lint, Tests', 'Blue']);
+  });
+
+  // What breaks this: keys typed into what is on the screen in its place.
+  it('gets no key while it is not drawn, nor once it no longer is', async () => {
+    const { keys, gapMs, review } = questionPickerOf('zcode');
+    const [questions, answers] = [[COLOUR], [pick(1)]];
+    const { read } = zcode(questions);
+    let shown: ReturnType<typeof read> = null;
+    const typed: string[] = [];
+    const dropped = vi.fn();
+    const answer = async (stands = true) => {
+      void typeSeenAnswer({
+        keys: keys(questions, answers),
+        gapMs,
+        type: (key) => {
+          typed.push(key);
+          shown = null;
+        },
+        stands: () => stands,
+        picker: () => shown,
+        review: review?.(questions, answers) ?? '',
+        onDropped: dropped,
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+    };
+    await answer();
+    expect(typed).toEqual([]);
+    expect(dropped).toHaveBeenLastCalledWith('lost');
+    shown = read();
+    await answer(false);
+    expect(typed).toEqual([]);
+    expect(dropped).toHaveBeenLastCalledWith('gone');
+    await answer();
+    expect(typed).toEqual(['2']);
+    expect(dropped).toHaveBeenLastCalledWith('gone');
+  });
+
+  // What breaks this: an answer sent with letters missing.
+  it('has the words typed again when the field lost some, slower until it loses none', async () => {
+    const drops = (_: string, count: number) => count === 6 || count === 9;
+    expect((await answered([COLOUR], [own(WORDS)], { drops })).sent).toEqual([WORDS]);
+    const slow = (key: string, _: number, since: number) => /\w/.test(key) && since < 150;
+    expect((await answered([COLOUR], [own(WORDS)], { drops: slow })).sent).toEqual([WORDS]);
+  });
+
+  // What breaks this: the words read as the picker's own keys, where `s` skips.
+  it('has its field opened again when it did not open', async () => {
+    expect((await answered([COLOUR], [own(WORDS)], { drops: lost(1) })).sent).toEqual([WORDS]);
+  });
+
+  // What breaks this: an Enter pressed again that answers the next question, or
+  // an Escape that declines this one, when the first was only slow.
+  it('gets nothing after an Enter that was not seen to be taken', async () => {
+    const enter = 2 + WORDS.length + 1;
+    const { sent, typed, dropped } = await answered([COLOUR], [own(WORDS)], { drops: lost(enter) });
+    expect(sent).toBeNull();
+    expect(typed).toHaveLength(enter);
+    expect(dropped).toEqual(['lost']);
+  });
+
+  // What breaks this: half an answer sent, or a question left in a field that
+  // Dismiss would only close.
+  it('gets no words that the field never holds, and has it closed', async () => {
+    const { sent, typed, declined, dropped } = await answered([COLOUR], [own(WORDS)], {
+      drops: (key) => key === 'w',
+    });
+    expect({ sent, declined, dropped }).toEqual({ sent: null, declined: false, dropped: ['lost'] });
+    expect(typed.at(-1)).toBe('\u001b');
+    expect(typed.filter((key) => key === '\u001b')).toHaveLength(1);
+  });
+
+  // What breaks this: a long answer that can never be sent from a phone, whose
+  // box shows only the start of it.
+  it('gets words too long for its box when what it shows of them is right', async () => {
+    const long = `${WORDS}, `.repeat(9);
+    expect((await answered([COLOUR], [own(long)])).sent).toEqual([long.trim()]);
+    const drops = (_: string, count: number) => count === 6;
+    expect((await answered([COLOUR], [own(long)], { drops })).sent).toEqual([long.trim()]);
+  });
+
+  // What breaks this: an answer sent again from its first key, which unticks what
+  // the last try ticked, or answers the second question with the first one's.
+  it('is left alone once it is begun', async () => {
+    const begun = [['1'], ['3', '2'], ['1', '\r'], ['o'], ['1', '\r', '\r']];
+    for (const before of begun) {
+      const { typed, dropped } = await answered([CHECKS, COLOUR], [pick(0), pick(1)], { before });
+      expect(typed, before.join(' ')).toEqual([]);
+      expect(dropped).toEqual(['lost']);
+    }
   });
 });
 
@@ -123,13 +308,13 @@ describe('an option picked with the arrows', () => {
     '\r',
   ];
 
-  function picked(to: number, drops: (count: number) => boolean = () => false) {
+  async function picked(to: number, drops: (count: number) => boolean = () => false) {
     let cursor = DENY;
     let shown: number | null = DENY;
     let count = 0;
     const seen = { took: null as number | null };
     const onDropped = vi.fn();
-    pickOption({
+    void pickOption({
       keys: () => (shown === null ? null : steps(shown, to)),
       type: (key) => {
         count += 1;
@@ -143,22 +328,25 @@ describe('an option picked with the arrows', () => {
       },
       onDropped,
     });
-    vi.advanceTimersByTime(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     return { ...seen, dropped: onDropped.mock.calls.flat() };
   }
 
   // What breaks this: Enter on "Always allow", since one of two arrows was lost.
-  it('is the one asked for, whichever arrow is lost', () => {
+  it('is the one asked for, whichever arrow is lost', async () => {
     for (const to of [ONCE, ALWAYS]) {
-      expect(picked(to)).toEqual({ took: to, dropped: [] });
-      for (const lost of [1, 2]) {
-        const { took } = picked(to, (count) => count === lost && !(to === ALWAYS && lost === 2));
-        expect(took, `${to} without key ${lost}`).toBe(to);
+      const arrows = DENY - to;
+      expect(await picked(to)).toEqual({ took: to, dropped: [] });
+      for (let count = 1; count <= arrows; count++) {
+        const { took } = await picked(to, (key) => key === count);
+        expect(took, `${to} without arrow ${count}`).toBe(to);
       }
     }
   });
 
-  it('is none when the cursor does not move', () => {
-    expect(picked(ONCE, () => true)).toEqual({ took: null, dropped: ['lost'] });
+  // What breaks this: a card that says the answer is on its way for good.
+  it('is none, and said, when the cursor does not move or the Enter is lost', async () => {
+    expect(await picked(ONCE, () => true)).toEqual({ took: null, dropped: ['lost'] });
+    expect(await picked(ALWAYS, (count) => count === 2)).toEqual({ took: null, dropped: ['lost'] });
   });
 });
