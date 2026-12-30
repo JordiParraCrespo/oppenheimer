@@ -1,5 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { markdownText } from '../lib/markdown';
 import { Markdown } from './markdown';
 
 /**
@@ -136,6 +137,19 @@ describe('Markdown', () => {
     const boxes = view('- [x] done\n- [ ] todo').querySelectorAll('input[type=checkbox]');
     expect([...boxes].map((box) => (box as HTMLInputElement).checked)).toEqual([true, false]);
     expect([...boxes].every((box) => (box as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it('keeps the paragraphs of a list item apart, and a tight item as plain words', () => {
+    const page = view(
+      '1. Wake it.\n\n   Wait a minute.\n2. Say so.\n\n- [ ] Ship.\n\n  Then tell me.',
+    );
+    const paragraphs = (selector: string) =>
+      [...page.querySelectorAll(selector)].map((paragraph) => paragraph.textContent);
+    expect(paragraphs('ol > li:first-child > p')).toEqual(['Wake it.', 'Wait a minute.']);
+    expect(paragraphs('ul > li > div > p')).toEqual(['Ship.', 'Then tell me.']);
+    expect(view('- One\n- Two').querySelector('li p')).toBeNull();
+    // What a find counts and a preview shows keeps them apart too.
+    expect(markdownText('- Wake it.\n\n  Wait.')).toMatch(/Wake it\.\n+Wait\./);
   });
 
   it('puts the write head after the last words, inside a list or after a block with none', () => {

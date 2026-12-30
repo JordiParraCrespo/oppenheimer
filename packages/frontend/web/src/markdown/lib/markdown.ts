@@ -184,10 +184,28 @@ function nameAlert(token: Token): void {
   );
 }
 
+/**
+ * `marked` hands a list item's paragraphs over as bare `text`, even in a list
+ * with blank lines inside (`loose`), where two of them would read as a single
+ * run of words. There each is a paragraph, as the source has it.
+ */
+function nameParagraphs(token: Token): void {
+  if (token.type !== 'list') return;
+  for (const item of (token as Tokens.List).items) {
+    if (!item.loose) continue;
+    item.tokens = item.tokens.map((child) =>
+      child.type === 'text' && child.tokens ? { ...child, type: 'paragraph' } : child,
+    );
+  }
+}
+
 /** The source as the tokens `Markdown` renders. */
 export function parseMarkdown(source: string): MarkdownToken[] {
   const tokens = markdown.lexer(source.replace(/\r\n/g, '\n'));
-  markdown.walkTokens(tokens, nameAlert);
+  markdown.walkTokens(tokens, (token) => {
+    nameAlert(token);
+    nameParagraphs(token);
+  });
   return tokens as MarkdownToken[];
 }
 
