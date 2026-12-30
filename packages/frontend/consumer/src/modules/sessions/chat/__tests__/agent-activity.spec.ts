@@ -224,6 +224,19 @@ describe('the other agents’ working lines', () => {
     });
   });
 
+  // What breaks this: the space a wrapped row is joined with, compared as if
+  // the command had it, which hides the output of any command with a long path.
+  it('knows a command by its words where a narrow screen broke a path in two', () => {
+    const tail = readActivity(working.opencodeBrokenPath, 'opencode')?.tail;
+    const script = './packages/frontend/consumer/src/a-very-long-build-script.js';
+    const command = `for i in $(seq 1 20); do echo line $i ${script}; sleep 1; done`;
+    expect(tailLinesOf(tail, command)).toEqual([
+      'src/a-very-long-build-script.js',
+      'line 5 ./packages/frontend/consumer/',
+      'src/a-very-long-build-script.js',
+    ]);
+  });
+
   it('ends on the mark of more where OpenCode cut the output, so old lines do not pass for the last', () => {
     expect(readActivity(working.opencodeCut, 'opencode')?.tail?.lines).toEqual([
       'line 9',

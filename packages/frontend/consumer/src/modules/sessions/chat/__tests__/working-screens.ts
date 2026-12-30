@@ -135,3 +135,26 @@ export const opencodeWide: readonly string[] = [
   '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
   '   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                               tab agents  ctrl+p commands    • OpenCode 1.19.6',
 ];
+
+/** At 44 columns, with a path in the command that is broken onto the next row. */
+export const opencodeBrokenPath: readonly string[] = [
+  '  ┃',
+  '  ┃  ⠋ for i in $(seq 1 20); do echo line',
+  '  ┃    $i ./packages/frontend/consumer/',
+  '  ┃    src/a-very-long-build-script.js;',
+  '  ┃    sleep 1; done',
+  '  ┃',
+  '  ┃  line 1 ./packages/frontend/consumer/',
+  '  ┃  src/a-very-long-build-script.js',
+  '  ┃  line 2 ./packages/frontend/consumer/',
+  '  ┃  src/a-very-long-build-script.js',
+  '  ┃  line 3 ./packages/frontend/consumer/',
+  '  ┃  src/a-very-long-build-script.js',
+  '  ┃  line 4 ./packages/frontend/consumer/',
+  '  ┃  src/a-very-long-build-script.js',
+  '  ┃  line 5 ./packages/frontend/consumer/',
+  '  ┃  src/a-very-long-build-script.js',
+  '  ┃',
+  '',
+  '     ▣  Build · gpt-9',
+];
