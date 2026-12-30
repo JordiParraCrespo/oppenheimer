@@ -117,6 +117,8 @@ export function SessionTerminal({
     held: isDown,
   });
   const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
+  const isBlank = !hasOutput && !ended;
+  const ghost = reading.beforeUp || (isBlank && reading.whileBlank);
   // Held again mid-start, the link's last word may still be `live`.
   useNoChat(reading, status === 'live' && !isDown);
   const phase = hostLinkPhaseOf({
@@ -153,7 +155,7 @@ export function SessionTerminal({
             tell a slow start from a broken session without this. It covers
             the grid rather than replacing it, so the terminal stays mounted
             and keeps its size, and the first glyph takes it away. */}
-          {status === 'live' && !hasOutput ? (
+          {status === 'live' && !hasOutput && !ghost ? (
             <div className="absolute inset-0 flex items-center justify-center bg-term-bg">
               <EmptyState>
                 <EmptyState.Header>
@@ -165,9 +167,9 @@ export function SessionTerminal({
               </EmptyState>
             </div>
           ) : null}
-          {isDown && !chatShown ? (
+          {ghost && !chatShown ? (
             <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg font-sans text-base leading-normal text-fg">
-              {reading.beforeUp}
+              {ghost}
             </div>
           ) : null}
           {chatHeld ? (

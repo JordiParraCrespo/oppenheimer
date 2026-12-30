@@ -2,7 +2,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { turnOnForEveryone } from '../../support/flags';
-import { type FleetHost, pairedHosts } from '../../support/fleet';
+import { pairedHosts } from '../../support/fleet';
+import { appendTranscript, transcriptEntry } from '../../support/session-chat';
 import { connectInstallation, createSession, waitForLifecycle } from '../../support/sessions';
 import { signInAs } from '../../support/web';
 
@@ -19,22 +20,6 @@ test.use({ baseURL: WEB_URL });
 
 const PROMPT = 'Fix the empty wallet';
 
-/** A `claude` that writes down one exchange when it is new, and takes a second to draw, also when it resumes. */
-const CLAUDE = `#!/bin/sh
-case "$1" in --help|--version) echo '2.1.0 (Claude Code)'; exit 0;; esac
-id=''; prev=''
-for word in "$@"; do [ "$prev" = '--session-id' ] && id="$word"; prev="$word"; done
-sleep 1
-echo 'Claude Code'
-if [ -n "$id" ]; then
-  dir="$HOME/.claude/projects/-w"; mkdir -p "$dir"
-  line() { printf '{"type":"%s","uuid":"%s","timestamp":"%s","message":%s}\\n' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$3" >> "$dir/$id.jsonl"; }
-  line user u1 '{"role":"user","content":"${PROMPT}"}'
-  line assistant a1 '{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"It adds up again."}]}'
-fi
-exec sh -i
-`;
-
 type Shown = 'stopped' | 'skeleton' | 'conversation' | 'nothing';
 
 /** Reads what every frame of the session's page shows from now on, into `window.shown`. */
@@ -48,7 +33,7 @@ function recordShown({ prompt }: { prompt: string }) {
       return 'conversation';
     }
     if (document.body.innerText.includes('This session has stopped')) return 'stopped';
-    const waits = Array.from(document.querySelectorAll('[role="status"][aria-busy="true"]'));
+    const waits = Array.from(document.querySelectorAll('[data-slot="chat-loading"]'));
     return waits.some(visible) ? 'skeleton' : 'nothing';
   };
   const look = () => {
@@ -70,21 +55,17 @@ async function shownSince(page: Page, from: number): Promise<Shown[]> {
   return since.map(({ what }) => what);
 }
 
-function installClaude(host: FleetHost) {
-  const script = Buffer.from(CLAUDE).toString('base64');
-  host.exec(
-    `rm -f "$HOME/bin/claude"; echo ${script} | base64 -d > "$HOME/bin/claude"; chmod +x "$HOME/bin/claude"`,
-  );
-}
-
 test('is one skeleton from Restart, and from opening it, to its conversation', async ({ page }) => {
   const { api, user } = await signedUpContext('restart');
   await turnOnForEveryone(api, 'session_chat_view');
   const installationId = await connectInstallation(api);
   const [box] = await pairedHosts(api, 1, 'restart');
-  installClaude(box.host);
   const id = await createSession(api, box.id, installationId);
   await waitForLifecycle(api, id, 'open');
+  appendTranscript(box.host, id, [
+    transcriptEntry('user', 'u1', PROMPT),
+    transcriptEntry('assistant', 'a1', [{ type: 'text', text: 'It adds up again.' }]),
+  ]);
   await page.addInitScript(recordShown, { prompt: PROMPT });
   await signInAs(page, user);
   await page.goto(`/sessions/${id}`);

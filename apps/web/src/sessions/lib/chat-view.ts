@@ -33,14 +33,16 @@ export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
  */
 export interface PaneReading {
   chat: SessionChat;
-  /** The chat is expected and has not come (`useSessionStart`): the chat view draws the session's start, or says it loads when there is none. */
+  /** The chat is expected and has not come (`useSessionStart`): the chat view draws the session's start, or a ghost of its turns when there is none. */
   coming?: boolean;
   /**
-   * What stands for a session with no terminal yet: the steps of a start, or a
-   * plain ground while a stopped one comes back; null once it is up. The
+   * What stands for a session with no terminal yet: the steps of a start, or the
+   * ghost of a few lines while a stopped one comes back; null once it is up. The
    * terminal attaches to nothing until then, and draws it in its grid's place.
    */
   beforeUp?: ReactNode;
+  /** What stands over a grid nothing is printed on yet, in place of the words for a terminal that is slow: a session that just came back. */
+  whileBlank?: ReactNode;
   /** Called by the terminal when the expected chat did not come as it attached. */
   onChatLate?: () => void;
   /** Called by the terminal once it is attached and the expected chat did not come. */

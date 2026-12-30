@@ -23,6 +23,7 @@ export function SessionChatAttachingSend({
   chat: Chat;
   agent: SessionAgent | null;
   attach: ChatAttach;
+  /** Nothing takes a message yet: the chat, or the session's terminal, is on its way. */
   coming?: boolean;
   waitingSince?: Date | null;
   onOpenTerminal?: () => void;

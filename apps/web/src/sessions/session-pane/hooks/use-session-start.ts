@@ -20,8 +20,8 @@ import { useState } from 'react';
  *   in the vendor's cloud has no chat of a terminal's to wait for: its pane is
  *   the steps, then the cloud's own.
  * - `isNew`: this pane saw the start, or it was a moment ago, so what the
- *   session was started on is what the chat opens with. A session opened later
- *   is read as its conversation.
+ *   session was started on is what the chat opens with. A session opened later,
+ *   or asked back after a stop, is read as its conversation.
  */
 export function useSessionStart(
   session: SessionEntity,

@@ -49,7 +49,7 @@ export function useTerminal(
     chat?: TerminalChat;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
     requests?: TerminalRequests;
-    /** The session is still starting: nothing is attached until it is up. */
+    /** The session is still starting, or coming back from a stop: nothing is attached until it is up. */
     held?: boolean;
   } = {},
 ) {

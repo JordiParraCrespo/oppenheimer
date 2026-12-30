@@ -32,11 +32,11 @@ import { SessionBar } from './session-bar';
 import { SessionCloud } from './session-cloud';
 import { SessionCloudChat } from './session-cloud-chat/session-cloud-chat';
 import { SessionProvisioning } from './session-provisioning/session-provisioning';
-import { SessionReturning } from './session-returning';
 import { SessionShareButton } from './session-share-button';
 import { SessionStartLine } from './session-start-line';
 import { SessionStopped, type StoppedSession } from './session-stopped';
 import { StartLogAlert } from './start-log-alert';
+import { TerminalSkeleton } from './terminal-skeleton';
 
 /**
  * The side pane loads when first opened: the session pane is the console's
@@ -51,8 +51,8 @@ const SessionSidePane = lazy(() =>
 /**
  * One session once it has answered, in `SessionScreen`'s `QueryState.Data`:
  * a terminal and its chat, from the start on when the agent has one; the steps
- * of a start with none, or of one that failed; or a finished session. Each
- * is somebody's bookmark, so each answers on its own rather than a terminal
+ * of a start with none, or of one that failed; the ghost of a stopped one on
+ * its way back; or a finished session. Each is somebody's bookmark, so each answers on its own rather than a terminal
  * opening over a session with no PTY. The session is read here, under
  * Suspense, and shared by every branch. A refetch that fails is said beside
  * a pane that is not the terminal; the terminal streams on its own link and
@@ -88,8 +88,8 @@ export function SessionPane({
    */
   readOnOpen?: boolean;
   /**
-   * The session's terminal, also while a session read as a chat is starting,
-   * when it attaches to nothing (`reading.beforeUp`): the screen composes it,
+   * The session's terminal, also while a session read as a chat is starting
+   * or a stopped one is coming back, when it attaches to nothing (`reading.beforeUp`): the screen composes it,
    * with whatever its status bar carries. `reading` is the session's chat and how
    * the pane reads it, held here because the chat is a view of its own, beside the terminal rather than inside it:
    * the terminal feeds it and draws it over its grid as `cover`. `status` is
@@ -163,6 +163,7 @@ export function SessionPane({
     chat,
     coming,
     beforeUp: beforeUpOf({ session, opening, restarting }),
+    whileBlank: comeback.asked ? <TerminalSkeleton /> : null,
     onChatLate,
     onNoChat,
     view,
@@ -174,6 +175,7 @@ export function SessionPane({
         readOnly={false}
         attach={{ sessionId, files, unsent }}
         coming={coming}
+        isDown={restarting}
         start={start}
         waitingSince={session.state === 'waiting-on-you' ? session.observedSince : null}
         onOpenTerminal={() => setView('terminal')}
@@ -245,8 +247,8 @@ export function SessionPane({
   // The **lifecycle** decides which pane this is, never the derived group: the
   // group is organised by what needs you, so an `idle` session has a live PTY
   // and a `waiting-on-you` one may be a terminal or a failure. What the pane
-  // turns on is whether a terminal exists to attach to, or is on its way under
-  // a chat.
+  // turns on is whether a terminal exists to attach to, or is on its way:
+  // under a chat, or back from a stop.
   // A cloud session the host has started is at its vendor from then on
   // (claude.ai/code, chatgpt.com/codex): no terminal to attach to, so it never
   // reaches the panes below.
@@ -302,7 +304,8 @@ export function SessionPane({
        the bar's, and the chat scrolls the whole pane at the grid's measure. */
     <>
       {head}
-      {startsInPlace ? (
+      {/* No terminal to say it yet: a read of the session that fails. */}
+      {startsInPlace || restarting ? (
         <ErrorAlert error={error} fallback={t('sessions.screen.loadFailed')} />
       ) : null}
       {startIsRead ? <StartLogAlert read={read} /> : null}
@@ -359,5 +362,5 @@ function beforeUpOf({
   restarting: boolean;
 }): ReactNode {
   if (opening) return <SessionProvisioning session={session} />;
-  return restarting ? <SessionReturning /> : null;
+  return restarting ? <TerminalSkeleton /> : null;
 }

@@ -7,8 +7,10 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RunClosed } from '@/automations/screens/run-closed';
 import type { PaneReading } from '../lib/chat-view';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { SessionPane } from '../session-pane/session-pane';
@@ -16,7 +18,7 @@ import { SessionPane } from '../session-pane/session-pane';
 /**
  * Opening a stopped session brings it back: its owner navigates to it and the
  * pane restarts it, drawing only a skeleton while the host brings the terminal
- * back (its words are for a screen reader). Nothing short of opening it does: a row in a list, a pointer resting
+ * back. Nothing short of opening it does: a row in a list, a pointer resting
  * on its link (the router preloads on intent), or a guest's view of a share.
  * A session that cannot come back (deleted, its host offline) keeps the
  * stopped pane, and a restart that fails, or that the host never answers,
@@ -148,12 +150,20 @@ function stoppedSession(overrides: Session = {}): Session {
   };
 }
 
+/** What stands for a terminal on its way back: it has no words. */
+const GHOST = '[data-slot="terminal-loading"]';
+const comingBack = () => waitFor(() => expect(document.querySelector(GHOST)).toBeTruthy());
+
 /** The terminal in small: what stands before it is up, then itself. */
 const terminalOf = (_: unknown, reading: PaneReading) =>
   reading.beforeUp ? <div>{reading.beforeUp}</div> : <p>terminal</p>;
 
 /** The console in small: a list of sessions linking to each, and the session's page. */
-function mountConsole(path: string, restartOnOpen = true) {
+function mountConsole(
+  path: string,
+  restartOnOpen = true,
+  closed?: ComponentProps<typeof SessionPane>['closed'],
+) {
   const root = createRootRoute({ component: () => <Outlet /> });
   const list = createRoute({
     getParentRoute: () => root,
@@ -168,7 +178,12 @@ function mountConsole(path: string, restartOnOpen = true) {
     getParentRoute: () => root,
     path: '/sessions/$sessionId',
     component: () => (
-      <SessionPane sessionId="s-1" restartOnOpen={restartOnOpen} terminal={terminalOf} />
+      <SessionPane
+        sessionId="s-1"
+        restartOnOpen={restartOnOpen}
+        terminal={terminalOf}
+        closed={closed}
+      />
     ),
   });
   const fresh = createRoute({ getParentRoute: () => root, path: '/sessions/new' });
@@ -198,7 +213,7 @@ afterEach(() => {
 describe('a stopped session opened by its owner', () => {
   it('restarts on open and draws a skeleton, not the stopped page, while it comes back', async () => {
     mountConsole('/sessions/s-1');
-    expect(await screen.findByText('sessions.closed.restarting')).toBeTruthy();
+    await comingBack();
     expect(screen.queryByText('sessions.closed.descriptionNoBranch')).toBeNull();
     expect(screen.queryByText('sessions.closed.description')).toBeNull();
     expect(screen.queryByText('nav.newSession')).toBeNull();
@@ -217,7 +232,7 @@ describe('a stopped session opened by its owner', () => {
     expect(mutate).not.toHaveBeenCalled();
 
     fireEvent.click(link);
-    await screen.findByText('sessions.closed.restarting');
+    await comingBack();
     expect(mutate).toHaveBeenCalledTimes(1);
   });
 
@@ -236,7 +251,7 @@ describe('a stopped session opened by its owner', () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     // The press takes the stopped page away: there is nothing left to press twice.
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('sessions.closed.restarting')).toBeTruthy();
+    await comingBack();
   });
 
   it('still waits for the button when its host’s late word that it started arrives', async () => {
@@ -252,6 +267,7 @@ describe('a stopped session opened by its owner', () => {
     session = stoppedSession({ lifecycle: 'resolved', isResolved: true });
     mountConsole('/sessions/s-1');
     expect(await screen.findByText('sessions.closed.deleted')).toBeTruthy();
+    expect(screen.queryByText('sessions.closed.restart')).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -266,7 +282,7 @@ describe('a stopped session opened by its owner', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     restartAnswer = 'taken';
     mountConsole('/sessions/s-1');
-    expect(await screen.findByText('sessions.closed.restarting')).toBeTruthy();
+    await comingBack();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
@@ -288,12 +304,12 @@ describe('a session that stops while its pane is open', () => {
   it('reads stopped, not Restarting, when stopped again after it came back', async () => {
     restartAnswer = 'taken';
     mountConsole('/sessions/s-1');
-    await screen.findByText('sessions.closed.restarting');
+    await comingBack();
     sessionBecomes(stoppedSession({ isLive: true, stoppedAt: null, state: 'idle' }));
     await screen.findByText('terminal');
     sessionBecomes(stoppedSession({ stoppedAt: new Date('2026-11-24T12:00:00Z') }));
     expect(await screen.findByText('sessions.closed.restart')).toBeTruthy();
-    expect(screen.queryByText('sessions.closed.restarting')).toBeNull();
+    expect(document.querySelector(GHOST)).toBeNull();
     expect(mutate).toHaveBeenCalledTimes(1);
   });
 });
@@ -303,6 +319,27 @@ describe('a stopped session in the side pane', () => {
     mountConsole('/sessions/s-1', false);
     expect(await screen.findByText('sessions.closed.restart')).toBeTruthy();
     expect(mutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('a stopped session its caller draws its own way, as a run', () => {
+  it('comes back from the caller’s own button, and says why when it cannot', async () => {
+    mountConsole('/sessions/s-1', false, ({ restart }) => (
+      <RunClosed branch={null} onOpen={restart} backToAutomation={<a href="/">back</a>} />
+    ));
+    const open = await screen.findByText('automations.runClosed.open');
+    expect(mutate).not.toHaveBeenCalled();
+    restartAnswer = 'taken';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(open);
+    expect(mutate).toHaveBeenCalledWith('s-1');
+    expect(screen.queryByText('automations.runClosed.open')).toBeNull();
+    await comingBack();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByText('sessions.closed.restartFailed')).toBeTruthy();
+    expect(screen.getByText('automations.runClosed.open')).toBeTruthy();
   });
 });
 

@@ -33,7 +33,12 @@ export function SessionStopped({
 }) {
   const branch = session.isResolved ? null : (session.cwdCheckout?.branch ?? null);
   if (closed) {
-    return closed({ name: session.name, branch, restart: comeback.restart });
+    return (
+      <>
+        <RestartFailure status={comeback.status} />
+        {closed({ name: session.name, branch, restart: comeback.restart })}
+      </>
+    );
   }
   return (
     <>

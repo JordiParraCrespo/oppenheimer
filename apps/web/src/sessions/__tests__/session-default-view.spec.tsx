@@ -56,15 +56,18 @@ vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
 
 // xterm needs a canvas; the grid's own specs hold what it draws.
 vi.mock('../session-terminal/hooks/use-terminal', () => ({
-  useTerminal: () => ({
-    containerRef: () => {},
-    status: link,
-    hasOutput: true,
-    ended: null,
-    awaySince: null,
-    history: null,
-    retryNow: () => {},
-  }),
+  useTerminal: (_: unknown, options: { held?: boolean }) => {
+    held = options.held;
+    return {
+      containerRef: () => {},
+      status: link,
+      hasOutput,
+      ended: null,
+      awaySince: null,
+      history: null,
+      retryNow: () => {},
+    };
+  },
 }));
 
 const STEPS = 'the steps of the start';
@@ -78,6 +81,10 @@ let opening: boolean;
 let task: SessionFirstTask | null;
 let stopped: boolean;
 let restarting: boolean;
+/** The terminal has something printed on it. */
+let hasOutput: boolean;
+/** Whether the terminal was last told to attach to nothing. */
+let held: boolean | undefined;
 let restartError: Error | null;
 /** What the start log says to a pane that asks. */
 let startingStill: boolean;
@@ -145,13 +152,17 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
 }));
 
 const PROMPT = 'Fix the flaky test';
-const LOADING = 'sessions.chat.loading.title';
+/** The ghosts, by their slot: they have no words. */
+const LOADING = 'chat-loading';
+const TERMINAL_LOADING = 'terminal-loading';
 const NOTHING_SAID = 'sessions.chat.empty.title';
 const AGENT_COMING = 'sessions.provisioning.steps.agent.coming';
 
 /** Drawn and not hidden: the chat stays in the page while the terminal shows. */
-const onScreen = (text: string) =>
-  screen.queryAllByText(text).some((element) => !element.closest('[style*="display: none"]'));
+const onScreen = (what: string) =>
+  [...screen.queryAllByText(what), ...document.querySelectorAll(`[data-slot="${what}"]`)].some(
+    (element) => !element.closest('[style*="display: none"]'),
+  );
 
 /** The host's first word on the session under `key`: its conversation so far. */
 function hostSendsChat(key: string) {
@@ -196,6 +207,7 @@ beforeEach(() => {
   task = null;
   stopped = false;
   restarting = false;
+  hasOutput = true;
   restartError = null;
   startingStill = false;
   row = {};
@@ -338,7 +350,9 @@ describe('a stopped session asked back', () => {
     restarting = true;
     pane.rerender(sessionPane('s-back'));
     expect(onScreen(STOPPED)).toBe(false);
-    const skeleton = screen.getByText(LOADING).parentElement;
+    const skeleton = document.querySelector(`[data-slot="${LOADING}"]`);
+    expect(skeleton?.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+    expect(skeleton?.textContent).toBe('common.loading');
     const field = screen.getByRole('textbox');
     fireEvent.change(field, { target: { value: 'typed early' } });
 
@@ -346,7 +360,7 @@ describe('a stopped session asked back', () => {
     stopped = false;
     restarting = false;
     pane.rerender(sessionPane('s-back'));
-    expect(screen.getByText(LOADING).parentElement).toBe(skeleton);
+    expect(document.querySelector(`[data-slot="${LOADING}"]`)).toBe(skeleton);
 
     act(() => hostSendsChat('s-back'));
     expect(onScreen(LOADING)).toBe(false);
@@ -360,12 +374,66 @@ describe('a stopped session asked back', () => {
   it('is the skeleton however lately it was created', () => {
     row = { createdAt: new Date() };
     restarting = true;
-    openSession('s-back-new');
+    const pane = openSession('s-back-new');
+    expect(onScreen(LOADING)).toBe(true);
+    expect(onScreen(AGENT_COMING)).toBe(false);
+
+    stopped = false;
+    restarting = false;
+    pane.rerender(sessionPane('s-back-new'));
     expect(onScreen(LOADING)).toBe(true);
     expect(onScreen(AGENT_COMING)).toBe(false);
   });
 
-  it('is the stopped page again, with the reason, when the restart fails', () => {
+  // What breaks this: a composer over a kept conversation, with no terminal to
+  // type into, that clears as if the message had gone.
+  it('draws a conversation this tab kept at once, and holds back a message sent before the terminal is there', () => {
+    hostSendsChat('s-back-kept');
+    restarting = true;
+    openSession('s-back-kept');
+    expect(onScreen(PROMPT)).toBe(true);
+    expect(onScreen(LOADING)).toBe(false);
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'and the tests' } });
+    act(() => void fireEvent.keyDown(field, { key: 'Enter' }));
+    expect(field.value).toBe('and the tests');
+    expect(onScreen('sessions.chat.loading.sendLater')).toBe(true);
+  });
+
+  it('attaches to nothing until it is up', () => {
+    restarting = true;
+    const pane = openSession('s-back-held');
+    expect(held).toBe(true);
+    stopped = false;
+    restarting = false;
+    pane.rerender(sessionPane('s-back-held'));
+    expect(held).toBe(false);
+  });
+
+  it('says that its row could not be read', () => {
+    restarting = true;
+    rowError = new Error('no answer');
+    openSession('s-back-unread');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(onScreen(LOADING)).toBe(true);
+  });
+
+  // What breaks this: a session stopped before it ever started, whose first
+  // launch begins before its restart is answered.
+  it('is a start from the moment its host launches it for the first time', () => {
+    stopped = false;
+    restarting = true;
+    opening = true;
+    task = { text: PROMPT, files: 0 };
+    openSession('s-back-first');
+    expect(onScreen(PROMPT)).toBe(true);
+    expect(onScreen(AGENT_COMING)).toBe(true);
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    expect(onScreen(STEPS)).toBe(true);
+    expect(onScreen(TERMINAL_LOADING)).toBe(false);
+  });
+
+  it('is the stopped page again when the restart fails', () => {
     restarting = true;
     const pane = openSession('s-back-fails');
     restarting = false;
@@ -379,7 +447,7 @@ describe('a stopped session asked back', () => {
     agent = 'pi';
     restarting = true;
     const pane = openSession('s-back-pi');
-    expect(onScreen('sessions.closed.restarting')).toBe(true);
+    expect(onScreen(TERMINAL_LOADING)).toBe(true);
     expect(onScreen(STOPPED)).toBe(false);
     expect(onScreen(LOADING)).toBe(false);
     expect(switchTo('chat')).toBeNull();
@@ -387,7 +455,7 @@ describe('a stopped session asked back', () => {
     stopped = false;
     restarting = false;
     pane.rerender(sessionPane('s-back-pi'));
-    expect(onScreen('sessions.closed.restarting')).toBe(false);
+    expect(onScreen(TERMINAL_LOADING)).toBe(false);
   });
 
   it('keeps the way to Terminal and back, and offers no install, while it comes back', () => {
@@ -396,9 +464,9 @@ describe('a stopped session asked back', () => {
     openSession('s-back-switch');
     expect(onScreen(INSTALL)).toBe(false);
     fireEvent.click(switchTo('terminal') as HTMLElement);
-    expect(onScreen('sessions.closed.restarting')).toBe(true);
+    expect(onScreen(TERMINAL_LOADING)).toBe(true);
     fireEvent.click(switchTo('chat') as HTMLElement);
-    expect(onScreen('sessions.closed.restarting')).toBe(false);
+    expect(onScreen(TERMINAL_LOADING)).toBe(false);
     expect(onScreen(LOADING)).toBe(true);
   });
 });
