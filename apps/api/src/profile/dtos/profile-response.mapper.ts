@@ -29,8 +29,8 @@ export class ProfileResponseMapper
     dto.productUpdates = entity.productUpdates;
     dto.claudeRemoteControl = entity.claudeRemoteControl;
     dto.attentionIdleSeconds = entity.attentionIdleSeconds;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -56,8 +56,8 @@ export class ProfileResponseMapper
     // plugin is not enabled, so there is no enrolment to report. When it is,
     // this reads the user's enrolment instead and the field starts varying.
     dto.twoFactorEnabled = false;
-    dto.createdAt = user.createdAt;
-    dto.updatedAt = user.updatedAt;
+    dto.createdAt = user.createdAt.toISOString();
+    dto.updatedAt = user.updatedAt.toISOString();
     return dto;
   }
 
@@ -70,9 +70,9 @@ export class ProfileResponseMapper
     dto.ipAddress = record.ipAddress;
     dto.userAgent = record.userAgent;
     dto.current = record.id === currentSessionId;
-    dto.createdAt = record.createdAt;
-    dto.updatedAt = record.updatedAt;
-    dto.expiresAt = record.expiresAt;
+    dto.createdAt = record.createdAt.toISOString();
+    dto.updatedAt = record.updatedAt.toISOString();
+    dto.expiresAt = record.expiresAt.toISOString();
     return dto;
   }
 
