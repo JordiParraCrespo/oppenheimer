@@ -22,7 +22,8 @@ type Input struct {
 	Stop     string
 	PasteGap time.Duration
 	// Clear empties a prompt that may hold text nobody left there (ZCode's,
-	// which recalls its last prompt on an Up arrow), so the message is not
+	// which recalls its last prompt on an Up arrow, or Claude Code's, which
+	// takes back a message it was stopped on), so the message is not
 	// sent joined to it; "" for an agent that needs none. ClearSettle is how
 	// long the agent takes to act on it before the message may follow.
 	Clear       string

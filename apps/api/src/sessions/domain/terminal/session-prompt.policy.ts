@@ -124,7 +124,8 @@ export const CLOUD_UNCONFIRMED_HOLD_SECONDS = Duration.minutes(15).toSeconds();
  * after typed keys for a pasted newline (agy's, `bracketedOf`); a paste's end
  * in the words is dropped, so the paste ends where they do. An agent whose
  * prompt can hold text nobody left there (ZCode's, which recalls its last
- * prompt on an Up arrow) is sent its clear keys first, and the writes are
+ * prompt on an Up arrow, or Claude Code's, which takes back a message it was
+ * stopped on) is sent its clear keys first, and the writes are
  * spaced by the time it takes to act on them (`clearOf`).
  */
 export function promptTyping(text: string, agent: string): { keys: string[]; gapMs: number } {

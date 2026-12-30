@@ -16,7 +16,7 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  * hands files in (`handOff`), the paperclip, a paste on the chat and a drop on
  * the pane all go through `useHeldFiles`, New session's rule, and wait
  * over the field until the message goes. While they upload, `sending` holds
- * the send; what did not reach the host stays, with the words, to be sent
+ * the send; what did not reach the prompt stays, with the words, to be sent
  * again. The words are kept for `sessionId` while the person is away
  * (`useSessionDraft`).
  */

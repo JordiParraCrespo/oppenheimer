@@ -4,6 +4,7 @@ import {
   QuestionOwnAnswer,
   QuestionPanel,
 } from '@oppenheimer/design-system-web';
+import { useTimeout } from '@oppenheimer/frontend-core/react';
 import type { ChatAnswer } from '@oppenheimer/shared/sessions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,12 @@ export interface ChatPickerQuestion {
  */
 type Settled = boolean | Promise<boolean>;
 
+/**
+ * How long a dismissal typed into a terminal holds the panel: the agent's
+ * dialog can take the key for something else, and the question then stays.
+ */
+const DISMISSAL_HOLD_MS = 10_000;
+
 const answered = (answer: ChatAnswer | undefined) =>
   Boolean(answer && (answer.picks.length > 0 || answer.other?.trim()));
 
@@ -42,11 +49,13 @@ const answered = (answer: ChatAnswer | undefined) =>
  * a lone question of one choice is answered by the pick itself, as the
  * picker does, except by its letter: that may be the first of a word, so it
  * marks the option and Enter sends it. Otherwise the last one is sent with
- * Send answers, all together, and Dismiss is Escape, which the agent reads as declining.
+ * Send answers, all together, and Dismiss declines them.
  * Nothing reaches the agent until then, so moving back and forth changes
  * nothing there. `onAnswer` says whether the answers went, at once or when the
  * server has answered; when they could not, the panel stays, as it was, to be
- * sent again.
+ * sent again. So it does when `onDropped` is called, for keys that turn out not
+ * to have been typed. No Dismiss is drawn without `onDismiss`, where nothing can
+ * decline.
  *
  * With `card`, what is picked and written is kept on this device until a
  * server has said the answers or the dismissal landed or, where none does (a
@@ -68,15 +77,17 @@ export function ChatQuestionPicker({
   card?: QuestionCardId;
   /** The longest answer in their own words the asker takes, where it has a limit. */
   answerMax?: number;
-  onAnswer: (answers: ChatAnswer[]) => Settled;
-  onDismiss: () => Settled;
+  onAnswer: (answers: ChatAnswer[], onDropped: () => void) => Settled;
+  onDismiss?: (onDropped: () => void) => Settled;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useQuestionDraft(card, questions);
   // What is on its way stays drawn until the card leaves, also once it is no longer kept.
-  const [held, setHeld] = useState<(QuestionDraft & { going: 'answers' | 'dismissal' }) | null>(
-    null,
-  );
+  const [held, setHeld] = useState<
+    (QuestionDraft & { going: 'answers' | 'dismissal'; typed: boolean }) | null
+  >(null);
+  const release = () => setHeld(null);
+  useTimeout(held?.going === 'dismissal' && held.typed ? held : null, DISMISSAL_HOLD_MS, release);
   const sent = held?.going === 'answers';
   const { index, answers } = held ?? draft;
   const question = questions[index];
@@ -108,12 +119,12 @@ export function ChatQuestionPicker({
     const forget = card && questionDrafts.sending(card.chatId, questionDrafts.read(card.chatId));
     const settled = ask();
     if (typeof settled === 'boolean') {
-      if (settled && going === 'answers') setHeld({ index, answers: given, going });
+      if (settled) setHeld({ index, answers: given, going, typed: true });
       return;
     }
-    setHeld({ index, answers: given, going });
+    setHeld({ index, answers: given, going, typed: false });
     if (await settled) forget?.();
-    else setHeld(null);
+    else release();
   }
 
   const answersWith = (next: ChatAnswer) =>
@@ -121,7 +132,7 @@ export function ChatQuestionPicker({
 
   function submit(given: ChatAnswer[]) {
     if (held || !given.every(answered)) return;
-    void send('answers', () => onAnswer(given), given);
+    void send('answers', () => onAnswer(given, release), given);
   }
 
   function pick(option: number, byLetter: boolean) {
@@ -199,15 +210,17 @@ export function ChatQuestionPicker({
       foot={
         <>
           <span className="flex-1">{hint()}</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={sent}
-            pending={held?.going === 'dismissal'}
-            onClick={() => void send('dismissal', onDismiss)}
-          >
-            {t('common.chat.question.dismiss')}
-          </Button>
+          {onDismiss ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={held !== null}
+              pending={held?.going === 'dismissal'}
+              onClick={() => void send('dismissal', () => onDismiss(release))}
+            >
+              {t('common.chat.question.dismiss')}
+            </Button>
+          ) : null}
           {last ? (
             <Button
               size="sm"

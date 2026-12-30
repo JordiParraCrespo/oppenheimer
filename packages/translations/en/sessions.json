@@ -590,6 +590,7 @@
     "recap": "Recap:",
     "notice": {
       "interrupted": "You stopped this turn",
+      "cut": "This turn was cut off",
       "compacted": "Context compacted",
       "model": "Model changed to <model>{{model}}</model>"
     },
@@ -657,7 +658,8 @@
     "question": {
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
-      "noAnswer": "No answer read"
+      "noAnswer": "No answer read",
+      "closed": "The question did not open. Clear the words left unsent in the terminal, then try again."
     },
     "terminalWait": {
       "title": "{{agent}} is waiting for you",
@@ -683,6 +685,7 @@
       "noteHint": "Enter to send · Esc to go back",
       "sendNote": "Deny and send",
       "back": "Back",
+      "opening": "Answering…",
       "allowed": "Allowed · {{agent}} goes on",
       "denied": "Denied · {{agent}} stops here",
       "caution": "Look closely: this can delete or overwrite work",

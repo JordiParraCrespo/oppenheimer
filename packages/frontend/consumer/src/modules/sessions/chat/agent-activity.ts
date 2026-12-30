@@ -1,5 +1,6 @@
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
 import { cutColumn } from './screen-column';
+import { lowestRow } from './screen-rows';
 
 /**
  * What the agent says it is doing while a turn runs, read off its spinner
@@ -11,13 +12,13 @@ import { cutColumn } from './screen-column';
  * hands it to the chat.
  */
 export interface ChatActivity {
-  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode). */
+  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode, and Qwen Code between its phrases). */
   verb: string | null;
   /** The counts after the word, without the "esc to interrupt" hint; none when it shows none. */
   detail: string | null;
   /**
    * What the command in flight last printed, as the agent shows it under
-   * the call while it runs (`readCommandTail`, `readOpenCode`); absent while no command
+   * the call while it runs (`readCommandTail`, `readOpenCode`, `readQwen`); absent while no command
    * runs, or when the screen shows none of its output.
    */
   tail?: ChatCommandTail;
@@ -44,6 +45,18 @@ export interface ChatCommandTail {
  */
 const SPINNER = /^\s*[·✢✳✶✻✽*]\s+(\S.{0,119}?)(?:…|\.\.\.)\s+\(([^)]*)(\))?\s*$/u;
 const COUNTS = /^\s*(?:\d+[hms]\b|.*\besc to interrupt\b)/i;
+/**
+ * The two shapes of that line with no brackets (2.1.358): the word alone,
+ * until the model has written something or some twenty seconds have gone, and
+ * why a request was refused and when it goes again ("529 Overloaded · retrying
+ * in 1s · attempt 3/10"), which a narrow screen wraps. A line of output can
+ * read like either, so they count only over the footer of an agent at work.
+ */
+const SPINNER_BARE = /^[·✢✳✶✻✽*]\s+(\S.{0,119}?)(?:…|\.\.\.)\s*$/u;
+const SPINNER_RETRY =
+  /^[·✢✳✶✻✽*]\s+(\S.{0,299}?)\s+·\s+(retrying in (?:\d+[hms]\s?)+(?:\s*·\s+attempt \d+\/\d+)?)/u;
+/** The footer's hint while a turn runs, which a narrow screen cuts at its end. */
+const AT_WORK = /\besc to i/;
 const HINT = /\s*·?\s*esc to interrupt\s*·?\s*/i;
 
 /**
@@ -121,7 +134,7 @@ function openCodeRetry(rows: readonly string[]): ChatActivity | null {
  * its screen; it draws a bar that moves where the others draw words, so a call
  * has no verb.
  */
-function readOpenCode(rows: readonly string[]): ChatActivity | null {
+export function readOpenCode(rows: readonly string[]): ChatActivity | null {
   const screen = BESIDE ? cutColumn(rows, BESIDE) : rows;
   const retry = openCodeRetry(screen);
   if (retry) return retry;
@@ -143,25 +156,12 @@ function readOpenCode(rows: readonly string[]): ChatActivity | null {
   return null;
 }
 
-/**
- * What the agent is doing, off its screen's rows top to bottom; none when it
- * is not working. An agent with no reading of its own, or not known, is read as Claude Code,
- * whose line nothing else on a screen looks like.
- */
-export function readAgentActivity(
-  rows: readonly string[],
-  agent: string | undefined,
-): ChatActivity | null {
-  switch (agent) {
-    case 'codex':
-      return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));
-    case 'antigravity':
-      return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
-    case 'opencode':
-      return readOpenCode(rows);
-    default:
-      return readClaude(rows);
-  }
+export function readCodex(rows: readonly string[]): ChatActivity | null {
+  return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));
+}
+
+export function readAntigravity(rows: readonly string[]): ChatActivity | null {
+  return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
 }
 
 /**
@@ -191,7 +191,7 @@ const WRAPPED_ROWS = 2;
  * the way a narrow screen wrapped it. A shell call running above the
  * spinner brings what it last printed (`tail`).
  */
-function readClaude(rows: readonly string[]): ChatActivity | null {
+export function readClaude(rows: readonly string[]): ChatActivity | null {
   for (let index = rows.length - 1; index >= 0; index--) {
     let line = rows[index] ?? '';
     let match = SPINNER.exec(line);
@@ -204,7 +204,11 @@ function readClaude(rows: readonly string[]): ChatActivity | null {
       const joined = SPINNER.exec(line);
       if (joined?.[3]) match = joined;
     }
-    if (!match) continue;
+    if (!match) {
+      const plain = readPlainSpinner(rows, index);
+      if (plain) return plain;
+      continue;
+    }
     const [, verb = '', counts = ''] = match;
     if (!COUNTS.test(counts)) continue;
     if (rows.slice(index + 1).some((row) => ASKING.some((asking) => asking.test(row)))) return null;
@@ -214,6 +218,72 @@ function readClaude(rows: readonly string[]): ChatActivity | null {
     return tail ? { ...activity, tail } : activity;
   }
   return null;
+}
+
+/** A spinner line with no brackets (`SPINNER_BARE`, `SPINNER_RETRY`), with the rows a retry wrapped onto. */
+function readPlainSpinner(rows: readonly string[], index: number): ChatActivity | null {
+  const row = rows[index] ?? '';
+  const bare = SPINNER_BARE.exec(row);
+  const wrapped = rows
+    .slice(index, index + 1 + WRAPPED_ROWS)
+    .map((part) => part.trim())
+    .join(' ');
+  const retry = bare ? null : SPINNER_RETRY.exec(wrapped);
+  if (!bare && !retry) return null;
+  if (!rows.slice(index + 1).some((under) => AT_WORK.test(under))) return null;
+  const verb = (bare ?? retry)?.[1] ?? '';
+  return { verb: verb.trim().replace(/\.$/, ''), detail: retry?.[2] ?? null };
+}
+
+/** A rule over or under Claude Code's input box. */
+const BOX_RULE = /^\s*─{8,}/u;
+const BOX_PROMPT = /^\s*❯(?:\s|$)/u;
+
+/**
+ * Whether Claude Code is back at its prompt: its input box is on the screen,
+ * with nothing over it that says it works and no hint under it to interrupt.
+ * A dialog takes the box's place, or stands over it until its draft goes, so one
+ * that asks is not at rest. A footer cut
+ * before its hint leaves a spinner line right over the box to say it works.
+ */
+export function claudeAtRest(rows: readonly string[]): boolean {
+  const box = lowestRow(
+    rows,
+    (row, index) => BOX_PROMPT.test(row) && BOX_RULE.test(rows[index - 1] ?? ''),
+  );
+  if (box < 0 || claudeHoldsQuestion(rows) || readClaude(rows) !== null) return false;
+  if (rows.some((row) => AT_WORK.test(row))) return false;
+  const over = rows.slice(0, box - 1).filter((row) => row.trim() !== '');
+  return !over
+    .slice(-1 - WRAPPED_ROWS)
+    .some((row) => SPINNER_BARE.test(row) || SPINNER_RETRY.test(row));
+}
+
+/**
+ * What Claude Code says over its box while a question waits for the draft in it
+ * to go, and how many rows over it that can start: the row with the model and its
+ * effort can stand between, and a narrow screen wraps the second.
+ */
+const HELD_BACK = [
+  { says: /^\s*Send or clear your message to /, rows: 2 },
+  { says: /^\s*Claude has a question for you\.(?: It\b|\s*$)/, rows: 4 },
+];
+/** A rule of the box, which a long draft writes how much of it is hidden on. */
+const BOX_EDGE = /^\s*─{3,}/u;
+
+/**
+ * Whether Claude Code holds a question back until its prompt is empty, which
+ * is what a message does first: the question would open under the words, and
+ * their Enter answer it.
+ */
+export function claudeHoldsQuestion(rows: readonly string[]): boolean {
+  const drawn = rows.filter((row) => row.trim() !== '');
+  const foot = lowestRow(drawn, (row) => BOX_EDGE.test(row));
+  const head = lowestRow(drawn.slice(0, Math.max(0, foot)), (row) => BOX_EDGE.test(row));
+  if (head < 0) return false;
+  return HELD_BACK.some(({ says, rows: over }) =>
+    drawn.slice(Math.max(0, head - over), head).some((row) => says.test(row)),
+  );
 }
 
 /**
@@ -290,7 +360,7 @@ function tailUnder(rows: readonly string[], from: number): string[] | undefined 
 }
 
 /** The last lines, and of them no more than the characters the chat holds, cut at the front. */
-function clip(lines: string[]): string[] {
+export function clip(lines: string[]): string[] {
   const last = lines.slice(-TAIL_LINES);
   let room = TAIL_CHARS;
   const kept: string[] = [];

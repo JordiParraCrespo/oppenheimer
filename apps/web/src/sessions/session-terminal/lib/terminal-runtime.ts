@@ -1,8 +1,8 @@
 import {
-  type ChatActivity,
   type ChatFeedbackDraft,
   type ChatPermissionPrompt,
   createResizeCoalescer,
+  readAgentAsking,
   type SessionStream,
 } from '@oppenheimer/frontend-consumer';
 import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
@@ -11,12 +11,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import type { ILinkHandler } from '@xterm/xterm';
-import { bindAgentActivity } from './agent-activity';
+import { type AgentActivityWatch, bindAgentActivity } from './agent-activity';
 import { watchAgentStart } from './agent-start';
 import { CursorFrames } from './cursor-frames';
 import { bindFeedbackDraft } from './feedback-draft';
 import { bindPermissionPrompt } from './permission-prompt';
 import { bindPromptSuggestion } from './prompt-suggestion';
+import { screenRows } from './screen-rows';
 import { createSnapshotHandover } from './snapshot-handover';
 import { bindTerminalEcho } from './terminal-echo';
 import { bindFilePaste } from './terminal-files';
@@ -80,11 +81,11 @@ export interface SessionTerminalOptions {
   /** Hands the pane's picture over as it unmounts, to be the next `snapshot`. */
   keepSnapshot?: (snapshot: string) => void;
   /**
-   * What the agent's spinner line says as the screen changes, for the chat
-   * drawn over the grid (`bindAgentActivity`); none once it is gone. Read the
-   * way `agent` draws it.
+   * What the agent's screen says of its work as it changes, for the chat drawn
+   * over the grid (`bindAgentActivity`): its spinner line, whether it is back at
+   * its prompt and why its turn failed, and whether it asks something.
    */
-  activity?: { agent: string | undefined; onActivity: (activity: ChatActivity | null) => void };
+  activity?: AgentActivityWatch;
   /**
    * The next message the agent suggests in its input box, for the chat's
    * composer to offer (`bindPromptSuggestion`); none once it is gone.
@@ -330,7 +331,12 @@ export function mountSessionTerminal(
       write: ({ chunk, consumed }) => term.write(cursorFrames.frame(chunk), consumed),
     },
   );
-  const start = options.onAgentStarted ? watchAgentStart(options.onAgentStarted) : undefined;
+  const start = options.onAgentStarted
+    ? watchAgentStart(
+        options.onAgentStarted,
+        () => readAgentAsking(screenRows(term), options.activity?.agent) === null,
+      )
+    : undefined;
   const offData = stream.onData((chunk, consumed) => {
     echo.received();
     // Scanned only while something waits on it: the scan is not free per frame.
@@ -362,9 +368,7 @@ export function mountSessionTerminal(
     term.scrollToBottom();
   });
   const input = term.onData(send);
-  const unbindActivity = options.activity
-    ? bindAgentActivity(term, options.activity.agent, options.activity.onActivity)
-    : undefined;
+  const unbindActivity = options.activity ? bindAgentActivity(term, options.activity) : undefined;
   const unbindSuggestion = options.onSuggestion
     ? bindPromptSuggestion(term, options.onSuggestion)
     : undefined;

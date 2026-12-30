@@ -262,12 +262,39 @@ describe("Antigravity's question picker", () => {
   });
 });
 
+describe("Grok's question picker", () => {
+  const { keys } = questionPickerOf('grok');
+  const one = { multiSelect: false, options: ['Red', 'Blue'] };
+  const several = { multiSelect: true, options: ['Top', 'Side', 'Back'] };
+
+  // What breaks this: a review Grok does not have, whose key would land in its
+  // prompt, or words typed before their field is open, where a digit in them picks.
+  it('answers each question in turn, by number or in the field z opens, with no review', () => {
+    expect(
+      keys(
+        [one, several, one],
+        [
+          { picks: [1], other: null },
+          { picks: [0, 2], other: 'and 2 more' },
+          { picks: [0], other: null },
+        ],
+      ),
+    ).toEqual(['2', '1', '3', 'z', '\u001b[200~and 2 more\u001b[201~', '\r', '1']);
+    expect(keys([several], [{ picks: [1], other: null }])).toEqual(['2', '\r']);
+    expect(keys([one], [{ picks: [], other: 'My 1 color' }])).toEqual([
+      'z',
+      '\u001b[200~My 1 color\u001b[201~',
+      '\r',
+    ]);
+  });
+});
+
 describe('questionPickerOf', () => {
   it('answers any agent without a picker of its own as Claude Code', () => {
     const claude = questionPickerOf('claude-code');
     expect(claude).toEqual({ keys: questionKeys, gapMs: 120 });
     expect(questionPickerOf(null)).toBe(claude);
-    expect(questionPickerOf('grok')).toBe(claude);
+    expect(questionPickerOf('zcode')).toBe(claude);
     expect(questionPickerOf('toString')).toBe(claude);
   });
 });

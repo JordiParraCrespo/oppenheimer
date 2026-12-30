@@ -9,8 +9,8 @@ import {
 import { useTranslation } from 'react-i18next';
 
 /**
- * A message written while the agent worked, waiting on a chat's composer
- * for its turn: its words in one line, then the three things to do with it
+ * A message written while the agent could not take it, waiting on a chat's
+ * composer for its turn: its words in one line, then the three things to do with it
  * — send it now; take it back into the field to edit; or drop it. What "now"
  * means is the caller's (into the turn under way, or in place of it), and a
  * caller that cannot offer one of the first two leaves it out. A `steer`
@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 export function ChatQueuedRow({
   text,
   steer = false,
+  afterAnswer = false,
   onSendNow,
   onEdit,
   onRemove,
@@ -29,6 +30,8 @@ export function ChatQueuedRow({
   text: string;
   /** Waiting to go into the turn under way at its next tool call, not after it. */
   steer?: boolean;
+  /** Waiting on an answer the agent asked for, which is why it cannot go now. */
+  afterAnswer?: boolean;
   onSendNow?: () => void;
   onEdit?: () => void;
   onRemove: () => void;
@@ -74,7 +77,9 @@ export function ChatQueuedRow({
       {steer ? (
         <strong title={t('common.chat.queue.steerHint')}>{t('common.chat.queue.steer')}</strong>
       ) : (
-        <strong>{t('common.chat.queue.queued')}</strong>
+        <strong>
+          {t(afterAnswer ? 'common.chat.queue.afterAnswer' : 'common.chat.queue.queued')}
+        </strong>
       )}{' '}
       <span title={text}>{text}</span>
     </ComposerStackRow>
