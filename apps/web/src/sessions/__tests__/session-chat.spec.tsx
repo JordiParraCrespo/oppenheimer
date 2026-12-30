@@ -1260,9 +1260,10 @@ describe('questions the agent asks', () => {
     chat.apply({ reset: true, entries: [prompt, asked] });
     render(<SessionChat chat={chat} agent="zcode" readOnly={false} />);
     const own = screen.getByLabelText('common.chat.question.ownAnswerLabel');
-    chat.setField(['nothing of it']);
     fireEvent.change(own, { target: { value: 'Only icons' } });
     fireEvent.keyDown(own, { key: 'Enter' });
+    act(() => vi.advanceTimersByTime(20));
+    chat.setPicker({ field: ['nothing of it'], begun: true });
     act(() => vi.advanceTimersByTime(60_000));
     expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
     const result = { type: 'tool_result', tool_use_id: 'q2', content: 'Tokens' };

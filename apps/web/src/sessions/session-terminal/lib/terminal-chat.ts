@@ -42,7 +42,7 @@ export function chatWatchers({
       onActivity: (activity) => chat.setActivity(activity),
       onAtRest: (atRest, failure) => chat.setAtRest(atRest, failure),
       onAsking: (asking) => chat.setAsking(asking),
-      onField: (field) => chat.setField(field),
+      onPicker: (picker) => chat.setPicker(picker),
     },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),

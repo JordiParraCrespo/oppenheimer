@@ -6,7 +6,7 @@ import {
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
-  readAgentField,
+  readAgentPicker,
 } from '../agent-screens';
 import { tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
@@ -532,18 +532,27 @@ describe('ZCode', () => {
     expect(readActivity(zcode.stopped, 'zcode')).toBeNull();
   });
 
-  it('says what its field for the words of the person holds, on every row', () => {
+  // What breaks this: an answer typed from its start into a question that is
+  // half answered, or one sent with words its field does not hold.
+  it('says how its question stands, and what its field holds on every row', () => {
     const { typing, question } = zcode;
-    expect(readAgentField(typing, 'zcode')).toEqual(['']);
+    const read = (rows: readonly string[]) => readAgentPicker(rows, 'zcode');
+    expect(read(question)).toEqual({ field: null, begun: false });
+    expect(read(typing)).toEqual({ field: [''], begun: true });
     const at = typing.findIndex((row) => row.includes('Other:'));
     const row = (said: string) => ` │ ${said.padEnd(40)} │`;
     const words = [row('Other: a longer answer that goes'), row('on')];
     const longer = [...typing.slice(0, at), ...words, ...typing.slice(at + 1)];
-    expect(readAgentField(longer, 'zcode')).toEqual([' a longer answer that goes', 'on']);
-    expect(readAgentField(question, 'zcode')).toBeNull();
-    expect(readAgentField(typing, 'codex')).toBeUndefined();
+    expect(read(longer)?.field).toEqual([' a longer answer that goes', 'on']);
+
+    const redrawn = (from: string, to: string) => question.map((line) => line.replace(from, to));
+    expect(read(redrawn('Question 1/2', 'Question 2/2'))?.begun).toBe(true);
+    expect(read(redrawn('Question 1/2: Database', 'Review answers'))?.begun).toBe(true);
+    expect(read(redrawn('> (*) Postgres', '> [ ] Postgres'))?.begun).toBe(false);
+    expect(read(redrawn('> (*) Postgres', '> [x] Postgres'))?.begun).toBe(true);
+    expect(readAgentPicker(typing, 'codex')).toBeUndefined();
     // On a guest's share, which does not name its agent.
-    expect(readAgentField(typing, undefined)).toEqual(['']);
+    expect(readAgentPicker(typing, undefined)?.field).toEqual(['']);
   });
 
   // What breaks this: a message typed into its approval, whose Enter answers it.

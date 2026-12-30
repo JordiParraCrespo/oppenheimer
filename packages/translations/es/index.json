@@ -1775,7 +1775,7 @@
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta",
         "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
-        "lost": "El agente no recibió la respuesta completa. Envíala otra vez o responde en el terminal."
+        "lost": "El agente no recibió la respuesta completa. Termínala en el terminal."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",

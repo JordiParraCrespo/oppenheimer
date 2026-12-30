@@ -23,8 +23,8 @@ import {
   questionPickerOf,
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
-import type { ChatAsking } from './agent-screens';
-import { typeAnswer } from './answer-typing';
+import type { ChatAsking, ChatPicker } from './agent-screens';
+import { pickOption, typeAnswer } from './answer-typing';
 import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
@@ -295,7 +295,7 @@ export class SessionChat {
   private stoppedAt = 0;
   /** When the screen was last read. */
   private readAt = 0;
-  private field: readonly string[] | null | undefined;
+  private picker: ChatPicker | undefined;
   /** A Stop pressed while its key would have quit the agent, on its way. */
   private stopLater: ReturnType<typeof setTimeout> | null = null;
   /** How the turns the transcript left open ended, by the turn. */
@@ -777,7 +777,7 @@ export class SessionChat {
           gapMs,
           type,
           stands: () => this.type === type && stands(),
-          field: () => this.field,
+          picker: () => this.picker,
           onDropped: (why) => onDropped?.(why),
         }),
     });
@@ -851,13 +851,15 @@ export class SessionChat {
       );
     if (this.stopLater !== null) clearTimeout(this.stopLater);
     this.stopLater = null;
+    // A screen that says nothing new is behind a link that is down: the key would
+    // arrive once that is back, with the turn over, or beside the next one.
+    const silent = () => quitsMs > 0 && Date.now() - this.readAt >= SILENT_MS;
+    if (silent()) return false;
     if (wait() <= 0) return press();
     const whenSafe = () => {
       this.stopLater = null;
-      // A screen that says nothing new is one the last key may not have reached yet.
-      const live = Date.now() - this.readAt < SILENT_MS;
       const working = this.busy() && this.state.turns.at(-1)?.id === turn && !this.rest.atRest;
-      if (this.type !== type || !live || !working || !stands()) onDropped?.('gone');
+      if (this.type !== type || silent() || !working || !stands()) onDropped?.('gone');
       else if (wait() > 0) this.stopLater = setTimeout(whenSafe, wait());
       else if (!press()) onDropped?.('gone');
     };
@@ -918,9 +920,9 @@ export class SessionChat {
     this.rest.set(atRest);
   }
 
-  /** What the field for the person's own words holds on the screen (`readAgentField`). */
-  setField(field: readonly string[] | null | undefined): void {
-    this.field = field;
+  /** How the agent's question stands on the screen (`readAgentPicker`). */
+  setPicker(picker: ChatPicker | undefined): void {
+    this.picker = picker;
   }
 
   /**
@@ -1011,6 +1013,17 @@ export class SessionChat {
       stands: () => this.state.permission?.id === prompt.id,
       onDropped,
       type: () => {
+        if (this.state.permission?.stacked && keys.length > 1) {
+          pickOption({
+            keys: () => {
+              const now = this.type === type ? this.state.permission : null;
+              return now?.id === prompt.id ? permissionChoiceKeys(now, choice) : null;
+            },
+            type,
+            onDropped: (why) => onDropped?.(why),
+          });
+          return;
+        }
         keys.forEach((key, index) => {
           setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
         });

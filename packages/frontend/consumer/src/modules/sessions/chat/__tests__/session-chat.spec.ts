@@ -1,14 +1,15 @@
 import { bracketedOf, stopAgainMsOf, stopOf, stopQuitsMsOf } from '@oppenheimer/shared/agents';
-import { questionPickerOf } from '@oppenheimer/shared/sessions';
+import { permissionPromptOf, questionPickerOf } from '@oppenheimer/shared/sessions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { speedOf } from '../chat-timing';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
-import type { ChatPermissionPrompt } from '../permission-prompt';
+import { type ChatPermissionPrompt, readPermissionPrompt } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
 import { latestTodos } from '../session-chat-tasks';
 import { toTurns } from '../session-chat-turns';
 import type { ChatStep } from '../session-chat-types';
+import * as zcodeScreens from './zcode-screens';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,
@@ -3205,6 +3206,7 @@ describe('a question held back until the prompt is empty', () => {
       const agent = { stop: stopOf('hermes'), stopQuitsMs: stopQuitsMsOf('hermes') };
       const release = chat.connect((data) => typed.push(data), undefined, agent);
       chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go'))] });
+      chat.setActivity({ verb: null, detail: null });
       return { chat, typed, release };
     };
 
@@ -3223,8 +3225,10 @@ describe('a question held back until the prompt is empty', () => {
       pass(chat, 300);
       chat.interrupt();
       vi.advanceTimersByTime(2400);
+      expect(chat.interrupt()).toBe(false);
+      pass(chat, 100);
       chat.interrupt();
-      pass(chat, 2400);
+      pass(chat, 2300);
       expect(typed).toEqual([CTRL_C]);
       pass(chat, 200);
       expect(typed).toEqual([CTRL_C, CTRL_C]);
@@ -3234,6 +3238,10 @@ describe('a question held back until the prompt is empty', () => {
       vi.advanceTimersByTime(5000);
       expect(typed).toHaveLength(2);
       expect(dropped).toHaveBeenCalledWith('gone');
+      // Nor a first one, which would arrive at a prompt if the turn ended meanwhile.
+      expect(chat.interrupt()).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(typed).toHaveLength(2);
     });
 
     // What breaks this: the second press of a double click typed at once.
@@ -3358,13 +3366,43 @@ describe('a question held back until the prompt is empty', () => {
       SessionChat['answer']
     >[0];
     const dropped = vi.fn();
-    chat.setField(null);
+    chat.setPicker({ field: null, begun: false });
     chat.answer(questions, [{ picks: [], other: 'blue' }], 'zcode', dropped);
     vi.advanceTimersByTime(20);
-    chat.setField(['blu']);
+    chat.setPicker({ field: ['blu'], begun: true });
     vi.advanceTimersByTime(60_000);
     expect(typed).not.toContain('\r');
     expect(dropped).toHaveBeenCalledWith('lost');
+  });
+
+  // What breaks this: ZCode's arrows typed ahead of its cursor, or on into the
+  // dialog that came after it.
+  it('walks to an option with no number as the cursor moves, in that dialog alone', () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    const spec = permissionPromptOf('zcode');
+    const opened = spec && readPermissionPrompt(spec, zcodeScreens.command);
+    if (!opened) throw new Error('ZCode asks');
+    const up = '\u001b[A';
+    chat.setPermission(opened);
+    const dropped = vi.fn();
+    expect(chat.answerPermission(opened, 0, null, dropped)).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(typed).toEqual([up]);
+    chat.setPermission({ ...opened, cursor: 1 });
+    vi.advanceTimersByTime(100);
+    expect(typed).toEqual([up, up]);
+    chat.setPermission({ ...opened, cursor: 0 });
+    vi.advanceTimersByTime(100);
+    expect(typed).toEqual([up, up, '\r']);
+
+    chat.setPermission(opened);
+    chat.answerPermission(opened, 0, null, dropped);
+    chat.setPermission({ ...opened, id: 'another', cursor: 1 });
+    vi.advanceTimersByTime(5000);
+    expect(typed).toEqual([up, up, '\r', up]);
+    expect(dropped).toHaveBeenCalledWith('gone');
   });
 
   // What breaks this: the rest of an answer typed into the prompt, once the

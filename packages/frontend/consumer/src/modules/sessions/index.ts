@@ -3,11 +3,12 @@ export { lastMovedAt, sessionsOfBot } from './bot-sessions';
 export type { ChatActivity, ChatCommandTail } from './chat/agent-activity';
 export {
   type ChatAsking,
+  type ChatPicker,
   readAgentActivity,
   readAgentAsking,
   readAgentAtRest,
   readAgentFailure,
-  readAgentField,
+  readAgentPicker,
 } from './chat/agent-screens';
 export {
   answerTextOf,

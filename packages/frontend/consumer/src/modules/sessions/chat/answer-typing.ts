@@ -1,3 +1,4 @@
+import type { ChatPicker } from './agent-screens';
 import type { AnswerDropped } from './session-chat-question';
 
 const ENTER = '\r';
@@ -6,6 +7,8 @@ const CTRL_U = '\u0015';
 
 /** How long the screen may take to show the words as they were typed, before they are typed again. */
 const SHOWN_WITHIN_MS = 1500;
+/** How often the screen is looked at for a cursor that moves. */
+const LOOK_MS = 60;
 /** How many times words are typed: each time as slow again as the last. */
 const TRIES = 3;
 
@@ -16,11 +19,8 @@ interface AnswerKeys {
   type: (key: string) => void;
   /** Whether it is still the question, and the terminal, that was answered. */
   stands: () => boolean;
-  /**
-   * The rows of the field that takes the person's words, as drawn: none while
-   * it is closed, undefined where the agent's is not read (`readAgentField`).
-   */
-  field: () => readonly string[] | null | undefined;
+  /** The picker as drawn; undefined where the agent's is not read (`readAgentPicker`). */
+  picker: () => ChatPicker | undefined;
   onDropped: (why: AnswerDropped) => void;
 }
 
@@ -30,22 +30,24 @@ interface AnswerKeys {
  * field for the person's words can be read (ZCode's), the screen says that it
  * opened, that it holds the words, and that it took them; what was lost is
  * typed again, slower. ZCode drops a key that comes before it has drawn the
- * last one, as on a busy host.
+ * last one, as on a busy host. A picker that an answer cut short, or the person
+ * in the terminal, has begun to answer is left alone: the keys count from its start.
  */
-export function typeAnswer({ keys, gapMs, type, stands, field, onDropped }: AnswerKeys): void {
+export function typeAnswer({ keys, gapMs, type, stands, picker, onDropped }: AnswerKeys): void {
   let last: string | null = null;
   let words: string[] = [];
   let tries = 1;
   let waited = 0;
 
-  /**
-   * The keys to type again before `key`, for the screen not to show what the
-   * last ones did: null when it does, empty when nothing typed again would help.
-   */
+  /** Leaves the picker where the terminal, or a Dismiss, goes on: Escape in an open field only closes it. */
+  const giveUp = () => {
+    if (picker()?.field) type(ESCAPE);
+    onDropped('lost');
+  };
+
+  /** The keys to type again before `key`, for the screen not to show what the last ones did; none when it does. */
   const lost = (key: string): readonly string[] | null => {
-    const drawn = field();
-    // Never a second Escape: where the first closed the field, it declines the question.
-    if (last === ESCAPE) return drawn ? [] : null;
+    const drawn = picker()?.field;
     if (key === CTRL_U && drawn === null && last !== null) return [last];
     if (key !== ENTER || !drawn) return null;
     if (words.length === 0) return [ENTER];
@@ -64,7 +66,7 @@ export function typeAnswer({ keys, gapMs, type, stands, field, onDropped }: Answ
     }
     waited = 0;
     if (again) {
-      if (again.length === 0 || tries === TRIES) return onDropped('lost');
+      if (tries === TRIES) return giveUp();
       tries += 1;
       return next([...again, key, ...rest], false);
     }
@@ -73,8 +75,7 @@ export function typeAnswer({ keys, gapMs, type, stands, field, onDropped }: Answ
     type(key);
     if (rest.length > 0) setTimeout(() => next(rest), gap);
   };
-  // Words an answer cut short left there: the field would take a pick for more of them.
-  setTimeout(() => next(field() ? [ESCAPE, ...keys] : keys), 0);
+  setTimeout(() => (picker()?.begun ? giveUp() : next(keys)), 0);
 }
 
 /** Whether the rows, each cut where the field wrapped it, are these words. */
@@ -86,4 +87,35 @@ function holds(rows: readonly string[], words: string): boolean {
     rest = rest.slice(shown.length).trimStart();
   }
   return rest === '';
+}
+
+/** What an option of a dialog with no numbers is picked through. */
+interface OptionKeys {
+  /** The keys from where the cursor is drawn now; none once the dialog is gone. */
+  keys: () => readonly string[] | null;
+  type: (key: string) => void;
+  onDropped: (why: AnswerDropped) => void;
+}
+
+/**
+ * Walks to an option with the arrows, each one pressed once the last is seen
+ * to have moved the cursor, and Enter only on the option itself: with an arrow
+ * lost, "Allow once" would be the "Always allow" under it.
+ */
+export function pickOption({ keys, type, onDropped }: OptionKeys): void {
+  const step = (tries: number) => {
+    const left = keys();
+    const key = left?.[0];
+    if (left === null || key === undefined) return onDropped('gone');
+    type(key);
+    if (key === ENTER) return;
+    const moved = (waited: number) => {
+      const now = keys();
+      if (now?.length !== left.length) return step(1);
+      if (waited < SHOWN_WITHIN_MS) return void setTimeout(() => moved(waited + LOOK_MS), LOOK_MS);
+      return tries === TRIES ? onDropped('lost') : step(tries + 1);
+    };
+    setTimeout(() => moved(LOOK_MS), LOOK_MS);
+  };
+  step(1);
 }

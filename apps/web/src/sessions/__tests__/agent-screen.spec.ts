@@ -105,6 +105,7 @@ it('holds back a second Stop that would quit the agent', () => {
   const send = vi.fn();
   connectChat({ chat, stop: stopOf('hermes'), stopQuitsMs: stopQuitsMsOf('hermes') }, { send });
   chat.apply({ reset: true, entries: [prompt] });
+  chat.setActivity({ verb: null, detail: null });
   chat.interrupt();
   chat.interrupt();
   expect(send).toHaveBeenCalledTimes(1);
@@ -153,7 +154,7 @@ it('reads a dialog whose rows fill the screen, each of which xterm takes for wra
   ];
   const chat = new SessionChat();
   chat.connect(() => {});
-  const setField = vi.spyOn(chat, 'setField');
+  const setPicker = vi.spyOn(chat, 'setPicker');
   const { activity, permission } = chatWatchers({
     chat,
     agent: 'zcode',
@@ -183,7 +184,7 @@ it('reads a dialog whose rows fill the screen, each of which xterm takes for wra
   const typing = [edges('Other: blu'), edges('Type custom answer. Enter accepts, Esc cancels.')];
   term.write(`\u001b[2J\u001b[H${typing.map((row) => row.padEnd(cols)).join('')}`);
   await vi.advanceTimersByTimeAsync(300);
-  expect(setField).toHaveBeenLastCalledWith([' blu']);
+  expect(setPicker).toHaveBeenLastCalledWith({ field: [' blu'], begun: true });
   for (const stop of unbind) stop();
 });
 

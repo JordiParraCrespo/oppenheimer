@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { typeAnswer } from '../answer-typing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pickOption, typeAnswer } from '../answer-typing';
 
 /**
  * An answer typed into a stand-in for ZCode's picker, which drops a key that
@@ -54,11 +54,11 @@ function picker({ drops = () => false, open }: Host) {
       shown = drawn();
     }, READ_LATE_MS);
   };
-  return { type, field: () => shown, seen };
+  return { type, read: () => ({ field: shown, begun: shown !== null }), seen };
 }
 
 function answered(other: string | null, host: Host = {}) {
-  const { type, field, seen } = picker(host);
+  const { type, read, seen } = picker(host);
   const { keys, gapMs } = questionPickerOf('zcode');
   const onDropped = vi.fn();
   typeAnswer({
@@ -66,7 +66,7 @@ function answered(other: string | null, host: Host = {}) {
     gapMs,
     type,
     stands: () => true,
-    field,
+    picker: read,
     onDropped,
   });
   vi.advanceTimersByTime(60_000);
@@ -98,13 +98,14 @@ it('presses Enter again when the field did not take it', () => {
   expect(answered(WORDS, { drops: (_, count) => count === enter })).toMatchObject(taken);
 });
 
-// What breaks this: an option picked after an answer cut short, its number taken for words.
-it('leaves the field an answer cut short left open, before anything else', () => {
-  expect(answered(null, { open: 'use the' })).toMatchObject({ answer: 'option 1', sent: true });
-  expect(answered(WORDS, { open: 'use the' })).toMatchObject(taken);
-  // A second Escape would decline the question.
-  const stuck = answered(null, { open: 'use the', drops: (key) => key === '\u001b' });
-  expect(stuck).toMatchObject({ keys: 1, sent: false, dropped: ['lost'] });
+// What breaks this: an answer sent again from its first key, which unticks what
+// the last try ticked, or answers the second question with the first one's.
+it('leaves alone a question already begun, and closes the field left open', () => {
+  expect(answered(WORDS, { open: 'use the' })).toMatchObject({
+    keys: 1,
+    sent: false,
+    dropped: ['lost'],
+  });
 });
 
 // What breaks this: half an answer sent, or a card that says it is on its way for good.
@@ -112,5 +113,52 @@ it('gives up rather than send words that the field never holds', () => {
   expect(answered(WORDS, { drops: (key) => key === 'w' })).toMatchObject({
     sent: false,
     dropped: ['lost'],
+  });
+});
+
+describe('an option picked with the arrows', () => {
+  const [ONCE, ALWAYS, DENY] = [0, 1, 2];
+  const steps = (cursor: number, to: number) => [
+    ...Array<string>(Math.abs(to - cursor)).fill(to > cursor ? 'down' : 'up'),
+    '\r',
+  ];
+
+  function picked(to: number, drops: (count: number) => boolean = () => false) {
+    let cursor = DENY;
+    let shown: number | null = DENY;
+    let count = 0;
+    const seen = { took: null as number | null };
+    const onDropped = vi.fn();
+    pickOption({
+      keys: () => (shown === null ? null : steps(shown, to)),
+      type: (key) => {
+        count += 1;
+        if (drops(count)) return;
+        if (key === '\r') seen.took = cursor;
+        else cursor = Math.max(ONCE, Math.min(DENY, cursor + (key === 'up' ? -1 : 1)));
+        const drawn = seen.took === null ? cursor : null;
+        setTimeout(() => {
+          shown = drawn;
+        }, READ_LATE_MS);
+      },
+      onDropped,
+    });
+    vi.advanceTimersByTime(60_000);
+    return { ...seen, dropped: onDropped.mock.calls.flat() };
+  }
+
+  // What breaks this: Enter on "Always allow", since one of two arrows was lost.
+  it('is the one asked for, whichever arrow is lost', () => {
+    for (const to of [ONCE, ALWAYS]) {
+      expect(picked(to)).toEqual({ took: to, dropped: [] });
+      for (const lost of [1, 2]) {
+        const { took } = picked(to, (count) => count === lost && !(to === ALWAYS && lost === 2));
+        expect(took, `${to} without key ${lost}`).toBe(to);
+      }
+    }
+  });
+
+  it('is none when the cursor does not move', () => {
+    expect(picked(ONCE, () => true)).toEqual({ took: null, dropped: ['lost'] });
   });
 });

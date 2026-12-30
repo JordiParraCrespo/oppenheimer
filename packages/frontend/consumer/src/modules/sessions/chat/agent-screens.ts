@@ -14,6 +14,14 @@ import { hermesAsks, hermesAtRest, readHermes } from './agent-activity-hermes';
 import { qwenAtRest, qwenFailure, readQwen } from './agent-activity-qwen';
 import { lowestRow } from './screen-rows';
 
+/** How a question stands on the screen of an agent. */
+export interface ChatPicker {
+  /** The rows of the field for the person's own words; none while it is closed. */
+  field: readonly string[] | null;
+  /** Something in it is answered, ticked or written already. */
+  begun: boolean;
+}
+
 /** What the console reads off one agent's screen, given as its rows top to bottom. */
 interface AgentScreen {
   /** What it is doing; none when it is not working. */
@@ -34,11 +42,8 @@ interface AgentScreen {
    * whose prompt stands under what it asks.
    */
   asks?: RegExp | ((rows: readonly string[]) => boolean);
-  /**
-   * The rows of the field it takes the person's own words in, for one that can
-   * lose some of what is typed there (ZCode); none while it is closed.
-   */
-  field?: (rows: readonly string[]) => readonly string[] | null;
+  /** How its question stands, for one that can lose some of the keys that answer it (ZCode). */
+  picker?: (rows: readonly string[]) => ChatPicker;
   /** Whether a question waits to open until its prompt is empty, for one that holds it back. */
   holdsQuestion?: (rows: readonly string[]) => boolean;
 }
@@ -47,13 +52,25 @@ const ZCODE_WORKING = /^\s*[\u2801-\u28ff]\s+esc to interrupt\b/u;
 /** At work, with no words of its own for it. */
 const NO_WORDS: ChatActivity = { verb: null, detail: null };
 
-/** ZCode's "Other: <words>", on as many rows as they take, over its hint. */
-function zcodeField(rows: readonly string[]): readonly string[] | null {
-  const inside = rows.map((row) => /^\s*│ (.*?)\s*│\s*$/u.exec(row)?.[1] ?? '');
-  const hint = lowestRow(inside, (row) => row.startsWith('Type custom answer.'));
-  const from = lowestRow(inside.slice(0, Math.max(0, hint)), (row) => /^Other:(?: |$)/.test(row));
-  if (from < 0) return null;
-  return inside.slice(from, hint).map((row, at) => (at === 0 ? row.slice('Other:'.length) : row));
+/** ZCode's question: "Question 2/3: <header>", its options, ticked or not, or "Other: <words>" over its hint. */
+function zcodePicker(rows: readonly string[]): ChatPicker {
+  const inside = rows.map((row) => /^\s*[│┌]─? ?(.*?)\s*[│┐]\s*$/u.exec(row)?.[1] ?? '');
+  const box = inside.slice(
+    Math.max(
+      0,
+      lowestRow(rows, (row) => /^\s*┌/u.test(row)),
+    ),
+  );
+  const from = box.findIndex((row) => /^Other:(?: |$)/.test(row));
+  const hint = box.findIndex((row) => row.startsWith('Type custom answer.'));
+  const words = from < 0 || hint < from ? null : box.slice(from, hint);
+  return {
+    field: words?.map((row, at) => (at === 0 ? row.slice('Other:'.length) : row)) ?? null,
+    begun:
+      from >= 0 ||
+      /^(?:Question (?!1\/)\d+\/\d+:|Review answers\b)/.test(box[0] ?? '') ||
+      box.some((row) => /^(?:> )?\[x\] /.test(row)),
+  };
 }
 
 /** Each agent with a chat, so one more does not compile until it says how its screen reads. */
@@ -96,7 +113,7 @@ const SCREENS: Readonly<Record<ChatAgentId, AgentScreen>> = {
     activity: (rows) => (rows.some((row) => ZCODE_WORKING.test(row)) ? NO_WORDS : null),
     // What it asks takes its prompt's place, in the one box whose corners are square.
     asks: /^\s*└─{8,}┘\s*$/u,
-    field: zcodeField,
+    picker: zcodePicker,
   },
   hermes: { activity: readHermes, atRest: hermesAtRest, asks: hermesAsks },
 };
@@ -136,13 +153,13 @@ export function readAgentFailure(
   return screenOf(agent).failure?.(rows) ?? null;
 }
 
-/** What the field for the person's own words holds (`AgentScreen.field`): none while it is closed, undefined where it is not read. */
-export function readAgentField(
+/** How the agent's question stands (`AgentScreen.picker`); undefined where it is not read. */
+export function readAgentPicker(
   rows: readonly string[],
   agent: string | undefined,
-): readonly string[] | null | undefined {
+): ChatPicker | undefined {
   // A guest's share does not name its agent, and no other draws one like it.
-  return agent === undefined ? zcodeField(rows) : screenOf(agent).field?.(rows);
+  return agent === undefined ? zcodePicker(rows) : screenOf(agent).picker?.(rows);
 }
 
 /** What the agent's screen asks (`AgentScreen.asks`, `AgentScreen.holdsQuestion`); none when nothing. */
