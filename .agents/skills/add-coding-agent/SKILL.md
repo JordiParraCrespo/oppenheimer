@@ -194,6 +194,10 @@ implements the interfaces of `transcript/chat` the agent supports.
   `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
+- The chat goes tail first, from its first version: an attach sends the last
+  turns and the console asks for older ones (`chat.TurnCutter` for a file per
+  conversation). `sendsWholeHistory` in `transcript/agents_test.go` lists the
+  agents from before this rule; it only shrinks, so never add one to it.
 - `CHAT_AGENT_IDS` in `packages/shared/src/agents/chat-agents.ts` names the agent,
   so its session opens on the chat with no terminal drawn first.
 - The guide's Sessions page and the runner README name the agents with a chat.
