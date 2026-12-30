@@ -2142,7 +2142,7 @@ export type AttachmentChatMessage = z.infer<typeof attachmentChatSchema>;
 
 /**
  * Asks for the turns of an attachment's conversation before `before`, the
- * offset the console holds it from: the reader scrolled to the top of the
+ * offset the console holds it from: the reader nears the top of the
  * chat. Answered with `attachment.chat` batches marked `older`. Sent only to
  * a runner that named `attachment.chat.older`.
  */
