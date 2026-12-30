@@ -1,13 +1,14 @@
+import { isAside } from './chat-asides';
 import { exploredRuns } from './explored-calls';
 import type { ChatSharedFile } from './session-chat-files';
 import type {
   ChatFileEdit,
   ChatStep,
-  ChatTaskStatus,
   ChatToolCall,
   ChatTranscriptImage,
   ChatTurn,
 } from './session-chat-types';
+import type { ChatTaskStatus } from './task-status';
 
 /**
  * A file a turn changed: its line counts summed over every edit to it, and
@@ -49,7 +50,7 @@ export type ChatBlock =
   | { kind: 'model'; id: string; model: string }
   /** What a command the CLI answered itself printed (`/context`). */
   | { kind: 'output'; id: string; text: string; failed: boolean }
-  /** Where the work stood, as Claude Code summed it up for a person who was away. */
+  /** Where the work stood, as Claude Code summed it up, on its own or for `/recap`. */
   | { kind: 'recap'; id: string; text: string }
   | { kind: 'task'; id: string; status: ChatTaskStatus; summary: string | null }
   | { kind: 'changes'; id: string; files: ChangedFile[] }
@@ -63,7 +64,9 @@ export type ChatBlock =
 export function blocksOf(turn: ChatTurn): ChatBlock[] {
   const blocks: ChatBlock[] = [];
   turn.steps.forEach((step, index) => {
-    const block = blockOf(step, turn.steps[index + 1]);
+    const next = turn.steps[index + 1];
+    // An aside can come a day later: it says nothing of how long the step before it took.
+    const block = blockOf(step, next && isAside(next) ? undefined : next);
     if (!block) return;
     const previous = blocks.at(-1);
     if (

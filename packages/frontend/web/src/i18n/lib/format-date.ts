@@ -1,4 +1,11 @@
-import { clock, dateFormatter, viewerTimeZone, wallClock } from '@oppenheimer/frontend-core';
+import {
+  clock,
+  dateFormatter,
+  daysBetween,
+  todayIn,
+  viewerTimeZone,
+  wallClock,
+} from '@oppenheimer/frontend-core';
 import type { TFunction } from 'i18next';
 import { formatShortDuration } from './format-duration';
 
@@ -107,6 +114,26 @@ function relativeFormatter(locale: string): Intl.RelativeTimeFormat {
     relativeCache.set(locale, formatter);
   }
   return formatter;
+}
+
+/** A weekday names one day only within the week behind the reader. */
+const WEEK_DAYS = 7;
+
+/**
+ * A moment as short as names it: "2:36 PM" today, "Tuesday 2:36 PM" within the
+ * week behind, "Dec 29, 2:36 PM" for any other day, with its year when that is
+ * another. `now` comes from a ticking clock (`useNow`), so a screen left open
+ * past midnight gains the day.
+ */
+export function formatDayTime(date: Date, now: number, locale: string): string {
+  const time = { hour: 'numeric', minute: '2-digit' } as const;
+  const days = daysBetween(todayIn(date.getTime()), todayIn(now));
+  if (days === 0) return dateFormatter(locale, time).format(date);
+  if (days > 0 && days < WEEK_DAYS) {
+    return dateFormatter(locale, { weekday: 'long', ...time }).format(date);
+  }
+  const year = date.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric';
+  return dateFormatter(locale, { year, month: 'short', day: 'numeric', ...time }).format(date);
 }
 
 /**

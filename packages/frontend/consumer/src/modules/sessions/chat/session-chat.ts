@@ -186,8 +186,8 @@ const FEEDBACK_KEY_HOLD_MS = 1500;
 const NOTE_AFTER_REFUSAL_MS = 400;
 /**
  * How long a queued message that went waits for its turn to show before
- * the next may go: a message that opens no turn (a slash command the CLI
- * answers itself) must not hold the rest of the queue.
+ * the next may go: a message that opens no turn (a command that leaves no prompt, such as
+ * Codex's `/compact`) must not hold the rest of the queue.
  */
 const QUEUE_SETTLE_MS = 5000;
 

@@ -27,6 +27,7 @@ export function ChatView({
     worked: string;
     steps: (count: number) => string;
     interrupted: string;
+    recap: string;
   };
 }) {
   const state = useChatState(chat);

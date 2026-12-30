@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks } from '../chat-blocks';
 import { modelName, planParts, tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
+import { toTurns } from '../session-chat-turns';
 
 /**
  * How a turn reads as blocks: a run of calls folds into one group, only the
@@ -275,6 +276,26 @@ describe('the markers', () => {
     ];
     expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['v1', 'r1', 'v2']);
     expect(answerTextOf(blocks)).toBe('Eight done.');
+  });
+
+  // A thought is timed up to the step after it, and an aside can come a day later.
+  it('does not time a thought up to a recap left long after it', () => {
+    const [turn] = toTurns([
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        timestamp: '2026-10-21T09:00:00.000Z',
+        message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Hm.' }] },
+      },
+      {
+        type: 'system',
+        subtype: 'away_summary',
+        uuid: 's1',
+        timestamp: '2026-10-22T09:00:00.000Z',
+        message: { role: 'system', content: 'Next is a test.' },
+      },
+    ]);
+    expect(turn && blocksOf(turn)[0]).toMatchObject({ kind: 'thinking', seconds: null });
   });
 
   // Breaks if folding a turn hides the recap that follows it, or Copy takes the recap for the answer.

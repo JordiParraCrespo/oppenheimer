@@ -29,6 +29,9 @@ type Entry struct {
 	IsMeta           bool   `json:"isMeta,omitempty"`
 	IsSidechain      bool   `json:"isSidechain,omitempty"`
 	IsCompactSummary bool   `json:"isCompactSummary,omitempty"`
+	// TranscriptOnly marks a note the CLI wrote without handing it to the
+	// agent, which starts no turn (Claude Code's own name for it).
+	TranscriptOnly bool `json:"queueTranscriptOnly,omitempty"`
 	// AgentID is the subagent whose conversation the line is, with
 	// IsSidechain (SubagentEntryType); none for the session's own.
 	AgentID string `json:"agentId,omitempty"`

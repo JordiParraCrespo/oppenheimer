@@ -95,6 +95,7 @@ export function SessionPane({ session }: { session: SessionEntity }) {
               worked: t('sessions.chat.turn.worked'),
               steps: (count) => t('sessions.mobile.steps', { count }),
               interrupted: t('sessions.chat.turn.stopped'),
+              recap: t('sessions.chat.recap'),
             }}
           />
         )}

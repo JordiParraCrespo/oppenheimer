@@ -1,5 +1,5 @@
 import { SessionChat as Chat } from '@oppenheimer/frontend-consumer';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ChatTurn } from '../session-chat/session-chat-turn/chat-turn';
 
@@ -18,7 +18,10 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const line = (type: string, uuid: string, at: string, content: unknown, extra: object = {}) =>
   JSON.stringify({ type, uuid, timestamp: at, message: { role: type, content }, ...extra });
@@ -64,4 +67,41 @@ it('says how long the answered turn worked, not that it still works', () => {
   expect(screen.getByText('13s')).toBeTruthy();
   expect(screen.getByText('sessions.chat.turn.worked')).toBeTruthy();
   expect(screen.queryByText('sessions.chat.turn.working')).toBeNull();
+});
+
+it.each([
+  ['its summary', '<summary>Dev server</summary>', 'Dev server'],
+  ['that it was stopped, when it has none', '', 'sessions.chat.task.stopped'],
+])('names the task that never finished by %s once the turn is opened', (_, summary, words) => {
+  drawn([...answered, recap, unfinished(summary)]);
+  for (const button of screen.getAllByRole('button', { expanded: false })) fireEvent.click(button);
+  expect(screen.getByText(words)).toBeTruthy();
+});
+
+// Regression: a turn that ended yesterday said "2:36 PM" and read as today's.
+it('names the day beside the model once midnight has passed, on a chat left open', () => {
+  const ended = new Date(2026, 11, 29, 23, 0);
+  vi.useFakeTimers({ now: new Date(2026, 11, 29, 23, 30) });
+  const { container } = drawn([
+    line('user', 'u1', ended.toISOString(), 'Go'),
+    JSON.stringify({
+      type: 'assistant',
+      uuid: 'a1',
+      timestamp: ended.toISOString(),
+      message: {
+        role: 'assistant',
+        model: 'claude-opus-5-5',
+        content: [{ type: 'text', text: 'Yes.' }],
+      },
+    }),
+  ]);
+  const trail = () => container.querySelector('[data-slot="message-trail"]')?.textContent;
+  expect(trail()).toMatch(/^11:00\sPM · Opus 5\.5$/);
+  act(() => {
+    vi.advanceTimersByTime(60 * 60 * 1000);
+  });
+  expect(container.querySelector('[data-slot="chat-user-message-trail"]')?.textContent).toMatch(
+    /Tuesday.*11:00\sPM/,
+  );
+  expect(trail()).toMatch(/^Tuesday.*11:00\sPM · Opus 5\.5$/);
 });
