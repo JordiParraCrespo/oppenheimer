@@ -16,7 +16,7 @@ down by whoever did the work beside it, and not rechecked here.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 43 modules, with 22
+The structure holds: `check:api-structure` passes over 44 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -30,7 +30,7 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 splitting them would spread one transaction over several files. The modules with a
 crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
 `voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
-`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places` and `web` first. Three mappers in `bots-chat`
+`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places`, `web` and `mail` first. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider

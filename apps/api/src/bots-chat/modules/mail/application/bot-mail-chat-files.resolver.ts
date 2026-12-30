@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type MailPlan, mailAttachmentKey } from '@oppenheimer/shared';
-import type { MailLocalFiles, MailRequest } from '../../../mail/domain/mail-send.policy';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
+import type { MailLocalFiles, MailRequest } from '../../../../mail/domain/mail-send.policy';
+import type { BotOwnImagesPort } from '../../../application/messages/bot-own-images.port';
+import {
+  type BotToolCallContext,
+  BotToolRefusal,
+} from '../../../application/tools/bot-tool.factory';
+import { BOT_OWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { chatImageAttachment } from './bot-mail-text.policy';
 
 /**
@@ -16,10 +18,7 @@ import { chatImageAttachment } from './bot-mail-text.policy';
  */
 @Injectable()
 export class BotMailChatFilesResolver {
-  constructor(
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly images: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
-  ) {}
+  constructor(@Inject(BOT_OWN_IMAGES) private readonly images: BotOwnImagesPort) {}
 
   /** The images a call names, as the plan lists them; one the bot does not have is refused. */
   async planned(
@@ -27,7 +26,7 @@ export class BotMailChatFilesResolver {
     context: BotToolCallContext,
   ): Promise<MailRequest['localFiles']> {
     if (ids.length === 0) return [];
-    const found = await this.images.findManyForBot(context.organizationId, context.botId, ids);
+    const found = await this.images.findMany(context.organizationId, context.botId, ids);
     return ids.map((id) => {
       const image = found.find((candidate) => candidate.id === id);
       if (!image) {
@@ -41,7 +40,7 @@ export class BotMailChatFilesResolver {
   async bytes(planned: MailPlan, context: BotToolCallContext): Promise<MailLocalFiles> {
     const wanted = planned.attachments.flatMap((file) => (file.source === 'chat' ? [file] : []));
     if (wanted.length === 0) return new Map();
-    const found = await this.images.findManyForBot(
+    const found = await this.images.findMany(
       context.organizationId,
       context.botId,
       wanted.map((file) => file.attachmentId),
@@ -49,7 +48,7 @@ export class BotMailChatFilesResolver {
     const files = new Map<string, Buffer>();
     for (const file of wanted) {
       const image = found.find((candidate) => candidate.id === file.attachmentId);
-      const bytes = image ? await this.files.read(image.storageKey).catch(() => null) : null;
+      const bytes = image ? await this.images.read(image) : null;
       if (!bytes) {
         throw new BotToolRefusal(promptText('mail/tools.bytes', { filename: file.filename }));
       }

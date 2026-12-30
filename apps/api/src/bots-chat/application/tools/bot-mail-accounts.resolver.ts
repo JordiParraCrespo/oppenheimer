@@ -3,9 +3,10 @@ import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { describeAccount, NO_GMAIL } from '../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { BotToolRefusal } from '../tools/bot-tool.factory';
-import { describeAccount, NO_GMAIL } from './bot-mail-text.policy';
+import type { BotMailAccountsPort } from './bot-mail-accounts.port';
+import { BotToolRefusal } from './bot-tool.factory';
 
 /**
  * Which of the owner's Gmail accounts a mail tool's call means: by its id,
@@ -14,7 +15,7 @@ import { describeAccount, NO_GMAIL } from './bot-mail-text.policy';
  * itself.
  */
 @Injectable()
-export class BotMailAccountsResolver {
+export class BotMailAccountsResolver implements BotMailAccountsPort {
   constructor(private readonly queryBus: QueryBus) {}
 
   async all(owner: AccessScope): Promise<GmailConnectionEntity[]> {
@@ -23,7 +24,6 @@ export class BotMailAccountsResolver {
     );
   }
 
-  /** The accounts a call names, or every active one when it names none. */
   async choose(owner: AccessScope, wanted: string | undefined): Promise<GmailConnectionEntity[]> {
     if (wanted) return [await this.one(owner, wanted)];
     const connections = await this.all(owner);
@@ -39,7 +39,6 @@ export class BotMailAccountsResolver {
     return active;
   }
 
-  /** One account by its id, its address or its name, ignoring case. */
   async one(owner: AccessScope, wanted: string): Promise<GmailConnectionEntity> {
     const connections = await this.all(owner);
     if (connections.length === 0) throw new BotToolRefusal(NO_GMAIL);

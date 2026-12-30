@@ -1,20 +1,20 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { OrganizeMailCommand } from '../../../mail/commands/organize-mail/organize-mail.command';
-import { TrashMailCommand } from '../../../mail/commands/trash-mail/trash-mail.command';
-import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
-import type { GmailLabel } from '../../../mail/infrastructure/gmail-provider.port';
-import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
-import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
+import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
+import { OrganizeMailCommand } from '../../../../../mail/commands/organize-mail/organize-mail.command';
+import { TrashMailCommand } from '../../../../../mail/commands/trash-mail/trash-mail.command';
+import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
+import type { GmailLabel } from '../../../../../mail/infrastructure/gmail-provider.port';
+import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { FindMailLabelsQuery } from '../../../../../mail/queries/find-mail-labels/find-mail-labels.query';
+import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
+import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
+import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import {
   type BotPermissions,
   NO_PERMISSIONS,
-} from '../../domain/approvals/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
-import { BotMailOrganizeToolsFactory } from '../mail/bot-mail-organize-tools.factory';
-import type { BotToolContext } from '../tools/bot-tool.factory';
+} from '../../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import { BotMailOrganizeToolsFactory } from '../bot-mail-organize-tools.factory';
 
 /**
  * Organizing as a bot's turn sees it: marking under Approve everything runs

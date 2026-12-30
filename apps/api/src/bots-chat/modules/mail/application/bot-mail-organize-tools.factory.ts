@@ -1,22 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { MAIL_ORGANIZE_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { CreateMailLabelCommand } from '../../../mail/commands/create-mail-label/create-mail-label.command';
-import { OrganizeMailCommand } from '../../../mail/commands/organize-mail/organize-mail.command';
-import { TrashMailCommand } from '../../../mail/commands/trash-mail/trash-mail.command';
+import { CreateMailLabelCommand } from '../../../../mail/commands/create-mail-label/create-mail-label.command';
+import { OrganizeMailCommand } from '../../../../mail/commands/organize-mail/organize-mail.command';
+import { TrashMailCommand } from '../../../../mail/commands/trash-mail/trash-mail.command';
 import {
   ARCHIVE_CHANGE,
   type MailLabelChange,
   type MailMarks,
   markChange,
-} from '../../../mail/domain/mail-organize.policy';
+} from '../../../../mail/domain/mail-organize.policy';
 import type {
   GmailBulkOutcome,
   GmailLabel,
-} from '../../../mail/infrastructure/gmail-provider.port';
-import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+} from '../../../../mail/infrastructure/gmail-provider.port';
+import { FindMailLabelsQuery } from '../../../../mail/queries/find-mail-labels/find-mail-labels.query';
+import type { BotMailAccountsPort } from '../../../application/tools/bot-mail-accounts.port';
 import {
   type BotToolAnswer,
   type BotToolArea,
@@ -24,15 +24,11 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
-} from '../tools/bot-tool.factory';
-import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
-import {
-  describeAccount,
-  describeLabel,
-  labelChangeOf,
-  organizeAnswer,
-  targetCount,
-} from './bot-mail-text.policy';
+} from '../../../application/tools/bot-tool.factory';
+import { BOT_MAIL_ACCOUNTS } from '../../../bots-chat.di-tokens';
+import { describeAccount } from '../../../domain/tools/bot-mail-account.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { describeLabel, labelChangeOf, organizeAnswer, targetCount } from './bot-mail-text.policy';
 
 const account = z
   .string()
@@ -94,7 +90,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
-    private readonly accounts: BotMailAccountsResolver,
+    @Inject(BOT_MAIL_ACCOUNTS) private readonly accounts: BotMailAccountsPort,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {

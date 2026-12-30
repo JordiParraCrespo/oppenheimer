@@ -4,8 +4,7 @@ import {
   type MailPlan,
   type MailPlanAttachment,
 } from '@oppenheimer/shared';
-import type { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
-import type { MailSendEntity } from '../../../mail/domain/mail-send.entity';
+import type { MailSendEntity } from '../../../../mail/domain/mail-send.entity';
 import type {
   GmailAttachmentInfo,
   GmailBulkOutcome,
@@ -13,10 +12,10 @@ import type {
   GmailLabel,
   GmailMessage,
   GmailMessageSummary,
-} from '../../../mail/infrastructure/gmail-provider.port';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { cut, fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
-import { rateLimitedPartwayLine } from '../../domain/turns/bot-rate-limit.policy';
+} from '../../../../mail/infrastructure/gmail-provider.port';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { cut, fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
+import { rateLimitedPartwayLine } from '../../../domain/turns/bot-rate-limit.policy';
 
 /**
  * How a bot's mail tools write Gmail for
@@ -25,14 +24,9 @@ import { rateLimitedPartwayLine } from '../../domain/turns/bot-rate-limit.policy
  * inside `<email>`, marked as data.
  */
 
-export const NO_GMAIL = promptText('mail/tools.no-gmail');
-
 export const MAIL_UNTRUSTED_NOTE = promptText('mail/tools.mail-untrusted-note');
 
 const SNIPPET_MAX = 160;
-
-/** The key a draft call's data carries the draft it saved under, as JSON. */
-export const MAIL_DRAFT_DATA_KEY = 'mailDraft';
 
 /** A saved draft as the chat's card keeps it: the body cut to what a card shows. */
 export function draftCardOf(
@@ -46,12 +40,6 @@ export function draftCardOf(
     link: gmailDraftLink(plan.accountEmail, draft.messageId),
     mail: { ...plan, body: cut(plan.body, MAIL_DRAFT_CARD_BODY_MAX) },
   };
-}
-
-/** One account, as `list_gmail_accounts` and every answer's header name it. */
-export function describeAccount(connection: GmailConnectionEntity): string {
-  const state = connection.isActive ? 'connected' : promptText('mail/tools.describe-account');
-  return `"${connection.label}" <${connection.accountEmail}> (account id ${connection.id}, ${state})`;
 }
 
 /** A search or draft line: ids, when, who, what, and its files. */

@@ -7,21 +7,17 @@ import type {
   GmailLabel,
   GmailSearchPage,
   GmailThread,
-} from '../../../mail/infrastructure/gmail-provider.port';
-import { FindMailDraftsQuery } from '../../../mail/queries/find-mail-drafts/find-mail-drafts.query';
-import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
+} from '../../../../mail/infrastructure/gmail-provider.port';
+import { FindMailDraftsQuery } from '../../../../mail/queries/find-mail-drafts/find-mail-drafts.query';
+import { FindMailLabelsQuery } from '../../../../mail/queries/find-mail-labels/find-mail-labels.query';
 import {
   type MailAttachmentRead,
   ReadMailAttachmentQuery,
-} from '../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
-import { ReadMailThreadQuery } from '../../../mail/queries/read-mail-thread/read-mail-thread.query';
-import { SearchMailQuery } from '../../../mail/queries/search-mail/search-mail.query';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+} from '../../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
+import { ReadMailThreadQuery } from '../../../../mail/queries/read-mail-thread/read-mail-thread.query';
+import { SearchMailQuery } from '../../../../mail/queries/search-mail/search-mail.query';
+import type { BotShownImagesPort } from '../../../application/messages/bot-shown-images.port';
+import type { BotMailAccountsPort } from '../../../application/tools/bot-mail-accounts.port';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -30,10 +26,12 @@ import {
   defineBotTool,
   describeToolFailure,
   toolLimit,
-} from '../tools/bot-tool.factory';
-import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
+} from '../../../application/tools/bot-tool.factory';
+import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
+import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
+import { formatToolList } from '../../../domain/tools/bot-tool-text.policy';
 import {
-  describeAccount,
   describeDraft,
   describeLabel,
   describeMessage,
@@ -41,7 +39,6 @@ import {
   fenceMail,
   formatSize,
   MAIL_UNTRUSTED_NOTE,
-  NO_GMAIL,
 } from './bot-mail-text.policy';
 
 /** Results one search call asks each account for. */
@@ -72,9 +69,8 @@ export class BotMailToolsFactory implements BotToolArea {
 
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly accounts: BotMailAccountsResolver,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    @Inject(BOT_MAIL_ACCOUNTS) private readonly accounts: BotMailAccountsPort,
+    @Inject(BOT_SHOWN_IMAGES) private readonly shownImages: BotShownImagesPort,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -329,27 +325,17 @@ export class BotMailToolsFactory implements BotToolArea {
       });
     }
     const mimeType = file.reading.mimeType;
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: context.organizationId,
-        botId: context.botId,
-        uploadedByUserId: null,
-        mimeType,
-        sizeBytes: file.bytes.length,
-        name: file.filename.slice(0, 200) || 'image',
-      },
-      mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
-    );
-    await this.files.store(attachment.storageKey, file.bytes, mimeType);
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
+    const shown = await this.shownImages.store({
+      organizationId: context.organizationId,
+      botId: context.botId,
+      bytes: file.bytes,
+      mimeType,
+      extension: mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
+      name: file.filename.slice(0, 200) || 'image',
+    });
     return {
       content: promptText('mail/tools.show-image-content', { filename: file.filename }),
-      images: [attachment.toMessageAttachment()],
+      images: [shown],
     };
   }
 }

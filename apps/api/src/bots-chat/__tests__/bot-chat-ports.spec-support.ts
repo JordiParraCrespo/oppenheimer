@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BotOwnImagesPort } from '../application/messages/bot-own-images.port';
 import type { BotShownImagesPort } from '../application/messages/bot-shown-images.port';
+import type { BotMailAccountsPort } from '../application/tools/bot-mail-accounts.port';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotConversationRepositoryPort } from '../database/bot-conversation.repository.port';
@@ -387,5 +389,28 @@ export function botShownImagesFake(answers: Partial<BotShownImagesPort> = {}): B
   const fake = fakeOf<BotShownImagesPort>('BotShownImagesPort');
   return fake.track({
     store: vi.fn(answers.store ?? fake.unexpected('store')),
+  });
+}
+
+export type BotOwnImagesFake = PortFake<BotOwnImagesPort>;
+
+export function botOwnImagesFake(answers: Partial<BotOwnImagesPort> = {}): BotOwnImagesFake {
+  const fake = fakeOf<BotOwnImagesPort>('BotOwnImagesPort');
+  return fake.track({
+    findMany: vi.fn(answers.findMany ?? fake.unexpected('findMany')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+  });
+}
+
+export type BotMailAccountsFake = PortFake<BotMailAccountsPort>;
+
+export function botMailAccountsFake(
+  answers: Partial<BotMailAccountsPort> = {},
+): BotMailAccountsFake {
+  const fake = fakeOf<BotMailAccountsPort>('BotMailAccountsPort');
+  return fake.track({
+    all: vi.fn(answers.all ?? fake.unexpected('all')),
+    choose: vi.fn(answers.choose ?? fake.unexpected('choose')),
+    one: vi.fn(answers.one ?? fake.unexpected('one')),
   });
 }

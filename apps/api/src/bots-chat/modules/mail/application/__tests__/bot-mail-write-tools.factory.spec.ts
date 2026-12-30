@@ -1,30 +1,31 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
-import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
-import { CreateMailDraftCommand } from '../../../mail/commands/create-mail-draft/create-mail-draft.command';
-import { ScheduleMailCommand } from '../../../mail/commands/schedule-mail/schedule-mail.command';
-import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.command';
-import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
-import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
-import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
-import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
+import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
+import { CreateMailDraftCommand } from '../../../../../mail/commands/create-mail-draft/create-mail-draft.command';
+import { ScheduleMailCommand } from '../../../../../mail/commands/schedule-mail/schedule-mail.command';
+import { SendMailCommand } from '../../../../../mail/commands/send-mail/send-mail.command';
+import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
+import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { PlanMailQuery } from '../../../../../mail/queries/plan-mail/plan-mail.query';
+import { PlanMailDraftQuery } from '../../../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
-} from '../../__tests__/bot-chat-ports.spec-support';
-import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+} from '../../../../__tests__/bot-chat-ports.spec-support';
+import { approvedWriteFake } from '../../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
+import { BotOwnImagesResolver } from '../../../../application/messages/bot-own-images.resolver';
+import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
+import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import {
   type BotPermissions,
   NO_PERMISSIONS,
-} from '../../domain/approvals/bot-tool-permission.policy';
-import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
-import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
-import { BotMailChatFilesResolver } from '../mail/bot-mail-chat-files.resolver';
-import { BotMailWriteToolsFactory } from '../mail/bot-mail-write-tools.factory';
-import type { BotToolContext } from '../tools/bot-tool.factory';
+} from '../../../../domain/approvals/bot-tool-permission.policy';
+import { BotAttachmentEntity } from '../../../../domain/messages/bot-attachment.entity';
+import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
+import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
+import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
 
 const watch = watchUnexpectedCalls();
 
@@ -128,7 +129,7 @@ function setup(
     queryBus,
     commandBusFake(commands),
     new BotMailAccountsResolver(queryBus),
-    new BotMailChatFilesResolver(images, files),
+    new BotMailChatFilesResolver(new BotOwnImagesResolver(images, files)),
   ).definitions();
   const definition = (name: string) => {
     const found = definitions.find((tool) => tool.name === name);
