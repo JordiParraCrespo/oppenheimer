@@ -7,8 +7,11 @@ import {
 import { HighlightedCode, useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
-/** A long command scrolls on its own, so the choices under it stay in sight. */
-const COMMAND = 'scrollbar-thin max-h-[24dvh] overflow-y-auto';
+/**
+ * As wide as the choices, its words over their tiles. A long command scrolls
+ * on its own, so the choices under it stay in sight.
+ */
+const COMMAND = '-mx-2.5 scrollbar-thin px-2.5 max-h-[24dvh] overflow-y-auto';
 
 /**
  * What a permission asks about, the hero of its card. A command is the
@@ -53,7 +56,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
       <div className="flex flex-col gap-2">
         <ApprovalFile name={name} folder={folder || undefined} />
         {patch ? (
-          <div className="max-h-56 overflow-y-auto rounded-lg border border-border-subtle">
+          <div className="-mx-2.5 max-h-56 overflow-y-auto rounded-lg border border-border-subtle">
             <DiffView patch={patch} colorScheme={resolvedTheme} />
           </div>
         ) : null}

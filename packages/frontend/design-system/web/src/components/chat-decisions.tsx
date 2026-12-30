@@ -273,7 +273,12 @@ function ChoiceRow({
   );
 }
 
-/** The rows, out to their own padding, so the tiles stand under the request's first letter. */
+/**
+ * The rows, out to their own padding, so the tiles stand under the request's
+ * first letter. A box over or under them (`ApprovalCommand`,
+ * `QuestionOwnAnswer`) goes out as far, so the card has one line for its words
+ * and one for its boxes.
+ */
 function Choices({ children }: { children: React.ReactNode }) {
   return <div className="-mx-2.5 flex flex-col gap-0.5">{children}</div>;
 }
@@ -350,7 +355,7 @@ function ApprovalPanel({
     >
       {caution ? (
         <p className="m-0 flex items-start gap-1.5 text-[13.5px] leading-[1.45] text-fg">
-          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <TriangleAlertIcon aria-hidden className="mt-[0.2em] size-3.5 shrink-0 text-warning" />
           {caution}
         </p>
       ) : null}
@@ -421,7 +426,7 @@ function QuestionOwnAnswer({ className, ...props }: React.ComponentProps<'textar
       data-slot="question-own-answer"
       rows={2}
       className={cn(
-        'block field-sizing-content max-h-40 min-h-16 w-full resize-none rounded-lg border border-border-subtle bg-transparent px-3.5 py-2.5 text-[15px] leading-[1.4] text-fg outline-none transition-colors duration-instant placeholder:text-fg-muted hover:border-border focus:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:focus:border-danger',
+        '-mx-2.5 block field-sizing-content max-h-40 min-h-16 w-[calc(100%+1.25rem)] resize-none rounded-lg border border-border-subtle bg-transparent p-2.5 text-[15px] leading-[1.4] text-fg outline-none transition-colors duration-instant placeholder:text-fg-muted hover:border-border focus:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:focus:border-danger',
         className,
       )}
       {...props}
