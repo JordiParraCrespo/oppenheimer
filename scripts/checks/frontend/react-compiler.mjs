@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { CannotRun, Check } from '../../lib/check.mjs';
 
 /**
  * Lists the functions the React Compiler leaves uncompiled, and why.
@@ -24,7 +22,6 @@ import { fileURLToPath } from 'node:url';
  *   node scripts/checks/frontend/react-compiler.mjs --strict   exit 1 when anything bails out
  */
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 /** The app whose build runs the compiler; `oxc-transform-react` is its dependency. */
 const APP = 'apps/web';
 /** What the app compiles: its own source and every frontend package it bundles. */
@@ -39,76 +36,90 @@ const SOURCES = [
 const CODE_FILTER = /forwardRef|memo|\b(?:[A-Z]|use[A-Z0-9])/;
 const SKIP = /(\.d\.ts|\.spec\.tsx?|\.test\.tsx?|routeTree\.gen\.ts)$|\/__tests__\//;
 
-function* walk(dir) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules' && entry.name !== 'dist') yield* walk(path);
-    } else if (/\.(ts|tsx)$/.test(entry.name) && !SKIP.test(path)) yield path;
-  }
-}
-
 function lineOf(source, offset) {
   let line = 1;
   for (let i = 0; i < offset && i < source.length; i += 1) if (source[i] === '\n') line += 1;
   return line;
 }
 
-async function main() {
-  const json = process.argv.includes('--json');
-  const strict = process.argv.includes('--strict');
-  let transform;
+/** The compiler the app builds with, which is a dependency of the app and not of the repository. */
+async function compilerOf(checkout) {
   try {
-    const require = createRequire(join(ROOT, APP, 'package.json'));
-    ({ transform } = await import(require.resolve('oxc-transform-react')));
+    const require = createRequire(checkout.path(`${APP}/package.json`));
+    return (await import(require.resolve('oxc-transform-react'))).transform;
   } catch {
-    console.error('oxc-transform-react is not installed; run `pnpm install` first.');
-    process.exit(2);
+    throw new CannotRun('oxc-transform-react is not installed; run `pnpm install` first.');
+  }
+}
+
+export class ReactCompiler extends Check {
+  name = 'React Compiler';
+  options = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
+
+  /** How many files were read, and the bail-outs in them. */
+  #compiled = { files: 0, bailouts: [] };
+
+  async prepare() {
+    this.#compiled = await this.#compile();
   }
 
-  const findings = [];
-  let files = 0;
-  for (const dir of SOURCES) {
-    for (const file of walk(join(ROOT, dir))) {
-      const source = readFileSync(file, 'utf8');
-      if (!CODE_FILTER.test(source)) continue;
-      files += 1;
-      const result = await transform(file, source, {
+  /** It judges only with `--strict`: whether a bail-out costs anything is for a person to say. */
+  answersInstead() {
+    const { json, strict } = this.asked;
+    if (json) console.log(JSON.stringify(this.#compiled, null, 2));
+    else if (!strict) this.#report(this.#compiled);
+    // Whoever reads the JSON gets no sentence after it.
+    return !strict || (json && this.#compiled.bailouts.length === 0);
+  }
+
+  problems() {
+    return this.#compiled.bailouts.map(sentence);
+  }
+
+  summary() {
+    return `${this.#compiled.files} files compiled, no function left uncompiled`;
+  }
+
+  #report({ files, bailouts }) {
+    for (const bailout of bailouts) console.log(sentence(bailout));
+    const bailed = new Set(bailouts.map(({ file }) => file)).size;
+    console.log(
+      `${this.name}: ${files} files compiled, ${bailed} with a function left uncompiled (${bailouts.length} diagnostics).`,
+    );
+  }
+
+  async #compile() {
+    const transform = await compilerOf(this.checkout);
+    const sources = SOURCES.flatMap((folder) => this.checkout.filesUnder(folder))
+      .filter((file) => /\.tsx?$/.test(file) && !SKIP.test(file))
+      .map((file) => ({ file, source: this.checkout.text(file) }))
+      .filter(({ source }) => CODE_FILTER.test(source));
+    const bailouts = [];
+    for (const { file, source } of sources) {
+      const { errors } = await transform(this.checkout.path(file), source, {
         jsx: { runtime: 'automatic' },
         reactCompiler: {},
         sourcemap: false,
       });
-      for (const error of result.errors) {
-        const label = error.labels?.[0];
-        findings.push({
-          file: relative(ROOT, file),
-          line: label ? lineOf(source, label.start) : null,
-          reason: error.message.split('\n')[0],
-          detail: label?.message ?? null,
-        });
-      }
+      bailouts.push(...errors.map((error) => bailoutOf(error, file, source)));
     }
+    return { files: sources.length, bailouts };
   }
-
-  if (json) {
-    console.log(JSON.stringify({ files, bailouts: findings }, null, 2));
-  } else {
-    for (const finding of findings) {
-      const where = `${finding.file}${finding.line ? `:${finding.line}` : ''}`;
-      console.log(`${where}  ${finding.reason}${finding.detail ? ` — ${finding.detail}` : ''}`);
-    }
-    const bailed = new Set(findings.map((finding) => finding.file)).size;
-    console.log(
-      `React Compiler: ${files} files compiled, ${bailed} with a function left uncompiled (${findings.length} diagnostics).`,
-    );
-  }
-  if (strict && findings.length > 0) process.exit(1);
 }
 
-main();
+function bailoutOf(error, file, source) {
+  const label = error.labels?.[0];
+  return {
+    file,
+    line: label ? lineOf(source, label.start) : null,
+    reason: error.message.split('\n')[0],
+    detail: label?.message ?? null,
+  };
+}
+
+function sentence({ file, line, reason, detail }) {
+  const where = line ? `${file}:${line}` : file;
+  return `${where}  ${reason}${detail ? ` — ${detail}` : ''}`;
+}
+
+await ReactCompiler.runIfMain(import.meta.url);

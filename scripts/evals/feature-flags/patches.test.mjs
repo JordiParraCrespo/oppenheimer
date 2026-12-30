@@ -36,7 +36,7 @@ for (const [mode, folder] of [
     git(repo, 'init', '-q');
     const objects = git(OURS, 'rev-parse', '--path-format=absolute', '--git-path', 'objects');
     writeFileSync(join(repo, '.git/objects/info/alternates'), objects);
-    for (const path of ['.agents/hooks', 'scripts/evals'])
+    for (const path of ['.agents/hooks', 'scripts/evals', 'scripts/lib'])
       cpSync(join(OURS, path), join(repo, path), { recursive: true });
     writeFileSync(join(repo, 'pnpm'), '#!/bin/sh\n', { mode: 0o755 });
     // The report keeps what a check says only where it fails.

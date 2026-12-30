@@ -15,13 +15,9 @@
  *
  *   node scripts/checks/repo/dependency-map.mjs
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { isMain } from '../../../.agents/hooks/is-main.mjs';
-
-const root = fileURLToPath(new URL('../../..', import.meta.url));
+import { Check } from '../../lib/check.mjs';
 
 const MAP = 'scripts/checks/repo/dependency-map.json';
 const SCOPE = '@oppenheimer/';
@@ -86,25 +82,29 @@ export function manifestIn(directory, file) {
   }
 }
 
-/** Every workspace package's `package.json` that is on disk: a new one before it is committed too. */
-function manifests() {
-  const files = execFileSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*/package.json'],
-    { cwd: root, encoding: 'utf8' },
-  );
-  return files
-    .split('\n')
-    .filter((file) => file !== '' && !file.includes('__fixtures__'))
-    .filter((file) => existsSync(join(root, file)))
-    .map((file) => manifestIn(root, file));
+export class DependencyMap extends Check {
+  name = 'Dependency map';
+
+  problems() {
+    return checkDependencyMap(this.#manifests(), this.#listed());
+  }
+
+  summary() {
+    const edges = Object.values(this.#listed()).flat().length;
+    return `${edges} dependencies between packages, each declared and listed`;
+  }
+
+  #listed() {
+    return this.checkout.json(MAP).packages;
+  }
+
+  /** Every workspace package's `package.json` that is on disk: a new one before it is committed too. */
+  #manifests() {
+    return this.checkout
+      .tracked(['*/package.json'], { isNewIncluded: true })
+      .filter((file) => !file.includes('__fixtures__') && this.checkout.has(file))
+      .map((file) => manifestIn(this.checkout.root, file));
+  }
 }
 
-if (isMain(import.meta.url)) {
-  const { packages } = JSON.parse(readFileSync(join(root, MAP), 'utf8'));
-  const errors = checkDependencyMap(manifests(), packages);
-  for (const error of errors) console.error(`✗ ${error}`);
-  if (errors.length > 0) process.exit(1);
-  const edges = Object.values(packages).flat().length;
-  console.log(`Dependency map: ${edges} dependencies between packages, each declared and listed.`);
-}
+await DependencyMap.runIfMain(import.meta.url);

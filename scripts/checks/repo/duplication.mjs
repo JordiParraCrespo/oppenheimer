@@ -30,15 +30,11 @@
  * is the user's call, in its own commit, with the share it replaces; a share
  * well under it is reported so the ceiling can come down.
  */
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writeFileSync } from 'node:fs';
+import { Check } from '../../lib/check.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-
-const BUDGET = join(ROOT, 'scripts/checks/repo/duplication-budget.json');
+const BUDGET = 'scripts/checks/repo/duplication-budget.json';
 
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|go)$/;
 
@@ -188,72 +184,96 @@ export function check(measured, budget, slack = 0.25) {
   return { failures, notes };
 }
 
-function trackedSources() {
-  return (
-    execFileSync('git', ['ls-files', 'apps', 'packages'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      maxBuffer: 1e8,
-    })
-      .split('\n')
-      .filter((path) => SOURCE.test(path) && !GENERATED.test(path))
-      // A tracked file deleted from the working tree (a prune, a change not yet
-      // staged) has nothing left to copy.
-      .filter((path) => existsSync(join(ROOT, path)))
-  );
-}
-
 const describe = (copy) =>
   `  ${copy.lines} lines  ${copy.a.path}:${copy.a.from}-${copy.a.to}  ≡  ${copy.b.path}:${copy.b.from}-${copy.b.to}`;
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const budget = JSON.parse(readFileSync(BUDGET, 'utf8'));
-  const files = trackedSources().map((path) => ({
-    path,
-    text: readFileSync(join(ROOT, path), 'utf8'),
-  }));
-  const { perFile, copies } = findCopies(files, budget.window);
-  const measured = shares(perFile);
-  const tests = process.argv.includes('--tests');
-  const largest = copies.filter((copy) => (isTest(copy.a.path) || isTest(copy.b.path)) === tests);
+const isCopyInTests = ({ a, b }) => isTest(a.path) || isTest(b.path);
 
-  if (process.argv.includes('--rebaseline')) {
+const COPIES_LISTED = 50;
+const COPIES_NAMED = 15;
+
+export class DuplicationBudget extends Check {
+  name = 'Duplication budget';
+  options = {
+    list: { type: 'boolean' },
+    tests: { type: 'boolean' },
+    rebaseline: { type: 'boolean' },
+  };
+
+  #budget;
+  #found;
+  #measured;
+
+  prepare() {
+    this.#budget = this.checkout.json(BUDGET);
+    this.#found = findCopies(this.#sources(), this.#budget.window);
+    this.#measured = shares(this.#found.perFile);
+  }
+
+  answersInstead() {
+    const { list, rebaseline } = this.asked;
+    if (rebaseline) this.#rebaseline();
+    else if (list) this.#list(Boolean(this.asked.tests), COPIES_LISTED).forEach(printLine);
+    return Boolean(rebaseline || list);
+  }
+
+  problems() {
+    const { failures, notes } = check(this.#measured, this.#budget);
+    for (const side of ['production', 'tests']) {
+      const { percent, copied, lines } = this.#measured[side];
+      const { maxPercent } = this.#budget[side];
+      console.log(
+        `duplication ${side}: ${percent}% (${copied} of ${lines} lines), budget ${maxPercent}%`,
+      );
+    }
+    notes.forEach(printLine);
+    return failures;
+  }
+
+  summary() {
+    return 'under both ceilings';
+  }
+
+  print(problems) {
+    super.print(problems);
+    console.error(
+      `\nThe largest copies outside tests:\n${this.#list(false, COPIES_NAMED).join('\n')}\n\n` +
+        `Fold the copy you added into the code it repeats. Raising a ceiling in ${BUDGET} is the user’s call, in its own commit.`,
+    );
+  }
+
+  #list(isInTests, count) {
+    return this.#found.copies
+      .filter((copy) => isCopyInTests(copy) === isInTests)
+      .slice(0, count)
+      .map(describe);
+  }
+
+  #sources() {
+    return (
+      this.checkout
+        .tracked(['apps', 'packages'])
+        .filter((path) => SOURCE.test(path) && !GENERATED.test(path))
+        // A tracked file deleted from the working tree (a prune, a change not yet
+        // staged) has nothing left to copy.
+        .filter((path) => this.checkout.has(path))
+        .map((path) => ({ path, text: this.checkout.text(path) }))
+    );
+  }
+
+  #rebaseline() {
     const ceiling = ({ lines, copied }) =>
       lines === 0 ? 0 : Math.ceil((copied / lines) * 10_000) / 100;
-    const next = {
-      ...budget,
-      production: { maxPercent: ceiling(measured.production) },
-      tests: { maxPercent: ceiling(measured.tests) },
-    };
-    writeFileSync(BUDGET, `${JSON.stringify(next, null, 2)}\n`);
+    const production = { maxPercent: ceiling(this.#measured.production) };
+    const tests = { maxPercent: ceiling(this.#measured.tests) };
+    const next = { ...this.#budget, production, tests };
+    writeFileSync(this.checkout.path(BUDGET), `${JSON.stringify(next, null, 2)}\n`);
     console.log(
-      `duplication budget: production ${next.production.maxPercent}%, tests ${next.tests.maxPercent}%`,
+      `duplication budget: production ${production.maxPercent}%, tests ${tests.maxPercent}%`,
     );
-    process.exit(0);
-  }
-
-  if (process.argv.includes('--list')) {
-    for (const copy of largest.slice(0, 50)) console.log(describe(copy));
-    process.exit(0);
-  }
-
-  const { failures, notes } = check(measured, budget);
-  for (const side of ['production', 'tests']) {
-    const { percent, copied, lines } = measured[side];
-    console.log(
-      `duplication ${side}: ${percent}% (${copied} of ${lines} lines), budget ${budget[side].maxPercent}%`,
-    );
-  }
-  for (const note of notes) console.log(note);
-  if (failures.length > 0) {
-    console.error(`\n${failures.join('\n')}\n\nThe largest copies outside tests:`);
-    for (const copy of copies.filter((c) => !isTest(c.a.path) && !isTest(c.b.path)).slice(0, 15)) {
-      console.error(describe(copy));
-    }
-    console.error(
-      '\nFold the copy you added into the code it repeats. Raising a ceiling in',
-      'scripts/checks/repo/duplication-budget.json is the user’s call, in its own commit.',
-    );
-    process.exit(1);
   }
 }
+
+const printLine = (line) => console.log(line);
+
+await DuplicationBudget.runIfMain(import.meta.url);
