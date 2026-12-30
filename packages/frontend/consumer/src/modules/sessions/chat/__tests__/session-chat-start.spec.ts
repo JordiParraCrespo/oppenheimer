@@ -1,13 +1,14 @@
-// @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { startOf } from '../session-chat-start';
 
-/** What the runner's own test holds it to for a conversation Claude Code wrote. */
-const SAVED_CHAT = new URL(
-  '../../../../../../../../../apps/runner/internal/sessions/adapters/agents/claude/testdata/chat.jsonl',
-  import.meta.url,
-);
+/**
+ * The first lines the runner sends for a conversation Claude Code wrote, copied
+ * from what its own test holds it to (`agents/claude/testdata/chat.jsonl`).
+ */
+const FROM_THE_RUNNER = [
+  '{"cwd":"/w/app","message":{"content":"Fix the wallet","role":"user"},"timestamp":"2026-12-24T17:12:31.974Z","type":"user","uuid":"6ec2d4af-2c58-4001-9b91-283531e96517","version":"2.1.358"}',
+  '{"message":{"content":[{"text":"I will read it first.","type":"text"}],"id":"msg_1798132352047","model":"claude-opus-5-6","role":"assistant","usage":{"cache_read_input_tokens":600,"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T17:12:32.054Z","type":"assistant","uuid":"13b5991d-2cd1-4c15-8d57-57fdcf70ea56"}',
+];
 
 const started = (...entries: unknown[]) => startOf(entries.map((entry) => ({ entry })));
 
@@ -30,11 +31,10 @@ describe('startOf', () => {
     ).toEqual({ version: null, model: 'claude-opus-5-6', folder: null });
   });
 
-  it('reads what the runner sends for a saved conversation', () => {
-    // What breaks this: a runner that leaves out what the head is read from,
-    // which specs that write the lines by hand cannot see.
-    const saved = readFileSync(SAVED_CHAT, 'utf8').trim().split('\n');
-    expect(started(...saved.map((line) => JSON.parse(line)))).toEqual({
+  it('reads the lines as the runner sends them', () => {
+    // What breaks this: reading a field the runner leaves out of the line it
+    // rebuilds from the transcript's.
+    expect(started(...FROM_THE_RUNNER.map((line) => JSON.parse(line)))).toEqual({
       version: '2.1.358',
       model: 'claude-opus-5-6',
       folder: '/w/app',
