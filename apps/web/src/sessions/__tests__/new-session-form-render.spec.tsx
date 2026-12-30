@@ -399,15 +399,6 @@ describe('NewSessionForm', () => {
    * The host is asked to get the repository ready as soon as the draft names
    * both, and once: a second pick of the same ones asks nothing more.
    */
-  // What breaks this: a pane blank after Send while the page's code downloads.
-  it('downloads the session page’s code while the task is being written, once', () => {
-    cleanup();
-    loadRouteChunk.mockClear();
-    renderForm();
-    fireEvent.change(taskField(), { target: { value: 'Fix' } });
-    expect(loadRouteChunk.mock.calls).toEqual([['the session page']]);
-  });
-
   it('asks the host to prepare the repository once a host and a repository are picked', () => {
     prepared.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'host' }));
@@ -444,6 +435,15 @@ describe('NewSessionForm', () => {
   it('renders only the project chip when the project list settles', () => {
     act(() => reads.set({ ...reads.get(), projects: [...PROJECTS] }));
     expect(rendered()).toEqual(['project']);
+  });
+
+  // What breaks this: a pane blank after Send while the page's code downloads.
+  it('downloads the session page’s code while the task is being written, once', () => {
+    cleanup();
+    loadRouteChunk.mockClear();
+    renderForm();
+    fireEvent.change(taskField(), { target: { value: 'Fix' } });
+    expect(loadRouteChunk.mock.calls).toEqual([['the session page']]);
   });
 
   it('renders no chip while a name is being typed', () => {
