@@ -417,15 +417,26 @@ func (c *reading) toolResult(id string, step record, max int) [][]byte {
 
 	if len(callIDs) > 1 {
 		convMatches := subagentConvID.FindAllStringSubmatch(text, -1)
+		perChildMax := chat.ToolResultMax / len(callIDs)
+		if perChildMax < 256 {
+			perChildMax = 256
+		}
+		fallback, fallbackTruncated := chat.Truncate(text, perChildMax)
 		blocks := make([]chat.Block, 0, len(callIDs))
 		for j, cid := range callIDs {
 			if cid == "" {
 				continue
 			}
-			content, contentTruncated := cut, truncated
-			if j < len(convMatches) {
+			var content string
+			var contentTruncated bool
+			switch {
+			case j < len(convMatches):
 				content = `{"conversationId":` + strconv.Quote(convMatches[j][1]) + `}`
-				contentTruncated = false
+			case len(convMatches) == 0:
+				content, contentTruncated = fallback, fallbackTruncated
+			default:
+				// Partial spawn: do not repeat earlier children's conversationId.
+				content = step.Error
 			}
 			blocks = append(blocks, chat.Block{
 				Type:      "tool_result",
