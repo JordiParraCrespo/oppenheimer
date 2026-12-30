@@ -34,7 +34,14 @@ const FIRST_WAIT = 6_000;
 function useTurns(waits: boolean) {
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const playIn = React.useCallback((clip: HTMLVideoElement, wait: number) => {
-    const turn = () => clip.play().catch(() => (clip.isConnected ? playAfter(REST.most) : undefined));
+    const turn = async () => {
+      try {
+        // Awaited, not chained: where no video plays (jsdom), `play` returns no promise.
+        await clip.play();
+      } catch {
+        if (clip.isConnected) playAfter(REST.most);
+      }
+    };
     const playAfter = (ms: number) => {
       clearTimeout(timer.current);
       timer.current = setTimeout(turn, ms);

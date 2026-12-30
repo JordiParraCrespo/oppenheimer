@@ -168,6 +168,27 @@ describe('BotAvatar', () => {
     expect(clipOf('idle-face').autoplay).toBe(false);
   });
 
+  // Breaks when the turn chains on `play()`: jsdom's returns nothing, and any spec
+  // that draws a list of bots for a few seconds fails with an unhandled TypeError.
+  it('takes its turn where playing returns no promise', () => {
+    vi.useFakeTimers();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+    render(row('idle'));
+    expect(() => vi.advanceTimersByTime(6_000)).not.toThrow();
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries its turn again when the browser refused to play', async () => {
+    vi.useFakeTimers();
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValue(new Error('refused'));
+    render(row('idle'));
+    await vi.advanceTimersByTimeAsync(6_000);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   // Breaks when a bot that stops working waits its turn, still at its laptop.
   it('keeps moving in a row while it works, and idles at once when it is done', () => {
     const { rerender } = render(row('working'));
