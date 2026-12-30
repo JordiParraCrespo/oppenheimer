@@ -18,6 +18,7 @@ import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-what
 import { ReadWhatsappChatQuery } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   type BotPermissions,
   NO_PERMISSIONS,
@@ -48,6 +49,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });

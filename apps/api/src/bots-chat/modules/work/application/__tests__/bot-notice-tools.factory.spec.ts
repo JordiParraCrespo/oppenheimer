@@ -8,6 +8,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -46,6 +47,7 @@ function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const [notify] = factory.definitions();

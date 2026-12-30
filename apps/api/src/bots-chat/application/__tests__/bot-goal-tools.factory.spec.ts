@@ -10,6 +10,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
@@ -45,6 +46,7 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
   const factory = new BotGoalToolsFactory(
     botGoalRepositoryFake(goals),
     botGoalResolverFake(goalsOf),
+    CALL_CLOCK,
   );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
@@ -58,6 +60,7 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
     permissions: NO_PERMISSIONS,
     approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['bots:read', 'bots:write'],
     origin,
   };
@@ -127,7 +130,11 @@ describe('BotGoalToolsFactory', () => {
     const { goals, goalsOf, call } = setup(goal, 'goal');
     await call('end_goal', { outcome: 'blocked', reason: 'I need the deploy key' });
     expect(goalsOf.end).not.toHaveBeenCalled();
-    expect(goal.paused).toMatchObject({ reason: 'blocked', note: 'I need the deploy key' });
+    expect(goal.paused).toMatchObject({
+      reason: 'blocked',
+      note: 'I need the deploy key',
+      at: CALL_AT,
+    });
     expect(goals.pause.mock.calls[0][1].event).toMatchObject({ activity: 'paused' });
     expect(goalsOf.cancelWaiting).toHaveBeenCalledWith(goal, null);
   });

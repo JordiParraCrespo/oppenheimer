@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_STREAM,
@@ -34,6 +35,7 @@ export class BotFollowUpResolver {
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -84,7 +86,7 @@ export class BotFollowUpResolver {
         if (followUp.status === 'cancelled') await this.stopChecks(followUp, correlationId);
         return { outcome: 'ended', followUp };
       }
-      followUp.cancel(new Date());
+      followUp.cancel(this.clock.now().toDate());
       if (await this.followUps.write(followUp, null, correlationId)) {
         await this.stopChecks(followUp, correlationId);
         this.logger.log({ message: 'A bot follow-up was cancelled', followUpId, botId });
@@ -100,6 +102,7 @@ export class BotFollowUpResolver {
    * (`followUpKeyPrefix`), and runs in the bot's console chat.
    */
   async stopChecks(followUp: BotFollowUpEntity, correlationId: string | null): Promise<void> {
+    const now = this.clock.now().toDate();
     const prefix = followUpKeyPrefix(followUp.id);
     const queued = await this.turns.findQueuedBySourcePrefix(
       followUp.organizationId,
@@ -107,7 +110,7 @@ export class BotFollowUpResolver {
       prefix,
     );
     for (const turn of queued) {
-      turn.end('cancelled', new Date());
+      turn.end('cancelled', now);
       if (await this.turns.finish(turn, correlationId)) {
         await this.stream.publish(followUp.botId, {
           type: 'turn',
@@ -118,7 +121,7 @@ export class BotFollowUpResolver {
     }
     const running = await this.turns.findRunningIn(followUp.organizationId, followUp.botId);
     if (running?.sourceKey?.startsWith(prefix)) {
-      await this.turns.requestCancel(running, new Date());
+      await this.turns.requestCancel(running, now);
     }
   }
 }

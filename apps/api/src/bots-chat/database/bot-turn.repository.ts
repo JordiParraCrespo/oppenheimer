@@ -5,6 +5,7 @@ import {
   applyAccessScope,
   ScopedRepositoryBase,
 } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import {
@@ -128,10 +129,11 @@ function claimAttachmentsTo(
   manager: EntityManager,
   turn: BotTurnEntity,
   message: BotMessageEntity,
+  now: Date,
 ): Promise<boolean> {
   if (message.attachments.length === 0) return Promise.resolve(true);
   if (!turn.requestedByUserId) return Promise.resolve(false);
-  return claimAttachmentsWithin(manager, message, turn.requestedByUserId, new Date());
+  return claimAttachmentsWithin(manager, message, turn.requestedByUserId, now);
 }
 
 /**
@@ -162,6 +164,7 @@ export class BotTurnRepository
     private readonly conversations: BotConversationRepositoryPort,
     private readonly goals: BotGoalMapper,
     private readonly loops: BotLoopMapper,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -227,7 +230,8 @@ export class BotTurnRepository
           correlationId,
         );
         if (outcome === 'missing') return { outcome, replaced: null };
-        if (!(await claimAttachmentsTo(manager, turn, message))) throw new AttachmentsTaken();
+        if (!(await claimAttachmentsTo(manager, turn, message, this.clock.now().toDate())))
+          throw new AttachmentsTaken();
         return { outcome, replaced: await settle(manager) };
       });
     } catch (error) {
@@ -287,7 +291,8 @@ export class BotTurnRepository
         correlationId,
       );
       // A channel message's images (Slack's) were stored as the owner's uploads just before.
-      if (!(await claimAttachmentsTo(manager, turn, message))) throw new AttachmentsTaken();
+      if (!(await claimAttachmentsTo(manager, turn, message, this.clock.now().toDate())))
+        throw new AttachmentsTaken();
       return { outcome, turnId: turn.id };
     });
   }
@@ -617,8 +622,9 @@ export class BotTurnRepository
         .execute();
       if (result.affected !== 1) return false;
       turn.markPersisted();
+      const now = this.clock.now().toDate();
       // The ledger counts the turn with its end, once: only the write that won gets here.
-      await recordTurnWithin(manager, turnLedgerEntry(turn, new Date()));
+      await recordTurnWithin(manager, turnLedgerEntry(turn, now));
       if (sendsAsItGoes(turn)) await holdReplyWithin(manager, turn);
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
@@ -645,7 +651,7 @@ export class BotTurnRepository
           correlationId,
         });
       }
-      await stageGoalDecisionWithin(this.outbox, manager, this.goals, turn, correlationId);
+      await stageGoalDecisionWithin(this.outbox, manager, this.goals, turn, now, correlationId);
       return true;
     });
   }
@@ -812,10 +818,11 @@ async function stageGoalDecisionWithin(
   manager: EntityManager,
   goals: BotGoalMapper,
   turn: BotTurnEntity,
+  now: Date,
   correlationId: string | null,
 ): Promise<void> {
   if (!(await owesGoalWithin(manager, turn))) return;
-  const held = heldBy(turn.limitAtEnd, new Date());
+  const held = heldBy(turn.limitAtEnd, now);
   if (held) await holdGoalWithin(manager, goals, turn, held);
   await outbox.stageJob(manager, {
     queue: QUEUE_NAMES.BOT_TURNS,

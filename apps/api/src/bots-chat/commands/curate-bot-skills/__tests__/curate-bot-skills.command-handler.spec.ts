@@ -13,6 +13,7 @@ import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import { BotSkillEntity } from '../../../../bots/domain/skills/bot-skill.entity';
 import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type {
   BotSkillCurationResolver,
   SkillCuration,
@@ -57,8 +58,9 @@ function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {
   const handler = new CurateBotSkillsCommandHandler(
     botSkillCurationResolverFake(curator),
     commandBusFake(bus.execute),
+    CALL_CLOCK,
   );
-  return { handler, sent };
+  return { handler, sent, curator };
 }
 
 const web = skill('deploy-web', new Date('2026-11-20T00:00:00Z'));
@@ -74,7 +76,7 @@ const merge = {
 
 describe('CurateBotSkillsCommandHandler', () => {
   it('archives the unused, writes the kept skill, then archives what merged into it, each over what was read', async () => {
-    const { handler, sent } = setup({
+    const { handler, sent, curator } = setup({
       skills: [web, api, stale],
       unused: [stale],
       merges: [merge],
@@ -88,6 +90,9 @@ describe('CurateBotSkillsCommandHandler', () => {
       ],
       ['id-deploy-api', { archived: true }],
     ]);
+    // What is unused is decided at the same instant that each archive checks for a use since.
+    expect(curator.curate).toHaveBeenCalledWith('o1', 'b1', CALL_AT);
+    expect(sent[0].expected?.unusedSince).toEqual(CALL_AT);
     expect(sent.every((each) => each.author === 'bot')).toBe(true);
     expect(sent[1].expected).toEqual({
       body: 'Steps for deploy-web.',

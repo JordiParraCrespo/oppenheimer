@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import type { BotWakeTurnsPort } from '../../../../application/turns/bot-wake-turns.port';
 import { BOT_WAKE_TURNS } from '../../../../bots-chat.di-tokens';
 import { wakeTurnOf } from '../../../../domain/turns/bot-wake-turn.factory';
@@ -39,6 +39,7 @@ export class CheckStalledSessionCommandHandler
     @Inject(BOT_WAKE_TURNS) private readonly turns: BotWakeTurnsPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
     @Inject(BOT_STALL_CHECKS) private readonly checks: BotStallChecksPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -55,7 +56,7 @@ export class CheckStalledSessionCommandHandler
 
     const { bot, ownerUserId, session } = subject;
     const task = session.latestTurn;
-    const checkedAt = Time.now();
+    const checkedAt = this.clock.now();
     const now = checkedAt.toEpochMilliseconds();
     const mark = activityMarkOf(session);
     const decision = checkFor(

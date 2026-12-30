@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { ProjectEntity } from '../../../../../projects/domain/project.entity';
@@ -11,6 +11,7 @@ import { TaskEntity, type TaskProps } from '../../../../../tasks/domain/task.ent
 import { FindPlanSummaryQuery } from '../../../../../tasks/queries/find-plan-summary/find-plan-summary.query';
 import { FindTaskQuery } from '../../../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../../../tasks/queries/find-tasks/find-tasks.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -37,6 +38,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -46,7 +48,11 @@ const MILESTONE_ID = '22222222-2222-4222-8222-222222222222';
 const TASK_ID = '33333333-3333-4333-8333-333333333333';
 const OTHER_TASK_ID = '44444444-4444-4444-8444-444444444444';
 
-function setup(answers: { query?: (query: unknown) => unknown; command?: () => unknown }) {
+function setup(answers: {
+  query?: (query: unknown) => unknown;
+  command?: () => unknown;
+  clock?: Clock;
+}) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answers.query?.(query)) };
   const commandBus = { execute: vi.fn(async (_command: unknown) => answers.command?.()) };
   const factory = new BotPlanToolsFactory(
@@ -56,7 +62,9 @@ function setup(answers: { query?: (query: unknown) => unknown; command?: () => u
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
-    return found.bind(context).run(input, { signal: new AbortController().signal });
+    return found
+      .bind({ ...context, clock: answers.clock ?? CALL_CLOCK })
+      .run(input, { signal: new AbortController().signal });
   };
   return { queryBus, commandBus, call };
 }
@@ -307,9 +315,8 @@ describe('BotPlanToolsFactory', () => {
   });
 
   it('summarizes the plan for the sender’s calendar day, naming each project', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     // 23:30 UTC on the 15th is already the 16th in Madrid.
-    vi.setSystemTime(new Date('2026-10-15T23:30:00Z'));
+    const clock = new FakeClock(Time.fromDate(new Date('2026-10-15T23:30:00Z')));
     const summary: ProjectPlanSummary = {
       projectId: PROJECT_ID,
       done: 1,
@@ -335,24 +342,21 @@ describe('BotPlanToolsFactory', () => {
     const { queryBus, call } = setup({
       query: (query) =>
         query instanceof FindProjectsQuery ? projectPageOf([project('Website')], query) : [summary],
+      clock,
     });
 
-    try {
-      const result = await call('plan_summary', {});
+    const result = await call('plan_summary', {});
 
-      const asked = queryBus.execute.mock.calls
-        .map(([query]: unknown[]) => query)
-        .find((query: unknown) => query instanceof FindPlanSummaryQuery) as FindPlanSummaryQuery;
-      expect(asked).toMatchObject({ scope: owner, today: '2026-10-16' });
-      expect(result.content).toContain('Plan: 1 of 3 tasks done, 1 in progress, 1 need the person');
-      expect(result.content).toContain(
-        `Project ${PROJECT_ID} "Website": needs input, 1 of 3 tasks done`,
-      );
-      expect(result.content).toContain(`${OTHER_TASK_ID} "Pick a date" overdue since 2026-10-14`);
-      expect(result.content).toContain(`${MILESTONE_ID} "Launch" 1 of 2 done; target 2026-11-01`);
-    } finally {
-      vi.useRealTimers();
-    }
+    const asked = queryBus.execute.mock.calls
+      .map(([query]: unknown[]) => query)
+      .find((query: unknown) => query instanceof FindPlanSummaryQuery) as FindPlanSummaryQuery;
+    expect(asked).toMatchObject({ scope: owner, today: '2026-10-16' });
+    expect(result.content).toContain('Plan: 1 of 3 tasks done, 1 in progress, 1 need the person');
+    expect(result.content).toContain(
+      `Project ${PROJECT_ID} "Website": needs input, 1 of 3 tasks done`,
+    );
+    expect(result.content).toContain(`${OTHER_TASK_ID} "Pick a date" overdue since 2026-10-14`);
+    expect(result.content).toContain(`${MILESTONE_ID} "Launch" 1 of 2 done; target 2026-11-01`);
   });
 
   it('says in words that the plan is empty', async () => {

@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -75,6 +76,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
       dataSource,
       new OutboxService(dataSource),
       new BotMemoryDreamMapper(),
+      systemClock,
     );
   }, 180000);
 

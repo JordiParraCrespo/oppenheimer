@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotSubagentRun } from '@oppenheimer/shared';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   SUBAGENT_CALLS_PER_TURN,
@@ -41,6 +42,7 @@ function setup(subagents?: BotSubagentRunner) {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request: vi.fn() },
     subagents,

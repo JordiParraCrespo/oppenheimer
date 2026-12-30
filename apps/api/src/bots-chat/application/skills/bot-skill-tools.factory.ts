@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import {
   BOT_SKILL_BODY_MAX,
@@ -68,6 +69,7 @@ export class BotSkillToolsFactory implements BotToolArea {
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skillRows: BotSkillRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -94,7 +96,7 @@ export class BotSkillToolsFactory implements BotToolArea {
             context.organizationId,
             context.botId,
             skill.name,
-            new Date(),
+            this.clock.now().toDate(),
           );
         }
         const read = `${describeSkillUse(skill)}\n\n${skillBlock(skill)}`;

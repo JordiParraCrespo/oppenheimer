@@ -440,8 +440,6 @@ const CLOCK_READS = {
   'auth/infrastructure/better-auth-session-cache.adapter.ts':
     'one instant shared by a comparison and a `Time` made from it',
   'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',
-  'bots-chat/modules/work/application/sessions/bot-session-watch.resolver.ts':
-    'one instant shared by the watch and a `Time` made from it',
   'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
   'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
   'feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts':

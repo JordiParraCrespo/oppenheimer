@@ -3,6 +3,7 @@ import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../../config/__tests__/config-stub';
 import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import {
   BOT_ATTACHMENT_UNSENT_TTL_MS,
@@ -21,7 +22,7 @@ import { BotAttachmentRetentionProcessor } from '../bot-attachment-retention.pro
 const { retention } = configDefaults();
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function image(createdAt = new Date(Date.now() - 2 * DAY_MS)) {
+function image(createdAt = new Date(CALL_AT.getTime() - 2 * DAY_MS)) {
   const uploaded = BotAttachmentEntity.upload(
     {
       organizationId: randomUUID(),
@@ -38,7 +39,7 @@ function image(createdAt = new Date(Date.now() - 2 * DAY_MS)) {
 
 /** `count` images uploaded a millisecond apart, oldest first, all past the cutoff. */
 function images(count: number): BotAttachmentEntity[] {
-  const start = Date.now() - 3 * DAY_MS;
+  const start = CALL_AT.getTime() - 3 * DAY_MS;
   return Array.from({ length: count }, (_, i) => image(new Date(start + i)));
 }
 
@@ -88,6 +89,7 @@ function setup(rows: BotAttachmentEntity[], batchSize = retention.batchSize, max
     files,
     queue,
     configStub({ retention: { batchSize, maxBatches } }),
+    CALL_CLOCK,
   );
   /** Storage refuses these keys every time it is asked. */
   function refuse(...stuck: BotAttachmentEntity[]) {
@@ -102,16 +104,13 @@ function setup(rows: BotAttachmentEntity[], batchSize = retention.batchSize, max
 describe('BotAttachmentRetentionProcessor', () => {
   it('deletes each unsent image’s file, then its row, a day after upload', async () => {
     const [first, second] = images(2);
-    const fresh = image(new Date());
+    const fresh = image(CALL_AT);
     const { subject, attachments, files, table } = setup([first, second, fresh]);
-    const before = Date.now();
 
     await expect(subject.process()).resolves.toEqual({ attachments: 2 });
-    const after = Date.now();
 
     const [cutoff, limit, cursor] = attachments.findUnclaimedBefore.mock.calls[0];
-    expect(cutoff.getTime()).toBeGreaterThanOrEqual(before - BOT_ATTACHMENT_UNSENT_TTL_MS);
-    expect(cutoff.getTime()).toBeLessThanOrEqual(after - BOT_ATTACHMENT_UNSENT_TTL_MS);
+    expect(cutoff.getTime()).toBe(CALL_AT.getTime() - BOT_ATTACHMENT_UNSENT_TTL_MS);
     expect(limit).toBe(retention.batchSize);
     expect(cursor).toBeUndefined();
     expect(files.remove.mock.calls.map(([key]) => key)).toEqual([

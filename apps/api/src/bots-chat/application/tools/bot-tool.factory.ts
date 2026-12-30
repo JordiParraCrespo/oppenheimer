@@ -1,6 +1,6 @@
 import type { BotEngineTool, BotEngineToolResult, BotTurnImage } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import { AppError, type Clock, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { ExceptionBase } from '@oppenheimer/backend-ddd';
 import type {
   BotAttachment,
@@ -91,6 +91,8 @@ export interface BotToolCallContext {
   budget: BotTurnBudget;
   /** Why the turn exists; a tool offered only to some turns reads it (`notOn`). */
   origin?: BotTurnOrigin;
+  /** Tells a tool what time it is, for a call no class with a `Clock` of its own answers. */
+  clock: Clock;
   /**
    * Whose words the turn answers: `owner` for the person's own, `bots` for
    * another bot's, `background` for nobody's (`ownerOnlyOn`).
@@ -527,7 +529,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.fix ? { fix: answer.fix } : {}),
       };
     } catch (error) {
-      return failureOf(error);
+      return failureOf(error, context);
     }
   };
   return {
@@ -671,7 +673,7 @@ function decidedFirst<Input extends z.ZodType>(
         const cardSubject = subject === undefined ? await subjectOf(spec, call, context) : subject;
         return carded(await askOwner(spec, context, call, cardSubject, outcome.note));
       } catch (error) {
-        return toEngineResult(failureOf(error));
+        return toEngineResult(failureOf(error, context));
       }
     },
   };
@@ -921,9 +923,13 @@ async function settled(ran: BotToolResult, context: BotToolContext): Promise<Bot
 }
 
 /** A failed call: its words, and the limit it met when a system was limiting our requests. */
-function failureOf(error: unknown): BotToolResult {
+function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   const rateLimit = upstreamRateLimitOf(error);
-  return { content: describeToolFailure(error), isError: true, ...(rateLimit && { rateLimit }) };
+  return {
+    content: describeToolFailure(error, context),
+    isError: true,
+    ...(rateLimit && { rateLimit }),
+  };
 }
 
 /**
@@ -932,10 +938,15 @@ function failureOf(error: unknown): BotToolResult {
  * can name our cloud project), or our catalog's code and title with what
  * the system said, or else our detail.
  */
-export function describeToolFailure(error: unknown, now: Date = new Date()): string {
+export function describeToolFailure(
+  error: unknown,
+  { clock }: Pick<BotToolCallContext, 'clock'>,
+): string {
   if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return error.message;
   const rateLimit = upstreamRateLimitOf(error);
-  if (rateLimit && error instanceof AppError) return rateLimitedLine(error.code, rateLimit, now);
+  if (rateLimit && error instanceof AppError) {
+    return rateLimitedLine(error.code, rateLimit, clock.now().toDate());
+  }
   if (error instanceof AppError) {
     const said = error.upstreamMessage ?? error.detail;
     return `${error.code}: ${error.title}.${said ? ` ${said}` : ''}`;

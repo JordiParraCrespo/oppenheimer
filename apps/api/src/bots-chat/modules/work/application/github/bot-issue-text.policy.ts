@@ -87,7 +87,7 @@ export function describeIssueComments(
   if (comments.status === 'rejected') {
     return [
       promptText('github/tools.issue-comments-unread', {
-        describeToolFailure: describeToolFailure(comments.reason),
+        describeToolFailure: describeToolFailure(comments.reason, context),
       }),
     ];
   }

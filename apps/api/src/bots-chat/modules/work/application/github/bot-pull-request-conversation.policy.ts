@@ -60,7 +60,7 @@ export function describeConversation(
   if (activity.status === 'rejected') {
     notes.push(
       promptText('github/tools.conversation-unread', {
-        describeToolFailure: describeToolFailure(activity.reason),
+        describeToolFailure: describeToolFailure(activity.reason, context),
       }),
     );
   } else {
@@ -71,7 +71,7 @@ export function describeConversation(
   if (comments.status === 'rejected') {
     notes.push(
       promptText('github/tools.line-comments-unread', {
-        describeToolFailure: describeToolFailure(comments.reason),
+        describeToolFailure: describeToolFailure(comments.reason, context),
       }),
     );
   } else {

@@ -1,6 +1,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
@@ -28,7 +29,10 @@ import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
 export class BotDreamsProcessor extends WorkerHost {
   private readonly logger = new Logger(BotDreamsProcessor.name);
 
-  constructor(private readonly commandBus: CommandBus) {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -43,7 +47,7 @@ export class BotDreamsProcessor extends WorkerHost {
       await this.commandBus.execute(command);
     } catch (error) {
       if (!(error instanceof LlmRateLimitError)) throw error;
-      const retryAt = summaryRetryAt(error.resetAt, new Date());
+      const retryAt = summaryRetryAt(error.resetAt, this.clock.now().toDate());
       this.logger.warn({
         message: 'A bot-dreams job was refused for rate; delayed until the reset',
         jobName: job.name,

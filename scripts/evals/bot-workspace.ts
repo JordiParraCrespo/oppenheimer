@@ -8,8 +8,10 @@
 // stood in for: the sessions are real `WorkSessionEntity` folds of the case's
 // log, and the search is a plain word match over the words the real search
 // indexes (`sessionSearchText`).
+
 import { randomUUID } from 'node:crypto';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { systemClock } from '@oppenheimer/backend-core';
 import type {
   BotToolContext,
   BotToolDefinition,
@@ -445,12 +447,13 @@ export function workspace(spec: WorkspaceSpec): Workspace {
     permission: spec.permission ?? 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     credentialScopes: null,
     // Every card the model raises is answered "requested", as a real one is.
     approvals: { request: async () => ({ status: 'requested', approvalId: 'approval-1' }) },
   } as BotToolContext;
   const areas = [
-    new BotHostToolsFactory(queryBus, commandBus, links),
+    new BotHostToolsFactory(queryBus, commandBus, links, systemClock),
     new BotPlanToolsFactory(queryBus, commandBus),
     new BotSessionToolsFactory(
       queryBus,

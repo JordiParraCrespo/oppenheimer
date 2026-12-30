@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
-import { Time } from '@oppenheimer/backend-core';
+import { Clock, Time } from '@oppenheimer/backend-core';
 import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_STREAM } from '../../bots-chat.di-tokens';
 import { cut } from '../../domain/tools/bot-tool-text.policy';
@@ -60,6 +60,7 @@ export class BotSubagentRunnerFactory {
   constructor(
     @Inject(BOT_ENGINE) private readonly engine: BotEngine,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   create(
@@ -109,7 +110,7 @@ export class BotSubagentRunnerFactory {
     };
     // A child still waiting for a slot when the turn is stopped never starts.
     if (turn.aborted) return progress.ended(ended(task, 'cancelled', null, tally));
-    progress.started(Time.now());
+    progress.started(this.clock.now());
     const clock = AbortSignal.timeout(SUBAGENT_TIME_LIMIT_MS);
     const signal = AbortSignal.any([turn, clock]);
     let reason: 'completed' | 'cancelled' | 'max_steps' | 'failed' = 'failed';

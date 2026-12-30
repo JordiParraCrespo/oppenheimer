@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
@@ -21,6 +22,9 @@ import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
  * wait. The interval conventions themselves are `aemet-forecast.mapper.spec.ts`.
  */
 
+const NOW = Time.fromDate(new Date('2026-11-29T09:00:00Z'));
+const clock = new FakeClock(NOW);
+
 const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
@@ -32,6 +36,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: clock,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
@@ -70,6 +75,7 @@ function tool() {
     new AemetWeatherGateway(),
     world,
     world,
+    clock,
   ).definitions();
   if (!definition) throw new Error('weather_forecast is not defined');
   return definition.bind(context());
@@ -83,12 +89,7 @@ async function ask(location: string, start: string, end: string): Promise<string
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-11-29T09:00:00Z'));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  clock.set(NOW);
 });
 
 describe('weather_forecast', () => {
@@ -134,7 +135,7 @@ describe('weather_forecast', () => {
   });
 
   it('refuses to forecast from a file issued more than twelve hours ago', async () => {
-    vi.setSystemTime(new Date('2026-11-29T20:00:00Z'));
+    clock.set(Time.fromDate(new Date('2026-11-29T20:00:00Z')));
     serveAemet();
     const content = await ask('Barcelona', '2026-11-30T10:00', '2026-11-30T12:00');
     expect(content).toContain('No forecast: the latest forecast was issued at 2026-11-29 08:05');
@@ -310,6 +311,9 @@ describe('weather_forecast', () => {
   });
 
   it('answers AEMET’s 429 as a wait with its time, not as a forecast', async () => {
+    // The gateway reads the retry-after on the system's clock.
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW.toDate() });
+    onTestFinished(() => void vi.useRealTimers());
     serveAemet({
       'localidad_h_08019.xml': () =>
         new Response('busy', { status: 429, headers: { 'retry-after': '60' } }),

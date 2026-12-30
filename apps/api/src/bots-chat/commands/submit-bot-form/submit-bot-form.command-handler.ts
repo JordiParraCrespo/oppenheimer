@@ -1,4 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotsChatFormValuesInvalidError } from '../../application/bots-chat-errors.factory';
 import { BotFormDecisionResolver } from '../../application/questions/bot-form-decision.resolver';
 import { SubmitBotFormCommand } from './submit-bot-form.command';
@@ -10,7 +11,10 @@ import { SubmitBotFormCommand } from './submit-bot-form.command';
  */
 @CommandHandler(SubmitBotFormCommand)
 export class SubmitBotFormCommandHandler implements ICommandHandler<SubmitBotFormCommand, string> {
-  constructor(private readonly decisions: BotFormDecisionResolver) {}
+  constructor(
+    private readonly decisions: BotFormDecisionResolver,
+    private readonly clock: Clock,
+  ) {}
 
   execute(command: SubmitBotFormCommand): Promise<string> {
     const { scope, botId, formId, values, deciderName, credentialScopes } = command;
@@ -26,7 +30,7 @@ export class SubmitBotFormCommandHandler implements ICommandHandler<SubmitBotFor
       (form) => {
         const problem = form.valuesProblem(values);
         if (problem) throw new BotsChatFormValuesInvalidError({ detail: problem });
-        form.submit(scope.userId, new Date(), values, credentialScopes);
+        form.submit(scope.userId, this.clock.now().toDate(), values, credentialScopes);
       },
     );
   }

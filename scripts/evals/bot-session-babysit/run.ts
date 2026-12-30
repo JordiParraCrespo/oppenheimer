@@ -16,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type {
@@ -73,6 +74,7 @@ function context(): BotToolContext {
     permissions: NO_PERMISSIONS,
     credentialScopes: null,
     budget: new BotTurnBudget(),
+    clock: systemClock,
     approvals: { request: async () => ({ kind: 'refused' }) as never },
   };
 }
@@ -81,7 +83,7 @@ function context(): BotToolContext {
 function tools(item: Case): EvalTool[] {
   const nothing = null as never;
   const definitions: BotToolDefinition[] = [
-    ...new BotHostToolsFactory(nothing, nothing, nothing).definitions(),
+    ...new BotHostToolsFactory(nothing, nothing, nothing, nothing).definitions(),
     ...new BotSessionToolsFactory(nothing, nothing, nothing, nothing).definitions(),
     ...new BotNoticeToolsFactory(nothing, nothing).definitions(),
   ];

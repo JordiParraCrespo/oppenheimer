@@ -34,6 +34,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@oppenheimer/backend-core';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { FollowUpStore } from '../../../apps/api/src/bots-chat/__tests__/follow-up-store.spec-support';
@@ -171,7 +172,13 @@ function followUpTools(
   const factory = new BotCheckBackToolsFactory(
     { findOpening: async () => opening } as never,
     store,
-    new BotFollowUpResolver(store, turns as never, { publish: async () => undefined } as never),
+    new BotFollowUpResolver(
+      store,
+      turns as never,
+      { publish: async () => undefined } as never,
+      systemClock,
+    ),
+    systemClock,
   );
   return FOLLOW_UP_TOOLS.map((name) => {
     const definition = factory.definitions().find((d) => d.name === name);
@@ -280,7 +287,7 @@ const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
 
 const host = file.hosts[0] as HostSpec;
 const project = file.projects[0] as ProjectSpec;
-// The production tools plan on the real clock, so the turn and the kept
+// The production tools plan on the clock they are given, here the system's, so the turn and the kept
 // follow-up are on it too: anchored to the fixture's date, every deadline
 // the bot names would be in the past once the fixture is a day old.
 const now = new Date();

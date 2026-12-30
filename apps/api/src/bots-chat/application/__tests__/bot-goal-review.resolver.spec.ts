@@ -5,6 +5,7 @@ import {
   botCompletionResolverFake,
   botModelAccessResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { BotGoalReviewResolver } from '../follow-ups/bot-goal-review.resolver';
 
@@ -24,12 +25,14 @@ describe('BotGoalReviewResolver', () => {
         throw new BotCompletionError('answered 400: fix the payroll for Ana', kind);
       },
     });
+    const access = botModelAccessResolverFake({
+      ownModel: async () => ({ provider: 'glm', model: 'glm-5.3', apiKey: 'workspace-key' }),
+    });
     const resolver = new BotGoalReviewResolver(
       completions,
       botMessageRepositoryFake({ findHistory: async () => [], findTurnTexts: async () => [] }),
-      botModelAccessResolverFake({
-        ownModel: async () => ({ provider: 'glm', model: 'glm-5.3', apiKey: 'workspace-key' }),
-      }),
+      access,
+      CALL_CLOCK,
     );
     const goal = BotGoalEntity.set({
       organizationId: 'org-1',
@@ -43,6 +46,7 @@ describe('BotGoalReviewResolver', () => {
 
     await expect(resolver.review(goal, 'turn-1')).resolves.toBeNull();
 
+    expect(access.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
     expect(completions.complete).toHaveBeenCalledOnce();
     expect(warn.mock.calls).toEqual([
       [

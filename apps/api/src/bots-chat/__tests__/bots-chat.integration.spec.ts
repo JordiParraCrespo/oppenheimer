@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -1052,6 +1053,7 @@ describe('bots chat (integration)', () => {
           new BotConversationRepository(dataSource, new BotConversationMapper()),
           turns,
           access,
+          systemClock,
         ),
       );
     });
@@ -1646,7 +1648,7 @@ describe('bots chat (integration)', () => {
     await turns.enqueue(turn, message, null);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream), systemClock).writer(turn);
     const events: BotEngineEvent[] = [
       {
         type: 'tool.started',
@@ -1686,7 +1688,7 @@ describe('bots chat (integration)', () => {
     const turn = await runningTurn(bot);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream), systemClock).writer(turn);
     expect(await bots.delete(bot)).toBe('deleted');
 
     let refused: unknown = null;
@@ -1958,6 +1960,7 @@ describe('bots chat (integration)', () => {
       { find: async () => null, remember: async () => {} },
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
       flagEvaluatorFake({}, { bot_engine: 'sdk' }),
+      systemClock,
     );
   }
 

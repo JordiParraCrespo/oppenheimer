@@ -1,4 +1,6 @@
+import { type Clock, Duration, FakeClock } from '@oppenheimer/backend-core';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import 'reflect-metadata';
 import type {
   HostTurnChunk,
@@ -20,9 +22,10 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkStreams } from '../../../links/infrastructure/in-process-link-streams.adapter';
-import { BotTurnLinkMapper } from '../bot-turn-link.mapper';
+import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import {
   answerToolCall,
+  BOT_HOST_TURN_GRACE_MS,
   BOT_HOST_TURN_LINK_CHECK_MS,
   RelayBotTurnAdapter,
 } from '../relay-bot-turn.adapter';
@@ -45,7 +48,11 @@ const START: HostTurnStart = {
   credential: { apiKey: 'sk-test', bearer: false },
 };
 
-function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true) {
+function harness(
+  capabilities: RunnerCapability[] = ['bot.turn'],
+  present = true,
+  clock: Clock = CALL_CLOCK,
+) {
   const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
@@ -62,7 +69,7 @@ function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true
   return {
     link,
     streams,
-    adapter: new RelayBotTurnAdapter(links, streams),
+    adapter: new RelayBotTurnAdapter(links, streams, clock),
     dropLink: () => {
       current = undefined;
     },
@@ -232,6 +239,30 @@ describe('RelayBotTurnAdapter', () => {
     dropLink();
     await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
     await failed;
+  });
+
+  // What breaks this: a host that stays linked and never says the end holding the bot's turns for ever.
+  it('gives up on a host that never says the turn ended, only past the longest a turn may take', async () => {
+    vi.useFakeTimers();
+    const clock = new FakeClock(CALL_CLOCK.now());
+    const { adapter, link } = harness(['bot.turn'], true, clock);
+    const settled = vi.fn();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    const failed = expect(run.finally(settled)).rejects.toThrow('never said the turn ended');
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+
+    clock.advance(Duration.seconds(BOT_HOST_TURN_SECONDS));
+    clock.advance(Duration.milliseconds(BOT_HOST_TURN_GRACE_MS));
+    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
+    expect(settled).not.toHaveBeenCalled();
+
+    clock.advance(Duration.milliseconds(1));
+    await vi.advanceTimersByTimeAsync(BOT_HOST_TURN_LINK_CHECK_MS + 1);
+    await failed;
+    expect(link.send).toHaveBeenLastCalledWith({
+      type: 'bot.turn.stop',
+      commandId: sentTurn(link).commandId,
+    });
   });
 
   it('keeps the end of a message past the protocol’s ceiling, where the person’s words are, unsplit', () => {
