@@ -39,6 +39,7 @@ import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
 import { grantOwnerLookups, grantStepOf, refuseUngrantable } from './oauth-grant-gate.util';
+import { deleteOrganizationWhole } from './organization-delete-hook.util';
 import { sessionDeleteHooks } from './session-delete-hook.util';
 import { protectSuperadmins } from './superadmin-guard.util';
 
@@ -523,6 +524,10 @@ export const auth = betterAuth({
         // alongside the role that opens the organization, so organizations can
         // be created here without forcing a default team.
         allowRemovingAllTeams: false,
+      },
+      organizationHooks: {
+        beforeDeleteOrganization: ({ organization }, ctx) =>
+          deleteOrganizationWhole(pool, organization.id, ctx),
       },
       sendInvitationEmail: async (data) => {
         const acceptUrl = buildInvitationUrl(frontendUrl, {

@@ -209,9 +209,6 @@ func (s *Service) releaseTurn(home string) {
 	delete(s.turning, home)
 }
 
-// writePrompt keeps the system prompt in a file only the runner's account
-// reads, for `--append-system-prompt-file`, so a long one never meets the
-// kernel's limit on one argument.
 // writeToolsConfig writes the file that registers `runner mcp` with the run
 // as the `oppenheimer` server, naming the home it asks for, and answers its
 // path. Only the runner's account can read it.
@@ -229,6 +226,9 @@ func (s *Service) writeToolsConfig(req domain.BotTurnRequest) (string, error) {
 	return writeTemp("oppenheimer-bot-tools-*.json", string(config))
 }
 
+// writePrompt keeps the system prompt in a file only the runner's account
+// reads, for `--append-system-prompt-file`, so a long one never meets the
+// kernel's limit on one argument.
 func writePrompt(prompt string) (string, error) {
 	return writeTemp("oppenheimer-bot-turn-*.md", prompt)
 }

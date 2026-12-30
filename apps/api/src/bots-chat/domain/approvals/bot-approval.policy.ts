@@ -21,7 +21,7 @@ import type { BotApprovalEntity } from './bot-approval.entity';
  * tool answers the model when it asks instead of running, and the event that
  * opens the turn after the owner decides. The event is one text for two
  * readers: the chat draws it as a small line, and the bot reads it as a note
- * from Oppenheimer (`botEventPrompt`).
+ * from Oppenheimer (`eventNote`).
  */
 
 /**

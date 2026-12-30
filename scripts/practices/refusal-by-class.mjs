@@ -66,7 +66,7 @@ function hitUncoded(call, file) {
 
 export default {
   rule: '.agents/rules/testing-backend.md#Assertions',
-  fix: "Assert its code: `rejects.toMatchObject({ code: 'SESSIONS_062' })`, or `toThrow(expect.objectContaining({ code: … }))` as apps/api/src/sessions/application/__tests__/host-preferences.policy.spec.ts does. An entity's `ArgumentInvalidException` has one too, `GENERIC.ARGUMENT_INVALID`.",
+  fix: "Assert its code: `rejects.toMatchObject({ code: 'SESSIONS_062' })`, or `toThrow(expect.objectContaining({ code: … }))` as apps/api/src/sessions/modules/host-access/application/__tests__/host-preferences.policy.spec.ts does. An entity's `ArgumentInvalidException` has one too, `GENERIC.ARGUMENT_INVALID`.",
   reads: (path) => isApi(path) && isSpec(path),
   prepare(tree) {
     const files = filesOf(tree);

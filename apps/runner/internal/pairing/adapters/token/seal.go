@@ -15,7 +15,7 @@ import (
 )
 
 // SealInfo is the HKDF info string both halves of the scheme use; the other
-// half is `apps/api/src/relay/infrastructure/seal.util.ts`, which documents it.
+// half is `apps/api/src/hosts/infrastructure/seal.util.ts`, which documents it.
 const SealInfo = "oppenheimer credentials.grant v1"
 
 const (
