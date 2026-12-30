@@ -1,4 +1,4 @@
-import { AgentMark, EmptyState } from '@oppenheimer/design-system-web';
+import { AgentMark, ClaudeCodeMascot, EmptyState } from '@oppenheimer/design-system-web';
 import type { SessionAgent } from '@oppenheimer/frontend-consumer';
 import type { ReactNode } from 'react';
 
@@ -17,7 +17,11 @@ export function SessionChatPlaceholder({
       <EmptyState.Header>
         {agent ? (
           <EmptyState.Media>
-            <AgentMark agent={agent} className="size-10" />
+            {agent === 'claude-code' ? (
+              <ClaudeCodeMascot />
+            ) : (
+              <AgentMark agent={agent} className="size-10" />
+            )}
           </EmptyState.Media>
         ) : null}
         <EmptyState.Title>{title}</EmptyState.Title>

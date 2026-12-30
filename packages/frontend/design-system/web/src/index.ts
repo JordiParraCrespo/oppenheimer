@@ -12,7 +12,7 @@ export {
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';
-export { AgentMark } from './components/agent-mark';
+export { AgentMark, ClaudeCodeMascot } from './components/agent-mark';
 export type {
   AgentModel,
   AgentModelEffort,

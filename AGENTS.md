@@ -62,7 +62,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
-             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
+             mascots (the bots' plush characters: stills, the Blender scripts, and where their clips are; no React)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
@@ -161,13 +161,16 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
 ## Before you call it done
 
-Two steps, on what the branch changes. They find what agents here most often
+Three steps, on what the branch changes. They find what agents here most often
 leave wrong while every other check is green.
 
 1. **Read your own diff once more**, against the list below.
 2. **Run the practices**: `node scripts/check-practices.mjs --changed`. Each one
    says what to write instead. A ledger counts the breaches from before and only
    shrinks: never raise one.
+3. **Break your own lines**: `node scripts/tests-prove.mjs` (`--integration` when
+   you changed a repository) breaks each line you added, in memory, and lists the
+   breaks no spec noticed. Add the case that fails.
 
 What to look for in the diff:
 
@@ -179,7 +182,9 @@ What to look for in the diff:
   passes on, the scope of a query, an expiry test, a limit in a schema, the
   mapper's list of what was left out. A rule in `domain/` has a spec of its own,
   not only an integration test around it.
-- **Nothing still describes the old behaviour.** `git grep` the old wording and the
+- **Nothing still describes the old behaviour.** Go through what
+  `node scripts/stale-sentences.mjs` lists: the sentences outside your diff that
+  the change may have made untrue, the likeliest first. Then `git grep` the
   neighbours of what you added: endpoint summaries, MCP and bot tool descriptions,
   the guide, `product/`, the copy in each language, the comment above the code you
   moved.

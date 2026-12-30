@@ -8,6 +8,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Job, type Queue } from 'bullmq';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { configStub } from '../../config/__tests__/config-stub';
 import {
   BOT_TURN_JOB_OPTIONS,
@@ -61,12 +62,14 @@ describe('queue registration', () => {
     let moduleRef: TestingModule;
 
     beforeAll(async () => {
-      // Compiled, never initialised: no worker starts, and `lazyConnect`
-      // keeps every queue off Redis, so there is no connection to close.
+      // Compiled, never initialised: no worker starts. Each queue gets a client
+      // that never dials: BullMQ connects as it builds a queue, `lazyConnect` or
+      // not, and one with no server retries for as long as this worker runs.
       moduleRef = await Test.createTestingModule({
         imports: [
           BullModule.forRoot({
-            connection: { lazyConnect: true },
+            connection: redisFake(),
+            skipVersionCheck: true,
             defaultJobOptions: DEFAULT_JOB_OPTIONS,
           }),
           QueueModule,

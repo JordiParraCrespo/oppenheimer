@@ -60,6 +60,7 @@ export { type ChatBatch, type ChatQueued, type ChatState, SessionChat } from './
 export type { ChatSharedFile } from './chat/session-chat-files';
 export type { ChatSending } from './chat/session-chat-sending';
 export { writingIsTimed } from './chat/session-chat-speed';
+export type { ChatStart } from './chat/session-chat-start';
 export type { ChatLimit, ChatStatus } from './chat/session-chat-status';
 export { latestTodos } from './chat/session-chat-tasks';
 export type {
