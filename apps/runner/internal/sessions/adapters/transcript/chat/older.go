@@ -82,8 +82,8 @@ func (o *Outbox) KeepEarlier() {
 	var own []earlierEntry
 	at := make([]int, len(o.Pending))
 	for i, raw := range o.Pending {
-		opens, line := lineOf(raw)
-		if at[i] = len(own); line {
+		opens, belongs := turnPlace(raw)
+		if at[i] = len(own); belongs {
 			own = append(own, earlierEntry{raw: raw, opens: opens})
 		} else {
 			at[i] = len(o.Pending)
@@ -143,10 +143,10 @@ func pageFrom(entries []earlierEntry, end, turns int) int {
 	return 0
 }
 
-// lineOf is whether an encoded entry is a line of the session's own
-// conversation, and whether it opens a turn: what the person said, not a
-// call's result, a stop or a summary.
-func lineOf(raw string) (opens, line bool) {
+// turnPlace is whether an encoded entry opens a turn (what the person said, not
+// a call's result, a stop or a summary), and whether it belongs to the
+// session's own conversation at all.
+func turnPlace(raw string) (opens, own bool) {
 	var entry struct {
 		Type             string `json:"type"`
 		IsSidechain      bool   `json:"isSidechain"`

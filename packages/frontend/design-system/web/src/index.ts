@@ -161,7 +161,9 @@ export {
   ChatImageButton,
   ChatImageRemove,
   ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from './components/chat-image';
 export type { ChatNavigatorItem } from './components/chat-navigator';

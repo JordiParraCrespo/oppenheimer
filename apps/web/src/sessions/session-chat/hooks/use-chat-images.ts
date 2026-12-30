@@ -1,16 +1,30 @@
+import { useElement } from '@oppenheimer/design-system-web';
 import type {
   ChatAskedImage,
   ChatImageState,
   ChatTranscriptImage,
 } from '@oppenheimer/frontend-consumer';
-import { useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
 import type { ChatGalleryImage } from '@oppenheimer/frontend-web';
 import { useState, useSyncExternalStore } from 'react';
 import { useDrawnChat } from './use-drawn-chat';
 
-const NONE: ReadonlyMap<string, ChatImageState> = new Map();
+type Held = ChatImageState | undefined;
+
 const NO_CHAT = () => () => {};
-const noImages = () => NONE;
+
+/**
+ * Reads where the images named stand, the same list again while none of them
+ * moved: another image of the chat landing redraws nothing here.
+ */
+function createReader() {
+  let held: readonly Held[] = [];
+  return (states: ReadonlyMap<string, ChatImageState> | undefined, ids: readonly string[]) => {
+    const now = ids.map((id) => states?.get(id));
+    const stands = now.length === held.length && now.every((state, at) => state === held[at]);
+    if (!stands) held = now;
+    return held;
+  };
+}
 
 /**
  * Images of the chat as the gallery draws them, `ref` on the element they are
@@ -23,45 +37,43 @@ export function useChatImages(images: readonly ChatTranscriptImage[]): {
   tiles: Omit<ChatGalleryImage, 'name'>[];
 } {
   const store = useDrawnChat()?.images;
-  const states = useSyncExternalStore(
-    store?.subscribe ?? NO_CHAT,
-    store?.snapshot ?? noImages,
-    store?.snapshot ?? noImages,
-  );
-  const [element, setElement] = useState<HTMLElement | null>(null);
-  const asked = images.flatMap((image) => (image.asked ? [image.asked] : []));
-  const latest = useLatest(asked);
+  const [read] = useState(createReader);
+  const ids = images.map(({ asked }) => asked?.id ?? '');
+  const snapshot = () => read(store?.snapshot(), ids);
+  const states = useSyncExternalStore(store?.subscribe ?? NO_CHAT, snapshot, snapshot);
   // Keyed by the images too: a chat that starts over draws others in the same element.
-  const watched = element && asked.length > 0 ? asked.map(({ id }) => id).join() : null;
-  useSubscription(watched, () => {
-    if (!element) return;
-    const askAll = () => {
-      for (const image of latest.current) store?.ask(image);
-    };
-    if (typeof IntersectionObserver === 'undefined') return askAll();
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) askAll();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
+  const ref = useElement<HTMLElement>(
+    (element) => {
+      const asked = images.flatMap((image) => (image.asked ? [image.asked] : []));
+      if (!store || asked.length === 0) return;
+      const askAll = () => {
+        for (const image of asked) store.ask(image);
+      };
+      if (typeof IntersectionObserver === 'undefined') return askAll();
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) askAll();
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [store, ids.join()],
+  );
   const retry = (image: ChatAskedImage) => store?.retry(image);
   return {
-    ref: setElement,
+    ref,
     tiles: images.map((image, index) => ({
       key: image.asked?.id ?? `${index}`,
-      ...tileOf(image, states, retry),
+      ...tileOf(image, states[index], retry),
     })),
   };
 }
 
 function tileOf(
   { src, asked }: ChatTranscriptImage,
-  states: ReadonlyMap<string, ChatImageState>,
+  state: Held,
   retry: (image: ChatAskedImage) => void,
 ): Pick<ChatGalleryImage, 'src' | 'failed' | 'onRetry'> {
   if (!asked) return { src: src ?? undefined };
-  const state = states.get(asked.id);
   switch (state?.status) {
     case 'ready':
       return { src: state.src };
