@@ -14,8 +14,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * still be refused, at once (`BOTS_043`).
  *
  * `IDX_whatsapp_chat_grant_account` starts with `"organizationId"` and serves the
- * new cascade. The table is small (at most 50 rows per number), and every row's
- * workspace exists, because its number's does.
+ * new cascade. The table is small (at most `WHATSAPP_CHAT_GRANTS_MAX` rows per
+ * number), and every row's workspace exists, because its number's does.
  */
 export class CascadeWhatsappChatGrants1798588906405 implements MigrationInterface {
   name = 'CascadeWhatsappChatGrants1798588906405';
