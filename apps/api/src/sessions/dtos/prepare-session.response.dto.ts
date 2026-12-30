@@ -1,11 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { prepareSessionResponseSchema } from '@oppenheimer/api-contracts/sessions';
+import { createZodDto } from 'nestjs-zod';
 
-export class PrepareSessionResponseDto {
-  @ApiProperty({
-    description:
-      'Why the host was not told: `host_offline` (no live link) or `not_supported` (a runner older than the prepare). Empty when it was.',
-    type: [String],
-    example: [],
-  })
-  hints!: string[];
-}
+export class PrepareSessionResponseDto extends createZodDto(prepareSessionResponseSchema) {}

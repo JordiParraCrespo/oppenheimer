@@ -19,5 +19,4 @@ does not load the rest.
 | `@oppenheimer/api-contracts/<module>` | The `*ResponseSchema` of each answer of that module, and the schemas it is composed of |
 | `@oppenheimer/api-contracts/common` | `pageSchema(item, meta)` and `listPageMetaSchema`, the envelope of a page |
 
-The answers of `sessions` and `bots-chat` are still classes in `apps/api`, and
-the schemas of requests are in `@oppenheimer/shared`. Both move here next.
+The schemas of requests are still in `@oppenheimer/shared`, and move here next.
