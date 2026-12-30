@@ -341,7 +341,7 @@ const RISKY: readonly RegExp[] = [
 ];
 
 /**
- * Whether a command the agent wants to run deserves a warning tint on the
+ * Whether a command the agent wants to run deserves a caution on the
  * card. A hint, never a gate: it fails towards saying nothing, and a command
  * it misses is still the person's to read.
  */

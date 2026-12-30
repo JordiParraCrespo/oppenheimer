@@ -189,8 +189,8 @@ function ComposerSendButton({
 }
 
 /**
- * The field with what is fused onto its top edge: `above` (a notice, an
- * approval), then `band` (New session's scope chips). With neither, the
+ * The field with what is fused onto its top edge: `above` (a notice, a
+ * stack of panels), then `band` (New session's scope chips). With neither, the
  * field alone.
  */
 function ComposerFrame({
