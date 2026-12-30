@@ -13,7 +13,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * missing or wrong export map entry would pass every other spec here.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const tsc = createRequire(join(root, 'package.json')).resolve('typescript/bin/tsc');
+const { resolve } = createRequire(join(root, 'package.json'));
+/** What builds the package, and the 6 that builds the API: only 6 has `node10`. */
+const builder = resolve('@oppenheimer/tsconfig/tsc-native.mjs');
+const tsc = resolve('typescript/bin/tsc');
 
 let scratch: string;
 
@@ -109,7 +112,7 @@ beforeAll(() => {
   mkdirSync(pkg, { recursive: true });
   execFileSync(
     process.execPath,
-    [tsc, '-p', join(root, 'tsconfig.json'), '--outDir', join(pkg, 'dist')],
+    [builder, '-p', join(root, 'tsconfig.json'), '--outDir', join(pkg, 'dist')],
     {
       cwd: root,
       encoding: 'utf8',
