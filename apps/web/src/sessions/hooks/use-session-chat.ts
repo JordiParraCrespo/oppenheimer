@@ -171,16 +171,14 @@ export function useChatStart(chat: SessionChat): ChatState['start'] {
   return useChatRead(chat, start);
 }
 
-/** The model the agent first answered on; none before it has. */
-export function useChatFirstModel(chat: SessionChat): string | null {
-  const model = () => chat.snapshot().turns.find((turn) => turn.model)?.model ?? null;
-  return useChatRead(chat, model);
-}
-
-/** Whether the agent is in a turn now. */
-export function useChatWorking(chat: SessionChat): boolean {
-  const working = () => chat.snapshot().turns.at(-1)?.working === true;
-  return useChatRead(chat, working);
+/** Where the conversation is: its first message on its way, the agent in a turn, or neither. */
+export function useChatPhase(chat: SessionChat): 'sending' | 'working' | 'settled' {
+  const phase = () => {
+    const last = chat.snapshot().turns.at(-1);
+    if (!last) return 'sending';
+    return last.working ? 'working' : 'settled';
+  };
+  return useChatRead(chat, phase);
 }
 
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */

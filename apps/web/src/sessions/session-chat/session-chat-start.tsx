@@ -4,18 +4,22 @@ import {
   modelName,
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
-import { useChatFirstModel, useChatStart, useChatWorking } from '../hooks/use-session-chat';
+import { useChatPhase, useChatStart } from '../hooks/use-session-chat';
 
 /**
  * How Claude Code opens in its terminal, at the head of its chat: the mascot
- * and, beside it, the version, the model and the folder. The model is known
- * once the agent answers, so its line is kept from the start, a placeholder in
- * it while the agent works, and the messages under it do not move when it comes. The whole folder is in its `title`.
+ * and, beside it, the version, the model and the folder. The folder is known
+ * once the first message is in the transcript and the model once the agent
+ * answers; a placeholder holds each one's line until then, so the messages
+ * under them do not move. The whole folder is in its `title`.
  */
 export function SessionChatStart({ chat }: { chat: Chat }) {
   const start = useChatStart(chat);
-  const model = modelName(useChatFirstModel(chat));
-  const isModelComing = useChatWorking(chat) && !model;
+  const phase = useChatPhase(chat);
+  const model = modelName(start?.model ?? null);
+  const folder = start?.folder;
+  const isModelComing = phase !== 'settled' && !model;
+  const isFolderComing = phase === 'sending' && !folder;
   return (
     <div className="flex items-center gap-4 text-sm text-fg-muted">
       <ClaudeCodeMascot />
@@ -27,9 +31,14 @@ export function SessionChatStart({ chat }: { chat: Chat }) {
         <span className="flex min-h-lh items-center">
           {isModelComing ? <Skeleton shape="sm" className="h-3 w-16" /> : model}
         </span>
-        {start?.folder ? (
-          <span className="truncate" title={start.folder}>
-            {start.folder}
+        {isFolderComing ? (
+          <span className="flex min-h-lh items-center">
+            <Skeleton shape="sm" className="h-3 w-40" />
+          </span>
+        ) : null}
+        {folder ? (
+          <span className="truncate" title={folder}>
+            {folder}
           </span>
         ) : null}
       </div>

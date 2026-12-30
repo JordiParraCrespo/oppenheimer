@@ -1870,7 +1870,7 @@ describe('a conversation sent tail first', () => {
     chat.loadOlder();
     chat.apply({ older: 'end', before: 0, entries: from(1, '2.1.331', '/Users/sam/code/atlas') });
     const { start } = chat.snapshot();
-    expect(start).toEqual({ version: '2.1.331', folder: '~/code/atlas' });
+    expect(start).toEqual({ version: '2.1.331', model: 'claude-opus-5-5', folder: '~/code/atlas' });
 
     // A later line says nothing new, so whoever draws the start keeps it.
     chat.apply({ entries: from(3, '2.1.358', '/Users/sam/code/atlas/docs') });

@@ -15,6 +15,8 @@ type chatLine struct {
 	IsMeta           bool   `json:"isMeta"`
 	IsSidechain      bool   `json:"isSidechain"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
+	Version          string `json:"version"`
+	Cwd              string `json:"cwd"`
 	Message          *struct {
 		ID      string          `json:"id"`
 		Role    string          `json:"role"`
@@ -45,7 +47,8 @@ type contentBlock struct {
 // signature) is dropped, and long text is cut at a rune boundary with the
 // block marked truncated. An image, pasted or in a tool's result, is sent as
 // a preview the entry's bytes still have room for, under max, and only named
-// when none fits.
+// when none fits. What the person sent also says the CLI's version and folder;
+// a tool's result, which is most of a transcript's lines, does not.
 func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 	var in chatLine
 	if json.Unmarshal(line, &in) != nil || in.Message == nil {
@@ -62,10 +65,14 @@ func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
 	}
+	isPrompt := in.Type == "user" && !in.IsSidechain
 	var text string
 	if json.Unmarshal(in.Message.Content, &text) == nil {
 		if text == "" {
 			return nil, false
+		}
+		if isPrompt {
+			out.Version, out.Cwd = in.Version, in.Cwd
 		}
 		cut, _ := chat.Truncate(text, chat.TextMax)
 		out.Message.Content = cut
@@ -82,6 +89,9 @@ func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 		}
 		if len(kept) == 0 {
 			return nil, false
+		}
+		if isPrompt && kept[0].Type != "tool_result" {
+			out.Version, out.Cwd = in.Version, in.Cwd
 		}
 		out.Message.Content = kept
 		encoded, err := json.Marshal(out)
