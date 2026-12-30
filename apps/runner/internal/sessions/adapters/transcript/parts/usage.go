@@ -74,7 +74,7 @@ func (c *Counter) tokens(info Info, into chat.Tally, source string) {
 func (c *Counter) call(info Info, part Part, into chat.Tally, source string) (ended bool) {
 	seen := c.calls[part.ID]
 	if seen == nil {
-		name, _ := tool(part.Tool, nil)
+		name := toolUses(part.Tool, nil)[0].name
 		seen = &countedCall{key: chat.ToolKey{Source: source, Hour: hourOf(info.Time.Created), Tool: name}}
 		c.calls[part.ID] = seen
 		into.Call(seen.key, true)
