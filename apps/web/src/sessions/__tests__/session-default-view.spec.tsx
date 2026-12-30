@@ -1,5 +1,6 @@
 import type { SessionFirstTask, SessionStartProgress } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { unsavedInput } from '@oppenheimer/frontend-core';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { sessionChatFor } from '../lib/session-chats';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { useTerminalWait } from '../session-chat/session-chat-send/hooks/use-terminal-wait';
+import { SessionCloudChat } from '../session-pane/session-cloud-chat/session-cloud-chat';
 import { SessionPane } from '../session-pane/session-pane';
 import { SessionTerminal } from '../session-terminal/session-terminal';
 
@@ -125,6 +127,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   useHostPresence: () => ({ data: true, isError: false }),
   useSessionStream: () => () => {},
   useSharedSessionStream: () => () => {},
+  useCloudChatFeed: () => async () => ({ start: () => () => {} }),
   usePasteSessionFile: () => ({ mutateAsync: pasteFile }),
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
   useSuspenseSharedSession: () => ({
@@ -690,6 +693,72 @@ describe('the chat of a session whose agent waits on the reader', () => {
     rerender(sessionPane('s-stop'));
     expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
     expect(screen.getByText('notes.pdf')).toBeTruthy();
+  });
+
+  // What breaks this: a message dropped because its files landed after the
+  // session had stopped, with no terminal to type it into.
+  it('keeps the words and the file of a message whose session stopped as it uploaded', async () => {
+    vi.useRealTimers();
+    let land: () => void = () => {};
+    pasteFile.mockReturnValue(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    hostSendsChat('s-sent');
+    const { rerender } = openSession('s-sent');
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Look at this' } });
+    fireEvent.keyDown(composer() as HTMLElement, { key: 'Enter' });
+    stopped = true;
+    rerender(sessionPane('s-sent'));
+    land();
+    // The host is given a moment to paste the path (FILES_SETTLE_MS).
+    await act(() => new Promise((settled) => setTimeout(settled, 1_800)));
+    stopped = false;
+    rerender(sessionPane('s-sent'));
+    expect((composer() as HTMLTextAreaElement).value).toBe('Look at this');
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
+  });
+
+  // What breaks this: a switch of account that drops attached files unasked.
+  it('counts attached files as unsaved, and words alone not', () => {
+    hostSendsChat('s-files');
+    openSession('s-files');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Look at this' } });
+    expect(unsavedInput.any()).toBe(false);
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    expect(unsavedInput.any()).toBe(true);
+  });
+
+  // What breaks this: a message waiting for the agent, whose field is already
+  // empty, dropped with the pane.
+  it('gives back a message that still waited for the agent when the session was left', async () => {
+    hostSendsChat('s-queued');
+    const pane = openSession('s-queued');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Then rename it' } });
+    fireEvent.keyDown(composer() as HTMLElement, { key: 'Enter' });
+    await act(async () => {});
+    expect((composer() as HTMLTextAreaElement).value).toBe('');
+    expect(screen.getByText('Then rename it')).toBeTruthy();
+    pane.unmount();
+    openSession('s-queued');
+    expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
+  });
+
+  // What breaks this: a cloud session's chat opened without whose it is.
+  it('keeps a half-written message of a cloud session', () => {
+    hostSendsChat('cloud:s-cloud');
+    const chat = <SessionCloudChat session={sessionEntity({ id: 's-cloud' })} />;
+    const first = render(chat);
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Then rename it' } });
+    first.unmount();
+    render(chat);
+    expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
   });
 
   it('keeps a half-written message through a visit to the terminal', () => {

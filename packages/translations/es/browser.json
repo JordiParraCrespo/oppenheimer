@@ -116,12 +116,18 @@
       "question": {
         "ownAnswer": "O escribe tu propia respuesta…",
         "ownAnswerLabel": "Tu respuesta",
-        "several": "Marca con 1–{{last}} todas las que apliquen",
-        "one": "Elige una con 1–{{last}}, o responde con tus palabras",
+        "several": "Marca con A–{{last}} todas las que apliquen",
+        "one": "Elige una con A–{{last}}, o responde con tus palabras",
+        "missing": "Responde la pregunta {{n}} antes de enviar",
         "next": "Siguiente",
-        "submit": "Enviar respuestas",
+        "submit_one": "Enviar respuesta",
+        "submit_other": "Enviar respuestas",
+        "submit_many": "Enviar respuestas",
+        "recommended": "Recomendada",
         "dismiss": "Descartar",
-        "sending": "Enviando tus respuestas…",
+        "sending_one": "Enviando tu respuesta…",
+        "sending_many": "Enviando tus respuestas…",
+        "sending_other": "Enviando tus respuestas…",
         "previous": "Pregunta anterior",
         "nextQuestion": "Pregunta siguiente",
         "of": "{{n}} de {{total}}"
@@ -2301,7 +2307,8 @@
       "question": {
         "answered": "Respondiste: {{summary}}",
         "dismissed": "Descartaste: {{summary}}",
-        "failed": "No se pudieron enviar tus respuestas."
+        "failed": "No se pudieron enviar tus respuestas.",
+        "loadFailed": "No se ha podido comprobar si este bot tiene preguntas para ti."
       },
       "form": {
         "label": "Formulario",
@@ -6064,7 +6071,7 @@
     "signOutAll": "Cerrar sesión en todas las cuentas",
     "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
     "switchAccountTitle": "¿Cambiar a {{name}}?",
-    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccountDescription": "Se perderán el texto que no hayas guardado y los archivos que no hayas enviado en esta página.",
     "switchAccount": "Cambiar de cuenta",
     "leavePageTitle": "¿Salir de esta página?",
     "leavePage": "Salir de la página"

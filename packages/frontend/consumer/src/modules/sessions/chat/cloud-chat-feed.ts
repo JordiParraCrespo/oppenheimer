@@ -183,8 +183,8 @@ export class CloudChatFeed {
        * have not come back in the transcript.
        */
       onPending: (pending: readonly PendingCloudReply[]) => void;
-      /** A reply that did not reach the API, and why; the chat draws it. */
-      onReplyFailed: (error: unknown) => void;
+      /** A reply that did not reach the API: why, and its words, to be written again. */
+      onReplyFailed: (error: unknown, text: string) => void;
     },
   ) {}
 
@@ -214,7 +214,7 @@ export class CloudChatFeed {
     this.source.reply(text).catch((error: unknown) => {
       // Its card says it is on its way (`SessionChat.send`); it is not.
       if (sending) this.chat.unsend(sending);
-      this.options.onReplyFailed(error);
+      this.options.onReplyFailed(error, text);
     });
   }
 

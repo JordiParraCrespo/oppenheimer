@@ -36,7 +36,7 @@
   "signOutAll": "Sign out of all accounts",
   "signOutAllFailed": "Could not sign out of every account. Try again.",
   "switchAccountTitle": "Switch to {{name}}?",
-  "switchAccountDescription": "Text you have not saved on this page is lost.",
+  "switchAccountDescription": "Text you have not saved and files you have not sent on this page are lost.",
   "switchAccount": "Switch account",
   "leavePageTitle": "Leave this page?",
   "leavePage": "Leave page"

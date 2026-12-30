@@ -96,7 +96,7 @@ describe('CloudChatFeed', () => {
     const feed = new CloudChatFeed(source, chat, {
       everyMs: 60_000,
       onPending: () => {},
-      onReplyFailed: (error) => failed.push(error),
+      onReplyFailed: (_error, text) => failed.push(text),
     });
     const stop = feed.start();
     await vi.advanceTimersByTimeAsync(0);
@@ -104,7 +104,7 @@ describe('CloudChatFeed', () => {
     chat.post('Hello');
     expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
     await vi.advanceTimersByTimeAsync(500);
-    expect(failed).toHaveLength(1);
+    expect(failed).toEqual(['Hello']);
     expect(chat.snapshot().sending).toEqual([]);
 
     // One that lands stays on its way until the agent takes it.
@@ -115,7 +115,7 @@ describe('CloudChatFeed', () => {
     stop();
   });
 
-  it('sends what the composer typed, up to Enter, as one reply, and drops Escape', async () => {
+  it('sends what the composer typed, up to Enter, as one reply, and types nothing for a stop', async () => {
     vi.useFakeTimers();
     const chat = new SessionChat();
     const { source, replies } = sourceOf([]);
@@ -127,10 +127,10 @@ describe('CloudChatFeed', () => {
     const stop = feed.start();
 
     chat.send('First line\nsecond line');
-    chat.interrupt();
+    expect(chat.interrupt()).toBe(false);
     await vi.advanceTimersByTimeAsync(500);
-    // Breaks if the paste marks reach the agent, Escape is sent as text, or
-    // a message goes as one reply per piece the chat typed.
+    // Breaks if the paste marks reach the agent, a stop types anything, or a
+    // message goes as one reply per piece the chat typed.
     expect(replies).toEqual(['First line\nsecond line']);
     stop();
   });
