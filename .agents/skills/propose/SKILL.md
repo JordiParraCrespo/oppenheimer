@@ -1,6 +1,6 @@
 ---
 name: propose
-description: Do a change, verify it, and propose it to the user before it merges - a feature, a refactor, or a fix they want to see first. Labels the pull request `propose`, drives it with the steward skill, babysits it until the user accepts it with /go, then merges. Use only when the user invokes /propose.
+description: Do a change, verify it, and propose it to the user before it merges - a feature, any change to a screen, anything risky, or a fix they want to see first. Labels the pull request `propose`, drives it with the steward skill, babysits it until the user accepts it with /go, then merges. Use only when the user invokes /propose.
 disable-model-invocation: true
 argument-hint: "[the change]"
 ---
@@ -8,7 +8,8 @@ argument-hint: "[the change]"
 # Propose
 
 A change that waits for the user before it merges, whatever kind it is: new
-behavior, a refactor, or a fix they want to see first. The merge protocol
+behavior, anything in `steward`, "What waits for the user", or a fix they want to
+see first. The merge protocol
 is `.agents/skills/steward/SKILL.md`, "Merging"; this skill is the
 `propose` lane.
 
@@ -40,9 +41,12 @@ Send the user one message, in the `bro` voice, written as an action item
 (plain words, pick, evidence, risk):
 
 - the link and what it does, in two lines;
-- how to try it (route, command, account), with the screenshots or video,
+- how to try it (route, command, account), with the screenshots or video in
+  the message itself, light and dark, before and after, for a change to a screen,
   and a `visualize` diagram when the change is easier to see than read;
 - the verdict;
+- why it waits for them (`steward`, "What waits for the user"), and what moves
+  in the architecture when something does, in plain words;
 - the questions from step 1, each with the default you took.
 
 Then babysit it per `steward`, "Babysitting", for as long as it is open, so
@@ -52,5 +56,5 @@ it is mergeable the moment the user accepts.
 
 The user accepts with `/go` in this session, or by swapping the label
 `propose` for `go` on GitHub. Either way, the `go` skill's step 4
-merges it. A change the user asks for instead is new work: make it, verify the
-new head, and hand it over again.
+merges it. A change the user asks for instead is new work: make it, have it
+reviewed (`/practice-review`), verify the new head, and hand it over again.
