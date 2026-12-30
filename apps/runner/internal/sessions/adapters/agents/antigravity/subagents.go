@@ -141,6 +141,7 @@ func summaryChildren(home, root string) []summaryChild {
 	if cols["last_modified_time"] {
 		orderBy = " ORDER BY COALESCE(cs.last_modified_time, 0) DESC"
 	}
+	//nolint:gosec // every fragment is a static column name gated by PRAGMA table_info above; values use ? placeholders
 	query := "WITH RECURSIVE desc(id, depth) AS (" +
 		"SELECT ?, 0 " +
 		"UNION " +
