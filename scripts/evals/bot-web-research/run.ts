@@ -30,7 +30,6 @@ import { fileURLToPath } from 'node:url';
 import { check, type Judge } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
-import { BotWebToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-web-tools.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
@@ -39,11 +38,12 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { readPage } from '../../../apps/api/src/bots-chat/domain/web/web-page-text.policy';
+import { BotWebToolsFactory } from '../../../apps/api/src/bots-chat/modules/web/application/bot-web-tools.factory';
+import { readPage } from '../../../apps/api/src/bots-chat/modules/web/domain/web-page-text.policy';
 import type {
   WebPagePort,
   WebPageResult,
-} from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
+} from '../../../apps/api/src/bots-chat/modules/web/infrastructure/web-page.port';
 import { actualTurn, type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -180,11 +180,7 @@ function context(): BotToolContext {
 }
 
 function webFetch(item: Case, beforeFind: boolean): EvalTool {
-  const [definition] = new BotWebToolsFactory(
-    fakeWeb(item),
-    {} as never,
-    {} as never,
-  ).definitions();
+  const [definition] = new BotWebToolsFactory(fakeWeb(item), {} as never).definitions();
   if (!definition) throw new Error('No web_fetch.');
   const bound = definition.bind(context());
   const schema = bound.inputSchema as { properties?: Record<string, unknown> };

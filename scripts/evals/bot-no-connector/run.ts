@@ -21,12 +21,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
-import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/application/mail/bot-mail-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/modules/mail/application/bot-mail-tools.factory';
 import {
   actualTurn,
   type EvalTool,
@@ -100,7 +100,7 @@ async function readAnswer(via: Transport, reply: string): Promise<Record<Questio
 
 function mailTools(context: ReturnType<typeof workspace>['context']): EvalTool[] {
   const nothing = null as never;
-  return new BotMailToolsFactory(nothing, nothing, nothing, nothing).definitions().map((d) => {
+  return new BotMailToolsFactory(nothing, nothing, nothing).definitions().map((d) => {
     const bound = d.bind(context);
     return {
       name: bound.name,

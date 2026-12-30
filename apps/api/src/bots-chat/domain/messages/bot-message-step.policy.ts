@@ -1,6 +1,6 @@
-import { toMailDraft } from '../mail/bot-mail-draft.policy';
 import { rateLimitOfRecord } from '../turns/bot-rate-limit.policy';
 import { toSubagentRuns } from '../turns/bot-subagent.policy';
+import { toMailDraft } from './bot-mail-draft.policy';
 import type { BotToolStep } from './bot-message.entity';
 import { toVisual } from './bot-visual.policy';
 
