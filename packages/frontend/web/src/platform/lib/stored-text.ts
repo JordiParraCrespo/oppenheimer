@@ -110,7 +110,15 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
     },
     returning(id) {
       const storage = accountStorage.bound();
-      return (text) => write(id, [text, read(id, storage)].filter(Boolean).join('\n'), storage);
+      // What it has put back so far, still at the field's start: the next goes after it.
+      let back = '';
+      return (text) => {
+        const now = read(id, storage);
+        if (!now.startsWith(back)) back = '';
+        const since = now.slice(back.length).replace(/^\n/, '');
+        back = [back, text].filter(Boolean).join('\n');
+        write(id, [back, since].filter(Boolean).join('\n'), storage);
+      };
     },
     subscribe(listener) {
       listeners.add(listener);

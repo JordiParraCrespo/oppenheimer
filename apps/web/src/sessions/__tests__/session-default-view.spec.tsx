@@ -418,9 +418,9 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(screen.getByText('notes.pdf')).toBeTruthy();
   });
 
-  // What breaks this: words dropped because their files landed after the chat
-  // had gone, with no terminal to type them into; or the files landing twice.
-  it('keeps the words, and not the file, of a message whose session stopped as it uploaded', async () => {
+  // What breaks this: a message dropped because its files landed after the
+  // session had stopped, with no terminal to type it into.
+  it('keeps the words and the file of a message whose session stopped as it uploaded', async () => {
     vi.useRealTimers();
     let land: () => void = () => {};
     pasteFile.mockReturnValue(
@@ -443,7 +443,7 @@ describe('the chat of a session whose agent waits on the reader', () => {
     stopped = false;
     rerender(sessionPane('s-sent'));
     expect((composer() as HTMLTextAreaElement).value).toBe('Look at this');
-    expect(screen.queryByText('notes.pdf')).toBeNull();
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
   });
 
   // What breaks this: a switch of account that drops attached files unasked.

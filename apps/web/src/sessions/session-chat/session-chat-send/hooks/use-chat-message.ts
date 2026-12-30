@@ -8,7 +8,7 @@ import { CHAT_MESSAGE_MAX_FILES } from '../../../lib/session-files';
 import type { UnsentFiles } from '../../../lib/unsent-files';
 import { useSessionDraft } from './use-session-draft';
 
-/** How a send went: all of it, or the files that reached the host before one did not. */
+/** How a send went: all of it, or not, with the files that need not go again. */
 export type ChatSendResult = { sent: true } | { sent: false; landed: readonly string[] };
 
 /**
