@@ -87,3 +87,6 @@ e2e/tests/screens/local/
 
 # IP databases fetched by scripts/geoip/fetch-dbip.mjs
 .data/
+
+# The mascots' clips: rendered here, served from R2 (packages/mascots/README.md)
+packages/mascots/assets/*/*.mp4

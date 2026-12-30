@@ -18,6 +18,12 @@ export type Mascot = (typeof MASCOTS)[number];
 export const MASCOT_MOODS = ['idle', 'working', 'needs', 'asleep', 'waking'] as const;
 export type MascotMood = (typeof MASCOT_MOODS)[number];
 
+/**
+ * Where the clips are: a public bucket on Cloudflare R2, not this repository.
+ * The console's Content-Security-Policy (`apps/web/nginx.conf`) names the host.
+ */
+export const CLIPS_URL = 'https://videos.oppenheimer.build/mascots';
+
 /** The files of one character. A clip not rendered yet is left out. */
 export interface MascotFiles {
   /** Its face close up, 96px square: what a small avatar shows. */
