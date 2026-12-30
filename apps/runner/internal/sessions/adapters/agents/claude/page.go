@@ -24,8 +24,8 @@ func (c Conversations) PageTranscriber() chat.Transcriber { return chat.LineEntr
 // pageEntries is a line's entries on a page: the chat view's one entry,
 // unless the line has a text over chat.TextMax, which is split instead of cut.
 func (c Conversations) pageEntries(line []byte, max int) [][]byte {
-	var in chatLine
-	if json.Unmarshal(line, &in) != nil || in.Message == nil || (in.Type != "user" && in.Type != "assistant") {
+	in, ok := readMessage(line)
+	if !ok {
 		return nil
 	}
 	blocks, long := pageBlocks(in.Message.Content)
