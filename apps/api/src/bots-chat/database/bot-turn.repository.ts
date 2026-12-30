@@ -99,7 +99,7 @@ export const CONTINUE_BOT_GOAL_JOB = 'continue-bot-goal';
 /** A run of a bot's loop ended: the loop decides whether it ends. */
 export const FINISH_BOT_LOOP_RUN_JOB = 'finish-bot-loop-run';
 
-/** The order lanes run in (`BotQueueLanes`), as SQL over `bot_turn."lane"`. */
+/** The order lanes run in (`BOT_TURN_LANES`), as SQL over `bot_turn."lane"`. */
 const LANE_ORDER = `CASE "lane" WHEN 'owner' THEN 0 WHEN 'bots' THEN 1 ELSE 2 END`;
 
 /**
@@ -999,7 +999,7 @@ async function stageRun(
 /**
  * After a turn ends, the bot's next queued turn is due, unless another of its
  * turns is running (that one stages the next when it ends): the oldest of the
- * first lane that has one (`BotQueueLanes`), so your messages go before what
+ * first lane that has one (`BOT_TURN_LANES`), so your messages go before what
  * other bots sent.
  */
 async function stageNext(
@@ -1025,7 +1025,7 @@ async function stageNext(
 }
 
 /**
- * What a chain holds, read under its lock (`BotChainPolicy`): the bots of its
+ * What a chain holds, read under its lock (`checkBotChain`): the bots of its
  * turns, the first one's included, and how many turns bots queued on other
  * bots in it, answers to asks not counted.
  */

@@ -9848,7 +9848,7 @@ export type DeleteOrganizationErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached
+     * ORG_017 — It still holds sessions; nothing was deleted
      */
     409: ProblemDetailsDto;
     /**

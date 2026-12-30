@@ -80,6 +80,39 @@ describe('permissionChoiceKeys', () => {
     expect(permissionChoiceKeys(codex, 2)).toEqual(['n']);
   });
 
+  // What breaks this: Enter on the option the cursor was moved to in the
+  // terminal, which allows for good what the person allowed once.
+  it('walks a row of options from the cursor and takes one with Enter, but refuses with Escape', () => {
+    const openCode: KeyedPermission = {
+      options: [option(0, 'Allow once'), option(1, 'Allow always'), option(2, 'Reject', '\u001b')],
+      cursor: 0,
+      amendKey: null,
+      across: true,
+    };
+    expect(permissionChoiceKeys(openCode, 0)).toEqual(['\r']);
+    expect(permissionChoiceKeys(openCode, 1)).toEqual(['\u001b[C', '\r']);
+    expect(permissionChoiceKeys({ ...openCode, cursor: 2 }, 0)).toEqual([
+      '\u001b[D',
+      '\u001b[D',
+      '\r',
+    ]);
+    expect(permissionChoiceKeys(openCode, 2)).toEqual(['\u001b']);
+  });
+
+  it('types a note straight into a field that is already open', () => {
+    const field: KeyedPermission = {
+      options: [option(0, 'Reject permission', '\r'), option(1, 'Cancel', '\u001b')],
+      cursor: 0,
+      amendKey: '',
+      pastesNote: true,
+    };
+    expect(permissionChoiceKeys(field, 0, 'read it first')).toEqual([
+      '\u001b[200~read it first\u001b[201~',
+      '\r',
+    ]);
+    expect(permissionChoiceKeys(field, 0)).toEqual(['\r']);
+  });
+
   it('types nothing for an option the dialog does not have', () => {
     expect(permissionChoiceKeys(claudeBash, 7)).toEqual([]);
   });
@@ -88,7 +121,7 @@ describe('permissionChoiceKeys', () => {
 describe('permissionPromptOf', () => {
   // What breaks this: a card drawn for an agent whose dialog the console
   // cannot read, typing Claude Code's keys into another CLI.
-  it('knows the dialogs of Claude Code and Codex, and of no other agent', () => {
+  it('knows the dialogs of the agents watched, and of no other agent', () => {
     expect(permissionPromptOf('claude-code')?.amend?.key).toBe('\t');
     expect(permissionPromptOf('codex')?.choices.map((choice) => choice.key)).toEqual([
       'y',
@@ -98,7 +131,9 @@ describe('permissionPromptOf', () => {
       'd',
       'n',
     ]);
-    expect(permissionPromptOf('opencode')).toBeUndefined();
+    expect(permissionPromptOf('antigravity')?.amend?.key).toBe('\t');
+    expect(permissionPromptOf('opencode')?.across).toBeDefined();
+    expect(permissionPromptOf('grok')).toBeUndefined();
     expect(permissionPromptOf('toString')).toBeUndefined();
   });
 });

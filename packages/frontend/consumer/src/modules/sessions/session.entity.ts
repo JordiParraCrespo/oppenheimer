@@ -487,7 +487,7 @@ export class SessionEntity {
 
   /**
    * `repo · branch` for the status line, with a count when there are more; the
-   * folder's path for a folder session (`folderLabel` shortens it under home);
+   * folder's path for a folder session (shortened under home where it is drawn);
    * the repository and, once it pushed one, the vendor's branch for a cloud one.
    */
   get scopeLabel(): string | null {
