@@ -32,6 +32,7 @@ import {
   WAKE_REQUESTED_EVENT_KIND,
 } from '@oppenheimer/shared';
 import { CODING_AGENTS, effortLevelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
+import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
 
 /**
  * The fold: `(fold, event) → fold`.
@@ -138,7 +139,7 @@ export const SESSION_EVENT_KINDS = {
    * The first task: the composer's, written by the API at create, or one a runner
    * reads off the agent's transcript (Claude Code's, for now). Payload `{ text, images? }`.
    */
-  PROMPT_FIRST: 'prompt.first',
+  PROMPT_FIRST: SESSION_FIRST_PROMPT_EVENT_KIND,
   /**
    * A follow-up prompt the API typed into window 0 for somebody other than a
    * person at the terminal: a bot, or a person over the API (`opp`, MCP).

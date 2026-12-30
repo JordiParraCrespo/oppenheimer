@@ -9,7 +9,7 @@ import {
   useChatSending,
   useChatTurnIds,
 } from '../hooks/use-session-chat';
-import type { ChatAttach } from '../lib/chat-view';
+import type { ChatAttach, ChatStart } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
@@ -44,8 +44,10 @@ export function SessionChat({
   chat,
   agent,
   readOnly,
+  sessionId,
   attach,
   coming = false,
+  start = null,
   waitingSince,
   onOpenTerminal,
 }: {
@@ -53,9 +55,16 @@ export function SessionChat({
   /** Whose conversation it is; none where the reader is not told (a guest on a share). */
   agent: SessionAgent | null;
   readOnly: boolean;
+  /**
+   * The reader's own session, which what they write and do not send is kept
+   * for; with `attach` it is `attach`'s, and a guest has none.
+   */
+  sessionId?: string;
   attach?: ChatAttach;
-  /** The host has not sent the chat yet: it says so in the conversation's place. */
+  /** The host has not sent the chat yet: its start stands in the conversation's place, or a line that says it loads. */
   coming?: boolean;
+  /** The session was started a moment ago: drawn until its first turn comes. */
+  start?: ChatStart | null;
   /** Since when the host says the agent waits on the person; null while it does not. */
   waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's review of a drafted report opens. */
@@ -112,6 +121,7 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               loading={loading}
+              start={start}
               empty={ids.length === 0 && !sending}
               first={turns.first}
               shown={turns.shown}
@@ -139,6 +149,7 @@ export function SessionChat({
             <SessionChatSend
               chat={chat}
               agent={agent}
+              sessionId={sessionId}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />

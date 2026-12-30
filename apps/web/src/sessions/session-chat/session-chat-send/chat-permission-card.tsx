@@ -15,7 +15,7 @@ import { permissionRow, permissionStatus, permissionTitle } from './lib/permissi
  * what it would do (the command, the file and its diff, the tool), then
  * Allow once, Always allow where the agent offers it (in its own words for
  * what it would stop asking about) and Deny. Focus lands on Allow once as
- * the card appears, so 1, 2, 3 pick a row, Enter takes the one focused and
+ * the card appears, unless the person is writing in a field, so 1, 2, 3 pick a row, Enter takes the one focused and
  * Escape denies (or goes back, where that is all the dialog offers), as in the
  * agent's terminal. Deny with a note opens a field
  * for what the agent should do instead. A command that can delete or

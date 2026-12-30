@@ -1,7 +1,15 @@
-import { Button, QuestionPanel, Textarea } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  optionLetter,
+  QuestionOwnAnswer,
+  QuestionPanel,
+} from '@oppenheimer/design-system-web';
 import type { ChatAnswer } from '@oppenheimer/shared/sessions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { UNANSWERED, useQuestionDraft } from '../hooks/use-question-draft';
+import { type QuestionCardId, type QuestionDraft, questionDrafts } from '../lib/question-draft';
+import { readOptionLabel, splitQuestion } from '../lib/question-text';
 
 /** A question the picker asks: the shape of Claude Code's `AskUserQuestion`, which a bot's `ask_user` shares. */
 export interface ChatPickerQuestion {
@@ -13,7 +21,11 @@ export interface ChatPickerQuestion {
   options: readonly { label: string; description: string | null }[];
 }
 
-const UNANSWERED: ChatAnswer = { picks: [], other: null };
+/**
+ * Whether it went. A server's word for it is a promise; a plain `true` is only
+ * that it was typed towards the agent's terminal, which can still lose it.
+ */
+type Settled = boolean | Promise<boolean>;
 
 const answered = (answer: ChatAnswer | undefined) =>
   Boolean(answer && (answer.picks.length > 0 || answer.other?.trim()));
@@ -22,97 +34,157 @@ const answered = (answer: ChatAnswer | undefined) =>
  * The questions an agent stopped on (a session's `AskUserQuestion`, a bot's
  * `ask_user`), answered where the composer was, one at a time, as Claude
  * Code's terminal picker asks them, each under
- * the agent's tag for it. Focus lands on the first option as the panel
- * appears, so an option is picked by its number at once, or by its row;
- * where the agent allows several, each toggles. The person may answer in
+ * the agent's tag for it. Focus lands on the option already picked, or
+ * the first, as the panel appears, unless the person is writing in another field, so an option is
+ * picked by its letter or number at once, or by its row; where the agent allows several, each toggles. The person may answer in
  * their own words instead (one choice) or as well (several), and Enter in
  * the field moves on. Picking the one choice moves on to the next question;
  * a lone question of one choice is answered by the pick itself, as the
- * picker does. Otherwise the last one is sent with Submit, all answers
- * together, and Dismiss is Escape, which the agent reads as declining.
+ * picker does, except by its letter: that may be the first of a word, so it
+ * marks the option and Enter sends it. Otherwise the last one is sent with
+ * Send answers, all together, and Dismiss is Escape, which the agent reads as declining.
  * Nothing reaches the agent until then, so moving back and forth changes
- * nothing there. `onAnswer` says whether the answers went; when they could
- * not, the panel stays to be sent again.
+ * nothing there. `onAnswer` says whether the answers went, at once or when the
+ * server has answered; when they could not, the panel stays, as it was, to be
+ * sent again.
+ *
+ * With `card`, what is picked and written is kept on this device until a
+ * server has said the answers or the dismissal landed or, where none does (a
+ * session's terminal), until the chat's next card takes the place: leaving the
+ * chat and coming back, or reloading, opens on the same question with the same
+ * answers, also after a send that a dropped connection lost. A question with
+ * words written opens on them, so a letter typed next goes on with them and
+ * does not pick an option.
  */
 export function ChatQuestionPicker({
   questions,
+  card,
+  answerMax,
   onAnswer,
   onDismiss,
 }: {
   questions: readonly ChatPickerQuestion[];
-  onAnswer: (answers: ChatAnswer[]) => boolean;
-  onDismiss: () => void;
+  /** Whose answers these are, to keep them; none for a reader with nothing to keep them under. */
+  card?: QuestionCardId;
+  /** The longest answer in their own words the asker takes, where it has a limit. */
+  answerMax?: number;
+  onAnswer: (answers: ChatAnswer[]) => Settled;
+  onDismiss: () => Settled;
 }) {
   const { t } = useTranslation();
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<ChatAnswer[]>(() => questions.map(() => UNANSWERED));
-  const [sent, setSent] = useState(false);
+  const [draft, setDraft] = useQuestionDraft(card, questions);
+  // What is on its way stays drawn until the card leaves, also once it is no longer kept.
+  const [held, setHeld] = useState<(QuestionDraft & { going: 'answers' | 'dismissal' }) | null>(
+    null,
+  );
+  const sent = held?.going === 'answers';
+  const { index, answers } = held ?? draft;
   const question = questions[index];
   if (!question) return null;
   const answer = answers[index] ?? UNANSWERED;
   const last = index === questions.length - 1;
-  const ready = answers.every(answered);
+  const missing = answers.findIndex((given) => !answered(given));
+  const ready = missing === -1;
 
-  const update = (next: ChatAnswer) => {
-    const held = answers.map((current, i) => (i === index ? next : current));
-    setAnswers(held);
-    return held;
-  };
+  const { context, question: asked } = splitQuestion(question.question);
 
-  function submit(held: ChatAnswer[]) {
-    if (sent || !held.every(answered)) return;
-    setSent(onAnswer(held));
+  function hint(): string {
+    if (sent) return t('common.chat.question.sending', { count: questions.length });
+    // The stepper lets a question be passed over: say which one Send waits for.
+    if (last && !ready && missing !== index) {
+      return t('common.chat.question.missing', { n: missing + 1 });
+    }
+    return t(question?.multiSelect ? 'common.chat.question.several' : 'common.chat.question.one', {
+      last: optionLetter((question?.options.length ?? 1) - 1),
+    });
   }
 
-  function pick(option: number) {
-    if (sent) return;
+  function change(next: Partial<QuestionDraft>) {
+    setDraft({ index, answers, ...next });
+  }
+
+  async function send(going: 'answers' | 'dismissal', ask: () => Settled, given = answers) {
+    // Bound here: by the time it lands, the tab may be another account's.
+    const forget = card && questionDrafts.sending(card.chatId, questionDrafts.read(card.chatId));
+    const settled = ask();
+    if (typeof settled === 'boolean') {
+      if (settled && going === 'answers') setHeld({ index, answers: given, going });
+      return;
+    }
+    setHeld({ index, answers: given, going });
+    if (await settled) forget?.();
+    else setHeld(null);
+  }
+
+  const answersWith = (next: ChatAnswer) =>
+    answers.map((current, i) => (i === index ? next : current));
+
+  function submit(given: ChatAnswer[]) {
+    if (held || !given.every(answered)) return;
+    void send('answers', () => onAnswer(given), given);
+  }
+
+  function pick(option: number, byLetter: boolean) {
+    if (held) return;
     if (question?.multiSelect) {
       const picks = answer.picks.includes(option)
         ? answer.picks.filter((kept) => kept !== option)
         : [...answer.picks, option].sort((a, b) => a - b);
-      update({ ...answer, picks });
+      change({ answers: answersWith({ ...answer, picks }) });
       return;
     }
-    const held = update({ picks: [option], other: null });
-    if (!last) setIndex(index + 1);
-    else if (questions.length === 1) submit(held);
+    const given = answersWith({ picks: [option], other: null });
+    change({ answers: given, index: last ? index : index + 1 });
+    if (questions.length === 1 && !byLetter) submit(given);
   }
 
   function goOn() {
     if (!answered(answer)) return;
     if (last) submit(answers);
-    else setIndex(index + 1);
+    else change({ index: index + 1 });
   }
 
   return (
     <QuestionPanel
       autoFocus
+      busy={held !== null}
       header={question.header ?? undefined}
-      question={question.question}
-      options={question.options.map((option) => ({
-        label: option.label,
-        description: option.description ?? undefined,
-      }))}
+      context={context}
+      question={asked}
+      options={question.options.map((option) => {
+        const { label, recommended } = readOptionLabel(option.label);
+        return {
+          label,
+          description: option.description ?? undefined,
+          note: recommended ? t('common.chat.question.recommended') : undefined,
+        };
+      })}
       value={question.multiSelect ? answer.picks : (answer.picks[0] ?? null)}
       onValueChange={pick}
       index={index}
       total={questions.length}
-      onPrevious={() => setIndex(index - 1)}
-      onNext={() => setIndex(index + 1)}
+      onPrevious={() => change({ index: index - 1 })}
+      onNext={() => change({ index: index + 1 })}
       labels={{
         previous: t('common.chat.question.previous'),
         next: t('common.chat.question.nextQuestion'),
         of: (n, total) => t('common.chat.question.of', { n, total }),
       }}
       answer={
-        <Textarea
-          rows={1}
+        <QuestionOwnAnswer
+          onFocus={(event) => {
+            const end = event.target.value.length;
+            event.target.setSelectionRange(end, end);
+          }}
           value={answer.other ?? ''}
-          disabled={sent}
+          disabled={held !== null}
+          maxLength={answerMax}
           onChange={(event) => {
             const other = event.target.value;
             // One choice is the option or the words, never both.
-            update({ picks: question.multiSelect ? answer.picks : [], other });
+            change({
+              answers: answersWith({ picks: question.multiSelect ? answer.picks : [], other }),
+            });
           }}
           onKeyDown={(event) => {
             // The words go to the picker on one line, so Enter is never a newline here.
@@ -126,31 +198,28 @@ export function ChatQuestionPicker({
       }
       foot={
         <>
-          <span className="flex-1">
-            {sent
-              ? t('common.chat.question.sending')
-              : t(
-                  question.multiSelect
-                    ? 'common.chat.question.several'
-                    : 'common.chat.question.one',
-                  { last: question.options.length },
-                )}
-          </span>
-          <Button variant="ghost" size="sm" disabled={sent} onClick={onDismiss}>
+          <span className="flex-1">{hint()}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={sent}
+            pending={held?.going === 'dismissal'}
+            onClick={() => void send('dismissal', onDismiss)}
+          >
             {t('common.chat.question.dismiss')}
           </Button>
           {last ? (
             <Button
               size="sm"
-              disabled={!ready}
+              disabled={!ready || held !== null}
               pending={sent}
-              pendingLabel={t('common.chat.question.sending')}
+              pendingLabel={t('common.chat.question.sending', { count: questions.length })}
               onClick={() => submit(answers)}
             >
-              {t('common.chat.question.submit')}
+              {t('common.chat.question.submit', { count: questions.length })}
             </Button>
           ) : (
-            <Button size="sm" disabled={!answered(answer)} onClick={goOn}>
+            <Button size="sm" disabled={!answered(answer) || held !== null} onClick={goOn}>
               {t('common.chat.question.next')}
             </Button>
           )}
