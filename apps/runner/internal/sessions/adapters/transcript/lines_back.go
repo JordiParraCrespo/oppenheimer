@@ -7,9 +7,6 @@ import (
 	"os"
 )
 
-// errLineTooLong is a line longer than lineReadMax.
-var errLineTooLong = errors.New("a transcript line is too long to read")
-
 // linesBack walks a file's lines from an offset to its start, the last one
 // first, reading a followReadMax at a time and nothing twice.
 type linesBack struct {
@@ -20,9 +17,12 @@ type linesBack struct {
 	from int64
 	// searched is how much of the end of held has no line start in it.
 	searched int
+	// tooLong is whether held is the start of a line whose end was let go.
+	tooLong bool
 }
 
-// line is one line of a file, without its end, and where it starts.
+// line is one line of a file, without its end, and where it starts. One longer
+// than lineReadMax has no text.
 type line struct {
 	at   int64
 	text []byte
@@ -43,18 +43,24 @@ func (l *linesBack) Close() { _ = l.file.Close() }
 func (l *linesBack) Next() (line, bool, error) {
 	for {
 		// The newline that ends the line itself is not where it starts.
-		body := bytes.TrimSuffix(l.held, []byte{'\n'})
+		body := l.held
+		if !l.tooLong {
+			body = bytes.TrimSuffix(l.held, []byte{'\n'})
+		}
 		if at := bytes.LastIndexByte(body[:max(0, len(body)-l.searched)], '\n') + 1; at > 0 || l.from == 0 {
 			if len(l.held) == 0 {
 				return line{}, false, nil
 			}
-			got := line{at: l.from + int64(at), text: bytes.TrimSuffix(body[at:], []byte{'\r'})}
-			l.held, l.searched = l.held[:at], 0
+			got := line{at: l.from + int64(at)}
+			if !l.tooLong {
+				got.text = bytes.TrimSuffix(body[at:], []byte{'\r'})
+			}
+			l.held, l.searched, l.tooLong = l.held[:at], 0, false
 			return got, true, nil
 		}
 		l.searched = len(body)
 		if l.searched >= lineReadMax {
-			return line{}, false, errLineTooLong
+			l.held, l.searched, l.tooLong = nil, 0, true
 		}
 		if err := l.read(); err != nil {
 			return line{}, false, err

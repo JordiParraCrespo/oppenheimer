@@ -53,3 +53,28 @@ func TestLinesBackGivesEveryLineWholeWhereverAReadStarts(t *testing.T) {
 		})
 	}
 }
+
+// What breaks this: a line past what is read whole taken for the start of the
+// conversation, with every turn above it out of the reader's reach.
+func TestLinesBackPassesALineTooLongToRead(t *testing.T) {
+	long := bytes.Repeat([]byte("x"), lineReadMax+followReadMax+17)
+	path := filepath.Join(t.TempDir(), "t.jsonl")
+	file := slices.Concat([]byte("first\n"), long, []byte("\nlast\n"))
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	back, err := openLinesBack(path, int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer back.Close()
+	for _, want := range []line{{int64(len(file) - 5), []byte("last")}, {6, nil}, {0, []byte("first")}} {
+		got, ok, err := back.Next()
+		if err != nil || !ok || got.at != want.at || !bytes.Equal(got.text, want.text) {
+			t.Fatalf("%d bytes at %d (%v, %v), want %q at %d", len(got.text), got.at, ok, err, want.text, want.at)
+		}
+	}
+	if _, ok, _ := back.Next(); ok {
+		t.Fatal("a line before the first")
+	}
+}
