@@ -10,6 +10,9 @@ export const DOCUMENT_FILE: Record<BotDocumentName, string> = {
   instructions: 'INSTRUCTIONS.md',
 };
 
+/** What the bot remembers, named as the file it is in its folder. */
+export const MEMORY_FILE = 'MEMORY.md';
+
 /**
  * Instructions' search: which file it opens on, so Profile's Soul card lands
  * on `SOUL.md`. Anything else opens `INSTRUCTIONS.md`, the page's default.

@@ -253,6 +253,7 @@ export const TOC: TocGroup[] = [
       { id: 'mascot', label: 'Mascot', icon: BotIcon, components: ['mascot'] },
       { id: 'botcharacterpicker', label: 'BotCharacterPicker', icon: CircleUserRoundIcon, components: [] },
       { id: 'activitypanel', label: 'ActivityPanel', icon: ActivityIcon, components: ['activity-panel'] },
+      { id: 'fileeditor', label: 'FileEditor', icon: FileTextIcon, components: ['file-editor'] },
       { id: 'routinecard', label: 'RoutineCard', icon: AlarmClockIcon, components: ['routine-card'] },
       { id: 'artifactcards', label: 'ArtifactCard', icon: LayoutGridIcon, components: ['artifact-card'] },
       { id: 'settingslist', label: 'SettingsListRow · SettingsAddRow', icon: RowsIcon, components: [] },

@@ -1,0 +1,252 @@
+import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
+import { syntaxTree } from '@codemirror/language';
+import {
+  type ChangeSpec,
+  EditorSelection,
+  type EditorState,
+  findClusterBreak,
+  type Line,
+  type StateCommand,
+} from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
+import { formattedMarkdown, inCode } from './formatted-markdown';
+
+/** What a line can be, as the toolbar offers it. */
+export type BlockStyle = 'h1' | 'h2' | 'h3' | 'text' | 'bullets' | 'numbers';
+export type InlineStyle = 'bold' | 'italic';
+
+const BLOCK_SIGNS = /^([ \t]*)(#{1,6}[ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
+const INLINE_SIGN: Record<InlineStyle, string> = { bold: '**', italic: '*' };
+const INLINE_NODE: Record<InlineStyle, string> = { bold: 'StrongEmphasis', italic: 'Emphasis' };
+
+const HEADING_SIGN: Partial<Record<BlockStyle, string>> = { h1: '# ', h2: '## ', h3: '### ' };
+
+function blockOf(sign: string): BlockStyle | null {
+  if (sign === '') return 'text';
+  if (sign.startsWith('#')) {
+    const level = sign.trim().length;
+    if (level === 1) return 'h1';
+    if (level === 2) return 'h2';
+    return level === 3 ? 'h3' : null;
+  }
+  return /^\d/.test(sign) ? 'numbers' : 'bullets';
+}
+
+function openingOf(line: Line): { indent: string; sign: string } {
+  const [, indent = '', sign = ''] = BLOCK_SIGNS.exec(line.text) ?? [];
+  return { indent, sign };
+}
+
+function pickedLines(state: EditorState): Line[] {
+  const { from, to } = state.selection.main;
+  const lines: Line[] = [];
+  for (let line = state.doc.lineAt(from); ; line = state.doc.line(line.number + 1)) {
+    // Between paragraphs there is an empty line; alone, it is where the style starts.
+    if (line.length > 0 || from === to) lines.push(line);
+    if (line.to >= to) return lines;
+  }
+}
+
+/** Makes the picked lines `style`, or plain text again where all of them already are. */
+export function setBlock(style: BlockStyle): StateCommand {
+  return ({ state, dispatch }) => {
+    const lines = pickedLines(state).filter((line) => !inCode(state, line.from));
+    if (lines.length === 0) return false;
+    const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
+    const target = undo ? 'text' : style;
+    const changes: ChangeSpec[] = lines.map((line, index) => {
+      const { indent, sign } = openingOf(line);
+      const heading = HEADING_SIGN[target];
+      let insert = '';
+      if (heading) insert = heading;
+      if (target === 'bullets') insert = `${indent}- `;
+      if (target === 'numbers') insert = `${indent}${index + 1}. `;
+      return { from: line.from, to: line.from + indent.length + sign.length, insert };
+    });
+    const set = state.changes(changes);
+    dispatch(
+      state.update({
+        changes: set,
+        selection: EditorSelection.single(
+          set.mapPos(state.selection.main.anchor, 1),
+          set.mapPos(state.selection.main.head, 1),
+        ),
+        scrollIntoView: true,
+        userEvent: 'input.format',
+      }),
+    );
+    return true;
+  };
+}
+
+interface Span {
+  from: number;
+  to: number;
+}
+
+/** The picked words, line by line: past what opens a line, and never a space at an end, where a sign would show. */
+function pickedWords(state: EditorState): Span[] {
+  const { main } = state.selection;
+  if (main.empty) {
+    const word = state.wordAt(main.head) ?? main;
+    return [{ from: word.from, to: word.to }];
+  }
+  return pickedLines(state).flatMap((line) => {
+    const { indent, sign } = openingOf(line);
+    const start = Math.max(main.from, line.from + indent.length + sign.length);
+    const text = state.sliceDoc(start, Math.min(main.to, line.to));
+    if (start >= main.to || text.trim() === '') return [];
+    return [
+      {
+        from: start + (text.length - text.trimStart().length),
+        to: start + text.trimEnd().length,
+      },
+    ];
+  });
+}
+
+/** The stretches of `name` (bold, italic) that `span` is in or reaches into. */
+function styledIn(state: EditorState, span: Span, name: string): SyntaxNode[] {
+  const found: SyntaxNode[] = [];
+  syntaxTree(state).iterate({
+    from: span.from,
+    to: span.to,
+    enter: (ref) => {
+      if (ref.name === name) found.push(ref.node);
+    },
+  });
+  return found;
+}
+
+/** Bold or italic on the picked words, or on the one the caret is in; off where all of them have it. */
+export function toggleInline(style: InlineStyle): StateCommand {
+  return ({ state, dispatch }) => {
+    const { main } = state.selection;
+    const spans = pickedWords(state)
+      .filter((span) => !inCode(state, span.from))
+      .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
+    if (spans.length === 0) return false;
+    const off = spans.every(({ span, styled }) =>
+      styled.some((node) => node.from <= span.from && node.to >= span.to),
+    );
+    const sign = INLINE_SIGN[style];
+    const changes: ChangeSpec[] = spans.flatMap(({ span, styled }) => {
+      // Signs inside the new ones would close them early.
+      const old = styled.flatMap((node) =>
+        node.getChildren('EmphasisMark').map(({ from, to }) => ({ from, to })),
+      );
+      if (off) return old;
+      const from = Math.min(span.from, ...styled.map((node) => node.from));
+      const to = Math.max(span.to, ...styled.map((node) => node.to));
+      return [{ from, insert: sign }, ...old, { from: to, insert: sign }];
+    });
+    const set = state.changes(changes);
+    const first = spans[0]?.span.from ?? main.from;
+    const last = spans.at(-1)?.span.to ?? main.to;
+    const caret =
+      first === last ? main.head + sign.length : set.mapPos(main.head, main.head === last ? -1 : 1);
+    dispatch(
+      state.update({
+        changes: set,
+        selection: main.empty
+          ? EditorSelection.cursor(caret)
+          : EditorSelection.range(set.mapPos(first, 1), set.mapPos(last, -1)),
+        userEvent: 'input.format',
+      }),
+    );
+    return true;
+  };
+}
+
+/** Takes a line's bullet, number or heading off. Under a list it also needs an empty line, or it would still be the item above. */
+function clearOpening(state: EditorState, line: Line): ReturnType<EditorState['update']> {
+  const { indent, sign } = openingOf(line);
+  const above = line.number > 1 ? state.doc.line(line.number - 1) : null;
+  const joins = above !== null && above.length > 0 && !sign.startsWith('#');
+  return state.update({
+    changes: {
+      from: line.from,
+      to: line.from + indent.length + sign.length,
+      insert: joins ? '\n' : '',
+    },
+    selection: EditorSelection.cursor(line.from + (joins ? 1 : 0)),
+    scrollIntoView: true,
+    userEvent: 'delete.backward',
+  });
+}
+
+const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+
+/**
+ * Enter as a person who sees formatted text means it: the next item in a list,
+ * out of the list on an empty item, else a new paragraph, which in the file is
+ * an empty line between the two.
+ */
+export const newParagraph: StateCommand = (target) => {
+  const { state, dispatch } = target;
+  const { main } = state.selection;
+  const line = state.doc.lineAt(main.head);
+  if (inCode(state, main.head)) return false;
+  const { indent, sign } = openingOf(line);
+  const listed = sign !== '' && !sign.startsWith('#');
+  if (listed && main.empty && line.length === indent.length + sign.length) {
+    dispatch(clearOpening(state, line));
+    return true;
+  }
+  if (continueMarkup(target)) return true;
+  dispatch(
+    state.update(state.replaceSelection(line.length === 0 ? '\n' : '\n\n'), {
+      scrollIntoView: true,
+      userEvent: 'input',
+    }),
+  );
+  return true;
+};
+
+/**
+ * Backspace over what is hidden: at a line's start it takes the bullet or the
+ * heading off, or joins the paragraph to the one above; beside a bold word it
+ * deletes a letter, never half of the signs that make it bold.
+ */
+export const deleteBackward: StateCommand = ({ state, dispatch }) => {
+  const { main } = state.selection;
+  if (!main.empty || inCode(state, main.head)) return false;
+  const line = state.doc.lineAt(main.head);
+  const { hidden } = state.field(formattedMarkdown);
+  const { indent, sign } = openingOf(line);
+  if (sign && main.head === line.from + indent.length + sign.length) {
+    dispatch(clearOpening(state, line));
+    return true;
+  }
+  if (main.head === line.from && line.number > 2) {
+    const above = state.doc.line(line.number - 1);
+    if (line.length > 0 && above.length === 0) {
+      dispatch(
+        state.update({
+          changes: { from: above.from - 1, to: line.from },
+          scrollIntoView: true,
+          userEvent: 'delete.backward',
+        }),
+      );
+      return true;
+    }
+  }
+  let at = main.head;
+  for (const range of [...hidden].reverse())
+    if (range.kind === 'inline' && range.to === at) at = range.from;
+  if (at === main.head || at <= line.from) return false;
+  const start = line.from + findClusterBreak(line.text, at - line.from, false);
+  const styled = syntaxTree(state).resolveInner(at, 1).parent;
+  const lastLetter =
+    styled !== null &&
+    styled.to === main.head &&
+    styled.getChildren('EmphasisMark')[0]?.to === start;
+  dispatch(
+    state.update({
+      changes: lastLetter ? { from: styled.from, to: styled.to } : { from: start, to: at },
+      scrollIntoView: true,
+      userEvent: 'delete.backward',
+    }),
+  );
+  return true;
+};

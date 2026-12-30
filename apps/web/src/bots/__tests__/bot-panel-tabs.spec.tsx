@@ -1,5 +1,6 @@
 import {
   BotConversationEntity,
+  BotDocumentEntity,
   BotMemoryFactEntity,
   BotSkillEntity,
   HostEntity,
@@ -7,10 +8,11 @@ import {
 import { botEntity, botPermissionsEntity } from '@oppenheimer/frontend-consumer/testing';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
+import { fileDraftId, writeFileDraft } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
 
 /**
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
@@ -56,6 +58,7 @@ let working: string[];
 let waitingOnYou: string[];
 let online: boolean;
 let findMemory: () => Promise<BotMemoryFactEntity[]>;
+let findDocuments: () => Promise<BotDocumentEntity[]>;
 let queryClient: QueryClient;
 
 const bots = {
@@ -76,6 +79,7 @@ const bots = {
       },
     ]),
   findMemory: () => findMemory(),
+  findDocuments: () => findDocuments(),
   findSkills: async () => [skill('triage', null), skill('retired', NOW)],
 };
 const hosts = {
@@ -89,6 +93,7 @@ const app = kernelResolving((token) => {
 });
 
 const onClose = vi.fn();
+const onOpenFile = vi.fn();
 const open = ({ coversChat = false } = {}) =>
   render(
     <QueryClientProvider client={queryClient}>
@@ -99,6 +104,7 @@ const open = ({ coversChat = false } = {}) =>
           onDuplicate={() => undefined}
           onOpenFeed={() => undefined}
           onOpenSession={() => undefined}
+          onOpenFile={onOpenFile}
           onClose={onClose}
         />
       </OppenheimerProvider>
@@ -112,6 +118,11 @@ beforeEach(() => {
   working = [];
   waitingOnYou = [];
   online = true;
+  writeFileDraft(fileDraftId('bot-1', 'soul'), null);
+  findDocuments = async () => [
+    new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', NOW),
+    new BotDocumentEntity('instructions', '', 1, 'bot', NOW),
+  ];
   findMemory = async () => [
     new BotMemoryFactEntity(
       'f1',
@@ -131,6 +142,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
   onClose.mockClear();
+  onOpenFile.mockClear();
 });
 
 describe('BotActivityPanel', () => {
@@ -158,9 +170,9 @@ describe('BotActivityPanel', () => {
     const body = document.querySelector('[data-slot="activity-panel-body"]');
     expect(body).not.toBeNull();
     expect(body?.contains(screen.getByRole('heading', { name: 'Juno' }))).toBe(false);
-    expect(
-      body?.contains(screen.getByRole('button', { name: 'bots.chat.panel.tabs.memory' })),
-    ).toBe(false);
+    expect(body?.contains(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }))).toBe(
+      false,
+    );
   });
 
   it('opens the settings and asks before a delete, from its menu', async () => {
@@ -225,30 +237,46 @@ describe('BotActivityPanel', () => {
     );
   });
 
-  it.each([
-    ['permissions', 'bots.settings.permissions.groups.mail'],
-    ['memory', 'Prefers squash merges'],
-    ['skills', '/triage'],
-  ])('draws %s and the way to change it', async (tab, row) => {
+  it('draws the permissions and the way to change them', async () => {
     open();
-    openTab(tab);
-    expect(await screen.findByText(row)).toBeTruthy();
-    expect(linksTo(`/bots/bot-1/settings/${tab}`)).toBe(true);
+    openTab('permissions');
+    expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/permissions')).toBe(true);
+  });
+
+  it('lists the files: a press opens one beside the chat, the memory its own page', async () => {
+    open();
+    openTab('files');
+    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('soul');
+    fireEvent.click(screen.getByRole('button', { name: /INSTRUCTIONS\.md/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('instructions');
+    expect(screen.getByText('bots.chat.file.facts')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(linksTo('/bots/bot-1/settings/skills')).toBe(true);
+    expect(await screen.findByText('/triage')).toBeTruthy();
     expect(screen.queryByText('/retired')).toBeNull();
   });
 
-  it('says a tab could not be read, never that it is empty', async () => {
-    findMemory = async () => {
+  // What breaks this: a draft kept on the device that nobody is reminded of.
+  it('says on its row that a file has changes nobody saved', async () => {
+    act(() => writeFileDraft(fileDraftId('bot-1', 'soul'), { base: 7, content: 'You are' }));
+    open();
+    openTab('files');
+    expect(await screen.findByText('bots.settings.instructions.unsaved')).toBeTruthy();
+    expect(screen.queryByText('bots.chat.file.soulNote')).toBeNull();
+    expect(screen.getByText('bots.chat.file.instructionsNote')).toBeTruthy();
+  });
+
+  it('says the files could not be read, never that there are none', async () => {
+    findDocuments = async () => {
       throw Object.assign(new Error('down'), { status: 500 });
     };
     open();
-    openTab('memory');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'bots.settings.memory.loadFailed',
-    );
-    expect(screen.queryByText('bots.chat.panel.noFacts')).toBeNull();
-    openTab('skills');
-    expect(await screen.findByText('/triage')).toBeTruthy();
+    openTab('files');
+    expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.file.loadFailed');
+    openTab('permissions');
+    expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

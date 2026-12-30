@@ -125,10 +125,13 @@ module.exports = {
       'bot-activity-feed',
       'bot-panel-activity',
       'bot-panel-head',
-      'bot-panel-memory',
+      'bot-panel-files',
       'bot-panel-permissions',
       'bot-panel-skills',
     ],
+  },
+  'bots/screens/bot-chat/bot-chat-pane/bot-file-editor': {
+    reads: ['bot-file-revisions', 'bot-revision-paper'],
   },
   'bots/screens/bot-gateways': {
     reads: ['bot-urgent-notices'],

@@ -1,4 +1,5 @@
 import { SidebarProvider } from '@oppenheimer/design-system-web';
+import { BotDocumentEntity } from '@oppenheimer/frontend-consumer';
 import {
   botConversation,
   botEntity,
@@ -64,6 +65,9 @@ const bots = {
     ),
   findFollowUps: async () => ({ followUps: [], total: 0 }),
   findRoutines: async () => ({ items: [], total: 0, page: 1, limit: 3, pages: 1 }),
+  findDocuments: async () => [new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', AT)],
+  findMemory: async () => [],
+  findSkills: async () => [],
   duplicate,
 };
 const app = kernelResolving((token) => {
@@ -145,6 +149,25 @@ describe('BotChat', () => {
     const rows = document.querySelectorAll<HTMLElement>('button[data-slot="activity-panel-row"]');
     for (const row of rows) if (!screen.queryByRole('region')) fireEvent.click(row);
     toggleIn(await screen.findByRole('region', { name: 'session-1' }));
+  });
+
+  it('opens a file beside the chat, gives it the chat’s room when asked, and back', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.tabs.files' }));
+    const row = await screen.findByRole('button', { name: /SOUL\.md/ });
+    row.focus();
+    fireEvent.click(row);
+    const editor = await screen.findByRole('region', { name: 'SOUL.md' });
+    const inEditor = (name: string) => within(editor).findByRole('button', { name });
+    expect(dropsOn()).toBe('pane');
+    fireEvent.click(await inEditor('bots.chat.file.hideChat'));
+    // Nobody sees the chat now: nothing may land in it.
+    expect(dropsOn()).toBe('box');
+    fireEvent.click(await inEditor('bots.chat.file.showChat'));
+    expect(dropsOn()).toBe('pane');
+    fireEvent.click(await inEditor('bots.chat.file.close'));
+    expect(screen.queryByRole('region', { name: 'SOUL.md' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it('opens the panel from the face, never the feed that stood in its place', async () => {
