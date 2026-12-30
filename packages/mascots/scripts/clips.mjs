@@ -31,3 +31,10 @@ export function clipFault(clip, bytes) {
   const most = clip.endsWith('-face') ? FACE_CLIP_MAX_BYTES : CLIP_MAX_BYTES;
   return bytes.length > most ? `weighs ${bytes.length} bytes, over ${most}` : null;
 }
+
+/** The quoted names of an `as const` list in `catalog.ts`. */
+export function listed(catalog, name) {
+  const body = catalog.match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`))?.[1];
+  if (!body) throw new Error(`catalog.ts has no list called ${name}`);
+  return [...body.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+}

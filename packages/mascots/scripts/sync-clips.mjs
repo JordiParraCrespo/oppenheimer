@@ -7,7 +7,8 @@
  *   node scripts/sync-clips.mjs check
  *
  * `publish` uploads each clip in `assets/` that `clips.json` does not have yet,
- * records it there and writes `src/files.gen.ts`. It never deletes: a console
+ * records it there and writes `src/files.gen.ts`. A mood the catalog does not list
+ * (cooking, today) stays in `assets/`. It never deletes: a console
  * released before still plays the clip it was built with. `pull` brings the
  * published clips to `assets/`, to cut a face again. `check` asks the bucket for
  * every clip and compares its bytes with its hash.
@@ -16,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLIPS_JSON, clipFault, clipKey, hashOf, readClips } from './clips.mjs';
+import { CLIPS_JSON, clipFault, clipKey, hashOf, listed, readClips } from './clips.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const assets = join(root, 'assets');
@@ -24,6 +25,7 @@ const catalog = readFileSync(join(root, 'src', 'catalog.ts'), 'utf8');
 const base = catalog.match(/CLIPS_URL = '([^']+)'/)?.[1];
 if (!base) throw new Error('catalog.ts has no CLIPS_URL');
 
+const moods = listed(catalog, 'MASCOT_MOODS');
 const BUCKET = 'oppenheimer-videos';
 const WRANGLER = 'wrangler@4.147.0';
 
@@ -55,6 +57,7 @@ async function download({ mascot, clip, hash }) {
 function publish(profile) {
   const clips = readClips();
   const fresh = rendered()
+    .filter(({ clip }) => moods.includes(clip.replace(/-face$/, '')))
     .map((entry) => ({ ...entry, bytes: readFileSync(entry.path) }))
     .map((entry) => ({ ...entry, hash: hashOf(entry.bytes) }))
     .filter(({ mascot, clip, hash }) => clips[mascot]?.[clip] !== hash);

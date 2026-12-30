@@ -10,18 +10,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clipKey, readClips } from './clips.mjs';
+import { clipKey, listed, readClips } from './clips.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = join(root, 'src', 'files.gen.ts');
 const catalog = readFileSync(join(root, 'src', 'catalog.ts'), 'utf8');
-
-/** The quoted names of an `as const` list in `catalog.ts`. */
-function listed(name) {
-  const body = catalog.match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`))?.[1];
-  if (!body) throw new Error(`catalog.ts has no list called ${name}`);
-  return [...body.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-}
 
 const picture = (mascot, file) => `new URL('../assets/${mascot}/${file}', import.meta.url).href`;
 
@@ -53,8 +46,8 @@ function filesOf(mascot, moods, hashes) {
   ];
 }
 
-const mascots = listed('MASCOTS');
-const moods = listed('MASCOT_MOODS');
+const mascots = listed(catalog, 'MASCOTS');
+const moods = listed(catalog, 'MASCOT_MOODS');
 const published = readClips();
 for (const mascot of [...readdirSync(join(root, 'assets')), ...Object.keys(published)]) {
   if (!mascots.includes(mascot)) throw new Error(`${mascot} is no character of catalog.ts`);
