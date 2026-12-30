@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { ProjectNotFoundError } from '../../application/project-errors.factory';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
@@ -19,10 +20,15 @@ export class RestoreProjectCommandHandler
   constructor(
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RestoreProjectCommand): Promise<RestoreProjectResult> {
-    const outcome = await this.projects.restoreIfArchived(command.scope, command.projectId);
+    const outcome = await this.projects.restoreIfArchived(
+      command.scope,
+      command.projectId,
+      this.clock.now().toDate(),
+    );
     if (outcome.result === 'not-found') {
       throw new ProjectNotFoundError({
         detail: `No project with id ${command.projectId}`,

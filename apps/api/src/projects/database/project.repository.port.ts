@@ -92,11 +92,12 @@ export interface ProjectRepositoryPort {
    * while creating a session takes a share lock on the same row in its insert
    * transaction, so "an archived project holds no unresolved session" is a fact:
    * whichever waits sees the other's committed work and refuses. A callback, because the
-   * answer has to be read inside the lock.
+   * answer has to be read inside the lock. `now` is what `archivedAt` becomes.
    */
   archiveIfUnused(
     scope: AccessScope,
     projectId: string,
+    now: Date,
     stillInUse: () => Promise<boolean>,
   ): Promise<ArchiveOutcome>;
   /**
@@ -105,7 +106,7 @@ export interface ProjectRepositoryPort {
    * change it owes staged with the write. An active project is answered as
    * `active` and nothing is written.
    */
-  restoreIfArchived(scope: AccessScope, projectId: string): Promise<RestoreOutcome>;
+  restoreIfArchived(scope: AccessScope, projectId: string, now: Date): Promise<RestoreOutcome>;
   /**
    * One page of the projects the caller can reach under `filter`, newest first
    * on `(createdAt, id)`, after `after` when it is set, and how many the filter

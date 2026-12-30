@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, requireFound, Time } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
 import {
@@ -45,6 +45,7 @@ export class MintPairingTokenCommandHandler
     private readonly configService: ConfigService,
     @Inject(CREDENTIAL_ISSUANCE)
     private readonly issuance: CredentialIssuancePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: MintPairingTokenCommand): Promise<MintPairingTokenResult> {
@@ -61,7 +62,7 @@ export class MintPairingTokenCommandHandler
     // what minting would.
     const issuance = await this.issuance.assertMayIssue(command.userId);
 
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const replacing = await this.replacedToken(command);
     replacing?.revoke(now);
 

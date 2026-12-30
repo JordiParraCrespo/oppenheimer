@@ -57,7 +57,7 @@ function sendButtonClass(busy: boolean): string {
  *
  * It shares the send rules and the send button with `Composer`, the prompt
  * box: `sendBlockedReason` keeps the draft writable and the send off, and
- * says why; `above` fuses a notice or an approval onto its top edge, which
+ * says why; `above` fuses a notice or a `ComposerStack` onto its top edge, which
  * squares to meet it. `inputRef` is the textarea, for a caller that moves
  * focus into it (on open, after a suggestion fills it).
  *
@@ -119,7 +119,7 @@ function ChatComposer({
   tools?: React.ReactNode;
   /** After the spacer: who answers and how hard it thinks (model, effort). */
   engine?: React.ReactNode;
-  /** A notice or an approval, fused to the field's top edge. */
+  /** A notice or a `ComposerStack`, fused to the field's top edge. */
   above?: React.ReactNode;
   /** A quiet line inside the box over the field: where its text came from. */
   caption?: React.ReactNode;

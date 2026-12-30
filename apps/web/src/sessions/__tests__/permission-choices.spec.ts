@@ -94,7 +94,7 @@ describe('permissionStatus', () => {
       ),
     );
     const said = (picked: number | null, opening = false) =>
-      permissionStatus({ choices, picked, opening, caution: false, agent: 'OpenCode' }, t);
+      permissionStatus({ choices, picked, opening, agent: 'OpenCode' }, t);
     expect(said(null)).toBe('sessions.chat.permission.keysBack');
     expect(said(1)).toBe('sessions.chat.permission.keysBack');
     expect(said(0)).toBe('sessions.chat.permission.allowed');

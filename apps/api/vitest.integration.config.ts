@@ -41,11 +41,29 @@ const isolated = globSync(include, { cwd: __dirname }).filter((spec) =>
 // A moved auth config would leave every file sharing, and signing in to another's database.
 if (!existsSync(AUTH_CONFIG)) throw new Error(`${AUTH_CONFIG} has moved: name its new path here.`);
 
+/** What the plugin below changes of Vite's resolved config, whose types this package cannot load. */
+interface ResolvedEnvironments {
+  environments: Record<string, { dev: { preTransformRequests: boolean } }>;
+}
+
+/**
+ * Compiles what a file imports as soon as the file itself is compiled. Vitest turns
+ * that off, so a spec that boots the app asked for its thousands of modules one after
+ * the other, each on running into its import. A module still runs when it is imported.
+ */
+const compileImportsAhead = {
+  name: 'compile-imports-ahead',
+  // On the resolved config, because Vitest writes its own value into the one before it.
+  configResolved({ environments }: ResolvedEnvironments) {
+    for (const { dev } of Object.values(environments)) dev.preTransformRequests = true;
+  },
+};
+
 export default defineConfig({
   // The SWC plugin emits the decorator metadata NestJS relies on for
   // constructor-based dependency injection. Without it, type-only injected
   // params (e.g. ConfigService) resolve to `undefined`.
-  plugins: [swc.vite()],
+  plugins: [swc.vite(), compileImportsAhead],
   test: {
     globals: true,
     root: './',

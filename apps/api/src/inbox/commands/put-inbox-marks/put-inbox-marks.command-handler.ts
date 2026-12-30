@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   InboxInvalidItemKeyError,
   InboxSnoozeNotInFutureError,
@@ -20,12 +21,15 @@ import { PutInboxMarksCommand } from './put-inbox-marks.command';
  */
 @CommandHandler(PutInboxMarksCommand)
 export class PutInboxMarksCommandHandler implements ICommandHandler<PutInboxMarksCommand, void> {
-  constructor(@Inject(INBOX_MARK_REPOSITORY) private readonly marks: InboxMarkRepositoryPort) {}
+  constructor(
+    @Inject(INBOX_MARK_REPOSITORY) private readonly marks: InboxMarkRepositoryPort,
+    private readonly clock: Clock,
+  ) {}
 
   async execute(command: PutInboxMarksCommand): Promise<void> {
     const { organizationId, userId, itemKeys, mark, until } = command;
     requireOrganization(organizationId);
-    const now = new Date();
+    const now = this.clock.now().toDate();
     for (const itemKey of itemKeys) {
       if (!isInboxItemKey(itemKey)) {
         throw new InboxInvalidItemKeyError({

@@ -534,6 +534,9 @@ describe('runner link', () => {
         connectedAt: expect.any(Date),
       }),
     );
+    // And the network it came from is dated by the same instant.
+    const [, { connectedAt }] = vi.mocked(h.presence.observe).mock.calls[0];
+    expect(h.presence.connectedFrom).toHaveBeenCalledWith(HOST, expect.any(String), connectedAt);
   });
 
   it('links a runner that names capabilities this control plane has never heard of, keeping the known ones', async () => {

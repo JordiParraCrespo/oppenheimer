@@ -4,6 +4,8 @@ import { HostUnpairedDomainEvent } from '../domain/events/host-unpaired.domain-e
 import { HostEntity, platformLabelOf } from '../domain/host.entity';
 import { keyFingerprint } from '../infrastructure/host-assertion.util';
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
 function key() {
   const { publicKey } = generateKeyPairSync('ed25519');
   const base64 = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64');
@@ -83,14 +85,16 @@ describe('unpair', () => {
     subject.unpair(new Date('2026-09-20T12:00:00Z'));
 
     expect(subject.unpairedAt).toEqual(at);
+    // The timeline entry is dated by it (`HostRepository.save`).
+    expect(subject.updatedAt).toEqual(at);
     expect(subject.isUnpaired).toBe(true);
   });
 
   it('raises HostUnpaired once, so the relay can close a link the host still holds', () => {
     const subject = host();
 
-    subject.unpair();
-    subject.unpair();
+    subject.unpair(NOW);
+    subject.unpair(NOW);
 
     const raised = subject.domainEvents.filter((event) => event instanceof HostUnpairedDomainEvent);
     expect(raised).toHaveLength(1);
@@ -109,7 +113,7 @@ describe('invariants', () => {
 
   it('refuses an empty name, on create and on rename', () => {
     expect(() => host({ name: '' })).toThrow();
-    expect(() => host().rename('  ')).toThrow();
+    expect(() => host().rename('  ', NOW)).toThrow();
   });
 });
 

@@ -35,6 +35,7 @@ export {
 } from './bot-computer';
 export {
   type BotApprovalDetails,
+  type BotApprovalEntity,
   BotConversationEntity,
   type BotFormCardEntity,
   BotMessageEntity,

@@ -1,7 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
@@ -29,6 +29,7 @@ export class HostRetentionProcessor extends WorkerHost implements OnApplicationB
     @InjectQueue(QUEUE_NAMES.HOST_RETENTION)
     private readonly queue: Queue,
     private readonly config: ConfigService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -44,7 +45,7 @@ export class HostRetentionProcessor extends WorkerHost implements OnApplicationB
 
   async process(): Promise<{ networks: number; timeline: number }> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const now = Time.now();
+    const now = this.clock.now();
     // An IP address is personal data: where a laptop has been is kept only so
     // long past its last use. The timeline answers "what changed this season".
     const networkCutoff = now.subtract(Duration.days(retention.hostNetworkDays)).toDate();

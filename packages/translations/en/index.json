@@ -2277,7 +2277,7 @@
       "approval": {
         "needsInput": "Needs input",
         "title": "{{name}} wants to do this",
-        "detail": "It runs once, as you, when you approve. Writing to {{name}} instead dismisses the request.",
+        "detail": "It runs as you. Writing to {{name}} instead dismisses the request.",
         "approve": "Approve",
         "approving": "Approving…",
         "deny": "Deny",
@@ -2294,8 +2294,7 @@
         "stop": "Deny and stop",
         "stopping": "Stopping…",
         "denyHint": "{{name}} is told why and carries on",
-        "stopHint": "Nothing runs, and {{name}} stops this turn",
-        "shortcut": "Press {{key}}"
+        "stopHint": "Nothing runs, and {{name}} stops this turn"
       },
       "event": {
         "approved": "You approved: {{summary}}",

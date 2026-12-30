@@ -52,7 +52,6 @@ import {
   ApprovalCommand,
   ApprovalFile,
   ApprovalPanel,
-  ComposerApproval,
   QuestionOwnAnswer,
   QuestionPanel,
 } from '@oppenheimer/design-system-web/chat-decisions';
@@ -65,7 +64,7 @@ import {
   ChatSuggestion,
   ChatSuggestions,
 } from '@oppenheimer/design-system-web/chat-elements';
-import { Composer, ComposerFile } from '@oppenheimer/design-system-web/composer';
+import { ComposerFile } from '@oppenheimer/design-system-web/composer';
 import {
   ChatEmptyState,
   ChatHeader,
@@ -871,9 +870,9 @@ function ChatStackBody() {
 // Decisions
 
 const APPROVAL_CHOICES = [
-  { label: 'Yes', description: 'Run it once', tone: 'primary' as const },
+  { label: 'Yes', description: 'Run it once' },
   { label: 'Yes, and don’t ask again', description: 'for pnpm test in this project' },
-  { label: 'No, and tell the agent what to do differently', tone: 'danger' as const },
+  { label: 'No, and tell the agent what to do differently' },
 ];
 
 function ChatDecisionsBody() {
@@ -900,14 +899,14 @@ function ChatDecisionsBody() {
         </div>
         <ApprovalPanel
           title={kind === 'command' ? 'Run this command?' : kind === 'file' ? 'Apply these changes?' : 'Allow computer use?'}
-          tool={kind === 'command' ? 'Bash' : kind === 'file' ? 'Edit' : 'Computer'}
-          position="1/2"
+          header={kind === 'command' ? 'Bash' : kind === 'file' ? 'Edit' : 'Computer'}
+          end="1/2"
           detail={detail}
           choices={APPROVAL_CHOICES}
           onChoose={() => {}}
         />
       </div>
-      <ComposerApprovalDemo />
+      <BotApprovalDemo />
       <QuestionPanel
         header="Base branch"
         question="Which branch should the pull request target?"
@@ -970,29 +969,22 @@ function QuestionPanelSeveralDemo() {
   );
 }
 
-function ComposerApprovalDemo() {
-  const [draft, setDraft] = React.useState('');
+function BotApprovalDemo() {
   return (
-    <Composer
-      value={draft}
-      onValueChange={setDraft}
-      onSubmit={() => setDraft('')}
-      minRows={1}
-      placeholder="Or tell Release Bot what to do instead"
-      above={
-        <ComposerApproval
-          reason="Ask for approval is on"
-          title="Tag v0.9.0 and push it?"
-          tool="Bash"
-          detail={<ApprovalCommand>git tag v0.9.0 && git push origin v0.9.0</ApprovalCommand>}
-          choices={[
-            { label: 'Approve', description: 'Run it this once' },
-            { label: 'Always allow', description: 'Tags on release branches, for this bot' },
-            { label: 'Deny', description: 'Stop, keep the tag local' },
-          ]}
-          onChoose={() => {}}
-        />
-      }
+    <ApprovalPanel
+      header="Release Bot wants to do this"
+      end="push_tag"
+      title="Tag v0.9.0 and push it?"
+      caution="A pushed tag starts the release"
+      choices={[
+        { label: 'Approve once', shortcut: 'Y' },
+        { label: 'Always allow', shortcut: 'A' },
+        { label: 'Deny', description: 'Release Bot is told why and carries on', shortcut: 'N' },
+      ]}
+      picked={0}
+      disabled
+      onChoose={() => {}}
+      foot={<span className="flex-1">Approving…</span>}
     />
   );
 }
@@ -1352,8 +1344,8 @@ export function ChatSection() {
         id="chatdecisions"
         title="Decisions"
         meta="chat-decisions.tsx"
-        desc="A blocking request takes the composer's place as a card. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and numbered choices, recommended first in blue and stop-everything last in red. QuestionPanel asks a question; each option is a letter on a soft tile, a pick takes the wash and a check, and the person may type their own answer. ComposerApproval is the same request fused onto a bot's composer (Composer above), under a Needs input line, so the person can answer it another way. The number keys (and a question's letters) pick a row, only while focus is inside the card. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
-        code={`<ApprovalPanel title="Run this command?" tool="Bash" detail={<ApprovalCommand>pnpm test</ApprovalCommand>} choices={choices} onChoose={answer} />`}
+        desc="A blocking request takes the composer's place as a card, or stands over a bot's composer. ApprovalPanel asks may the agent do this, with what it would touch (a command, a file, an app) and one row per choice, each on its key, recommended first and stop-everything last; a caution marks a request worth a second look. QuestionPanel asks a question; its options are lettered, a pick takes the wash and a check, and the person may type their own answer. The panel's own keys (numbers, a question's letters) pick a row only while focus is inside the card; a choice with a `shortcut` shows that key, and whoever draws the panel listens for it. Where the agent allows several answers, QuestionPanel takes the set of picks and each row toggles."
+        code={`<ApprovalPanel header="Bash" title="Run this command?" detail={<ApprovalCommand>pnpm test</ApprovalCommand>} choices={choices} onChoose={answer} />`}
       >
         <ChatDecisionsDemo />
       </Spec>

@@ -1,7 +1,10 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
 import { PutInboxMarksCommand } from '../put-inbox-marks.command';
 import { PutInboxMarksCommandHandler } from '../put-inbox-marks.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
  * POST /inbox/marks/batch, a bulk action from the Inbox: one request marks a
@@ -17,7 +20,10 @@ function setup() {
   };
   return {
     marks,
-    handler: new PutInboxMarksCommandHandler(inboxMarkRepositoryFake(marks)),
+    handler: new PutInboxMarksCommandHandler(
+      inboxMarkRepositoryFake(marks),
+      new FakeClock(Time.fromDate(NOW)),
+    ),
   };
 }
 
@@ -45,6 +51,16 @@ describe('PutInboxMarksCommandHandler', () => {
     expect(stored.every((mark) => mark.domainEvents.length === 1)).toBe(true);
   });
 
+  it('snoozes every occurrence until a time still ahead', async () => {
+    const { marks, handler } = setup();
+    const until = new Date('2026-12-01T10:00:00.001Z');
+    await handler.execute(command({ mark: 'snoozed', until }));
+    expect(marks.upsertAll.mock.calls[0][0]).toMatchObject([
+      { mark: 'snoozed', until },
+      { mark: 'snoozed', until },
+    ]);
+  });
+
   it("clears the caller's marks on every occurrence when the mark is null", async () => {
     const { marks, handler } = setup();
     await handler.execute(command({ mark: null }));
@@ -56,11 +72,7 @@ describe('PutInboxMarksCommandHandler', () => {
     ['TENANT_001', 'a request in no workspace', { organizationId: null }],
     ['INBOX_002', 'one key no occurrence has', { itemKeys: ['run:r-1', 'not/a key'] }],
     ['INBOX_002', 'one bad key while clearing', { mark: null, itemKeys: ['run:r-1', 'nope'] }],
-    [
-      'INBOX_003',
-      'a snooze that has already ended',
-      { mark: 'snoozed' as const, until: new Date(Date.now() - 1000) },
-    ],
+    ['INBOX_003', 'a snooze that ends this instant', { mark: 'snoozed' as const, until: NOW }],
   ])('refuses with %s for %s, and writes none of them', async (code, _, overrides) => {
     const { marks, handler } = setup();
     await expect(handler.execute(command(overrides))).rejects.toMatchObject({ code });

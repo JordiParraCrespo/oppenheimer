@@ -195,11 +195,11 @@ export class HostEntity extends VersionedAggregateRoot<HostProps> {
     return this.props.publicKeyFingerprint === fingerprint;
   }
 
-  rename(name: string): void {
+  rename(name: string, now: Date): void {
     const from = this.props.name;
     if (from === name) return;
     this.props.name = name;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     this.addEvent(
       new HostRenamedDomainEvent({
@@ -217,10 +217,10 @@ export class HostEntity extends VersionedAggregateRoot<HostProps> {
    * already did: the console unpairs a machine it no longer trusts, and the
    * machine itself says so when the runner is uninstalled.
    */
-  unpair(at: Date = new Date(), { wipe = false }: { wipe?: boolean } = {}): void {
+  unpair(now: Date, { wipe = false }: { wipe?: boolean } = {}): void {
     if (this.props.unpairedAt) return;
-    this.props.unpairedAt = at;
-    this.setUpdatedAt(at);
+    this.props.unpairedAt = now;
+    this.setUpdatedAt(now);
     this.validate();
     this.addEvent(
       new HostUnpairedDomainEvent({

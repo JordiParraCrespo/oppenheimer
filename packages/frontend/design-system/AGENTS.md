@@ -323,9 +323,8 @@ sentence still holds:
   request takes the composer's place (`ApprovalPanel`, `QuestionPanel`),
   and its number keys (a question's letters too) pick only while focus is
   inside it. In a bot's chat
-  the request fuses onto the composer instead (`ComposerApproval` in
-  `ChatComposer`'s `above`, under a Needs input line), so it can be answered
-  in words.
+  the request stands over the composer instead, so it can be answered in
+  words, and an approval's rows carry their own keys (`shortcut`).
 - **A bot's chat is the Bots frame and AI Elements.** Your turns are
   28px bubbles, their time and copy on hover; the bot's answer has no
   header: a `Trace` line per tool call at 13px in subtle ink, under the reply, each

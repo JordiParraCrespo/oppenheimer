@@ -145,10 +145,9 @@ export class HostRepository
    */
   async save(entity: HostEntity): Promise<HostEntity> {
     const entries = entity.timelineEntries();
-    const at = new Date();
     await this.outbox.writeWithEvents([entity], async (manager) => {
       await writeVersioned(manager, HostOrmEntity, entity, this.mapper.toPersistence(entity));
-      await this.metadata.insertTimeline(manager, entity.id, entries, at);
+      await this.metadata.insertTimeline(manager, entity.id, entries, entity.updatedAt);
       if (entries.some((entry) => entry.kind === 'unpaired')) {
         await this.metadata.clearCurrentNetwork(manager, entity.id);
       }

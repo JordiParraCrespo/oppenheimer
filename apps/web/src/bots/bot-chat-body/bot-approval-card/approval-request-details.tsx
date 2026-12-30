@@ -17,9 +17,11 @@ export function ApprovalRequestDetails({ details }: { details: BotApprovalDetail
   const { t } = useTranslation();
   return (
     <>
-      {details.reviewNote ? <Callout>{details.reviewNote}</Callout> : null}
+      {details.reviewNote ? <Callout className="-mx-2.5">{details.reviewNote}</Callout> : null}
       {details.sharesOutside ? (
-        <p className="m-0 text-xs text-fg-muted">{t('bots.chat.approval.sharesOutside')}</p>
+        <p className="m-0 text-[13.5px] text-fg-muted leading-normal">
+          {t('bots.chat.approval.sharesOutside')}
+        </p>
       ) : null}
       <Disclosure>
         <DisclosureTrigger tone="muted">{t('bots.chat.approval.fullRequest')}</DisclosureTrigger>

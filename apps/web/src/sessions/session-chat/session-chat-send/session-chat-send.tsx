@@ -57,7 +57,7 @@ import { SessionChatComposer } from './session-chat-composer';
  * While it waits on a permission (`pendingPermission`: the dialog on the
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
- * filled, until the transcript gives that call its result or a moment after
+ * marked, until the transcript gives that call its result or a moment after
  * the dialog left the terminal (`usePermissionAnswer`). An answer that did
  * not go through after all is let go of, and the card asks again (`giveAnswer`).
  *
