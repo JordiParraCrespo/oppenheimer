@@ -1,4 +1,4 @@
-import { mcpServerOf, TOOL_FAILURE_RATE_MIN_CALLS } from '@oppenheimer/shared';
+import { mcpServerOf, TOOL_FAILURE_RATE_MIN_CALLS, TOOL_RANKED_ROWS } from '@oppenheimer/shared';
 import type { AnalyticsSourceName } from './analytics-report.policy';
 
 /** One project's calls of one tool in one day, from the sessions' meter. */
@@ -76,9 +76,6 @@ export interface ToolReport {
   failing: FailingToolRow[];
   servers: ServerRow[];
 }
-
-/** How many rows each of the Tools page's ranked lists holds. */
-export const TOOL_RANKED_ROWS = 8;
 
 const byName = (a: ToolRow, b: ToolRow) =>
   a.tool.localeCompare(b.tool) || a.source.localeCompare(b.source);

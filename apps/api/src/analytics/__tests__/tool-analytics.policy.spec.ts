@@ -1,10 +1,10 @@
+import { TOOL_RANKED_ROWS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { breakdownPage } from '../domain/analytics-breakdown.policy';
 import {
   failingTools,
   grownTools,
   type SessionToolDayRow,
-  TOOL_RANKED_ROWS,
   type ToolRow,
   toolReport,
 } from '../domain/tool-analytics.policy';

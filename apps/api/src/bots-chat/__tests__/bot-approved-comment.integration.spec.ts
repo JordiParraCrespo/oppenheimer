@@ -23,8 +23,6 @@ import { FindIssueQuery } from '../../github/queries/find-issue/find-issue.query
 import { AddPullRequestCommentCommand } from '../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';
 import { BotApprovedCallResolver } from '../application/approvals/bot-approved-call.resolver';
-import { BotIssueToolsFactory } from '../application/github/bot-issue-tools.factory';
-import { BotPullRequestToolsFactory } from '../application/github/bot-pull-request-tools.factory';
 import { RunApprovedCallCommand } from '../commands/run-approved-call/run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../commands/run-approved-call/run-approved-call.command-handler';
 import { BotApprovalMapper } from '../database/bot-approval.mapper';
@@ -39,6 +37,12 @@ import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import type { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import {
+  botRepositoryLookupResolverFake,
+  botSessionWatchResolverFake,
+} from '../modules/work/__tests__/work-collaborators.spec-support';
+import { BotIssueToolsFactory } from '../modules/work/application/github/bot-issue-tools.factory';
+import { BotPullRequestToolsFactory } from '../modules/work/application/github/bot-pull-request-tools.factory';
 import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
   botTurnRepository,
@@ -53,8 +57,6 @@ import {
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
-  botRepositoryLookupResolverFake,
-  botSessionWatchResolverFake,
 } from './bots-chat-collaborators.spec-support';
 
 /**

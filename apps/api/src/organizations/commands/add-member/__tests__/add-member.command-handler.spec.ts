@@ -12,7 +12,7 @@ describe('AddMemberCommandHandler', () => {
     organizationId: 'org1',
     userId: 'u1',
     role: 'member',
-    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+    createdAt: '2024-01-01T00:00:00.000Z',
     user: null,
   };
   const input = { userId: 'u1', role: 'member' as const, teamId: 'team1' };

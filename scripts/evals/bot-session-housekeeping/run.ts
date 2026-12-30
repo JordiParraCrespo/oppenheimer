@@ -31,16 +31,16 @@ import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotSessionEvent } from '@oppenheimer/shared';
-import {
-  type SessionWake,
-  sessionWakePrompt,
-  sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { sessionWakePrompt } from '../../../apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy';
+import {
+  type SessionWake,
+  sessionWakeText,
+} from '../../../apps/api/src/bots-chat/modules/work/domain/subscriptions/bot-subscription.policy';
 import { CloseSessionCommand } from '../../../apps/api/src/sessions/commands/close-session/close-session.command';
 import { actualTurn, type Turn, transport, turnLine } from '../bot-turn';
 import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot-workspace';

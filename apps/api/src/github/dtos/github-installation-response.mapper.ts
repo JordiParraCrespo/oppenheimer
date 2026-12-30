@@ -43,9 +43,9 @@ export class GithubInstallationResponseMapper
     dto.accountType = entity.accountType;
     dto.repositorySelection = entity.repositorySelection;
     dto.installedByUserId = entity.installedByUserId;
-    dto.suspendedAt = entity.suspendedAt;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.suspendedAt = entity.suspendedAt?.toISOString() ?? null;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 

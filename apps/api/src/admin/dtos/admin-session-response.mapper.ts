@@ -13,10 +13,10 @@ export class AdminSessionResponseMapper {
     return {
       id: session.id,
       userId: session.userId,
-      expiresAt: session.expiresAt,
+      expiresAt: session.expiresAt.toISOString(),
       ipAddress: session.ipAddress,
       userAgent: session.userAgent,
-      createdAt: session.createdAt,
+      createdAt: session.createdAt.toISOString(),
     };
   }
 

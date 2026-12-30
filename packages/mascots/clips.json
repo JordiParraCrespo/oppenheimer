@@ -1,0 +1,98 @@
+{
+  "meitner": {
+    "idle": "00243ae680",
+    "idle-face": "c2bfb09eea",
+    "working": "c19cf78acd",
+    "working-face": "bd484e9afe",
+    "needs": "61f0b38e68",
+    "needs-face": "f9fdad80c2",
+    "asleep": "c20d00dda2",
+    "asleep-face": "1a90591b96",
+    "waking": "501a72dc3b",
+    "waking-face": "916fcbf1b7"
+  },
+  "oppie": {
+    "idle": "e0bb70b343",
+    "idle-face": "a372128d59",
+    "working": "76346f46a7",
+    "working-face": "6101760581",
+    "needs": "e9c13cdbb9",
+    "needs-face": "bb09763643",
+    "asleep": "571c9d6e73",
+    "asleep-face": "9ca9640ff0",
+    "waking": "8b73a77915",
+    "waking-face": "26080ebc8a"
+  },
+  "albert": {
+    "idle": "196b1d0493",
+    "idle-face": "71f3ea849a",
+    "working": "57ded4d9d2",
+    "working-face": "97ce2f3d50",
+    "needs": "2a6d7047a1",
+    "needs-face": "55f5563749",
+    "asleep": "6362839f21",
+    "asleep-face": "5ee758c244",
+    "waking": "607ab3290b",
+    "waking-face": "def032dea8"
+  },
+  "bohr": {
+    "idle": "42f7b21625",
+    "idle-face": "873226c8bf",
+    "working": "4d1b277322",
+    "working-face": "274bf18ad8",
+    "needs": "154e85a552",
+    "needs-face": "e738a44ac6",
+    "asleep": "d96acc4f24",
+    "asleep-face": "fcbfc306d7",
+    "waking": "22423f681f",
+    "waking-face": "818745622c"
+  },
+  "curie": {
+    "idle": "4fc310d7d3",
+    "idle-face": "07f8ddeabe",
+    "working": "1c3630bcba",
+    "working-face": "0d24b92b29",
+    "needs": "e0e0f17450",
+    "needs-face": "844102d69d",
+    "asleep": "78c381b1f3",
+    "asleep-face": "70719e3d77",
+    "waking": "2733da330d",
+    "waking-face": "3fa3386679"
+  },
+  "noether": {
+    "idle": "e5c90ca1fe",
+    "idle-face": "ea0839e608",
+    "working": "6b8b26131a",
+    "working-face": "6c320abd85",
+    "needs": "8c5e5f43eb",
+    "needs-face": "2ef7977025",
+    "asleep": "9c3bf0db15",
+    "asleep-face": "82ac24176c",
+    "waking": "5033076549",
+    "waking-face": "c942340f77"
+  },
+  "feynman": {
+    "idle": "707dff3918",
+    "idle-face": "7bbd7f9bd6",
+    "working": "8510bd6e68",
+    "working-face": "16ecb2f2aa",
+    "needs": "32a05dbc92",
+    "needs-face": "2d2e6d250e",
+    "asleep": "a3b7c1dc1f",
+    "asleep-face": "e4fd40fa64",
+    "waking": "a4ea8b539a",
+    "waking-face": "f9d5dc9fef"
+  },
+  "wu": {
+    "idle": "ca02a9856e",
+    "idle-face": "c0d4f80f60",
+    "working": "613b09fde5",
+    "working-face": "2c15db5091",
+    "needs": "6ae79a3401",
+    "needs-face": "a9164c8f91",
+    "asleep": "b5dd3a8460",
+    "asleep-face": "c368d70466",
+    "waking": "8fbc60ebb6",
+    "waking-face": "2d2c5a45ab"
+  }
+}

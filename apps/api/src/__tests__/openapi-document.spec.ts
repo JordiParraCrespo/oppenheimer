@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asDocumentedTypes,
   operationIdFor,
+  withDescribedRefs,
   withGuardRefusals,
   withNullInEnums,
   withoutJsonSchema2020,
@@ -86,6 +87,29 @@ describe('withoutJsonSchema2020', () => {
     });
     const properties = { contentEncoding: { type: 'string' } };
     expect(withoutJsonSchema2020(properties)).toEqual(properties);
+  });
+
+  it('drops the propertyNames of a record and keeps a property of that name', () => {
+    expect(
+      withoutJsonSchema2020({ propertyNames: { type: 'string' }, additionalProperties: {} }),
+    ).toEqual({ additionalProperties: {} });
+    const properties = { propertyNames: { type: 'array' } };
+    expect(withoutJsonSchema2020(properties)).toEqual(properties);
+  });
+});
+
+/** The client's comments come from these descriptions, and a 3.0 reader drops what is beside a `$ref`. */
+describe('withDescribedRefs', () => {
+  const $ref = '#/components/schemas/HostStatus';
+
+  it('keeps the description of a field that is another schema', () => {
+    expect(withDescribedRefs({ status: { $ref, description: 'One word.' } })).toEqual({
+      status: { description: 'One word.', allOf: [{ $ref }] },
+    });
+  });
+
+  it('leaves a bare reference as it is', () => {
+    expect(withDescribedRefs({ items: { $ref } })).toEqual({ items: { $ref } });
   });
 });
 

@@ -2,6 +2,7 @@ package antigravity
 
 import (
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -58,6 +59,15 @@ type reading struct {
 	prompt int
 	open   string
 	openAt string
+	// last is the step index of the last line read, and retried the error of
+	// the request agy is trying again, "" for none.
+	last    int
+	retried string
+	// compacts is whether the last prompt was `/compact`, whose turn ends on
+	// the checkpoint; one agy writes by itself is in the middle of a turn.
+	compacts bool
+	// paged is whether a page is read, not the chat view followed.
+	paged bool
 	// stopped is whether the turn stands on a call the person stopped. It ends
 	// there if agy goes idle or takes another prompt, but agy may also answer
 	// it and go on, so the end waits for which.
@@ -78,13 +88,31 @@ func (c *reading) Reads(path string) {
 // LineAt implements chat.LinePlacer.
 func (c *reading) LineAt(at int64) { c.at = at }
 
-// EndTurn implements chat.TurnEnder: the prompt that opens the next turn says
-// a call the person stopped ended this one.
-func (c *reading) EndTurn() [][]byte {
-	if !c.stopped {
+// EndTurn implements chat.TurnEnder.
+func (c *reading) EndTurn(next []byte) [][]byte {
+	var prompt record
+	if json.Unmarshal(next, &prompt) != nil {
 		return nil
 	}
-	return interrupted(c.open, c.openAt)
+	return c.endedBy(prompt, c.last, c.retried)
+}
+
+// endedBy is how the turn read ended when prompt is what follows it: agy says
+// nothing of a turn stopped or failed until then. last and retried are as the
+// turn's last line left them.
+func (c *reading) endedBy(prompt record, last int, retried string) [][]byte {
+	if c.stopped {
+		return interrupted(c.open, c.openAt)
+	}
+	if c.open == "" {
+		return nil
+	}
+	out := c.failure(last, prompt.StepIndex)
+	if out == nil && retried != "" {
+		// No error ended it, so the person did, between two tries.
+		out = interrupted(c.open, c.openAt)
+	}
+	return out
 }
 
 func (c *reading) Line(raw []byte, max int) [][]byte {
@@ -97,13 +125,22 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		id = "agy:line-" + strconv.FormatInt(c.at, 10)
 	}
 
+	last, retried := c.last, c.retried
+	c.last, c.retried = step.StepIndex, ""
+
 	switch {
+	case !c.paged && step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE" && attempt.MatchString(step.Error):
+		// agy tries again, so the turn goes on; its screen says so meanwhile.
+		// A page has no screen beside it, so there each try is said.
+		c.retried = step.Error
+		return nil
 	case step.typed():
+		out := c.endedBy(step, last, retried)
 		c.pending = nil
 		c.seenPlanner = true
 		c.prompt = step.StepIndex
-		out := c.EndTurn()
 		c.leaveOpen(id, step)
+		c.compacts = strings.HasPrefix(userText(step.Content), "/compact")
 		return append(out, c.userInput(id, step, max)...)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
@@ -129,6 +166,9 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		c.open, c.stopped = "", false
 		return c.systemStep(id, step, max)
 	case step.Source == "SYSTEM":
+		if step.Type == "CHECKPOINT" && c.compacts {
+			c.open, c.compacts = "", false
+		}
 		return c.systemStep(id, step, max)
 	}
 	return nil
@@ -153,7 +193,8 @@ func (c *reading) leaveOpen(id string, step record) {
 // Quiet ends a turn whose end agy never wrote: stopped before its first step,
 // a tool declined, a model that failed. The chat would wait on that turn, and
 // hold every message sent after it, until the next prompt typed in the
-// terminal. agy's summary row says it is idle, and has taken that prompt.
+// terminal. agy's summary row says it is idle, and has taken that prompt; its
+// database says whether it failed.
 func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	if c.open == "" || c.conversation == "" || since < stopQuiet {
 		return nil
@@ -163,17 +204,24 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	}
 	c.dbAt = time.Now()
 	status, input, ok := summaryRun(c.home, c.conversation)
-	if ok && status != idleStatus || !ok && !c.stopped {
+	if ok && status != idleStatus || !ok && !c.stopped && c.retried == "" {
 		return nil
 	}
 	// agy 1.6 writes no index for a conversation's first prompt: it stays -1.
 	if ok && input < c.prompt && c.prompt != 0 {
 		return nil
 	}
-	id := c.open
-	c.open, c.stopped = "", false
+	id, retried := c.open, c.retried
+	c.open, c.stopped, c.retried = "", false, ""
+	if out := c.failure(c.last, math.MaxInt32); out != nil {
+		return out
+	}
+	at := time.Now().Add(-since).UTC().Format(time.RFC3339)
+	if !ok && retried != "" {
+		return failed(id+":failed", at, retried)
+	}
 	// The step says when it began; agy last wrote when it ended.
-	return interrupted(id, time.Now().Add(-since).UTC().Format(time.RFC3339))
+	return interrupted(id, at)
 }
 
 func (*reading) Holds() bool { return false }
