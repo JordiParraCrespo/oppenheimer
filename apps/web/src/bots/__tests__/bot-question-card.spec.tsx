@@ -1,100 +1,120 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotQuestionCard } from '../bot-chat-body/bot-question-card';
 
 /**
- * A bot's card of questions. What breaks this: a card drawn when nothing
- * waits; answers or a dismissal sent to another card, or through the
- * approval decision (a card of questions is never approved).
+ * A bot's card of questions, with the real picker over a fake API. What
+ * breaks this: a card drawn when nothing waits; answers or a dismissal sent to
+ * another card; what was written lost to a send the API refused, or still kept
+ * once it took one; or the next card opening on the answers of the last.
  */
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
 }));
 
-const state = vi.hoisted(() => ({
-  card: null as null | { id: string; questions: { question: string }[] },
-  answer: vi.fn(async () => ({})),
-  dismiss: vi.fn(async () => ({})),
-  went: [] as boolean[],
-}));
+const cardOf = (id: string, question: string) => ({
+  id,
+  questions: [
+    {
+      header: null,
+      question,
+      multiSelect: false,
+      options: [
+        { label: 'acme/web', description: null },
+        { label: 'acme/api', description: null },
+      ],
+    },
+  ],
+});
 
-vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBotPendingQuestion: () => ({ data: state.card, refetch: vi.fn() }),
-  useAnswerBotQuestion: () => ({ mutateAsync: state.answer, error: null, reset: vi.fn() }),
-  useDismissBotQuestion: () => ({ mutateAsync: state.dismiss, error: null, reset: vi.fn() }),
-}));
+let waiting: ReturnType<typeof cardOf> | null;
+const answerQuestion = vi.fn(async (..._args: unknown[]) => ({}));
+const dismissQuestion = vi.fn(async (..._args: unknown[]) => ({}));
+const app = kernelResolving((token) =>
+  token === 'BotsRepository'
+    ? { findPendingQuestion: async () => waiting, answerQuestion, dismissQuestion }
+    : { capture: () => undefined, findAll: async () => [] },
+);
 
-vi.mock('@oppenheimer/frontend-web', () => ({
-  ErrorAlert: () => null,
-  // The picker is the kit's, with its own spec; this one is how the card wires it.
-  ChatQuestionPicker: ({
-    questions,
-    card,
-    onAnswer,
-    onDismiss,
-  }: {
-    questions: { question: string }[];
-    card: { chatId: string; cardId: string };
-    onAnswer: (answers: { picks: number[]; other: string | null }[]) => Promise<boolean>;
-    onDismiss: () => Promise<boolean>;
-  }) => (
-    <div data-testid="picker" data-kept={`${card.chatId}/${card.cardId}`}>
-      {questions.map((question) => (
-        <p key={question.question}>{question.question}</p>
-      ))}
-      <button
-        type="button"
-        onClick={async () => {
-          state.went.push(await onAnswer([{ picks: [1], other: 'and tag it' }]));
-        }}
-      >
-        answer
-      </button>
-      <button type="button" onClick={() => void onDismiss()}>
-        dismiss
-      </button>
-    </div>
-  ),
-}));
+const kept = (botId: string) => accountStorage.getItem(`oppenheimer.question-draft.${botId}`);
+const open = (botId: string) =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <OppenheimerProvider app={app}>
+        <BotQuestionCard botId={botId} />
+      </OppenheimerProvider>
+    </QueryClientProvider>,
+  );
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: `common.chat.question.${name}` }));
+  });
+const write = (value: string) => fireEvent.change(field(), { target: { value } });
 
+beforeEach(() => {
+  activeAccountStore.setState({ accountId: 'account-1' });
+  waiting = cardOf('q-1', 'Which repository?');
+});
 afterEach(() => {
   cleanup();
-  state.card = null;
-  state.went = [];
-  state.answer.mockReset().mockResolvedValue({});
-  state.dismiss.mockReset().mockResolvedValue({});
+  answerQuestion.mockReset().mockResolvedValue({});
+  dismissQuestion.mockReset().mockResolvedValue({});
 });
 
 describe('BotQuestionCard', () => {
-  it('draws nothing while no card of questions waits', () => {
-    const { container } = render(<BotQuestionCard botId="bot-1" />);
+  it('draws nothing while no card of questions waits', async () => {
+    waiting = null;
+    const { container } = open('bot-1');
+    await act(async () => {});
     expect(container.innerHTML).toBe('');
   });
 
-  it('sends the answers, or a dismissal, to this card', () => {
-    state.card = { id: 'q-2', questions: [{ question: 'Which repository?' }] };
-    render(<BotQuestionCard botId="bot-1" />);
-    expect(screen.getByText('Which repository?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'answer' }));
-    expect(state.answer).toHaveBeenLastCalledWith({
-      id: 'bot-1',
-      questionId: 'q-2',
-      answers: [{ picks: [1], other: 'and tag it' }],
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'dismiss' }));
-    expect(state.dismiss).toHaveBeenLastCalledWith({ id: 'bot-1', questionId: 'q-2' });
+  it('keeps a refused answer beside its error, and forgets it once the API takes it', async () => {
+    open('bot-2');
+    await screen.findByText('Which repository?');
+    write('both, and tag them');
+    answerQuestion.mockRejectedValueOnce(new Error('refused'));
+    await press('submit');
+    await screen.findByRole('alert');
+    expect(field().value).toBe('both, and tag them');
+    expect(kept('bot-2')).toContain('both, and tag them');
+
+    await press('submit');
+    expect(answerQuestion).toHaveBeenLastCalledWith('bot-2', 'q-1', [
+      { picks: [], other: 'both, and tag them' },
+    ]);
+    await waitFor(() => expect(kept('bot-2')).toBeNull());
   });
 
-  // What breaks this: a send the API refused told to the picker as gone, which
-  // then forgets the answers and never takes another press.
-  it('keeps the answers under this bot and card, and says whether they landed', async () => {
-    state.card = { id: 'q-2', questions: [{ question: 'Which repository?' }] };
-    render(<BotQuestionCard botId="bot-1" />);
-    expect(screen.getByTestId('picker').dataset.kept).toBe('bot-1/q-2');
-    state.answer.mockRejectedValueOnce(new Error('refused'));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'answer' })));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'answer' })));
-    expect(state.went).toEqual([false, true]);
+  it('keeps the answers when the API refuses the dismissal', async () => {
+    open('bot-3');
+    await screen.findByText('Which repository?');
+    write('both');
+    dismissQuestion.mockRejectedValueOnce(new Error('refused'));
+    await press('dismiss');
+    expect(dismissQuestion).toHaveBeenLastCalledWith('bot-3', 'q-1');
+    await screen.findByRole('alert');
+    expect(field().value).toBe('both');
+    expect(kept('bot-3')).toContain('both');
+  });
+
+  it('opens the next card blank and ready to answer', async () => {
+    open('bot-4');
+    await screen.findByText('Which repository?');
+    write('both');
+    waiting = cardOf('q-2', 'Which branch?');
+    await press('submit');
+    await screen.findByText('Which branch?');
+    expect(field().value).toBe('');
+    expect(field().disabled).toBe(false);
   });
 });

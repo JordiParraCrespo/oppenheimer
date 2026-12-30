@@ -99,6 +99,23 @@ describe('storedTexts', () => {
 
     expect(asSecond).toBe('same words');
     expect(texts.read('a')).toBe('');
+    // The browser's copy too, which is what a reload reads.
+    const reloaded = storedTexts('oppenheimer.test.');
+    expect(reloaded.read('a')).toBe('');
+    activeAccountStore.setState({ accountId: 'account-2' });
+    expect(reloaded.read('a')).toBe('same words');
+    activeAccountStore.setState({ accountId: 'account-1' });
+  });
+
+  // What breaks this: a task written in one tab of New session replacing, key
+  // by key, another task being written in a second one.
+  it('leaves this tab its own text where tabs are not to follow each other', () => {
+    const texts = storedTexts('oppenheimer.test.', { follow: false });
+    texts.write('a', 'this task');
+    const key = accountStorage.keyOf('oppenheimer.test.a') ?? '';
+    window.localStorage.setItem(key, 'another task');
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+    expect(texts.read('a')).toBe('this task');
   });
 
   it('keeps the text in memory when storage is blocked', () => {

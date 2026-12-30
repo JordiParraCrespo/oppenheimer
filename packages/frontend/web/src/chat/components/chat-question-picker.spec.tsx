@@ -17,6 +17,8 @@ const asks = (question: string) => ({
   ],
 });
 const field = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+const option = (name: RegExp) => screen.getByRole('button', { name });
+const previous = () => option(/question\.previous/);
 const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: /submit|sending/ });
 
 afterEach(() => {
@@ -148,5 +150,153 @@ describe('ChatQuestionPicker', () => {
       { picks: [], other: 'later' },
       { picks: [1], other: null },
     ]);
+  });
+
+  // What breaks this: the first letter of a message, or ⌘C, sent as the answer.
+  it('sends nothing on a letter alone: it marks the option, and Enter on it sends', () => {
+    const onAnswer = vi.fn(() => true);
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?')]}
+        onAnswer={onAnswer}
+        onDismiss={() => true}
+      />,
+    );
+    for (const held of ['metaKey', 'ctrlKey', 'altKey']) {
+      fireEvent.keyDown(option(/Yes/), { key: 'b', [held]: true });
+    }
+    expect(option(/No/).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(option(/Yes/), { key: 'b' });
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(option(/No/).getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(option(/No/));
+    fireEvent.click(option(/No/));
+    expect(onAnswer).toHaveBeenCalledWith([{ picks: [1], other: null }]);
+  });
+
+  it('is answered at once by its number', () => {
+    const onAnswer = vi.fn(() => true);
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?')]}
+        onAnswer={onAnswer}
+        onDismiss={() => true}
+      />,
+    );
+    fireEvent.keyDown(option(/Yes/), { key: '2' });
+    expect(onAnswer).toHaveBeenCalledWith([{ picks: [1], other: null }]);
+  });
+
+  // What breaks this: a question come back to with the focus on an option, so
+  // the next letter replaces the words written there.
+  it('goes back to a question on the words written there, and keeps the other answers', () => {
+    const onAnswer = vi.fn(() => true);
+    render(
+      <ChatQuestionPicker
+        questions={[asks('Ship it?'), asks('Tag it?')]}
+        onAnswer={onAnswer}
+        onDismiss={() => true}
+      />,
+    );
+    fireEvent.change(field(), { target: { value: 'after lunch' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    fireEvent.click(option(/No/));
+    previous().focus();
+    fireEvent.click(previous());
+    expect(screen.getByText('Ship it?')).toBeTruthy();
+    expect(field().value).toBe('after lunch');
+    expect(document.activeElement).toBe(field());
+    fireEvent.change(field(), { target: { value: 'after dinner' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    fireEvent.click(submit());
+    expect(onAnswer).toHaveBeenCalledWith([
+      { picks: [], other: 'after dinner' },
+      { picks: [1], other: null },
+    ]);
+  });
+
+  // What breaks this: a card with kept words taking the focus from a message
+  // being written, the rest of which then goes into the answer.
+  it('opens on the words kept, but not over a message being written', () => {
+    keepQuestionDraft(card, { index: 0, answers: [{ picks: [], other: 'later' }] });
+    const picker = (
+      <ChatQuestionPicker
+        card={card}
+        questions={[asks('Ship it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />
+    );
+    const composer = document.createElement('textarea');
+    document.body.append(composer);
+    composer.value = 'please ';
+    composer.focus();
+    render(picker);
+    expect(document.activeElement).toBe(composer);
+    composer.remove();
+    cleanup();
+    render(picker);
+    expect(document.activeElement).toBe(field());
+    expect(field().selectionStart).toBe('later'.length);
+  });
+
+  // What breaks this: a Dismiss that looks dead while the server is asked, and
+  // an answer sent to a card that is being dismissed.
+  it('holds the card while a dismissal is on its way, and gives it back refused', async () => {
+    let settle: (went: boolean) => void = () => {};
+    const onAnswer = vi.fn(() => true);
+    const onDismiss = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    render(
+      <ChatQuestionPicker
+        card={card}
+        questions={[asks('Ship it?')]}
+        onAnswer={onAnswer}
+        onDismiss={onDismiss}
+      />,
+    );
+    fireEvent.change(field(), { target: { value: 'later' } });
+    const dismiss = option(/question\.dismiss/);
+    fireEvent.click(dismiss);
+    fireEvent.click(dismiss);
+    fireEvent.click(submit());
+    fireEvent.click(option(/Yes/));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onAnswer).not.toHaveBeenCalled();
+    // As a browser does to a control that is disabled under the focus.
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => settle(false));
+    expect(field().value).toBe('later');
+    expect(document.activeElement).toBe(field());
+    fireEvent.click(submit());
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: what the agent said before its question, or the option
+  // it would take, left off the card.
+  it('draws what was said before the question, and marks the recommended option', () => {
+    render(
+      <ChatQuestionPicker
+        questions={[
+          {
+            ...asks('Two branches are open. Which one should it target?'),
+            options: [
+              { label: 'main (Recommended)', description: null },
+              { label: 'next', description: null },
+            ],
+          },
+        ]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />,
+    );
+    expect(screen.getByText('Two branches are open.')).toBeTruthy();
+    expect(screen.getByText('Which one should it target?')).toBeTruthy();
+    expect(screen.getByText('main')).toBeTruthy();
+    expect(screen.getAllByText('common.chat.question.recommended')).toHaveLength(1);
   });
 });

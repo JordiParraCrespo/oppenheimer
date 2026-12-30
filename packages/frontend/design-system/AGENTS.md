@@ -21,8 +21,9 @@ sentence still holds:
 
 - **Colour is rationed.** One blue for actions (`--primary`), one for links
   (`--link`). Status hues (green, amber, red) appear only as run state, never
-  as decoration and never as a CTA. Everything else is achromatic. One primary
-  button per view.
+  as decoration and never as a CTA. Everything else is achromatic, but for the
+  chip on the option an agent recommends (`QuestionPanel`), in `--info`. One
+  primary button per view.
 - **Two layers of colour.** The raw palette (`--op-gray-500`, `--op-blue-500`)
   is never referenced in product code. Semantic aliases (`--fg-muted`,
   `--card`, `--border-subtle`) re-point under `.dark` / `[data-theme="dark"]`,

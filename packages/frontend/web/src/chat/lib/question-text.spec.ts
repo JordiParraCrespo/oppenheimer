@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readOptionLabel, splitQuestion } from './question-text';
+import { readAnswer, readOptionLabel, splitQuestion } from './question-text';
 
 describe('splitQuestion', () => {
   it('sets what was said before the question apart from it', () => {
@@ -35,6 +35,16 @@ describe('splitQuestion', () => {
       context: 'The release is ready.',
       question: 'Should I email Dr. Smith about it?',
     });
+  });
+});
+
+describe('readAnswer', () => {
+  it('takes the mark off each pick, and off nothing else', () => {
+    expect(readAnswer('A (Recommended), B')).toBe('A, B');
+    expect(readAnswer('B; A (Recommended)')).toBe('B; A');
+    for (const answer of ['(Recommended)', 'the (recommended) one']) {
+      expect(readAnswer(answer)).toBe(answer);
+    }
   });
 });
 

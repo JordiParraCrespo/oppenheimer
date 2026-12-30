@@ -1,8 +1,10 @@
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { unsavedInput } from '@oppenheimer/frontend-core';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { sessionChatFor } from '../lib/session-chats';
+import { sessionDrafts } from '../lib/session-drafts';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { useTerminalWait } from '../session-chat/session-chat-send/hooks/use-terminal-wait';
 import { SessionPane } from '../session-pane/session-pane';
@@ -413,6 +415,45 @@ describe('the chat of a session whose agent waits on the reader', () => {
     rerender(sessionPane('s-stop'));
     expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
     expect(screen.getByText('notes.pdf')).toBeTruthy();
+  });
+
+  // What breaks this: a file that went out while its session was stopping is
+  // back in the composer, to be sent a second time.
+  it('holds no file that was sent after its session stopped', async () => {
+    vi.useRealTimers();
+    let land: () => void = () => {};
+    pasteFile.mockReturnValue(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    hostSendsChat('s-sent');
+    const { rerender } = openSession('s-sent');
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Look at this' } });
+    fireEvent.keyDown(composer() as HTMLElement, { key: 'Enter' });
+    stopped = true;
+    rerender(sessionPane('s-sent'));
+    land();
+    await vi.waitFor(() => expect(sessionDrafts.read('s-sent')).toBe(''), 5_000);
+    stopped = false;
+    rerender(sessionPane('s-sent'));
+    expect(composer()).toBeTruthy();
+    expect(screen.queryByText('notes.pdf')).toBeNull();
+  });
+
+  // What breaks this: a switch of account that drops attached files unasked.
+  it('counts attached files as unsaved, and words alone not', () => {
+    hostSendsChat('s-files');
+    openSession('s-files');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Look at this' } });
+    expect(unsavedInput.any()).toBe(false);
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    expect(unsavedInput.any()).toBe(true);
   });
 
   it('keeps a half-written message through a visit to the terminal', () => {

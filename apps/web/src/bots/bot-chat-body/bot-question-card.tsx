@@ -4,6 +4,7 @@ import {
   useDismissBotQuestion,
 } from '@oppenheimer/frontend-consumer/react';
 import { ChatQuestionPicker, ErrorAlert } from '@oppenheimer/frontend-web';
+import { BOT_QUESTION_ANSWER_MAX } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 
 /** Whether a request landed; why it did not is the mutation's `error`, drawn under the card. */
@@ -16,7 +17,7 @@ const landed = (request: Promise<unknown>) =>
 /**
  * The questions a bot stopped on (`ask_user`), a card of their own beside
  * the approval card, answered above the composer one at a time with the
- * same picker a session's questions use. Submit sends every answer at once
+ * same picker a session's questions use. Send answers sends them all at once
  * and Dismiss declines; either way the card goes and the bot carries on in
  * the chat. What is picked and written is kept until one of the two lands, so
  * leaving the chat loses none of it, and an answer that could not be sent
@@ -39,6 +40,7 @@ export function BotQuestionCard({ botId }: { botId: string }) {
         key={card.id}
         card={{ chatId: botId, cardId: card.id }}
         questions={card.questions}
+        answerMax={BOT_QUESTION_ANSWER_MAX}
         onAnswer={(answers) =>
           landed(
             answer.mutateAsync({

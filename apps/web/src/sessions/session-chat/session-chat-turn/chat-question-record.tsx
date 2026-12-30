@@ -1,7 +1,7 @@
 import { AnsweredQuestions, ChatMarker } from '@oppenheimer/design-system-web';
 import { CircleStop, MessageCircleQuestion } from '@oppenheimer/design-system-web/icons';
 import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
-import { readOptionLabel, splitQuestion } from '@oppenheimer/frontend-web';
+import { readAnswer, splitQuestion } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -29,7 +29,7 @@ export function ChatQuestionRecord({ call }: { call: ChatToolCall }) {
         return {
           ...splitQuestion(question),
           answer: answer ? (
-            readOptionLabel(answer).label
+            readAnswer(answer)
           ) : (
             <span className="text-fg-subtle">{t('sessions.chat.question.noAnswer')}</span>
           ),

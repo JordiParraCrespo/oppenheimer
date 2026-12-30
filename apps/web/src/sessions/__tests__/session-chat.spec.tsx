@@ -902,6 +902,53 @@ describe('questions the agent asks', () => {
     expect(screen.getByText('sessions.chat.question.dismissed')).toBeTruthy();
   });
 
+  // What breaks this: an answer looked up by the question without the remark
+  // before it, or a question passed over drawn with a check.
+  it('folds what the agent said under its question, and checks only what was answered', () => {
+    const remarked = entry({
+      type: 'assistant',
+      uuid: 'a3',
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'q1',
+            name: 'AskUserQuestion',
+            input: {
+              questions: [
+                {
+                  question: 'Two branches are open. Which one should it target?',
+                  options: [{ label: 'main (Recommended)' }, { label: 'next' }],
+                },
+                { question: 'Tag it?', options: [{ label: 'Yes' }, { label: 'No' }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const chat = new Chat();
+    chat.apply({
+      reset: true,
+      entries: [
+        prompt,
+        remarked,
+        result(
+          'Your questions have been answered: "Two branches are open. Which one should it target?"="main (Recommended), next". You can now continue with these answers in mind.',
+        ),
+      ],
+    });
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    const answer = screen.getByText('main, next');
+    expect(answer.closest('dd')?.querySelector('svg')).toBeTruthy();
+    const blank = screen.getByText('sessions.chat.question.noAnswer');
+    expect(blank.closest('dd')?.querySelector('svg')).toBeNull();
+    expect(screen.queryByText('Two branches are open.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Which one should it target?' }));
+    expect(screen.getByText('Two branches are open.')).toBeTruthy();
+  });
+
   const lone = entry({
     type: 'assistant',
     uuid: 'a2',
@@ -942,7 +989,7 @@ describe('questions the agent asks', () => {
     act(() => vi.runAllTimers());
     // The picker sends a lone one-choice question on the pick: no review to confirm.
     expect(typed).toEqual(['2']);
-    expect(screen.getAllByText('common.chat.question.sending').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/question\.sending/).length).toBeGreaterThan(0);
     vi.useRealTimers();
   });
 
@@ -968,7 +1015,7 @@ describe('questions the agent asks', () => {
     chat.apply({ reset: true, entries: [prompt, lone] });
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     fireEvent.click(screen.getByRole('button', { name: /Components/ }));
-    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
+    expect(screen.queryByText(/question\.sending/)).toBeNull();
     const submit = screen.getByRole('button', { name: 'common.chat.question.submit{"count":1}' });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
   });
@@ -2088,6 +2135,17 @@ describe('permissions the agent waits on', () => {
     act(() => chat.setPermission(null));
     expect(screen.queryByRole('button', { name: /allowOnce/ })).toBeNull();
     expect(screen.getByText('common.chat.question.submit{"count":1}')).toBeTruthy();
+  });
+
+  // What breaks this: a question's letters read on this card too, so the first
+  // letter of a message allows a command.
+  it('takes no letter for a row, and no browser shortcut', () => {
+    const { typed } = waiting();
+    const allow = screen.getByRole('button', { name: /allowOnce/ });
+    fireEvent.keyDown(allow, { key: 'a' });
+    fireEvent.keyDown(allow, { key: '1', ctrlKey: true });
+    act(() => vi.runAllTimers());
+    expect(typed).toEqual([]);
   });
 
   it('denies with Escape, the option the agent numbers last', () => {

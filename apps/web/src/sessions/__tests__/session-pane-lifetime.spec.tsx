@@ -1,7 +1,9 @@
 import type { DeviceStream } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionDrafts } from '../lib/session-drafts';
 import { useReadOnOpen } from '../session-pane/hooks/use-read-on-open';
 import { useSessionAttention } from '../session-pane/hooks/use-session-attention';
 import { useCloudSessionChat } from '../session-pane/session-cloud-chat/hooks/use-cloud-session-chat';
@@ -17,7 +19,8 @@ import { useSessionDevice } from '../session-pane/session-side-pane/session-devi
 const record = vi.fn(async (..._args: unknown[]) => {});
 const acknowledge = vi.fn();
 let openDevice: () => Promise<DeviceStream>;
-let openCloudChat: () => Promise<{ start: () => () => void }>;
+type CloudFeed = { onReplyFailed: (error: unknown, text: string) => void };
+let openCloudChat: (chat: unknown, feed: CloudFeed) => Promise<{ start: () => () => void }>;
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useRecordSessionAttention: () => record,
   useAcknowledgeSessionReport: () => ({ mutate: acknowledge }),
@@ -189,5 +192,29 @@ describe('useCloudSessionChat', () => {
     expect(stop).not.toHaveBeenCalled();
     pane.unmount();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: a reply the API refused, whose words are then in neither
+  // the chat nor the field; or that writes over what is being written since.
+  it('gives the words of a reply that failed back to the composer that wrote them', async () => {
+    let fail: CloudFeed['onReplyFailed'] = () => {};
+    openCloudChat = async (_chat, feed) => {
+      fail = feed.onReplyFailed;
+      return { start: () => () => {} };
+    };
+    activeAccountStore.setState({ accountId: 'account-1' });
+    const pane = renderHook(() => useCloudSessionChat('c2'));
+    await act(async () => {});
+    const refused = new Error('offline');
+    act(() => fail(refused, 'Then rename it'));
+    expect(pane.result.current.failure).toBe(refused);
+    expect(sessionDrafts.read('c2')).toBe('Then rename it');
+    act(() => fail(refused, 'An older one'));
+    expect(sessionDrafts.read('c2')).toBe('Then rename it');
+
+    activeAccountStore.setState({ accountId: 'account-2' });
+    act(() => fail(refused, 'Then rename it'));
+    expect(sessionDrafts.read('c2')).toBe('');
+    activeAccountStore.setState({ accountId: null });
   });
 });

@@ -57,8 +57,3 @@ export function parseQuestionDraft(
 export function keepQuestionDraft({ chatId, cardId }: QuestionCardId, draft: QuestionDraft): void {
   questionDrafts.write(chatId, JSON.stringify({ cardId, ...draft }));
 }
-
-/** Once the card is known to be answered or dismissed. A newer card's answers in the same chat stay. */
-export function forgetQuestionDraft(card: QuestionCardId): void {
-  if (parse(questionDrafts.read(card.chatId), card.cardId)) questionDrafts.write(card.chatId, '');
-}

@@ -122,7 +122,8 @@
         "submit_other": "Send answers",
         "recommended": "Recommended",
         "dismiss": "Dismiss",
-        "sending": "Sending your answers…",
+        "sending_one": "Sending your answer…",
+        "sending_other": "Sending your answers…",
         "previous": "Previous question",
         "nextQuestion": "Next question",
         "of": "{{n}} of {{total}}"

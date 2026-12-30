@@ -11,7 +11,9 @@ import { accountStorage } from '@oppenheimer/frontend-core';
  * suggestion, a send that consumed it) need not be mounted beside the field
  * that reads it (`useStoredText`). A text written or forgotten in another tab
  * of this browser is taken over here too, so a message sent there is not
- * still waiting in this one.
+ * still waiting in this one. `follow: false` is for a field that is not one
+ * thing open twice: two tabs on New session are two tasks, and neither writes
+ * over the other's.
  */
 export interface StoredTexts {
   /** The text kept for `id`: what was last written, or what this browser kept. */
@@ -30,7 +32,7 @@ export interface StoredTexts {
 
 type Storage = Pick<typeof accountStorage, 'getItem' | 'setItem' | 'removeItem' | 'keyOf'>;
 
-export function storedTexts(prefix: string): StoredTexts {
+export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts {
   const texts = new Map<string, string>();
   const listeners = new Set<(id: string) => void>();
 
@@ -81,7 +83,7 @@ export function storedTexts(prefix: string): StoredTexts {
       for (const listener of listeners) listener(at.slice(own.length));
     }
   }
-  if (typeof window !== 'undefined') window.addEventListener('storage', takeOver);
+  if (follow && typeof window !== 'undefined') window.addEventListener('storage', takeOver);
 
   return {
     read: (id) => read(id),

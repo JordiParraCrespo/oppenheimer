@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon, LoaderIcon } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon, LoaderIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Fold, FoldPanel, FoldTrigger } from '../internal/fold';
@@ -445,25 +445,22 @@ function AnsweredQuestions({ items, className }: { items: readonly AnsweredQuest
 }
 
 function AnsweredQuestionRow({ question, answer, context, blank = false }: AnsweredQuestion) {
-  const [open, setOpen] = React.useState(false);
   const asked = <span className="min-w-0 flex-1 break-words">{question}</span>;
   return (
     <div className="text-[15px] leading-[1.4]">
       <dt className="text-fg">
         {context ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
-          >
-            {asked}
-            <ChevronRightIcon aria-hidden className={cn('size-4 shrink-0 text-fg-muted transition-transform duration-fast', open && 'rotate-90')} />
-          </button>
+          <Fold>
+            <FoldTrigger className="flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-instant hover:bg-hover-surface [&>svg]:size-4 [&>svg]:text-fg-muted">
+              {asked}
+            </FoldTrigger>
+            <FoldPanel>
+              <p className="m-0 px-3 pb-2.5 text-[13.5px] text-fg-muted">{context}</p>
+            </FoldPanel>
+          </Fold>
         ) : (
           <span className="flex px-3 py-2">{asked}</span>
         )}
-        {context && open ? <p className="m-0 px-3 pb-2.5 text-[13.5px] text-fg-muted">{context}</p> : null}
       </dt>
       <dd className="m-0 flex items-center gap-3 rounded-lg bg-hover-surface px-3 py-2 text-fg">
         <span className="min-w-0 flex-1 break-words">{answer}</span>

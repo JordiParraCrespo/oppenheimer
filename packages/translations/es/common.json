@@ -123,7 +123,9 @@
       "submit_many": "Enviar respuestas",
       "recommended": "Recomendada",
       "dismiss": "Descartar",
-      "sending": "Enviando tus respuestas…",
+      "sending_one": "Enviando tu respuesta…",
+      "sending_many": "Enviando tus respuestas…",
+      "sending_other": "Enviando tus respuestas…",
       "previous": "Pregunta anterior",
       "nextQuestion": "Pregunta siguiente",
       "of": "{{n}} de {{total}}"

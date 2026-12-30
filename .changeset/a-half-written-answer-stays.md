@@ -2,6 +2,7 @@
 "@oppenheimer/web": minor
 "@oppenheimer/frontend-web": minor
 "@oppenheimer/frontend-core": minor
+"@oppenheimer/frontend-consumer": minor
 "@oppenheimer/design-system-web": minor
 "@oppenheimer/translations": patch
 ---
@@ -13,4 +14,5 @@ second tab follows the first. The card of questions is redrawn: the question
 first and what the agent says about it under it, each option a letter on a soft
 tile that also picks it, a chip on the one the agent recommends, and a check on
 what you picked. Once answered it folds to the question and the answer, a press
-bringing back what the agent said.
+bringing back what the agent said. Files attached and not sent are not kept, and
+a switch of account asks first while there are some.

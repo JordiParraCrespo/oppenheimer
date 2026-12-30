@@ -9,10 +9,11 @@ import { IconButton } from './icon-button';
 
 /**
  * What the agent cannot go on without (Chat Components, Decisions). A
- * blocking request takes the composer's place as a card: 12px radius on a
- * hairline, the request at 15px medium, what it would touch, then numbered
- * `ChoiceRow`s. The number keys pick a row, and only while focus is inside
- * the card, so typing elsewhere never answers for the person.
+ * blocking request takes the composer's place as a card on a hairline. An
+ * approval has a 12px radius, the request at 15px medium, what it would touch,
+ * then numbered `ChoiceRow`s; a question has its own form, below. The number
+ * keys pick a row, and only while focus is inside the card, so typing
+ * elsewhere never answers for the person.
  *
  * - `ApprovalPanel`: may the agent do this? Recommended first, stop
  *   everything last; the detail is a command, a file, a tool or the app it
@@ -24,13 +25,16 @@ import { IconButton } from './icon-button';
  *   the composer's radius: the question in regular weight, and what the agent
  *   says before it asks (`context`) under it in quiet ink. Each option is a
  *   letter on a soft tile, its label, and what it means on the line under it;
- *   a picked one stands on the wash with a check at its end, and its letter
- *   picks it as its number does. `note` marks one ("Recommended") in blue.
+ *   a picked one stands on the wash with a check at its end. Its letter picks
+ *   it as its number does, and moves the focus to it; `onValueChange` hears
+ *   which, since a letter may be the start of a word. `note` marks one
+ *   ("Recommended") in blue.
  *   The person's own answer (`QuestionOwnAnswer`) is a box under them.
  *   Where the agent allows several, `value` is the set of picks and each row
  *   (and its key) toggles. `header` is the agent's short tag for the
  *   question ("Scope"), over it; `autoFocus` puts focus on its first row as
- *   it appears, so the keys answer without a click first.
+ *   it appears, so the keys answer without a click first, or on the person's
+ *   own answer where one is begun. A person writing in another field keeps it.
  * - `ChoiceRow`: one numbered choice: an 18px ring with the number in mono,
  *   the label at 14px medium and its line in subtle ink. `tone` rings the
  *   number in the action blue (the recommended one) or red (stop).
@@ -48,6 +52,7 @@ function DecisionCard({
   lettered = false,
   autoFocus = false,
   step,
+  busy = false,
   className,
   children,
 }: {
@@ -62,34 +67,39 @@ function DecisionCard({
   status?: React.ReactNode;
   title: React.ReactNode;
   aside?: React.ReactNode;
-  onPick?: (index: number) => void;
+  /** A key picked a choice; `byLetter` when it was the choice's letter. */
+  onPick?: (index: number, byLetter: boolean) => void;
   count: number;
   /** The choices are lettered: A picks the first, as 1 does. */
   lettered?: boolean;
-  /** Focus the first choice once mounted, unless the person is mid-sentence in a field. */
+  /** Focus the card's start (`focusStart`) once mounted, unless the person is mid-sentence in a field. */
   autoFocus?: boolean;
   /**
-   * Which of several requests the card shows. When it changes and takes the
-   * focused control with it (a Next that became a disabled Send), focus goes to
-   * the first choice, so the number keys go on working.
+   * Which of several requests the card shows. When it changes under the focus
+   * (a choice of the one before, a Next that became a disabled Send), focus
+   * goes to the start of the new one, so the keys go on working.
    */
   step?: number;
+  /** An answer is on its way. If it comes back, the focus it cost comes back with it. */
+  busy?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
-  const shown = React.useRef(step);
+  const shown = React.useRef({ step, busy });
   React.useEffect(() => {
-    if (autoFocus && !midSentence(document.activeElement)) focusFirstChoice(ref.current);
+    if (autoFocus && !midSentence(document.activeElement)) focusStart(ref.current);
   }, [autoFocus]);
   React.useEffect(() => {
-    if (shown.current === step) return;
-    shown.current = step;
+    if (shown.current.step === step && shown.current.busy === busy) return;
+    shown.current = { step, busy };
+    if (busy) return;
     const focused = document.activeElement;
     // Elsewhere on the page (a composer, when another tab moved the card on) it stays where the person is.
-    const displaced = !focused || focused === document.body || (ref.current?.contains(focused) && focused.matches(':disabled'));
-    if (displaced) focusFirstChoice(ref.current);
-  }, [step]);
+    const displaced =
+      !focused || focused === document.body || (ref.current?.contains(focused) && focused.matches(`:disabled, ${CHOICES}`));
+    if (displaced) focusStart(ref.current);
+  }, [step, busy]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the number keys are a shortcut to the buttons inside, which carry the roles.
     <div
@@ -107,10 +117,13 @@ function DecisionCard({
         if (!onPick || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return;
         // ⌘C copies and ⌘1 changes tab: neither answers.
         if (event.metaKey || event.ctrlKey || event.altKey) return;
-        const n = lettered && /^[a-z]$/i.test(event.key) ? event.key.toUpperCase().charCodeAt(0) - 64 : Number(event.key);
+        const byLetter = lettered && /^[a-z]$/i.test(event.key);
+        const n = byLetter ? event.key.toUpperCase().charCodeAt(0) - 64 : Number(event.key);
         if (Number.isInteger(n) && n >= 1 && n <= count) {
           event.preventDefault();
-          onPick(n - 1);
+          onPick(n - 1, byLetter);
+          // Enter then takes the lettered one, not the row the focus was on.
+          if (byLetter) choicesOf(event.currentTarget)[n - 1]?.focus({ preventScroll: true });
         }
       }}
       className={cn(
@@ -136,8 +149,15 @@ function midSentence(focused: Element | null): boolean {
   return focused instanceof HTMLElement && focused.isContentEditable && focused.textContent?.trim() !== '';
 }
 
-function focusFirstChoice(card: HTMLElement | null) {
-  card?.querySelector<HTMLElement>('[data-slot="choice-row"], [data-slot="question-option"]')?.focus({ preventScroll: true });
+const CHOICES = '[data-slot="choice-row"], [data-slot="question-option"]';
+
+const choicesOf = (card: HTMLElement) => card.querySelectorAll<HTMLElement>(CHOICES);
+
+/** Where the person goes on: their own answer when it has words, which a key would otherwise replace with a pick; else the first choice. */
+function focusStart(card: HTMLElement | null) {
+  if (!card) return;
+  const own = card.querySelector<HTMLTextAreaElement>('textarea[data-slot="question-own-answer"]');
+  (own?.value.trim() ? own : choicesOf(card)[0])?.focus({ preventScroll: true });
 }
 
 type ChoiceTone = 'default' | 'primary' | 'danger';
@@ -214,7 +234,7 @@ type ApprovalProps = {
   picked?: number | null;
   /** No row takes a press (once one was chosen). */
   disabled?: boolean;
-  /** Focus the first choice as the panel appears, so its number keys answer at once. */
+  /** Focus the first choice as the panel appears, so its number keys answer at once, unless the person is writing in a field. */
   autoFocus?: boolean;
   /** A line under the choices: a note field, what the keys do, where the answer stands. */
   foot?: React.ReactNode;
@@ -357,7 +377,7 @@ type QuestionLabels = { previous: string; next: string; of: (n: number, total: n
 type QuestionChoice = {
   label: React.ReactNode;
   description?: React.ReactNode;
-  /** What sets this one apart, as a quiet chip after its label ("Recommended"). */
+  /** What sets this one apart, as a blue chip after its label ("Recommended"). */
   note?: React.ReactNode;
 };
 
@@ -444,6 +464,7 @@ function QuestionPanel({
   foot,
   labels,
   autoFocus,
+  busy = false,
   className,
 }: {
   /** The agent's short tag for the question ("Scope"), over it. */
@@ -454,8 +475,8 @@ function QuestionPanel({
   options: readonly QuestionChoice[];
   /** The pick, or the picks when several are allowed. */
   value: number | readonly number[] | null;
-  /** A row was pressed: the pick, or the pick to toggle. */
-  onValueChange: (index: number) => void;
+  /** A row was pressed, or its key: the pick, or the pick to toggle. `byLetter` when its letter was typed. */
+  onValueChange: (index: number, byLetter: boolean) => void;
   /** Which question this is, from 0, of `total`; with both the stepper shows. */
   index?: number;
   total?: number;
@@ -466,19 +487,21 @@ function QuestionPanel({
   /** The note and the buttons (Cancel, Next). */
   foot?: React.ReactNode;
   labels?: Partial<QuestionLabels>;
-  /** Focus the first option as the panel appears. */
+  /** Focus the first option, or an own answer already begun, as the panel appears, unless the person is writing in another field. */
   autoFocus?: boolean;
+  /** The answers, or a dismissal, are on their way: the stepper holds. */
+  busy?: boolean;
   className?: string;
 }) {
   const label = { previous: 'Previous question', next: 'Next question', of: (n: number, t: number) => `${n} of ${t}`, ...labels };
   const stepper =
     index !== undefined && total !== undefined && total > 1 ? (
       <span className="-mr-1.5 ml-auto flex items-center gap-0.5">
-        <IconButton size="sm" aria-label={label.previous} disabled={index === 0} onClick={onPrevious}>
+        <IconButton size="sm" aria-label={label.previous} disabled={busy || index === 0} onClick={onPrevious}>
           <ChevronLeftIcon />
         </IconButton>
         <span className="tabular-nums">{label.of(index + 1, total)}</span>
-        <IconButton size="sm" aria-label={label.next} disabled={index === total - 1} onClick={onNext}>
+        <IconButton size="sm" aria-label={label.next} disabled={busy || index === total - 1} onClick={onNext}>
           <ChevronRightIcon />
         </IconButton>
       </span>
@@ -510,6 +533,7 @@ function QuestionPanel({
       lettered
       autoFocus={autoFocus}
       step={index}
+      busy={busy}
       className={cn('gap-3 rounded-xl px-4.5 py-4', className)}
     >
       {/* Out to the rows' own padding, so the tiles stand under the question's first letter. */}
@@ -521,7 +545,7 @@ function QuestionPanel({
             letter={optionLetter(i)}
             option={o}
             selected={Array.isArray(value) ? value.includes(i) : value === i}
-            onClick={() => onValueChange(i)}
+            onClick={() => onValueChange(i, false)}
           />
         ))}
       </div>
