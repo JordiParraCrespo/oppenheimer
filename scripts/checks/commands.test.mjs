@@ -128,7 +128,7 @@ test('the first load names an app over its budget, a file that is not there, and
   // What gzip cannot make smaller: each is about 1.4KB of its own.
   const noise = (seed) => Array.from({ length: 900 }, (_, i) => Math.sin(seed + i)).join('');
   const heavy = checkoutOf(t, { ...app, 'apps/web/dist/a.js': noise(1) });
-  const err = await fails(t, new FirstLoad(heavy), /KB, over its budget of 1KB/);
+  const err = await fails(t, new FirstLoad(heavy), /KB over its budget of 1KB/);
   assert.match(err, /names gone\.css, which is not in dist/);
   const light = checkoutOf(t, {
     ...app,

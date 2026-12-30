@@ -72,7 +72,9 @@ export class FirstLoad extends Check {
     return [
       ...missing.map((asset) => `${name}: index.html names ${asset}, which is not in dist.`),
       ...(total > budget
-        ? [`${name}: ${total.toFixed(1)}KB, over its budget of ${budget}KB.`]
+        ? [
+            `${name}: ${total.toFixed(2)}KB, ${(total - budget).toFixed(2)}KB over its budget of ${budget}KB.`,
+          ]
         : []),
     ];
   }
