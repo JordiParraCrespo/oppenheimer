@@ -84,7 +84,7 @@ function installCommand(): Command {
       });
       // The entry carries a bearer token. `mode` above only applies when the
       // file is created, so an existing config keeps whatever permissions it
-      // had — tighten it either way, as `writeConfig` does.
+      // had: tighten it either way.
       chmodSync(path, 0o600);
 
       success(`Registered "${options.name}" in ${path}.`);

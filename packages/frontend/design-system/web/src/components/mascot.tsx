@@ -9,12 +9,47 @@ import * as React from 'react';
 
 import { cn } from '../lib/utils';
 
+type MoodClips = Partial<Record<MascotMood, string>>;
+
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 function onReducedMotionChange(notify: () => void) {
   const query = globalThis.matchMedia?.(REDUCED_MOTION);
   query?.addEventListener('change', notify);
   return () => query?.removeEventListener('change', notify);
+}
+
+/** The moods a small face acts out once and then rests from, so a long list is never all in motion. */
+const RESTFUL: ReadonlySet<MascotMood> = new Set(['idle', 'asleep']);
+/** How long a face rests, in ms: a different time each, so a list's faces take turns. */
+const REST = { least: 6_000, most: 16_000 };
+/** The longest a face waits, in ms, before its first turn: a list that loads does not start as one. */
+const FIRST_WAIT = 6_000;
+
+/**
+ * The turns of a clip that rests between them. One that `waits` starts its first
+ * by itself, a moment after it is on the page; `rest` sets the next. A clip that
+ * leaves the page waits for nothing, and one the browser refused tries again.
+ */
+function useTurns(waits: boolean) {
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const playIn = React.useCallback((clip: HTMLVideoElement, wait: number) => {
+    const turn = () => clip.play().catch(() => (clip.isConnected ? playAfter(REST.most) : undefined));
+    const playAfter = (ms: number) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(turn, ms);
+    };
+    playAfter(wait);
+  }, []);
+  const ref = React.useCallback(
+    (clip: HTMLVideoElement) => {
+      if (waits) playIn(clip, Math.random() * FIRST_WAIT);
+      return () => clearTimeout(timer.current);
+    },
+    [waits, playIn],
+  );
+  const rest = (clip: HTMLVideoElement) => playIn(clip, REST.least + Math.random() * (REST.most - REST.least));
+  return { ref, rest };
 }
 
 /** Without a way to ask (a server, an old browser) the character stands still. */
@@ -25,18 +60,22 @@ const prefersStill = () => globalThis.matchMedia?.(REDUCED_MOTION).matches ?? tr
  * does anything else, unless it falls asleep again first; one with no clip for
  * its mood idles.
  */
-function nextMood(name: MascotName, mood: MascotMood, playing: MascotMood | null, woken: boolean) {
-  const { clips } = MASCOT_FILES[name];
+function nextMood(clips: MoodClips, mood: MascotMood, playing: MascotMood | null, woken: boolean) {
   const waking = playing === 'asleep' || (playing === 'waking' && !woken);
   if (mood !== 'asleep' && waking && clips.waking) return 'waking';
   return clips[mood] ? mood : 'idle';
 }
 
 /**
- * MascotFace — a character's face close up, still: what stands for a bot where
- * its whole body would be a speck (a sidebar row, a tab). It fills its box.
+ * MascotFace — a character's face close up: what stands for a bot where its
+ * whole body would be a speck (a sidebar row, a tab). It is still, one light
+ * picture, unless it is given a `mood`: then it moves as `Mascot` does, on a
+ * clip of a few KB. Idle or asleep it moves once and rests a while, so a long
+ * list stays calm and costs little; working, or asking for you, it keeps on.
+ * It fills its box.
  */
-function MascotFace({ name, className }: { name: MascotName; className?: string }) {
+function MascotFace({ name, mood, className }: { name: MascotName; mood?: MascotMood; className?: string }) {
+  if (mood) return <Moving slot="mascot-face" name={name} mood={mood} className={className} />;
   return (
     <img
       data-slot="mascot-face"
@@ -66,16 +105,32 @@ function Mascot({
   mood?: MascotMood;
   className?: string;
 }) {
+  return <Moving slot="mascot" name={name} mood={mood} className={className} />;
+}
+
+function Moving({
+  slot,
+  name,
+  mood,
+  className,
+}: {
+  slot: 'mascot' | 'mascot-face';
+  name: MascotName;
+  mood: MascotMood;
+  className?: string;
+}) {
   const still = React.useSyncExternalStore(onReducedMotionChange, prefersStill, () => true);
   const [playing, setPlaying] = React.useState<MascotMood | null>(null);
   const [woken, setWoken] = React.useState(false);
-  const { clips, still: picture } = MASCOT_FILES[name];
-  const next = nextMood(name, mood, playing, woken);
+  const files = MASCOT_FILES[name];
+  const clips = slot === 'mascot' ? files.clips : files.faceClips;
+  const picture = slot === 'mascot' ? files.still : files.face;
+  const next = nextMood(clips, mood, playing, woken);
   const layers = still ? [] : [...new Set([playing, next])];
 
   return (
     <span
-      data-slot="mascot"
+      data-slot={slot}
       data-mascot={name}
       data-mood={next}
       aria-hidden="true"
@@ -84,19 +139,17 @@ function Mascot({
       <img src={picture} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
       {layers.map((layer) =>
         layer && clips[layer] ? (
-          <video
+          <Clip
             key={`${name}-${layer}`}
             src={clips[layer]}
-            autoPlay
-            muted
-            playsInline
-            loop={layer !== 'waking'}
+            plays={playsOf(slot, layer)}
+            first={playing === null}
             onPlaying={() => {
               if (layer !== next) return;
               setPlaying(layer);
               if (layer === 'asleep') setWoken(false);
             }}
-            onEnded={() => setWoken(true)}
+            onDone={() => setWoken(true)}
             onError={() => {
               if (layer !== next) return;
               // Waking that cannot play is skipped; any other mood shows the still.
@@ -108,6 +161,53 @@ function Mascot({
         ) : null,
       )}
     </span>
+  );
+}
+
+type Plays = 'once' | 'looping' | 'in turns';
+
+function playsOf(slot: 'mascot' | 'mascot-face', mood: MascotMood): Plays {
+  if (mood === 'waking') return 'once';
+  return slot === 'mascot-face' && RESTFUL.has(mood) ? 'in turns' : 'looping';
+}
+
+function Clip({
+  src,
+  plays,
+  first,
+  onPlaying,
+  onDone,
+  onError,
+  className,
+}: {
+  src: string;
+  plays: Plays;
+  /** Nothing plays before it, so a clip in turns may wait for its own. */
+  first: boolean;
+  onPlaying: () => void;
+  /** A clip that plays once has played. */
+  onDone: () => void;
+  onError: () => void;
+  className: string;
+}) {
+  const waits = plays === 'in turns' && first;
+  const { ref, rest } = useTurns(waits);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      autoPlay={!waits}
+      muted
+      playsInline
+      loop={plays === 'looping'}
+      onPlaying={onPlaying}
+      onEnded={(event) => {
+        if (plays === 'in turns') rest(event.currentTarget);
+        else onDone();
+      }}
+      onError={onError}
+      className={className}
+    />
   );
 }
 

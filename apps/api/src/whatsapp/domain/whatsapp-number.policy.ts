@@ -13,7 +13,7 @@ export function sameWhatsappNumber(a: string, b: string): boolean {
 /**
  * One number's address in the one form `sameWhatsappNumber` compares: a
  * person's digits (Brazil's and Mexico's pairs folded), any other address as
- * it is. `WHATSAPP_CANONICAL_NUMBER_SQL` is the same rule for a stored chat.
+ * it is. `WhatsappChatRouteRepository` has the same rule in SQL for a stored chat.
  */
 export function canonicalWhatsappNumber(address: string): string {
   const [user = '', server = ''] = address.split('@');

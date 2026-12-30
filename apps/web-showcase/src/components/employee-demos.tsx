@@ -275,7 +275,7 @@ export function MascotDemo() {
           <div key={color} className="flex flex-col items-center gap-2">
             <BotAvatar option={{ initials: 'NB' }} size={96} face={{ color }} mood={mood} />
             <span className="flex items-center gap-1.5 text-[13px]">
-              <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color }} />
+              <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color }} mood={mood} />
               {CHARACTERS[color]}
             </span>
           </div>
@@ -523,7 +523,7 @@ export function EmployeesSection() {
         id="mascot"
         title="Mascot"
         meta="mascot.tsx"
-        desc="The plush scientists a bot can be, from @oppenheimer/mascots: one for each avatar colour. Mascot is the whole character doing what mood says, a short silent clip that loops; its still stands there until the clip can play, and in place of it under reduced motion. A change of mood holds the clip on screen until the next can play, and one that was asleep wakes first. MascotFace is the face close up, still. BotAvatar picks between them by size: the face up to 44px, the whole character from 56px."
+        desc="The plush scientists a bot can be, from @oppenheimer/mascots: one for each avatar colour. Mascot is the whole character doing what mood says, a short silent clip that loops; its still stands there until the clip can play, and in place of it under reduced motion. A change of mood holds the clip on screen until the next can play, and one that was asleep wakes first. MascotFace is the face close up, still unless it is given a mood; idle or asleep it moves in turns, with a rest between. BotAvatar picks between them by size: the face up to 44px, the whole character from 56px."
         code={`<BotAvatar option={{ initials: 'NB' }} size={96} face={{ color: 'lilac' }} mood="working" />`}
       >
         <MascotDemo />

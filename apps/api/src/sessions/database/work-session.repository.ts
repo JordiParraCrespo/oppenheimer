@@ -17,6 +17,7 @@ import {
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
+import type { RecentFolder } from '../application/recent-folders.port';
 import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
 import { type ConversationMark, conversationRenameDue } from '../domain/naming/session-name.policy';
@@ -50,7 +51,6 @@ import { WorkSessionOrmEntity } from './work-session.orm-entity';
 import type {
   HostSessionRow,
   NewSessionEvent,
-  RecentFolder,
   SessionAppendOutcome,
   SessionAttachRow,
   SessionCreateOutcome,

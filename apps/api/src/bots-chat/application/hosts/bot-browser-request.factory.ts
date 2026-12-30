@@ -1,4 +1,4 @@
-import type { HostBrowserRequest } from '../../../sessions/application/hosts/host-browser.port';
+import type { HostBrowserRequest } from '../../../sessions/modules/host-access/application/host-browser.port';
 import { type BrowserCall, browserCallFields } from './bot-browser.policy';
 
 /** A `use_browser` field as the link's `browser.act` names it. */
