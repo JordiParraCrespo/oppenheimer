@@ -69,6 +69,10 @@ const ChatEntryMaxBytes = 65536
 // carries, as base64: the runner makes its preview to fit.
 const ChatImageMaxBytes = 131072
 
+// ChatImagesInFlightMax is how many of a chat's images the relay lets one
+// browser wait on at a time.
+const ChatImagesInFlightMax = 8
+
 // ChatBatchMaxEntries is the most entries one `attachment.chat` holds.
 const ChatBatchMaxEntries = 256
 

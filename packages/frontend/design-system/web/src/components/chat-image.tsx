@@ -2,7 +2,7 @@
 'use client';
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImageIcon, RotateCwIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ImageIcon, ImageOffIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -153,6 +153,22 @@ function ChatImageRetry({
       <RotateCwIcon aria-hidden className="size-4.5" />
       {children}
     </button>
+  );
+}
+
+/**
+ * A `lg` tile whose image cannot be had, and no asking again will bring: the
+ * reason in words under the glyph.
+ */
+function ChatImageUnavailable({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      data-slot="chat-image-unavailable"
+      className="inline-flex size-40 shrink-0 flex-col items-center justify-center gap-2 rounded-md bg-hover-surface px-3 text-center text-meta text-fg-muted"
+    >
+      <ImageOffIcon aria-hidden className="size-4.5" />
+      {children}
+    </span>
   );
 }
 
@@ -322,4 +338,42 @@ function ChatImageViewerImage({ src, alt }: { src?: string; alt: string }) {
   );
 }
 
-export { ChatImage, ChatImageButton, ChatImageRemove, ChatImageRetry, ChatImageViewer, ChatImageViewerImage };
+/** What `ChatImageViewer` shows of an image that did not come: why, and the press that asks again. */
+function ChatImageViewerFailed({
+  children,
+  retry,
+}: {
+  /** Why there is no image, in words. */
+  children: React.ReactNode;
+  retry?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div
+      data-slot="chat-image-viewer-failed"
+      className="flex max-w-xs flex-col items-center gap-3 text-center text-operate text-white/75"
+    >
+      <ImageOffIcon aria-hidden className="size-6" />
+      {children}
+      {retry ? (
+        <button
+          type="button"
+          onClick={retry.onClick}
+          className="inline-flex h-(--control-h-md) items-center rounded-pill bg-white/10 px-4 text-white outline-none transition-colors duration-fast hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {retry.label}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export {
+  ChatImage,
+  ChatImageButton,
+  ChatImageRemove,
+  ChatImageRetry,
+  ChatImageUnavailable,
+  ChatImageViewer,
+  ChatImageViewerFailed,
+  ChatImageViewerImage,
+};

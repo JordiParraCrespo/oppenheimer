@@ -22,7 +22,7 @@ export function ChatImages({
   const { ref, tiles } = useChatImages(images);
   const base = source?.split(/[\\/]/).at(-1) || t('common.chat.images.pasted');
   return (
-    <div ref={ref} className="flex flex-wrap justify-[inherit] gap-1.5">
+    <div ref={ref} className="flex flex-wrap [justify-content:inherit] gap-1.5">
       <ChatImageGallery
         images={tiles.map((tile, index) => ({
           ...tile,
