@@ -16,7 +16,10 @@ export const cloudChatReplyResponseSchema = z
   .object({
     id: uuidSchema,
     text: z.string(),
-    authorId: uuidSchema.nullable().optional(),
+    authorId: uuidSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'Who typed it; null once their account is deleted.' }),
     createdAt: instantSchema,
     collectedAt: instantSchema
       .nullable()

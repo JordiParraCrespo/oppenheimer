@@ -21,16 +21,16 @@ export const sessionAgentReportResponseSchema = z
       .enum(SESSION_AGENT_REPORT_KINDS)
       .nullable()
       .meta({ description: 'What a blocked agent waits on, when it said.' }),
-    progress: z
-      .number()
-      .min(0)
-      .max(SESSION_AGENT_REPORT_PROGRESS_MAX)
-      .nullable()
-      .meta({ description: 'How far along a working or blocked agent says it is.' }),
+    progress: z.number().min(0).max(SESSION_AGENT_REPORT_PROGRESS_MAX).nullable().meta({
+      description: 'How far along a working or blocked agent says it is; null when it did not say.',
+    }),
     message: z.string().nullable().meta({
-      description: 'What the agent says, in its own words.',
+      description: 'What the agent says, in its own words; null when it said nothing.',
       example: 'approve Bash: pnpm test',
     }),
-    title: z.string().nullable().meta({ description: 'The title the agent gave its work.' }),
+    title: z
+      .string()
+      .nullable()
+      .meta({ description: 'The title the agent gave its work; null when it gave none.' }),
   })
   .meta({ id: 'SessionAgentReportResponseDto' });

@@ -143,11 +143,9 @@ export const sessionCloseRefusalResponseSchema = z
         'The runner’s catalog code, e.g. `GIT_003` for a branch that could not be pushed.',
       example: 'GIT_003',
     }),
-    detail: z
-      .string()
-      .nullable()
-      .optional()
-      .meta({ description: 'Git’s or the runner’s own words, verbatim.' }),
+    detail: z.string().nullable().optional().meta({
+      description: 'Git’s or the runner’s own words, verbatim; null when they gave none.',
+    }),
   })
   .meta({ id: 'SessionCloseRefusalResponseDto' });
 
@@ -161,15 +159,21 @@ export const sessionCloudRunResponseSchema = z
     provider: z.enum(CLOUD_AGENT_PROVIDERS).meta({ example: 'cursor' }),
     url: z.string().nullable().meta({
       description:
-        'The agent’s own page at the vendor, where it is followed up, stopped or deleted.',
+        'The agent’s own page at the vendor, where it is followed up, stopped or deleted; null when the vendor gave none.',
       example: 'https://cursor.com/agents?id=bc-6f1c…',
     }),
     repositoryUrl: z.string().meta({ example: 'https://github.com/acme/api' }),
     status: z.enum(CLOUD_AGENT_STATUSES).meta({
       description: 'Where the vendor said the latest run stands, when it was last asked.',
     }),
-    branch: z.string().nullable().meta({ description: 'The branch the agent pushed.' }),
-    pullRequestUrl: z.string().nullable(),
+    branch: z
+      .string()
+      .nullable()
+      .meta({ description: 'The branch the agent pushed; null until it pushes one.' }),
+    pullRequestUrl: z
+      .string()
+      .nullable()
+      .meta({ description: 'Null until the agent opens a pull request.' }),
     syncedAt: instantSchema.meta({ description: 'When the vendor was last asked.' }),
   })
   .meta({ id: 'SessionCloudRunResponseDto' });
@@ -224,8 +228,15 @@ export const sessionResponseSchema = z
       description:
         'Which checkout the agent was launched inside. Null starts it in the session directory with every checkout a peer.',
     }),
-    agentSessionId: z.string().nullable().optional(),
-    lastEventAt: instantSchema.nullable().optional(),
+    agentSessionId: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'The agent’s own id for its conversation; null until it reports one.' }),
+    lastEventAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'Null until the session’s first event.' }),
     observedSince: instantSchema.nullable().optional().meta({
       description:
         'When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).',
@@ -235,7 +246,8 @@ export const sessionResponseSchema = z
         'Bumped on every change of `lifecycle`, so one failure or one launch is told apart from the next (the Inbox keys a failed or stuck session by it).',
     }),
     stoppedAt: instantSchema.nullable().optional().meta({
-      description: 'When the agent and the tmux session last ended. The checkouts stay on disk.',
+      description:
+        'When the agent and the tmux session last ended; null while they run. The checkouts stay on disk.',
     }),
     checkouts: z.array(sessionCheckoutResponseSchema),
     cloud: sessionCloudRunResponseSchema
@@ -265,7 +277,7 @@ export const sessionResponseSchema = z
     }),
     lastActivityAt: instantSchema.nullable().meta({
       description:
-        'When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.',
+        'When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end); null until the first. Metadata writes never move it.',
     }),
     muted: z.boolean().meta({
       description:
@@ -301,7 +313,7 @@ export const sessionResponseSchema = z
     }),
     notice: sessionNoticeResponseSchema.nullable().meta({
       description:
-        'The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done.',
+        'The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done. Null when it sent none.',
     }),
     createdAt: instantSchema,
     updatedAt: instantSchema,

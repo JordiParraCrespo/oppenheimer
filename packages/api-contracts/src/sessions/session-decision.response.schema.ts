@@ -9,16 +9,19 @@ import { z } from 'zod';
 export const sessionDecisionQuestionOptionResponseSchema = z
   .object({
     label: z.string().meta({ example: 'Tokens and components' }),
-    description: z.string().nullable(),
+    description: z
+      .string()
+      .nullable()
+      .meta({ description: 'What picking it means; null when the agent did not say.' }),
   })
   .meta({ id: 'SessionDecisionQuestionOptionResponseDto' });
 
 export const sessionDecisionQuestionResponseSchema = z
   .object({
-    header: z
-      .string()
-      .nullable()
-      .meta({ description: 'The chip over it in the terminal.', example: 'Scope' }),
+    header: z.string().nullable().meta({
+      description: 'The chip over it in the terminal; null when the agent gave none.',
+      example: 'Scope',
+    }),
     question: z.string().meta({ example: 'What should the design system cover?' }),
     multiSelect: z.boolean().meta({ description: 'Several options may be picked.' }),
     options: z.array(sessionDecisionQuestionOptionResponseSchema),
@@ -48,10 +51,10 @@ export const sessionPermissionDecisionResponseSchema = z
       .string()
       .meta({ description: 'A hash of what the dialog says: stable while it is on screen.' }),
     title: z.string().meta({ example: 'Do you want to proceed?' }),
-    detail: z
-      .string()
-      .nullable()
-      .meta({ description: 'What it asks about, above the question: a command, a file.' }),
+    detail: z.string().nullable().meta({
+      description:
+        'What it asks about, above the question: a command, a file. Null when the dialog shows nothing there.',
+    }),
     options: z
       .array(sessionPermissionOptionResponseSchema)
       .meta({ description: 'In screen order; the answer names one by its index.' }),

@@ -22,12 +22,16 @@ export const botApprovalResponseSchema = z
     result: z.string().nullable().meta({
       description: 'What the call answered when it ran on a yes; null before, and for a no.',
     }),
-    note: z.string().nullable().meta({ description: 'What the person added to a no.' }),
+    note: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the person added to a no; null when they added nothing.' }),
     subjectKind: z.string().nullable().meta({
       description: 'What kind of thing the call acts on (`repository`, `session`); null when none.',
     }),
     subjectLabel: z.string().nullable().meta({
-      description: 'The thing the call acts on, by name: what "Always allow for …" covers.',
+      description:
+        'The thing the call acts on, by name: what "Always allow for …" covers. Null for a call on nothing in particular.',
     }),
     sharesOutside: z.boolean().meta({ description: 'The call sends data out of Oppenheimer.' }),
     reviewNote: z
@@ -41,9 +45,16 @@ export const botApprovalResponseSchema = z
       description:
         'What the card offers, in the order to show it, chosen for this call: `approve`; `approve_for_subject` and `approve_always` where a yes may stand; `deny`, which the bot is told and carries on from; `stop`, which ends the turn and gives the bot none back. The decision endpoint accepts only these.',
     }),
-    reach: z.enum(BOT_APPROVAL_REACHES).nullable().meta({ description: 'How far the yes went.' }),
-    decidedByUserId: uuidSchema.nullable(),
-    decidedAt: instantSchema.nullable(),
+    reach: z
+      .enum(BOT_APPROVAL_REACHES)
+      .nullable()
+      .meta({ description: 'How far the yes went; null until there is one.' }),
+    decidedByUserId: uuidSchema.nullable().meta({
+      description: 'Who answered; null while it waits, and when it expired with nobody deciding.',
+    }),
+    decidedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it was answered or expired; null while it waits.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'BotApprovalResponseDto' });

@@ -24,8 +24,13 @@ export const sessionTranscriptPartResponseSchema = z
 /** One message of the conversation. */
 export const sessionTranscriptEntryResponseSchema = z
   .object({
-    id: z.string().nullable().meta({ description: 'The agent’s own id for the line.' }),
-    at: instantSchema.nullable(),
+    id: z
+      .string()
+      .nullable()
+      .meta({ description: 'The agent’s own id for the line; null when it has none.' }),
+    at: instantSchema
+      .nullable()
+      .meta({ description: 'When it was written; null when the agent did not record it.' }),
     role: z.enum(SESSION_TRANSCRIPT_ROLES),
     parts: z.array(sessionTranscriptPartResponseSchema),
   })
@@ -38,12 +43,17 @@ export const sessionTranscriptPageResponseSchema = z
       description:
         '`complete`: the page’s range, whole. `partial`: read, but something in it was cut or left out on the host. `unsupported`: this session’s conversation cannot be read here (`reason`, `vendorUrl`). `unavailable`: not now (the host is offline or did not answer).',
     }),
-    reason: z.enum(SESSION_TRANSCRIPT_REASONS).nullable(),
-    detail: z.string().nullable().meta({ description: 'The host’s code for a refusal.' }),
-    vendorUrl: z
+    reason: z.enum(SESSION_TRANSCRIPT_REASONS).nullable().meta({
+      description: 'Why the page is `unsupported` or `unavailable`; null when it was read.',
+    }),
+    detail: z
       .string()
       .nullable()
-      .meta({ description: 'Where a cloud session’s conversation can be read at its vendor.' }),
+      .meta({ description: 'The host’s code for a refusal; null when it refused nothing.' }),
+    vendorUrl: z.string().nullable().meta({
+      description:
+        'Where a cloud session’s conversation can be read at its vendor; null for a session on a host.',
+    }),
     entries: z.array(sessionTranscriptEntryResponseSchema),
     nextCursor: z.string().nullable().meta({
       description: 'Pass as `cursor` to read what follows. Null when nothing could be read.',

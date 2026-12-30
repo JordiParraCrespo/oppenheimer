@@ -6,15 +6,21 @@ import { z } from 'zod';
 export const botPlanWindowSchema = z
   .object({
     usedPercent: z.number().meta({ description: 'The share of the window used, 0–100.' }),
-    resetsAt: instantSchema.nullable(),
+    resetsAt: instantSchema
+      .nullable()
+      .meta({ description: 'When the window starts over; null when the provider did not say.' }),
   })
   .meta({ id: 'BotPlanWindowDto' });
 
 /** A subscription's usage windows as the turn's last answer said them. */
 export const botTurnPlanLimitsSchema = z
   .object({
-    fiveHour: botPlanWindowSchema.nullable().meta({ description: 'The 5-hour window.' }),
-    sevenDay: botPlanWindowSchema.nullable().meta({ description: 'The weekly window.' }),
+    fiveHour: botPlanWindowSchema
+      .nullable()
+      .meta({ description: 'The 5-hour window; null when the provider did not report it.' }),
+    sevenDay: botPlanWindowSchema
+      .nullable()
+      .meta({ description: 'The weekly window; null when the provider did not report it.' }),
   })
   .meta({ id: 'BotTurnPlanLimitsDto' });
 
@@ -52,7 +58,7 @@ export const botTurnResponseSchema = z
       .boolean()
       .meta({ description: 'Stop was pressed and the worker has not ended it yet.' }),
     createdAt: instantSchema,
-    startedAt: instantSchema.nullable(),
-    endedAt: instantSchema.nullable(),
+    startedAt: instantSchema.nullable().meta({ description: 'Null while it is queued.' }),
+    endedAt: instantSchema.nullable().meta({ description: 'Null until it ends.' }),
   })
   .meta({ id: 'BotTurnResponseDto' });

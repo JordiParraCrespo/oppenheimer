@@ -35,22 +35,25 @@ export const botFollowUpResponseSchema = z
       .nullable()
       .meta({ description: 'When the next check, or the expiry, is due; null once it ended.' }),
     deadlineAt: instantSchema,
-    lastCheckedAt: instantSchema.nullable(),
+    lastCheckedAt: instantSchema.nullable().meta({ description: 'Null until the first check.' }),
     lastOutcome: z.enum(BOT_FOLLOW_UP_OUTCOMES).nullable().meta({
-      description: 'What the newest check found; `unverified` when it could not read the source.',
+      description:
+        'What the newest check found; `unverified` when it could not read the source. Null until the first check.',
     }),
     lastVerifiedState: z.string().max(BOT_FOLLOW_UP_STATE_MAX).nullable().meta({
       description:
         'The newest state a check verified; a check that could not verify leaves it. Null while none could.',
     }),
-    lastVerifiedAt: instantSchema.nullable(),
+    lastVerifiedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When a check last saw the state for itself; null until one does.' }),
     evidence: z
       .string()
       .max(BOT_FOLLOW_UP_EVIDENCE_MAX)
       .nullable()
-      .meta({ description: 'What the check that found it done saw.' }),
+      .meta({ description: 'What the check that found it done saw; null until one does.' }),
     createdAt: instantSchema,
-    endedAt: instantSchema.nullable(),
+    endedAt: instantSchema.nullable().meta({ description: 'Null while it is active.' }),
   })
   .meta({ id: 'BotFollowUpResponseDto' });
 

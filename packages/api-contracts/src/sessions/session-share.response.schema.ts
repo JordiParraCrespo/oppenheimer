@@ -43,7 +43,10 @@ export const sessionShareResponseSchema = z
 /** `GET /sessions/{id}/share`: the share, or `null` when the session is not shared. */
 export const sessionShareStateResponseSchema = z
   .object({
-    share: sessionShareResponseSchema.nullable().optional(),
+    share: sessionShareResponseSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'Null when the session is not shared.' }),
   })
   .meta({ id: 'SessionShareStateResponseDto' });
 
@@ -55,7 +58,14 @@ export const sharedSessionResponseSchema = z
       description: '`stopped` is tmux gone with the work kept; only a member can restart it.',
     }),
     access: z.enum(SESSION_SHARE_ACCESS),
-    sharedBy: z.string().nullable().optional().meta({ description: 'Who shared it.' }),
-    expiresAt: instantSchema.nullable().optional(),
+    sharedBy: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Who shared it; null when their account is no longer active.' }),
+    expiresAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it stops opening; null for a share with no end.' }),
   })
   .meta({ id: 'SharedSessionResponseDto' });

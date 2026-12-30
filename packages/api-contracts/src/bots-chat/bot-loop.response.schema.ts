@@ -24,6 +24,6 @@ export const botLoopResponseSchema = z
 /** `GET /bots/:id/loop`: the bot's loop, or none. */
 export const botLoopStateResponseSchema = z
   .object({
-    loop: botLoopResponseSchema.nullable(),
+    loop: botLoopResponseSchema.nullable().meta({ description: 'Null when the bot has no loop.' }),
   })
   .meta({ id: 'BotLoopStateResponseDto' });

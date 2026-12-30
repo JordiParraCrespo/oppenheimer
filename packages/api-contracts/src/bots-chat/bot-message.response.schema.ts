@@ -272,10 +272,10 @@ export const botGithubAskEventResponseSchema = z
       .boolean()
       .nullable()
       .meta({ description: 'Whether `number` is a pull request; null when GitHub did not say.' }),
-    url: z
-      .string()
-      .nullable()
-      .meta({ description: 'The comment, review or issue the ask was made on.' }),
+    url: z.string().nullable().meta({
+      description:
+        'The comment, review or issue the ask was made on; null when GitHub gave no address.',
+    }),
     actorLogin: z.string().meta({ description: 'The GitHub login that asked: the owner.' }),
   })
   .meta({ id: 'BotGithubAskEventResponseDto' });
@@ -289,7 +289,9 @@ export const botTaskEventResponseSchema = z
       .enum(BOT_PLAN_WATCH_SCOPES)
       .meta({ description: 'What the bot follows: the whole project, or one milestone of it.' }),
     projectId: uuidSchema.meta({ description: 'The project the task is filed under.' }),
-    milestoneId: uuidSchema.nullable(),
+    milestoneId: uuidSchema
+      .nullable()
+      .meta({ description: 'The milestone the task is in; null for a task in none.' }),
     taskId: uuidSchema,
     title: z
       .string()

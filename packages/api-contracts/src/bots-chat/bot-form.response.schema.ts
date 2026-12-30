@@ -11,14 +11,22 @@ export const botFormFieldResponseSchema = z
     placeholder: z
       .string()
       .nullable()
-      .meta({ description: 'An example shown in the empty field.' }),
+      .meta({ description: 'An example shown in the empty field; null when the bot gave none.' }),
     required: z.boolean().meta({ description: 'The form cannot be sent without it.' }),
     default: z.union([z.string(), z.number()]).nullable().meta({
-      description: 'What the field starts with: a number for a `number`, words otherwise.',
+      description:
+        'What the field starts with: a number for a `number`, words otherwise. Null when it starts empty.',
     }),
-    min: z.number().nullable().meta({ description: 'A `number`’s smallest value.' }),
-    max: z.number().nullable().meta({ description: 'A `number`’s largest value.' }),
-    options: z.array(z.string()).nullable().meta({ description: 'A `select`’s options.' }),
+    min: z.number().nullable().meta({
+      description: 'A `number`’s smallest value; null for no limit, and on the other kinds.',
+    }),
+    max: z.number().nullable().meta({
+      description: 'A `number`’s largest value; null for no limit, and on the other kinds.',
+    }),
+    options: z
+      .array(z.string())
+      .nullable()
+      .meta({ description: 'A `select`’s options; null on the other kinds.' }),
   })
   .meta({ id: 'BotFormFieldResponseDto' });
 
@@ -28,7 +36,10 @@ export const botFormResponseSchema = z
     id: uuidSchema,
     turnId: uuidSchema.meta({ description: 'The turn whose call asked.' }),
     title: z.string().meta({ description: 'What the form is for: its line in the chat.' }),
-    description: z.string().nullable(),
+    description: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the bot says under the title; null when it said nothing.' }),
     submitLabel: z
       .string()
       .nullable()
@@ -39,8 +50,13 @@ export const botFormResponseSchema = z
       .record(z.string(), z.union([z.string(), z.number()]).nullable())
       .nullable()
       .meta({ description: 'A value per field id, once submitted; null for a field left blank.' }),
-    note: z.string().nullable().meta({ description: 'What the person added to a dismissal.' }),
-    decidedAt: instantSchema.nullable(),
+    note: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the person added to a dismissal; null when they added nothing.' }),
+    decidedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it was submitted, dismissed or expired; null while it waits.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'BotFormResponseDto' });
@@ -48,6 +64,6 @@ export const botFormResponseSchema = z
 /** `GET /bots/:id/form`: the form that waits, if one does. */
 export const botPendingFormResponseSchema = z
   .object({
-    form: botFormResponseSchema.nullable(),
+    form: botFormResponseSchema.nullable().meta({ description: 'Null when no form waits.' }),
   })
   .meta({ id: 'BotPendingFormResponseDto' });

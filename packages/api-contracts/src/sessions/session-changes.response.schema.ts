@@ -6,10 +6,9 @@ import { z } from 'zod';
 export const sessionChangedFileSchema = z
   .object({
     path: z.string().meta({ description: 'Relative to the checkout’s root, `/`-separated.' }),
-    oldPath: z
-      .string()
-      .nullable()
-      .meta({ description: 'Where a renamed or copied file came from.' }),
+    oldPath: z.string().nullable().meta({
+      description: 'Where a renamed or copied file came from; null for any other change.',
+    }),
     status: z
       .enum(SESSION_CHANGE_STATUSES)
       .meta({ description: '`untracked` is new and never added to git.' }),
@@ -29,11 +28,13 @@ export const sessionChangedFileSchema = z
 export const sessionCheckoutChangesSchema = z
   .object({
     repository: z.string().meta({ description: '`owner/name`.' }),
-    checkoutId: uuidSchema.nullable(),
-    baseBranch: z
-      .string()
-      .nullable()
-      .meta({ description: 'What the session’s branch was cut from.' }),
+    checkoutId: uuidSchema.nullable().meta({
+      description:
+        'The checkout these changes are in; null for a session started from the host’s own CLI.',
+    }),
+    baseBranch: z.string().nullable().meta({
+      description: 'What the session’s branch was cut from; null when the host did not say.',
+    }),
     base: z
       .string()
       .nullable()

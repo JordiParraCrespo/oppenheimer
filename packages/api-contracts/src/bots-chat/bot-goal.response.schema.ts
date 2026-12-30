@@ -55,6 +55,6 @@ export const botGoalResponseSchema = z
 /** `GET /bots/:id/goal`: the bot's goal, or none. */
 export const botGoalStateResponseSchema = z
   .object({
-    goal: botGoalResponseSchema.nullable(),
+    goal: botGoalResponseSchema.nullable().meta({ description: 'Null when the bot has no goal.' }),
   })
   .meta({ id: 'BotGoalStateResponseDto' });

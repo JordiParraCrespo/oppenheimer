@@ -6,14 +6,20 @@ import { z } from 'zod';
 export const botQuestionOptionResponseSchema = z
   .object({
     label: z.string(),
-    description: z.string().nullable().meta({ description: 'What picking it means.' }),
+    description: z
+      .string()
+      .nullable()
+      .meta({ description: 'What picking it means; null when the bot did not say.' }),
   })
   .meta({ id: 'BotQuestionOptionResponseDto' });
 
 /** One question of a card, the shape of Claude Code's `AskUserQuestion`. */
 export const botQuestionItemResponseSchema = z
   .object({
-    header: z.string().nullable().meta({ description: 'A tag over it ("Repo").' }),
+    header: z
+      .string()
+      .nullable()
+      .meta({ description: 'A tag over it ("Repo"); null when the bot gave none.' }),
     question: z.string(),
     multiSelect: z.boolean().meta({ description: 'Several options may be picked.' }),
     options: z.array(botQuestionOptionResponseSchema),
@@ -24,7 +30,10 @@ export const botQuestionItemResponseSchema = z
 export const botQuestionAnswerResponseSchema = z
   .object({
     picks: z.array(z.number()),
-    other: z.string().nullable(),
+    other: z.string().nullable().meta({
+      description:
+        'What the person wrote instead of, or beside, the options; null when they wrote nothing.',
+    }),
   })
   .meta({ id: 'BotQuestionAnswerResponseDto' });
 
@@ -42,8 +51,13 @@ export const botQuestionResponseSchema = z
       .array(botQuestionAnswerResponseSchema)
       .nullable()
       .meta({ description: 'One per question, once answered.' }),
-    note: z.string().nullable().meta({ description: 'What the person added to a dismissal.' }),
-    decidedAt: instantSchema.nullable(),
+    note: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the person added to a dismissal; null when they added nothing.' }),
+    decidedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it was answered, dismissed or expired; null while it waits.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'BotQuestionResponseDto' });
@@ -51,6 +65,8 @@ export const botQuestionResponseSchema = z
 /** `GET /bots/:id/question`: the card that waits, if one does. */
 export const botPendingQuestionResponseSchema = z
   .object({
-    question: botQuestionResponseSchema.nullable(),
+    question: botQuestionResponseSchema
+      .nullable()
+      .meta({ description: 'Null when no question waits.' }),
   })
   .meta({ id: 'BotPendingQuestionResponseDto' });
