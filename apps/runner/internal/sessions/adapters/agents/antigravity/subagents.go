@@ -152,10 +152,10 @@ func summaryChildren(home, root string) []summaryChild {
 		colOrEmpty("agent_name") + ", " +
 		colOrEmpty("status") + ", " +
 		colOrZero("killed") +
-		" FROM conversation_summaries cs JOIN desc d ON cs.conversation_id = d.id " +
-		"WHERE d.depth > 0" + orderBy + " LIMIT ?"
+		" FROM conversation_summaries cs " +
+		"WHERE cs.conversation_id IN (SELECT id FROM desc WHERE depth > 0 AND id != ?)" + orderBy + " LIMIT ?"
 
-	rows, err := db.QueryContext(ctx, query, root, subagentDepthMax, subagentRowsMax)
+	rows, err := db.QueryContext(ctx, query, root, subagentDepthMax, root, subagentRowsMax)
 	if err != nil {
 		return nil
 	}

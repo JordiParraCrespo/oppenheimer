@@ -26,17 +26,12 @@ func (Conversations) SourceKey(path string) string {
 	return conversationIDOf(path)
 }
 
-type pendingCall struct {
-	key     chat.ToolKey
-	counted bool
-}
-
 // meter reads an Antigravity transcript (`transcript_full.jsonl`) into
 // running token and tool-call totals. Steps are deduplicated by `step_index`
 // so a transcript file that shrinks and is re-read from offset 0 never
 // double-counts messages, tokens, tool calls, or failures.
 type meter struct {
-	pending     []pendingCall
+	pending     []chat.ToolKey
 	seenPlanner map[int]bool
 	seenResult  map[int]bool
 }
@@ -66,20 +61,20 @@ func (m *meter) Line(line []byte, into chat.Tally, source string) {
 			if fresh {
 				into.Call(key, true)
 			}
-			m.pending = append(m.pending, pendingCall{key: key, counted: fresh})
+			m.pending = append(m.pending, key)
 		}
 	case step.Source == "MODEL":
 		if len(m.pending) == 0 {
 			return
 		}
-		call := m.pending[0]
+		key := m.pending[0]
 		m.pending = m.pending[1:]
 		if m.seenResult[step.StepIndex] {
 			return
 		}
 		m.seenResult[step.StepIndex] = true
 		if step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0 {
-			into.Failed(call.key)
+			into.Failed(key)
 		}
 	}
 }
