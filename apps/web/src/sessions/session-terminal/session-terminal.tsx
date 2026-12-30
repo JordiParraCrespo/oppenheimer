@@ -151,7 +151,7 @@ export function SessionTerminal({
             tell a slow start from a broken session without this. It covers
             the grid rather than replacing it, so the terminal stays mounted
             and keeps its size, and the first glyph takes it away. */}
-          {status === 'live' && !hasOutput && !starting ? (
+          {status === 'live' && !hasOutput ? (
             <div className="absolute inset-0 flex items-center justify-center bg-term-bg">
               <EmptyState>
                 <EmptyState.Header>
