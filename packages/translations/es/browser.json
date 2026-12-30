@@ -1129,6 +1129,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "coming": "Iniciando {{agent}}…",
           "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"
@@ -1627,7 +1628,7 @@
       "loading": {
         "title": "Cargando la conversación",
         "lead": "El historial del agente está llegando desde el host.",
-        "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
+        "sendLater": "Aún no se ha enviado: el chat todavía no está listo. Tu mensaje se conserva; envíalo cuando lo esté."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",

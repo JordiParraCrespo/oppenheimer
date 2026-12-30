@@ -121,7 +121,7 @@ export interface ChatState {
   /**
    * The agent is not up on the terminal yet (`setStarting`). Until it is, the terminal turns the Enter after a message into a line break and
    * the agent finds the words in its prompt, unsent: a message waits in the
-   * queue, and files wait to go (`started`).
+   * queue, and files wait to go (`started`). False while no terminal is attached.
    */
   starting: boolean;
   /**

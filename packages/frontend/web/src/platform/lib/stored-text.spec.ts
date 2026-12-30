@@ -122,6 +122,20 @@ describe('storedTexts', () => {
     expect(storedTexts('oppenheimer.test.').read('a')).toBe('another task');
   });
 
+  // What breaks this: words dictated as the tab changed account written into
+  // the next account's message.
+  it('sets a text for the account its field was drawn for', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'Then');
+    const set = texts.setter('a');
+    activeAccountStore.setState({ accountId: 'account-2' });
+    set((current) => `${current} rename it`);
+    const asSecond = texts.read('a');
+    activeAccountStore.setState({ accountId: 'account-1' });
+    expect(asSecond).toBe('');
+    expect(texts.read('a')).toBe('Then rename it');
+  });
+
   it('puts a text that did not go ahead of what is there, for the account that sent it', () => {
     const texts = storedTexts('oppenheimer.test.');
     texts.write('a', 'being written');

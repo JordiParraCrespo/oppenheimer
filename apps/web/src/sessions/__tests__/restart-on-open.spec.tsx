@@ -87,7 +87,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       ),
       error: null,
     }),
-    useSessionOpening: () => false,
+    useSessionOpening: () => ({
+      opening: false,
+      progress: undefined,
+      read: { error: null, dataUpdatedAt: 0 },
+    }),
     // A session whose agent is on its host: no install pane over the terminal.
     useSessionAgentMissing: () => ({ data: null }),
     useOpenSessionWindow: () => ({
@@ -125,6 +129,7 @@ function stoppedSession(overrides: Session = {}): Session {
     name: 'Fix the list',
     agent: 'claude-code',
     hostId: 'h-1',
+    createdAt: new Date('2026-11-24T07:00:00Z'),
     lifecycle: 'open',
     stoppedAt: new Date('2026-11-24T08:00:00Z'),
     isLive: false,

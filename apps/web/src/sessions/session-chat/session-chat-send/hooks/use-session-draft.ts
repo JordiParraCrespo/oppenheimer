@@ -17,12 +17,5 @@ export function useSessionDraft(
   const own = useComposerDraft();
   const kept = useStoredText(sessionDrafts, sessionId ?? NO_SESSION);
   if (!sessionId) return own;
-  return [
-    kept,
-    (next) =>
-      sessionDrafts.write(
-        sessionId,
-        typeof next === 'function' ? next(sessionDrafts.read(sessionId)) : next,
-      ),
-  ];
+  return [kept, sessionDrafts.setter(sessionId)];
 }

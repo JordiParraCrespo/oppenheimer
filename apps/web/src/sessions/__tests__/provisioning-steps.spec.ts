@@ -1,7 +1,7 @@
 import type { SessionStartStep } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { echoTranslator } from '@/__tests__/support/echo-translator';
-import { provisioningSteps } from '../session-pane/session-provisioning/lib/provisioning-steps';
+import { provisioningSteps, startLine } from '../session-pane/lib/provisioning-steps';
 
 /**
  * A step says what it is doing while it runs and what came of it once it
@@ -188,5 +188,47 @@ describe('provisioningSteps for a cloud session', () => {
     );
     expect(steps.map((row) => row.id)).toEqual(['host', 'clone', 'worktree', 'agent']);
     expect(steps[3]?.meta).toBe('sessions.provisioning.steps.agent.doingCloud');
+  });
+});
+
+describe('startLine', () => {
+  const line = (...steps: SessionStartStep[]) =>
+    startLine(
+      { task: null, retriedAt: null, steps, downloading: false, failure: null, settled: false },
+      context,
+      t,
+    );
+
+  it('says the step the host is on, and the next one between two', () => {
+    expect(line(step('host', 'done'), step('clone', 'running'))).toBe(
+      'sessions.provisioning.steps.clone.doing',
+    );
+    expect(line(step('host', 'done'), step('clone', 'pending'))).toBe(
+      'sessions.provisioning.steps.clone.doing',
+    );
+  });
+
+  // What breaks this: a chat that waits on a host that is away, or on a
+  // download of minutes, and says neither.
+  it('says that the host is away, and that a first clone is a download', () => {
+    const away = startLine(undefined, { ...context, hostOffline: true }, t);
+    expect(away).toBe('sessions.provisioning.steps.host.offline{"host":"studio"}');
+    expect(line(step('host', 'done'), step('clone', 'running', null, true))).toBe(
+      'sessions.provisioning.steps.clone.downloading',
+    );
+  });
+
+  it('does not say an agent that failed to start is coming', () => {
+    expect(line(step('worktree', 'done'), step('agent', 'failed'))).toBe(
+      'sessions.provisioning.failed',
+    );
+  });
+
+  // What breaks this: a line that empties, or goes back to a step, in the
+  // seconds between the agent's launch and its first words.
+  it('says the agent is coming up from its step on, once the start is over too', () => {
+    const coming = 'sessions.provisioning.steps.agent.coming{"agent":"Claude Code"}';
+    expect(line(step('worktree', 'done'), step('agent', 'running'))).toBe(coming);
+    expect(line(step('worktree', 'done'), step('agent', 'done'))).toBe(coming);
   });
 });

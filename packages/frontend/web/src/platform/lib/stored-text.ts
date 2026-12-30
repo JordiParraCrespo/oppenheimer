@@ -21,6 +21,12 @@ export interface StoredTexts {
   /** Writes the text for `id`; an empty one is forgotten. */
   write(id: string, text: string): void;
   /**
+   * A field's own setter for `id`, for the account the tab is on now: what
+   * lands late (a dictation still being written down) goes to the one it was
+   * said for, whichever the tab is on by then. A function takes what is there.
+   */
+  setter(id: string): (next: string | ((current: string) => string)) => void;
+  /**
    * Called as `text` starts on its way: returns what forgets it once it has
    * gone. What was written since stays, and the text is the account's that was
    * sending it, whichever account the tab is on by then.
@@ -102,6 +108,11 @@ export function storedTexts(prefix: string, { follow = true } = {}): StoredTexts
   return {
     read: (id) => read(id),
     write: (id, text) => write(id, text),
+    setter(id) {
+      const storage = accountStorage.bound();
+      return (next) =>
+        write(id, typeof next === 'function' ? next(read(id, storage)) : next, storage);
+    },
     sending(id, text) {
       const storage = accountStorage.bound();
       return () => {
