@@ -77,7 +77,7 @@ export const ALLOWED = {
   '@oppenheimer/backend-cache': ['ioredis'],
   // The request pipeline itself: the nestjs-pino/pino-http options the logging
   // module assembles for the app; `@nestjs/swagger` is the framework's OpenAPI
-  // half (`ApiPropertyOptions` on the nullable-enum decorator); the metrics
+  // half (the decorator that documents a problem response); the metrics
   // module re-exports prometheus's Counter, Gauge, Histogram and Registry
   // types so the API's modules can declare their own instruments.
   '@oppenheimer/backend-core': [

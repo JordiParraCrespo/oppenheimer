@@ -7,10 +7,11 @@ none sits beside this one. `package.json` names the commands.
 | --- | --- |
 | `checks/api/` | what the API and the backend packages must hold: modules, their graph, prompts, the generated client, public types |
 | `checks/frontend/` | what the console and the frontend packages must hold: structure, heights, the UI catalog, the compiler, bundle size. The parts of the structure check are in `structure/` |
-| `checks/repo/` | what every package must hold: the practices' runner, comments, copied code, dependencies, flags, changesets, product notes |
+| `checks/repo/` | what every package must hold: the practices' runner, what holds each rule, comments, copied code, dependencies, flags, changesets, product notes |
 | `practices/` | the written rules a script can see, one file each ([README](practices/README.md)) |
 | `ci/` | the local pipeline: what a branch selects, and what runs for it |
 | `evals/` | the evals of the bots and of the coding agents |
+| `review/` | what a finished change goes through: fresh reviewers, lines no spec holds, sentences that went untrue |
 | `stack/` | the local stack, and the screenshots taken on it |
 | `scaffold/` | what writes the skeleton of new code |
 | `lib/` | what scripts and test suites share |

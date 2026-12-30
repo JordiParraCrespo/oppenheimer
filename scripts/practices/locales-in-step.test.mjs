@@ -6,6 +6,7 @@ import { hitsIn } from './support/harness.mjs';
 /** The hits when each language has these messages; the first is on line 2. */
 const hits = (en, es) =>
   hitsIn(practice, {
+    'packages/translations/namespaces.json': '["tasks", "nav"]',
     'packages/translations/en/tasks.json': JSON.stringify(en, null, 2),
     ...(es && { 'packages/translations/es/tasks.json': JSON.stringify(es, null, 2) }),
     'packages/translations/es/nav.json': '{}',
@@ -32,4 +33,14 @@ test('the plural forms of a message differ by language, and are read as one', ()
   const en = { count_one: 'One task', count_other: '{{count}} tasks' };
   const es = { count_one: 'Una tarea', count_many: '{{count}} de tareas', count_other: 'Varias' };
   assert.deepEqual(hits(en, es), []);
+});
+
+test('a file that is no namespace is in one language on purpose, as the landing page’s is', () => {
+  const found = hitsIn(practice, {
+    'packages/translations/namespaces.json': '["nav"]',
+    'packages/translations/en/landing.json': '{ "title": "Run agents on your own machines" }',
+    'packages/translations/en/nav.json': '{ "home": "Home" }',
+    'packages/translations/es/nav.json': '{}',
+  });
+  assert.deepEqual(found, ['packages/translations/en/nav.json:1']);
 });

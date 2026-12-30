@@ -62,7 +62,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
-             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
+             mascots (the bots' plush characters: stills, the Blender scripts, and where their clips are; no React)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
@@ -94,10 +94,25 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   background: before the first edit, open every file whose row matches what you
   are about to touch, whole, and again when the work reaches a new area (its
   specs, the console). They load by themselves only in some tools and only for
-  some reads.
+  some reads. `node .agents/hooks/rules-first.mjs --for <path>…` names the main
+  ones for a file. A hook refuses a Write or Edit that needs one you have not
+  opened, once for each document and file, and names them: open them before you
+  repeat it. It sees what the shell writes only at the end of the turn, so run the
+  command yourself before you write that way.
+- **Hooks run only in a session that was started at the root of this checkout.**
+  A thread of a cloud project starts in the folder above it, and some tools have
+  no hooks. There nothing refuses an edit, a command or a push, and nothing
+  reminds you. Do by hand what the hooks do, in the root of the checkout:
+  `pnpm install --frozen-lockfile` first, `rules-first.mjs --for` before you
+  write, `scripts/stack/cloud-warmup.sh` to start the stack in a cloud session,
+  and the four steps of "Before you call it done" at the end. `pnpm ci:local`
+  fails there too, in its first job (`push-ready`), for a branch that a push
+  guard would refuse.
 - **A rule is held by the strongest thing that can hold it**: a check that
-  fails or, where a script cannot see it, its text alone
-  (`scripts/practices/README.md`).
+  fails, a question a fresh reviewer answers, or, where neither works, its text
+  alone (`scripts/practices/README.md`). Whoever writes a rule says what holds it
+  and how much of it: `pnpm check:practices` fails for a new heading that nothing
+  is said of, and a rule under an old one is yours to add to its line.
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
@@ -161,13 +176,20 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
 ## Before you call it done
 
-Two steps, on what the branch changes. They find what agents here most often
+Four steps, on what the branch changes. They find what agents here most often
 leave wrong while every other check is green.
 
 1. **Read your own diff once more**, against the list below.
 2. **Run the practices**: `node scripts/checks/repo/practices.mjs --changed`. Each one
    says what to write instead. A ledger counts the breaches from before and only
    shrinks: never raise one.
+3. **Break your own lines**: `node scripts/review/tests-prove.mjs` (`--integration` when
+   you changed a repository) breaks each line you added, in memory, and lists the
+   breaks no spec noticed. Add the case that fails.
+4. **Have it reviewed**: the `/practice-review` skill. Fresh agents answer the
+   questions on the architecture and the rules that no script can, you fix what
+   holds up, and one more reads your fixes. `pnpm ci:local` fails without its
+   record.
 
 What to look for in the diff:
 
@@ -179,7 +201,9 @@ What to look for in the diff:
   passes on, the scope of a query, an expiry test, a limit in a schema, the
   mapper's list of what was left out. A rule in `domain/` has a spec of its own,
   not only an integration test around it.
-- **Nothing still describes the old behaviour.** `git grep` the old wording and the
+- **Nothing still describes the old behaviour.** Go through what
+  `node scripts/review/stale-sentences.mjs` lists: the sentences outside your diff that
+  the change may have made untrue, the likeliest first. Then `git grep` the
   neighbours of what you added: endpoint summaries, MCP and bot tool descriptions,
   the guide, `product/`, the copy in each language, the comment above the code you
   moved.
@@ -251,7 +275,7 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
-pnpm check:practices      # The written rules a script can see (scripts/practices/)
+pnpm check:practices      # The written rules a script can see, and what holds each of the others
 pnpm check:duplication    # Copied code under its budget (scripts/checks/repo/duplication-budget.json)
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 pnpm docker:dev           # Start Postgres + Redis

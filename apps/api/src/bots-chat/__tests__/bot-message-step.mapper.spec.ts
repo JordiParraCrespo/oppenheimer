@@ -223,9 +223,19 @@ describe('a stored message', () => {
         botReaction: '👀',
       }),
     );
-    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message))).toBe(
-      '{"id":"message-1","turnId":"turn-1","role":"user","content":"Look","steps":[],"event":null,"attachments":[{"id":"image-1","mimeType":"image/png","sizeBytes":10,"name":"a.png"}],"reaction":"👍","botReaction":"👀","createdAt":"2026-12-01T08:00:00.000Z"}',
-    );
+    const answer = JSON.stringify(new BotMessageResponseMapper().toResponse(message));
+    expect(JSON.parse(answer)).toEqual({
+      id: 'message-1',
+      turnId: 'turn-1',
+      role: 'user',
+      content: 'Look',
+      steps: [],
+      event: null,
+      attachments: [{ id: 'image-1', mimeType: 'image/png', sizeBytes: 10, name: 'a.png' }],
+      reaction: '👍',
+      botReaction: '👀',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    });
   });
 
   it('is written back as it was read, its times left to the database', () => {

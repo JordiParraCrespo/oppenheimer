@@ -2,6 +2,7 @@
 paths:
   - "apps/web/**/*"
   - "apps/web-showcase/**/*"
+  - "apps/landing/**/*"
   - "packages/frontend/design-system/web/**/*"
   - "packages/frontend/web/**/*"
 ---

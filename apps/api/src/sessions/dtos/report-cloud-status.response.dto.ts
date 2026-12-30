@@ -1,9 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { reportCloudStatusResponseSchema } from '@oppenheimer/api-contracts/sessions';
+import { createZodDto } from 'nestjs-zod';
 
-export class ReportCloudStatusResponse {
-  @ApiProperty({
-    description: 'How many of the reported cloud sessions this workspace launched.',
-    example: 1,
-  })
-  matched!: number;
-}
+export class ReportCloudStatusResponse extends createZodDto(reportCloudStatusResponseSchema) {}

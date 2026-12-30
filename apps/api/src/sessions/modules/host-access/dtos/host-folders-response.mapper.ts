@@ -22,7 +22,10 @@ export class HostFoldersResponseMapper {
       branch: entry.branch ?? null,
     }));
     dto.truncated = listing.truncated ?? false;
-    dto.recent = recent.map((folder) => ({ path: folder.path, lastUsedAt: folder.lastUsedAt }));
+    dto.recent = recent.map((folder) => ({
+      path: folder.path,
+      lastUsedAt: folder.lastUsedAt.toISOString(),
+    }));
     return dto;
   }
 }

@@ -222,15 +222,26 @@ function writeLedger(id, counts) {
   else writeFileSync(ledgerPath(id), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
+/** The one script in the folder that is no practice: it tries them all on a breach. */
+const TRIAL = 'try.mjs';
+/** What no practice goes without: why it stops somebody, what to write instead, and where it looks. */
+const EACH_HAS = ['rule', 'fix', 'reads'];
+
 /** Every practice, or the one named. */
 export async function loadPractices(only) {
   const ids = readdirSync(PRACTICES)
-    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.'))
+    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.') && file !== TRIAL)
     .map((file) => file.replace(/\.mjs$/, ''))
     .filter((id) => !only || id === only);
   return Promise.all(
     ids.sort().map(async (id) => {
       const { default: practice } = await import(pathToFileURL(join(PRACTICES, `${id}.mjs`)).href);
+      const missing = EACH_HAS.find((field) => !practice?.[field]);
+      if (missing) {
+        throw new Error(
+          `${FOLDER}/${id}.mjs has no \`${missing}\`. The comment at the top of scripts/checks/repo/practices.mjs says what a practice has`,
+        );
+      }
       return { ...practice, id };
     }),
   );
@@ -386,7 +397,7 @@ node scripts/checks/repo/practices.mjs --changed              only the files thi
 node scripts/checks/repo/practices.mjs --only <id> [--list]   one practice; --list prints the ledger's hits too
 node scripts/checks/repo/practices.mjs --shrink               lower the ledgers to what is left, where it is now
 node scripts/checks/repo/practices.mjs --freeze <id>          the first ledger of a new practice
-pnpm test:practices                                     the tests of this file and of each practice
+pnpm test:practices                                     the tests of this file, of each practice and of the review step
 `;
 
 async function main() {

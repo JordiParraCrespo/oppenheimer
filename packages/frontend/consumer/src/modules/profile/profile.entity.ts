@@ -49,17 +49,6 @@ export class UserSessionEntity {
   ) {}
 
   /**
-   * Whether the row should be drawn with a phone or a monitor.
-   *
-   * Read off the user agent, which is the only thing the server knows about the
-   * device — the session list is a "do you recognise this?" prompt, and the
-   * shape of the icon is most of what answers it at a glance.
-   */
-  get deviceKind(): 'mobile' | 'desktop' {
-    return /android|iphone|ipad|ipod|mobile/i.test(this.userAgent ?? '') ? 'mobile' : 'desktop';
-  }
-
-  /**
    * The device named the way the user would name it: platform, then browser.
    *
    * Deliberately coarse. A full user-agent parser is a dependency and a

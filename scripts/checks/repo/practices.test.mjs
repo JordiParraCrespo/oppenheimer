@@ -3,7 +3,7 @@
  * fails, that it only shrinks and follows a file that moves, how a checkout is
  * read while it is being worked on, and that every practice there shows, in a
  * spec, what it catches. Each practice's own cases are in the `.test.mjs` beside
- * it.
+ * it. That its rule is written down is in `rules-held.test.mjs`.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -180,8 +180,8 @@ test('a file that moved keeps the count it had, and no more', () => {
 });
 
 test('every practice has a fix, says what it reads, and has a spec', async () => {
-  for (const { id, fix, reads } of await loadPractices()) {
-    assert.ok(fix && typeof reads === 'function', `${id}: needs a fix and what it reads`);
+  for (const { id, reads } of await loadPractices()) {
+    assert.equal(typeof reads, 'function', `${id}: \`reads\` is a function of the path`);
     assert.ok(existsSync(join(PRACTICES, `${id}.test.mjs`)), `${id}: no ${id}.test.mjs`);
   }
 });
@@ -201,6 +201,7 @@ const TAKES_AN_EXCUSE = [
   'check-behind-its-catalog',
   'clock-in-domain',
   'count-then-insert',
+  'dialog-over-a-dialog',
   'effect-sets-state',
   'event-skips-outbox',
   'failure-drawn-as-empty',
@@ -211,7 +212,9 @@ const TAKES_AN_EXCUSE = [
   'limit-in-text',
   'log-shape',
   'lost-cause',
+  'picture-without-its-size',
   'plain-error',
+  'press-inside-a-press',
   'raw-time',
   'read-per-row',
   'recurring-work',
@@ -429,7 +432,7 @@ test('the command follows a move, outlives a crash and runs from a linked folder
 });
 
 test('what stops the command is told in one line that says what to do', () => {
-  const { git, write, run } = withCommand({ [LEDGER]: '{ "src/a.mjs": 1 }' });
+  const { root, git, write, run } = withCommand({ [LEDGER]: '{ "src/a.mjs": 1 }' });
   const saidAsItStops = (args) => {
     const { status, said } = run(args);
     assert.equal(status, 2, said);
@@ -443,6 +446,12 @@ test('what stops the command is told in one line that says what to do', () => {
     saidAsItStops(['--freeze', 'no-debugger']),
     `check-practices: no-debugger has a ledger, which only shrinks (--shrink). Where the practice itself finds more now, remove ${LEDGER} first\n`,
   );
+  write('scripts/practices/half-written.mjs', 'export default { fix: "Write it." };');
+  assert.match(
+    saidAsItStops([]),
+    /^check-practices: scripts\/practices\/half-written\.mjs has no `rule`\. .*\n$/,
+  );
+  rmSync(join(root, 'scripts/practices/half-written.mjs'));
   write(LEDGER, '{\n<<<<<<< HEAD\n  "src/a.mjs": 1\n=======\n  "src/a.mjs": 2\n>>>>>>> main\n}\n');
   assert.match(
     saidAsItStops(['--shrink']),
@@ -608,7 +617,7 @@ test('files laid over the checkout are refused what a branch that wrote them wou
     'src/c.mjs': '// Left alone.',
     [LEDGER]: '{ "src/a.mjs": 1, "src/b.mjs": 1 }',
     'scripts/practices/what-it-saw.mjs': `export default {
-  fix: 'Nothing.', reads: (path) => path === 'src/new.mjs',
+  rule: 'a.md#A', fix: 'Nothing.', reads: (path) => path === 'src/new.mjs',
   prepare: ({ list, read, before }) =>
     [...list('src/'), read('src/c.mjs'), before('src/b.mjs'), before('src/new.mjs')],
   file({ facts, hit }) { hit(1, facts.map(String).join(' ')); },
