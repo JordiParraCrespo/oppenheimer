@@ -279,7 +279,7 @@ editor page), read the matching entry in `references/patterns.md`.
 Run the generator only for a **new** module:
 
 ```bash
-node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
+node scripts/scaffold/feature.mjs --app web --module <module> [--screen <name>]
 ```
 
 It creates a screen and the panel it composes, a unit inside the screen's

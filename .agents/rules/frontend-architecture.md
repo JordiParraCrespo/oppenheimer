@@ -16,7 +16,7 @@ for query keys, `skipToken` and mutation cache updates
 ([`query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
 `pnpm check:unused` for code nothing reaches, and a `*-render.spec.tsx` for what
 a component costs. A fresh reviewer is asked about the rest:
-`node scripts/rules-held.mjs .agents/rules/frontend-architecture.md` says what
+`node scripts/checks/repo/rules-held.mjs .agents/rules/frontend-architecture.md` says what
 holds each. The hook `.agents/hooks/arch-check.sh` runs the first three when a turn
 ends with something they read not committed yet; `pnpm ci:local` runs them all.
 The layer model and the cookbooks are in

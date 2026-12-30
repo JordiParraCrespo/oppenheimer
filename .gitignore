@@ -74,7 +74,7 @@ go.work.sum
 .stack/
 # What the bot evals checked (scripts/evals/bot-turn.ts, .agents/hooks/verification.mjs)
 /.evals/
-# The briefs of a practice review, what was found and its record (scripts/practice-review.mjs)
+# The briefs of a practice review, what was found and its record (scripts/review/practice-review.mjs)
 .practices/
 
 # Local storage (STORAGE_PROVIDER=local, UPLOAD_DIR=./uploads): avatars and

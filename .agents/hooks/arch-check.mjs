@@ -20,7 +20,7 @@
 //   content of every untracked file, since the rules are about where a file
 //   sits.
 // - The API and frontend layout contracts run for the side that changed.
-// - The practices (`scripts/check-practices.mjs --changed`) run when a file
+// - The practices (`scripts/checks/repo/practices.mjs --changed`) run when a file
 //   they read has uncommitted changes, and once for each state of them. They
 //   compare the branch with `main`: a checkout without one, or without the
 //   script, is not asked.
@@ -50,9 +50,9 @@ import { isMain } from './is-main.mjs';
 
 const CONFIG = '.dependency-cruiser.cjs';
 const SHARED_RULES = 'packages/tsconfig/depcruise';
-const API_STRUCTURE = 'scripts/check-api-structure.mjs';
-const FRONTEND_STRUCTURE = 'scripts/check-frontend-structure.mjs';
-const PRACTICES = 'scripts/check-practices.mjs';
+const API_STRUCTURE = 'scripts/checks/api/structure.mjs';
+const FRONTEND_STRUCTURE = 'scripts/checks/frontend/structure.mjs';
+const PRACTICES = 'scripts/checks/repo/practices.mjs';
 const PRACTICES_RUN = `node ${PRACTICES} --changed`;
 const BUILD_RUN = 'pnpm turbo run build';
 /** What the practices read: sources, the copy, and the manifest that makes a folder an app or a package. */

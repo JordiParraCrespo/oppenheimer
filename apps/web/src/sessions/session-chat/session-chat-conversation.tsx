@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../components/elapsed-clock';
 import { useChatSpoken } from '../hooks/use-session-chat';
 import { type ChatStart, formatStartElapsed } from '../lib/chat-view';
-import { CommandTailContext } from './hooks/use-command-tail';
+import { DrawnChatContext } from './hooks/use-drawn-chat';
 import { drawnTurns } from './lib/start-turn';
 import { SessionChatActivity } from './session-chat-activity';
 import { SessionChatLoading } from './session-chat-loading';
@@ -88,7 +88,7 @@ export function SessionChatConversation({
     );
   }
   return (
-    <CommandTailContext.Provider value={chat}>
+    <DrawnChatContext value={chat}>
       <ChatTranscript className="max-w-none">
         {hasEarlier ? (
           // Keyed by what is left above it and whether a page is
@@ -119,6 +119,6 @@ export function SessionChatConversation({
         <SessionChatSending chat={chat} />
         <SessionChatActivity chat={chat} />
       </ChatTranscript>
-    </CommandTailContext.Provider>
+    </DrawnChatContext>
   );
 }

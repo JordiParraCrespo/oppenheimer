@@ -87,7 +87,7 @@ func (r *Recorder) HistoryEnded() bool {
 
 // Follower is the part of app.Transcripts a chat is followed through.
 type Follower interface {
-	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, older <-chan int64, emit func(app.ChatBatch) error) error
+	Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
 }
 
 // Follow follows a session's chat into sink until the test ends.
@@ -97,7 +97,7 @@ func Follow(t *testing.T, reader Follower, session domain.Session, sink *Recorde
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, session, EntryMax, 256, nil, sink.Emit)
+		_ = reader.Follow(ctx, session, EntryMax, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }

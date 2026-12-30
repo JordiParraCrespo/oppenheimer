@@ -88,7 +88,7 @@ than its page and one more than its cap.
   keeps small, and says what (`pnpm check:api-structure`).
 - **A client asks for a page, never a fixed slice.** No `limit: 100` that
   hides the 101st, no pager drawn over a list sent whole (`pnpm
-  check:structure`, `scripts/list-reads.mjs`).
+  check:structure`, `scripts/checks/frontend/structure/list-reads.mjs`).
 - **An id or a name is resolved by the API, never looked up in a list that
   stops.** A walk capped at a thousand, or one page of a hundred, answers
   "not found" for the row past it, and a name counted in it misses the
@@ -168,7 +168,7 @@ changes). A prompt template refuses to send an unfilled slot instead of
 falling back to the placeholder.
 
 **Before a change is done, look for what it made untrue**: go through what
-`node scripts/stale-sentences.mjs` lists, then `git grep` the old wording and the
+`node scripts/review/stale-sentences.mjs` lists, then `git grep` the old wording and the
 neighbours of what was added. A new field, route, state or folder (a kit's
 concern, a package, an eval) is missing from every sentence that lists the others:
 the guide, `product/`, the console's copy in each language, tool and API

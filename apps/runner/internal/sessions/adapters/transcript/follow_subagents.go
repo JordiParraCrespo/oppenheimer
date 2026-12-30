@@ -223,7 +223,7 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 				r.tokens = tokens
 			}
 		}
-		entries := r.t.Line(line, max)
+		entries := lineAt(r.t, at, line, max)
 		if at >= r.from {
 			for _, entry := range entries {
 				if tagged, ok := sidechainEntry(entry, r.file.Meta.ID, max); ok {

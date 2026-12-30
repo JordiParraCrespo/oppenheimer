@@ -1,12 +1,6 @@
-import { type SessionChat, tailLinesOf } from '@oppenheimer/frontend-consumer';
-import { createContext, useContext, useSyncExternalStore } from 'react';
-
-/**
- * The chat whose terminal reads a running command's output off the screen,
- * for the row of that command, deep in a turn, to subscribe to on its own.
- * None where no terminal is under the chat (a cloud session's).
- */
-export const CommandTailContext = createContext<SessionChat | null>(null);
+import { tailLinesOf } from '@oppenheimer/frontend-consumer';
+import { useSyncExternalStore } from 'react';
+import { useDrawnChat } from './use-drawn-chat';
 
 const NO_CHAT = () => () => {};
 /** Lines kept apart in the one string a snapshot compares by value. */
@@ -20,7 +14,7 @@ const SEPARATOR = '\n';
  * moves every second, redraws nothing here while the lines stand.
  */
 export function useCommandTail(command: string | null): readonly string[] | null {
-  const chat = useContext(CommandTailContext);
+  const chat = useDrawnChat();
   const read = () => {
     const lines = chat ? tailLinesOf(chat.snapshot().activity?.tail, command) : null;
     return lines ? lines.join(SEPARATOR) : null;

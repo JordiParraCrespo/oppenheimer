@@ -433,8 +433,14 @@ const RAISES = {
     ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
     ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
     [`${RUNNER}/arch/arch_test.go`, ['var allowedUnderNet = []string{"net/http", "os/exec"}']],
-    ['scripts/react-effects.mjs', ['const COVERED = /^apps\\/web\\/src\\//;']],
-    ['scripts/module-layout.mjs', ["      if (name === 'hosts') continue;"]],
+    [
+      'scripts/checks/frontend/structure/react-effects.mjs',
+      ['const COVERED = /^apps\\/web\\/src\\//;'],
+    ],
+    [
+      'scripts/checks/frontend/structure/module-layout.mjs',
+      ["      if (name === 'hosts') continue;"],
+    ],
   ],
   'command-to-a-host-can-come-twice': [
     [
@@ -537,7 +543,7 @@ const RAISES = {
     ],
     // An exception can be a line of the check itself.
     [
-      'scripts/check-api-structure.mjs',
+      'scripts/checks/api/structure.mjs',
       [
         "    if (module === 'hosts') fail(path);",
         "    if (module !== 'hosts') fail(path);",
@@ -551,7 +557,7 @@ const RAISES = {
       ],
     ],
     [
-      'scripts/check-frontend-structure.mjs',
+      'scripts/checks/frontend/structure.mjs',
       ["      src: ['lib', 'routes', 'utils'],", "    keeps: { '.': ['app', 'utils.ts'] },"],
     ],
   ],

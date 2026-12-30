@@ -316,7 +316,8 @@ sentence still holds:
   person's turns are cards on the right, the agent's are unboxed prose
   opened by a `TurnHeader` on its hairline; what the agent did (tool calls,
   reasoning) is in muted ink so it never reads as the answer. Work in
-  flight breathes (`animate-shimmer`) and a streaming reply has its caret
+  flight breathes (`animate-shimmer` for words; it paints through the text,
+  so an image's empty tile takes `animate-pulse`) and a streaming reply has its caret
   (`animate-caret`), both behind `motion-safe:`. Panels on the composer
   fuse onto its top (`ComposerStack`, `ComposerNotice`); a blocking
   request takes the composer's place (`ApprovalPanel`, `QuestionPanel`),
