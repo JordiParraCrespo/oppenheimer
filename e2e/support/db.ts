@@ -695,3 +695,39 @@ export async function seedStoredPullRequests(
     ],
   );
 }
+
+/**
+ * A finished conversation with a bot, written straight into the tables: a
+ * turn for each question and its answer, a minute apart and the last one now,
+ * so a spec about moving through a long chat needs no model.
+ */
+export async function insertBotTalk(
+  botId: string,
+  talk: readonly { ask: string; answer: string }[],
+): Promise<void> {
+  await query(
+    `WITH bot AS (SELECT "organizationId" FROM bot WHERE id = $1),
+          console AS (
+            INSERT INTO bot_conversation (id, "organizationId", "botId", kind)
+            SELECT $1, bot."organizationId", $1, 'console' FROM bot
+            ON CONFLICT (id) DO NOTHING
+          ),
+          said AS (
+            SELECT gen_random_uuid() AS turn, line->>'ask' AS ask, line->>'answer' AS answer,
+                   now() - (jsonb_array_length($2::jsonb) - at) * interval '1 minute' AS at
+              FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS lines (line, at)
+          ),
+          turn AS (
+            INSERT INTO bot_turn (id, "organizationId", "botId", "conversationId", status, provider, model, "createdAt")
+            SELECT said.turn, bot."organizationId", $1, $1, 'completed', 'glm', 'glm-5', said.at
+              FROM said, bot
+            RETURNING id
+          )
+     INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, content, position, "createdAt")
+     SELECT bot."organizationId", $1, $1, said.turn, line.role, line.content, line.position,
+            said.at + line.position * interval '1 second'
+       FROM said JOIN turn ON turn.id = said.turn, bot,
+            LATERAL (VALUES ('user', said.ask, 0), ('assistant', said.answer, 1)) AS line (role, content, position)`,
+    [botId, JSON.stringify(talk)],
+  );
+}

@@ -1,3 +1,6 @@
+import { permissionPromptOf } from '@oppenheimer/shared/sessions';
+import { cutColumn } from './screen-column';
+
 /**
  * What the agent says it is doing while a turn runs, read off its spinner
  * line: Claude Code's word for the moment ("Mustering", "Moonwalking", a
@@ -84,6 +87,8 @@ function codexActivity(activity: ChatActivity | null): ChatActivity | null {
 const BLOCK_ROW = /^\s*┃(?: {2}(.*))?$/u;
 const BLOCK_HEADER = /^[\u2801-\u28ff]\s+(\S.*)$/u;
 const BLOCK_MORE = /^Click to (?:expand|collapse)\s*$/;
+/** The foot of the column it draws beside the conversation past 120 columns. */
+const BESIDE = permissionPromptOf('opencode')?.across?.beside;
 
 /**
  * OpenCode's footer while it waits to try a failed request again: the bar that
@@ -117,9 +122,10 @@ function openCodeRetry(rows: readonly string[]): ChatActivity | null {
  * has no verb.
  */
 function readOpenCode(rows: readonly string[]): ChatActivity | null {
-  const retry = openCodeRetry(rows);
+  const screen = BESIDE ? cutColumn(rows, BESIDE) : rows;
+  const retry = openCodeRetry(screen);
   if (retry) return retry;
-  const block = rows.map((row) => BLOCK_ROW.exec(row.trimEnd()));
+  const block = screen.map((row) => BLOCK_ROW.exec(row.trimEnd()));
   for (let index = rows.length - 1; index >= 0; index--) {
     const header = BLOCK_HEADER.exec(block[index]?.[1] ?? '');
     if (!header) continue;

@@ -65,7 +65,7 @@
     "frontend-consumer": ["api-client", "frontend-core", "shared"],
     "frontend-core": ["api-client", "shared"],
     "design-system-mobile": [],
-    "design-system-web": [],
+    "design-system-web": ["mascots"],
     "frontend-mobile": ["design-system-mobile", "frontend-core", "shared", "translations"],
     "frontend-web": ["design-system-web", "frontend-core", "shared", "translations"],
     "go-core": [],
@@ -74,6 +74,7 @@
     "go-selfupdate": [],
     "go-ws": [],
     "http-client": ["shared"],
+    "mascots": [],
     "math": [],
     "shared": ["math"],
     "translations": []

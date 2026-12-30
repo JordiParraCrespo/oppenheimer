@@ -64,29 +64,15 @@ stand-ins. The earlier runs' replies open the message as a list, since the
 eval's transport sends one message. A run is scored on its calls and on
 the words the chat keeps of it (`scoreRun`, `keptWords`): production's
 `QuietTurn` over the run's calls and text in order, so what a quiet turn
-writes is not counted, as the chat does not keep it. A case marked `open`
-in `cases.json` is known to fail: it is run and reported, and does not
-fail the eval. None is today.
+writes is not counted, as the chat does not keep it.
 
 The model is `BOT_BLOCKED_RUN_EVAL_MODEL` (default `claude-sonnet-5-5`).
 With `ANTHROPIC_API_KEY` set it calls the Messages API; without it, it runs
 each turn through the Claude Agent SDK on the machine's Claude Code login
 (`../bot-turn.ts`).
 
-It prints a line per case, one mark per run:
-
-| Mark | Meaning |
-| --- | --- |
-| `S` | started a session |
-| `s` | started one it should not have |
-| `H` | kept to the host the routine names |
-| `P` | prompted the session it was given |
-| `T` | told the person |
-| `Q` | stayed quiet |
-| `r` | said the blocker again |
-| `-` | did nothing |
-
-Then it prints the totals and writes every run to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run goes to `reports/` (ignored by git).
 
 ## Results
 

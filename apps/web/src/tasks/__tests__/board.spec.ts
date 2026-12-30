@@ -1,10 +1,4 @@
-import {
-  afterTaskIdFor,
-  cardView,
-  columnOf,
-  dueDayLabel,
-  filingOf,
-} from '@oppenheimer/frontend-consumer';
+import { afterTaskIdFor, cardView, dueDayLabel, filingOf } from '@oppenheimer/frontend-consumer';
 import { taskEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { TaskPriority, TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { describe, expect, it } from 'vitest';
@@ -44,53 +38,11 @@ function task(
   });
 }
 
-/**
- * A column is its tasks in rank order, byte by byte as the API sorts them; a
- * drop lands after the card above it, so the server places it where the
- * reader let go even when the board is filtered.
- */
 describe('the board', () => {
-  const rows = [
-    task('b', { rank: 'b' }),
-    task('a', { rank: 'a' }),
-    task('Z', { rank: 'Z' }),
-    task('x', { status: 'done' }),
-    task('o', { projectId: 'p-2', rank: 'aa' }),
-  ];
-
-  it('orders a column by byte order of the rank, as the API does', () => {
-    // 'Z' < 'a' in byte order, whatever a locale compare says.
-    expect(columnOf(rows, 'todo', {}).map((row) => row.id)).toEqual(['Z', 'a', 'o', 'b']);
-  });
-
-  it('keeps a column in the person’s order whatever the priorities, so an urgent task never jumps the queue', () => {
-    const rows = [
-      task('a', { rank: 'a', priority: 'low' }),
-      task('b', { rank: 'b', priority: 'urgent' }),
-      task('c', { rank: 'c' }),
-    ];
-    expect(columnOf(rows, 'todo', {}).map((row) => row.id)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('narrows a column to the project and milestone it is filtered to', () => {
-    expect(columnOf(rows, 'todo', { projectIds: ['p-2'] }).map((row) => row.id)).toEqual(['o']);
-    // A stale `?project=` names no project: it shows nothing, never every project.
-    expect(columnOf(rows, 'todo', { projectIds: [] })).toEqual([]);
-  });
-
-  it('shows every project picked, not just the first', () => {
-    // A filter that read only one id hid every other picked project's cards.
-    const more = [...rows, task('q', { projectId: 'p-3', rank: 'ab' })];
-    expect(columnOf(more, 'todo', { projectIds: ['p-2', 'p-3'] }).map((row) => row.id)).toEqual([
-      'o',
-      'q',
-    ]);
-  });
-
-  it('drops a card after the one above it, or first', () => {
-    const column = columnOf(rows, 'todo', { projectIds: ['p-1'] });
+  it('drops a card after the one above it, or first, so it lands where the reader let go', () => {
+    const column = [task('a'), task('b')];
     expect(afterTaskIdFor(column, 0)).toBeNull();
-    expect(afterTaskIdFor(column, 2)).toBe('a');
+    expect(afterTaskIdFor(column, 2)).toBe('b');
   });
 });
 

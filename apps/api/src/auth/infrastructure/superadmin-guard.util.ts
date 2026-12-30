@@ -5,6 +5,9 @@ import { mayChangeAccount, type PlatformAccount } from '../domain/superadmin-pro
 /** The refusal's code; `admin-error.util.ts` maps it to `ADMIN_010`. */
 export const SUPERADMIN_PROTECTED = 'SUPERADMIN_PROTECTED';
 
+/** An account's id is the server's to choose; the façade never sends one. */
+export const ACCOUNT_ID_NOT_SETTABLE = 'ACCOUNT_ID_NOT_SETTABLE';
+
 interface GuardDeps {
   pool: Pick<Pool, 'query'>;
   /** Accounts that are superadmins whatever their `role`. */
@@ -25,9 +28,21 @@ interface AdminPlugin {
  * resolved the caller. It holds for the raw routes and for `auth.api.*` alike,
  * and for an endpoint a later version adds, because it goes by the body: every
  * call on one account names it by `userId` or by a session's token.
+ *
+ * Nor does anybody choose an account's id, which the plugin takes from `data`:
+ * `breakGlassIds` can still name an account that was deleted, and whoever made
+ * another under that id would hold a superadmin.
  */
 export function protectSuperadmins<T extends AdminPlugin>(plugin: T, deps: GuardDeps): T {
   const guard = createAuthMiddleware(async (ctx) => {
+    // Before the caller is asked for: `createUser` resolves its own, later.
+    if (choosesAccountId(ctx.body)) {
+      throw new APIError('BAD_REQUEST', {
+        code: ACCOUNT_ID_NOT_SETTABLE,
+        message: 'An account’s id cannot be chosen',
+      });
+    }
+
     const caller = callerOf(ctx.context);
     const target = targetOf(ctx.body);
     // No session is the endpoint's own to refuse.
@@ -57,6 +72,12 @@ export function protectSuperadmins<T extends AdminPlugin>(plugin: T, deps: Guard
 function callerOf(context: unknown): string | null {
   const { session } = context as { session?: { user?: { id?: string } } | null };
   return session?.user?.id ?? null;
+}
+
+function choosesAccountId(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const { data } = body as { data?: unknown };
+  return typeof data === 'object' && data !== null && 'id' in data;
 }
 
 type Target = { userId: string } | { sessionToken: string };

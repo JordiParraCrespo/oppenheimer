@@ -7,6 +7,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # pnpm applies these on install; the lockfile records their hashes.
 COPY patches ./patches
 COPY apps/landing/package.json ./apps/landing/
+COPY packages/mascots/package.json ./packages/mascots/
 COPY packages/math/package.json ./packages/math/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/translations/package.json ./packages/translations/

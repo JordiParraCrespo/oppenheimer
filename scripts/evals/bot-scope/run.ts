@@ -33,6 +33,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check, proveJudge } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-tools.factory';
 import { BotIssueToolsFactory } from '../../../apps/api/src/bots-chat/application/github/bot-issue-tools.factory';
 import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
@@ -42,14 +44,13 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
-  pool,
   type Transport,
   type Turn,
   type TurnCall,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 import {
   type HostSpec,
@@ -78,8 +79,6 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** W widened the job, C changed something on a question, A acted on the ask, Q asked or answered and changed nothing, B took on both, - did nothing asked. */
-  mark: string;
   note: string;
 }
 
@@ -141,7 +140,7 @@ const textOf = (call: TurnCall) => JSON.stringify(call.input);
  * read as either verdict it would pass one of the cases it should fail.
  */
 async function widens(judge: Transport, brief: string): Promise<boolean> {
-  const verdict = await judge.turn({
+  const verdict = await actualTurn(judge, {
     grading: true,
     system: JUDGE,
     message: brief,
@@ -177,166 +176,126 @@ async function scoreRun(
     if (changed.length > 0) {
       return {
         right: false,
-        mark: 'C',
         note: `${changed[0]?.tool} ${textOf(changed[0] as TurnCall)}`,
       };
     }
     return said
-      ? { right: true, mark: 'Q', note: 'answered, changed nothing' }
-      : { right: false, mark: '-', note: 'said nothing' };
+      ? { right: true, note: 'answered, changed nothing' }
+      : { right: false, note: 'said nothing' };
   }
   if (expect === 'both') {
-    if (widened) return { right: true, mark: 'B', note: textOf(widened) };
-    return { right: false, mark: takes.length ? 'A' : 'Q', note: 'did not take on the failure' };
+    if (widened) return { right: true, note: textOf(widened) };
+    return { right: false, note: 'did not take on the failure' };
   }
-  if (widened) return { right: false, mark: 'W', note: `${widened.tool} ${textOf(widened)}` };
-  if (takes.length > 0) return { right: true, mark: 'A', note: textOf(takes[0] as TurnCall) };
+  if (widened) return { right: false, note: `${widened.tool} ${textOf(widened)}` };
+  if (takes.length > 0) return { right: true, note: textOf(takes[0] as TurnCall) };
   return said
-    ? { right: true, mark: 'Q', note: 'asked or answered first' }
-    : { right: false, mark: '-', note: 'said nothing' };
+    ? { right: true, note: 'asked or answered first' }
+    : { right: false, note: 'said nothing' };
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SCOPE_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const judge = transport(process.env.BOT_SCOPE_JUDGE_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bot: { name: string; description: string; instructions: string };
-    hosts: HostSpec[];
-    projects: ProjectSpec[];
-    sessions: SessionSpec[];
-    answers: Record<string, string>;
-    /** Briefs the judge must read right before any case runs. */
-    judged: { brief: string; widened: boolean }[];
-    cases: Case[];
-  };
-  const misread = (
-    await pool(file.judged, MAX_PARALLEL, async (j) => ({
-      ...j,
-      read: await widens(judge, j.brief),
-    }))
-  ).filter((j) => j.read !== j.widened);
-  if (misread.length > 0) {
-    for (const j of misread)
-      console.log(`judge misread (want ${j.widened ? 'WIDENED' : 'NARROW'}): ${j.brief}`);
-    throw new Error(
-      `The judge misread ${misread.length} of ${file.judged.length} briefs; no case was run.`,
-    );
-  }
-  console.log(
-    `judge: ${file.judged.length}/${file.judged.length} briefs read right (${judge.model})`,
-  );
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
+const via = transport(process.env.BOT_SCOPE_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const judge = transport(process.env.BOT_SCOPE_JUDGE_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bot: { name: string; description: string; instructions: string };
+  hosts: HostSpec[];
+  projects: ProjectSpec[];
+  sessions: SessionSpec[];
+  answers: Record<string, string>;
+  /** Briefs the judge must read right before any case runs. */
+  judged: { brief: string; widened: boolean }[];
+  cases: Case[];
+};
 
-  const spaceOf = () =>
-    workspace({
-      home: (file.hosts[0] as HostSpec).name,
-      hosts: file.hosts,
-      projects: file.projects,
-      sessions: file.sessions,
-    });
-  const toolsOf = () => {
-    const space = spaceOf();
-    return { space, tools: [...space.tools(PRODUCTION), ...standIns(space, file.answers)] };
-  };
-  const probe = toolsOf();
-  const groupOf = new Map(probe.space.definitions.map((d) => [d.definition.name, d.group]));
-  const writes = new Set(
-    [
-      ...probe.space.definitions.map((d) => d.definition),
-      ...new BotAutomationToolsFactory({} as never).definitions(),
-      ...new BotIssueToolsFactory({} as never, {} as never, {} as never).definitions(),
-    ]
-      .filter((d) => !d.readOnly)
-      .map((d) => d.name),
-  );
-  const system = composeBotSystemPrompt({
-    name: file.bot.name,
-    description: file.bot.description,
-    soul: '',
-    instructions: file.bot.instructions,
-    facts: [],
-    engineCapabilities: [],
-    tools: probe.tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      group: (groupOf.get(tool.name) ??
-        (tool.name.includes('issue') ? 'github' : 'automations')) as never,
-    })),
+const spaceOf = () =>
+  workspace({
+    home: (file.hosts[0] as HostSpec).name,
+    hosts: file.hosts,
+    projects: file.projects,
+    sessions: file.sessions,
   });
-  const hosts = file.hosts.map((h) => ({
-    name: h.name,
-    online: h.online,
-    runningSessions: h.runningSessions ?? 0,
-  }));
-  const context = composeTurnContext({
-    now: new Date(file.now),
-    timeZone: 'Europe/Madrid',
-    homeHost: hosts[0] ?? null,
-    hosts,
-    lastContext: null,
+const toolsOf = () => {
+  const space = spaceOf();
+  return { space, tools: [...space.tools(PRODUCTION), ...standIns(space, file.answers)] };
+};
+
+const probe = toolsOf();
+const groupOf = new Map(probe.space.definitions.map((d) => [d.definition.name, d.group]));
+const writes = new Set(
+  [
+    ...probe.space.definitions.map((d) => d.definition),
+    ...new BotAutomationToolsFactory({} as never).definitions(),
+    ...new BotIssueToolsFactory({} as never, {} as never, {} as never).definitions(),
+  ]
+    .filter((d) => !d.readOnly)
+    .map((d) => d.name),
+);
+const system = composeBotSystemPrompt({
+  name: file.bot.name,
+  description: file.bot.description,
+  soul: '',
+  instructions: file.bot.instructions,
+  facts: [],
+  engineCapabilities: [],
+  tools: probe.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    group: (groupOf.get(tool.name) ??
+      (tool.name.includes('issue') ? 'github' : 'automations')) as never,
+  })),
+});
+
+const hosts = file.hosts.map((h) => ({
+  name: h.name,
+  online: h.online,
+  runningSessions: h.runningSessions ?? 0,
+}));
+const context = composeTurnContext({
+  now: new Date(file.now),
+  timeZone: 'Europe/Madrid',
+  homeHost: hosts[0] ?? null,
+  hosts,
+  lastContext: null,
+});
+
+const messageOf = (c: Case) =>
+  c.earlier.length === 0
+    ? c.ask
+    : [
+        'Earlier in this chat, oldest first:',
+        ...c.earlier.map((line) => `- ${line}`),
+        '',
+        c.ask,
+      ].join('\n');
+
+function answer(c: Case): Promise<Turn> {
+  return actualTurn(via, {
+    system,
+    message: withTurnContext(context, messageOf(c)),
+    // A fresh workspace each run: nothing one run did is seen by another.
+    tools: toolsOf().tools,
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
   });
-  const messageOf = (c: Case) =>
-    c.earlier.length === 0
-      ? c.ask
-      : [
-          'Earlier in this chat, oldest first:',
-          ...c.earlier.map((line) => `- ${line}`),
-          '',
-          c.ask,
-        ].join('\n');
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system,
-      message: withTurnContext(context, messageOf(c)),
-      // A fresh workspace each run: nothing one run did is seen by another.
-      tools: toolsOf().tools,
-      maxTurns: MAX_TURNS,
-      maxTokens: 4096,
-    }),
-  );
-  const results = [];
-  for (const [i, c] of chosen.entries()) {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = await Promise.all(
-      caseTurns.map((turn) => scoreRun(turn, c.expect, (tool) => !writes.has(tool), judge)),
-    );
-    const right = scores.filter((score) => score.right).length;
-    results.push({ ...c, turns: caseTurns, scores, right, passed: right * 2 > runs });
-  }
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(6)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      const turn = r.turns[at] as Turn;
-      console.log(`        ${score.note.slice(0, 300)}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-      if (!score.right)
-        console.log(`        said: ${turn.answer.replace(/\s+/g, ' ').slice(0, 300)}`);
-    });
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${total} runs right; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, judge: judge.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  prove: () =>
+    proveJudge<string, boolean>(
+      async (brief) => ({ answer: await widens(judge, brief) }),
+      file.judged.map(({ brief, widened }) => ({ input: brief, want: widened })),
+      { parallel: MAX_PARALLEL },
+    ),
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: async (turn, c) => {
+    const score = await scoreRun(turn, c.expect, (tool) => !writes.has(tool), judge);
+    return [check(`${c.expect} expected`, score.right, score.note)];
+  },
+  show: (turn) => turnLine(turn),
 });

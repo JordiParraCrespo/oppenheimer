@@ -29,8 +29,9 @@ import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from 
  */
 
 /**
- * The eight colours an avatar is drawn on (the design's `AV_COLORS`), by key:
- * an avatar is the bot's drawn face on one of them, never a photograph.
+ * The eight colours an avatar can have (the design's `AV_COLORS`), by key. The
+ * colour is the bot's character ({@link BOT_CHARACTERS}): that is what its
+ * avatar shows, never a photograph.
  */
 export const BOT_AVATAR_COLORS = [
   'mint',
@@ -44,10 +45,22 @@ export const BOT_AVATAR_COLORS = [
 ] as const;
 export type BotAvatarColor = (typeof BOT_AVATAR_COLORS)[number];
 
+/** The character each colour is, by its name: the plush scientists of `@oppenheimer/mascots`. */
+export const BOT_CHARACTERS = {
+  mint: 'Meitner',
+  tangerine: 'Oppie',
+  snow: 'Albert',
+  sky: 'Bohr',
+  lilac: 'Curie',
+  lemon: 'Noether',
+  coral: 'Feynman',
+  moss: 'Wu',
+} as const satisfies Record<BotAvatarColor, string>;
+
 /**
- * A bot's drawn face, part by part: the hat it wears, its eyes and its mouth
- * (the design system's `BotFace` draws each). A bot with no face of its own
- * picked takes the one its id draws.
+ * The face a bot was drawn with before it had a character: a hat, eyes and a
+ * mouth. Still stored and answered for the clients that send it; the console
+ * no longer draws it.
  */
 export const BOT_FACE_HATS = ['fedora', 'porkpie', 'bowler', 'tophat', 'cap', 'beanie'] as const;
 export const BOT_FACE_EYES = ['dots', 'happy', 'wink', 'big'] as const;
@@ -599,7 +612,7 @@ export const updateBotSchema = z.object({
   name: botNameSchema.optional(),
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
-  /** The face it wears; `null` goes back to the one its id draws. */
+  /** The drawn face from before characters; the console no longer shows it. */
   avatarFace: botFaceSchema.nullable().optional(),
   groupId: uuidSchema.nullable().optional(),
   position: positionSchema.optional(),
@@ -762,7 +775,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
 };
 
 /**
- * Which of a bot's waiting turns runs first (`BotQueueLanes`): yours, then what
+ * Which of a bot's waiting turns runs first: yours, then what
  * other bots sent it, then work nobody waits on. Within a lane, the oldest
  * first.
  */

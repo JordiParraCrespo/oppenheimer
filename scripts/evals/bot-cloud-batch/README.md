@@ -43,11 +43,12 @@ pnpm eval:bot-cloud-batch --case modules   # one case
 
 The model is `BOT_CLOUD_BATCH_EVAL_MODEL` (default `claude-sonnet-5-5`):
 the Messages API with `ANTHROPIC_API_KEY`, else the machine's Claude Code
-login (`../bot-turn.ts`). Marks: `B` one batch with every session, `b` a
-batch short of some or one not asked for, `O` one start for one session,
-`1` one start per session, `H` a session sent to a host, `L` a launch not as
-asked (a mode, model, effort or branch the person named missing from a
-session, or a permission nobody named), `-` nothing.
+login (`../bot-turn.ts`).
+
+A run is wrong when a batch is short of some or was not asked for, when each
+session gets a start of its own, when a session goes to a host, or when a
+launch is not as asked: a mode, model, effort or branch the person named
+missing from a session, or a permission nobody named. Its line says which.
 
 ## Results
 

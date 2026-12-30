@@ -9,7 +9,7 @@ import {
 
 /**
  * The Profile card as one draft: the save row appears only once something
- * changed, the colour, the face and the group included (they used to save on the
+ * changed, the character and the group included (they used to save on the
  * click, the only fields of the bot's settings that did), a blank name is
  * refused on the field rather than sent, what is sent is trimmed the way the
  * API's schema would trim it, and only what changed is sent, so an untouched
@@ -23,7 +23,7 @@ vi.mock('react-i18next', () => ({
 
 afterEach(cleanup);
 
-/** Stands in for the colour row: binds the field the way `BotAvatarColor` does. */
+/** Stands in for the character row: binds the field the way `BotCharacter` does. */
 function CoralButton({ control }: { control: BotProfileControl }) {
   const { field } = useController({ control, name: 'avatarColor' });
   return (
@@ -37,19 +37,6 @@ function CoralButton({ control }: { control: BotProfileControl }) {
   );
 }
 
-/** Stands in for the face row: binds the field the way `BotAvatarFace` does. */
-function TophatButton({ control }: { control: BotProfileControl }) {
-  const { field } = useController({ control, name: 'avatarFace' });
-  return (
-    <button
-      type="button"
-      onClick={() => field.onChange({ hat: 'tophat', eyes: 'dots', mouth: 'smile' })}
-    >
-      Top hat
-    </button>
-  );
-}
-
 function renderForm(onSubmit = vi.fn(), saved = false) {
   render(
     <BotProfileForm
@@ -57,7 +44,6 @@ function renderForm(onSubmit = vi.fn(), saved = false) {
         name: 'New Bot',
         description: '',
         avatarColor: 'mint',
-        avatarFace: null,
         groupId: null,
       }}
       pending={false}
@@ -65,12 +51,7 @@ function renderForm(onSubmit = vi.fn(), saved = false) {
       onSubmit={onSubmit}
       onDiscard={vi.fn()}
     >
-      {(control) => (
-        <>
-          <CoralButton control={control} />
-          <TophatButton control={control} />
-        </>
-      )}
+      {(control) => <CoralButton control={control} />}
     </BotProfileForm>,
   );
   return onSubmit;
@@ -120,7 +101,7 @@ describe('BotProfileForm', () => {
     );
   });
 
-  it('keeps a colour pick as a draft until Save, then sends it alone', async () => {
+  it('keeps a character pick as a draft until Save, then sends it alone', async () => {
     const onSubmit = renderForm();
     fireEvent.click(screen.getByRole('button', { name: 'Coral' }));
 
@@ -131,21 +112,7 @@ describe('BotProfileForm', () => {
     );
   });
 
-  it('keeps a face pick as a draft until Save, then sends it alone', async () => {
-    const onSubmit = renderForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Top hat' }));
-
-    expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.click(save() as HTMLElement);
-    await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith(
-        { avatarFace: { hat: 'tophat', eyes: 'dots', mouth: 'smile' } },
-        expect.any(Function),
-      ),
-    );
-  });
-
-  it('puts the colour back on Discard', () => {
+  it('puts the character back on Discard', () => {
     renderForm();
     fireEvent.click(screen.getByRole('button', { name: 'Coral' }));
     fireEvent.click(screen.getByRole('button', { name: 'bots.settings.profile.discard' }));
@@ -182,7 +149,6 @@ describe('BotProfileForm', () => {
       name: 'New Bot',
       description: '',
       avatarColor: 'mint' as const,
-      avatarFace: null,
       groupId: null,
     };
     const card = (values: BotProfileValues) => (
@@ -193,32 +159,31 @@ describe('BotProfileForm', () => {
         onSubmit={onSubmit}
         onDiscard={vi.fn()}
       >
-        {(control) => <TophatButton control={control} />}
+        {(control) => <CoralButton control={control} />}
       </BotProfileForm>
     );
     const field = (name: string) =>
       screen.getByLabelText<HTMLInputElement>(`bots.settings.profile.${name}`);
     const { rerender } = render(card(saved));
     fireEvent.change(field('name'), { target: { value: 'Release Bot ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Top hat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Coral' }));
     rerender(
       card({
         ...saved,
         description: 'Ships changes',
-        avatarFace: { hat: 'cap', eyes: 'dots', mouth: 'smile' },
+        avatarColor: 'moss',
       }),
     );
     expect(field('name').value).toBe('Release Bot ');
     expect(field('description').value).toBe('Ships changes');
 
-    const face = { hat: 'tophat', eyes: 'dots', mouth: 'smile' } as const;
     onSubmit.mockImplementationOnce((_changes, onSaved) =>
-      onSaved({ ...saved, name: 'Release Bot', avatarFace: face }),
+      onSaved({ ...saved, name: 'Release Bot', avatarColor: 'coral' }),
     );
     fireEvent.click(save() as HTMLElement);
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
-        { name: 'Release Bot', avatarFace: face },
+        { name: 'Release Bot', avatarColor: 'coral' },
         expect.any(Function),
       ),
     );

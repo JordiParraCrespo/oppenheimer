@@ -250,6 +250,9 @@
         "reason": {
           "type": "string",
           "maxLength": 200
+        },
+        "reattach": {
+          "type": "boolean"
         }
       },
       "required": [

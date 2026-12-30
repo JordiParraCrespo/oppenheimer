@@ -163,6 +163,10 @@
         "more": "More emoji",
         "yourReaction": "Your reaction: {{emoji}}",
         "reactFailed": "Could not save the reaction"
+      },
+      "navigator": {
+        "label": "Messages in this chat",
+        "working": "Working on it"
       }
     },
     "search": {
@@ -1592,7 +1596,8 @@
       },
       "loading": {
         "title": "Loading conversation",
-        "lead": "The agent's history is on its way from the host."
+        "lead": "The agent's history is on its way from the host.",
+        "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
       },
       "empty": {
         "title": "Nothing said yet",
@@ -1782,10 +1787,6 @@
         "previous": "Previous match",
         "next": "Next match",
         "close": "Close find"
-      },
-      "navigator": {
-        "label": "Messages in this chat",
-        "working": "Working on it"
       },
       "feedback": {
         "label": "Drafted feedback",
@@ -2583,43 +2584,7 @@
         "name": "Name",
         "description": "Description",
         "descriptionPlaceholder": "What it does, in a line",
-        "color": "Colour",
-        "colors": {
-          "mint": "Mint",
-          "tangerine": "Tangerine",
-          "snow": "Snow",
-          "sky": "Sky",
-          "lilac": "Lilac",
-          "lemon": "Lemon",
-          "coral": "Coral",
-          "moss": "Moss"
-        },
-        "face": "Face",
-        "faceHat": "Hat",
-        "faceEyes": "Eyes",
-        "faceMouth": "Mouth",
-        "faceReset": "Use its own face",
-        "faces": {
-          "hat": {
-            "fedora": "Fedora",
-            "porkpie": "Porkpie",
-            "bowler": "Bowler",
-            "tophat": "Top hat",
-            "cap": "Cap",
-            "beanie": "Beanie"
-          },
-          "eyes": {
-            "dots": "Dots",
-            "happy": "Happy",
-            "wink": "Wink",
-            "big": "Wide"
-          },
-          "mouth": {
-            "smile": "Smile",
-            "grin": "Grin",
-            "o": "Surprised"
-          }
-        },
+        "character": "Character",
         "group": "Sidebar group",
         "groupHint": "Where it appears in the Employees sidebar",
         "newGroup": "New group in the sidebar",

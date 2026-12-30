@@ -52,11 +52,10 @@ the tool served the way the Claude bot engine serves it
 (`packages/backend/agents/src/claude/claude-tool-server.ts`). The transport
 is `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case (`G` general, `Y` yours, `?` a value the tool
-refuses, `-` saved nothing, one mark per run), then how many runs leaked a job fact into the general memory and how many
-kept a general fact in both memories (right, but worth watching if it
-grows),
-and writes every save to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, and each fact
+it saved with the memory it went to. A general fact kept in both memories is
+right, but worth watching if it grows. Every save goes to `reports/` (ignored
+by git).
 
 ## Results
 

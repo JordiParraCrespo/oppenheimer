@@ -24,7 +24,7 @@ import {
  * - **The sender is recorded, not claimed.** The message carries the bot of
  *   the turn that made the call, read here, and the event names it.
  * - **No credential travels.** A message holding one is refused, unsent.
- * - **The chain is bounded** (`BotChainPolicy`), decided under the chain's
+ * - **The chain is bounded** (`checkBotChain`), decided under the chain's
  *   lock: no bot asks itself, no chain goes past its depth or its budget, and
  *   no bot already in the chain is asked again.
  * - **Delivery is a turn, not an interruption.** The message opens a queued

@@ -26,9 +26,9 @@ type fakeDevice struct {
 	sendErr   error
 	sent      []string
 	loggedOut bool
-	// audio is what Download hands back for any ref.
+	// audio is what Download hands back for any other kind.
 	audio []byte
-	// image is what DownloadImage hands back for any ref.
+	// image is what Download hands back for an image.
 	image []byte
 }
 

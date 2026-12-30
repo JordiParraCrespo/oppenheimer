@@ -70,8 +70,6 @@ import { DeliverSessionWakeCommandHandler } from './commands/deliver-session-wak
 import { DriveSessionTerminalCommandHandler } from './commands/drive-session-terminal/drive-session-terminal.command-handler';
 import { IssueAttachTicketCommandHandler } from './commands/issue-attach-ticket/issue-attach-ticket.command-handler';
 import { IssueAttachTicketHttpController } from './commands/issue-attach-ticket/issue-attach-ticket.http.controller';
-import { IssueSessionPreviewCommandHandler } from './commands/issue-session-preview/issue-session-preview.command-handler';
-import { IssueSessionPreviewHttpController } from './commands/issue-session-preview/issue-session-preview.http.controller';
 import { IssueSharedAttachTicketCommandHandler } from './commands/issue-shared-attach-ticket/issue-shared-attach-ticket.command-handler';
 import { IssueSharedAttachTicketHttpController } from './commands/issue-shared-attach-ticket/issue-shared-attach-ticket.http.controller';
 import { MoveSessionCommandHandler } from './commands/move-session/move-session.command-handler';
@@ -167,7 +165,6 @@ import { RelayHostComputerAdapter } from './infrastructure/relay-host-computer.a
 import { RelayHostExecAdapter } from './infrastructure/relay-host-exec.adapter';
 import { RelayHostFoldersAdapter } from './infrastructure/relay-host-folders.adapter';
 import { RelaySessionChangesAdapter } from './infrastructure/relay-session-changes.adapter';
-import { RelaySessionPortsAdapter } from './infrastructure/relay-session-ports.adapter';
 import { RelaySessionSharedFilesAdapter } from './infrastructure/relay-session-shared-files.adapter';
 import { RelaySessionTerminalAdapter } from './infrastructure/relay-session-terminal.adapter';
 import { RelaySessionTranscriptAdapter } from './infrastructure/relay-session-transcript.adapter';
@@ -191,8 +188,6 @@ import { FindSessionChangesHttpController } from './queries/find-session-changes
 import { FindSessionChangesQueryHandler } from './queries/find-session-changes/find-session-changes.query-handler';
 import { FindSessionEventsHttpController } from './queries/find-session-events/find-session-events.http.controller';
 import { FindSessionEventsQueryHandler } from './queries/find-session-events/find-session-events.query-handler';
-import { FindSessionPortsHttpController } from './queries/find-session-ports/find-session-ports.http.controller';
-import { FindSessionPortsQueryHandler } from './queries/find-session-ports/find-session-ports.query-handler';
 import { FindSessionShareHttpController } from './queries/find-session-share/find-session-share.http.controller';
 import { FindSessionShareQueryHandler } from './queries/find-session-share/find-session-share.query-handler';
 import { FindSessionSharedPreviewQueryHandler } from './queries/find-session-shared-preview/find-session-shared-preview.query-handler';
@@ -208,6 +203,7 @@ import { SearchHostFoldersHttpController } from './queries/search-host-folders/s
 import { SearchHostFoldersQueryHandler } from './queries/search-host-folders/search-host-folders.query-handler';
 import { SearchSessionsQueryHandler } from './queries/search-sessions/search-sessions.query-handler';
 import {
+  ATTACH_TICKET_ISSUER,
   CLOUD_FILES,
   CLOUD_SESSION_REPLY,
   HOST_BROWSER,
@@ -222,10 +218,10 @@ import {
   SESSION_DISPATCH,
   SESSION_IDLE_CHECKS,
   SESSION_INTERACTION,
+  SESSION_LOADER,
   SESSION_LOOKUP,
   SESSION_METER_REPOSITORY,
   SESSION_MUTE_REPOSITORY,
-  SESSION_PORTS,
   SESSION_PULL_ACTIVITY_READER,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
@@ -258,7 +254,6 @@ const httpControllers = [
   FindSessionEventsHttpController,
   FindSessionTranscriptHttpController,
   IssueAttachTicketHttpController,
-  IssueSessionPreviewHttpController,
   SetSessionSharePeopleHttpController,
   FindSessionShareHttpController,
   PutSessionShareHttpController,
@@ -294,7 +289,6 @@ const httpControllers = [
   FindHostPreferencesHttpController,
   UpdateHostPreferencesHttpController,
   SearchHostFoldersHttpController,
-  FindSessionPortsHttpController,
   FindSessionWindowsHttpController,
   FindSessionChangesHttpController,
   OpenSessionWindowHttpController,
@@ -332,7 +326,6 @@ const commandHandlers: Provider[] = [
   IssueAttachTicketCommandHandler,
   OpenSessionWindowCommandHandler,
   CloseSessionWindowCommandHandler,
-  IssueSessionPreviewCommandHandler,
   PutSessionShareCommandHandler,
   SetSessionSharePeopleCommandHandler,
   StopSessionShareCommandHandler,
@@ -363,7 +356,6 @@ const queryHandlers: Provider[] = [
   FindHostPreferencesQueryHandler,
   UpdateHostPreferencesCommandHandler,
   SearchHostFoldersQueryHandler,
-  FindSessionPortsQueryHandler,
   FindSessionWindowsQueryHandler,
   FindSessionChangesQueryHandler,
   FindSessionSharedPreviewQueryHandler,
@@ -395,7 +387,6 @@ const relayAdapters: Provider[] = [
   { provide: HOST_EXEC, useClass: RelayHostExecAdapter },
   { provide: HOST_FOLDERS, useClass: RelayHostFoldersAdapter },
   { provide: SESSION_CHANGES, useClass: RelaySessionChangesAdapter },
-  { provide: SESSION_PORTS, useClass: RelaySessionPortsAdapter },
   { provide: SESSION_SHARED_FILES, useClass: RelaySessionSharedFilesAdapter },
   { provide: SESSION_TERMINAL, useClass: RelaySessionTerminalAdapter },
   { provide: SESSION_TRANSCRIPT, useClass: RelaySessionTranscriptAdapter },
@@ -505,14 +496,19 @@ const relayAdapters: Provider[] = [
     { provide: SESSION_ATTENTION_REPOSITORY, useClass: SessionAttentionRepository },
     { provide: SESSION_TERMINAL_WATCH_REPOSITORY, useClass: SessionTerminalWatchRepository },
     { provide: SESSION_CLOUD_CHAT_REPOSITORY, useClass: SessionCloudChatRepository },
+    { provide: SESSION_LOADER, useExisting: SessionLoaderResolver },
+    { provide: ATTACH_TICKET_ISSUER, useExisting: AttachTicketFactory },
   ],
   // The three application ports and the usage, analytics and pull activity reads, and nothing
   // else. The repository is this module's persistence adapter: publishing it
   // would let the next slice read and append past `RECORD_SESSION_EVENTS`, which
   // is the door that checks the host. The readers only aggregate, so they can be
   // handed out.
+  // `SESSION_LOADER` and `ATTACH_TICKET_ISSUER` are for the modules in `modules/`.
   exports: [
+    ATTACH_TICKET_ISSUER,
     RECORD_SESSION_EVENTS,
+    SESSION_LOADER,
     SESSION_LOOKUP,
     SESSION_INTERACTION,
     SESSION_RECONCILIATION,

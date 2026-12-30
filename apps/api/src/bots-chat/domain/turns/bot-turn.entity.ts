@@ -54,10 +54,10 @@ export interface BotTurnProps {
    * these scopes cover, so a token reaches no further through a bot.
    */
   credentialScopes: readonly Scope[] | null;
-  /** Which of the bot's waiting turns runs first (`BotQueueLanes`). */
+  /** Which of the bot's waiting turns runs first (`BOT_TURN_LANES`). */
   lane: BotTurnLane;
   /**
-   * The first turn of the chain this one belongs to (`BotChainPolicy`): the
+   * The first turn of the chain this one belongs to (`checkBotChain`): the
    * message of yours every bot-to-bot turn after it traces back to. Null on
    * that first turn, whose chain is its own id.
    */
@@ -85,7 +85,7 @@ export interface BotTurnProps {
   heldForTurnId: string | null;
   /**
    * Sent as a steer: while it waits, the running turn of the same sender
-   * takes its message at its next tool call (`BotSteerPolicy`); one it
+   * takes its message at its next tool call (`takesSteer`); one it
    * never reached runs as the turn it is. Only a message of yours steers:
    * in the console, or in your own chat on a channel.
    */

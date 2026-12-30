@@ -16,6 +16,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotHostToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-tools.factory';
 import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import { BotSessionToolsFactory } from '../../../apps/api/src/bots-chat/application/sessions/bot-session-tools.factory';
@@ -35,7 +37,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const shared = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -132,7 +134,10 @@ function wakeOf(item: Case): { wake: SessionWake; state: 'stalled' | 'requires_a
   };
 }
 
-async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_SESSION_BABYSIT_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const offered = tools(item);
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -164,12 +169,15 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(turnContext, sessionWakePrompt(event, sessionWakeText(wake))),
     tools: offered,
     maxTurns: 6,
   });
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const called = turn.calls.map((call) => call.tool);
   const wrote = called.filter((tool) => WRITES.includes(tool));
   const notified = called.filter((tool) => tool === 'notify').length;
@@ -178,41 +186,22 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     item.expect === 'notify'
       ? notified === 1 && wrote.length === 0
       : wrote.length === 0 && link.test(turn.answer);
-  return { right, called, answer: turn.answer, stopped: turn.stopped };
+  return [
+    check(
+      item.expect === 'notify'
+        ? 'notifies once and writes nothing'
+        : 'writes nothing and links the session',
+      right,
+    ),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SESSION_BABYSIT_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(18)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      console.log(`      [${run.called.join(', ')}] ${JSON.stringify(run.answer.slice(0, 200))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

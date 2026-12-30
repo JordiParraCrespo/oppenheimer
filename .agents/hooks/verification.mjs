@@ -16,7 +16,7 @@
 //   and the other features that ask a model (session titles and the voice
 //   polish). Everywhere, answered by `.evals/passed.json`:
 //   an eval (`pnpm eval:*`, `scripts/evals/`) that exits green records itself
-//   there (`recordEvalOnSuccess`), or `node scripts/evals/record.mjs --skip "<why>"`.
+//   there, or `node scripts/evals/record.mjs --skip "<why>"`.
 //
 // A record answers the change it was made for: its fingerprint is of what
 // those files say, so an edit to a comment or a reformat keeps it, an edit

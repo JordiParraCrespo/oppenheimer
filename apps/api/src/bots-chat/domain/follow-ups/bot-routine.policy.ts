@@ -101,7 +101,7 @@ export function routineTurn(
   const turn = BotTurnEntity.queue({
     ...props,
     origin: 'routine',
-    // Work nobody waits on: after your messages and other bots' (`BotQueueLanes`).
+    // Work nobody waits on: after your messages and other bots'.
     lane: 'background',
     sourceKey: routineSourceKey(firing.automationId, firing.runId),
   });

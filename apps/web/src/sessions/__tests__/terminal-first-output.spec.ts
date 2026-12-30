@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// The runtime imports xterm, which asks for the browser's `self` as it loads.
 import { describe, expect, it } from 'vitest';
 import { hasVisibleText } from '../session-terminal/lib/terminal-runtime';
 
