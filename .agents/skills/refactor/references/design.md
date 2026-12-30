@@ -4,7 +4,7 @@ Engineering review · 21 December 2026 · main `04cacce0732ab90f091681d6e2d97af0
 
 **Recommendation.** Keep the modular NestJS application. Fix incomplete reads first. Then make boundaries explicit enough that two people implementing the same feature choose the same directory, contract, failure model and tests. Extract a reusable Bots runtime only after its behavior is pinned by contract tests.
 
-This is a research note for implementation planning. It changes no product decision, code, published interface or CI rule. The current [API architecture](../../../../apps/api/ARCHITECTURE.md), [agent rules](../../../../apps/api/AGENTS.md) and [structure checker](../../../../scripts/check-api-structure.mjs) govern until each replacement lands. Code paths in this engineering note start at the repository root or, for module-local files, at `apps/api/src/<module>`.
+This is a research note for implementation planning. It changes no product decision, code, published interface or CI rule. The current [API architecture](../../../../apps/api/ARCHITECTURE.md), [agent rules](../../../../apps/api/AGENTS.md) and [structure checker](../../../../scripts/checks/api/structure.mjs) govern until each replacement lands. Code paths in this engineering note start at the repository root or, for module-local files, at `apps/api/src/<module>`.
 
 ## Reading guide
 
@@ -817,6 +817,6 @@ Derived from the current structure checker. The descriptions summarize the exist
 
 ## Appendix C · Source of truth
 
-Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/check-api-structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../scripts/environment-coverage.test.mjs), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
+Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/checks/api/structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../scripts/checks/repo/environment-coverage.test.mjs), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
 
 This specification leaves the application unchanged. The first implementation milestone is complete only after the relevant failure is pinned by a test, the change passes its owner checks and the regression can no longer be reproduced.

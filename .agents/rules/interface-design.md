@@ -73,7 +73,7 @@ typed underneath looks lost.
   anything when it is needed.
 - **Align to one edge.** Labels, icons and controls in a column start on the
   same line; a toolbar's controls share one height, on the `--control-h-*`
-  ramp (the composer and the chips in `scripts/control-height-debt.mjs` keep
+  ramp (the composer and the chips in `scripts/checks/frontend/control-height-debt.mjs` keep
   their own sizes).
 
 ## A row that opens something is the target

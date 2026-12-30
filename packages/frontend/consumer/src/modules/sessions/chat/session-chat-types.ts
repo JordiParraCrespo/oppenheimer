@@ -5,6 +5,7 @@
  * importing one another.
  */
 
+import type { ChatImageRef } from '@oppenheimer/shared/protocol';
 import type { ChatItemTodo } from '@oppenheimer/shared/schemas/chat-item';
 import type { ChatToolKind } from '../../chat/chat-tools';
 import type { ChatSharedFile } from './session-chat-files';
@@ -27,12 +28,20 @@ export interface ChatQuestion {
 
 /**
  * An image in the conversation, pasted with a prompt or in a tool's result
- * (a screenshot the agent read): the preview the host sent, as a URL an
- * `img` takes, or none when the host only named it (no room on the link, a
- * format it cannot read, a host from before previews).
+ * (a screenshot the agent read): the preview its host sent with it, as a URL
+ * an `img` takes, or where to ask for it (`SessionChat.images`). Neither when
+ * the host only named it (no room on the link, a format it cannot read, a
+ * host from before previews).
  */
 export interface ChatTranscriptImage {
   src: string | null;
+  asked: ChatAskedImage | null;
+}
+
+/** An image its host sends when asked. `id` tells it from an image of another conversation at the same place. */
+export interface ChatAskedImage {
+  id: string;
+  ref: ChatImageRef;
 }
 
 /** One replacement an edit made: the text it took out, empty for a write, and the text it put in. */

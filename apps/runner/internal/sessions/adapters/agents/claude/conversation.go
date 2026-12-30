@@ -40,6 +40,7 @@ type Conversations struct {
 var (
 	_ chat.Source         = Conversations{}
 	_ chat.TurnCutter     = Conversations{}
+	_ chat.ImageNamer     = Conversations{}
 	_ chat.PageSource     = Conversations{}
 	_ chat.StatusSource   = Conversations{}
 	_ chat.HeldSource     = Conversations{}

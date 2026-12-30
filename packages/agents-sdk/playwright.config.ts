@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { chromiumPath } from '../../scripts/chromium.mjs';
+import { chromiumPath } from '../../scripts/lib/chromium.mjs';
 
 /**
  * The built package in Chromium (`pnpm build` first). The specs answer every

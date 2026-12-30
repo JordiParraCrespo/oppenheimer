@@ -11,6 +11,7 @@ export {
   type ChangedFile,
   type ChatBlock,
   foldedBlocks,
+  onlyNamesImages,
   shownImages,
 } from './chat/chat-blocks';
 export {
@@ -58,12 +59,14 @@ export {
 } from './chat/prompt-suggestion';
 export { type ChatBatch, type ChatQueued, type ChatState, SessionChat } from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';
+export type { ChatImageAnswer, ChatImageState } from './chat/session-chat-images';
 export type { ChatSending } from './chat/session-chat-sending';
 export { writingIsTimed } from './chat/session-chat-speed';
 export type { ChatStart } from './chat/session-chat-start';
 export type { ChatLimit, ChatStatus } from './chat/session-chat-status';
 export { latestTodos } from './chat/session-chat-tasks';
 export type {
+  ChatAskedImage,
   ChatFileEdit,
   ChatPrompt,
   ChatQuestion,

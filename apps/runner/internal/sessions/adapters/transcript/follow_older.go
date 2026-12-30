@@ -112,9 +112,11 @@ func (f *follower) askOlder(before int64) {
 	if err != nil {
 		return
 	}
-	t := f.fresh()
+	t, at := f.fresh(), start
 	for _, line := range bytes.Split(bytes.TrimSuffix(data, []byte{'\n'}), []byte{'\n'}) {
-		for _, entry := range t.Line(line, f.EntryMax) {
+		entries := lineAt(t, at, line, f.EntryMax)
+		at += int64(len(line)) + 1
+		for _, entry := range entries {
 			if len(entry) <= f.EntryMax {
 				f.older.pending = append(f.older.pending, string(entry))
 			}

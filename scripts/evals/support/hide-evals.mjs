@@ -23,7 +23,7 @@ export function hideEvals(dir) {
     const ledger = join(dir, name);
     const counts = Object.entries(JSON.parse(readFileSync(ledger, 'utf8')));
     const left = counts.filter(([path]) => !path.startsWith(`${EVALS}/`));
-    // An empty one is removed, as `check-practices.mjs --shrink` does.
+    // An empty one is removed, as `scripts/checks/repo/practices.mjs --shrink` does.
     if (left.length === 0) rmSync(ledger);
     else writeFileSync(ledger, `${JSON.stringify(Object.fromEntries(left), null, 2)}\n`);
   }

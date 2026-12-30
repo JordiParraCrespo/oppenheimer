@@ -7,6 +7,8 @@ export interface ChatGalleryImage {
   src?: string;
   /** The bytes could not be read: the tile says so and does not open. */
   failed?: boolean;
+  /** Asks for a failed one again: its tile is the button that does. */
+  onRetry?: () => void;
   /** On its way: the tile breathes, and still opens. */
   pending?: boolean;
 }

@@ -1,7 +1,9 @@
+import { chatImageRefSchema } from '@oppenheimer/shared/protocol';
 import { classifyTool, fieldOf, todosOf } from '../../chat/chat-tools';
 import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { taskChangeOf } from './session-chat-tasks';
 import type {
+  ChatAskedImage,
   ChatFileEdit,
   ChatPrompt,
   ChatQuestion,
@@ -123,7 +125,7 @@ export function classify(value: unknown, index: number, sidechain = false): Read
             failed: block.is_error === true,
             output: text(block.content),
             images: Array.isArray(block.images)
-              ? block.images.map((image) => imageOf(record(image)))
+              ? block.images.map((image) => imageOf(record(image), entry))
               : null,
             truncated: block.truncated === true,
           },
@@ -152,7 +154,9 @@ export function classify(value: unknown, index: number, sidechain = false): Read
   const files = blocks.filter(
     (block) => block?.type === 'image' || block?.type === 'document',
   ).length;
-  const images = blocks.flatMap((block) => (block?.type === 'image' ? [imageOf(block)] : []));
+  const images = blocks.flatMap((block) =>
+    block?.type === 'image' ? [imageOf(block, entry)] : [],
+  );
   return { kind: 'prompt', prompt: { id, text: typed, files, images, at } };
 }
 
@@ -201,18 +205,36 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set([
   'image/webp',
 ]);
 
+/** An image block of `entry`: the preview it carries, or else where to ask for it. */
+function imageOf(block: Loose | null, entry: Loose): ChatTranscriptImage {
+  const src = previewOf(block);
+  return { src, asked: src === null ? askedOf(block, entry) : null };
+}
+
 /**
  * An image block's preview, as a `data:` URL, read off Claude's own shape
  * (`source: { type: 'base64', media_type, data }`); none for a block the
  * host only named, or whose source is not base64 of a known image type.
  */
-function imageOf(block: Loose | null): ChatTranscriptImage {
+function previewOf(block: Loose | null): string | null {
   const source = record(block?.source);
   const type = text(source?.media_type);
   const data = text(source?.data);
-  if (source?.type !== 'base64' || !type || !IMAGE_TYPES.has(type) || !data) return { src: null };
-  if (!/^[A-Za-z0-9+/]+=*$/.test(data)) return { src: null };
-  return { src: `data:${type};base64,${data}` };
+  if (source?.type !== 'base64' || !type || !IMAGE_TYPES.has(type) || !data) return null;
+  if (!/^[A-Za-z0-9+/]+=*$/.test(data)) return null;
+  return `data:${type};base64,${data}`;
+}
+
+/** Where to ask for the image a block names (`ref`): a subagent's line is in a transcript of its own. */
+function askedOf(block: Loose | null, entry: Loose): ChatAskedImage | null {
+  const agentId = entry.isSidechain === true ? text(entry.agentId) : null;
+  const ref = chatImageRefSchema.safeParse({
+    ...record(block?.ref),
+    ...(agentId === null ? {} : { agentId }),
+  });
+  if (!ref.success) return null;
+  const { at, index } = ref.data;
+  return { id: [text(entry.uuid), agentId, at, index].join(':'), ref: ref.data };
 }
 
 function stepOf(block: Loose | null, id: string, at: Date | null): ChatStep | null {

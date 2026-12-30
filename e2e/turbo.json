@@ -11,7 +11,7 @@
         "$TURBO_ROOT$/packages/frontend/consumer/src/**",
         "$TURBO_ROOT$/packages/frontend/core/src/**",
         "$TURBO_ROOT$/packages/shared/src/**",
-        "$TURBO_ROOT$/scripts/chromium.d.mts"
+        "$TURBO_ROOT$/scripts/lib/chromium.d.mts"
       ]
     }
   }

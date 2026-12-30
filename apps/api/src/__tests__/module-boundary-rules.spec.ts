@@ -885,7 +885,7 @@ it('tries every rule on modules inside another one', () => {
 /** Rules with a test of their own, which tries more ways round them than a case here does. */
 const TRIED_ELSEWHERE = {
   'domain-loads-ddd-domain': 'apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts',
-  'production-imports-no-tests': 'scripts/check-api-structure.test.mjs',
+  'production-imports-no-tests': 'scripts/checks/api/structure.test.mjs',
 };
 
 it('has a case for every rule, here or in a test of its own', () => {
