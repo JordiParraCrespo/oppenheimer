@@ -9,8 +9,6 @@
  */
 export const WORK_SESSION_REPOSITORY = Symbol('WORK_SESSION_REPOSITORY');
 export const SESSION_DISPATCH = Symbol('SESSION_DISPATCH');
-/** The folder picker's listing of a host's directories, asked over the runner link. */
-export const HOST_FOLDERS = Symbol('HOST_FOLDERS');
 /** The Terminal tab's listing, opening and closing of a session's shells, asked over the runner link. */
 export const SESSION_WINDOWS = Symbol('SESSION_WINDOWS');
 /** What a session's checkouts changed, read off its host over the runner link for the Review. */
@@ -21,10 +19,6 @@ export const SESSION_SHARED_FILES = Symbol('SESSION_SHARED_FILES');
 export const SESSION_TRANSCRIPT = Symbol('SESSION_TRANSCRIPT');
 /** A reply sent to a Claude Code cloud session from a host (`cloud.reply`), over the runner link. */
 export const CLOUD_SESSION_REPLY = Symbol('CLOUD_SESSION_REPLY');
-/** A bot's command run on a host by its runner (`host.exec`), over the runner link. */
-export const HOST_EXEC = Symbol('HOST_EXEC');
-export const HOST_COMPUTER = Symbol('HOST_COMPUTER');
-export const HOST_BROWSER = Symbol('HOST_BROWSER');
 /** A bot typing into a blank terminal and reading it back (`terminal.drive`), over the runner link. */
 export const SESSION_TERMINAL = Symbol('SESSION_TERMINAL');
 export const RECORD_SESSION_EVENTS = Symbol('RECORD_SESSION_EVENTS');
@@ -67,3 +61,5 @@ export const SESSION_ATTENTION_REPOSITORY = Symbol('SESSION_ATTENTION_REPOSITORY
 export const SESSION_LOADER = Symbol('SESSION_LOADER');
 /** Mints an attach ticket, for the submodules that hand one out. */
 export const ATTACH_TICKET_ISSUER = Symbol('ATTACH_TICKET_ISSUER');
+/** The folders a person last ran sessions in, for the folder picker of `modules/host-access`. */
+export const RECENT_FOLDERS = Symbol('RECENT_FOLDERS');
