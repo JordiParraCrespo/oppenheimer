@@ -98,12 +98,6 @@ export class TaskEntity {
   isOverdue(today: string): boolean {
     return !this.isDone && this.dueDate !== null && this.dueDate < today;
   }
-
-  /** The session the card links to when it has several: the one that started it, else the latest. */
-  get primarySessionId(): string | null {
-    const started = this.sessions.find((link) => link.origin === 'started');
-    return started?.sessionId ?? this.sessions.at(-1)?.sessionId ?? null;
-  }
 }
 
 /** The board's order: byte order of the rank, as the API sorts it. */

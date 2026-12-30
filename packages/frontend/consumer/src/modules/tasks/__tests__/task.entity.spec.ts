@@ -49,14 +49,6 @@ describe('TaskEntity', () => {
     ];
     expect(rows.sort(compareRank).map((t) => t.rank)).toEqual(['a', 'b', 'c']);
   });
-
-  it('leads with the session it started, else the latest linked', () => {
-    const linked = { sessionId: 'l', origin: 'linked' as const, linkedAt: new Date() };
-    const started = { sessionId: 's', origin: 'started' as const, linkedAt: new Date() };
-    expect(task({ sessions: [linked, started] }).primarySessionId).toBe('s');
-    expect(task({ sessions: [linked] }).primarySessionId).toBe('l');
-    expect(task({}).primarySessionId).toBeNull();
-  });
 });
 
 describe('MilestoneEntity', () => {

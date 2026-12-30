@@ -24,10 +24,6 @@ export class UserEntity {
     return this.platformRoles.includes(PLATFORM_ROLES.SUPERADMIN);
   }
 
-  get canAccessControlPlane(): boolean {
-    return this.isAdmin || this.isSuperAdmin;
-  }
-
   private get platformRoles(): string[] {
     return this.role
       .split(',')

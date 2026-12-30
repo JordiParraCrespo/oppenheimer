@@ -62,8 +62,7 @@ describe('UserEntity', () => {
   });
 
   it('does not treat superadmin as admin', () => {
-    // The two are distinct system roles; `canAccessControlPlane` is the getter
-    // that admits both.
+    // The two are distinct system roles.
     expect(user({ role: 'superadmin' as Role }).isAdmin).toBe(false);
   });
 
@@ -72,9 +71,7 @@ describe('UserEntity', () => {
     const superAdministrator = user({ role: 'user,superadmin' as Role });
 
     expect(administrator.isAdmin).toBe(true);
-    expect(administrator.canAccessControlPlane).toBe(true);
     expect(superAdministrator.isSuperAdmin).toBe(true);
-    expect(superAdministrator.canAccessControlPlane).toBe(true);
   });
 });
 
