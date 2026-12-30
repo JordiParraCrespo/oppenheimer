@@ -132,6 +132,7 @@ export {
   ApprovalPanel,
   ChoiceRow,
   ComposerApproval,
+  optionLetter,
   QuestionOwnAnswer,
   QuestionPanel,
 } from './components/chat-decisions';

@@ -12,12 +12,7 @@ import {
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
 import { useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
-import {
-  ChatQuestionPicker,
-  ErrorAlert,
-  forgetQuestionDraft,
-  type QuestionCardId,
-} from '@oppenheimer/frontend-web';
+import { ChatQuestionPicker, ErrorAlert, type QuestionCardId } from '@oppenheimer/frontend-web';
 import { filesNeedTextOf } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -215,15 +210,12 @@ export function SessionChatSend({
             const went = question.questions
               ? chat.answer(question.questions, answers, question.dialog)
               : false;
-            if (went) {
-              if (questionCard) forgetQuestionDraft(questionCard);
-              onSent();
-            }
+            if (went) onSent();
             return went;
           }}
           onDismiss={() => {
-            if (questionCard) forgetQuestionDraft(questionCard);
             chat.interrupt();
+            return true;
           }}
         />
       ) : null}

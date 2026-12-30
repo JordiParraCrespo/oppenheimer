@@ -1,13 +1,16 @@
 ---
 "@oppenheimer/web": minor
 "@oppenheimer/frontend-web": minor
+"@oppenheimer/frontend-core": minor
 "@oppenheimer/design-system-web": minor
 "@oppenheimer/translations": patch
 ---
 
 A message half-written in a session's chat, and the answers picked or written
 on an agent's card of questions (a session's or a bot's), are kept on this
-device: leaving the chat, or reloading, and coming back finds them there. The
-card of questions is easier to read: what the agent says first is quieter than
-the question, each option has its meaning on a line of its own, the one it
-recommends has a chip, and your own answer is the last row of the list.
+device: leaving the chat, or reloading, and coming back finds them there, and a
+second tab follows the first. The card of questions is redrawn: the question
+first and what the agent says about it under it, each option a letter on a soft
+tile that also picks it, a chip on the one the agent recommends, and a check on
+what you picked. Once answered it folds to the question and the answer, a press
+bringing back what the agent said.

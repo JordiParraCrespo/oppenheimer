@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type HeldFile, useHeldFiles } from '../../../hooks/use-held-files';
 import { useTakeFiles } from '../../../hooks/use-take-files';
 import type { FileHandOff } from '../../../lib/file-hand-off';
+import { sessionDrafts } from '../../../lib/session-drafts';
 import { CHAT_MESSAGE_MAX_FILES } from '../../../lib/session-files';
 import type { UnsentFiles } from '../../../lib/unsent-files';
 import { useSessionDraft } from './use-session-draft';
@@ -39,6 +40,8 @@ export function useChatMessage({
 
   async function submit(text: string) {
     const carried = files;
+    // A guest sends words alone, which go at once: nothing is written meanwhile.
+    const forgetSent = sessionId ? sessionDrafts.sending(sessionId, text) : () => setDraft('');
     // Only files take long enough to say so; words alone go at once.
     if (carried.length > 0) setSending(true);
     const result = await onSend(text, carried);
@@ -46,7 +49,7 @@ export function useChatMessage({
     if (result.sent) {
       unsent?.sent(carried.map((file) => file.id));
       // What was written while the files uploaded was not sent: it stays.
-      setDraft((current) => (current === text ? '' : current));
+      forgetSent();
       // By id, so a file dropped while these uploaded stays for the next message.
       release(carried.map((file) => file.id));
     } else if (result.landed.length > 0) {

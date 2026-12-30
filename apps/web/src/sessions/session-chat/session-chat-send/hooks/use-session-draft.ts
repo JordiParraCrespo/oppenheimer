@@ -8,7 +8,8 @@ const NO_SESSION = '';
 /**
  * The composer's draft: kept for `sessionId` (`sessionDrafts`), or in the
  * composer alone for a reader who has none to keep it under (a guest on a
- * shared link). A send that ends after the composer has left still clears it.
+ * shared link). Dictation and a queued message taken back write over what the
+ * field holds by then, so the setter takes a function, as `useState`'s does.
  */
 export function useSessionDraft(
   sessionId: string | undefined,

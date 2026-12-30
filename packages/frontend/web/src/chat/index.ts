@@ -21,4 +21,5 @@ export type { ChatGalleryImage } from './lib/chat-images';
 export type { ChatUsageContext, ChatUsageLimit } from './lib/chat-usage';
 export { leadThenFollow, type SlashCommand } from './lib/command-menu';
 export { formatTokens } from './lib/format-tokens';
-export { forgetQuestionDraft, type QuestionCardId } from './lib/question-draft';
+export type { QuestionCardId } from './lib/question-draft';
+export { readOptionLabel, splitQuestion } from './lib/question-text';

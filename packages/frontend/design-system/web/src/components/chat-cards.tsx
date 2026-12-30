@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon, LoaderIcon } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon, FileTextIcon, HelpCircleIcon, LoaderIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Fold, FoldPanel, FoldTrigger } from '../internal/fold';
@@ -420,24 +420,56 @@ function QuestionsPill({
   );
 }
 
-/** The record of answered questions: each question at medium weight over its answer. */
-function AnsweredQuestions({
-  items,
-  className,
-}: {
-  items: readonly { question: React.ReactNode; answer: React.ReactNode }[];
-  className?: string;
-}) {
+type AnsweredQuestion = {
+  question: React.ReactNode;
+  answer: React.ReactNode;
+  /** What was said before the question; a press on it unfolds this. */
+  context?: React.ReactNode;
+  /** Nothing was answered: the line that says so takes no check. */
+  blank?: boolean;
+};
+
+/**
+ * The record of answered questions, a `QuestionPanel` folded to what was
+ * chosen: on the soft ground, each question over its answer with a check.
+ */
+function AnsweredQuestions({ items, className }: { items: readonly AnsweredQuestion[]; className?: string }) {
   return (
-    <dl data-slot="answered-questions" className={cn('m-0 flex flex-col gap-3 rounded-lg border border-border-subtle p-3.5 text-[14px] leading-[1.45]', className)}>
+    <dl data-slot="answered-questions" className={cn('m-0 flex flex-col gap-1 rounded-xl bg-hover-surface p-1.5', className)}>
       {items.map((item, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed record, in the order it was asked.
-        <div key={i}>
-          <dt className="font-medium text-fg">{item.question}</dt>
-          <dd className="m-0 text-fg-muted">{item.answer}</dd>
-        </div>
+        <AnsweredQuestionRow key={i} {...item} />
       ))}
     </dl>
+  );
+}
+
+function AnsweredQuestionRow({ question, answer, context, blank = false }: AnsweredQuestion) {
+  const [open, setOpen] = React.useState(false);
+  const asked = <span className="min-w-0 flex-1 break-words">{question}</span>;
+  return (
+    <div className="text-[15px] leading-[1.4]">
+      <dt className="text-fg">
+        {context ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
+          >
+            {asked}
+            <ChevronRightIcon aria-hidden className={cn('size-4 shrink-0 text-fg-muted transition-transform duration-fast', open && 'rotate-90')} />
+          </button>
+        ) : (
+          <span className="flex px-3 py-2">{asked}</span>
+        )}
+        {context && open ? <p className="m-0 px-3 pb-2.5 text-[13.5px] text-fg-muted">{context}</p> : null}
+      </dt>
+      <dd className="m-0 flex items-center gap-3 rounded-lg bg-hover-surface px-3 py-2 text-fg">
+        <span className="min-w-0 flex-1 break-words">{answer}</span>
+        {blank ? null : <CheckIcon aria-hidden strokeWidth={1.75} className="size-4.5 shrink-0 text-fg-muted" />}
+      </dd>
+    </div>
   );
 }
 

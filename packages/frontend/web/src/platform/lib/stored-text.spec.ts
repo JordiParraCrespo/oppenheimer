@@ -57,6 +57,50 @@ describe('storedTexts', () => {
     expect(listener).toHaveBeenCalledWith('a');
   });
 
+  // What breaks this: a message sent in one tab still waiting, ready to be sent
+  // again, in another that has the same chat open.
+  it('takes over what another tab wrote or forgot', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'being written');
+    const listener = vi.fn();
+    texts.subscribe(listener);
+
+    const key = accountStorage.keyOf('oppenheimer.test.a') ?? '';
+    window.localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+
+    expect(texts.read('a')).toBe('');
+    expect(listener).toHaveBeenCalledWith('a');
+  });
+
+  it('forgets a text that went, and not what was written since', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'first');
+    const gone = texts.sending('a', 'first');
+    texts.write('a', 'second');
+    gone();
+    expect(texts.read('a')).toBe('second');
+    texts.sending('a', 'second')();
+    expect(texts.read('a')).toBe('');
+  });
+
+  // What breaks this: a send that ends after a switch of account clearing the
+  // new account's text and leaving the sent one to be sent twice.
+  it('forgets a text that went for the account that sent it', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'same words');
+    const gone = texts.sending('a', 'same words');
+
+    activeAccountStore.setState({ accountId: 'account-2' });
+    texts.write('a', 'same words');
+    gone();
+    const asSecond = texts.read('a');
+    activeAccountStore.setState({ accountId: 'account-1' });
+
+    expect(asSecond).toBe('same words');
+    expect(texts.read('a')).toBe('');
+  });
+
   it('keeps the text in memory when storage is blocked', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');

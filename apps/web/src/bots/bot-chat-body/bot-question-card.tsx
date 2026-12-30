@@ -3,8 +3,15 @@ import {
   useBotPendingQuestion,
   useDismissBotQuestion,
 } from '@oppenheimer/frontend-consumer/react';
-import { ChatQuestionPicker, ErrorAlert, forgetQuestionDraft } from '@oppenheimer/frontend-web';
+import { ChatQuestionPicker, ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+
+/** Whether a request landed; why it did not is the mutation's `error`, drawn under the card. */
+const landed = (request: Promise<unknown>) =>
+  request.then(
+    () => true,
+    () => false,
+  );
 
 /**
  * The questions a bot stopped on (`ask_user`), a card of their own beside
@@ -13,18 +20,14 @@ import { useTranslation } from 'react-i18next';
  * and Dismiss declines; either way the card goes and the bot carries on in
  * the chat. What is picked and written is kept until one of the two lands, so
  * leaving the chat loses none of it, and an answer that could not be sent
- * opens the picker again as it was, beside the error. It draws nothing while
+ * leaves the picker as it was, beside the error. It draws nothing while
  * no card waits.
  */
 export function BotQuestionCard({ botId }: { botId: string }) {
   const { t } = useTranslation();
   const { data: card, refetch } = useBotPendingQuestion(botId);
   // A card someone else settled (a second tab, a new message) is read again.
-  const settled = {
-    onError: () => void refetch(),
-    onSuccess: (_card: unknown, { id, questionId }: { id: string; questionId: string }) =>
-      forgetQuestionDraft({ chatId: id, cardId: questionId }),
-  };
+  const settled = { onError: () => void refetch() };
   const answer = useAnswerBotQuestion(settled);
   const dismiss = useDismissBotQuestion(settled);
 
@@ -33,18 +36,19 @@ export function BotQuestionCard({ botId }: { botId: string }) {
   return (
     <div className="flex flex-col gap-2">
       <ChatQuestionPicker
-        key={`${card.id}:${failed ? 'retry' : 'first'}`}
+        key={card.id}
         card={{ chatId: botId, cardId: card.id }}
         questions={card.questions}
-        onAnswer={(answers) => {
-          answer.mutate({
-            id: botId,
-            questionId: card.id,
-            answers: answers.map(({ picks, other }) => ({ picks: [...picks], other })),
-          });
-          return true;
-        }}
-        onDismiss={() => dismiss.mutate({ id: botId, questionId: card.id })}
+        onAnswer={(answers) =>
+          landed(
+            answer.mutateAsync({
+              id: botId,
+              questionId: card.id,
+              answers: answers.map(({ picks, other }) => ({ picks: [...picks], other })),
+            }),
+          )
+        }
+        onDismiss={() => landed(dismiss.mutateAsync({ id: botId, questionId: card.id }))}
       />
       <ErrorAlert
         error={failed}

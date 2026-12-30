@@ -316,7 +316,8 @@ sentence still holds:
   (`animate-caret`), both behind `motion-safe:`. Panels on the composer
   fuse onto its top (`ComposerStack`, `ComposerNotice`); a blocking
   request takes the composer's place (`ApprovalPanel`, `QuestionPanel`),
-  and its number keys pick only while focus is inside it. In a bot's chat
+  and its number keys (a question's letters too) pick only while focus is
+  inside it. In a bot's chat
   the request fuses onto the composer instead (`ComposerApproval` in
   `ChatComposer`'s `above`, under a Needs input line), so it can be answered
   in words.

@@ -1,12 +1,17 @@
-import { Button, QuestionOwnAnswer, QuestionPanel } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  optionLetter,
+  QuestionOwnAnswer,
+  QuestionPanel,
+} from '@oppenheimer/design-system-web';
 import type { ChatAnswer } from '@oppenheimer/shared/sessions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { UNANSWERED, useQuestionDraft } from '../hooks/use-question-draft';
 import {
-  keepQuestionDraft,
+  forgetQuestionDraft,
   type QuestionCardId,
   type QuestionDraft,
-  readQuestionDraft,
 } from '../lib/question-draft';
 import { readOptionLabel, splitQuestion } from '../lib/question-text';
 
@@ -20,7 +25,8 @@ export interface ChatPickerQuestion {
   options: readonly { label: string; description: string | null }[];
 }
 
-const UNANSWERED: ChatAnswer = { picks: [], other: null };
+/** Whether it went: known at once, or once the server has answered. */
+type Settled = boolean | Promise<boolean>;
 
 const answered = (answer: ChatAnswer | undefined) =>
   Boolean(answer && (answer.picks.length > 0 || answer.other?.trim()));
@@ -30,7 +36,7 @@ const answered = (answer: ChatAnswer | undefined) =>
  * `ask_user`), answered where the composer was, one at a time, as Claude
  * Code's terminal picker asks them, each under
  * the agent's tag for it. Focus lands on the first option as the panel
- * appears, so an option is picked by its number at once, or by its row;
+ * appears, so an option is picked by its letter or number at once, or by its row;
  * where the agent allows several, each toggles. The person may answer in
  * their own words instead (one choice) or as well (several), and Enter in
  * the field moves on. Picking the one choice moves on to the next question;
@@ -38,14 +44,14 @@ const answered = (answer: ChatAnswer | undefined) =>
  * picker does. Otherwise the last one is sent with Submit, all answers
  * together, and Dismiss is Escape, which the agent reads as declining.
  * Nothing reaches the agent until then, so moving back and forth changes
- * nothing there. `onAnswer` says whether the answers went; when they could
- * not, the panel stays to be sent again.
+ * nothing there. `onAnswer` says whether the answers went, at once or when the
+ * server has answered; when they could not, the panel stays, as it was, to be
+ * sent again.
  *
  * With `card`, what is picked and written is kept on this device until the
- * caller forgets it (`forgetQuestionDraft`), once the answers went or the card
- * was dismissed: leaving the chat and coming back, or reloading, opens on the
+ * answers went or the card was dismissed: leaving the chat and coming back, or reloading, opens on the
  * same question with the same answers. Words written then take the focus, so
- * a digit typed next goes on with them and does not pick an option.
+ * a letter typed next goes on with them and does not pick an option.
  */
 export function ChatQuestionPicker({
   questions,
@@ -56,19 +62,16 @@ export function ChatQuestionPicker({
   questions: readonly ChatPickerQuestion[];
   /** Whose answers these are, to keep them; none for a reader with nothing to keep them under. */
   card?: QuestionCardId;
-  onAnswer: (answers: ChatAnswer[]) => boolean;
-  onDismiss: () => void;
+  onAnswer: (answers: ChatAnswer[]) => Settled;
+  onDismiss: () => Settled;
 }) {
   const { t } = useTranslation();
-  const [opened] = useState<QuestionDraft>(
-    () =>
-      (card && readQuestionDraft(card, questions)) ?? {
-        index: 0,
-        answers: questions.map(() => UNANSWERED),
-      },
-  );
-  const [{ index, answers }, setDraft] = useState(opened);
-  const [sent, setSent] = useState(false);
+  const [draft, setDraft] = useQuestionDraft(card, questions);
+  // What went stays drawn until the card leaves, though it is no longer kept.
+  const [sending, setSending] = useState<QuestionDraft | null>(null);
+  const sent = sending !== null;
+  const { index, answers } = sending ?? draft;
+  const [wordsKept] = useState(() => Boolean(answers[index]?.other?.trim()));
   const question = questions[index];
   if (!question) return null;
   const answer = answers[index] ?? UNANSWERED;
@@ -76,12 +79,15 @@ export function ChatQuestionPicker({
   const ready = answers.every(answered);
 
   const { context, question: asked } = splitQuestion(question.question);
-  const wordsKept = Boolean(opened.answers[opened.index]?.other?.trim());
 
   function change(next: Partial<QuestionDraft>) {
-    const draft = { index, answers, ...next };
-    setDraft(draft);
-    if (card) keepQuestionDraft(card, draft);
+    setDraft({ index, answers, ...next });
+  }
+
+  async function settle(settled: Settled) {
+    const went = typeof settled === 'boolean' ? settled : await settled;
+    if (went && card) forgetQuestionDraft(card);
+    if (!went) setSending(null);
   }
 
   const answersWith = (next: ChatAnswer) =>
@@ -89,7 +95,8 @@ export function ChatQuestionPicker({
 
   function submit(held: ChatAnswer[]) {
     if (sent || !held.every(answered)) return;
-    setSent(onAnswer(held));
+    setSending({ index, answers: held });
+    void settle(onAnswer(held));
   }
 
   function pick(option: number) {
@@ -172,10 +179,15 @@ export function ChatQuestionPicker({
                   question.multiSelect
                     ? 'common.chat.question.several'
                     : 'common.chat.question.one',
-                  { last: question.options.length },
+                  { last: optionLetter(question.options.length - 1) },
                 )}
           </span>
-          <Button variant="ghost" size="sm" disabled={sent} onClick={onDismiss}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={sent}
+            onClick={() => void settle(onDismiss())}
+          >
             {t('common.chat.question.dismiss')}
           </Button>
           {last ? (

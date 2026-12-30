@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { storedTexts } from '../../platform';
-import { forgetQuestionDraft, keepQuestionDraft, readQuestionDraft } from './question-draft';
+import {
+  forgetQuestionDraft,
+  keepQuestionDraft,
+  parseQuestionDraft,
+  type QuestionCardId,
+  questionDrafts,
+} from './question-draft';
 
 const questions = [{ options: ['a', 'b'] }, { options: ['c'] }];
+const readQuestionDraft = (card: QuestionCardId, asked: { options: string[] }[]) =>
+  parseQuestionDraft(questionDrafts.read(card.chatId), card.cardId, asked);
 const draft = {
   index: 1,
   answers: [
@@ -33,7 +40,7 @@ describe('the answers kept for a card of questions', () => {
     keepQuestionDraft(card, draft);
     expect(readQuestionDraft(card, [{ options: ['a', 'b'] }])).toBeNull();
     expect(readQuestionDraft(card, [{ options: ['a'] }, { options: ['c'] }])).toBeNull();
-    storedTexts('oppenheimer.question-draft.').write('chat-3', '{"cardId":');
+    questionDrafts.write('chat-3', '{"cardId":');
     expect(readQuestionDraft({ chatId: 'chat-3', cardId: 'card-1' }, questions)).toBeNull();
   });
 });

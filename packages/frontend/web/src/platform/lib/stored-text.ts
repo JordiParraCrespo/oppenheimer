@@ -1,4 +1,5 @@
 import { accountStorage } from '@oppenheimer/frontend-core';
+
 /**
  * Texts kept under `prefix + id` on this device, in memory and in the
  * browser's storage: a half-written message that should outlive leaving its
@@ -8,58 +9,88 @@ import { accountStorage } from '@oppenheimer/frontend-core';
  *
  * A store outside React, so whoever writes a text (a keystroke, a filled-in
  * suggestion, a send that consumed it) need not be mounted beside the field
- * that reads it (`useStoredText`).
+ * that reads it (`useStoredText`). A text written or forgotten in another tab
+ * of this browser is taken over here too, so a message sent there is not
+ * still waiting in this one.
  */
 export interface StoredTexts {
   /** The text kept for `id`: what was last written, or what this browser kept. */
   read(id: string): string;
   /** Writes the text for `id`; an empty one is forgotten. */
   write(id: string, text: string): void;
-  /** Called with the id whenever a text changes; returns the unsubscribe. */
+  /**
+   * Called as `text` starts on its way: returns what forgets it once it has
+   * gone. What was written since stays, and the text is the account's that was
+   * sending it, whichever account the tab is on by then.
+   */
+  sending(id: string, text: string): () => void;
+  /** Called with the id whenever a text changes, here or in another tab; returns the unsubscribe. */
   subscribe(listener: (id: string) => void): () => void;
 }
+
+type Storage = Pick<typeof accountStorage, 'getItem' | 'setItem' | 'removeItem' | 'keyOf'>;
 
 export function storedTexts(prefix: string): StoredTexts {
   const texts = new Map<string, string>();
   const listeners = new Set<(id: string) => void>();
 
-  function stored(id: string): string {
+  // Held in memory by the key as stored, which names the tab's account: a
+  // switch never shows one account's half-written text to another.
+  const held = (id: string, storage: Storage) => storage.keyOf(prefix + id) ?? prefix + id;
+
+  function stored(id: string, storage: Storage): string {
     try {
-      return accountStorage.getItem(prefix + id) ?? '';
+      return storage.getItem(prefix + id) ?? '';
     } catch {
       return '';
     }
   }
 
-  function store(id: string, text: string): void {
+  function store(id: string, text: string, storage: Storage): void {
     try {
-      if (text) accountStorage.setItem(prefix + id, text);
-      else accountStorage.removeItem(prefix + id);
+      if (text) storage.setItem(prefix + id, text);
+      else storage.removeItem(prefix + id);
     } catch {
       // Blocked storage keeps the text in memory only.
     }
   }
 
-  // Held in memory by the key as stored, which names the tab's account: a
-  // switch never shows one account's half-written text to another.
-  const held = (id: string) => accountStorage.keyOf(prefix + id) ?? prefix + id;
-
-  function read(id: string): string {
-    let text = texts.get(held(id));
+  function read(id: string, storage: Storage = accountStorage): string {
+    const at = held(id, storage);
+    let text = texts.get(at);
     if (text === undefined) {
-      text = stored(id);
-      texts.set(held(id), text);
+      text = stored(id, storage);
+      texts.set(at, text);
     }
     return text;
   }
 
+  function write(id: string, text: string, storage: Storage = accountStorage): void {
+    if (read(id, storage) === text) return;
+    texts.set(held(id, storage), text);
+    store(id, text, storage);
+    for (const listener of listeners) listener(id);
+  }
+
+  function takeOver({ key }: StorageEvent): void {
+    // `key` is null when another tab cleared the whole storage.
+    const changed = key === null ? [...texts.keys()] : [key];
+    const own = held('', accountStorage);
+    for (const at of changed) {
+      if (!texts.delete(at) || !at.startsWith(own)) continue;
+      for (const listener of listeners) listener(at.slice(own.length));
+    }
+  }
+  if (typeof window !== 'undefined') window.addEventListener('storage', takeOver);
+
   return {
-    read,
-    write(id, text) {
-      if (read(id) === text) return;
-      texts.set(held(id), text);
-      store(id, text);
-      for (const listener of listeners) listener(id);
+    read: (id) => read(id),
+    write: (id, text) => write(id, text),
+    sending(id, text) {
+      const storage = accountStorage.bound();
+      return () => {
+        if (read(id, storage) === text) write(id, '', storage);
+      };
     },
     subscribe(listener) {
       listeners.add(listener);
