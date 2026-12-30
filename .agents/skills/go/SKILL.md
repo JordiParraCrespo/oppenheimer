@@ -87,7 +87,7 @@ while GitHub computes it; read it again, it is not a conflict) and:
      without a finished review", says what replaces it, and when it was clean and has no round
      left, "Three rounds" does; never merge without either. A `research` pull request with no code skips this;
    - autoreview says that nothing in it waits for the user, and since that
-     answer only a merge of the base, comments, tests, docs or a changeset
+     answer only a merge of the base, comments, tests, docs (not rules, skills, copy or prompts) or a changeset
      came (after any other edit, whoever reads the edit answers it again, which
      is no round); or the user
      accepted it after seeing it as it is now, as `/go` on an open pull request
