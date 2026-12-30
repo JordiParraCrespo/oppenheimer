@@ -9,8 +9,12 @@ import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.p
 import { checkBackTurn } from '../../domain/follow-ups/bot-check-back.policy';
 import type { BotFollowUpEntity } from '../../domain/follow-ups/bot-follow-up.entity';
 import { followUpKeyPrefix } from '../../domain/follow-ups/bot-follow-up.policy';
+import {
+  followUpReachOf,
+  type WakeBot,
+  wakeTurnOf,
+} from '../../domain/turns/bot-wake-turn.factory';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { followUpReachOf, type WakeBot, wakeTurnOf } from '../turns/bot-wake-turn.factory';
 
 /** How many times a write that lost to another writer is made again on a fresh read. */
 const WRITE_TRIES = 3;

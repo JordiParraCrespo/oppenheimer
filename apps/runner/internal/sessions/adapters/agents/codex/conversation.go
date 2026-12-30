@@ -267,6 +267,11 @@ type rolloutLine struct {
 	Timestamp string          `json:"timestamp"`
 	Type      string          `json:"type"`
 	Payload   json.RawMessage `json:"payload"`
+	Metadata  struct {
+		// Compaction marks the summary a compaction wrote for the model, which
+		// Codex shows nobody.
+		Compaction bool `json:"compaction_output"`
+	} `json:"metadata"`
 }
 
 type textPart struct {
@@ -293,6 +298,10 @@ type rolloutPayload struct {
 		URL     string   `json:"url"`
 		Command []string `json:"command"`
 	} `json:"action"`
+	// Error is what a turn that failed ended on, on its `task_complete`.
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
 	Message string   `json:"message"`
 	Images  []string `json:"images"`
 	// LocalImages are the paths of the images attached by path, which is how
@@ -358,6 +367,9 @@ func (c *chatReader) Line(raw []byte, max int) [][]byte {
 	if json.Unmarshal(raw, &line) != nil {
 		return nil
 	}
+	if line.Metadata.Compaction {
+		return nil
+	}
 	if line.Type == "turn_context" {
 		c.turn(line.Payload)
 		return nil
@@ -417,6 +429,12 @@ func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
 	case "item_completed":
 		return c.ran(id, at, p.StartedAt, p.Item)
+	case "task_complete":
+		if p.Error == nil || p.Error.Message == "" {
+			return nil
+		}
+		text, cut := chat.Truncate("**Error**: "+errorText(p.Error.Message), chat.TextMax)
+		return c.say(id, at, chat.Block{Type: "text", Text: text, Truncated: cut})
 	case "turn_aborted":
 		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
@@ -555,6 +573,20 @@ func (c *chatReader) typedBy(id, at, message string, images, max int) [][]byte {
 		blocks = append(blocks, chat.ImageBlock(source))
 	}
 	return chat.PromptEntry(id, at, blocks, max)
+}
+
+// errorText is an error in the words of the API that answered it, or as Codex
+// wrote it: one it has no words for it writes as the JSON the API sent.
+func errorText(message string) string {
+	var sent struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(message), &sent) == nil && sent.Error.Message != "" {
+		return sent.Error.Message
+	}
+	return message
 }
 
 // say is one assistant entry.

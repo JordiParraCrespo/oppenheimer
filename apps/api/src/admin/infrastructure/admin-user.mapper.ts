@@ -36,8 +36,8 @@ export class AdminUserMapper {
       emailVerified: Boolean(u.emailVerified),
       banned: Boolean(u.banned),
       banReason: (u.banReason as string | null) ?? null,
-      banExpires: fields.dateOrNull(u, 'banExpires'),
-      createdAt: fields.date(u, 'createdAt'),
+      banExpires: fields.dateOrNull(u, 'banExpires')?.toISOString() ?? null,
+      createdAt: fields.date(u, 'createdAt').toISOString(),
     };
   }
 
@@ -62,10 +62,10 @@ export class AdminUserMapper {
     return {
       id: fields.id(s, 'id'),
       userId: fields.id(s, 'userId'),
-      expiresAt: fields.date(s, 'expiresAt'),
+      expiresAt: fields.date(s, 'expiresAt').toISOString(),
       ipAddress: (s.ipAddress as string | null) ?? null,
       userAgent: (s.userAgent as string | null) ?? null,
-      createdAt: fields.date(s, 'createdAt'),
+      createdAt: fields.date(s, 'createdAt').toISOString(),
     };
   }
 

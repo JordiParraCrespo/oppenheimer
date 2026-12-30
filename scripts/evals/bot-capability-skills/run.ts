@@ -15,8 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
-import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-browser-tools.factory';
-import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-computer-tools.factory';
 import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import { BotSelfToolsFactory } from '../../../apps/api/src/bots-chat/application/tools/bot-self-tools.factory';
 import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
@@ -32,6 +30,8 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/modules/mail/application/bot-mail-tools.factory';
+import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-browser-tools.factory';
+import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-computer-tools.factory';
 import {
   actualTurn,
   type EvalTool,

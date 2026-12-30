@@ -60,8 +60,17 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	size, conversation := info.Size(), conversationName(path)
 	read := func(start int64, inside bool) (app.TranscriptPage, error) {
 		t := source.Transcriber()
-		if paged, ok := source.(chat.PageSource); ok {
+		paged, ok := source.(chat.PageSource)
+		if ok {
 			t = paged.PageTranscriber()
+		}
+		readsFile(t, path)
+		// The tail opens on its own turn: how the one before it ended is that
+		// turn's, which the page does not have.
+		if ok && start > 0 && req.Conversation != "" {
+			if err := readLineBefore(path, start, t, req.EntryMax); err != nil {
+				return app.TranscriptPage{}, err
+			}
 		}
 		page, err := readPage(path, start, size, info.ModTime(), t, req)
 		page.Partial = page.Partial || inside && !chat.ReadsLinesAlone(t)
@@ -94,6 +103,21 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 		return page, err
 	}
 	return read(req.After, req.After > 0)
+}
+
+// readLineBefore has t read the line that ends where a page starts, whose
+// entries the page before has: what the page opens on may depend on it.
+func readLineBefore(path string, start int64, t chat.Transcriber, entryMax int) error {
+	back, err := openLinesBack(path, start)
+	if err != nil {
+		return err
+	}
+	defer back.Close()
+	before, ok, err := back.Next()
+	if ok {
+		lineAt(t, before.at, before.text, entryMax)
+	}
+	return err
 }
 
 // conversationName is what a conversation is called on the link: a digest

@@ -36,9 +36,9 @@ export class AutomationResponseMapper {
     dto.ownedByMe = entity.ownerUserId === viewerId;
     dto.name = entity.name;
     dto.status = automationStatusOf(entity, digest);
-    dto.pausedAt = entity.pausedAt;
+    dto.pausedAt = entity.pausedAt?.toISOString() ?? null;
     dto.pausedReason = entity.pausedReason;
-    dto.nextRunAt = entity.isPaused ? null : entity.nextRunAt();
+    dto.nextRunAt = entity.isPaused ? null : (entity.nextRunAt()?.toISOString() ?? null);
     dto.revision = this.revisionToResponse(target.revision);
     dto.triggers = entity.triggers.map((trigger) =>
       AutomationTriggerResponseMapper.toResponse(trigger),
@@ -48,8 +48,8 @@ export class AutomationResponseMapper {
     dto.version = entity.version;
     dto.runCount = digest?.runCount ?? 0;
     dto.lastRuns = (digest?.lastRuns ?? []).map((run) => this.runs.toSummary(run));
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -66,7 +66,7 @@ export class AutomationResponseMapper {
     dto.prompt = entity.revision.prompt;
     dto.status = automationStatusOf(entity, digest);
     dto.pausedReason = entity.pausedReason;
-    dto.nextRunAt = entity.isPaused ? null : entity.nextRunAt();
+    dto.nextRunAt = entity.isPaused ? null : (entity.nextRunAt()?.toISOString() ?? null);
     dto.triggers = entity.triggers.map((trigger) =>
       AutomationTriggerResponseMapper.toResponse(trigger),
     );
@@ -74,8 +74,8 @@ export class AutomationResponseMapper {
     dto.lastRun = last ? this.runs.toSummary(last) : null;
     dto.recentRuns = (digest?.lastRuns ?? []).map((run) => this.runs.toRoutineRun(run));
     dto.webhook = webhook ? RoutineWebhookResponseMapper.toResponse(webhook) : null;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -97,7 +97,7 @@ export class AutomationResponseMapper {
       row.fullName = repository.fullName;
       return row;
     });
-    dto.createdAt = revision.createdAt;
+    dto.createdAt = revision.createdAt.toISOString();
     return dto;
   }
 }
