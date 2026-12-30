@@ -2560,28 +2560,99 @@ describe('a question held back until the prompt is empty', () => {
     expect(typed.length).toBeGreaterThan(1);
   });
 
-  // What breaks this: Dismiss pressed into the draft, with the question left open.
-  it('is opened before it is declined', () => {
-    const { chat, typed } = held();
-    chat.dismissQuestion();
-    expect(typed).toEqual(['CLEAR']);
+  const asked = (id: string) =>
+    JSON.stringify(
+      assistant(`a-${id}`, [
+        {
+          type: 'tool_use',
+          id,
+          name: 'AskUserQuestion',
+          input: { questions: [{ question: `${id}?`, options: [{ label: 'A' }, { label: 'B' }] }] },
+        },
+      ]),
+    );
+  const open = async (chat: SessionChat) => {
     chat.setAsking('open');
+    await vi.advanceTimersByTimeAsync(100);
+  };
+
+  // What breaks this: Dismiss pressed into the draft, with the question left
+  // open, or twice into what follows it.
+  it('is opened before it is declined, once', async () => {
+    const { chat, typed } = held();
+    expect(chat.interrupt()).toBe(true);
+    expect(chat.interrupt()).toBe(false);
+    expect(typed).toEqual(['CLEAR']);
+    // The notice leaves the screen before the question is drawn.
+    chat.setAsking(null);
+    await vi.advanceTimersByTimeAsync(500);
+    await open(chat);
     expect(typed).toEqual(['CLEAR', '\u001b']);
   });
 
+  // What breaks this: digits meant for one question typed into the next, where
+  // 1 is Yes, or the terminal cleared again under someone typing.
+  it('gets no answer once it went away, nor does what opens after it', async () => {
+    for (const goes of [
+      async (chat: SessionChat) => {
+        chat.setAsking(null);
+        await vi.advanceTimersByTimeAsync(3000);
+      },
+      async (chat: SessionChat) => {
+        chat.apply({ entries: [asked('q2')] });
+        await vi.advanceTimersByTimeAsync(0);
+      },
+    ]) {
+      const { chat, typed } = held();
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Go')), asked('q1')] });
+      const dropped = vi.fn();
+      const questions = [{ question: 'q1?', header: null, multiSelect: false, options: [] }];
+      expect(chat.answer(questions, [{ picks: [0], other: null }], null, dropped)).toBe(true);
+      await goes(chat);
+      await open(chat);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(typed).toEqual(['CLEAR']);
+      expect(dropped).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('gets no answer once its terminal went', async () => {
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    const lend = () =>
+      chat.connect((data) => typed.push(data), undefined, {
+        clear: { keys: 'CLEAR', settleMs: 100 },
+      });
+    const release = lend();
+    chat.setAsking('held');
+    const dropped = vi.fn();
+    chat.interrupt(dropped);
+    release();
+    expect(dropped).toHaveBeenCalledTimes(1);
+    lend();
+    await open(chat);
+    expect(typed).toEqual(['CLEAR']);
+  });
+
   // What breaks this: Allow pressed while a message's files are on their way,
-  // which wiped the ones already in the prompt.
-  it('waits for files on their way, which open it as their message goes', async () => {
+  // or its words are being typed, which wiped them.
+  it('waits for what is on its way into the prompt, which opens it as it goes', async () => {
     const { chat, typed } = held();
     const release = chat.pastingFiles();
-    chat.dismissQuestion();
+    chat.interrupt();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(typed).toEqual([]);
     release();
     chat.send('look', { files: 1 });
     await vi.advanceTimersByTimeAsync(300);
-    chat.setAsking('open');
+    await open(chat);
     expect(typed).toEqual(['look', '\r', '\u001b']);
+
+    const quick = held();
+    quick.chat.send('look', { files: 1 });
+    quick.chat.interrupt();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(quick.typed).toEqual(['look', '\r']);
   });
 
   it('takes no answer where its prompt cannot be emptied, as on a guest’s share', () => {
@@ -2590,6 +2661,7 @@ describe('a question held back until the prompt is empty', () => {
     chat.connect((data) => typed.push(data));
     chat.setAsking('held');
     expect(chat.answer([], [], null)).toBe(false);
+    expect(chat.interrupt()).toBe(false);
     expect(typed).toEqual([]);
   });
 
@@ -2612,4 +2684,36 @@ describe('a question held back until the prompt is empty', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(files).toBe(false);
   });
+});
+
+// What breaks this: a queued message that empties the prompt of the files being
+// pasted for another, which then goes without them and is drawn as sent whole.
+it('keeps what is queued until files on their way have gone with their message', async () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
+  const turn = [JSON.stringify(user('u1', 'Go'))];
+  chat.apply({ reset: true, entries: turn });
+  chat.post('Queued');
+  const release = chat.pastingFiles();
+  chat.sendQueued(chat.snapshot().queued[0]?.id ?? '');
+  chat.apply({
+    entries: [
+      JSON.stringify(assistant('a1', [{ type: 'text', text: 'Done.' }])),
+      JSON.stringify({
+        type: 'user',
+        uuid: 'i',
+        message: { role: 'user', content: '[Request interrupted by user]' },
+      }),
+    ],
+  });
+  expect(chat.snapshot().turns.at(-1)?.working).toBe(false);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(typed).toEqual([]);
+  release();
+  chat.send('With files', { files: 1 });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual(['With files', '\r', 'CLEAR', 'Queued', '\r']);
+  vi.useRealTimers();
 });

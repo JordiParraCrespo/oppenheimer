@@ -23,19 +23,22 @@ import { permissionRow, permissionStatus, permissionTitle } from './lib/permissi
  *
  * `picked` is the row already chosen, by the dialog's option: the card holds
  * it filled and says where the answer stands until the transcript moves on.
- * `onAnswer` says whether the keys went; when they could not, the card stays
- * to be answered again.
+ * `onAnswer` says whether the answer was taken; when it was not, or `picked` is
+ * taken back later, the card stays to be answered again.
  */
 export function ChatPermissionCard({
   pending,
   agentName,
   picked,
+  opening = false,
   onAnswer,
 }: {
   pending: ChatPendingPermission;
   /** Who asks, named in the card's lines ("Claude Code"). */
   agentName: string;
   picked: number | null;
+  /** The dialog is still closed in the terminal, so an answer is on its way and not given. */
+  opening?: boolean;
   onAnswer: (option: number, note: string | null) => boolean;
 }) {
   const { t } = useTranslation();
@@ -108,7 +111,7 @@ export function ChatPermissionCard({
         ) : (
           <>
             <span className="flex-1" aria-live="polite">
-              {permissionStatus({ choices, picked, caution, agent: agentName }, t)}
+              {permissionStatus({ choices, picked, opening, caution, agent: agentName }, t)}
             </span>
             {refusal && !answered ? (
               <Button variant="ghost" size="sm" onClick={() => setNoting(true)}>

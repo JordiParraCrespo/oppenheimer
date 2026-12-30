@@ -32,8 +32,9 @@ const answered = (answer: ChatAnswer | undefined) =>
  * together, and Dismiss is the caller's (`onDismiss`): in a
  * session it presses the agent's stop key, which declines.
  * Nothing reaches the agent until then, so moving back and forth changes
- * nothing there. `onAnswer` says whether the answers went; when they could
- * not, the panel stays to be sent again.
+ * nothing there. `onAnswer` and `onDismiss` say whether it went, and call
+ * `onDropped` when it turns out later that it did not: the panel then stays, its
+ * answers kept, to be sent again.
  */
 export function ChatQuestionPicker({
   questions,
@@ -41,8 +42,8 @@ export function ChatQuestionPicker({
   onDismiss,
 }: {
   questions: readonly ChatPickerQuestion[];
-  onAnswer: (answers: ChatAnswer[]) => boolean;
-  onDismiss: () => void;
+  onAnswer: (answers: ChatAnswer[], onDropped: () => void) => boolean;
+  onDismiss: (onDropped: () => void) => boolean | void;
 }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
@@ -54,6 +55,8 @@ export function ChatQuestionPicker({
   const last = index === questions.length - 1;
   const ready = answers.every(answered);
 
+  const retry = () => setSent(false);
+
   const update = (next: ChatAnswer) => {
     const held = answers.map((current, i) => (i === index ? next : current));
     setAnswers(held);
@@ -62,7 +65,11 @@ export function ChatQuestionPicker({
 
   function submit(held: ChatAnswer[]) {
     if (sent || !held.every(answered)) return;
-    setSent(onAnswer(held));
+    setSent(onAnswer(held, retry));
+  }
+
+  function dismiss() {
+    setSent(onDismiss(retry) === true);
   }
 
   function pick(option: number) {
@@ -137,7 +144,7 @@ export function ChatQuestionPicker({
                   { last: question.options.length },
                 )}
           </span>
-          <Button variant="ghost" size="sm" disabled={sent} onClick={onDismiss}>
+          <Button variant="ghost" size="sm" disabled={sent} onClick={dismiss}>
             {t('common.chat.question.dismiss')}
           </Button>
           {last ? (

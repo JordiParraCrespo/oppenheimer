@@ -359,7 +359,14 @@ describe('Claude Code 2.1.358’s screen', () => {
       '─'.repeat(36),
       '  ⏸ plan mode on',
     ];
-    for (const held of [rows, plan]) {
+    const narrower = [
+      'Claude has a question for you.',
+      'It shows once you send or clear',
+      "what you're typing.",
+      '      ◐ medium · /effort',
+      ...plan.slice(4),
+    ];
+    for (const held of [rows, plan, narrower]) {
       expect(readAgentAsking(held, 'claude-code')).toBe('held');
       expect(readAgentAtRest(held, 'claude-code')).toBe(false);
     }

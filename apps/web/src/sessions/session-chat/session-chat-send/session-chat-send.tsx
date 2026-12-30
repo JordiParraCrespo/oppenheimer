@@ -55,7 +55,8 @@ import { SessionChatComposer } from './session-chat-composer';
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * filled, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`).
+ * the dialog left the terminal (`usePermissionAnswer`). An answer that could
+ * not be typed after all is let go of, and the card asks again (`reaches`).
  *
  * While it waits on anything else (`waitingSince`, or a question its screen
  * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
@@ -106,8 +107,6 @@ export function SessionChatSend({
   // Sent before the chat came: said until it does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
-  // Counts the answers that never reached the question, which is asked again.
-  const [unanswered, setUnanswered] = useState(0);
   const last = state.turns.at(-1);
   const live = agent ? pendingPermission(last, state.permission) : null;
   const answer = usePermissionAnswer(last, live);
@@ -134,6 +133,25 @@ export function SessionChatSend({
     } else chat.post(text);
     onSent();
     return { sent: true };
+  }
+
+  /**
+   * Answers what the agent asks: `press` says whether it went, and calls back
+   * when it did not after all. Words left in the terminal are what keeps a
+   * question closed, so that is said, and the card takes another answer.
+   */
+  function reaches(press: (dropped: () => void) => boolean, onDropped: () => void): boolean {
+    const missed = () => {
+      if (chat.snapshot().asking === 'held') setRefusal(t('sessions.chat.question.closed'));
+    };
+    setRefusal(null);
+    const went = press(() => {
+      onDropped();
+      missed();
+    });
+    if (went) onSent();
+    else missed();
+    return went;
   }
 
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
@@ -187,18 +205,15 @@ export function SessionChatSend({
       />
       {question?.questions ? (
         <ChatQuestionPicker
-          key={`${question.id}:${unanswered}`}
+          key={question.id}
           questions={question.questions}
-          onAnswer={(answers) => {
-            const went = question.questions
-              ? chat.answer(question.questions, answers, question.dialog, () =>
-                  setUnanswered((times) => times + 1),
-                )
-              : false;
-            if (went) onSent();
-            return went;
-          }}
-          onDismiss={() => chat.dismissQuestion()}
+          onAnswer={(answers, onDropped) =>
+            reaches(
+              (dropped) => chat.answer(question.questions ?? [], answers, question.dialog, dropped),
+              onDropped,
+            )
+          }
+          onDismiss={(onDropped) => reaches((dropped) => chat.interrupt(dropped), onDropped)}
         />
       ) : null}
       {permission && agent ? (
@@ -207,12 +222,13 @@ export function SessionChatSend({
           pending={permission}
           agentName={sessionAgentLabel(agent)}
           picked={answer.picked}
+          opening={state.asking === 'held'}
           onAnswer={(option, note) => {
-            const went = chat.answerPermission(permission.prompt, option, note, answer.dropped);
-            if (went) {
-              answer.took(permission, option);
-              onSent();
-            }
+            const went = reaches(
+              (dropped) => chat.answerPermission(permission.prompt, option, note, dropped),
+              answer.dropped,
+            );
+            if (went) answer.took(permission, option);
             return went;
           }}
         />

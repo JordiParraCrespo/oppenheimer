@@ -28,7 +28,7 @@ interface AgentScreen {
    * How it says, on the last rows, that the next keys answer a question of its
    * own: a permission, a choice, a folder to trust, a sign-in, a menu left open.
    * A message typed then is lost, and its Enter takes whatever the cursor is
-   * on, a permission's "Yes" included. Absent: never read as asking.
+   * on, a permission's "Yes" included. Absent: never read as asking, where it is named.
    */
   asks?: RegExp;
   /** Whether a question waits to open until its prompt is empty, for one that holds it back. */
@@ -84,7 +84,7 @@ export type ChatAsking = 'open' | 'held';
 
 const ANSWER_ROWS = 4;
 
-/** One not named is read as Claude Code, the agent a guest's share does not name. */
+/** One not named, as on a guest's share, is read as Claude Code, but for what it asks (`readAgentAsking`). */
 function screenOf(agent = 'claude-code'): AgentScreen {
   return hasChatOf(agent) ? SCREENS[agent] : { activity: readClaude };
 }
@@ -113,7 +113,8 @@ export function readAgentFailure(
 /** What the agent's screen asks (`AgentScreen.asks`, `AgentScreen.holdsQuestion`); none when nothing. */
 export function readAgentAsking(rows: readonly string[], agent?: string): ChatAsking | null {
   // A guest's share does not name its agent: any of their questions counts. But
-  // "esc to cancel" is how Antigravity says it works, and others that they ask.
+  // "esc to cancel" is at the foot of Antigravity's while it works, and of
+  // others' when they ask.
   if (agent === undefined && readAntigravity(rows)) return null;
   const screens = agent === undefined ? Object.values(SCREENS) : [screenOf(agent)];
   if (screens.some(({ holdsQuestion }) => holdsQuestion?.(rows))) return 'held';

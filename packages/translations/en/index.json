@@ -1727,7 +1727,8 @@
       "question": {
         "waiting": "Waiting for your answer",
         "dismissed": "You dismissed the questions",
-        "noAnswer": "No answer read"
+        "noAnswer": "No answer read",
+        "closed": "The question did not open. Words left unsent in the terminal keep it closed: clear them there, then answer again."
       },
       "terminalWait": {
         "title": "{{agent}} is waiting for you",
@@ -1753,6 +1754,7 @@
         "noteHint": "Enter to send · Esc to go back",
         "sendNote": "Deny and send",
         "back": "Back",
+        "opening": "Answering…",
         "allowed": "Allowed · {{agent}} goes on",
         "denied": "Denied · {{agent}} stops here",
         "caution": "Look closely: this can delete or overwrite work",

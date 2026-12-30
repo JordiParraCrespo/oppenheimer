@@ -1765,7 +1765,8 @@
       "question": {
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
-        "noAnswer": "No se pudo leer la respuesta"
+        "noAnswer": "No se pudo leer la respuesta",
+        "closed": "La pregunta no se abrió. Un texto sin enviar en el terminal la mantiene cerrada: bórralo allí y responde otra vez."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",
@@ -1791,6 +1792,7 @@
         "noteHint": "Enter para enviar · Esc para volver",
         "sendNote": "Denegar y enviar",
         "back": "Volver",
+        "opening": "Respondiendo…",
         "allowed": "Permitido · {{agent}} sigue",
         "denied": "Denegado · {{agent}} se detiene aquí",
         "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",

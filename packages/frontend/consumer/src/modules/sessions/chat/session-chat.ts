@@ -6,7 +6,8 @@
  *
  * The agent still runs in its terminal, unmodified, and the terminal stays
  * the way to drive it: this is a second reading of the same conversation, so
- * nothing here is ever sent back. The entries keep Claude Code's own
+ * what is read is never sent back: the chat types what a person would
+ * (`SessionChat.connect`). The entries keep Claude Code's own
  * transcript names (`type`, `message.content`, `tool_use`, `tool_result`),
  * read loosely, because that shape is the CLI's and moves with its versions;
  * a line this does not recognise is skipped, never an error.
@@ -23,6 +24,7 @@ import {
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
 import type { ChatAsking } from './agent-screens';
+import { pendingQuestion } from './chat-latest';
 import {
   type ChatFeedbackAction,
   type ChatFeedbackDraft,
@@ -39,6 +41,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
+import { HeldQuestion, type QuestionAnswer } from './session-chat-question';
 import { AgentRest, endLeftTurns, type TurnEnd } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
@@ -180,10 +183,6 @@ export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): bo
 
 /** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
-/** How long a question held back may take to open once the prompt is empty: Claude Code's took 0.8 s. */
-const QUESTION_OPENS_WITHIN_MS = 2000;
-/** How many times the prompt is emptied for it. */
-const QUESTION_OPEN_TRIES = 3;
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
 /**
@@ -231,6 +230,13 @@ export class SessionChat {
   private stopAgainMs: number | null = null;
   /** Files are on their way into the prompt (`pastingFiles`). */
   private pasting = false;
+  private readonly question = new HeldQuestion({
+    asking: () => this.state.asking,
+    busy: () => this.pasting || Date.now() < this.typedAt,
+    empty: () => {
+      if (this.clear) this.type?.(this.clear.keys);
+    },
+  });
   /** When the message being typed is past its Enter, for the next one to start. */
   private typedAt = 0;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
@@ -484,6 +490,11 @@ export class SessionChat {
     return holdsMessages(this.state);
   }
 
+  /** A message has to wait: for that, or for files on their way, among whose paths it would land. */
+  private waits(): boolean {
+    return this.held() || this.pasting;
+  }
+
   /**
    * A message from the composer: sent now when the agent is free, queued
    * while it works, to go when its turn ends. Claude Code would queue a
@@ -499,7 +510,7 @@ export class SessionChat {
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
     const { interruptible } = this.state;
-    if (!this.held() && !this.opening() && (!this.busy() || !interruptible)) {
+    if (!this.waits() && !this.opening() && (!this.busy() || !interruptible)) {
       // A slash command may open no turn, so nothing waits for one.
       if (interruptible && !text.startsWith('/')) this.goes();
       this.send(message);
@@ -539,7 +550,7 @@ export class SessionChat {
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
   sendQueued(id: string): void {
-    if (!this.type || this.held()) return;
+    if (!this.type || this.waits()) return;
     const text = this.unqueue(id);
     if (text !== null) this.send(text);
   }
@@ -551,7 +562,7 @@ export class SessionChat {
    */
   private flush(): void {
     const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.held() || this.busy()) return;
+    if (!next || !this.type || this.waits() || this.busy()) return;
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -625,6 +636,7 @@ export class SessionChat {
       stopAgainMs?: number;
     } = {},
   ): () => void {
+    this.question.drop();
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
@@ -637,6 +649,7 @@ export class SessionChat {
       // keeps what it said.
       if (this.type !== type) return;
       this.type = null;
+      this.question.drop();
       if (askOlder && this.askOlder === askOlder) this.askOlder = null;
       if (!this.state.interruptible) this.publish({ ...this.state, interruptible: true });
     };
@@ -736,9 +749,9 @@ export class SessionChat {
    * Answers the questions the agent is waiting on (`AskUserQuestion`), with
    * the keys its picker takes, one at a time. `dialog` is the agent whose
    * picker it is (`ChatToolCall.dialog`). False when nothing is connected to
-   * type them, or a permission dialog is on screen, which would take the keys
-   * for its own: the answers were not sent. `onDropped` hears later that they
-   * were not after all (`toQuestion`).
+   * type them, a permission dialog is on screen, which would take the keys
+   * for its own, or the question cannot be opened (`toQuestion`): the answers
+   * were not sent. `onDropped` hears later that they were not after all.
    */
   answer(
     questions: readonly ChatQuestion[],
@@ -747,84 +760,70 @@ export class SessionChat {
     onDropped?: () => void,
   ): boolean {
     const type = this.type;
-    if (!type || this.state.permission || this.outOfReach()) return false;
+    if (!type || this.state.permission) return false;
     const { keys, gapMs } = questionPickerOf(dialog);
-    this.toQuestion(() => {
-      keys(questions, answers).forEach((key, index) => {
-        setTimeout(() => type(key), index * gapMs);
-      });
-    }, onDropped);
-    return true;
+    const asked = pendingQuestion(this.state.turns.at(-1))?.id;
+    return this.toQuestion({
+      stands: () =>
+        !this.state.permission && pendingQuestion(this.state.turns.at(-1))?.id === asked,
+      onDropped,
+      type: () => {
+        keys(questions, answers).forEach((key, index) => {
+          setTimeout(() => type(key), index * gapMs);
+        });
+      },
+    });
   }
 
   /**
-   * Types the answer to the question on the screen, once it is open: one held
-   * back until the prompt is empty is opened first, or the keys would go into
-   * the draft there. `onDropped` hears that it did not open in time, or that
-   * the terminal went, with nothing typed.
+   * Types an answer to the question on the screen, once it is open
+   * (`HeldQuestion`). False when it cannot be: it is held back by a prompt this
+   * cannot empty, as on a guest's share, or another answer waits for it.
    */
-  private toQuestion(typeAnswer: () => void, onDropped?: () => void): void {
-    const { type, clear } = this;
-    if (this.state.asking !== 'held' || !clear || !type) {
-      typeAnswer();
-      return;
+  private toQuestion(answer: QuestionAnswer): boolean {
+    if (this.state.asking !== 'held') {
+      answer.type();
+      return true;
     }
-    let tries = 0;
-    let again: ReturnType<typeof setTimeout> | null = null;
-    const end = (then?: () => void) => {
-      off();
-      if (again) clearTimeout(again);
-      then?.();
-    };
-    const off = this.subscribe(() => {
-      if (this.type !== type) end(onDropped);
-      else if (this.state.asking === 'open') end(typeAnswer);
-    });
-    // Files on their way empty the prompt themselves as their message goes, and
-    // clearing it would lose them. A long draft takes the keys more than once.
-    const empty = () => {
-      if (tries === QUESTION_OPEN_TRIES) return end(onDropped);
-      if (!this.pasting && Date.now() >= this.typedAt) {
-        tries += 1;
-        type(clear.keys);
-      }
-      again = setTimeout(empty, QUESTION_OPENS_WITHIN_MS);
-    };
-    empty();
+    return this.clear !== null && this.question.open(answer);
   }
 
-  /** Says that files are being pasted into the prompt, which is left alone until the returned function is called. */
+  /**
+   * Says that files are being pasted into the prompt, so nothing empties it or
+   * is typed into it until the returned function is called. What waited goes
+   * after the message the files are for, which is sent as that is called.
+   */
   pastingFiles(): () => void {
     this.pasting = true;
     return () => {
       this.pasting = false;
+      setTimeout(() => this.flush(), 0);
     };
-  }
-
-  /** Whether a question stands that no key typed here can reach: held back by a prompt this cannot empty. */
-  private outOfReach(): boolean {
-    return this.state.asking === 'held' && !this.clear;
-  }
-
-  /** Declines the question the agent asks, with the key that stops its turn. */
-  dismissQuestion(): void {
-    this.toQuestion(() => this.interrupt());
   }
 
   /**
    * Stops the agent's turn with its own key, as in its terminal, and once more for an
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
+   * The same key declines a question, which is opened first when it is held back.
+   * False when it was not pressed; `onDropped` hears later that it never was.
    */
-  interrupt(): void {
+  interrupt(onDropped?: () => void): boolean {
     const type = this.type;
-    if (!type) return;
-    const stop = this.stop;
-    this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
-    type(stop);
-    if (this.stopAgainMs === null) return;
-    setTimeout(() => {
-      if (this.type === type && this.busy()) type(stop);
-    }, this.stopAgainMs);
+    if (!type) return false;
+    const asked = pendingQuestion(this.state.turns.at(-1))?.id;
+    return this.toQuestion({
+      stands: () => pendingQuestion(this.state.turns.at(-1))?.id === asked,
+      onDropped,
+      type: () => {
+        const stop = this.stop;
+        this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
+        type(stop);
+        if (this.stopAgainMs === null) return;
+        setTimeout(() => {
+          if (this.type === type && this.busy()) type(stop);
+        }, this.stopAgainMs);
+      },
+    });
   }
 
   /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
@@ -879,6 +878,7 @@ export class SessionChat {
   setAsking(asking: ChatAsking | null): void {
     if (this.state.asking === asking) return;
     this.publish({ ...this.state, asking });
+    this.question.read();
     this.flush();
   }
 
@@ -940,7 +940,8 @@ export class SessionChat {
    * else as the next message once the refusal has closed it. False when
    * nothing is connected to type them, or the dialog has moved on since it
    * was shown: an answer is never typed into a dialog nobody saw. `onDropped`
-   * hears later that it was not typed after all (`toQuestion`).
+   * hears later that it was not typed after all; false too when the dialog
+   * cannot be opened (`toQuestion`).
    */
   answerPermission(
     prompt: ChatPermissionPrompt,
@@ -949,25 +950,25 @@ export class SessionChat {
     onDropped?: () => void,
   ): boolean {
     const type = this.type;
-    if (!type || this.state.permission?.id !== prompt.id || this.outOfReach()) return false;
+    if (!type || this.state.permission?.id !== prompt.id) return false;
     const keys = permissionChoiceKeys(this.state.permission, choice, note);
     if (keys.length === 0) return false;
     const words = this.state.permission.amendKey === null ? note?.trim() : null;
-    this.toQuestion(() => {
-      if (this.state.permission?.id !== prompt.id) {
-        onDropped?.();
-        return;
-      }
-      keys.forEach((key, index) => {
-        setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
-      });
-      if (!words) return;
-      setTimeout(
-        () => this.send(words),
-        keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,
-      );
-    }, onDropped);
-    return true;
+    return this.toQuestion({
+      stands: () => this.state.permission?.id === prompt.id,
+      onDropped,
+      type: () => {
+        keys.forEach((key, index) => {
+          setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
+        });
+        if (!words) return;
+        setTimeout(
+          // Files that waited for the answer are on their way by now, or not yet.
+          () => (this.pasting ? this.post(words) : this.send(words)),
+          keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,
+        );
+      },
+    });
   }
 
   snapshot = (): ChatState => this.state;

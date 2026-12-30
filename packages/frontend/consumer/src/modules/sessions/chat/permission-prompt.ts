@@ -243,7 +243,9 @@ export function readPermissionPrompt(
 
 /**
  * What a dialog opens on, its lowest row at `at`: null when that row is not
- * part of it, and `''` when it starts over the top of the screen.
+ * part of it, and `''` when it starts over the top of the screen. A blank row
+ * is under it, which tells its wrapped rows from the dialog's own words: a new
+ * file's first nine lines are as far in once it has ten, for their numbers.
  */
 function openingOver(
   { first, last, wrapped }: NonNullable<PermissionPromptSpec['opens']>,
@@ -253,7 +255,10 @@ function openingOver(
   let top = at;
   while (top > 0 && wrapped.test(rows[top] ?? '')) top--;
   const row = rows[top] ?? '';
-  if (!first.test(row)) return top < at || wrapped.test(row) ? '' : null;
+  if (!first.test(row)) {
+    const offScreen = top === 0 && wrapped.test(row) && (rows[at + 1] ?? '').trim() === '';
+    return offScreen ? '' : null;
+  }
   const under = rows.slice(top + 1, at + 1).map((more) => more.trim());
   return [row.replace(first, '').replace(last, ''), ...under].join(' ');
 }

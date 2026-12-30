@@ -1027,7 +1027,7 @@ it('opens a dialog held back by a draft before the key that answers it', async (
   await vi.advanceTimersByTimeAsync(1000);
   expect(typed).toEqual(['CLEAR']);
   chat.setAsking('open');
-  await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(100);
   expect(typed.splice(0)).toEqual(['CLEAR', '1']);
 
   // One whose draft would not go is let go of, not answered by what opens later.
@@ -1043,10 +1043,33 @@ it('opens a dialog held back by a draft before the key that answers it', async (
   // Nor is another dialog answered.
   chat.setAsking('held');
   chat.answerPermission(prompt, 0, null, dropped);
-  chat.setPermission(readPermissionPrompt(claude, WRITE));
+  // Its screen is read just after the reading that says it is open.
   chat.setAsking('open');
+  chat.setPermission(readPermissionPrompt(claude, WRITE));
   await vi.advanceTimersByTimeAsync(1000);
   expect(typed.splice(0)).toEqual(['CLEAR']);
   expect(dropped).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
+});
+
+// What breaks this: a write allowed off its last three lines, with no file
+// named: Qwen Code pads the numbers of the first nine lines of a longer file.
+it('reads a new file of more than nine lines whole, and one whose heading scrolled off as cut', () => {
+  const lines = Array.from({ length: 12 }, (_, n) => `  ${String(n + 1).padStart(4)} line${n + 1}`);
+  const foot = [
+    '',
+    ...qwenScreens.newFile.slice(qwenScreens.newFile.indexOf('   Apply this change?')),
+  ];
+  const whole = readPermissionPrompt(specOf('qwen'), [
+    '  ? WriteFile Writing to fresh.js ←',
+    '',
+    ...lines,
+    ...foot,
+  ]);
+  expect(whole).toMatchObject({ head: 'WriteFile Writing to fresh.js', cut: null });
+  expect(whole?.detail).toHaveLength(12);
+  expect(readPermissionPrompt(specOf('qwen'), [...lines, ...foot])).toMatchObject({
+    head: null,
+    cut: 'top',
+  });
 });

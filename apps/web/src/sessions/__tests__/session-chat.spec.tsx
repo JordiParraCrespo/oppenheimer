@@ -681,6 +681,37 @@ describe('files on a message', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: Allow pressed while files upload emptying the prompt of
+  // them, or a prompt left alone for good after a message with files.
+  it('leaves the prompt alone while files go, and not after', async () => {
+    vi.useFakeTimers();
+    const { chat, files, typed } = renderAttaching({ keys: 'CLEAR', settleMs: 10 });
+    let arrive: () => void = () => {};
+    pasteFile.mockReset().mockImplementation(() => {
+      chat.setAsking('held');
+      return new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+    });
+    act(() => files.deliver([png('a.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    chat.interrupt();
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(typed.splice(0)).toEqual(['CLEAR']);
+    await act(async () => arrive());
+    await act(async () => vi.advanceTimersByTimeAsync(1750));
+    expect(typed.splice(0)).toEqual(['\r']);
+    act(() => chat.setAsking('open'));
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(typed.splice(0)).toEqual(['\u001b']);
+
+    act(() => chat.setAsking('held'));
+    chat.interrupt();
+    expect(typed).toEqual(['CLEAR']);
+    vi.useRealTimers();
+  });
+
   // What breaks this: Claude Code holding its permission back until the file is
   // gone from its prompt, and the chat holding the file until it is answered.
   it('sends a file that keeps the agent from asking', async () => {
@@ -947,6 +978,34 @@ describe('questions the agent asks', () => {
     // The picker sends a lone one-choice question on the pick: no review to confirm.
     expect(typed).toEqual(['2']);
     expect(screen.getAllByText('common.chat.question.sending').length).toBeGreaterThan(0);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: an answer that reached nothing drawn as on its way for
+  // good, or taken back with what the person wrote and no word on why.
+  it('says that the question did not open, and keeps what was answered to send again', () => {
+    vi.useFakeTimers();
+    const chat = new Chat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 10 } });
+    chat.apply({ reset: true, entries: [prompt, lone] });
+    act(() => chat.setAsking('held'));
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    const own = screen.getByLabelText('common.chat.question.ownAnswerLabel');
+    fireEvent.change(own, { target: { value: 'Only icons' } });
+    fireEvent.keyDown(own, { key: 'Enter' });
+    expect(screen.getAllByText('common.chat.question.sending').length).toBeGreaterThan(0);
+    act(() => vi.advanceTimersByTime(7000));
+    expect(screen.queryByText('common.chat.question.sending')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
+    expect((own as HTMLTextAreaElement).value).toBe('Only icons');
+
+    typed.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => chat.setAsking('open'));
+    act(() => vi.advanceTimersByTime(100));
+    expect(typed).toEqual(['CLEAR', '\u001b']);
     vi.useRealTimers();
   });
 
@@ -2071,17 +2130,38 @@ describe('permissions the agent waits on', () => {
     ' Esc to cancel · Tab to amend',
   ];
 
-  function waiting() {
+  function waiting(clear?: { keys: string; settleMs: number }) {
     vi.useFakeTimers();
     const chat = new Chat();
     const typed: string[] = [];
-    chat.connect((data) => typed.push(data));
+    chat.connect((data) => typed.push(data), undefined, { clear });
     chat.apply({ reset: true, entries: [prompt, call] });
     if (!claude) throw new Error('Claude Code reads a permission dialog');
     chat.setPermission(readPermissionPrompt(claude, dialog));
     render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
     return { chat, typed };
   }
+
+  // What breaks this: "Allowed" over a command nothing allowed yet, or for good
+  // when a draft in the terminal keeps the dialog closed.
+  it('says it is answering until the dialog opens, and asks again when it does not', () => {
+    const { chat, typed } = waiting({ keys: 'CLEAR', settleMs: 10 });
+    act(() => chat.setAsking('held'));
+    const allow = () => screen.getByRole('button', { name: /allowOnce/ });
+    fireEvent.click(allow());
+    expect(screen.getByText('sessions.chat.permission.opening')).toBeTruthy();
+    expect(screen.queryByText(/permission\.allowed/)).toBeNull();
+    act(() => vi.advanceTimersByTime(7000));
+    expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.closed');
+
+    typed.length = 0;
+    fireEvent.click(allow());
+    act(() => chat.setAsking('open'));
+    act(() => vi.advanceTimersByTime(100));
+    expect(typed).toEqual(['CLEAR', '1']);
+    expect(screen.getByText(/permission\.allowed/)).toBeTruthy();
+    vi.useRealTimers();
+  });
 
   afterEach(() => {
     vi.useRealTimers();

@@ -17,7 +17,8 @@ type PastedFiles =
       stopped: true;
       /** Why one did not arrive; none when the terminal went away. */
       error: Error | null;
-      /** The files the next try leaves out: none for an agent whose prompt it empties first. */
+      /** The files the next try leaves out: none for an agent whose prompt it
+       * empties first, nor once a question opened, which may have taken them. */
       landed: string[];
     };
 
