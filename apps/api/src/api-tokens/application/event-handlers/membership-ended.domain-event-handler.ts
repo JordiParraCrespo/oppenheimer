@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { MembershipEndedDomainEvent } from '../../../organizations/domain/events/membership-ended.domain-event';
 import { API_TOKEN_REPOSITORY } from '../../api-tokens.di-tokens';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
@@ -25,6 +26,7 @@ export class MembershipEndedDomainEventHandler {
   constructor(
     @Inject(API_TOKEN_REPOSITORY)
     private readonly apiTokens: ApiTokenRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   // `suppressErrors: false`: a revocation that fails is thrown for the outbox
@@ -35,7 +37,7 @@ export class MembershipEndedDomainEventHandler {
     const revoked = await this.apiTokens.revokePinnedTo(
       event.userId,
       event.aggregateId,
-      new Date(),
+      this.clock.now().toDate(),
     );
     if (revoked.length === 0) return;
     this.logger.log({

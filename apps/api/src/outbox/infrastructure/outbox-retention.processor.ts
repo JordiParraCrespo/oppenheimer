@@ -1,7 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
@@ -27,6 +27,7 @@ export class OutboxRetentionProcessor extends WorkerHost implements OnApplicatio
     @InjectQueue(QUEUE_NAMES.OUTBOX_RETENTION)
     private readonly queue: Queue,
     private readonly config: ConfigService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -42,7 +43,7 @@ export class OutboxRetentionProcessor extends WorkerHost implements OnApplicatio
 
   async process(): Promise<number> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const cutoff = Time.now().subtract(Duration.days(retention.outboxDays)).toDate();
+    const cutoff = this.clock.now().subtract(Duration.days(retention.outboxDays)).toDate();
     const rows = await purgeInBatches(
       (limit) => this.outbox.deleteProcessedBefore(cutoff, limit),
       retention,

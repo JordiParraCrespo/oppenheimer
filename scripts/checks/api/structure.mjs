@@ -889,14 +889,14 @@ function checkClock(dir, reads) {
       fail(
         rel(file),
         'clock-arithmetic',
-        `${rel(file)}: arithmetic on Date.now(). Use \`Time.now().add(Duration.…)\` or \`.since(…)\`, and performance.now() for time that passes inside the process`,
+        `${rel(file)}: arithmetic on Date.now(). Use \`this.clock.now().add(Duration.…)\`, on the injected \`Clock\`, or \`.since(…)\`, and performance.now() for time that passes inside the process`,
       );
     }
     if (!unread.delete(name) && !CLOCK_ARITHMETIC.test(source)) {
       fail(
         rel(file),
         'clock-read-unlisted',
-        `${rel(file)}: reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/checks/api/structure.mjs`,
+        `${rel(file)}: reads Date.now(). Read the injected \`Clock\` (\`this.clock.now()\`), or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/checks/api/structure.mjs`,
       );
     }
   }

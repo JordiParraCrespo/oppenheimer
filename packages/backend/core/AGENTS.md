@@ -12,6 +12,7 @@ other backend packages.
 ```
 src/
 ├── crypto/         # secrets at rest: the sealed-blob layout, and the config-keyed sealer modules bind to their own token
+├── clock/          # ClockModule: binds Clock for the whole application
 ├── errors/         # error types + the RFC 7807 problem-document contract
 ├── filters/        # NestJS exception filters
 ├── database/       # SQL helpers that need no ORM (likeContains, escapeLike)

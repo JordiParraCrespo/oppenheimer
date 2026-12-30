@@ -200,6 +200,7 @@ const TAKES_AN_EXCUSE = [
   'cast',
   'check-behind-its-catalog',
   'clock-in-domain',
+  'clock-not-injected',
   'count-then-insert',
   'dialog-over-a-dialog',
   'effect-sets-state',

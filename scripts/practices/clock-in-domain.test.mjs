@@ -31,7 +31,7 @@ test('an instant the caller may leave out is a hit, and so is the call that does
   assert.deepEqual(at('const issue = (props) => check(props, props.now ?? new Date());'), [1]);
 });
 
-test('a stamp, which only writes down when something happened, may read the clock', () => {
+test('a stamp, which only writes down when something happened, is left to clock-not-injected', () => {
   assert.deepEqual(at('class A { rename() { this.setUpdatedAt(new Date()); } }'), []);
   assert.deepEqual(
     at('const made = { createdAt: new Date(), doneAt: isDone ? new Date() : null };'),
