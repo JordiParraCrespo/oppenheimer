@@ -162,8 +162,10 @@ them.
 ## 5. The chat view
 
 The runner turns the agent's conversation into the transcript lines the
-console already draws (`chat.Entry`, in `transcript/chat`); the console does
-not change. The reader is `conversation.go` in the agent's folder, and
+console already draws (`chat.Entry`, in `transcript/chat`). What the console
+reads off the agent's screen instead (its spinner, whether it rests, asks or
+failed, its permission dialog) is in `packages/frontend/consumer`, under
+`sessions/chat`, by agent, from the real CLI's captured screens. The reader is `conversation.go` in the agent's folder, and
 implements the interfaces of `transcript/chat` the agent supports.
 
 | The agent keeps | Read it with | Example, under `agents/` |
@@ -173,6 +175,10 @@ implements the interfaces of `transcript/chat` the agent supports.
 | a database in OpenCode's shapes | a `parts.Store` over the file | `zcode` |
 | a database of its own | a `chat.Follower`, and `chat.Pager` when it can page | `hermes` |
 
+- **What only its screen says**: an entry in `SCREENS` (`agent-screens.ts` in
+  the consumer's `sessions/chat`), which does not compile without one: what it
+  draws while it works, whether a stop or a failure leaves a turn open in its
+  transcript, and how it says that the next key answers a question.
 - **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
   field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
   into the adapter's `Options` in `agentReaders.over` there; its value in

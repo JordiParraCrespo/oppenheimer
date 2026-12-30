@@ -121,6 +121,9 @@ function harness(
 const prompt = (session: WorkSessionEntity, text = 'Now run the tests') =>
   new SendSessionPromptCommand({ scope: SCOPE, sessionId: session.id, text, sender: SENDER });
 
+/** What empties Claude Code's prompt before the words. */
+const CLEAR = '\u0015'.repeat(32);
+
 describe('SendSessionPromptCommandHandler', () => {
   it('records the prompt with its sender, then types it and Enter into window 0', async () => {
     const session = sessionAt('idle');
@@ -141,8 +144,8 @@ describe('SendSessionPromptCommandHandler', () => {
     );
     expect(dispatch.typeKeys).toHaveBeenCalledWith(session, {
       window: 0,
-      keys: ['\u001b[200~Now run the tests\u001b[201~', '\r'],
-      gapMs: 60,
+      keys: [CLEAR, '\u001b[200~Now run the tests\u001b[201~', '\r'],
+      gapMs: 100,
     });
     expect(vi.mocked(sessions.appendEventsIf).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(dispatch.typeKeys).mock.invocationCallOrder[0],
@@ -154,6 +157,7 @@ describe('SendSessionPromptCommandHandler', () => {
     const { handler, dispatch } = harness(session);
     await handler.execute(prompt(session, 'One\nTwo'));
     expect(vi.mocked(dispatch.typeKeys).mock.calls[0][1].keys).toEqual([
+      CLEAR,
       '\u001b[200~One\nTwo\u001b[201~',
       '\r',
     ]);

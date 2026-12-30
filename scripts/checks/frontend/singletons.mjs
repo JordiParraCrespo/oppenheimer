@@ -15,12 +15,9 @@
  *   node scripts/checks/frontend/singletons.mjs                     # the checked-out lockfile
  *   node scripts/checks/frontend/singletons.mjs --lockfile <path>   # another one, e.g. an older revision's
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join, normalize, posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-// `fileURLToPath`, not `.pathname`, for a checkout path with a space: see scripts/checks/api/structure.mjs.
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
+import { readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { CannotRun, Check } from '../../lib/check.mjs';
 
 /** `@scope/name@1.0.0(peer@2)` → `@scope/name`. */
 export function packageName(snapshotKey) {
@@ -187,57 +184,52 @@ export function resolveSingletons({ lockfile, importer, singletons }) {
   }));
 }
 
-/** Every importer of the lockfile whose package.json lists singletons. */
-function listedImporters(lockfile) {
-  const { importers } = parseLockfile(lockfile);
-  return [...importers.keys()].flatMap((importer) => {
-    const manifest = join(root, importer, 'package.json');
-    if (!existsSync(manifest)) return [];
-    const { singletons } = JSON.parse(readFileSync(manifest, 'utf8'));
-    return singletons ? [{ importer, singletons }] : [];
-  });
-}
+export class Singletons extends Check {
+  name = 'Singletons';
+  advice =
+    'Each copy is a separate module instance in the bundle. Align what differs in the peer ' +
+    'suffix (often a devDependency such as typescript, or a peer range) across the packages ' +
+    'above, then run pnpm install. A name nothing installs is a typo or a stale entry in ' +
+    '`singletons`.';
+  options = { lockfile: { type: 'string' } };
 
-function main() {
-  const at = process.argv.indexOf('--lockfile');
-  const lockfile = readFileSync(
-    at === -1 ? join(root, 'pnpm-lock.yaml') : process.argv[at + 1],
-    'utf8',
-  );
-  const listed = listedImporters(lockfile);
-  if (listed.length === 0) {
-    console.error('check:singletons: no workspace package.json lists `singletons`.');
-    process.exit(2);
+  problems() {
+    const { lockfile: other } = this.asked;
+    const lockfile = other ? readFileSync(other, 'utf8') : this.checkout.text('pnpm-lock.yaml');
+    const listed = this.#listed(lockfile);
+    if (listed.length === 0) throw new CannotRun('no workspace package.json lists `singletons`.');
+    const resolved = listed.flatMap(({ importer, singletons }) =>
+      resolveSingletons({ lockfile, importer, singletons }).map((one) => ({ importer, ...one })),
+    );
+    this.installed = resolved.length;
+    for (const { importer, variants } of resolved)
+      if (variants.length === 1) console.log(`${importer}: ${variants[0].key}`);
+    return resolved.filter(({ variants }) => variants.length !== 1).map(problemOf);
   }
 
-  let failed = false;
-  for (const { importer, singletons } of listed) {
-    for (const { name, variants } of resolveSingletons({ lockfile, importer, singletons })) {
-      if (variants.length === 1) {
-        console.log(`${importer}: ${variants[0].key}`);
-        continue;
-      }
-      failed = true;
-      if (variants.length === 0) {
-        console.error(
-          `\n${importer}: ${name} is listed as a singleton, but nothing it uses installs it.`,
-        );
-        continue;
-      }
-      console.error(`\n${importer}: ${name} resolves to ${variants.length} installed copies:`);
-      for (const { key, via } of variants) {
-        console.error(`  ${key}\n    via ${via.slice(0, -1).join(' → ')}`);
-      }
-    }
+  summary() {
+    return `one copy of each of the ${this.installed} listed`;
   }
-  if (!failed) return;
-  console.error(
-    '\nEach copy is a separate module instance in the bundle. Align what differs in the peer ' +
-      'suffix (often a devDependency such as typescript, or a peer range) across the packages ' +
-      'above, then run pnpm install. A name nothing installs is a typo or a stale entry in ' +
-      '`singletons`.',
-  );
-  process.exit(1);
+
+  /** Every importer of the lockfile whose package.json lists singletons. */
+  #listed(lockfile) {
+    const { importers } = parseLockfile(lockfile);
+    return [...importers.keys()].flatMap((importer) => {
+      const manifest = join(importer, 'package.json');
+      if (!this.checkout.has(manifest)) return [];
+      const { singletons } = this.checkout.json(manifest);
+      return singletons ? [{ importer, singletons }] : [];
+    });
+  }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1])) main();
+function problemOf({ importer, name, variants }) {
+  if (variants.length === 0)
+    return `${importer}: ${name} is listed as a singleton, but nothing it uses installs it.`;
+  const copies = variants.map(
+    ({ key, via }) => `\n      ${key}\n        via ${via.slice(0, -1).join(' → ')}`,
+  );
+  return `${importer}: ${name} resolves to ${variants.length} installed copies:${copies.join('')}`;
+}
+
+await Singletons.runIfMain(import.meta.url);

@@ -1,10 +1,13 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
 export { lastMovedAt, sessionsOfBot } from './bot-sessions';
+export type { ChatActivity, ChatCommandTail } from './chat/agent-activity';
 export {
-  type ChatActivity,
-  type ChatCommandTail,
+  type ChatAsking,
   readAgentActivity,
-} from './chat/agent-activity';
+  readAgentAsking,
+  readAgentAtRest,
+  readAgentFailure,
+} from './chat/agent-screens';
 export {
   answerTextOf,
   blocksOf,
@@ -57,9 +60,16 @@ export {
   readPromptSuggestion,
   type ScreenRow,
 } from './chat/prompt-suggestion';
-export { type ChatBatch, type ChatQueued, type ChatState, SessionChat } from './chat/session-chat';
+export {
+  type ChatBatch,
+  type ChatState,
+  holdsQueue,
+  SessionChat,
+} from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';
 export type { ChatImageAnswer, ChatImageState } from './chat/session-chat-images';
+export type { AnswerDropped } from './chat/session-chat-question';
+export type { ChatQueued } from './chat/session-chat-queue';
 export type { ChatSending } from './chat/session-chat-sending';
 export { writingIsTimed } from './chat/session-chat-speed';
 export type { ChatStart } from './chat/session-chat-start';

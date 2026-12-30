@@ -28,7 +28,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT as root } from '../../lib/checkout.mjs';
 import { STRUCTURE_DEBT } from './structure/debt.mjs';
 import { listReadProblems } from './structure/list-reads.mjs';
 import {
@@ -42,8 +42,6 @@ import { readsThroughHook } from './structure/reading-hooks.mjs';
 import { skeletonSlabProblems } from './structure/skeleton-shape.mjs';
 import { SLAB_DEBT } from './structure/skeleton-slab-debt.mjs';
 
-// `fileURLToPath`, not `.pathname`, for a checkout path with a space: see scripts/checks/api/structure.mjs.
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
 const errors = [];
 const fail = (message) => errors.push(message);
 

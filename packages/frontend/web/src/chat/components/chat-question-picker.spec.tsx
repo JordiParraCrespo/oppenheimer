@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ChatAnswer } from '@oppenheimer/shared/sessions';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepQuestionDraft, questionDrafts } from '../lib/question-draft';
@@ -86,10 +87,13 @@ describe('ChatQuestionPicker', () => {
     composer.remove();
   });
 
+  // What breaks this: the answers lost with a dismissal that went nowhere, or a
+  // second one pressed into the terminal before the first could land.
   it.each([
-    ['a server refused', () => Promise.resolve(false)],
-    ['was only typed towards a terminal', () => true],
-  ])('keeps the answers when a dismissal %s', async (_what, onDismiss) => {
+    ['a server refused', () => Promise.resolve(false), 0],
+    ['was only typed towards a terminal', () => true, 10_000],
+  ])('keeps the answers when a dismissal %s', async (_what, onDismiss, heldMs) => {
+    vi.useFakeTimers();
     render(
       <ChatQuestionPicker
         card={card}
@@ -103,8 +107,11 @@ describe('ChatQuestionPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' })),
     );
     expect(field().value).toBe('a long answer');
+    expect(submit().disabled).toBe(heldMs > 0);
+    act(() => vi.advanceTimersByTime(heldMs));
     // Ready to be sent, or dismissed, again.
     expect(submit().disabled).toBe(false);
+    vi.useRealTimers();
   });
 
   // What breaks this: the card taking the focus from a message being written
@@ -164,7 +171,7 @@ describe('ChatQuestionPicker', () => {
   // What breaks this: Next becoming a disabled Send under the focus, which
   // drops it to the page, where a letter picks nothing.
   it('goes on taking the options’ keys after Next', () => {
-    const onAnswer = vi.fn(() => true);
+    const onAnswer = vi.fn((_: ChatAnswer[]) => true);
     render(
       <ChatQuestionPicker
         questions={[asks('Ship it?'), asks('Tag it?')]}
@@ -182,7 +189,7 @@ describe('ChatQuestionPicker', () => {
     fireEvent.keyDown(focused, { key: 'a', metaKey: true });
     fireEvent.keyDown(focused, { key: 'b' });
     fireEvent.click(submit());
-    expect(onAnswer).toHaveBeenCalledWith([
+    expect(onAnswer.mock.calls[0]?.[0]).toEqual([
       { picks: [], other: 'later' },
       { picks: [1], other: null },
     ]);
@@ -190,7 +197,7 @@ describe('ChatQuestionPicker', () => {
 
   // What breaks this: the first letter of a message, or ⌘C, sent as the answer.
   it('sends nothing on a letter alone: it marks the option, and Enter on it sends', () => {
-    const onAnswer = vi.fn(() => true);
+    const onAnswer = vi.fn((_: ChatAnswer[]) => true);
     render(
       <ChatQuestionPicker
         questions={[asks('Ship it?')]}
@@ -207,11 +214,11 @@ describe('ChatQuestionPicker', () => {
     expect(option(/No/).getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(option(/No/));
     fireEvent.click(option(/No/));
-    expect(onAnswer).toHaveBeenCalledWith([{ picks: [1], other: null }]);
+    expect(onAnswer.mock.calls[0]?.[0]).toEqual([{ picks: [1], other: null }]);
   });
 
   it('is answered at once by its number', () => {
-    const onAnswer = vi.fn(() => true);
+    const onAnswer = vi.fn((_: ChatAnswer[]) => true);
     render(
       <ChatQuestionPicker
         questions={[asks('Ship it?')]}
@@ -220,13 +227,13 @@ describe('ChatQuestionPicker', () => {
       />,
     );
     fireEvent.keyDown(option(/Yes/), { key: '2' });
-    expect(onAnswer).toHaveBeenCalledWith([{ picks: [1], other: null }]);
+    expect(onAnswer.mock.calls[0]?.[0]).toEqual([{ picks: [1], other: null }]);
   });
 
   // What breaks this: a question come back to with the focus on an option, so
   // the next letter replaces the words written there.
   it('goes back to a question on the words written there, and keeps the other answers', () => {
-    const onAnswer = vi.fn(() => true);
+    const onAnswer = vi.fn((_: ChatAnswer[]) => true);
     render(
       <ChatQuestionPicker
         questions={[asks('Ship it?'), asks('Tag it?')]}
@@ -245,7 +252,7 @@ describe('ChatQuestionPicker', () => {
     fireEvent.change(field(), { target: { value: 'after dinner' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
     fireEvent.click(submit());
-    expect(onAnswer).toHaveBeenCalledWith([
+    expect(onAnswer.mock.calls[0]?.[0]).toEqual([
       { picks: [], other: 'after dinner' },
       { picks: [1], other: null },
     ]);
@@ -280,7 +287,7 @@ describe('ChatQuestionPicker', () => {
   // an answer sent to a card that is being dismissed.
   it('holds the card while a dismissal is on its way, and gives it back refused', async () => {
     let settle: (went: boolean) => void = () => {};
-    const onAnswer = vi.fn(() => true);
+    const onAnswer = vi.fn((_: ChatAnswer[]) => true);
     const onDismiss = vi.fn(
       () =>
         new Promise<boolean>((resolve) => {

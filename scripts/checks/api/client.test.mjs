@@ -18,7 +18,10 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { apiClientProblems } from './client.mjs';
+import { EXIT } from '../../lib/check.mjs';
+import { ran } from '../../lib/check-harness.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
+import { ApiClient, apiClientProblems } from './client.mjs';
 
 const SPEC = 'apps/api/openapi.json';
 const GENERATOR = 'apps/api/dist/generate-openapi.js';
@@ -159,4 +162,18 @@ test('a generator that fails, or an API that is not built, is an error and never
   assert.throws(() => apiClientProblems(root), /client failed/);
   rmSync(join(root, 'apps/api/dist'), { recursive: true });
   assert.throws(() => apiClientProblems(root), /build the API first/);
+});
+
+test('the command fails for a stale file, and says in words that a generator failed', async (t) => {
+  const root = checkout(t);
+  const check = new ApiClient(new Checkout(root));
+  assert.equal((await ran(t, check)).code, EXIT.passed);
+  write(root, `${CLIENT}/src/index.ts`, 'by hand\n');
+  const stale = await ran(t, check);
+  assert.equal(stale.code, EXIT.failed);
+  assert.match(stale.err, /src\/index\.ts: stale[\s\S]*pnpm generate:api-client/);
+  write(root, GENERATOR, "throw new Error('two handlers share a name')");
+  const broken = await ran(t, check);
+  assert.equal(broken.code, EXIT.couldNotRun);
+  assert.match(broken.err, /share a name/);
 });

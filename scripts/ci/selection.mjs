@@ -114,6 +114,8 @@ export const OWNED_PATHS = [
   [/^deploy\/dev\/monitoring\/(grafana|prometheus)\//, '@oppenheimer/api'],
   // The API reads what a person typed as the runner does, by the same cases.
   [/^apps\/runner\/.*\/typed-prompts\.json$/, '@oppenheimer/api'],
+  // The console reads the agents' screens that the runner's detection is held to.
+  [/^apps\/runner\/.*\/testdata\/screens\//, '@oppenheimer/web'],
   // The kit's theme says in code what these classes say in CSS.
   [/^apps\/mobile\/global\.css$/, '@oppenheimer/frontend-mobile'],
   // The test of the web design system asks the gallery whether it shows each component.
@@ -212,6 +214,7 @@ const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
   /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
+  /^scripts\/lib\/(check|checkout|text)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

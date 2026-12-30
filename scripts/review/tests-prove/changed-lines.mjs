@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { branchBase, LARGEST_ANSWER } from '../../../.agents/hooks/branch.mjs';
-import { counted } from '../../practices/support/text.mjs';
+import { counted } from '../../lib/text.mjs';
 
 /** Which lines of production TypeScript the branch added or changed. */
 

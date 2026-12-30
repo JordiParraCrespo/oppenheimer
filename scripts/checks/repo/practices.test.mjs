@@ -200,6 +200,7 @@ const TAKES_AN_EXCUSE = [
   'cast',
   'check-behind-its-catalog',
   'clock-in-domain',
+  'clock-not-injected',
   'count-then-insert',
   'dialog-over-a-dialog',
   'effect-sets-state',
@@ -374,6 +375,7 @@ function withCommand(files) {
   const { root, git, commit } = repository;
   for (const path of [
     '.agents/hooks',
+    'scripts/lib',
     'scripts/checks/repo/practices.mjs',
     'scripts/practices/support',
   ]) {

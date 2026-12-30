@@ -203,6 +203,8 @@ export function plan(
   // repository, so it runs whatever changed.
   const evalTests = `scripts/evals/*/${evalsChanged ? '*' : 'run'}.test.mjs`;
   add('lint', 'Eval graders and cases', 'node', ['--test', evalTests]);
+  // What the checks share, and that each of them fails on what it is there for.
+  add('lint', 'Tests of the checks', 'pnpm', ['test:checks'], { lane: 'lint repo' });
   // This pipeline's own selection and runner.
   if (evalsChanged) {
     add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });

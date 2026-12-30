@@ -935,6 +935,7 @@ describe('the command', () => {
       '.agents/hooks',
       'packages/tsconfig/depcruise/api-modules.cjs',
       'scripts/checks/repo/practices.mjs',
+      'scripts/lib',
       'scripts/practices/support',
       'scripts/review/stale-sentences',
       'scripts/review/stale-sentences.mjs',

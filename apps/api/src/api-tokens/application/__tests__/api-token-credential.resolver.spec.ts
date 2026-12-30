@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { AuthErrors } from '../../../auth/domain/auth.errors';
 import type { CredentialOwner, ScopedRequest } from '../../../auth/domain/scope-context.types';
@@ -23,12 +23,15 @@ const owner: CredentialOwner = {
   emailVerified: true,
 };
 
+const NOW = Time.fromDate(new Date('2026-03-03T10:00:00Z'));
+
 const request = (ip = '203.0.113.7') => ({ headers: {}, ip }) as ScopedRequest;
 
 describe('ApiTokenCredentialResolver', () => {
   let apiTokens: ApiTokenRepositoryPort;
   let owners: CredentialOwnerPort;
   let memberships: OrganizationMembershipReaderPort;
+  let clock: FakeClock;
   let resolver: ApiTokenCredentialResolver;
 
   beforeEach(() => {
@@ -41,7 +44,8 @@ describe('ApiTokenCredentialResolver', () => {
       requireActiveOwner: vi.fn().mockResolvedValue(owner),
     };
     memberships = { findOrganizationIdsForUser: vi.fn().mockResolvedValue(['org-1']) };
-    resolver = new ApiTokenCredentialResolver(apiTokens, owners, memberships);
+    clock = new FakeClock(NOW);
+    resolver = new ApiTokenCredentialResolver(apiTokens, owners, memberships, clock);
   });
 
   const stored = (
@@ -52,6 +56,7 @@ describe('ApiTokenCredentialResolver', () => {
       userId: owner.id,
       name: 'CI deploy',
       scopes: ['users:read'],
+      now: NOW.toDate(),
       ...overrides,
     });
     // Rehydrated the way the repository loads it, so a prior use can be set.
@@ -71,6 +76,7 @@ describe('ApiTokenCredentialResolver', () => {
       userId: owner.id,
       name: 'CI',
       scopes: ['users:read'],
+      now: NOW.toDate(),
     });
 
     expect(resolver.recognises(secret)).toBe(true);
@@ -116,38 +122,27 @@ describe('ApiTokenCredentialResolver', () => {
     await expect(resolver.resolve(secret, request())).resolves.toMatchObject({
       credentialId: token.id,
     });
-    expect(apiTokens.touchLastUsedAt).toHaveBeenCalledWith(token.id, expect.any(Date));
+    expect(apiTokens.touchLastUsedAt).toHaveBeenCalledWith(token.id, NOW.toDate());
   });
 
   describe('lastUsedAt', () => {
-    const second = 1000;
-    const now = new Date('2026-03-03T10:00:00Z');
-
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'], now });
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     // Regression: every request wrote the row, ten row versions a second for a
     // token polled ten times a second.
     it.each([
-      ['skips the stamp when the token was used moments ago', 10 * second, 0],
-      ['stamps a token last used more than a minute ago', 2 * 60 * second, 1],
+      ['skips the stamp when the token was used moments ago', Duration.seconds(10), 0],
+      ['stamps a token last used more than a minute ago', Duration.minutes(2), 1],
       ['stamps a token never used before', null, 1],
     ] as const)('%s', async (_label, usedAgo, stamps) => {
       const { token, secret } = stored(
         {},
-        usedAgo === null ? null : new Date(now.getTime() - usedAgo),
+        usedAgo === null ? null : NOW.subtract(usedAgo).toDate(),
       );
 
       await resolver.resolve(secret, request());
 
       expect(apiTokens.touchLastUsedAt).toHaveBeenCalledTimes(stamps);
       for (const call of vi.mocked(apiTokens.touchLastUsedAt).mock.calls) {
-        expect(call).toEqual([token.id, now]);
+        expect(call).toEqual([token.id, NOW.toDate()]);
       }
     });
   });
@@ -162,16 +157,14 @@ describe('ApiTokenCredentialResolver', () => {
 
   it('refuses a revoked token with the same error as an unknown one', async () => {
     const { token, secret } = stored();
-    token.revoke();
+    token.revoke(NOW.toDate());
 
     await expect(resolver.resolve(secret, request())).rejects.toMatchObject({ code: 'TOKEN_003' });
   });
 
   it('refuses an expired token with the same error as an unknown one', async () => {
-    const { secret } = stored({
-      expiresInDays: 1,
-      now: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-    });
+    const { secret } = stored({ expiresInDays: 1 });
+    clock.advance(Duration.days(1));
 
     await expect(resolver.resolve(secret, request())).rejects.toMatchObject({ code: 'TOKEN_003' });
   });
@@ -202,6 +195,18 @@ describe('ApiTokenCredentialResolver', () => {
 
     await expect(resolver.resolve(secret, request())).rejects.toMatchObject({ code: 'TOKEN_003' });
     expect(memberships.findOrganizationIdsForUser).toHaveBeenCalledWith(owner.id);
+  });
+
+  it('stamps the use with the instant the token was judged at, however long the reads take', async () => {
+    const { token, secret } = stored({ organizationIds: ['org-1'] });
+    vi.mocked(memberships.findOrganizationIdsForUser).mockImplementation(async () => {
+      clock.advance(Duration.minutes(1));
+      return ['org-1'];
+    });
+
+    await resolver.resolve(secret, request());
+
+    expect(apiTokens.touchLastUsedAt).toHaveBeenCalledWith(token.id, NOW.toDate());
   });
 
   it('reads no memberships for a token that follows its owner’s', async () => {

@@ -19,6 +19,7 @@ export function bindPermissionPrompt(
 ): () => void {
   const stop = watchScreen(term, () => {
     const buffer = term.buffer.active;
+    // Not `screenRows`: the shade asked for below needs each row's place on the grid.
     const rows: string[] = [];
     // Where each row read starts on the grid: a wrapped one is several there.
     const starts: number[] = [];

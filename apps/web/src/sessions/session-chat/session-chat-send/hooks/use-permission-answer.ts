@@ -24,7 +24,8 @@ interface Answered {
  * The permission the chat's card draws, and the answer it holds: the one
  * the agent waits on now (`live`), or the one just answered, its pick
  * marked, until the transcript gives its call a result or a moment after
- * its dialog left the screen, whichever comes first. A new dialog always
+ * its dialog left the screen, whichever comes first, or until it turns out not
+ * to have been typed (`dropped`). A new dialog always
  * wins over an answered one.
  */
 export function usePermissionAnswer(
@@ -63,5 +64,7 @@ export function usePermissionAnswer(
     permission,
     picked,
     took: (pending: ChatPendingPermission, option: number) => setAnswered({ pending, option }),
+    /** The answer was not typed after all: the card takes another. */
+    dropped: () => setAnswered(null),
   };
 }

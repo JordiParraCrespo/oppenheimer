@@ -17,7 +17,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT as root } from '../lib/checkout.mjs';
 
 const args = Object.fromEntries(
   process.argv
@@ -40,8 +40,6 @@ if (!app || !args.module) {
   );
   process.exit(2);
 }
-// `fileURLToPath`, not `.pathname`, for a checkout path with a space: see scripts/checks/api/structure.mjs.
-const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 // Mirrors `modulesOf` in scripts/checks/frontend/structure.mjs.
 const modulesOf = (pkg) => {
   const dir = join(root, 'packages/frontend', pkg, 'src/modules');

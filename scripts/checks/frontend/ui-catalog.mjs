@@ -22,7 +22,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Check } from '../../lib/check.mjs';
 
 const ts = createRequire(import.meta.url)('typescript');
 
@@ -209,16 +209,17 @@ export function repositoryCatalogProblems(root) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-  const problems = repositoryCatalogProblems(root);
-  if (problems.length > 0) {
-    console.error(`UI catalog: ${problems.length} problem${problems.length === 1 ? '' : 's'}\n`);
-    for (const problem of problems) console.error(`  ✖ ${problem}`);
-    console.error('\nSee .agents/rules/frontend-ui.md, "Reach for the design system"');
-    process.exit(1);
+export class UiCatalog extends Check {
+  name = 'UI catalog';
+  advice = 'See .agents/rules/frontend-ui.md, "Reach for the design system"';
+
+  problems() {
+    return repositoryCatalogProblems(this.checkout.root);
   }
-  console.log(
-    'UI catalog: every row names a public export, every component has a row or a reason.',
-  );
+
+  summary() {
+    return 'every row names a public export, every component has a row or a reason';
+  }
 }
+
+await UiCatalog.runIfMain(import.meta.url);

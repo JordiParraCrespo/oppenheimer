@@ -26,13 +26,11 @@
  *   node scripts/checks/frontend/control-heights.mjs --list    print every finding
  *   node scripts/checks/frontend/control-heights.mjs --debt    print the counts as a debt map
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import ts from 'typescript';
+import { Check } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
 import { CONTROL_HEIGHT_DEBT, NOT_A_CONTROL } from './control-height-debt.mjs';
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export const ROOTS = [
   'packages/frontend/design-system/web/src',
@@ -151,27 +149,13 @@ export function findings(source) {
   return out;
 }
 
-function* files(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      if (name === 'node_modules' || name === 'dist') continue;
-      yield* files(path);
-    } else if (name.endsWith('.tsx') && !SKIP.test(name)) {
-      yield path;
-    }
-  }
-}
+const isMarkup = (file) => file.endsWith('.tsx') && !SKIP.test(basename(file));
 
-export function scan(root = ROOT) {
-  const byFile = new Map();
-  for (const base of ROOTS) {
-    for (const path of files(join(root, base))) {
-      const found = findings(readFileSync(path, 'utf8'));
-      if (found.length) byFile.set(relative(root, path), found);
-    }
-  }
-  return byFile;
+export function scan(checkout = new Checkout()) {
+  const found = ROOTS.flatMap((folder) => checkout.filesUnder(folder))
+    .filter(isMarkup)
+    .map((file) => [file, findings(checkout.text(file))]);
+  return new Map(found.filter(([, heights]) => heights.length > 0));
 }
 
 /**
@@ -209,28 +193,46 @@ export function check(byFile, debt = CONTROL_HEIGHT_DEBT, exempt = NOT_A_CONTROL
   return errors;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const byFile = scan();
-  const arg = process.argv[2];
-  if (arg === '--list') {
-    for (const [file, found] of byFile)
-      for (const { line, token } of found) console.log(`${file}:${line}  ${token}`);
-  } else if (arg === '--debt') {
-    for (const [file, found] of [...byFile].sort()) {
-      const owed = found.length - (NOT_A_CONTROL.get(file)?.count ?? 0);
-      if (owed <= 0) continue;
-      const line = `  ['${file}', ${owed}],`;
-      console.log(line);
-    }
-  } else {
-    const errors = check(byFile);
-    if (errors.length) {
-      console.error(
-        `A control's height comes from the ramp: h-(--control-h-sm|md|lg) or size-(--control-h-…), or a component's \`size\`.\n\n${errors.join('\n\n')}`,
-      );
-      process.exit(1);
-    }
+export class ControlHeights extends Check {
+  name = 'Control heights';
+  advice =
+    "A control's height comes from the ramp: h-(--control-h-sm|md|lg) or size-(--control-h-…), or a component's `size`.";
+  options = { list: { type: 'boolean' }, debt: { type: 'boolean' } };
+
+  #byFile = new Map();
+
+  prepare() {
+    this.#byFile = scan(this.checkout);
+  }
+
+  answersInstead() {
+    const { list, debt } = this.asked;
+    if (list) this.#printAll();
+    if (debt) this.#printDebt();
+    return Boolean(list || debt);
+  }
+
+  problems() {
+    return check(this.#byFile);
+  }
+
+  summary() {
     const owed = [...CONTROL_HEIGHT_DEBT.values()].reduce((sum, count) => sum + count, 0);
-    console.log(`control heights: ${owed} left in the debt, none new`);
+    return `${owed} left in the debt, none new`;
+  }
+
+  #printAll() {
+    for (const [file, found] of this.#byFile)
+      for (const { line, token } of found) console.log(`${file}:${line}  ${token}`);
+  }
+
+  /** The lines of `CONTROL_HEIGHT_DEBT` as they are now. */
+  #printDebt() {
+    for (const [file, found] of [...this.#byFile].sort()) {
+      const owed = found.length - (NOT_A_CONTROL.get(file)?.count ?? 0);
+      if (owed > 0) console.log(`  ['${file}', ${owed}],`);
+    }
   }
 }
+
+await ControlHeights.runIfMain(import.meta.url);

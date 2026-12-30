@@ -8,7 +8,7 @@ import type { ChatToolCall } from './session-chat-types';
 const bare = (text: string) => text.replace(/\s+/gu, '');
 
 /** What a command's dialog calls it, in its head, its question or its first line. */
-const COMMAND = /\bcommand\b/iu;
+const COMMAND = /\bcommand\b|^Allow execution of: /iu;
 /** The shell prompt a dialog may draw a command after; what is over it says why it runs. */
 const PROMPT = /^\$\s/u;
 
@@ -18,7 +18,7 @@ const asksCommand = ({ title, head, detail }: ChatPermissionPrompt) =>
   ) || detail.some((line) => PROMPT.test(line));
 
 /** What a dialog about a file or a page calls it. One about a tool is neither's, whatever its arguments name. */
-const FILE = /\b(?:file|files|edits?|write|create|changes)\b/iu;
+const FILE = /\b(?:file|files|edits?|write|create|changes?)\b/iu;
 const LOOK = /\b(?:file|read|(?:web)?fetch|url|web|search|access)\b/iu;
 const TOOL = /\btools?\b/iu;
 

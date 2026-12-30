@@ -73,6 +73,7 @@
       },
       "queue": {
         "queued": "En cola",
+        "afterAnswer": "Se envía tras tu respuesta",
         "sendNow": "Enviar ahora",
         "edit": "Editar",
         "remove": "Quitar de la cola",
@@ -1692,6 +1693,7 @@
       "recap": "Resumen:",
       "notice": {
         "interrupted": "Detuviste este turno",
+        "cut": "Este turno se cortó",
         "compacted": "Contexto compactado",
         "model": "Modelo cambiado a <model>{{model}}</model>"
       },
@@ -1771,7 +1773,8 @@
       "question": {
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
-        "noAnswer": "No se pudo leer la respuesta"
+        "noAnswer": "No se pudo leer la respuesta",
+        "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo."
       },
       "terminalWait": {
         "title": "{{agent}} te está esperando",
@@ -1797,6 +1800,7 @@
         "noteHint": "Enter para enviar · Esc para volver",
         "sendNote": "Denegar y enviar",
         "back": "Volver",
+        "opening": "Respondiendo…",
         "allowed": "Permitido · {{agent}} sigue",
         "denied": "Denegado · {{agent}} se detiene aquí",
         "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",

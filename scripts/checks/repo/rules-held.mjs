@@ -23,12 +23,11 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readCommandLine } from '../../../.agents/hooks/command-line.mjs';
 import { isMain } from '../../../.agents/hooks/is-main.mjs';
+import { ROOT } from '../../lib/checkout.mjs';
 import { loadPractices } from './practices.mjs';
 
-const ROOT = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
 const HELD = 'scripts/practices/held.json';
 const QUESTIONS = 'scripts/practices/questions';
 const RULES = '.agents/rules';

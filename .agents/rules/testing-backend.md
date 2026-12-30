@@ -67,7 +67,8 @@ that can see the failure.
 every legal and illegal transition of an aggregate, every value-object
 invariant at its edges, and the whole decision table of a policy. Time is
 **injected** (the domain method takes `now`), so a domain spec needs no fake
-timers. Fake timers are for code that schedules (`setInterval`, a lease
+timers. A class that injects `Clock` gets a `FakeClock`, which the spec moves with
+`advance`. Fake timers are for code that schedules (`setInterval`, a lease
 heartbeat), not for code that reads the clock.
 
 **Handler specs** construct the handler with `new`, over doubles of its

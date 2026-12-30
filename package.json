@@ -17,6 +17,7 @@
     "check:biome-plugins": "biome lint --error-on-warnings biome-plugins/fixtures && node --test biome-plugins/folders.test.mjs",
     "check:bundle": "node scripts/checks/frontend/bundle-size.mjs",
     "check:ci": "node --test scripts/ci/*.test.mjs",
+    "test:checks": "node --no-warnings --test scripts/lib/*.test.mjs scripts/checks/commands.test.mjs",
     "check:api-structure": "node scripts/checks/api/structure.mjs && node scripts/checks/api/module-graph.mjs && node --test scripts/checks/api/structure.test.mjs scripts/checks/api/module-graph.test.mjs",
     "check:prompt-strings": "node scripts/checks/api/prompt-strings.mjs && node --test scripts/checks/api/prompt-strings.test.mjs",
     "check:comments": "node scripts/checks/repo/comments.mjs && node --test scripts/checks/repo/comments.test.mjs",

@@ -12,8 +12,7 @@
  *
  * Run: node scripts/checks/repo/product-sync.mjs [--base <ref>]   (default origin/main)
  */
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { Check } from '../../lib/check.mjs';
 
 /** The notes the brief and the decision list are kept in sync with. */
 const NOTE = /^product\/(archive\/.+|roadmap)\.md$/;
@@ -39,23 +38,31 @@ export function productSyncProblems({ changed, messages }) {
   ];
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const at = process.argv.indexOf('--base');
-  const base = at > -1 ? process.argv[at + 1] : 'origin/main';
-  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-  let from;
-  try {
-    from = git('merge-base', 'HEAD', base).trim();
-  } catch {
-    console.log(`Product sync: no ${base} to compare with; skipped.`);
-    process.exit(0);
+export class ProductSync extends Check {
+  name = 'Product sync';
+  options = { base: { type: 'string', default: 'origin/main' } };
+
+  problems() {
+    const { base } = this.asked;
+    let from;
+    try {
+      from = this.checkout.git('merge-base', 'HEAD', base).trim();
+    } catch {
+      this.skipped = `no ${base} to compare with; skipped`;
+      return [];
+    }
+    return productSyncProblems({
+      changed: this.checkout
+        .git('diff', '--name-only', `${from}...HEAD`)
+        .split('\n')
+        .filter(Boolean),
+      messages: this.checkout.git('log', '--format=%B%x00', `${from}..HEAD`).split('\0'),
+    });
   }
-  const changed = git('diff', '--name-only', `${from}...HEAD`).split('\n').filter(Boolean);
-  const messages = git('log', '--format=%B%x00', `${from}..HEAD`).split('\0');
-  const problems = productSyncProblems({ changed, messages });
-  if (problems.length) {
-    for (const problem of problems) console.error(`  ✖ ${problem}`);
-    process.exit(1);
+
+  summary() {
+    return this.skipped ?? 'the brief and the decision list move with the notes';
   }
-  console.log('Product sync: the brief and the decision list move with the notes.');
 }
+
+await ProductSync.runIfMain(import.meta.url);

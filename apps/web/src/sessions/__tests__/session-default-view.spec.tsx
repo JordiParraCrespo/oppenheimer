@@ -58,8 +58,12 @@ vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
 
 // xterm needs a canvas; the grid's own specs hold what it draws.
 vi.mock('../session-terminal/hooks/use-terminal', () => ({
-  useTerminal: (_: unknown, options: { held?: boolean }) => {
-    held = options.held;
+  useTerminal: (
+    _: unknown,
+    { chat, held: isHeld }: { chat?: { stop?: string }; held?: boolean },
+  ) => {
+    stopKey = chat?.stop;
+    held = isHeld;
     return {
       containerRef: () => {},
       status: link,
@@ -74,10 +78,12 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
 }));
 
 const STEPS = 'the steps of the start';
+/** The key the pane says stops its agent. */
+let stopKey: string | undefined;
 const STOPPED = 'the stopped page';
 const INSTALL = 'the agent is not on the host';
 const pasteFile = vi.hoisted(() => vi.fn());
-let agent: 'claude-code' | 'pi';
+let agent: 'claude-code' | 'grok' | 'pi';
 let link: 'live' | 'connecting';
 let opening: boolean;
 /** What the session was started on, as its log says; null for no task. */
@@ -229,6 +235,13 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+// What breaks this: Grok's Stop pressed as Escape, which its prompt ignores.
+it('lends the chat the key that stops the session’s agent', () => {
+  agent = 'grok';
+  openSession('s-stop-key');
+  expect(stopKey).toBe('\u0003');
 });
 
 describe('the view a session opens on', () => {
@@ -822,6 +835,31 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(result.current.told).toBe(true);
   });
 
+  it('tells of a question on the screen before the host does, and of the next one once dismissed', () => {
+    const { result, rerender } = renderHook(({ asking }) => useTerminalWait(null, false, asking), {
+      initialProps: { asking: true },
+    });
+    screenIsRead();
+    expect(result.current.told).toBe(true);
+    act(() => result.current.dismiss());
+    expect(result.current.told).toBe(false);
+    rerender({ asking: false });
+    rerender({ asking: true });
+    screenIsRead();
+    expect(result.current.told).toBe(true);
+  });
+
+  // What breaks this: a question answered in the terminal told again while the
+  // host has yet to hear that it is over.
+  it('says nothing of a wait the screen showed, once the screen has moved on', () => {
+    const { result, rerender } = renderHook(({ asking }) => useTerminalWait(since, false, asking), {
+      initialProps: { asking: true },
+    });
+    rerender({ asking: false });
+    screenIsRead();
+    expect(result.current.told).toBe(false);
+  });
+
   it('gives the composer back to a reader who sees that nothing waits, and tells of the next wait', () => {
     waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-false');
@@ -850,6 +888,8 @@ describe('the chat of a session whose agent waits on the reader', () => {
       }),
     );
     hostSendsChat('s-upload');
+    // The mocked grid lends the chat no terminal, which files need.
+    sessionChatFor('s-upload').connect(() => {});
     openSession('s-upload');
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
       target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },

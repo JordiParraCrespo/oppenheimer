@@ -1,6 +1,8 @@
 import {
+  type AnswerDropped,
   type SessionChat as Chat,
   chatVocabulary,
+  holdsQueue,
   latestContext,
   latestModel,
   latestTodos,
@@ -27,30 +29,23 @@ import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
 import type { ChatSendResult } from './hooks/use-chat-message';
 import { usePermissionAnswer } from './hooks/use-permission-answer';
 import { useTerminalWait } from './hooks/use-terminal-wait';
+import { pasteFiles } from './lib/paste-files';
 import { SessionChatComposer } from './session-chat-composer';
-
-/**
- * How long the words wait after the last file's upload answers. The upload
- * answers once the host has been told to fetch the file, not once its path
- * is in the prompt: the host still pulls it and pastes it (in the order sent,
- * on the session's lane), and words typed before that land ahead of the
- * paths, or Enter sends without them. The protocol has no frame for "pasted"
- * yet; when it does, this wait is that frame, and goes.
- */
-const FILES_SETTLE_MS = 1500;
 
 /**
  * Where the chat's messages leave: the composer, fed the agent's state, and
  * the way a message reaches the agent. Its files go first, one after
  * another, each pasted into the agent's prompt by the host (`upload`), then
  * the words and Enter (`SessionChat.send`), so the agent takes them as one
- * message, the way it would from its own terminal. The first file that does
+ * message, the way it would from its own terminal. None goes while the agent
+ * asks something, and they go again when it comes to (`pasteFiles`). The first file that does
  * not arrive stops the send: it and the rest stay in the composer with the
  * words, the failure is said above it, and nothing is submitted. A reader
  * with no `upload` (a guest on a shared link) sends words only.
  *
- * Words sent while the agent works wait in the chat's queue
- * (`SessionChat.post`) and go when its turn ends; the composer shows them.
+ * Words sent while the agent works, starts, asks something or takes files, or
+ * right after another message, wait in the chat's queue (`SessionChat.post`) and go once it
+ * is free; the composer shows them.
  *
  * While the agent is stopped on questions (`pendingQuestion`), its picker
  * holds the terminal's input, so they are answered here instead of a
@@ -63,12 +58,14 @@ const FILES_SETTLE_MS = 1500;
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * marked, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`).
+ * the dialog left the terminal (`usePermissionAnswer`). An answer that could
+ * not be typed after all is let go of, and the card asks again (`giveAnswer`).
  *
- * While it waits on anything else (`waitingSince`, with no card of the two
- * above), `ChatTerminalWaitCard` takes the composer's place and leads to the
- * terminal (`useTerminalWait`), or back to the composer: the host reads some
- * waits off the agent's screen and can take its words for one.
+ * While it waits on anything else (`waitingSince`, or a question its screen
+ * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard`
+ * takes the composer's place and leads to the terminal (`useTerminalWait`), or
+ * back to the composer: the host reads some waits off the agent's screen and
+ * can take its words for one.
  */
 export function SessionChatSend({
   chat,
@@ -116,6 +113,8 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // The question an answer did not open: said while the agent holds it back.
+  const [closed, setClosed] = useState<string | null>(null);
   // Sent before anything could take it: said until something does.
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
@@ -125,10 +124,21 @@ export function SessionChatSend({
   const permission = agent ? answer.permission : null;
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
+  const asked = permission
+    ? `${permission.prompt.id}:${permission.call?.id ?? ''}`
+    : (question?.id ?? last?.id ?? null);
+  const notOpened =
+    closed !== null && closed === asked && state.asking === 'held'
+      ? t('sessions.chat.question.closed')
+      : null;
   const questionCard: QuestionCardId | undefined =
     question && sessionId ? { chatId: sessionId, cardId: question.id } : undefined;
   const carded = question !== null || permission !== null;
-  const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
+  const wait = useTerminalWait(
+    state.loading ? null : waitingSince,
+    carded,
+    state.asking !== null && !state.loading,
+  );
   const elsewhere =
     wait.told && agent && onOpenTerminal
       ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
@@ -146,6 +156,36 @@ export function SessionChatSend({
     if (!went) return { sent: false, landed: [] };
     onSent();
     return { sent: true };
+  }
+
+  /**
+   * Presses keys on what the agent asks: `keys` says whether they went, and
+   * calls back when they did not after all. Words left in the terminal are what
+   * keeps a question closed, so that is said (`notOpened`).
+   */
+  function press(
+    keys: (dropped: (why: AnswerDropped) => void) => boolean,
+    onDropped?: () => void,
+  ): boolean {
+    setRefusal(null);
+    setClosed(null);
+    const went = keys((why) => {
+      onDropped?.();
+      if (why === 'closed') setClosed(asked);
+    });
+    const { asking, answering } = chat.snapshot();
+    if (!went && asking === 'held' && !answering) setClosed(asked);
+    return went;
+  }
+
+  /** Answers the card's question (`press`), and takes the chat to where the agent goes on. */
+  function giveAnswer(
+    keys: (dropped: (why: AnswerDropped) => void) => boolean,
+    onDropped: () => void,
+  ): boolean {
+    const went = press(keys, onDropped);
+    if (went) onSent();
+    return went;
   }
 
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
@@ -169,19 +209,11 @@ export function SessionChatSend({
     held: HeldFile[],
     put: (file: File) => Promise<void>,
   ): Promise<ChatSendResult> {
-    const landed: string[] = [];
-    if (!(await chat.started())) return { sent: false, landed };
-    for (const { id, file } of held) {
-      try {
-        await put(file);
-        landed.push(id);
-      } catch (error) {
-        setFailure(error instanceof Error ? error : new Error(String(error)));
-        return { sent: false, landed };
-      }
+    const pasted = await pasteFiles(chat, held, put);
+    if (pasted.stopped) {
+      setFailure(pasted.error);
+      return { sent: false, landed: pasted.landed };
     }
-    // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
-    await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
     return deliver(
       text,
       held.map(({ file }) => file),
@@ -199,9 +231,10 @@ export function SessionChatSend({
         />
       ) : null}
       <ErrorAlert
-        message={refusal ?? tooEarly}
+        message={refusal ?? notOpened ?? tooEarly}
         onDismiss={() => {
           setRefusal(null);
+          setClosed(null);
           setEarly(false);
         }}
       />
@@ -210,28 +243,32 @@ export function SessionChatSend({
           key={question.id}
           card={questionCard}
           questions={question.questions}
-          onAnswer={(answers) => {
-            const went = question.questions
-              ? chat.answer(question.questions, answers, question.dialog)
-              : false;
-            if (went) onSent();
-            return went;
-          }}
-          onDismiss={() => chat.interrupt()}
+          onAnswer={(answers, onDropped) =>
+            giveAnswer(
+              (dropped) => chat.answer(question.questions ?? [], answers, question.dialog, dropped),
+              onDropped,
+            )
+          }
+          onDismiss={
+            state.interruptible
+              ? (onDropped) => giveAnswer((dropped) => chat.interrupt(dropped), onDropped)
+              : undefined
+          }
         />
       ) : null}
       {permission && agent ? (
         <ChatPermissionCard
-          key={`${permission.prompt.id}:${permission.call?.id ?? ''}`}
+          key={asked}
           pending={permission}
           agentName={sessionAgentLabel(agent)}
           picked={answer.picked}
+          opening={state.answering}
           onAnswer={(option, note) => {
-            const went = chat.answerPermission(permission.prompt, option, note);
-            if (went) {
-              answer.took(permission, option);
-              onSent();
-            }
+            const went = giveAnswer(
+              (dropped) => chat.answerPermission(permission.prompt, option, note, dropped),
+              answer.dropped,
+            );
+            if (went) answer.took(permission, option);
             return went;
           }}
         />
@@ -250,14 +287,15 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
-          starting={state.starting}
+          held={holdsQueue(state)}
+          asking={state.asking !== null}
           context={latestContext(state.turns, state.status)}
           limits={{
             fiveHour: state.status?.fiveHour ?? null,
             sevenDay: state.status?.sevenDay ?? null,
           }}
           onSend={send}
-          onStop={() => chat.interrupt()}
+          onStop={() => press((dropped) => chat.interrupt(dropped))}
           onSendQueued={(id) => chat.sendQueued(id)}
           onUnqueue={(id) => chat.unqueue(id)}
           onCompact={() => (coming ? setEarly(true) : chat.post('/compact'))}

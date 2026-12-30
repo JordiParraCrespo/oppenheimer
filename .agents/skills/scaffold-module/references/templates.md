@@ -140,10 +140,10 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
     return this.props.url;
   }
 
-  rename(title: string): void {
+  rename(title: string, now: Date): void {
     if (title === this.props.title) return;
     this.props.title = title;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     this.addEvent(
       new BookmarkRenamedDomainEvent({
@@ -660,12 +660,12 @@ export class RenameBookmarkCommand extends CommandBase {
 
 ## `commands/rename-bookmark/rename-bookmark.command-handler.ts`
 
-Load through the port, decide in the domain, save through the port, answer the id. `retryOnVersionConflict` runs the whole attempt once more on a fresh read; losing twice answers the module's own code.
+Load through the port, decide in the domain, save through the port, answer the id. The time comes from the injected `Clock`, read once. `retryOnVersionConflict` runs the whole attempt once more on a fresh read; losing twice answers the module's own code.
 
 ```typescript
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import {
   type AggregateID,
   retryOnVersionConflict,
@@ -687,9 +687,11 @@ export class RenameBookmarkCommandHandler
   constructor(
     @Inject(BOOKMARK_REPOSITORY)
     private readonly bookmarks: BookmarkRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RenameBookmarkCommand): Promise<AggregateID> {
+    const now = this.clock.now().toDate();
     try {
       return await retryOnVersionConflict(async () => {
         const bookmark = requireFound(
@@ -697,7 +699,7 @@ export class RenameBookmarkCommandHandler
           BookmarkNotFoundError,
           { detail: `No bookmark with id ${command.bookmarkId}` },
         );
-        bookmark.rename(command.title);
+        bookmark.rename(command.title, now);
         await this.bookmarks.save(bookmark);
         return bookmark.id;
       });
@@ -869,6 +871,8 @@ A rule in `domain/` has a spec of its own: the entity, no container and no fake.
 import { describe, expect, it } from 'vitest';
 import { BookmarkEntity } from '../domain/bookmark.entity';
 
+const now = new Date('2026-01-01T00:00:00Z');
+
 function bookmark(): BookmarkEntity {
   return BookmarkEntity.create({
     id: 'bookmark-1',
@@ -880,17 +884,18 @@ function bookmark(): BookmarkEntity {
 describe('BookmarkEntity', () => {
   it('tells of a new title once, and of the one it has not at all', () => {
     const renamed = bookmark();
-    renamed.rename('Runbook');
+    renamed.rename('Runbook', now);
     expect(renamed.domainEvents).toEqual([]);
 
-    renamed.rename('Deploys');
+    renamed.rename('Deploys', now);
     expect(renamed.title).toBe('Deploys');
+    expect(renamed.updatedAt).toEqual(now);
     expect(renamed.domainEvents).toEqual([expect.objectContaining({ title: 'Deploys' })]);
   });
 
   it('refuses a title of nothing but spaces', () => {
     const refused = { code: 'GENERIC.ARGUMENT_INVALID' };
-    expect(() => bookmark().rename('  ')).toThrow(expect.objectContaining(refused));
+    expect(() => bookmark().rename('  ', now)).toThrow(expect.objectContaining(refused));
   });
 });
 ```
@@ -901,6 +906,7 @@ The handler made with `new` over the fake: what it does when the port says no.
 
 ```typescript
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
@@ -917,6 +923,7 @@ const scope: AccessScope = {
   bypass: false,
 };
 const rename = new RenameBookmarkCommand({ scope, bookmarkId: 'bookmark-1', title: 'Deploys' });
+const clock = new FakeClock(Time.fromDate(new Date('2026-01-01T00:00:00Z')));
 
 const stored = () =>
   BookmarkEntity.create({
@@ -929,7 +936,7 @@ describe('RenameBookmarkCommandHandler', () => {
   it('reports a bookmark outside the scope as missing', async () => {
     const bookmarks = bookmarkRepositoryFake({ findOneById: async () => None });
 
-    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+    const renaming = new RenameBookmarkCommandHandler(bookmarks, clock).execute(rename);
 
     await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_001' });
   });
@@ -941,7 +948,7 @@ describe('RenameBookmarkCommandHandler', () => {
       save: () => Promise.reject(conflict),
     });
 
-    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+    const renaming = new RenameBookmarkCommandHandler(bookmarks, clock).execute(rename);
 
     await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_002', cause: conflict });
     expect(bookmarks.save).toHaveBeenCalledTimes(2);

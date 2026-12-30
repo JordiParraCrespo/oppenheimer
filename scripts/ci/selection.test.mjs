@@ -154,6 +154,8 @@ test('the API client check selects the client it reads, not everything', () => {
 
 const TYPED_PROMPTS =
   'apps/runner/internal/sessions/adapters/agents/claude/testdata/typed-prompts.json';
+const IDLE_SCREEN =
+  'apps/runner/internal/sessions/adapters/agents/qwen/testdata/screens/idle-full-access.txt';
 
 test('a file that tests outside its package read selects the packages of those tests', () => {
   // Otherwise the branch that breaks such a test is green, and `main` is the first to fail.
@@ -197,6 +199,7 @@ const READ_OUTSIDE = [
   ['apps/web/nginx.conf', 'apps/api', 'test'],
   ['deploy/dev/monitoring/prometheus/api.rules.yaml', 'apps/api', 'test'],
   [TYPED_PROMPTS, 'apps/api', 'test'],
+  [IDLE_SCREEN, 'apps/web', 'test'],
   ['apps/mobile/global.css', 'packages/frontend/mobile', 'test'],
   ['apps/web-showcase/src/lib/toc.ts', 'packages/frontend/design-system/web', 'test'],
   ['packages/shared/package.json', 'packages/tsconfig', 'test'],
@@ -346,6 +349,8 @@ test('the example environment selects the API and its suites, not everything', (
 test('the frontend audit eval is needed when its cases or the checks it runs change', () => {
   assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/react-compiler.mjs']), true);
+  for (const shared of ['check', 'checkout', 'text'])
+    assert.equal(auditEvalNeeded([`scripts/lib/${shared}.mjs`]), true, shared);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/debt.mjs']), true);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/list-reads.test.mjs']), false);
   assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);

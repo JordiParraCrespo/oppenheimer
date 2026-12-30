@@ -7,9 +7,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
@@ -144,6 +146,171 @@ func TestASavedGrokConversationReadsAsItsSavedChat(t *testing.T) {
 		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
 	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// entriesOf is what a reader makes of these lines, each a session's own
+// (testdata is a whole conversation), written at the given times in
+// microseconds.
+func entriesOf(t *testing.T, lines ...map[string]any) []map[string]any {
+	t.Helper()
+	reader := grok.Conversations{}.Transcriber()
+	var got []map[string]any
+	take := func(raw [][]byte) {
+		for _, line := range raw {
+			var entry map[string]any
+			if err := json.Unmarshal(line, &entry); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, entry)
+		}
+	}
+	for _, line := range lines {
+		raw, _ := json.Marshal(line)
+		take(reader.Line(raw, 1<<20))
+	}
+	take(reader.Quiet(time.Minute, 1<<20))
+	return got
+}
+
+func updateAt(micros int64, update map[string]any) map[string]any {
+	return map[string]any{"timestamp": micros / 1e6, "timestamp_us": micros, "params": map[string]any{"update": update}}
+}
+
+func promptAt(micros int64, text string) map[string]any {
+	return updateAt(micros, map[string]any{"sessionUpdate": "user_message_chunk", "content": map[string]any{"type": "text", "text": text}})
+}
+
+// began is when these lines were written, on Grok 1.0.122.
+const began = int64(1798619664190000)
+
+// A turn that failed ends, saying why in the words of what refused it.
+// Regression: a refused request left the chat at work for good, with no
+// reason and every later message held behind it.
+func TestAFailedTurnSaysWhy(t *testing.T) {
+	for name, tc := range map[string]struct {
+		end  map[string]any
+		want string
+	}{
+		"rate limited": {map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "rate_limit",
+			"error": map[string]any{"code": -32003, "message": "Rate limited", "data": "API error (status 429 Too Many Requests): Slow down."}},
+			"**Error**: API error (status 429 Too Many Requests): Slow down."},
+		"signed out": {map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "error",
+			"agent_result": "Unauthorized (401): invalid x-api-key\n\n  Model:     grok-4.6",
+			"error":        map[string]any{"code": -32603, "message": "Internal error", "data": map[string]any{"http_status": 401}}},
+			"**Error**: Unauthorized (401): invalid x-api-key"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := entriesOf(t, promptAt(began, "go"), updateAt(began+5e6, tc.end))
+			if len(got) != 2 || got[1]["type"] != "assistant" || chattest.Block(got[1])["text"] != tc.want {
+				t.Fatalf("entries = %v, want the prompt and %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A turn that failed closes what was still running, and is not taken for one
+// the person stopped by the message sent after it. Regression: a command drawn
+// as running for good, or "You stopped this turn" over a refusal.
+func TestAFailedTurnClosesItsCallsAndIsNotAStop(t *testing.T) {
+	got := entriesOf(t, promptAt(began, "go"),
+		updateAt(began+1e6, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "run_terminal_command",
+			"rawInput": map[string]any{"command": "make"}, "_meta": map[string]any{"x.ai/tool": map[string]any{"name": "run_terminal_command"}}}),
+		updateAt(began+5e6, map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "error",
+			"error": map[string]any{"message": "Overloaded"}}),
+		promptAt(began+9e6, "again"))
+	var kinds []any
+	for _, entry := range got {
+		kinds = append(kinds, chattest.Block(entry)["type"])
+	}
+	if want := []any{"text", "tool_use", "tool_result", "text", "text"}; !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("entries = %v, want %v", got, want)
+	}
+}
+
+// A turn refused before it did anything is not taken for a stop either.
+// Regression: "You stopped this turn" over a refusal with no call before it.
+func TestARefusedTurnIsNotAStop(t *testing.T) {
+	got := entriesOf(t, promptAt(began, "go"),
+		updateAt(began+5e6, map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "error",
+			"error": map[string]any{"message": "Overloaded"}}),
+		promptAt(began+9e6, "again"))
+	if len(got) != 3 || chattest.Block(got[1])["text"] != "**Error**: Overloaded" || chattest.Block(got[2])["text"] != "again" {
+		t.Fatalf("entries = %v, want the prompt, why it failed and the next prompt", got)
+	}
+}
+
+// A message stopped before Grok's first word, and the one sent after it, are
+// two, with the stop between. Regression: read again, both were one prompt,
+// "thinkhello", and the turn said nothing of having been stopped.
+func TestAStoppedMessageIsNotJoinedToTheNext(t *testing.T) {
+	got := entriesOf(t, promptAt(began, "think"), promptAt(began+5022000, "hello "), promptAt(began+5022400, "again"))
+	if len(got) != 3 || chattest.Block(got[0])["text"] != "think" || chattest.Block(got[2])["text"] != "hello again" {
+		t.Fatalf("entries = %v, want two prompts, the second whole", got)
+	}
+	if message, _ := got[1]["message"].(map[string]any); message["content"] != "[Request interrupted by user]" {
+		t.Fatalf("between them = %v, want the stop", got[1])
+	}
+}
+
+// A file Grok asks to write is in the chat while it asks. Regression: the
+// turn read as over ("Writing.") with nothing to say what waited.
+func TestAnEditIsShownWhileGrokAsksToMakeIt(t *testing.T) {
+	for tool, input := range map[string]map[string]any{
+		"write":          {"file_path": "/w/fresh.js", "content": "export const a = 1;\n"},
+		"search_replace": {"file_path": "/w/wallet.js", "old_string": "a + b)", "new_string": "a + b, 0)"},
+	} {
+		got := entriesOf(t, updateAt(began, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": tool,
+			"rawInput": input, "_meta": map[string]any{"x.ai/tool": map[string]any{"name": tool}}}))
+		if len(got) != 1 {
+			t.Fatalf("%s: entries = %v, want the call", tool, got)
+		}
+		drawn, _ := chattest.Block(got[0])["input"].(map[string]any)
+		for key, want := range input {
+			if drawn[key] != want {
+				t.Fatalf("%s: %s = %v, want %v", tool, key, drawn[key], want)
+			}
+		}
+	}
+}
+
+// A question is one the console answers with Grok's own keys, and its answers
+// are read back by question; one with an option no digit picks stays the
+// terminal's. Regression: "answer in the terminal" for every question.
+func TestAGrokQuestionIsAnsweredInTheChat(t *testing.T) {
+	ask := func(options int) map[string]any {
+		var choices []any
+		for n := range options {
+			choices = append(choices, map[string]any{"label": string(rune('A' + n)), "description": ""})
+		}
+		return updateAt(began, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "ask_user_question",
+			"rawInput": map[string]any{"questions": []any{map[string]any{"question": "Which parts?", "options": choices, "multi_select": true}}},
+			"_meta":    map[string]any{"x.ai/tool": map[string]any{"name": "ask_user_question"}}})
+	}
+	answered := updateAt(began+1e6, map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
+		"rawOutput": map[string]any{"type": "AskUserQuestion", "UserAnswered": map[string]any{"message": "User has answered",
+			"answers": []any{map[string]any{"question": "Which parts?", "picked": []any{"A", "C"}, "typed": "and 2 more"}}}}})
+
+	got := entriesOf(t, ask(3), answered)
+	call := chattest.Block(got[0])
+	input, _ := call["input"].(map[string]any)
+	first, _ := input["questions"].([]any)[0].(map[string]any)
+	if call["name"] != "AskUserQuestion" || input["dialog"] != "grok" || first["multiSelect"] != true {
+		t.Fatalf("call = %v, want a question for Grok's picker that takes several", call)
+	}
+	if said := chattest.Block(got[1])["content"]; said != `{"answers":{"Which parts?":"A, C, and 2 more"}}` {
+		t.Fatalf("answers = %v", said)
+	}
+	declined := updateAt(began+1e6, map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
+		"rawOutput": map[string]any{"type": "AskUserQuestion", "UserAnswered": map[string]any{"message": "User declined to answer the questions."}}})
+	if result := chattest.Block(entriesOf(t, ask(3), declined)[1]); result["is_error"] != true {
+		t.Fatalf("dismissed = %v, want an error, which the console reads as dismissed", result)
+	}
+	if call := chattest.Block(entriesOf(t, ask(9))[0]); call["name"] != "AskUserQuestion" {
+		t.Fatalf("nine options = %v, want them asked in the chat", call["name"])
+	}
+	if call := chattest.Block(entriesOf(t, ask(10))[0]); call["name"] != "ask_user_question" {
+		t.Fatalf("ten options = %v, want it left to the terminal", call["name"])
+	}
 }
 
 // A command that prints nothing shows nothing. Regression: `mkdir` or

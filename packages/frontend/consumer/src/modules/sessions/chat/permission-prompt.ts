@@ -4,7 +4,9 @@ import type {
   PermissionPromptSpec,
 } from '@oppenheimer/shared/sessions';
 import { askedCall } from './permission-call';
+import { readPermissionRadio } from './permission-radio';
 import { readPermissionRow, type ScreenShade } from './permission-row';
+import { DIALOG_ROWS } from './screen-rows';
 import type { ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
@@ -31,15 +33,13 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   cut?: 'top' | 'bottom' | null;
   /** The line of `detail` that stands for others the agent left out, and how many (`PermissionPromptSpec.hidden`). */
   hidden?: { at: number; lines: number } | null;
-  /** It may draw only the start of a long command, and not say so (`PermissionPromptSpec.startsOnly`). */
+  /** It may draw only the start of a long command (`PermissionPromptSpec.startsOnly`). */
   startsOnly?: boolean;
   options: PermissionOption[];
   /** A choice in the dialog before opened it, so it asks about that choice and not about the call. */
   step?: boolean;
 }
 
-/** How much of the bottom of the screen a dialog is looked for in. */
-const DIALOG_ROWS = 40;
 /** How many lines under its question may be what it asks about. */
 const DETAIL_ROWS = 12;
 /** How many rows its question may take, wrapped on a narrow screen. */
@@ -123,7 +123,9 @@ function titleOver(
  * allow or to refuse is no dialog: the console never answers what it cannot
  * read. Only the lowest one counts, so one left in the scrollback is not.
  * `shade` is the colour behind each character, the one thing that shows the
- * cursor of an agent whose options are a row (`permission-row.ts`).
+ * cursor of an agent whose options are a row (`permission-row.ts`). That row, and
+ * Grok's radio buttons (`permission-radio.ts`), are read apart; where the spec says
+ * how a dialog opens (`opens`), that row ends it and not a rule.
  */
 export function readPermissionPrompt(
   spec: PermissionPromptSpec,
@@ -131,6 +133,7 @@ export function readPermissionPrompt(
   shade: ScreenShade = () => undefined,
 ): ChatPermissionPrompt | null {
   if (spec.across) return readPermissionRow({ ...spec, across: spec.across }, screen, shade);
+  if (spec.radio) return readPermissionRadio({ ...spec, radio: spec.radio }, screen);
   const rows = screen.slice(-DIALOG_ROWS).map((row) => row.trimEnd());
   let first = -1;
   for (let at = rows.length - 1; at >= 0; at--) {
@@ -164,11 +167,14 @@ export function readPermissionPrompt(
   const { title, at: titleAt, end: titleEnd } = titled;
 
   const options: PermissionOption[] = [];
-  for (const [index, row] of found.entries()) {
-    const label = row.label.replace(KEY_HINT, '').trim();
+  const labels = found.map((row) => row.label.replace(KEY_HINT, '').trim());
+  for (const [index, label] of labels.entries()) {
     const rule = spec.choices.find((choice) => choice.label.test(label));
     if (!rule) return null;
-    options.push({ label, kind: rule.kind, index, key: rule.key ?? null });
+    // Cut to the same words on a narrow screen, two rows cannot be told apart
+    // (Qwen Code's "in this project" and "for this user"): the terminal's to answer.
+    const twin = labels.indexOf(label) !== labels.lastIndexOf(label);
+    options.push({ label, kind: twin ? 'mode' : rule.kind, index, key: rule.key ?? null });
   }
   const allows = options.some((option) => option.kind === 'once');
   const refuses = options.some((option) => option.kind === 'deny' || option.kind === 'decline');
@@ -176,13 +182,19 @@ export function readPermissionPrompt(
 
   const said: string[] = [];
   let over: string | null = null;
-  let cut: 'top' | null = spec.detailAt === 'above' ? 'top' : null;
+  let cut: 'top' | 'bottom' | null = spec.detailAt === 'above' ? 'top' : null;
   if (spec.detailAt === 'below') {
     for (const raw of rows.slice(titleEnd + 1, first)) said.push(clean(raw));
   } else {
     for (let at = titleAt - 1; at >= 0; at--) {
       const raw = rows[at] ?? '';
       const above = rows[at - 1] ?? '';
+      const opening = spec.opens ? openingOver(spec.opens, rows, at) : null;
+      if (opening !== null) {
+        over = opening || null;
+        cut = null;
+        break;
+      }
       // A banner too long for its row goes on at the edge too, but not under a head.
       if (DIALOG_TOP.test(raw) && (!spec.headOverRule || /^\p{L}/u.test(above))) {
         over = clean(above) || null;
@@ -192,7 +204,10 @@ export function readPermissionPrompt(
       if (!DOTTED.test(raw)) said.unshift(clean(raw));
     }
   }
-  const lines = said.filter((line) => line !== '' && !spec.noise?.test(line));
+  const lines = said.filter(
+    (line) => line !== '' && !spec.noise?.test(line) && !spec.leftOut?.test(line),
+  );
+  if (cut === null && said.some((line) => spec.leftOut?.test(line))) cut = 'bottom';
   const footer = rows
     .slice(end + 1, end + 1 + FOOTER_ROWS)
     .map(clean)
@@ -202,15 +217,17 @@ export function readPermissionPrompt(
     0,
     found.findIndex((row) => row.cursor),
   );
-  const headed = spec.detailAt === 'above' && !spec.headOverRule && !cut;
-  const overRule = spec.headOverRule ? over : null;
+  const named = spec.headOverRule === true || spec.opens !== undefined;
+  const headed = spec.detailAt === 'above' && !named && !cut;
+  const overRule = named ? over : null;
   const head = headed ? (lines[0] ?? null) : overRule;
   const detail = headed ? lines.slice(1) : lines;
   // Not what the card leaves to the terminal: Antigravity adds two such
   // options while its cursor is on No, and it is the same dialog.
   const offered = options.filter((option) => option.kind !== 'mode');
   return {
-    id: [title, ...lines, ...offered.map((option) => option.label)].join('\u0000'),
+    // The heading too: the same change to another file differs in nothing else.
+    id: [title, head ?? '', ...lines, ...offered.map((option) => option.label)].join('\u0000'),
     title,
     head,
     detail,
@@ -220,7 +237,30 @@ export function readPermissionPrompt(
     cursor,
     amendKey,
     pastesNote: spec.pastesNote === true,
+    startsOnly: spec.startsOnly === true,
   };
+}
+
+/**
+ * What a dialog opens on, its lowest row at `at`: null when that row is not
+ * part of it, and `''` when it starts over the top of the screen. A blank row
+ * is under it, which tells its wrapped rows from the dialog's own words: a new
+ * file's first nine lines are as far in once it has ten, for their numbers.
+ */
+function openingOver(
+  { first, last, wrapped }: NonNullable<PermissionPromptSpec['opens']>,
+  rows: readonly string[],
+  at: number,
+): string | null {
+  let top = at;
+  while (top > 0 && wrapped.test(rows[top] ?? '')) top--;
+  const row = rows[top] ?? '';
+  if (!first.test(row)) {
+    const offScreen = top === 0 && wrapped.test(row) && (rows[at + 1] ?? '').trim() === '';
+    return offScreen ? '' : null;
+  }
+  const under = rows.slice(top + 1, at + 1).map((more) => more.trim());
+  return [row.replace(first, '').replace(last, ''), ...under].join(' ');
 }
 
 /** The line that says how many of a command's lines are not drawn, where the agent has one. */

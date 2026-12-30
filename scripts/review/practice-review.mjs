@@ -29,7 +29,7 @@ import {
   raisedBy,
   record,
 } from '../../.agents/hooks/verification.mjs';
-import { counted } from '../practices/support/text.mjs';
+import { counted } from '../lib/text.mjs';
 import { briefOf, briefOfFixes, SECOND_LOOK, sizeOf } from './practice-review/briefs.mjs';
 import {
   changedBefore,
