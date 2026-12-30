@@ -78,9 +78,6 @@ import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
 import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotQuestionRepository } from '../database/bot-question.repository';
-import { BotSubscriptionMapper } from '../database/bot-subscription.mapper';
-import { BotSubscriptionOrmEntity } from '../database/bot-subscription.orm-entity';
-import { BotSubscriptionRepository } from '../database/bot-subscription.repository';
 import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
@@ -111,16 +108,19 @@ import { botApprovalListCursor } from '../domain/messages/bot-list-cursor.policy
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
-import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
+import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
+import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
+import { BotSubscriptionOrmEntity } from '../modules/work/database/bot-subscription.orm-entity';
+import { BotSubscriptionRepository } from '../modules/work/database/bot-subscription.repository';
+import { BotSubscriptionEntity } from '../modules/work/domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   type SessionWake,
   sessionWakeTurn,
-} from '../domain/subscriptions/bot-subscription.policy';
-import { takesSteer } from '../domain/turns/bot-steer.policy';
-import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
-import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-checks.adapter';
-import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
+} from '../modules/work/domain/subscriptions/bot-subscription.policy';
+import { OutboxBotStallChecksAdapter } from '../modules/work/infrastructure/outbox-bot-stall-checks.adapter';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
 import { botStreamFake } from './bot-chat-ports.spec-support';

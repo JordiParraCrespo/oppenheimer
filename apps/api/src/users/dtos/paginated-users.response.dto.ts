@@ -1,26 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { PaginatedResponseDto } from '@oppenheimer/backend-core';
-import { UserResponseDto } from './user.response.dto';
+import {
+  paginatedUsersResponseSchema,
+  paginationMetaSchema,
+} from '@oppenheimer/api-contracts/users';
+import { createZodDto } from 'nestjs-zod';
 
 /** Where the caller is in the result set. */
-export class PaginationMetaDto {
-  @ApiProperty({
-    description: 'Total matching records, across all pages.',
-    example: 42,
-  })
-  total!: number;
+export class PaginationMetaDto extends createZodDto(paginationMetaSchema) {}
 
-  @ApiProperty({ description: '1-based page number.', example: 1 })
-  page!: number;
-
-  @ApiProperty({ description: 'Records per page.', example: 20 })
-  limit!: number;
-
-  @ApiProperty({ example: 3 })
-  totalPages!: number;
-}
-
-export class PaginatedUsersResponseDto extends PaginatedResponseDto(
-  UserResponseDto,
-  PaginationMetaDto,
-) {}
+export class PaginatedUsersResponseDto extends createZodDto(paginatedUsersResponseSchema) {}

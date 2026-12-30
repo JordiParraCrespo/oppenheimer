@@ -1,17 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DEPENDENCY_UNAVAILABLE } from '@oppenheimer/api-contracts/health';
 import { loggedError, loggedStack } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
-import {
-  DEPENDENCY_UNAVAILABLE,
-  type DependencyStatus,
-  type ReadinessResponseDto,
-} from '../dtos/readiness.response.dto';
+import type { DependencyStatusDto, ReadinessResponseDto } from '../dtos/readiness.response.dto';
 import { DependencyTimeoutError, withDeadline } from '../infrastructure/dependency-deadline.util';
 import { RedisHealthIndicator } from '../infrastructure/redis-health.adapter';
 
-const up: DependencyStatus = Object.freeze({ status: 'ok' });
-const unavailable: DependencyStatus = Object.freeze({
+const up: DependencyStatusDto = Object.freeze({ status: 'ok' });
+const unavailable: DependencyStatusDto = Object.freeze({
   status: 'error',
   message: DEPENDENCY_UNAVAILABLE,
 });
@@ -44,7 +41,7 @@ export class ReadinessIndicator {
     return { status: ready ? 'ok' : 'error', checks };
   }
 
-  private async checkDatabase(): Promise<DependencyStatus> {
+  private async checkDatabase(): Promise<DependencyStatusDto> {
     try {
       if (!this.dataSource.isInitialized) throw new Error('the data source is not initialized');
       await withDeadline('PostgreSQL', this.databaseTimeoutMs, () =>
@@ -56,7 +53,7 @@ export class ReadinessIndicator {
     }
   }
 
-  private async checkRedis(): Promise<DependencyStatus> {
+  private async checkRedis(): Promise<DependencyStatusDto> {
     try {
       await withDeadline('Redis', this.redisTimeoutMs, () => this.redis.ping());
       return up;
@@ -65,7 +62,7 @@ export class ReadinessIndicator {
     }
   }
 
-  private failed(dependency: string, error: unknown): DependencyStatus {
+  private failed(dependency: string, error: unknown): DependencyStatusDto {
     if (error instanceof DependencyTimeoutError) {
       this.logger.error({
         message: `Readiness: ${dependency} timed out`,

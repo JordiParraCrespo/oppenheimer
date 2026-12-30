@@ -1,18 +1,20 @@
 import type { BotApprovalEventStage, BotMessageEvent, BotToolGroup } from '@oppenheimer/shared';
 import { approvalAsk } from '../approvals/bot-approval.policy';
 import { checkBackPrompt } from '../follow-ups/bot-check-back.policy';
-import { githubAskPrompt } from '../github/bot-github-ask.policy';
-import { pullRequestWakePrompt } from '../github/bot-pull-request-wake.policy';
 import { memorySection } from '../memory/bot-memory.policy';
 import { eventNote, type HistoryMessage } from '../messages/bot-history.policy';
 import { peerMessagePrompt, peerReplyPrompt } from '../peers/bot-peer-message.policy';
 import { canFollowSkill, skillsPromptSection, withBuiltInSkills } from '../skills/bot-skill.policy';
 import type { BotSkillView } from '../skills/bot-skill.types';
-import { sessionWakePrompt } from '../subscriptions/bot-subscription.policy';
-import { taskWakePrompt } from '../subscriptions/bot-task-wake.policy';
 import { jobWakePrompt } from '../turns/bot-job-wake.policy';
 import { whenSomethingBreaks } from '../turns/bot-recovery.policy';
 import { TURN_CONTEXT_TAG } from '../turns/bot-turn-context.policy';
+import {
+  githubAskPrompt,
+  pullRequestWakePrompt,
+  sessionWakePrompt,
+  taskWakePrompt,
+} from '../turns/bot-wake-prompt.policy';
 import {
   type AreaIntro,
   BOT_CAPABILITIES,
