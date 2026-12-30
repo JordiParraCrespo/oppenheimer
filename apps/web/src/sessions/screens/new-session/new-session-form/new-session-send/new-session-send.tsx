@@ -17,6 +17,7 @@ import { useCloudLaunch } from './hooks/use-cloud-launch';
 import { useHostStart } from './hooks/use-host-start';
 import { useSendAttempt } from './hooks/use-send-attempt';
 import { useSendGate } from './hooks/use-send-gate';
+import { useSessionPageAhead } from './hooks/use-session-page-ahead';
 import { dictationVocabulary } from './lib/dictation-vocabulary';
 import { NewSessionComposer } from './new-session-composer';
 
@@ -44,6 +45,7 @@ export function NewSessionSend({
   const { getValues } = useNewSessionDraft();
   const gate = useSendGate();
   const attempt = useSendAttempt();
+  useSessionPageAhead();
   const onHost = useHostStart(attempt);
   const cloud = useCloudLaunch(attempt);
   const projects = useProjectsSnapshot();

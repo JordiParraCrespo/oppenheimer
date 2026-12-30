@@ -33,6 +33,7 @@ export function SessionChatAttachingSend({
     <SessionChatSend
       chat={chat}
       agent={agent}
+      sessionId={attach.sessionId}
       files={attach.files}
       unsent={attach.unsent}
       upload={(file) => paste.mutateAsync(file)}

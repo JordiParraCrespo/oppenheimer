@@ -1200,9 +1200,10 @@ describe('typing into the session', () => {
     chat.send('One\nTwo');
     vi.runAllTimers();
     chat.send('   ');
-    chat.interrupt();
+    expect(chat.interrupt()).toBe(true);
     release();
-    chat.interrupt();
+    // Nothing to type it into: the caller is told the turn goes on.
+    expect(chat.interrupt()).toBe(false);
     expect(typed).toEqual(['Now ship it', '\r', '\u001b[200~One\nTwo\u001b[201~', '\r', '\u001b']);
     vi.useRealTimers();
   });
@@ -2100,6 +2101,42 @@ describe('a conversation sent tail first', () => {
     expect(chat.snapshot().turns.slice(0, 80)).toEqual(before);
     expect(chat.snapshot().older).toBe('more');
     chat.loadOlder();
+  });
+
+  it('still asks for the turns before its tail when the first read of a reconnect failed', () => {
+    // What breaks this: the empty reset a host sends after a read that failed
+    // taken as the whole conversation held, so the reset after it, which says
+    // where the tail starts, leaves the reader no way to the turns before it.
+    const asked: number[] = [];
+    const chat = new SessionChat();
+    chat.connect(
+      () => {},
+      (before) => asked.push(before),
+    );
+    const tail = { reset: true, history: 'end', before: 120, entries: turns(60, 100) } as const;
+    chat.apply(tail);
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    // Nothing is asked of a host that has not said what it holds.
+    expect(chat.loadOlder()).toBe(false);
+    chat.apply(tail);
+    expect(prompts(chat)).toHaveLength(40);
+    expect(chat.snapshot().older).toBe('more');
+    expect(chat.loadOlder()).toBe(true);
+    expect(asked).toEqual([120]);
+  });
+
+  it('has nothing older to ask for once a whole history came after an empty reset', () => {
+    // What breaks this: the place of the tail held before kept past the whole
+    // history, so the next tail has the first turns asked for and drawn twice.
+    const chat = new SessionChat();
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    chat.apply({ reset: true, history: 'more', entries: [] });
+    chat.apply({ history: 'end', entries: turns(0, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    chat.apply({ reset: true, history: 'end', before: 120, entries: turns(60, 100) });
+    expect(prompts(chat)).toHaveLength(100);
+    expect(chat.snapshot().older).toBe('none');
   });
 
   it('draws a tail it cannot find among what it holds as a conversation of its own', () => {
