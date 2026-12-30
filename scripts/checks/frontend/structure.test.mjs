@@ -34,6 +34,9 @@ const CHECKER = [
   'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
   'packages/tsconfig/depcruise/frontend-modules.cjs',
   '.agents/hooks/file-kinds.mjs',
+  '.agents/hooks/is-main.mjs',
+  'scripts/lib/check.mjs',
+  'scripts/lib/checkout.mjs',
 ];
 
 /**

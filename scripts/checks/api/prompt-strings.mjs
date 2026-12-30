@@ -24,14 +24,14 @@
  * Run: pnpm check:prompt-strings
  *      pnpm check:prompt-strings --excused   what it passes over, and where each sits
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import ts from 'typescript';
 import { modulesIn } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
+import { Check } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
 
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
-const API_SRC = join(root, 'apps/api/src');
+const API_SRC = 'apps/api/src';
 
 const MIN_WORDS = 4;
 const MIN_CHARS = 28;
@@ -472,17 +472,10 @@ export function excusedIn(text, name = 'file.ts') {
   return literalsIn(text, name).filter((literal) => literal.place !== null);
 }
 
-function filesOf(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) filesOf(path, out);
-    } else if (entry.name.endsWith('.ts') && !SKIP_FILES.test(entry.name)) {
-      out.push(path);
-    }
-  }
-  return out.sort();
-}
+const isRead = (file) =>
+  file.endsWith('.ts') &&
+  !SKIP_FILES.test(basename(file)) &&
+  !file.split('/').some((part) => SKIP_DIRS.has(part));
 
 /**
  * The sentences no ledger entry covers, and the ledger entries that cover
@@ -511,49 +504,49 @@ const modulesWithPrompts = (src) =>
 
 /** The files of those modules under `src`. One in a module inside another is among both's, and comes once. */
 export function filesToRead(src) {
-  const paths = modulesWithPrompts(src).flatMap((name) => filesOf(join(src, name)));
-  return [...new Set(paths)].map((path) => relative(src, path));
+  const files = modulesWithPrompts(src).flatMap((name) => new Checkout(src).filesUnder(name));
+  return [...new Set(files)].filter(isRead);
 }
 
-function main() {
-  const files = filesToRead(API_SRC).map((file) => ({
+class PromptStrings extends Check {
+  name = 'Prompt strings';
+  advice = `A sentence for a model goes in the module's domain/prompts/ and is read with promptText
+(apps/api/AGENTS.md, "What a model is told is prose"). One that is not for a model goes in
+LEDGER in scripts/checks/api/prompt-strings.mjs, with why.`;
+  options = { excused: { type: 'boolean' } };
+
+  #src = this.checkout.path(API_SRC);
+  #files = filesToRead(this.#src).map((file) => ({
     file,
-    text: readFileSync(join(API_SRC, file), 'utf8'),
+    text: this.checkout.text(join(API_SRC, file)),
   }));
-  if (process.argv.includes('--excused')) {
-    for (const { file, text } of files) {
-      for (const { line, place, text: words } of excusedIn(text, file)) {
-        console.log(
-          `apps/api/src/${file}:${line}: ${place}: "${words.replace(/\s+/g, ' ').slice(0, 70)}…"`,
-        );
-      }
-    }
-    return;
+
+  answersInstead() {
+    if (!this.asked.excused) return false;
+    for (const { file, text } of this.#files)
+      for (const literal of excusedIn(text, file))
+        console.log(`${at(file, literal)} ${literal.place}: ${quoted(literal, 70)}`);
+    return true;
   }
-  const { outstanding, stale } = check(files);
-  if (!outstanding.length && !stale.length) {
-    console.log(
-      `Prompt strings: ${files.length} files of ${modulesWithPrompts(API_SRC).join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
-    );
-    return;
+
+  problems() {
+    const { outstanding, stale } = check(this.#files);
+    return [
+      ...outstanding.map((sentence) => `${at(sentence.file, sentence)} ${quoted(sentence, 90)}`),
+      ...stale.map(({ file, starts }) => {
+        const entry = starts ? `${file} "${starts}"` : file;
+        return `LEDGER: ${entry} matches nothing; remove the entry`;
+      }),
+    ];
   }
-  console.error(
-    `Prompt strings: ${outstanding.length + stale.length} problem${outstanding.length + stale.length === 1 ? '' : 's'}\n`,
-  );
-  for (const { file, line, text } of outstanding) {
-    console.error(`  ✖ apps/api/src/${file}:${line}: "${text.replace(/\s+/g, ' ').slice(0, 90)}…"`);
+
+  summary() {
+    const modules = modulesWithPrompts(this.#src).join(', ');
+    return `${this.#files.length} files of ${modules} hold no sentence outside the ledger's ${LEDGER.length} entries`;
   }
-  if (outstanding.length) {
-    console.error(
-      '\n  A sentence for a model goes in the module\'s domain/prompts/ and is read with promptText\n  (apps/api/AGENTS.md, "What a model is told is prose"). One that is not for a model goes in\n  LEDGER in scripts/checks/api/prompt-strings.mjs, with why.\n',
-    );
-  }
-  for (const entry of stale) {
-    console.error(
-      `  ✖ LEDGER: ${entry.file}${entry.starts ? ` "${entry.starts}"` : ''} matches nothing; remove the entry`,
-    );
-  }
-  process.exit(1);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+const at = (file, { line }) => `${API_SRC}/${file}:${line}:`;
+const quoted = ({ text }, length) => `"${text.replace(/\s+/g, ' ').slice(0, length)}…"`;
+
+await PromptStrings.runIfMain(import.meta.url);

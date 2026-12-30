@@ -39,11 +39,11 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
 import ts from 'typescript';
+import { CannotRun, Check } from '../../lib/check.mjs';
+import { ROOT } from '../../lib/checkout.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const BACKEND = join(ROOT, 'packages/backend');
 
 /**
@@ -269,49 +269,50 @@ function readName(dir) {
   return JSON.parse(ts.sys.readFile(join(dir, 'package.json')) ?? '{}').name ?? dir;
 }
 
-// Run as a script; imported by the test suite without any of this firing.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const list = process.argv.includes('--list');
-  const problems = [];
-  const packages = [
+class PublicApi extends Check {
+  name = 'Backend public API';
+  advice = 'See .agents/rules/backend-packages.md';
+  options = { list: { type: 'boolean' } };
+
+  #surfaces = [
     ...backendPackages(),
     ...SDK_SURFACES.map((surface) => ({
       ...surface,
       entries: surface.entries ?? entriesOf(surface.dir),
     })),
-  ];
-  for (const { name, dir, entries, allowed } of packages) {
-    const { diagnostics, imports } = analyze(dir, entries);
-    if (diagnostics.length > 0) {
-      problems.push(
-        `${name}: does not compile, so its surface cannot be judged:\n${diagnostics
-          .map((d) => `      ${d.replaceAll('\n', '\n      ')}`)
-          .join('\n')}`,
-      );
-      continue;
-    }
-    if (list) {
+  ].map((surface) => ({ ...surface, ...analyze(surface.dir, surface.entries) }));
+
+  answersInstead() {
+    if (!this.asked.list) return false;
+    const broken = this.#surfaces.find(({ diagnostics }) => diagnostics.length > 0);
+    if (broken) throw new CannotRun(this.#notCompiled(broken));
+    for (const { name, imports } of this.#surfaces) {
       const modules = [...new Set(imports.map(({ module }) => module))].sort();
       console.log(`${name}: ${modules.join(', ') || '(none)'}`);
-      continue;
     }
-    for (const { file, specifier } of judge(name, imports, allowed && { [name]: allowed })) {
-      problems.push(
-        `${name}: ${relative(ROOT, join(dir, file))} exports a type from "${specifier}". ` +
+    return true;
+  }
+
+  problems() {
+    return this.#surfaces.flatMap((surface) => {
+      if (surface.diagnostics.length > 0) return [this.#notCompiled(surface)];
+      const { name, dir, imports, allowed } = surface;
+      return judge(name, imports, allowed && { [name]: allowed }).map(
+        ({ file, specifier }) =>
+          `${name}: ${relative(ROOT, join(dir, file))} exports a type from "${specifier}". ` +
           'Keep the driver library behind the abstract service, or add it to ALLOWED with its reason.',
       );
-    }
+    });
   }
-  if (problems.length > 0) {
-    console.error(
-      `Backend public API: ${problems.length} problem${problems.length === 1 ? '' : 's'}\n`,
-    );
-    for (const problem of problems) console.error(`  ✖ ${problem}`);
-    console.error('\nSee .agents/rules/backend-packages.md');
-    process.exit(1);
+
+  summary() {
+    return `${this.#surfaces.length} surfaces name no driver library, and the SDK's nothing at all`;
   }
-  if (!list)
-    console.log(
-      `Backend public API: ${packages.length} surfaces name no driver library, and the SDK's nothing at all.`,
-    );
+
+  #notCompiled({ name, diagnostics }) {
+    const lines = diagnostics.map((text) => `      ${text.replaceAll('\n', '\n      ')}`);
+    return `${name}: does not compile, so its surface cannot be judged:\n${lines.join('\n')}`;
+  }
 }
+
+await PublicApi.runIfMain(import.meta.url);

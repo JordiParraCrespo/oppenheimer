@@ -24,13 +24,9 @@
  * Run: pnpm check:comments
  *      node scripts/checks/repo/comments.mjs --root <dir>   check another tree
  */
-import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-
-const REPO = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
+import { Check, counted } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
 
 const TS_FILE = /\.(ts|tsx|mjs)$/;
 const TS_AREAS = /^(apps|packages|scripts)\//;
@@ -358,40 +354,24 @@ export function hitsIn(text, path = 'file.ts') {
     .sort((a, b) => a.line - b.line);
 }
 
-function walk(dir, root, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path, root, out);
-    else out.push(relative(root, path).split(sep).join('/'));
-  }
-  return out;
-}
-
-/** The files under `root`: git's tracked ones in a repository, every one otherwise. */
-function filesOf(root) {
+/** The files of a checkout: git's tracked ones in a repository, every one otherwise. */
+function filesOf(checkout) {
   try {
-    return execFileSync('git', ['ls-files', '-z'], {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .split('\0')
-      .filter(Boolean);
+    return checkout.tracked();
   } catch {
-    return walk(root, root);
+    return checkout.filesUnder();
   }
 }
 
 /** The files of `root` this check reads, and every hit in them. */
-export function checkComments(root = REPO) {
+export function checkComments(root) {
+  const checkout = new Checkout(root);
   const files = [];
   const hits = [];
-  for (const file of filesOf(root).filter(inScope).sort()) {
+  for (const file of filesOf(checkout).filter(inScope).sort()) {
     let text;
     try {
-      text = readFileSync(join(root, file), 'utf8');
+      text = checkout.text(file);
     } catch {
       continue;
     }
@@ -402,25 +382,30 @@ export function checkComments(root = REPO) {
   return { files, hits };
 }
 
-function main() {
-  const at = process.argv.indexOf('--root');
-  const root = at === -1 ? REPO : process.argv[at + 1];
-  const { files, hits } = checkComments(root);
-  if (!hits.length) {
-    console.log(`Comment standard: ${files.length} files clean`);
-    return;
+class CommentStandard extends Check {
+  name = 'Comment standard';
+  options = { root: { type: 'string' } };
+
+  problems() {
+    const { files, hits } = checkComments(this.asked.root);
+    this.read = files.length;
+    return hits;
   }
-  for (const { file, line, kind, message } of hits)
-    console.log(`${file}:${line}  ${kind}  ${message}`);
-  const counts = {};
-  for (const { kind } of hits) counts[kind] = (counts[kind] ?? 0) + 1;
-  const summary = Object.entries(counts)
-    .map(([kind, count]) => `${kind} ${count}`)
-    .join(', ');
-  console.error(
-    `\nComment standard: ${hits.length} hit${hits.length === 1 ? '' : 's'} in ${files.length} files (${summary}). The standard is .claude/skills/deslop/SKILL.md.`,
-  );
-  process.exit(1);
+
+  summary() {
+    return `${this.read} files clean`;
+  }
+
+  /** `file:line kind message`, which an editor opens, and how many of each kind. */
+  print(hits) {
+    for (const { file, line, kind, message } of hits)
+      console.log(`${file}:${line}  ${kind}  ${message}`);
+    const ofKind = Object.entries(Object.groupBy(hits, ({ kind }) => kind));
+    const kinds = ofKind.map(([kind, those]) => `${kind} ${those.length}`).join(', ');
+    console.error(
+      `\n${this.name}: ${counted(hits.length, 'hit')} in ${this.read} files (${kinds}). The standard is .claude/skills/deslop/SKILL.md.`,
+    );
+  }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+await CommentStandard.runIfMain(import.meta.url);

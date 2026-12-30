@@ -14,12 +14,15 @@ none sits beside this one. `package.json` names the commands.
 | `review/` | what a finished change goes through: fresh reviewers, lines no spec holds, sentences that went untrue |
 | `stack/` | the local stack, and the screenshots taken on it |
 | `scaffold/` | what writes the skeleton of new code |
-| `lib/` | what scripts and test suites share |
+| `lib/` | what scripts and test suites share: `Check`, `Checkout`, the Chromium to launch |
 | `dev/`, `deploy/`, `runner/`, `desktop/`, `monitoring/`, `geoip/` | setting up a checkout, the dev deployment, the runner's and the desktop app's releases, logs and metrics, the location database |
 
 ## Adding a check
 
-1. Put it in `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
+1. Extend `Check` (`lib/check.mjs`): say what it is called, what is wrong and what
+   to do about it. It reads the command line, prints and ends the same way as
+   every other. `this.checkout` (`lib/checkout.mjs`) reads the repository. Put it in
+   `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
    of known exceptions or budget it reads, beside it. A rule that reads one file
    at a time is a [practice](practices/README.md) instead.
 2. Give it a `check:<name>` command in the root `package.json`, and a step in

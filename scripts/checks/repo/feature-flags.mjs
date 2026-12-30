@@ -18,19 +18,15 @@
  * loaded with Node's type stripping), so it needs no build and runs in the lint
  * job. `FLAGS_TODAY=YYYY-MM-DD` pins the date. Run: pnpm check:flags
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { Check } from '../../lib/check.mjs';
 
-// `fileURLToPath`, not `.pathname`, for a checkout path with a space: see scripts/checks/api/structure.mjs.
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
 const CATALOG = 'packages/shared/src/feature-flags/catalog.ts';
 const WARN_WITHIN_DAYS = 14;
 const SCANNED_ROOTS = ['apps', 'packages'];
-const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', '.expo', '.next', 'coverage']);
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs)$/;
-/** Tests read flags to test them; a read that only a test makes is not a read. */
-const TEST_FILE = /(\.spec|\.test)\.[cm]?[jt]sx?$|\/__tests__\//;
+/** Tests read flags to test them, and a read that only a test makes is not one; nor is one in a tool's folder. */
+const NOT_READ = /(\.spec|\.test)\.[cm]?[jt]sx?$|\/(__tests__|generated|build|coverage)\/|(^|\/)\./;
 
 /** Days from `from` to `to`, both `YYYY-MM-DD`. */
 function daysBetween(from, to) {
@@ -83,38 +79,33 @@ export function checkFeatureFlags({ catalog, today, sources }) {
   return { errors, warnings };
 }
 
-function collectSources(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    if (SKIPPED_DIRS.has(name) || name.startsWith('.')) continue;
-    const path = join(dir, name);
-    const stat = statSync(path);
-    if (stat.isDirectory()) {
-      collectSources(path, out);
-    } else if (SOURCE.test(name)) {
-      const rel = relative(root, path);
-      if (rel === CATALOG || TEST_FILE.test(rel) || rel.includes('/generated/')) continue;
-      out.push({ path: rel, text: readFileSync(path, 'utf8') });
-    }
+class FeatureFlags extends Check {
+  name = 'Feature flags';
+  advice = `See ${CATALOG}`;
+
+  async problems() {
+    const { FEATURE_FLAGS } = await import(pathToFileURL(this.checkout.path(CATALOG)).href);
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+    const today = process.env.FLAGS_TODAY ?? new Date().toISOString().slice(0, 10);
+    const { errors, warnings } = checkFeatureFlags({
+      catalog: FEATURE_FLAGS,
+      today,
+      sources: this.#sources(),
+    });
+    for (const warning of warnings) console.warn(`  ! ${warning}`);
+    this.declared = Object.keys(FEATURE_FLAGS).length;
+    return errors;
   }
-  return out;
+
+  summary() {
+    return `${this.declared} declared, all on by default, all read, none expired`;
+  }
+
+  #sources() {
+    return SCANNED_ROOTS.flatMap((folder) => this.checkout.filesUnder(folder))
+      .filter((path) => SOURCE.test(path) && !NOT_READ.test(path) && path !== CATALOG)
+      .map((path) => ({ path, text: this.checkout.text(path) }));
+  }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { FEATURE_FLAGS } = await import(pathToFileURL(join(root, CATALOG)).href);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const today = process.env.FLAGS_TODAY ?? new Date().toISOString().slice(0, 10);
-  const sources = SCANNED_ROOTS.flatMap((dir) => collectSources(join(root, dir)));
-
-  const { errors, warnings } = checkFeatureFlags({ catalog: FEATURE_FLAGS, today, sources });
-
-  for (const warning of warnings) console.warn(`  ! ${warning}`);
-  if (errors.length > 0) {
-    console.error(`Feature flags: ${errors.length} problem${errors.length === 1 ? '' : 's'}\n`);
-    for (const error of errors) console.error(`  ✖ ${error}`);
-    console.error(`\nSee ${CATALOG}`);
-    process.exit(1);
-  }
-  console.log(
-    `Feature flags: ${Object.keys(FEATURE_FLAGS).length} declared, all on by default, all read, none expired.`,
-  );
-}
+await FeatureFlags.runIfMain(import.meta.url);

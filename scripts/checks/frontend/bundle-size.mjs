@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 /**
  * Fails the build when an SPA's first load grows past its budget.
  *
@@ -18,8 +17,7 @@ import { fileURLToPath } from 'node:url';
  * nothing fails, which is how ~1.1MB in one chunk went unnoticed.
  */
 import { gzipSync } from 'node:zlib';
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+import { Check } from '../../lib/check.mjs';
 
 /**
  * Each app's critical-path budget, in KB of gzipped bytes. The number lives in
@@ -28,12 +26,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
  * `@oppenheimer/tsconfig/vite-chunks.mjs`. Each change and its reason is in
  * git history.
  */
-const APPS = [{ name: '@oppenheimer/web', dir: 'apps/web' }].map((app) => ({
-  ...app,
-  dist: `${app.dir}/dist`,
-  budgetFile: `${app.dir}/bundle-budget.json`,
-  budgetKB: JSON.parse(readFileSync(join(ROOT, app.dir, 'bundle-budget.json'), 'utf8')).firstLoadKB,
-}));
+const APPS = [{ name: '@oppenheimer/web', dir: 'apps/web' }];
+const BYTES_IN_KB = 1024;
 
 /** Script and stylesheet URLs the entry HTML pulls in, as site-root paths. */
 function initialAssets(html) {
@@ -45,58 +39,57 @@ function initialAssets(html) {
   return [...urls].sort();
 }
 
-let failed = false;
+const inKB = (size) => `${size.toFixed(1).padStart(7)}KB`;
 
-for (const app of APPS) {
-  const dist = join(ROOT, app.dist);
-  let html;
-  try {
-    html = readFileSync(join(dist, 'index.html'), 'utf8');
-  } catch {
-    console.error(`✗ ${app.name}: no build found at ${app.dist} — run \`pnpm build\` first.`);
-    failed = true;
-    continue;
+class FirstLoad extends Check {
+  name = 'First load';
+  advice =
+    'Either find the regression (`npx vite build` prints per-chunk sizes) or raise the budget in' +
+    " the app's bundle-budget.json on purpose.";
+
+  problems() {
+    return APPS.flatMap((app) => this.#problemsOf(app));
   }
 
-  const assets = initialAssets(html);
-  let total = 0;
-  const rows = [];
-
-  for (const asset of assets) {
-    const file = join(dist, asset);
-    try {
-      statSync(file);
-    } catch {
-      console.error(`✗ ${app.name}: ${asset} is referenced by index.html but missing from dist.`);
-      failed = true;
-      continue;
-    }
-    const gzipped = gzipSync(readFileSync(file), { level: 9 }).length;
-    total += gzipped;
-    rows.push([asset, gzipped]);
+  summary() {
+    return 'every budget met';
   }
 
-  const totalKB = total / 1024;
-  const over = totalKB > app.budgetKB;
-  failed ||= over;
-
-  console.log(`\n${app.name} — first load, gzipped`);
-  for (const [asset, gzipped] of rows.sort((a, b) => b[1] - a[1])) {
-    console.log(`  ${(gzipped / 1024).toFixed(1).padStart(7)}KB  ${asset}`);
+  #problemsOf({ name, dir }) {
+    const dist = `${dir}/dist`;
+    if (!this.checkout.has(`${dist}/index.html`))
+      return [`${name}: no build found at ${dist} — run \`pnpm build\` first.`];
+    const assets = initialAssets(this.checkout.text(`${dist}/index.html`));
+    const [there, missing] = [true, false].map((isThere) =>
+      assets.filter((asset) => this.checkout.has(join(dist, asset)) === isThere),
+    );
+    const budget = this.checkout.json(`${dir}/bundle-budget.json`).firstLoadKB;
+    const total = this.#printed(
+      name,
+      budget,
+      there.map((asset) => [asset, this.#gzippedKB(join(dist, asset))]),
+    );
+    return [
+      ...missing.map((asset) => `${name}: index.html names ${asset}, which is not in dist.`),
+      ...(total > budget
+        ? [`${name}: ${total.toFixed(1)}KB, over its budget of ${budget}KB.`]
+        : []),
+    ];
   }
-  console.log(
-    `  ${'─'.repeat(9)}\n  ${totalKB.toFixed(1).padStart(7)}KB  total` +
-      ` (budget ${app.budgetKB}KB, ${over ? 'OVER by' : 'headroom'} ` +
-      `${Math.abs(app.budgetKB - totalKB).toFixed(1)}KB)`,
-  );
+
+  #gzippedKB(file) {
+    return gzipSync(readFileSync(this.checkout.path(file)), { level: 9 }).length / BYTES_IN_KB;
+  }
+
+  /** Prints what each asset weighs, the heaviest first, and answers with the sum. */
+  #printed(name, budget, sizes) {
+    const total = sizes.reduce((sum, [, size]) => sum + size, 0);
+    console.log(`\n${name} — first load, gzipped`);
+    for (const [asset, size] of sizes.sort((a, b) => b[1] - a[1]))
+      console.log(`  ${inKB(size)}  ${asset}`);
+    console.log(`  ${'─'.repeat(9)}\n  ${inKB(total)}  total (budget ${budget}KB)\n`);
+    return total;
+  }
 }
 
-if (failed) {
-  console.error(
-    '\nFirst load is over budget. Either find the regression (`npx vite build` prints per-chunk' +
-      " sizes) or raise the budget in the app's bundle-budget.json on purpose.",
-  );
-  process.exit(1);
-}
-
-console.log('\nAll first-load budgets met.');
+await FirstLoad.runIfMain(import.meta.url);

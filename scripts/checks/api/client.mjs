@@ -17,21 +17,21 @@
  *   pnpm turbo run build --filter=@oppenheimer/api
  *   node scripts/checks/api/client.mjs
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { delimiter, dirname, join } from 'node:path';
+import { CannotRun, Check } from '../../lib/check.mjs';
+import { Checkout } from '../../lib/checkout.mjs';
 
 const API = 'apps/api';
 const CLIENT = 'packages/frontend/api-client';
@@ -77,26 +77,16 @@ function run(what, command, args, cwd, scratch) {
   throw new Error(`${what} failed (${how})\n${stdout ?? ''}${stderr ?? ''}`.trimEnd());
 }
 
-function filesUnder(root, dir) {
-  if (!existsSync(join(root, dir))) return [];
-  return readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
-    .filter((entry) => !entry.isDirectory())
-    .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1));
-}
-
 const outputs = (root) =>
-  [SPEC, CLIENT_BARREL, ...filesUnder(root, CLIENT_DIR)].filter((f) => existsSync(join(root, f)));
+  [SPEC, CLIENT_BARREL, ...new Checkout(root).filesUnder(CLIENT_DIR)].filter((f) =>
+    existsSync(join(root, f)),
+  );
 
 /** One line per generated file that differs, is missing, left over or not in git. */
 function differences(root, scratch) {
   const fresh = new Set(outputs(scratch));
   const present = new Set(outputs(root));
-  const tracked = new Set(
-    execFileSync('git', ['ls-files', '-z', '--', SPEC, CLIENT_DIR, CLIENT_BARREL], {
-      cwd: root,
-      encoding: 'utf8',
-    }).split('\0'),
-  );
+  const tracked = new Set(new Checkout(root).tracked([SPEC, CLIENT_DIR, CLIENT_BARREL]));
   const problems = [];
   for (const file of [...new Set([...fresh, ...present])].sort()) {
     if (!present.has(file)) problems.push(`${file}: missing`);
@@ -121,7 +111,7 @@ function firstDifference(root, scratch, file) {
 /** The problems in the checkout at `root`; throws when a generator cannot run. */
 export function apiClientProblems(root) {
   if (!existsSync(join(root, GENERATOR))) {
-    throw new Error(
+    throw new CannotRun(
       `${GENERATOR} is missing: build the API first (pnpm turbo run build --filter=@oppenheimer/api)`,
     );
   }
@@ -148,20 +138,17 @@ export function apiClientProblems(root) {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-  try {
-    const problems = apiClientProblems(root);
-    if (problems.length > 0) {
-      console.error('The API document or its client is not what the built API generates:\n');
-      for (const problem of problems) console.error(`  ${problem}`);
-      console.error('\nRun `pnpm generate:api-client` and commit what it writes.');
-      process.exitCode = 1;
-    } else {
-      console.log('openapi.json and the API client match the built API.');
-    }
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
+class ApiClient extends Check {
+  name = 'API client';
+  advice = 'Run `pnpm generate:api-client` and commit what it writes.';
+
+  problems() {
+    return apiClientProblems(this.checkout.root);
+  }
+
+  summary() {
+    return 'openapi.json and the client match the built API';
   }
 }
+
+await ApiClient.runIfMain(import.meta.url);

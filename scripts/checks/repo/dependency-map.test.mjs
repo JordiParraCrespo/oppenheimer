@@ -76,8 +76,8 @@ test('the command goes by what is on disk, and passes once the map lists what a 
     writeFileSync(join(root, path), JSON.stringify(content));
   };
   const COMMAND = 'scripts/checks/repo/dependency-map.mjs';
-  for (const path of [COMMAND, '.agents/hooks/is-main.mjs']) {
-    cpSync(join(ROOT, path), join(root, path));
+  for (const path of [COMMAND, '.agents/hooks/is-main.mjs', 'scripts/lib']) {
+    cpSync(join(ROOT, path), join(root, path), { recursive: true });
   }
   execFileSync('git', ['init', '-q'], { cwd: root });
   write('packages/shared/package.json', SHARED);
@@ -97,7 +97,7 @@ test('the command goes by what is on disk, and passes once the map lists what a 
   };
   const refused = runWith({ shared: [], web: [] });
   assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /^✗ web now depends on shared, .*\n$/);
+  assert.match(refused.stderr, /^ {2}✖ web now depends on shared, .*\n$/m);
   const listed = runWith({ shared: [], web: ['shared'] });
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /^Dependency map: 1 dependencies/);

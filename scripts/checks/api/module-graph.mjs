@@ -21,12 +21,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
 import { moduleOf, modulesIn } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
-
-const root = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '');
+import { Check } from '../../lib/check.mjs';
 
 /**
  * Every module may import from the authentication and authorization kernel
@@ -164,16 +162,19 @@ export async function checkModuleGraph(apiDir) {
   return errors;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const errors = await checkModuleGraph(join(root, 'apps/api'));
-  if (errors.length > 0) {
-    for (const { kind, message } of errors) console.error(`✗ [${kind}] ${message}`);
-    process.exit(1);
+class ModuleGraph extends Check {
+  name = 'API module graph';
+
+  async problems() {
+    const errors = await checkModuleGraph(this.checkout.path('apps/api'));
+    return errors.map(({ kind, message }) => `[${kind}] ${message}`);
   }
-  const edges = Object.values(
-    JSON.parse(readFileSync(join(root, 'apps/api/module-graph.json'), 'utf8')).modules,
-  );
-  console.log(
-    `API module graph: ${edges.flat().length} listed dependencies, all in use, none unlisted, no cycles.`,
-  );
+
+  summary() {
+    const { modules } = this.checkout.json('apps/api/module-graph.json');
+    const listed = Object.values(modules).flat().length;
+    return `${listed} listed dependencies, all in use, none unlisted, no cycles`;
+  }
 }
+
+await ModuleGraph.runIfMain(import.meta.url);

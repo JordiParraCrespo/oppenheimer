@@ -76,6 +76,7 @@ export function checkout(files) {
     '.agents/hooks',
     'packages/tsconfig/depcruise/api-modules.cjs',
     'scripts/checks/repo/practices.mjs',
+    'scripts/lib',
     'scripts/review/practice-review',
     'scripts/review/practice-review.mjs',
     'scripts/practices/support',

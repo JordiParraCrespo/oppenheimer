@@ -374,6 +374,7 @@ function withCommand(files) {
   const { root, git, commit } = repository;
   for (const path of [
     '.agents/hooks',
+    'scripts/lib',
     'scripts/checks/repo/practices.mjs',
     'scripts/practices/support',
   ]) {

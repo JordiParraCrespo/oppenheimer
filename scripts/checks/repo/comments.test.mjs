@@ -278,7 +278,7 @@ test('the CLI prints file:line kind message and exits 1, or says how many files 
   const clean = tree({ 'scripts/a.mjs': '// Hosts\nexport const a = 1;\n' });
   const passed = spawnSync(process.execPath, [script, '--root', clean], { encoding: 'utf8' });
   assert.equal(passed.status, 0);
-  assert.equal(passed.stdout.trim(), 'Comment standard: 1 files clean');
+  assert.equal(passed.stdout.trim(), 'Comment standard: 1 files clean.');
 });
 
 test('a dated observation in an eval is the record, not a stand-in for a reason', () => {
