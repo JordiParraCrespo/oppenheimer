@@ -39,3 +39,27 @@ test('a field that is never null, or is described by a constant from elsewhere, 
   assert.deepEqual(field('{ type: String }', 'string'), []);
   assert.deepEqual(field('{ type: String, nullable: true, description: NOTE_HELP }'), []);
 });
+
+const contract = (value) =>
+  linesIn(
+    practice,
+    'packages/api-contracts/src/automations/automation-run.response.schema.ts',
+    `export const runSchema = z.object({\n  note: ${value},\n});`,
+  );
+
+test('a nullable field of a contract is held to the same', () => {
+  assert.deepEqual(contract('z.string().nullable()'), [2]);
+  assert.deepEqual(
+    contract("z.string().nullable().optional().meta({ description: 'The note.' })"),
+    [2],
+  );
+  assert.deepEqual(
+    contract("z.string().nullable().meta({ description: 'Null until somebody writes one.' })"),
+    [],
+  );
+  assert.deepEqual(contract("z.string().meta({ description: 'The note.' })"), []);
+});
+
+test('an object that holds a nullable field is not nullable itself', () => {
+  assert.deepEqual(contract('z.object({ at: z.array(z.string()) })'), []);
+});

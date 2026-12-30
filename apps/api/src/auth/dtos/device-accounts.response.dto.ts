@@ -1,44 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  deviceAccountResponseSchema,
+  deviceAccountsResponseSchema,
+  deviceAccountWorkspaceResponseSchema,
+} from '@oppenheimer/api-contracts/auth';
+import { createZodDto } from 'nestjs-zod';
 
-export class DeviceAccountWorkspaceResponseDto {
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty()
-  slug!: string;
-}
+export class DeviceAccountWorkspaceResponseDto extends createZodDto(
+  deviceAccountWorkspaceResponseSchema,
+) {}
 
 /** One account signed in on this device. Never its session token. */
-export class DeviceAccountResponseDto {
-  @ApiProperty({ format: 'uuid' })
-  userId!: string;
+export class DeviceAccountResponseDto extends createZodDto(deviceAccountResponseSchema) {}
 
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty()
-  email!: string;
-
-  @ApiProperty({ type: String, nullable: true })
-  image!: string | null;
-
-  @ApiProperty({ type: DeviceAccountWorkspaceResponseDto, nullable: true })
-  workspace!: DeviceAccountWorkspaceResponseDto | null;
-
-  @ApiProperty({
-    description:
-      'The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).',
-  })
-  isDefault!: boolean;
-
-  @ApiProperty({
-    description:
-      'Its session on this device has expired: listed so it can be signed in again; naming it answers AUTH_003.',
-  })
-  sessionExpired!: boolean;
-}
-
-export class DeviceAccountsResponseDto {
-  @ApiProperty({ type: [DeviceAccountResponseDto] })
-  accounts!: DeviceAccountResponseDto[];
-}
+export class DeviceAccountsResponseDto extends createZodDto(deviceAccountsResponseSchema) {}

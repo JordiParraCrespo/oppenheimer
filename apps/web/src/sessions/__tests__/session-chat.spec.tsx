@@ -193,6 +193,85 @@ describe('SessionChat', () => {
     );
     expect(screen.queryByText('step 21 of 40')).toBeNull();
   });
+
+  // Breaks if calls made together are counted as done while they still run,
+  // such as a file "Wrote" while the agent asks whether it may write it.
+  it('draws every call in flight as running, and none as done before its result lands', () => {
+    const chat = new Chat();
+    render(<SessionChat chat={chat} agent="opencode" readOnly />);
+    const write = (id: string, file: string) => ({
+      type: 'tool_use',
+      id,
+      name: 'Write',
+      input: { file_path: file, content: 'x' },
+    });
+    act(() =>
+      chat.apply({
+        reset: true,
+        entries: [
+          entry({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Write both' } }),
+          entry({
+            type: 'assistant',
+            uuid: 'a',
+            message: { content: [write('t1', 'one.md'), write('t2', 'two.md')] },
+          }),
+        ],
+      }),
+    );
+    const live = () => screen.queryAllByText('sessions.chat.verbLive.write').length;
+    expect(live()).toBe(2);
+    expect(screen.queryByText('sessions.chat.verb.write')).toBeNull();
+
+    act(() =>
+      chat.apply({
+        entries: [
+          entry({
+            type: 'user',
+            uuid: 'r',
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+            },
+          }),
+        ],
+      }),
+    );
+    expect(live()).toBe(1);
+    expect(screen.getByText('sessions.chat.verb.write')).toBeTruthy();
+  });
+
+  // Breaks if only the last block of a turn is live: a command and a read made
+  // together are two blocks, and the command read as run while it ran.
+  it('draws a command as running beside a read made with it, with what it printed', () => {
+    const chat = new Chat();
+    render(<SessionChat chat={chat} agent="claude-code" readOnly />);
+    act(() => {
+      chat.apply({
+        reset: true,
+        entries: [
+          entry({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Test it' } }),
+          entry({
+            type: 'assistant',
+            uuid: 'a',
+            message: {
+              content: [
+                { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+                { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: 'a.md' } },
+              ],
+            },
+          }),
+        ],
+      });
+      chat.setActivity({
+        verb: 'Doodling',
+        detail: null,
+        tail: { command: 'pnpm test', lines: ['12 passed'] },
+      });
+    });
+    expect(screen.getByText('sessions.chat.verbLive.command')).toBeTruthy();
+    expect(screen.getByText('sessions.chat.verbLive.read')).toBeTruthy();
+    expect(screen.getByText('12 passed')).toBeTruthy();
+  });
 });
 
 describe('a settled turn', () => {
@@ -412,6 +491,23 @@ describe('a batch', () => {
 
     expect(result.current.turns[0]).toBe(settled);
     expect(result.current.turns[1]).not.toBe(live);
+  });
+
+  // What breaks this: a reading that is kept when only this changed, so a
+  // message queued at the start has no Send now for the whole turn.
+  it('says the agent is up when nothing else changed', () => {
+    const chat = new Chat();
+    chat.setStarting(true);
+    chat.apply({
+      reset: true,
+      entries: [entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Fix it' } })],
+    });
+    const { result } = renderHook(() => useChatState(chat));
+    expect(result.current.starting).toBe(true);
+
+    act(() => chat.setStarting(false));
+
+    expect(result.current.starting).toBe(false);
   });
 });
 

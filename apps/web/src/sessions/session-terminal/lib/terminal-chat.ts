@@ -6,28 +6,34 @@ import type { SessionTerminalOptions } from './terminal-runtime';
 /** The chat view a terminal feeds and types for (0.7), and how its agent is typed to. */
 export interface TerminalChat {
   chat: SessionChat;
+  /** The agent whose screen the chat reads its working line off (`readAgentActivity`); a guest's page has none to name. */
+  agent?: string;
   /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
   clear?: CodingAgentClear;
   /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
   bracketed?: boolean;
+  /** When the chat's Stop presses its key a second time (`stopAgainMsOf`). */
+  stopAgainMs?: number;
   /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
   permission?: PermissionPromptSpec;
 }
 
 /**
- * What the chat over the grid hears from the screen: what the agent's
+ * What the chat over the grid hears from the screen: that the agent is up, what the agent's
  * spinner says, what it suggests sending next, the feedback it drafted,
  * whose keys the chat offers, and the permission dialog it waits on.
  */
 export function chatWatchers({
   chat,
+  agent,
   permission,
 }: TerminalChat): Pick<
   SessionTerminalOptions,
-  'onActivity' | 'onSuggestion' | 'onFeedback' | 'permission'
+  'onAgentStarted' | 'activity' | 'onSuggestion' | 'onFeedback' | 'permission'
 > {
   return {
-    onActivity: (activity) => chat.setActivity(activity),
+    onAgentStarted: () => chat.setStarting(false),
+    activity: { agent, onActivity: (activity) => chat.setActivity(activity) },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),
     permission: permission
@@ -42,14 +48,14 @@ export function chatWatchers({
  * how to let go.
  */
 export function connectChat(
-  { chat, clear, bracketed = false }: TerminalChat,
+  { chat, clear, bracketed = false, stopAgainMs }: TerminalChat,
   stream: SessionStream,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
   const release = chat.connect(
     (data) => stream.send(data),
     stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-    { clear, bracketed },
+    { clear, bracketed, stopAgainMs },
   );
   return () => {
     offBatches?.();

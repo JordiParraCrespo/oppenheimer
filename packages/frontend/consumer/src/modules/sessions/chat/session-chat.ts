@@ -113,6 +113,12 @@ export interface ChatState {
    */
   interruptible: boolean;
   /**
+   * The agent is not up on the terminal yet (`setStarting`). Until it is, the terminal turns the Enter after a message into a line break and
+   * the agent finds the words in its prompt, unsent: a message waits in the
+   * queue, and files wait to go (`started`).
+   */
+  starting: boolean;
+  /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
    * them, when the composer offers the agent's built-ins alone.
@@ -151,6 +157,7 @@ const EMPTY: ChatState = {
   feedback: null,
   permission: null,
   interruptible: true,
+  starting: false,
   commands: null,
 };
 
@@ -199,6 +206,7 @@ export class SessionChat {
   private clear: CodingAgentClear | null = null;
   /** Every message goes as a bracketed paste, one line too (`connect`). */
   private bracketed = false;
+  private stopAgainMs: number | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -421,14 +429,15 @@ export class SessionChat {
    * A message from the composer: sent now when the agent is free, queued
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
-   * where it can still be edited, sent now or taken back.
+   * where it can still be edited, sent now or taken back. One written while
+   * the agent starts waits there too.
    */
   post(message: string): void {
     const text = message.trim();
     if (text === '') return;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
-    if (!this.busy() || !this.state.interruptible) {
+    if (!this.state.starting && (!this.busy() || !this.state.interruptible)) {
       this.send(message);
       return;
     }
@@ -450,7 +459,7 @@ export class SessionChat {
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
   sendQueued(id: string): void {
-    if (!this.type) return;
+    if (!this.type || this.state.starting) return;
     const text = this.unqueue(id);
     if (text !== null) this.send(text);
   }
@@ -462,7 +471,7 @@ export class SessionChat {
    */
   private flush(): void {
     const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.busy()) return;
+    if (!next || !this.type || this.state.starting || this.busy()) return;
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -501,7 +510,8 @@ export class SessionChat {
       this.transcript.reset(false);
       this.subagents.clear();
       this.heldFrom = 0;
-      this.publish(EMPTY);
+      // Still starting: the terminal, whose cleanup is next, says when it no longer is.
+      this.publish({ ...EMPTY, starting: this.state.starting });
       return;
     }
     const older = this.olderState();
@@ -521,7 +531,8 @@ export class SessionChat {
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
-   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's).
+   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
+   * `stopAgainMs` presses Escape a second time to stop (`stopAgainMsOf`, OpenCode's).
    */
   connect(
     type: (data: string, sending?: string) => void,
@@ -530,11 +541,18 @@ export class SessionChat {
       interruptible = true,
       clear,
       bracketed = false,
-    }: { interruptible?: boolean; clear?: CodingAgentClear; bracketed?: boolean } = {},
+      stopAgainMs,
+    }: {
+      interruptible?: boolean;
+      clear?: CodingAgentClear;
+      bracketed?: boolean;
+      stopAgainMs?: number;
+    } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
+    this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
@@ -598,11 +616,16 @@ export class SessionChat {
    * Draws a message just typed until its prompt is in the transcript
    * (`SentMessages`). One typed into a terminal's turn under way goes into
    * that turn, at the agent's next call, so the turn going on lets it go; a
-   * source that cannot stop the turn holds it for a prompt of its own.
+   * source that cannot stop the turn holds it for a prompt of its own. A
+   * slash command sent between turns may leave no prompt (`/compact` in
+   * Codex), so it goes once the conversation moves on.
    */
   private startSending(text: string, files: number, images: readonly File[]): string {
     const last = this.state.turns.at(-1);
-    const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
+    const into =
+      last && (this.busy() ? this.state.interruptible : text.startsWith('/'))
+        ? last.steps.length
+        : null;
     const sent = this.sent.start(text, last?.id ?? null, { files, images, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
     return sent.id;
@@ -629,9 +652,40 @@ export class SessionChat {
     return true;
   }
 
-  /** Stops the agent's turn: Escape, as in its terminal. */
+  /**
+   * Stops the agent's turn: Escape, as in its terminal, and once more for an
+   * agent that asks for it twice, unless the turn or the terminal is gone by then.
+   */
   interrupt(): void {
-    this.type?.(ESCAPE);
+    const type = this.type;
+    if (!type) return;
+    type(ESCAPE);
+    if (this.stopAgainMs === null) return;
+    setTimeout(() => {
+      if (this.type === type && this.busy()) type(ESCAPE);
+    }, this.stopAgainMs);
+  }
+
+  /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
+  setStarting(starting: boolean): void {
+    if (this.state.starting === starting) return;
+    this.publish({ ...this.state, starting });
+    this.flush();
+  }
+
+  /**
+   * Resolves once the agent takes input: at once, unless it is starting.
+   * False when the terminal went away first.
+   */
+  started(): Promise<boolean> {
+    if (!this.state.starting) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const off = this.subscribe(() => {
+        if (this.state.starting) return;
+        off();
+        resolve(this.type !== null);
+      });
+    });
   }
 
   /**

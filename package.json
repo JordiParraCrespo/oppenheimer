@@ -39,6 +39,7 @@
     "check:flags": "node --no-warnings scripts/check-feature-flags.mjs && node --no-warnings --test scripts/check-feature-flags.test.mjs",
     "check:deploy": "node --test scripts/deploy/oppctl.test.mjs",
     "check:runner-release": "node --test scripts/runner/publish.test.mjs scripts/runner/install-look.test.mjs",
+    "check:desktop-release": "node --test scripts/desktop/publish.test.mjs",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "test:e2e": "pnpm --filter @oppenheimer/e2e e2e",

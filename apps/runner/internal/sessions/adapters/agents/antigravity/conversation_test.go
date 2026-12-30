@@ -629,11 +629,49 @@ func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
 		"two commands": {agyCommands,
 			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
 			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+		"between two tries": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"API error (attempt 1): Error 429"}`},
 	} {
-		got := agyLines(t.TempDir(), append([]string{agyPrompt}, lines...)...)
-		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-1:]) != 1 {
-			t.Errorf("%s: %v, want one interruption, last", name, got)
+		next := `{"step_index":9,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`
+		got := agyLines(t.TempDir(), append(append([]string{agyPrompt}, lines...), next)...)
+		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-2:len(got)-1]) != 1 {
+			t.Errorf("%s: %v, want one interruption, before the next prompt", name, got)
 		}
+	}
+}
+
+// A command cancelled in a turn agy goes on with is no end of that turn.
+// Regression: "You stopped this turn" over the answer that followed.
+func TestACancelledCallAgyAnswersDoesNotEndTheTurn(t *testing.T) {
+	got := agyLines(t.TempDir(), agyPrompt, agyCommands,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Skipped both."}`,
+		`{"step_index":5,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`)
+	if n := interruptedEntries(got); n != 0 {
+		t.Fatalf("%d stop marks in a turn that went on: %v", n, got)
+	}
+}
+
+// A command the person stopped ends the turn once agy rests, with nothing
+// written after it, and also where agy keeps no summary to ask.
+func TestAStoppedCommandEndsItsTurnWithNoPromptAfterIt(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	stopped := now.Add(-time.Hour)
+	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt, agyCommands,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+	}, "\n")+"\n", stopped)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-2 * time.Hour)}, sink)
+	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+	// It ended when agy last wrote: not when the command began, "Worked for
+	// 0s", nor when the session was opened again an hour later.
+	got := sink.Entries()
+	said, _ := got[len(got)-1]["timestamp"].(string)
+	if at, err := time.Parse(time.RFC3339, said); err != nil || at.Sub(stopped).Abs() > 2*time.Second {
+		t.Fatalf("the turn ended at %q, want about %v", said, stopped)
 	}
 }
 
@@ -685,7 +723,8 @@ func TestACancelledAntigravityCallReadsAsFailed(t *testing.T) {
 // A model that failed ends its turn when agy rests, whether agy wrote the
 // failure on the reply or, having said so in the chat, as a message of its
 // own; the message says the turn is over by itself. Regression: a chat
-// waiting on a model that failed, or an extra stop mark under its error.
+// waiting on a model that failed, or an extra stop mark under its error, or
+// under a compaction the person asked for.
 func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	for name, tc := range map[string]struct {
 		line string
@@ -693,6 +732,8 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	}{
 		"on the reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"400 bad request"}`, 1},
 		"as a message": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"400 bad request"}`, 0},
+		"no failure, a /compact": {`{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\n/compact\n</USER_REQUEST>"}
+{"step_index":2,"source":"SYSTEM","type":"CHECKPOINT","status":"DONE","content":"# Resuming"}`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home, worktree, now := t.TempDir(), t.TempDir(), time.Now()

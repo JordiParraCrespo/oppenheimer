@@ -184,14 +184,17 @@ func (f *follower) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, message := range messages {
+	for i, message := range messages {
 		f.read(message)
+		if i < len(messages)-1 && message.cut() {
+			f.interrupted(message.Info)
+		}
 	}
 	if err := f.readChildren(ctx); err != nil {
 		return err
 	}
 	if n := len(messages); n > 0 {
-		f.readEnd(ctx, messages[n-1].Info)
+		f.readEnd(ctx, messages[n-1])
 	}
 	f.out.Flush()
 	return nil
@@ -402,7 +405,7 @@ func (f *follower) readAssistant(message Message) {
 		}
 		switch part.Type {
 		case "text", "reasoning":
-			if !ended || part.Synthetic || part.Ignored {
+			if info.Mode == Compaction || !ended || part.Synthetic || part.Ignored {
 				continue
 			}
 			f.sent[part.ID] = sentAll
@@ -448,20 +451,20 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	if state.Time != nil {
 		start, end = state.Time.Start, state.Time.End
 	}
+	var input any
+	_ = json.Unmarshal(state.Input, &input)
 	if f.agent == "" {
-		var raw any
-		_ = json.Unmarshal(state.Input, &raw)
-		f.noteChild(part, raw)
+		f.noteChild(part, input)
+	}
+	uses := toolUses(part.Tool, input)
+	if f.asks(part) {
+		uses = []use{{chat.QuestionTool, chat.QuestionInput(f.questions, questionsOf(state.Input))}}
 	}
 	if f.sent[part.ID] < sentCall {
-		var input any
-		_ = json.Unmarshal(state.Input, &input)
-		name, input := tool(part.Tool, input)
-		if f.asks(part) {
-			name, input = chat.QuestionTool, chat.QuestionInput(f.questions, questionsOf(state.Input))
+		for n, one := range uses {
+			input, cut := chat.CompactValue(one.input, chat.ToolInputMax)
+			say(useID(part.ID, n), start, chat.Block{Type: "tool_use", ID: useID(part.CallID, n), Name: one.name, Input: input, Truncated: cut})
 		}
-		input, cut := chat.CompactValue(input, chat.ToolInputMax)
-		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
 		f.sent[part.ID] = sentCall
 	}
 	if !hasEnded(part) {
@@ -477,12 +480,14 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 		}
 	}
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
-	f.add(chat.Entry{
-		Type: "user", UUID: part.ID + ":result", Timestamp: stamp(end),
-		Message: chat.Message{Role: "user", Content: []chat.Block{{
-			Type: "tool_result", ToolUseID: part.CallID, IsError: failed(part), Content: text, Truncated: cut,
-		}}},
-	})
+	for n := range uses {
+		f.add(chat.Entry{
+			Type: "user", UUID: useID(part.ID, n) + ":result", Timestamp: stamp(end),
+			Message: chat.Message{Role: "user", Content: []chat.Block{{
+				Type: "tool_result", ToolUseID: useID(part.CallID, n), IsError: failed(part), Content: text, Truncated: cut,
+			}}},
+		})
+	}
 }
 
 // hasEnded reports whether a call has its result.
