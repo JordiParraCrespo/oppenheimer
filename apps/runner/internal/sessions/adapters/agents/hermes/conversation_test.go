@@ -610,9 +610,9 @@ func TestAHermesChatWhoseFirstReadFailsStillGoesTailFirst(t *testing.T) {
 	path, db := home(t)
 	worktree, created := t.TempDir(), time.Now().Add(-time.Minute)
 	conversation(t, db, "long", "cli", worktree, created.Add(time.Second))
-	for range 100 {
-		message(t, db, "long", "user", "Fix the wallet test", nil)
-		message(t, db, "long", "assistant", "Fixed.", nil)
+	for i := range 100 {
+		message(t, db, "long", "user", "Fix test "+strconv.Itoa(i), nil)
+		message(t, db, "long", "assistant", "Fixed "+strconv.Itoa(i), nil)
 	}
 	exec(t, db, `ALTER TABLE messages RENAME TO busy`)
 	sink := &chattest.Recorder{}
