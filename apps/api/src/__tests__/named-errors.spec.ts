@@ -37,6 +37,7 @@ const ADOPTED: Readonly<Record<string, string>> = {
   'bots-chat/modules/places': 'bots',
   'sessions/modules/host-access': 'sessions',
   'sessions/modules/previews': 'sessions',
+  'sessions/modules/sharing': 'sessions',
 };
 
 const NAMED_IN = /-(errors\.factory|error\.util)\.ts$/;

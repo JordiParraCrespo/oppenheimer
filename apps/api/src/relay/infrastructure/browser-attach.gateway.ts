@@ -51,6 +51,8 @@ import {
   attachTicketKey,
   type SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
+import type { SessionShareAdmissionPort } from '../../sessions/modules/sharing/application/session-share-admission.port';
+import { SESSION_SHARE_ADMISSION } from '../../sessions/modules/sharing/sharing.di-tokens';
 import { SESSION_INTERACTION, SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
 import {
   attachmentCreditSender,
@@ -148,6 +150,8 @@ export class BrowserAttachGateway {
 
   constructor(
     private readonly cache: CacheService,
+    @Inject(SESSION_SHARE_ADMISSION)
+    private readonly shares: SessionShareAdmissionPort,
     @Inject(SESSION_LOOKUP)
     private readonly sessions: SessionLookupPort,
     @Inject(LINK_REGISTRY)
@@ -317,7 +321,7 @@ export class BrowserAttachGateway {
   ): Promise<AttachVerdict | null> {
     const viewer = await this.owners.findActiveOwner(share.viewerUserId);
     if (!viewer) return refuse('forbidden', ATTACH_CLOSE_CODES.FORBIDDEN);
-    const admitted = await this.sessions.shareAdmits(
+    const admitted = await this.shares.shareAdmits(
       share.shareId,
       claim.sessionId,
       claim.userId,
