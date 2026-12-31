@@ -1,17 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
-import {
-  type CreateSessionDto,
-  createSessionSchema,
-  SESSION_CHILD_MAX_DEPTH,
-  SESSION_CHILD_MAX_RUNNING,
-} from '@oppenheimer/shared';
+import { type CreateSessionDto, createSessionSchema } from '@oppenheimer/shared';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
 import { CreateSessionCommand } from '../../commands/create-session/create-session.command';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import {
+  isAtChildDepthLimit,
+  isAtRunningChildrenLimit,
+  spawnParentRefusal,
+} from '../../domain/launch/session-spawn.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
@@ -68,18 +68,12 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     const found = await this.sessions.findOneByIdForMachine(ask.parentSessionId);
     const parent = found.isSome() ? found.unwrap() : null;
     if (!parent || parent.hostId !== hostId) throw new SessionNotFoundError();
-    if (parent.state === 'resolved') throw new SessionAlreadyResolvedError();
-    if (parent.state !== 'open' || parent.stoppedAt !== null) {
-      throw new SessionParentNotRunningError();
-    }
-    if ((await this.depthOf(parent)) >= SESSION_CHILD_MAX_DEPTH) {
-      throw new SessionChildTooDeepError();
-    }
-    if (
-      (await this.sessions.countRunningChildrenForMachine(parent.id)) >= SESSION_CHILD_MAX_RUNNING
-    ) {
-      throw new SessionTooManyChildrenError();
-    }
+    const refusal = spawnParentRefusal(parent);
+    if (refusal === 'resolved') throw new SessionAlreadyResolvedError();
+    if (refusal === 'not-running') throw new SessionParentNotRunningError();
+    if (isAtChildDepthLimit(await this.depthOf(parent))) throw new SessionChildTooDeepError();
+    const running = await this.sessions.countRunningChildrenForMachine(parent.id);
+    if (isAtRunningChildrenLimit(running)) throw new SessionTooManyChildrenError();
 
     const userId = parent.createdByUserId;
     if (!(await this.workspaces.isMember(parent.organizationId, userId))) {
@@ -118,7 +112,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     let depth = 1;
     let next = parent.parentSessionId;
     // Bounded by the cap, so a cycle no write can make still ends.
-    while (next && depth < SESSION_CHILD_MAX_DEPTH) {
+    while (next && !isAtChildDepthLimit(depth)) {
       const above = await this.sessions.findOneByIdForMachine(next);
       if (above.isNone()) break;
       depth += 1;
