@@ -16,7 +16,11 @@ import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory'
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
-function setup(outcome?: unknown, hostOfSession: () => string | null = () => HOST) {
+function setup(
+  outcome?: unknown,
+  hostOfSession: () => string | null = () => HOST,
+  permission: BotToolContext['permission'] = 'auto',
+) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
@@ -26,7 +30,7 @@ function setup(outcome?: unknown, hostOfSession: () => string | null = () => HOS
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
-    permission: 'auto',
+    permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
     clock: CALL_CLOCK,
@@ -68,6 +72,21 @@ describe('terminal tools', () => {
     expect(asked.summary).toBe(`Type \`ssh build-02\` then Enter in terminal ${SESSION}`);
     expect(asked.subject).toMatchObject({ kind: 'session', key: SESSION });
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: words about a terminal the bot typed into with no line in
+  // the chat saying which, or with one for typing its host refused.
+  it.each([
+    ['it answered', undefined, SESSION],
+    ['its host went quiet, maybe after typing', { kind: 'timed_out' }, SESSION],
+    ['it failed, maybe after typing', { kind: 'failed', code: 'TMUX_001' }, SESSION],
+    ['its host refused', { kind: 'failed', code: 'SESS_003' }, undefined],
+    ['its host is offline', { kind: 'host_offline' }, undefined],
+    ['its runner is too old', { kind: 'not_supported' }, undefined],
+  ])('hands the chat the terminal it may have typed into: %s', async (_, outcome, named) => {
+    const typing = { session_id: SESSION, text: 'ls', keys: ['Enter'] };
+    const typed = await setup(outcome, undefined, 'full').call('type_in_terminal', typing);
+    expect(typed.data?.sessionId).toBe(named);
   });
 
   // Reading types nothing, so it runs at once, waiting the default.

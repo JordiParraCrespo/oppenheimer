@@ -43,7 +43,7 @@ export interface BotApprovalProps {
   status: BotApprovalStatus;
   /** The tool's answer once it ran on a yes; null before, and for a no. */
   result: string | null;
-  /** The session the call started when it ran on the yes (`sessions_start`); null when it started none. */
+  /** The session the call started, wrote to or answered when it ran on the yes; null when it reached none. */
   sessionId: string | null;
   /** The person's note with a no. */
   note: string | null;
@@ -272,7 +272,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
 
   /**
    * What the call answered when it ran on the yes, and the session it
-   * started; an error ends it `failed`, having started none. Once.
+   * reached; an error ends it `failed`, having reached none. Once.
    */
   recordResult(result: string, failed: boolean, sessionId: string | null = null): void {
     if (!this.running) {

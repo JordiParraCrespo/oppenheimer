@@ -28,7 +28,7 @@ export interface BotToolStep {
   /** What it answered, cut to `BOT_TOOL_OUTPUT_MAX`; null while it runs. */
   output: string | null;
   isError: boolean;
-  /** The session the call started (`sessions_start`), for the chat to open; null for any other. */
+  /** The session the call reached (`BotToolAnswer.sessionId`), for the chat to name and open; null for any other. */
   sessionId: string | null;
   /** The children a `delegate` call ran, as they ended; null for any other call, and while it runs. */
   subagents: BotSubagentRun[] | null;

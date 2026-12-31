@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_TURN_FAILURES } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -19,7 +20,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 @Check('CHK_bot_turn_time_status', `"status" IN ('completed', 'cancelled', 'failed')`)
 @Check(
   'CHK_bot_turn_time_failure',
-  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other'))`,
+  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN (${sqlList(BOT_TURN_FAILURES)}))`,
 )
 @Check(
   'CHK_bot_turn_time_active',

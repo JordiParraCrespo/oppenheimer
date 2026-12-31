@@ -2198,9 +2198,11 @@
         "loop": "Este turno repetía llamadas que no cambiaban nada, así que se ha detenido. Volver a enviarlo no servirá: di qué hacer de otra forma.",
         "adrift": "Este turno hizo 50 llamadas a herramientas sin decir nada, así que se ha detenido. Volver a enviarlo no servirá: acota la tarea o di qué hacer ahora.",
         "interrupted": "Este turno se interrumpió antes de terminar. Al volver a enviarlo, se ejecuta.",
-        "storage": "No pudimos guardar este turno, así que se detuvo: el fallo es nuestro, no de {{provider}}. Vuelve a intentarlo en un momento."
+        "storage": "No pudimos guardar este turno, así que se detuvo: el fallo es nuestro, no de {{provider}}. Vuelve a intentarlo en un momento.",
+        "host_blocked": "La máquina principal de este bot no da a los bots una terminal completa, así que el turno no llegó a empezar. Volver a enviarlo no servirá hasta que esa máquina lo permita o el bot trabaje en Oppenheimer."
       },
       "openProviders": "Abrir Proveedores de modelos",
+      "openHomeHost": "Abrir Máquina principal",
       "errorDetails": "Mostrar detalles",
       "errorLess": "Mostrar menos",
       "retry": "Reintentar",
@@ -5239,6 +5241,7 @@
           "adrift": "a la deriva",
           "interrupted": "interrumpido",
           "storage": "no se pudo guardar",
+          "host_blocked": "bloqueado por el host",
           "other": "otro"
         },
         "fixes": {
@@ -5255,6 +5258,7 @@
           "adrift": "El bot seguía llamando a herramientas sin decir nada. Acota la tarea o di qué hacer ahora.",
           "interrupted": "El proceso que lo ejecutaba se detuvo. Envíalo de nuevo.",
           "storage": "No pudimos guardar lo que hizo el turno. Envíalo de nuevo.",
+          "host_blocked": "La máquina principal del bot no da a los bots una terminal completa. Ejecuta allí runner exec mode full o haz que el bot trabaje en Oppenheimer.",
           "other": "Sin causa conocida. La línea del turno en el chat da más detalle."
         },
         "none": "Ningún turno de bot terminó en este periodo."

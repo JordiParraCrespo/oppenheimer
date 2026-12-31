@@ -17,7 +17,7 @@
   "apps/api/src/bots-chat/domain/approvals/bot-rule-review.policy.ts": 3,
   "apps/api/src/bots-chat/domain/tools/bot-prompt.policy.ts": 1,
   "apps/api/src/bots-chat/infrastructure/bot-routine-target.adapter.ts": 1,
-  "apps/api/src/bots-chat/infrastructure/relay-bot-turn.adapter.ts": 12,
+  "apps/api/src/bots-chat/infrastructure/relay-bot-turn.adapter.ts": 11,
   "apps/api/src/bots-chat/modules/mail/application/bot-mail-tools.factory.ts": 1,
   "apps/api/src/cloud-agents/application/cloud-agent-provider.registry.ts": 1,
   "apps/api/src/config/boot-migrations.ts": 1,

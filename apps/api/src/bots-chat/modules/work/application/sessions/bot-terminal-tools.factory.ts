@@ -30,7 +30,12 @@ import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
-import { describeTerminal, terminalRefusal, terminalTypeSummary } from './bot-terminal.policy';
+import {
+  describeTerminal,
+  mayHaveTyped,
+  terminalRefusal,
+  terminalTypeSummary,
+} from './bot-terminal.policy';
 import {
   DEFAULT_TERMINAL_WAIT_SECONDS,
   type TerminalToolInput,
@@ -201,7 +206,9 @@ export class BotTerminalToolsFactory implements BotToolArea {
             promptText('sessions/tools-terminal.type-in-terminal-nothing-type-give'),
           );
         }
-        return this.answer(context, input);
+        const outcome = await this.drive(context, input);
+        const answer = await this.answer(context, input.session_id, outcome);
+        return mayHaveTyped(outcome) ? { ...answer, sessionId: input.session_id } : answer;
       },
     });
   }
@@ -215,19 +222,20 @@ export class BotTerminalToolsFactory implements BotToolArea {
         terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
       }),
       input: z.object({ session_id: sessionId, ...waitFields }),
-      run: (input, context) => this.answer(context, input),
+      run: async (input, context) =>
+        this.answer(context, input.session_id, await this.drive(context, input)),
     });
   }
 
   /** A drive's answer, with why its host did not do it, and the switch that would let it through when that is what refused it. */
   private async answer(
-    context: BotToolCallContext & { approvalId?: string },
-    input: TerminalToolInput & { session_id: string },
+    context: BotToolCallContext,
+    sessionId: string,
+    outcome: SessionTerminalOutcome,
   ): Promise<BotToolAnswer> {
-    const outcome = await this.drive(context, input);
-    const content = describeTerminal(outcome, input.session_id);
+    const content = describeTerminal(outcome, sessionId);
     if (outcome.kind === 'screen') return { content };
-    const host = await this.hosts.ofSession(context, input.session_id);
+    const host = await this.hosts.ofSession(context, sessionId);
     const refusal = terminalRefusal(outcome);
     if (host) return hostAnswer(content, outcome, host, { refusal });
     // No host to name: it has none and was refused here, or it cannot be read any more.

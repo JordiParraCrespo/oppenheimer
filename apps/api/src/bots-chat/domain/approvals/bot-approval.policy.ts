@@ -160,7 +160,8 @@ const EVENT_OUTCOMES: Partial<Record<BotApprovalEntity['status'], BotEventOutcom
 
 /**
  * What the chat draws for a decided approval, without reading the event's
- * words: with the session the approved call started, so the line links to it.
+ * words: with the session the approved call started, wrote to or answered, so
+ * the chat links to it.
  */
 export function approvalEventOf(approval: BotApprovalEntity): BotApprovalEvent {
   return {

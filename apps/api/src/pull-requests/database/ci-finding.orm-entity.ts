@@ -1,4 +1,4 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
   CI_FINDING_ACTIONS,
   CI_FINDING_CHECK_MAX,
@@ -18,11 +18,6 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-
-/** A closed set as SQL, from the shared constants the schema reads too. */
-function sqlList(values: readonly string[]): string {
-  return values.map((value) => `'${value}'`).join(', ');
-}
 
 /**
  * What one failing check on a pull request's head came to
