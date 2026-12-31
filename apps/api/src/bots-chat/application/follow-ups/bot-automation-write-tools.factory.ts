@@ -225,16 +225,17 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
 
   /** One of the workspace's session automations; a routine, or none, is refused by id. */
   private async sessionAutomation(automationId: string, context: BotToolCallContext) {
-    const refusal = () =>
+    const refusal = (cause?: unknown) =>
       new BotToolRefusal(
         promptText('routines/tools-automation-write.automations-run-not-one', { id: automationId }),
+        { cause },
       );
     const detail = await this.queryBus
       .execute<FindAutomationQuery, AutomationDetail>(
         new FindAutomationQuery({ scope: context.owner, automationId }),
       )
-      .catch(() => {
-        throw refusal();
+      .catch((error: unknown) => {
+        throw refusal(error);
       });
     if (detail.automation.target.kind !== 'session') throw refusal();
     return detail.automation;

@@ -1178,8 +1178,12 @@ describe('BotSessionToolsFactory', () => {
     // What breaks this: a batch that raises one card per session again, so
     // the person approves seven cards to start seven sessions.
     it('asks once under Auto, one card naming every session, and starts nothing', async () => {
-      const { commandBus, approvals, call } = setup('auto');
+      const { queryBus, commandBus, approvals, call } = setup('auto');
       await call('sessions_start', { sessions: batch(3) });
+      // The host they share is asked its name once.
+      expect(
+        queryBus.execute.mock.calls.filter(([query]) => query instanceof FindHostQuery),
+      ).toHaveLength(1);
       expect(approvals.request).toHaveBeenCalledTimes(1);
       expect(approvals.request.mock.calls[0][0]).toMatchObject({
         tool: 'sessions_start',
