@@ -9,10 +9,18 @@ import { Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
+import {
+  Clock,
+  ClockModule,
+  Duration,
+  FakeClock,
+  systemClock,
+  Time,
+} from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Queue } from 'bullmq';
 import express from 'express';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { ProfileModule } from '../../profile/profile.module';
 import { EmailProcessor } from '../infrastructure/email.processor';
@@ -50,11 +58,14 @@ const { BULL_BOARD_MIN_PASSWORD_LENGTH, setupBullBoard } = await import(
 const redis = { connection: redisFake(), skipVersionCheck: true };
 
 /** An application with the `webhook` and `email` queues registered, over an Express that mounts nothing. */
-async function app() {
+async function app(clock: Clock = systemClock) {
   const queues = ['webhook', 'email'].map((name) => new Queue(name, redis));
   const moduleRef = await Test.createTestingModule({
     imports: [DiscoveryModule],
-    providers: queues.map((queue) => ({ provide: getQueueToken(queue.name), useValue: queue })),
+    providers: [
+      ...queues.map((queue) => ({ provide: getQueueToken(queue.name), useValue: queue })),
+      { provide: Clock, useValue: clock },
+    ],
   }).compile();
   return { ...applicationOf(moduleRef), queues };
 }
@@ -92,7 +103,7 @@ describe('setupBullBoard', () => {
   // Regression: a list kept by hand in `main.ts` showed 10 of the 20 queues.
   it('shows every queue of the API', async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [BullModule.forRoot(redis), QueueModule],
+      imports: [ClockModule, BullModule.forRoot(redis), QueueModule],
     })
       .overrideModule(ProfileModule)
       .useModule(ProfileStubModule)
@@ -230,8 +241,14 @@ describe('setupBullBoard', () => {
       return r;
     }
 
-    async function mounted(options: { maxTrackedClients?: number } = {}): Promise<Middleware> {
-      const { instance, use } = await app();
+    async function mounted({
+      clock,
+      ...options
+    }: {
+      maxTrackedClients?: number;
+      clock?: Clock;
+    } = {}): Promise<Middleware> {
+      const { instance, use } = await app(clock);
       setupBullBoard(instance, { auth, ...options });
       return use.mock.calls[0]?.[1] as Middleware;
     }
@@ -245,10 +262,6 @@ describe('setupBullBoard', () => {
       middleware({ ip, headers: { authorization: basic('operator', pass) } }, response, next);
       return { status: response.statusCode, headers: response.headers, next };
     }
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
 
     it('answers 429 with Retry-After from the eleventh failure, without checking the credentials', async () => {
       const middleware = await mounted();
@@ -274,12 +287,16 @@ describe('setupBullBoard', () => {
     });
 
     it('lets the address in again once the window has passed', async () => {
-      vi.useFakeTimers();
-      const middleware = await mounted();
+      const clock = new FakeClock(Time.fromDate(new Date('2027-01-01T12:00:00.000Z')));
+      const middleware = await mounted({ clock });
       for (let i = 0; i < 11; i += 1) attempt(middleware, '203.0.113.7');
-      expect(attempt(middleware, '203.0.113.7', auth.password).status).toBe(429);
+      expect(attempt(middleware, '203.0.113.7').headers['Retry-After']).toBe('900');
 
-      vi.advanceTimersByTime(15 * 60_000);
+      clock.advance(Duration.milliseconds(Duration.minutes(15).toMilliseconds() - 1));
+      const last = attempt(middleware, '203.0.113.7', auth.password);
+      expect([last.status, last.headers['Retry-After']]).toEqual([429, '1']);
+
+      clock.advance(Duration.milliseconds(1));
 
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
     });

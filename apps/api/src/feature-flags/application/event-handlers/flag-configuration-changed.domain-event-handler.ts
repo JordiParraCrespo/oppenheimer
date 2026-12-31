@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import type { FlagChangeRepositoryPort } from '../../database/flag-change.repository.port';
 import { FlagConfigurationChangedDomainEvent } from '../../domain/events/flag-configuration-changed.domain-event';
 import { FLAG_CHANGE_REPOSITORY, FLAG_SNAPSHOT } from '../../feature-flags.di-tokens';
@@ -23,6 +24,7 @@ export class FlagConfigurationChangedDomainEventHandler {
     private readonly changes: FlagChangeRepositoryPort,
     @Inject(FLAG_SNAPSHOT)
     private readonly snapshot: FlagSnapshotPort,
+    private readonly clock: Clock,
   ) {}
 
   // `suppressErrors: false`: by default Nest logs a listener's rejection and
@@ -38,7 +40,7 @@ export class FlagConfigurationChangedDomainEventHandler {
       comment: event.comment ?? null,
       before: event.before ?? null,
       after: event.after ?? null,
-      createdAt: new Date(event.metadata?.timestamp ?? Date.now()),
+      createdAt: new Date(event.metadata?.timestamp ?? this.clock.now().toEpochMilliseconds()),
     });
     await this.snapshot.reload();
   }

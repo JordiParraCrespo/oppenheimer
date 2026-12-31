@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
@@ -12,6 +13,8 @@ import { FeatureFlagErrors } from '../../../domain/feature-flags.errors';
 import { FlagSegmentEntity } from '../../../domain/flag-segment.entity';
 import { UpdateFeatureFlagCommand } from '../update-feature-flag.command';
 import { UpdateFeatureFlagCommandHandler } from '../update-feature-flag.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const manager = entityManagerFake({});
 
@@ -38,7 +41,11 @@ describe('UpdateFeatureFlagCommandHandler', () => {
         ),
       ],
     });
-    handler = new UpdateFeatureFlagCommandHandler(flags, segments);
+    handler = new UpdateFeatureFlagCommandHandler(
+      flags,
+      segments,
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const command = (overrides: Partial<UpdateFeatureFlagCommand> = {}) =>
@@ -72,6 +79,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
     const saved = flags.save.mock.calls[0]?.[0];
     expect(saved.key).toBe('api_token_creation');
     expect(saved.rules).toHaveLength(1);
+    expect(saved.updatedAt).toEqual(NOW);
     expect(saved.domainEvents).toHaveLength(1);
     // Read and written on the transaction that holds the lock.
     expect(segments.findAll).toHaveBeenCalledWith(manager);

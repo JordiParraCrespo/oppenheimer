@@ -1,0 +1,60 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { FEATURE_FLAG_KEYS, type FlagDefinition } from '@oppenheimer/shared/feature-flags';
+import { None } from 'oxide.ts';
+import { describe, expect, it } from 'vitest';
+import { FeatureFlagResponseMapper } from '../dtos/feature-flag-response.mapper';
+import { FindFeatureFlagQuery } from '../queries/find-feature-flag/find-feature-flag.query';
+import { FindFeatureFlagQueryHandler } from '../queries/find-feature-flag/find-feature-flag.query-handler';
+import { FindFeatureFlagsQueryHandler } from '../queries/find-feature-flags/find-feature-flags.query-handler';
+import { featureFlagRepositoryFake } from './feature-flags-ports.spec-support';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
+/**
+ * Whether a flag is shown as past its expiry: from the UTC day its catalog
+ * entry names, as of the instant the flag was read. An `ops` flag never is.
+ */
+describe('A flag past its expiry', () => {
+  const release: FlagDefinition = {
+    description: 'A release flag',
+    kind: 'release',
+    owner: 'platform',
+    type: 'boolean',
+    defaultValue: true,
+    client: false,
+    expiresAt: '2027-01-31',
+  };
+  const expiredAt = (definition: FlagDefinition, at: string) =>
+    new FeatureFlagResponseMapper().toFlagResponse(
+      'api_token_creation',
+      definition,
+      undefined,
+      new Date(at),
+    ).expired;
+
+  it('expires as the day it names begins, in UTC', () => {
+    expect(expiredAt(release, '2027-01-30T23:59:59.999Z')).toBe(false);
+    expect(expiredAt(release, '2027-01-31T00:00:00.000Z')).toBe(true);
+  });
+
+  it('never expires as an ops flag, or with no expiry', () => {
+    expect(expiredAt({ ...release, kind: 'ops' }, '2028-01-01T00:00:00.000Z')).toBe(false);
+    expect(expiredAt({ ...release, expiresAt: undefined }, '2028-01-01T00:00:00.000Z')).toBe(false);
+  });
+
+  it('is dated by when it was read, for one flag and for the list', async () => {
+    const flags = featureFlagRepositoryFake({
+      findAll: async () => [],
+      findOneByKey: async () => None,
+    });
+    const clock = new FakeClock(Time.fromDate(NOW));
+
+    const one = await new FindFeatureFlagQueryHandler(flags, clock).execute(
+      new FindFeatureFlagQuery('api_token_creation'),
+    );
+    const all = await new FindFeatureFlagsQueryHandler(flags, clock).execute();
+
+    expect(one).toEqual({ key: 'api_token_creation', entity: undefined, readAt: NOW });
+    expect(all).toEqual(FEATURE_FLAG_KEYS.map((key) => ({ key, entity: undefined, readAt: NOW })));
+  });
+});

@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
@@ -9,6 +9,8 @@ import { UserErrors } from '../../../../users/domain/user.errors';
 import { Email } from '../../../../users/domain/value-objects/email.value-object';
 import { UpdateProfileCommand } from '../update-profile.command';
 import { UpdateProfileCommandHandler } from '../update-profile.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(): UserEntity {
   return UserEntity.create({
@@ -48,6 +50,7 @@ describe('UpdateProfileCommandHandler', () => {
     service = new UpdateProfileCommandHandler(
       userRepositoryFake(repo),
       sessionCacheFake(sessionCache),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -78,6 +81,7 @@ describe('UpdateProfileCommandHandler', () => {
 
     expect(user.firstName).toBe('Adrián');
     expect(user.jobTitle).toBe('SEO lead');
+    expect(user.updatedAt).toEqual(NOW);
     expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
   });
 
@@ -143,7 +147,7 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('clears the username when sent null', async () => {
-    user.updateProfile({ username: 'adri' });
+    user.updateProfile({ username: 'adri' }, NOW);
 
     await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: null }));
 

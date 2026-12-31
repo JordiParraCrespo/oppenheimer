@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
@@ -12,7 +13,7 @@ import { DelegatedSessionAdapter } from '../infrastructure/delegated-session.ada
 export function delegatedSessionAdapterFake(answers: Partial<DelegatedSessionAdapter> = {}) {
   const fake = fakeOf<DelegatedSessionAdapter>('DelegatedSessionAdapter');
   return fake.track(
-    Object.assign(new DelegatedSessionAdapter(memoryCacheFake()), {
+    Object.assign(new DelegatedSessionAdapter(memoryCacheFake(), systemClock), {
       resolveSessionToken: vi.fn(
         answers.resolveSessionToken ?? fake.unexpected('resolveSessionToken'),
       ),

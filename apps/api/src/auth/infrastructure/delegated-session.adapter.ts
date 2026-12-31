@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
@@ -72,7 +72,10 @@ interface CachedDelegatedSession {
 export class DelegatedSessionAdapter implements DelegatedSessionPort {
   private readonly logger = new Logger(DelegatedSessionAdapter.name);
 
-  constructor(private readonly cache: CacheService) {}
+  constructor(
+    private readonly cache: CacheService,
+    private readonly clock: Clock,
+  ) {}
 
   async resolveSessionToken(options: DelegatedSessionRequest): Promise<string | null> {
     const key = this.sessionKey(options.credentialId);
@@ -98,7 +101,8 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
 
     try {
       const context = await auth.$context;
-      const expiresAt = Time.now().add(Duration.seconds(SESSION_TTL_SECONDS)).toDate();
+      const now = this.clock.now();
+      const expiresAt = now.add(Duration.seconds(SESSION_TTL_SECONDS)).toDate();
       const session = await context.internalAdapter.createSession(
         options.userId,
         true,
@@ -129,7 +133,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
           ),
         );
 
-      await this.retireSuperseded(options.credentialId, options.userId, session.token);
+      await this.retireSuperseded(options.credentialId, options.userId, session.token, now);
 
       return session.token;
     } catch (error) {
@@ -150,6 +154,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
     credentialId: string,
     userId: string,
     keepToken: string,
+    now: Time,
   ): Promise<void> {
     try {
       const context = await auth.$context;
@@ -159,7 +164,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
         delegatedCredentialId?: string | null;
       })[];
 
-      const retireBefore = Time.now().subtract(Duration.seconds(RETIREMENT_GRACE_SECONDS));
+      const retireBefore = now.subtract(Duration.seconds(RETIREMENT_GRACE_SECONDS));
       const superseded = sessions
         .filter(
           (session) =>

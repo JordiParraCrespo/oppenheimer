@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `better-auth.config` opens a real Postgres pool at import time, so mock it
@@ -35,6 +36,8 @@ import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 import { AdminNotAllowedError } from '../admin-error.util';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
   cookie: 'session=abc',
@@ -63,6 +66,7 @@ describe('AdminAuthGateway', () => {
     gateway = new AdminAuthGateway(
       delegatedSessions,
       configStub({ admin: { sessionPageSize: 3 } }),
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 

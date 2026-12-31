@@ -31,7 +31,7 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     findOneById: vi.fn(async (userId: string) => {
       if (options.remoteControl === null) return None;
       const saved = UserSettingsEntity.createDefault(userId);
-      saved.setClaudeRemoteControl(options.remoteControl);
+      saved.setClaudeRemoteControl(options.remoteControl, new Date());
       return Some(saved);
     }),
   };

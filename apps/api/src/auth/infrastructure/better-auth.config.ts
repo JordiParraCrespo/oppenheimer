@@ -232,6 +232,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user }) => {
       try {
         await dispatchFromAuthHookOrFail(
+          // allow(clock-not-injected): Better Auth is configured at module scope, where no Clock is injected
           new CompletePasswordResetCommand({ userId: user.id, resetAt: new Date() }),
           {
             description: 'revoke the credentials of an account whose password was reset',

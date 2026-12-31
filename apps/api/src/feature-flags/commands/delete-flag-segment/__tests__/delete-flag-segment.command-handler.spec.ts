@@ -77,6 +77,7 @@ describe('DeleteFlagSegmentCommandHandler', () => {
         fallthrough: { value: true },
       },
       { actorId: null },
+      new Date(),
     );
     flags.findAll.mockResolvedValue([flag]);
 

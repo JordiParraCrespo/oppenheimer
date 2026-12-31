@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
@@ -9,6 +9,8 @@ import { RoleErrors } from '../../../domain/role.errors';
 import { Permission } from '../../../domain/value-objects/permission.value-object';
 import { UpdateRoleCommand } from '../update-role.command';
 import { UpdateRoleCommandHandler } from '../update-role.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const MANAGE_ALL = { action: 'manage', subject: 'all' } as const;
 
@@ -50,7 +52,11 @@ describe('UpdateRoleCommandHandler', () => {
       assertGrantable: async () => undefined,
       assertCanModify: async () => undefined,
     });
-    service = new UpdateRoleCommandHandler(roleRepositoryFake(repo), policy);
+    service = new UpdateRoleCommandHandler(
+      roleRepositoryFake(repo),
+      policy,
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const ACTOR = { id: 'actor-1', role: 'admin', organizationId: 'org-1' };
@@ -101,6 +107,7 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(id).toBe('role-1');
     expect(role.description).toBe('Updated');
+    expect(role.updatedAt).toEqual(NOW);
     expect(repo.edit).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'role-1' }),
       expect.any(Function),

@@ -7,6 +7,8 @@ import {
   type UserSettingsProps,
 } from '../domain/user-settings.entity';
 
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+
 const SAVED: ReplaceableUserSettings = {
   theme: 'dark',
   locale: 'en',
@@ -39,7 +41,7 @@ describe('UserSettingsEntity', () => {
     // module-level defaults, silently changing what every later account starts
     // with.
     const settings = UserSettingsEntity.createDefault('user-uuid');
-    settings.update(SAVED);
+    settings.update(SAVED, NOW);
 
     expect(DEFAULT_USER_SETTINGS.theme).toBe('system');
     expect(UserSettingsEntity.createDefault('other').theme).toBe('system');
@@ -47,7 +49,7 @@ describe('UserSettingsEntity', () => {
 
   it('replaces every preference on update', () => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
-    settings.update(SAVED);
+    settings.update(SAVED, NOW);
 
     expect(settings.theme).toBe('dark');
     expect(settings.locale).toBe('en');
@@ -56,7 +58,11 @@ describe('UserSettingsEntity', () => {
     expect(settings.productUpdates).toBe(true);
   });
 
-  it('touches updatedAt on update', () => {
+  it.each<[string, (settings: UserSettingsEntity) => void]>([
+    ['the preferences', (settings) => settings.update(SAVED, NOW)],
+    ['the idle threshold', (settings) => settings.setAttentionIdleSeconds(300, NOW)],
+    ['the Remote Control switch', (settings) => settings.setClaudeRemoteControl(true, NOW)],
+  ])('dates a change of %s by the instant it is told', (_what, change) => {
     const settings = UserSettingsEntity.create({
       id: 'user-uuid',
       createdAt: new Date('2020-01-01'),
@@ -64,9 +70,9 @@ describe('UserSettingsEntity', () => {
       props: { ...DEFAULT_USER_SETTINGS, claudeRemoteControl: false, attentionIdleSeconds: 60 },
     });
 
-    settings.update(SAVED);
+    change(settings);
 
-    expect(settings.updatedAt.getTime()).toBeGreaterThan(new Date('2020-01-01').getTime());
+    expect(settings.updatedAt).toEqual(NOW);
   });
 
   it.each([
@@ -76,7 +82,7 @@ describe('UserSettingsEntity', () => {
   ])('rejects an unknown %s', (_field, props) => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
 
-    expect(() => settings.update(props as UserSettingsProps)).toThrow(refused);
+    expect(() => settings.update(props as UserSettingsProps, NOW)).toThrow(refused);
   });
 
   it('rejects an unknown value coming back out of the database', () => {
@@ -101,12 +107,12 @@ describe('UserSettingsEntity', () => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
     expect(settings.attentionIdleSeconds).toBe(60);
 
-    settings.setAttentionIdleSeconds(300);
-    settings.update(SAVED);
+    settings.setAttentionIdleSeconds(300, NOW);
+    settings.update(SAVED, NOW);
     expect(settings.attentionIdleSeconds).toBe(300);
 
-    expect(() => settings.setAttentionIdleSeconds(14)).toThrow(refused);
-    expect(() => settings.setAttentionIdleSeconds(601)).toThrow(refused);
+    expect(() => settings.setAttentionIdleSeconds(14, NOW)).toThrow(refused);
+    expect(() => settings.setAttentionIdleSeconds(601, NOW)).toThrow(refused);
   });
 
   // "Show sessions in the Claude app" is off for every account until it is
@@ -116,8 +122,8 @@ describe('UserSettingsEntity', () => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
     expect(settings.claudeRemoteControl).toBe(false);
 
-    settings.setClaudeRemoteControl(true);
-    settings.update(SAVED);
+    settings.setClaudeRemoteControl(true, NOW);
+    settings.update(SAVED, NOW);
 
     expect(settings.claudeRemoteControl).toBe(true);
   });
@@ -127,10 +133,10 @@ describe('UserSettingsEntity', () => {
   it('raises the change for the hosts only when the switch moves', () => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
 
-    settings.setClaudeRemoteControl(false);
+    settings.setClaudeRemoteControl(false, NOW);
     expect(settings.domainEvents).toEqual([]);
 
-    settings.setClaudeRemoteControl(true);
+    settings.setClaudeRemoteControl(true, NOW);
     expect(settings.domainEvents).toHaveLength(1);
     expect(settings.domainEvents[0]).toBeInstanceOf(ClaudeRemoteControlChangedDomainEvent);
     expect(settings.domainEvents[0]).toMatchObject({ aggregateId: 'user-uuid', enabled: true });

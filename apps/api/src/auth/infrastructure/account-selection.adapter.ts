@@ -1,5 +1,5 @@
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
-import type { AllExceptionsFilter } from '@oppenheimer/backend-core';
+import type { AllExceptionsFilter, Clock } from '@oppenheimer/backend-core';
 import { AppError } from '@oppenheimer/backend-core';
 import {
   ACCOUNT_HEADER,
@@ -77,9 +77,10 @@ type Next = (error?: unknown) => void;
  */
 export function betterAuthAccountSelection(
   problems: Pick<AllExceptionsFilter, 'toProblemDetails'>,
+  clock: Clock,
 ) {
   return accountSelection({
-    sessions: betterAuthDeviceSessions,
+    sessions: () => betterAuthDeviceSessions(clock.now()),
     refuse: (request, response, error) => {
       const problem = problems.toProblemDetails(error, { instance: request.url });
       response.statusCode = problem.status;

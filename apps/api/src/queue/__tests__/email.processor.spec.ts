@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError } from '@oppenheimer/backend-email';
 import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
@@ -10,6 +11,8 @@ import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { localeResolverFake } from '../../profile/__tests__/profile-collaborators.spec-support';
 import { EmailProcessor } from '../infrastructure/email.processor';
 import { EmailJobMapper } from '../infrastructure/email-job.mapper';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function setup() {
   const email = {
@@ -36,6 +39,7 @@ function setup() {
     localeResolverFake(locales),
     new EmailJobMapper(),
     queue,
+    new FakeClock(Time.fromDate(NOW)),
   );
   return { email, locales, processor, queue };
 }
@@ -44,7 +48,7 @@ describe('EmailProcessor', () => {
   it('holds the whole queue until the provider’s reset, without spending an attempt', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { email, processor, queue } = setup();
-    const resetAt = new Date(Date.now() + 30_000);
+    const resetAt = Time.fromDate(NOW).add(Duration.seconds(30)).toDate();
     email.sendWelcome.mockRejectedValue(
       new EmailRateLimitedError('quota of ana@example.com', resetAt),
     );
@@ -58,8 +62,7 @@ describe('EmailProcessor', () => {
         data: { to: 'ana@example.com', name: 'Ana' },
       } as Job),
     ).rejects.toThrow('bullmq:rateLimitExceeded');
-    expect(queue.rateLimit).toHaveBeenCalledWith(expect.any(Number));
-    expect(queue.rateLimit.mock.calls[0][0]).toBeGreaterThan(29_000);
+    expect(queue.rateLimit.mock.calls).toEqual([[30_000]]);
     // The provider's adapter only throws, so this is the refusal's one report.
     expect(warn.mock.calls).toStrictEqual([
       [
@@ -67,7 +70,7 @@ describe('EmailProcessor', () => {
           message: 'Email provider rate limit: holding the queue',
           jobId: 'job-9',
           jobName: 'welcome',
-          holdMs: queue.rateLimit.mock.calls[0][0],
+          holdMs: 30_000,
           resetAt: resetAt.toISOString(),
         },
       ],

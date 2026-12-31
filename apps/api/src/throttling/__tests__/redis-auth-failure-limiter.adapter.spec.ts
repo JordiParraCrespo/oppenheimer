@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { configStub } from '../../config/__tests__/config-stub';
@@ -30,10 +31,11 @@ describe('RedisAuthFailureLimiter', () => {
   let storage: RedisThrottlerStorage;
   let redis: ReturnType<typeof pipelinedRedis>;
   let limiter: RedisAuthFailureLimiter;
+  let clock: FakeClock;
 
   // The `throttling` section at its defaults unless a test passes its own.
   const build = (config: ConfigService = configStub()) =>
-    new RedisAuthFailureLimiter(storage, redis.client, config);
+    new RedisAuthFailureLimiter(storage, redis.client, config, clock);
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -45,6 +47,7 @@ describe('RedisAuthFailureLimiter', () => {
       timeToBlockExpire: 0,
     });
     redis = pipelinedRedis();
+    clock = new FakeClock(Time.fromDate(new Date('2027-01-01T12:00:00.000Z')));
     limiter = build();
   });
 
@@ -118,6 +121,13 @@ describe('RedisAuthFailureLimiter', () => {
 
     expect(redis.client.set).toHaveBeenCalledTimes(2);
     expect(redis.client.set).toHaveBeenCalledWith('throttle:auth-ok:cred:abc', '1', 'EX', 600);
+
+    clock.advance(Duration.milliseconds(Duration.minutes(5).toMilliseconds() - 1));
+    limiter.recordSuccess('cred:abc');
+    expect(redis.client.set).toHaveBeenCalledTimes(2);
+    clock.advance(Duration.milliseconds(1));
+    limiter.recordSuccess('cred:abc');
+    expect(redis.client.set).toHaveBeenCalledTimes(3);
   });
 
   it('warns once when it cannot count a refusal, never with the caller’s address', async () => {

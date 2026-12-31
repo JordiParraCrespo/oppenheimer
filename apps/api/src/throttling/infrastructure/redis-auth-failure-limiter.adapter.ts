@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, loggedError } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedError } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
@@ -35,6 +35,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
     private readonly storage: RedisThrottlerStorage,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly configService: ConfigService,
+    private readonly clock: Clock,
   ) {}
 
   recordFailure(ip: string): void {
@@ -52,7 +53,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
   }
 
   recordSuccess(credentialKey: string): void {
-    const now = Date.now();
+    const now = this.clock.now().toEpochMilliseconds();
     const last = this.vouched.get(credentialKey);
     if (last !== undefined && now - last < VOUCHER_REFRESH_MS) return;
 

@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import '@oppenheimer/env/load';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { ROLES, type Role } from '@oppenheimer/shared';
@@ -117,7 +118,7 @@ async function seed() {
       new SessionSelectionRepository(),
     ),
     roleRepository,
-    new BetterAuthSessionCacheAdapter(),
+    new BetterAuthSessionCacheAdapter(systemClock),
   );
 
   for (const seedUser of seedUsers) {
