@@ -44,6 +44,18 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     });
     task.actingAs(actor).expectVersion(changes.expectedVersion);
     const now = this.clock.now().toDate();
+    const refiled = changes.projectId !== undefined || changes.milestoneId !== undefined;
+    const filed = refiled
+      ? await this.filing.resolve(
+          scope,
+          { projectId: changes.projectId, milestoneId: changes.milestoneId },
+          { projectId: task.projectId, milestoneId: task.milestoneId },
+        )
+      : null;
+    // Filed first: each change is logged under the project the task is in as it is
+    // made, and Analytics takes a task's project from the last of them. One
+    // request's changes share an instant, so no order between them can be told later.
+    if (filed) task.file(filed.projectId, filed.milestoneId, now);
     task.edit(
       {
         title: changes.title,
@@ -58,20 +70,7 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     );
     // Giving it a TODO day takes up a task an agent made.
     if (changes.focusDate) task.triage(origin, now);
-    const refiled = changes.projectId !== undefined || changes.milestoneId !== undefined;
-    const filed = refiled
-      ? await this.filing.resolve(
-          scope,
-          { projectId: changes.projectId, milestoneId: changes.milestoneId },
-          { projectId: task.projectId, milestoneId: task.milestoneId },
-        )
-      : null;
-    // Read again: Analytics takes a task's project from its last change, by time
-    // and then by a random id, so a move dated with the edit above would half the
-    // time leave the task counted under the project it left.
-    const filedAt = this.clock.now().toDate();
-    if (filed) task.file(filed.projectId, filed.milestoneId, filedAt);
-    if (changes.blockedReason !== undefined) task.block(changes.blockedReason, filedAt);
+    if (changes.blockedReason !== undefined) task.block(changes.blockedReason, now);
     return this.tasks.saveFields(task);
   }
 }
