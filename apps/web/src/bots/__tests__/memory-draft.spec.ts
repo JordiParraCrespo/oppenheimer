@@ -166,6 +166,20 @@ describe('the memory as a document', () => {
     expect(isUnsaved(draftAfterSave(left, now, saved, second), stored)).toBe(false);
   });
 
+  it('leaves a line typed while a save was on its way where it was typed', () => {
+    const typed = typedLine(over(NO_DRAFT), 'c', 'Three!');
+    const sent = memorySave(typed, facts);
+    const draft = addedLine(over(typed), 'n', { content: 'New', tier: 'profile' }, 'a');
+    const saved = [fact('c', 'Three!', 'log', LATER)];
+    const now = [...facts.slice(0, 2), ...saved];
+    expect(texts(draftAfterSave(draft, facts, saved, sent), now)[0]).toEqual(['One', 'New', 'Two']);
+  });
+
+  it('gives up where a line was moved to along with the line', () => {
+    const draft = movedLine(over(NO_DRAFT), 'a', 'log', 'c');
+    expect(isUnsaved(withoutLines(draft, ['a']), facts)).toBe(false);
+  });
+
   it('has nothing left to save once a line under an empty one is stored', () => {
     const blank = addedLine(over(NO_DRAFT), 'e', { content: '', tier: 'profile' }, 'a');
     const draft = addedLine(over(blank), 'n', { content: 'New', tier: 'profile' }, 'e');
