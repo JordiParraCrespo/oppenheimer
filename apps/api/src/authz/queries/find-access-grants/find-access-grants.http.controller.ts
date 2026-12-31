@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -63,9 +63,6 @@ export class FindAccessGrantsHttpController {
     const result = await this.queryBus.execute<FindAccessGrantsQuery, Paginated<AccessGrantEntity>>(
       new FindAccessGrantsQuery({ scope, page: query.page, limit: query.limit }),
     );
-    return {
-      data: result.data.map((grant) => this.mapper.toResponse(grant)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toPageResponse(result);
   }
 }

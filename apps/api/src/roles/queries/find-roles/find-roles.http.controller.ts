@@ -1,7 +1,7 @@
 import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -59,9 +59,6 @@ export class FindRolesHttpController {
       new FindRolesQuery({ ...query, organizationId: tenantOrganizationIdOf(request) }),
     );
 
-    return {
-      data: result.data.map((role) => this.mapper.toResponse(role)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toNumberedPageResponse(result);
   }
 }
