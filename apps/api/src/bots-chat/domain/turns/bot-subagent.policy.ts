@@ -72,7 +72,7 @@ export function subagentEnd(
   said: string,
   failure: { error: string | null; started: boolean },
 ): Pick<BotSubagentRun, 'result' | 'cause'> {
-  if (status === 'failed' && failure.started && failure.error) {
+  if (status === 'failed' && failure.error) {
     return { result: cut(withWritten(failure.error, said), SUBAGENT_RESULT_MAX) };
   }
   const result = cut(said, SUBAGENT_RESULT_MAX);

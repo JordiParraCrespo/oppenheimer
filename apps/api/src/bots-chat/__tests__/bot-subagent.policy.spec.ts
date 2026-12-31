@@ -61,6 +61,7 @@ describe('bot subagent policy', () => {
       expect(report('Half way')).toContain(`${words}\n\nWhat it had written:\nHalf way`);
       expect(report('')).toContain(words);
       expect(report('')).not.toContain('What it had written');
+      expect(subagentReport([childOf({})])).toContain('(it said nothing)');
     },
   );
 

@@ -10,6 +10,7 @@ import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedCause } from '../../__tests__/coded-reason.spec-support';
 import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
+import { AutoReviewIncompleteError } from '../../domain/approvals/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
 import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
@@ -499,6 +500,18 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).not.toHaveBeenCalled();
     expect(result).toMatchObject({ isError: true });
+  });
+
+  it('says on the card that the call was too long to review whole, not that the review failed', async () => {
+    const { run, approvals, call } = setup();
+    const long = reviewer(async () => {
+      throw new AutoReviewIncompleteError();
+    });
+    await call({ task: 'deploy' }, { permission: 'auto', autoReviewer: long });
+    expect(run).not.toHaveBeenCalled();
+    expect(approvals.request).toHaveBeenCalledWith(
+      expect.objectContaining({ because: causeOf('autoTooLong') }),
+    );
   });
 
   it('raises the card when the review fails, never running the call unreviewed', async () => {

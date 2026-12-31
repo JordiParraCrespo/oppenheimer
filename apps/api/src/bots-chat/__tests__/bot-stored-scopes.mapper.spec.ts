@@ -195,6 +195,11 @@ describe('a stored word this build does not know', () => {
     const read = causeRead(known);
     expect(read.reviewCause).toEqual(known);
     expect(new BotApprovalMapper().toPersistence(read).reviewCause).toEqual(known);
+    // A NUL a rule carries would fail the insert.
+    const dirty = causeRead(causeOf('rulePaused', { rule: 'Ask\u0000 first' }));
+    expect(JSON.stringify(new BotApprovalMapper().toPersistence(dirty).reviewCause)).not.toContain(
+      'u0000',
+    );
     expect(causeRead({ ...known, code: 'from_later' as 'rulePaused' }).reviewCause).toBeNull();
     expect(causeRead(null).reviewCause).toBeNull();
   });
