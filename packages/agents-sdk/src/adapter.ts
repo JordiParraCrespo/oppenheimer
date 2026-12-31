@@ -5,6 +5,7 @@
  * loop guard asked. A host that only runs turns needs none of it.
  */
 export { LOOP_GUARD_DATA_KEY, ToolLoopGuard } from './bot/tool-loop-guard.js';
+export { failureOfKind } from './bot/turn-failure.js';
 export {
   BOT_ENGINE_WORKING_EVERY_MS,
   describeError,
@@ -17,4 +18,4 @@ export {
   type TurnSecrets,
   toAsync,
 } from './bot/turn-guard.js';
-export { isRequestRefusal } from './models/openai-errors.js';
+export { namedKindOf } from './models/openai-errors.js';

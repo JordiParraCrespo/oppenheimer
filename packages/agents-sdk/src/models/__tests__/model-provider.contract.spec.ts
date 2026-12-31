@@ -626,19 +626,43 @@ describe('provider error bodies', () => {
     expect(error).toMatchObject({ kind: 'context_too_long' });
   });
 
-  // What breaks this: a code the list does not know reads as `overloaded`, which
-  // the turn sends again, though the same request is refused the same way.
+  // What breaks this: a code the list does not know reads as `overloaded`: a refused
+  // request is sent again, a spent quota never hands over to the next key, and one
+  // asked to slow down ends as the provider being down. A code beats the words, so a
+  // limit on tokens a minute is not a full context; a wide code leaves it to them.
   it.each([
-    'cyber_policy',
-    'bio_policy',
-    'misalignment_policy_violation',
-    'image_content_policy_violation',
-    'image_too_large',
-    'invalid_prompt',
-  ])('reads a stream OpenAI failed with %s as bad_request, not to be sent again', async (code) => {
+    ...[
+      'cyber_policy',
+      'bio_policy',
+      'misalignment_policy_violation',
+      'image_content_policy_violation',
+      'invalid_prompt',
+      'invalid_image',
+      'invalid_image_format',
+      'invalid_base64_image',
+      'invalid_image_mode',
+      'invalid_image_url',
+      'image_too_large',
+      'image_too_small',
+      'image_parse_error',
+      'image_file_too_large',
+      'image_file_not_found',
+      'unsupported_image_media_type',
+      'empty_image_file',
+    ].map((code) => [code, 'Refused.', { kind: 'bad_request', retryable: false }] as const),
+    ['invalid_prompt', 'It asks about a context window.', { kind: 'bad_request' }],
+    ['failed_to_download_image', 'Refused.', { kind: 'overloaded', retryable: true }],
+    ['slow_down', 'Slow down.', { kind: 'rate_limited', outOfCredit: false, retryable: true }],
+    ['rate_limit_exceeded', 'Too many tokens per min.', { kind: 'rate_limited', retryable: true }],
+    ['insufficient_quota', 'Spent.', { kind: 'rate_limited', outOfCredit: true, retryable: false }],
+    ['authentication_error', 'Refused.', { kind: 'auth', retryable: false }],
+    ['invalid_request_error', 'Unknown field.', { kind: 'bad_request', retryable: false }],
+    ['invalid_request_error', "Over the model's maximum context.", { kind: 'context_too_long' }],
+    ['invalid_request_error', 'Incorrect API key provided.', { kind: 'auth' }],
+  ])('reads a stream OpenAI failed with %s, "%s", as its kind', async (code, message, named) => {
     const failed = {
       type: 'response.failed',
-      response: { status: 'failed', error: { code, message: 'This content was flagged.' } },
+      response: { status: 'failed', error: { code, message } },
     };
     server.answer({ body: `event: response.failed\ndata: ${json(failed)}\n\n` });
     const { done } = await collect(
@@ -647,7 +671,41 @@ describe('provider error bodies', () => {
         new AbortController().signal,
       ),
     );
-    expect(done.error).toMatchObject({ kind: 'bad_request', retryable: false });
+    expect(done.error).toMatchObject(named);
+  });
+
+  it.each([
+    ['INVALID_ARGUMENT', { kind: 'bad_request', retryable: false }],
+    ['UNAUTHENTICATED', { kind: 'auth', retryable: false }],
+    ['PERMISSION_DENIED', { kind: 'auth', retryable: false }],
+    ['RESOURCE_EXHAUSTED', { kind: 'rate_limited', retryable: true }],
+  ])("reads Gemini's %s in the stream as its kind", async (status, named) => {
+    const error = { code: 400, status, message: 'Refused.' };
+    server.answer({ body: `data: ${json({ error })}\n\n` });
+    const { done } = await collect(
+      createModelProvider({ provider: 'gemini', apiKey: KEY, baseUrl }).stream(
+        REQUEST,
+        new AbortController().signal,
+      ),
+    );
+    expect(done.error).toMatchObject(named);
+  });
+
+  // The code says more than the type, and an unknown code leaves it to the type.
+  it.each([
+    [{ code: 'insufficient_quota', type: 'rate_limit_error' }, true],
+    [{ code: 'a_new_code', type: 'rate_limit_error' }, false],
+  ])('reads the error %o by its code, then its type', async (named, outOfCredit) => {
+    const response = { status: 'failed', error: { ...named, message: 'Refused.' } };
+    const failed = json({ type: 'response.failed', response });
+    server.answer({ body: `event: response.failed\ndata: ${failed}\n\n` });
+    const { done } = await collect(
+      createModelProvider({ provider: 'openai', apiKey: KEY, baseUrl }).stream(
+        REQUEST,
+        new AbortController().signal,
+      ),
+    );
+    expect(done.error).toMatchObject({ kind: 'rate_limited', outOfCredit });
   });
 
   it('reads an in-stream error with a numeric code and no message as one of the list, not a crash', async () => {

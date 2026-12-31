@@ -481,6 +481,26 @@ describe('OpenAiBotEngine', () => {
     expect(done.rateLimit?.resetAt?.getTime()).toBeGreaterThanOrEqual(before + 30_000);
   });
 
+  it('keeps the reset of a request to slow down that came as a 503', async () => {
+    scripted(async function* () {
+      yield textDelta('Hi');
+      throw Object.assign(new Error('503 Slow down'), {
+        status: 503,
+        code: 'slow_down',
+        headers: new Headers({ 'retry-after': '30' }),
+      });
+    });
+    const before = Date.now();
+
+    const done = (await collect(new OpenAiBotEngine().run(request()))).at(-1) as {
+      failure?: string;
+      rateLimit?: { resetAt: Date | null };
+    };
+
+    expect(done.failure).toBe('rate_limit');
+    expect(done.rateLimit?.resetAt?.getTime()).toBeGreaterThanOrEqual(before + 30_000);
+  });
+
   it('leaves any other failure unmarked', async () => {
     scripted(async function* () {
       yield textDelta('Hi');
@@ -491,6 +511,18 @@ describe('OpenAiBotEngine', () => {
 
     expect(done).toMatchObject({ type: 'done', reason: 'failed' });
     expect(done).not.toHaveProperty('rateLimit');
+  });
+
+  // A Chat Completions-shaped error names itself in `type`, with no code and no status.
+  it('reads an error with only a type by that type', async () => {
+    scripted(async function* () {
+      yield textDelta('Hi');
+      throw Object.assign(new Error('Slow down'), { type: 'rate_limit_error', code: null });
+    });
+
+    const done = (await collect(new OpenAiBotEngine().run(request()))).at(-1);
+
+    expect(done).toMatchObject({ failure: 'rate_limit', rateLimit: { resetAt: null } });
   });
 
   // The chat says whether sending it again can help: a spent quota or a refused

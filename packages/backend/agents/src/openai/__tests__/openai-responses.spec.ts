@@ -619,16 +619,20 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
     ['context_length_exceeded', { failure: 'context' }],
     ['rate_limit_exceeded', { failure: 'rate_limit', rateLimit: { resetAt: null } }],
     ['slow_down', { failure: 'rate_limit', rateLimit: { resetAt: null } }],
+    ['overloaded_error', { failure: 'unavailable' }],
+    ['invalid_api_key', { failure: 'credential' }],
+    // A code we do not know leaves it to the error's type.
+    ['a_new_code', { failure: 'rate_limit', rateLimit: { resetAt: null } }, 'rate_limit_error'],
   ])(
     'reads a chatgpt stream the backend failed with %s by its code',
-    async (code, kind) => {
+    async (code, kind, type?: string) => {
       const flagged = 'This content was flagged (a placeholder of their words).';
       local.replies = [
         sse([
           started,
           {
             type: 'response.failed',
-            response: { ...failedResponse, error: { code, message: flagged } },
+            response: { ...failedResponse, error: { code, type, message: flagged } },
           },
         ]),
       ];

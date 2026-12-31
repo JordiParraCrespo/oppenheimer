@@ -85,8 +85,9 @@
   value describeError
   value failed
   value failureOf
+  value failureOfKind
   value guardTurn
-  value isRequestRefusal
   value messageParts
+  value namedKindOf
   value runTool
   value toAsync
