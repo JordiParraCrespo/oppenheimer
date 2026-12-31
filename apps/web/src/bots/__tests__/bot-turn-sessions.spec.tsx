@@ -79,6 +79,7 @@ function draw(
               current
               subagents={{}}
               images={() => null}
+              homeHostLink={<a href="/home-host" />}
             />
           </ToolCallsShownContext>
         </SessionBesideContext>
