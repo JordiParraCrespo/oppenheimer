@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { loggedError } from '@oppenheimer/backend-core';
+import { loggedError, unmappedIpAddress } from '@oppenheimer/backend-core';
 import { type AsnResponse, type CityResponse, open, type Reader } from 'maxmind';
 import type { IpGeolocation, IpGeolocationPort } from './ip-geolocation.port';
 
@@ -93,8 +93,8 @@ function bounded(value: string | undefined, max: number): string | null {
  * nothing else.
  */
 export function isPrivate(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped) return isPrivate(mapped[1]);
+  const unmapped = unmappedIpAddress(ip);
+  if (unmapped !== ip) return isPrivate(unmapped);
   if (isIP(ip) === 4) {
     const [a, b] = ip.split('.').map(Number);
     return (
