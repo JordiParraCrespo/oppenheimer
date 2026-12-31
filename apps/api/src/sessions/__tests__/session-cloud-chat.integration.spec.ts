@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
@@ -384,6 +385,29 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect((await chat.collectReply(cloudId))?.text).toBe('not yours to post');
     });
 
+    // What breaks this: a closed session still found by its claude.ai id, so the
+    // extension writes on its log, or posts to it a reply typed before the close.
+    it('neither finds nor posts to a session that was closed', async () => {
+      const scope = emptyScope(authorId, organizationId);
+      const ids = async () =>
+        (await sessions.findCloudByCloudIds(scope, [cloudSessionId])).map((work) => work.id);
+      await chat.addReply(organizationId, cloudId, authorId, 'Too late', new Date());
+      expect(await ids()).toEqual([cloudId]);
+
+      const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
+      await sessions.appendEvents(work, [
+        {
+          idempotencyKey: `closed:${randomUUID()}`,
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.CLOSED,
+          payload: {},
+        },
+      ]);
+
+      expect(await ids()).toEqual([]);
+      expect(await chat.claimRepliesForBrowser(organizationId, authorId, 60)).toEqual([]);
+    });
+
     it('hands a reply claude.ai refused back to the hook, and only the extension’s own claim', async () => {
       const reply = await chat.addReply(organizationId, cloudId, authorId, 'retry me', new Date());
       await chat.claimRepliesForBrowser(organizationId, authorId, 60);
@@ -521,7 +545,7 @@ describe('sessions: cloud chat replies (integration)', () => {
 
     it('finds the mark of the latest title from the conversation, past a person’s rename', async () => {
       const work = (await sessions.findOneByIdForMachine(cloudId)).unwrap();
-      expect(await sessions.findConversationNameMark(work)).toBeNull();
+      expect((await sessions.findConversationNameMark(work)).isNone()).toBe(true);
       const named = (key: string, payload: Record<string, unknown>) => ({
         idempotencyKey: key,
         source: 'api' as const,
@@ -534,7 +558,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         named('n3', { name: 'Mine' }),
       ]);
       // Breaks if the mark is read off the first title, or off a name the person typed.
-      expect(await sessions.findConversationNameMark(work)).toEqual({
+      expect((await sessions.findConversationNameMark(work)).unwrap()).toEqual({
         extent: 25,
         conversation: null,
       });

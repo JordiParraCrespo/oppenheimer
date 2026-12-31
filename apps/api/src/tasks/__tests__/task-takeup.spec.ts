@@ -86,8 +86,14 @@ describe('taking up a task', () => {
   });
 
   it('refuses a session that is not there, and a task the caller cannot find', async () => {
-    await expect(setup('session-not-found').link()).rejects.toMatchObject({ code: 'TASKS_005' });
-    await expect(setup('attached', false).link()).rejects.toMatchObject({ code: 'TASKS_001' });
-    await expect(setup('attached', false).triage()).rejects.toMatchObject({ code: 'TASKS_001' });
+    const noSession = setup('session-not-found');
+    await expect(noSession.link()).rejects.toMatchObject({ code: 'TASKS_005' });
+    expect(noSession.tasks.saveTriage).not.toHaveBeenCalled();
+
+    const noTask = setup('attached', false);
+    await expect(noTask.link()).rejects.toMatchObject({ code: 'TASKS_001' });
+    await expect(noTask.triage()).rejects.toMatchObject({ code: 'TASKS_001' });
+    expect(noTask.tasks.attach).not.toHaveBeenCalled();
+    expect(noTask.tasks.saveTriage).not.toHaveBeenCalled();
   });
 });

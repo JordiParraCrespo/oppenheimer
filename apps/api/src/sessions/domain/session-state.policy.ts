@@ -77,12 +77,15 @@ export const ENDED_SESSION_STATES = [
   'failed',
 ] as const satisfies readonly SessionState[];
 
+/** What an agent the screen manifest could read was seen doing. */
+export const READABLE_AGENT_STATES = ['working', 'blocked', 'idle', 'done'] as const;
+
 /**
  * What the screen manifest reports. An **input** to the derived group, never a
  * session state. `done` folds in with `idle` as "ready for a prompt";
  * `unknown` counts as not-ready and is what makes a launch look stuck.
  */
-export const AGENT_OBSERVED_STATES = ['working', 'blocked', 'idle', 'done', 'unknown'] as const;
+export const AGENT_OBSERVED_STATES = [...READABLE_AGENT_STATES, 'unknown'] as const;
 
 export type AgentObservedState = (typeof AGENT_OBSERVED_STATES)[number];
 

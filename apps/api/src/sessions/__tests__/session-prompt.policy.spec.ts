@@ -7,6 +7,7 @@ import {
   PROMPT_SUBMIT_GAP_MS,
   promptRefusal,
   promptTyping,
+  terminalPromptRefusal,
 } from '../domain/terminal/session-prompt.policy';
 
 /**
@@ -44,6 +45,20 @@ describe('promptRefusal', () => {
 
   it('does not count a person’s own task waiting to start as a prompt in flight', () => {
     expect(promptRefusal(open('idle'), { origin: 'person', state: 'queued' }, NOW)).toBeNull();
+  });
+});
+
+describe('terminalPromptRefusal', () => {
+  it('refuses a stopped session, whose agent is gone though it still reads open and at its prompt', () => {
+    const stopped = { ...open('idle'), stoppedAt: NOW };
+    expect(terminalPromptRefusal(stopped, null, NOW)).toContain('stopped');
+  });
+
+  it('asks the common rule of a session nobody stopped', () => {
+    expect(terminalPromptRefusal({ ...open('idle'), stoppedAt: null }, null, NOW)).toBeNull();
+    expect(terminalPromptRefusal({ ...open('working'), stoppedAt: null }, null, NOW)).toContain(
+      'working',
+    );
   });
 });
 

@@ -226,6 +226,14 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
   const statementsOf = async (run: () => Promise<unknown>): Promise<string[]> =>
     (await sentStatements(run)).map((statement) => statement.sql);
 
+  /** One entry of the runner's, as it reports a session's lifecycle. */
+  const reported = (kind: string, payload: Record<string, unknown> = {}) => ({
+    idempotencyKey: `${kind}:${randomUUID()}`,
+    source: 'runner' as const,
+    kind,
+    payload,
+  });
+
   const observed = (key: string) => ({
     idempotencyKey: key,
     source: 'runner' as const,
@@ -294,6 +302,41 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         [parent.id],
       );
       expect(count).toBe(SESSION_CHILD_MAX_RUNNING);
+    });
+
+    // What breaks this: a cap that counts only the children still starting, or one
+    // that counts a child whose agent is gone, so a parent runs out of places for good.
+    it('counts the open children under the cap, and not a failed, closed or stopped one', async () => {
+      const parent = session();
+      await repository.createIfUnclaimed(parent, requested());
+      const spawn = async () => {
+        const child = WorkSessionEntity.request({
+          organizationId,
+          projectId,
+          createdByUserId: userId,
+          hostId,
+          slug: mintSessionSlug(),
+          agent: 'claude-code',
+          idempotencyKey: `spawn:${randomUUID()}`,
+          child: { parentSessionId: parent.id, outliveParent: false, quiet: false, keep: false },
+        });
+        const { refused } = await repository.createIfUnclaimed(child, requested());
+        if (!refused) await repository.appendEvents(child, [reported(SESSION_EVENT_KINDS.STARTED)]);
+        return { child, refused };
+      };
+      const open: WorkSessionEntity[] = [];
+      for (let i = 0; i < SESSION_CHILD_MAX_RUNNING; i += 1) open.push((await spawn()).child);
+      expect((await spawn()).refused).toBe('too-many-children');
+
+      for (const [index, kind] of [
+        SESSION_EVENT_KINDS.FAILED,
+        SESSION_EVENT_KINDS.CLOSED,
+        SESSION_EVENT_KINDS.STOPPED,
+      ].entries()) {
+        await repository.appendEvents(open[index] as WorkSessionEntity, [reported(kind)]);
+        expect([kind, (await spawn()).refused]).toEqual([kind, null]);
+        expect((await spawn()).refused).toBe('too-many-children');
+      }
     });
 
     it('keeps the commit a child’s checkout is cut from, and refuses one that is not a commit id', async () => {
@@ -1405,6 +1448,24 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(rowOf(starting.id)?.prompt).toBe('Start me');
       expect(rowOf(open.id)).toBeDefined();
       expect(rowOf(open.id)?.prompt).toBeUndefined();
+    });
+
+    // What breaks this: a read of the running states alone. The host still holds a
+    // failed session's worktrees, and one stopped after it failed is still owed its stop.
+    it('gives a host its failed sessions with the rest it holds, and not the closed ones', async () => {
+      const failed = session();
+      const closed = session();
+      for (const work of [failed, closed]) await repository.createIfUnclaimed(work, requested());
+      await repository.appendEvents(failed, [
+        reported(SESSION_EVENT_KINDS.FAILED),
+        reported(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      await repository.appendEvents(closed, [reported(SESSION_EVENT_KINDS.CLOSED)]);
+
+      const held = await repository.findUnresolvedForHostForMachine(hostId);
+      expect(held.map((row) => row.session.id)).toEqual([failed.id]);
+      const owed = await repository.findStoppedToSettleForMachine(hostId, [closed.id]);
+      expect(owed.map((work) => work.id)).toEqual([failed.id]);
     });
 
     // What breaks this: a walk that pages by offset, or by a time several sessions

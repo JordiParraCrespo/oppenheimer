@@ -58,15 +58,20 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     );
     // Giving it a TODO day takes up a task an agent made.
     if (changes.focusDate) task.triage(origin, now);
-    if (changes.projectId !== undefined || changes.milestoneId !== undefined) {
-      const filed = await this.filing.resolve(
-        scope,
-        { projectId: changes.projectId, milestoneId: changes.milestoneId },
-        { projectId: task.projectId, milestoneId: task.milestoneId },
-      );
-      task.file(filed.projectId, filed.milestoneId, now);
-    }
-    if (changes.blockedReason !== undefined) task.block(changes.blockedReason, now);
+    const refiled = changes.projectId !== undefined || changes.milestoneId !== undefined;
+    const filed = refiled
+      ? await this.filing.resolve(
+          scope,
+          { projectId: changes.projectId, milestoneId: changes.milestoneId },
+          { projectId: task.projectId, milestoneId: task.milestoneId },
+        )
+      : null;
+    // Read again: Analytics takes a task's project from its last change, by time
+    // and then by a random id, so a move dated with the edit above would half the
+    // time leave the task counted under the project it left.
+    const filedAt = this.clock.now().toDate();
+    if (filed) task.file(filed.projectId, filed.milestoneId, filedAt);
+    if (changes.blockedReason !== undefined) task.block(changes.blockedReason, filedAt);
     return this.tasks.saveFields(task);
   }
 }

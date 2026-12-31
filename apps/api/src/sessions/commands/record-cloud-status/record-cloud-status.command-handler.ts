@@ -42,9 +42,12 @@ export class RecordCloudStatusCommandHandler
       const state = cloudObservedState(cloudState);
       const confirmsBlocked = state === 'blocked' && session.observedSince === null;
       if (session.lastObservedState === state && !confirmsBlocked) continue;
-      await this.sessions.appendEvents(session, [
-        cloudObservedEntry(command.id, session, cloudState),
-      ]);
+      // A session deleted since the read is written nothing, and the rest of the report still is.
+      await this.sessions.appendEventsIf(
+        session,
+        [cloudObservedEntry(command.id, session, cloudState)],
+        () => true,
+      );
     }
     return { matched: sessions.length };
   }
