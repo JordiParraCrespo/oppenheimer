@@ -124,7 +124,7 @@ export class AutomationPlanFactory {
       new FindGmailConnectionsQuery({ scope }),
     );
     const active = new Set(own.filter(({ isActive }) => isActive).map(({ id }) => id));
-    // An id may be typed in capitals, and Postgres prints it in small letters.
+    // Matched as `triggerFromInput` stores it, whatever case it was typed in.
     const missing = watched.find((id) => !active.has(id.toLowerCase()));
     if (missing) {
       throw new AutomationMailAccountUnavailableError({

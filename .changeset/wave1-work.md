@@ -12,3 +12,6 @@ Two runs of one automation set to queue no longer start together. What GitHub
 says moved on a pull request, and the notice that a session has gone quiet, now
 survive a restart of the API. One host, run or pull request that fails no longer
 holds back the others handled with it.
+
+A routine that watches a Gmail account whose id was sent in capitals now fires:
+it was accepted, and never did.

@@ -681,7 +681,35 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect([...answers].sort()).toEqual([false, true]);
     });
 
-    // What breaks this: the count, taken under the host's lock before every
+    // What breaks this: one lock for every dispatch, so an automation whose claim
+    // hangs holds up every other one on every other host.
+    it('lets an automation on another host claim while one automation’s claim holds its locks', async () => {
+      const held = await createAutomation([hourly(0)]);
+      const heldRun = await pendingRun(held);
+      const other = await createAutomation([hourly(0)]);
+      const otherRun = await pendingRun(other);
+      const holder = dataSource.createQueryRunner();
+      await holder.startTransaction();
+      const waiting: Promise<boolean>[] = [];
+      try {
+        // The held automation's claim takes its locks, then stops at its run's row.
+        await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [heldRun]);
+        waiting.push(claim(held, heldRun));
+        await expect.poll(() => waitingForLocks(), { timeout: 10_000 }).toBe(1);
+
+        expect(await claim(other, otherRun, DAY, randomUUID())).toBe(true);
+        // On the host of the one held, it waits its turn, and finds both places taken.
+        const next = await createAutomation([hourly(0)]);
+        waiting.push(claim(next, await pendingRun(next)));
+        await expect.poll(() => waitingForLocks(), { timeout: 10_000 }).toBe(2);
+      } finally {
+        await holder.rollbackTransaction();
+        await holder.release();
+      }
+      expect(await Promise.all(waiting)).toEqual([true, false]);
+    });
+
+    // What breaks this: the count, taken under the automation's lock and its host's before every
     // dispatch, reading every run ever kept; or a run dispatched since the
     // claims' floor missed because the live window is the shorter one.
     it('counts from the live and claimed runs’ own indexes, whichever window is longer', async () => {
