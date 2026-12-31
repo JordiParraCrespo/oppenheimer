@@ -1557,7 +1557,7 @@
 /* What scrolls under a chat's floating head (`ChatFloatingHead`) fades before
    it reaches the face: a trace of it behind, whole again just under the name. */
 @utility fade-under-head {
-  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.12) 60px, #000 132px);
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.12) 48px, #000 112px);
 }
 
 /* No scrollbar at all, for a list that scrolls but draws its own edges — the
