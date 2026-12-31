@@ -1,8 +1,10 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { CursorCodec } from '@oppenheimer/backend-ddd';
 import {
   botApprovalListCursor,
   botFollowUpListCursor,
 } from '../domain/messages/bot-list-cursor.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * The cursor a walk of a bot's approvals or follow-ups hands back: it carries
@@ -26,10 +28,10 @@ describe("a bot's list cursor", () => {
   it('refuses a cursor issued for another status, or for every status when one is asked', () => {
     const cursor = botFollowUpListCursor;
     const active = cursor.encode('active', after);
-    expect(() => cursor.decode(active, 'completed')).toThrow(ArgumentInvalidException);
-    expect(() => cursor.decode(active, undefined)).toThrow(ArgumentInvalidException);
+    expect(() => cursor.decode(active, 'completed')).toThrow(INVALID);
+    expect(() => cursor.decode(active, undefined)).toThrow(INVALID);
     const every = cursor.encode(undefined, after);
-    expect(() => cursor.decode(every, 'active')).toThrow(ArgumentInvalidException);
+    expect(() => cursor.decode(every, 'active')).toThrow(INVALID);
   });
 
   it('refuses what this API did not issue, a key Postgres could not cast included', () => {
@@ -40,7 +42,7 @@ describe("a bot's list cursor", () => {
       CursorCodec.encode({ s: 'pending', k: '2026-02-31 10:00:00+00', i: after.id }),
       botFollowUpListCursor.encode('active', after),
     ]) {
-      expect(() => botApprovalListCursor.decode(text, 'pending')).toThrow(ArgumentInvalidException);
+      expect(() => botApprovalListCursor.decode(text, 'pending')).toThrow(INVALID);
     }
   });
 });

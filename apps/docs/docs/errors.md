@@ -1787,8 +1787,9 @@ because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
 code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
-times changed under both tries at an edit of them. Nothing was written either
-way.
+times changed under both tries at an edit of them, and so does
+`POST /v1/bots/{id}/follow-ups/{followUpId}/cancel`, when the follow-up moved
+under every try to cancel it. Nothing was written in either case.
 
 ## Handling errors as a client
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { type BotPermission, botFormSpecSchema } from '@oppenheimer/shared';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
@@ -133,7 +133,7 @@ function turnsDouble(turn: BotTurnEntity | null) {
   return watched(
     botTurnRepositoryFake({
       findForRun: async (id) => (turn && id === turn.id ? Some(turn) : None),
-      findHeldFor: async () => null,
+      findHeldFor: async () => None,
     }),
   );
 }
@@ -156,14 +156,14 @@ function messagesDouble(lines: ChannelTurnLine[]) {
   return watched(
     botMessageRepositoryFake({
       findTurnLines: async () => lines,
-      findOpening: async () => opening(null),
+      findOpening: async () => Some(opening(null)),
     }),
   );
 }
 
 /** Any conversation is `chat` here, so only the turn's origin keeps a console turn off the channels. */
 function conversationsAt(chat: BotChannelChat | null) {
-  return watched(botConversationRepositoryFake({ findChannelChat: async () => chat }));
+  return watched(botConversationRepositoryFake({ findChannelChat: async () => Option(chat) }));
 }
 
 /** The approval card pending on the bot, the turn's whose id it is; none for null. */
@@ -352,12 +352,12 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // with nothing to say here": the reaction was the whole answer (2026-12-20).
   it('sends nothing more when the turn answered with a reaction alone', async () => {
     const reacted = setup(ended(whatsapp()), whatsappChat, LINES.slice(0, 2));
-    reacted.messages.findOpening.mockResolvedValue(opening('👍'));
+    reacted.messages.findOpening.mockResolvedValue(Some(opening('👍')));
     await reacted.deliver();
     expect(reacted.bus.execute).not.toHaveBeenCalled();
 
     const worded = setup(ended(whatsapp()), whatsappChat);
-    worded.messages.findOpening.mockResolvedValue(opening('👍'));
+    worded.messages.findOpening.mockResolvedValue(Some(opening('👍')));
     await worded.deliver();
     expect(worded.bus.execute.mock.calls[0]?.[0]).toMatchObject({ text: 'Green since 10:12.' });
   });
@@ -527,7 +527,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // or a Telegram turn is sent a Slack command.
   it('marks the Slack message a turn is on as being worked on, and nothing on another channel', async () => {
     const bus = { execute: vi.fn(async (_command: unknown) => undefined) };
-    const resolverFor = (chat: BotChannelChat) =>
+    const resolverFor = (chat: BotChannelChat | null) =>
       new BotChannelReplyResolver(conversationsAt(chat), commandBusFake(bus.execute));
     await resolverFor(slackChat).started(slack());
     const sent = commandAt(bus, 0, MarkSlackWorkingCommand);
@@ -540,6 +540,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
       working: true,
     });
     await resolverFor(telegramChat).started(telegram());
+    // Its account disconnected since: the chat is gone, and the turn runs all the same.
+    await resolverFor(null).started(slack());
     expect(bus.execute).toHaveBeenCalledTimes(1);
   });
   describe('a contact’s reply in a group that may hear a voice note', () => {
@@ -802,7 +804,7 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
       id === earlier.id ? north : own,
     );
     run.turns.findHeldFor.mockImplementation(async (turn: BotTurnEntity) =>
-      turn.id === later.id ? earlier : null,
+      turn.id === later.id ? Some(earlier) : None,
     );
     await run.deliver();
     return run.bus.execute.mock.calls

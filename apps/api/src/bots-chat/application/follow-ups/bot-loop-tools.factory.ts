@@ -38,8 +38,9 @@ export class BotLoopToolsFactory implements BotToolArea {
     botId: string;
     turnId: string;
   }): Promise<BotLoopEntity | null> {
-    const loop = await this.loops.findForBot(context.organizationId, context.botId);
-    if (!loop) return null;
+    const found = await this.loops.findForBot(context.organizationId, context.botId);
+    if (found.isNone()) return null;
+    const loop = found.unwrap();
     const turn = await this.turns.findForRun(context.turnId);
     return turn.isSome() && mayActOnLoop(loop, turn.unwrap()) ? loop : null;
   }

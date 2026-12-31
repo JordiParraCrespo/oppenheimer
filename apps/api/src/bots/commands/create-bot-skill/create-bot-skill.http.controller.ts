@@ -54,6 +54,11 @@ export class CreateBotSkillHttpController {
     description: 'The bot has as many skills as it can keep',
     code: 'BOTS_040',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The skill was removed before it could be read back',
+    code: 'BOTS_038',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

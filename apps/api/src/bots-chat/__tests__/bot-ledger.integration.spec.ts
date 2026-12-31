@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { botFormSpecSchema } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -454,7 +455,7 @@ describe('bot ledger (integration)', () => {
           tool,
           outcome,
           new Date(asked),
-          new Date(asked + seconds * 1000),
+          Time.fromEpochMilliseconds(asked).add(Duration.seconds(seconds)).toDate(),
         ],
       );
     await card('run_command', 'approved', 10);

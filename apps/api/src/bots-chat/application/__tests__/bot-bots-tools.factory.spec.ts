@@ -13,7 +13,7 @@ import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-b
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
@@ -458,7 +458,7 @@ describe('create_bot', () => {
       }
       if (query instanceof FindBotQuery && query.botId === SELF_ID) {
         const moved = creator('auto');
-        moved.edit({ provider: 'anthropic' });
+        moved.edit({ provider: 'anthropic' }, CALL_AT);
         return moved;
       }
       return created(later.command());
@@ -523,7 +523,7 @@ describe('update_bot', () => {
     const commandBus = {
       execute: vi.fn(async (command: unknown) => {
         const update = command as UpdateBotCommand;
-        bots.get(update.botId)?.edit(update.input);
+        bots.get(update.botId)?.edit(update.input, CALL_AT);
         return update.botId;
       }),
     };

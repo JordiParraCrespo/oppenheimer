@@ -16,6 +16,8 @@ import {
 } from '../domain/channels/bot-whatsapp-turn.policy';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A channel's chat (Telegram, WhatsApp) is a run of conversations, each from
  * a start to the next, and every turn asked there sends an answer back.
@@ -312,9 +314,9 @@ describe('a contact’s message on WhatsApp', () => {
   // What breaks this: a console or routine turn marked as a contact's, or a
   // contact's that steers, which the turn's tools would then serve.
   it('is only ever a channel’s turn, and never a steer', () => {
-    expect(() => BotTurnEntity.queue({ ...props, contact: 'group' })).toThrow();
+    expect(() => BotTurnEntity.queue({ ...props, contact: 'group' })).toThrow(INVALID);
     expect(() =>
       BotTurnEntity.queue({ ...props, origin: 'whatsapp', contact: 'group', steer: true }),
-    ).toThrow();
+    ).toThrow(INVALID);
   });
 });

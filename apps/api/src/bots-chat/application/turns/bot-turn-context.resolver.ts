@@ -164,7 +164,7 @@ export class BotTurnContextResolver {
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
       : null;
     const summary = summarized?.isSome() ? summarized.unwrap() : null;
-    const [documents, facts, skills, earlier, hosts, lastContext, permissions, about, timeZone] =
+    const [documents, facts, skills, earlier, hosts, reported, permissions, about, timeZone] =
       await Promise.all([
         this.documents.findAllForTurn(turn.organizationId, bot.id),
         this.memory.findAllForTurn(turn.organizationId, bot.id),
@@ -183,6 +183,7 @@ export class BotTurnContextResolver {
         this.aboutOf(turn.organizationId, bot.createdByUserId),
         turnTimeZone(this.turns, turn, bot.createdByUserId),
       ]);
+    const lastContext = reported.isSome() ? reported.unwrap() : null;
     // A skill the person ran as a command is used now: what the curator reads as unused.
     const ran = reach.skills && command ? invokedSkill(command, skills) : null;
     if (ran)
@@ -378,12 +379,12 @@ export class BotTurnContextResolver {
       conversationId: turn.conversationId,
       hostId,
     };
-    const conversation = await this.hostConversations.find(chat);
+    const found = await this.hostConversations.find(chat);
     return {
       hostId,
       home,
       ...as,
-      ...(conversation ? { conversation } : {}),
+      ...(found.isSome() ? { conversation: found.unwrap() } : {}),
       remember: (claudeConversationId) =>
         this.hostConversations.remember(chat, claudeConversationId),
     };

@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * When a bot dreams, what the dreamer is sent, and how its answer is read. What
  * breaks this: a quiet bot paying for a dream, or one with "Learn
@@ -63,8 +64,12 @@ describe('shouldDream', () => {
   });
 
   it('waits a day after the last dream', () => {
-    const justNow = new Date(now.getTime() - BOT_DREAM_INTERVAL_MS + 1);
-    const aDayAgo = new Date(now.getTime() - BOT_DREAM_INTERVAL_MS);
+    const justNow = Time.fromDate(now)
+      .subtract(Duration.milliseconds(BOT_DREAM_INTERVAL_MS - 1))
+      .toDate();
+    const aDayAgo = Time.fromDate(now)
+      .subtract(Duration.milliseconds(BOT_DREAM_INTERVAL_MS))
+      .toDate();
     expect(shouldDream({ ...ready, lastDreamAt: justNow }, now)).toBe(false);
     expect(shouldDream({ ...ready, lastDreamAt: aDayAgo }, now)).toBe(true);
   });

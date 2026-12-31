@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import {
   AppError,
+  Clock,
   fetchUpstream,
   type RefusalReader,
   UpstreamLimiter,
@@ -65,7 +66,10 @@ const readRateRefusal: RefusalReader = (errorBody) => {
 export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
   private readonly limiter: UpstreamLimiter;
 
-  constructor(@Optional() cache?: CacheService) {
+  constructor(
+    private readonly clock: Clock,
+    @Optional() cache?: CacheService,
+  ) {
     this.limiter = new UpstreamLimiter(
       'ChatGPT sign-in',
       BotChatgptRateLimitedError,
@@ -129,7 +133,7 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
     });
     if (refused && status >= 400 && status < 500) throw new ChatgptAuthRefusedError(refused);
     if (refused) throw new BotChatgptUnreachableError({ detail: refused });
-    const tokens = chatgptTokensOf(body, Date.now());
+    const tokens = chatgptTokensOf(body, this.clock.now());
     if (!tokens) {
       throw new BotChatgptUnreachableError({
         detail: 'The token answer is missing a part',

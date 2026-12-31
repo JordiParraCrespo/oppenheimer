@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * What the skill curator may touch, and what of its answer is written. What
  * breaks this: a person's skill or a pinned one archived or merged; a skill
@@ -20,7 +21,7 @@ import {
 } from '../domain/skills/bot-skill-curation.policy';
 
 const now = new Date('2026-12-19T10:00:00Z');
-const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60_000);
+const daysAgo = (days: number) => Time.fromDate(now).subtract(Duration.days(days)).toDate();
 
 function skill(name: string, over: Partial<CurationSkill> = {}): CurationSkill {
   return {
@@ -58,7 +59,7 @@ describe('curationCandidates', () => {
 
 describe('unusedSkills', () => {
   it('archives a skill unused for the whole window, measured from its save when never used', () => {
-    const window = BOT_SKILL_UNUSED_MS / (24 * 60 * 60_000);
+    const window = BOT_SKILL_UNUSED_MS / Duration.days(1).toMilliseconds();
     const skills = [
       skill('used-lately', { lastUsedAt: daysAgo(window - 1) }),
       skill('stale', { lastUsedAt: daysAgo(window) }),

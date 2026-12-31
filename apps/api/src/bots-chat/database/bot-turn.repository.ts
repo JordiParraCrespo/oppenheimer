@@ -249,6 +249,7 @@ export class BotTurnRepository
     busyPrefix: string | null,
     perHour?: number,
   ): Promise<{ outcome: 'staged' | 'waiting' | 'existing' | 'busy' | 'missing'; turnId: string }> {
+    // allow(plain-error): every turn handed here is built by a wake, which gives it its key
     if (!turn.sourceKey) throw new Error('A turn queued once carries its source key');
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return { outcome: 'missing' as const, turnId: turn.id };
@@ -263,10 +264,10 @@ export class BotTurnRepository
         // IDX_bot_turn_active: a bot's queued and running turns are a handful.
         const [active]: unknown[] = await manager.query(
           `SELECT 1 FROM bot_turn
-            WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')
+            WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($4)
               AND starts_with("sourceKey", $3)
             LIMIT 1`,
-          [turn.organizationId, turn.botId, busyPrefix],
+          [turn.organizationId, turn.botId, busyPrefix, BOT_ACTIVE_TURN_STATUSES],
         );
         if (active) return { outcome: 'busy' as const, turnId: turn.id };
       }
@@ -342,10 +343,16 @@ export class BotTurnRepository
       // IDX_bot_turn_active: a bot's queued and running turns are a handful.
       const [busy]: unknown[] = await manager.query(
         `SELECT 1 FROM bot_turn
-          WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')
+          WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($5)
             AND (starts_with("sourceKey", $3) OR id = $4)
           LIMIT 1`,
-        [turn.organizationId, turn.botId, loopKeyPrefix(loop.id), loop.originTurnId],
+        [
+          turn.organizationId,
+          turn.botId,
+          loopKeyPrefix(loop.id),
+          loop.originTurnId,
+          BOT_ACTIVE_TURN_STATUSES,
+        ],
       );
       if (busy) {
         // The run is not queued: it moves, and its count stays for the run that is.
@@ -377,6 +384,7 @@ export class BotTurnRepository
     decide: (state: BotChainState) => BotChainVerdict,
   ): Promise<BotPeerEnqueueOutcome> {
     const chainId = turn.chainId;
+    // allow(plain-error): the entity refuses a turn on the bots' lane that has no chain
     if (!chainId) throw new Error('A turn a bot queues belongs to a chain');
     return this.outbox.transaction(async (manager) => {
       // The chain's lock: two asks of one chain decide one after the other.
@@ -471,7 +479,7 @@ export class BotTurnRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null> {
+  async findLastContext(organizationId: string, botId: string): Promise<Option<BotTurnContext>> {
     // IDX_bot_turn_bot, read backwards from the newest turn to the first that
     // has a context. `getOne` sends no LIMIT of its own.
     const record = await this.repository
@@ -485,14 +493,15 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record ? this.mapper.toDomain(record).context : null;
+    const context = record ? this.mapper.toDomain(record).context : null;
+    return context ? Some(context) : None;
   }
 
   async findLastTimeZone(
     organizationId: string,
     userId: string,
     until: Date,
-  ): Promise<string | null> {
+  ): Promise<Option<string>> {
     // One person's turns, through IDX_bot_turn_requested_by.
     const record = await this.repository
       .createQueryBuilder('turn')
@@ -508,7 +517,7 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record?.timeZone ?? null;
+    return record?.timeZone ? Some(record.timeZone) : None;
   }
 
   async findHeartbeatView(
@@ -537,7 +546,7 @@ export class BotTurnRepository
     organizationId: string,
     botId: string,
     provider: BotProvider,
-  ): Promise<BotTurnEntity | null> {
+  ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_ended, read backwards to the first match: an ended turn
     // always has `endedAt`, and saying so is what lets the partial index serve.
     const record = await this.repository
@@ -556,7 +565,7 @@ export class BotTurnRepository
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findForConversation(
@@ -694,26 +703,26 @@ export class BotTurnRepository
     });
   }
 
-  async findHeldFor(turn: BotTurnEntity): Promise<BotTurnEntity | null> {
+  async findHeldFor(turn: BotTurnEntity): Promise<Option<BotTurnEntity>> {
     // UQ_bot_turn_held_for.
     const record = await this.repository.findOneBy({
       organizationId: turn.organizationId,
       heldForTurnId: turn.id,
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findRunningIn(
     organizationId: string,
     conversationId: string,
-  ): Promise<BotTurnEntity | null> {
+  ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_conversation.
     const record = await this.repository.findOneBy({
       organizationId,
       conversationId,
       status: 'running',
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findWorkingBotIds(scope: AccessScope): Promise<string[]> {
@@ -778,8 +787,8 @@ export class BotTurnRepository
       const [{ active }]: { active: number }[] = await manager.query(
         `SELECT count(*)::int AS active FROM bot_turn
           WHERE "organizationId" = $1 AND "botId" = $2 AND "conversationId" = $2
-            AND "status" IN ('queued', 'running')`,
-        [organizationId, botId],
+            AND "status" = ANY($3)`,
+        [organizationId, botId, BOT_ACTIVE_TURN_STATUSES],
       );
       if (active > 0) return 'busy';
       await clearConsoleChatWithin(manager, this.conversations, organizationId, botId);
@@ -850,8 +859,8 @@ export async function enqueueLocked(
   // IDX_bot_turn_active.
   const [{ active }]: { active: number }[] = await manager.query(
     `SELECT count(*)::int AS active FROM bot_turn
-      WHERE "organizationId" = $1 AND "botId" = $2 AND "status" IN ('queued', 'running')`,
-    [turn.organizationId, turn.botId],
+      WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($3)`,
+    [turn.organizationId, turn.botId, BOT_ACTIVE_TURN_STATUSES],
   );
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));

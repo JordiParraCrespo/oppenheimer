@@ -50,6 +50,11 @@ export class FindBotFollowUpsHttpController {
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiResponse({ status: 200, type: BotFollowUpPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'A cursor this list did not issue',
+    code: 'GENERIC.ARGUMENT_INVALID',
+  })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

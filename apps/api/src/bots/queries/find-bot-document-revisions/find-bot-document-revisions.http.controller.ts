@@ -64,6 +64,11 @@ export class FindBotDocumentRevisionsHttpController {
   @ApiResponse({ status: 200, type: BotDocumentRevisionPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Bot document not found', code: 'BOTS_005' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'A cursor this list did not issue',
+    code: 'GENERIC.ARGUMENT_INVALID',
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import {
   botConversationSummaryRepositoryFake,
@@ -16,12 +17,12 @@ import { BotSummaryTriggerPolicy } from '../memory/bot-summary-trigger.policy';
  * (`planSummary`, whose whole table is the domain spec). A failure here never
  * reaches the turn, which has already ended.
  */
-let clock = Date.parse('2026-10-15T09:00:00Z');
+let clock = Time.fromDate(new Date('2026-10-15T09:00:00Z'));
 function stored(tokens: number, turnEnded = true): SummarizableMessage {
-  clock += 1_000;
+  clock = clock.add(Duration.seconds(1));
   return {
-    id: `m-${clock}`,
-    createdAt: new Date(clock),
+    id: `m-${clock.toEpochMilliseconds()}`,
+    createdAt: clock.toDate(),
     role: 'user',
     content: 'x'.repeat(tokens * 4),
     turnEnded,

@@ -1,8 +1,10 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { CursorCodec } from '@oppenheimer/backend-ddd';
 import {
   decodeBotRevisionCursor,
   encodeBotRevisionCursor,
 } from '../domain/documents/bot-revision-cursor.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * The cursor a walk down a document's revisions hands back: the number to
@@ -17,7 +19,7 @@ describe("a bot document's revisions cursor", () => {
   it('refuses a cursor issued for the other document', () => {
     expect(() =>
       decodeBotRevisionCursor(encodeBotRevisionCursor('soul', 51), 'instructions'),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(INVALID);
   });
 
   it('refuses what this API did not issue', () => {
@@ -29,7 +31,7 @@ describe("a bot document's revisions cursor", () => {
       CursorCodec.encode({ n: 'soul', r: String(2 ** 40) }),
       CursorCodec.encode({ n: 'memory', r: '4' }),
     ]) {
-      expect(() => decodeBotRevisionCursor(text, 'soul')).toThrow(ArgumentInvalidException);
+      expect(() => decodeBotRevisionCursor(text, 'soul')).toThrow(INVALID);
     }
   });
 });

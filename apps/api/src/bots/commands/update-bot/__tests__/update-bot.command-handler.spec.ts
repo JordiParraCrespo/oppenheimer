@@ -3,6 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
@@ -47,7 +48,13 @@ function setup() {
   const hosts = {
     assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
   } satisfies HostAccessPort;
-  const handler = new UpdateBotCommandHandler(new BotLookupResolver(bots), bots, groups, hosts);
+  const handler = new UpdateBotCommandHandler(
+    new BotLookupResolver(bots),
+    bots,
+    groups,
+    hosts,
+    CLOCK,
+  );
   const update = (input: UpdateBotCommand['input']) =>
     handler.execute(new UpdateBotCommand({ scope, botId: bot.id, input }));
   return { bot, bots, groups, hosts, update };
@@ -61,6 +68,12 @@ describe('UpdateBotCommandHandler', () => {
     await update({ groupId: group.id });
     expect(bots.save).toHaveBeenCalledWith(bot);
     expect(bot).toMatchObject({ groupId: group.id, placement: 'last' });
+  });
+
+  it('dates an edit by the clock', async () => {
+    const { bot, update } = setup();
+    await update({ name: 'Bea' });
+    expect(bot).toMatchObject({ name: 'Bea', updatedAt: NOW });
   });
 
   it('refuses a group the workspace does not have with BOTS_003 and writes nothing', async () => {

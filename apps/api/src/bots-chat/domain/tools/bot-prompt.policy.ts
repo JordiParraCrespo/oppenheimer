@@ -420,6 +420,7 @@ function eventPrompt(event: BotMessageEvent, content: string): string {
     // The reader takes a kind it does not know as no event (`toMessageEvent`), so none
     // gets here; `never` is what makes a new kind a case the compiler asks for.
     default:
+      // allow(plain-error): no stored event gets here, and a turn is no request
       throw new Error(
         `An event of no known kind opened a turn: ${String((event satisfies never as { kind?: unknown }).kind)}`,
       );

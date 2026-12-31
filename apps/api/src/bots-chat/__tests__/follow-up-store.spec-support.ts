@@ -1,5 +1,6 @@
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import type { BotFollowUpStatus } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
 import type { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
 import type {
@@ -29,23 +30,23 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
       followUp.botId,
       followUp.conditionKey,
     );
-    if (existing) return { kind: 'existing', followUp: existing };
+    if (existing.isSome()) return { kind: 'existing', followUp: existing.unwrap() };
     followUp.scheduled(job.at);
     this.rows.set(followUp.id, this.mapper.toPersistence(followUp));
     this.jobs.push(job);
     return { kind: 'started' };
   }
 
-  async findOne(organizationId: string, id: string): Promise<BotFollowUpEntity | null> {
+  async findOne(organizationId: string, id: string): Promise<Option<BotFollowUpEntity>> {
     const row = this.rows.get(id);
-    return row && row.organizationId === organizationId ? this.load(row) : null;
+    return row && row.organizationId === organizationId ? Some(this.load(row)) : None;
   }
 
   async findActive(
     organizationId: string,
     botId: string,
     conditionKey: string,
-  ): Promise<BotFollowUpEntity | null> {
+  ): Promise<Option<BotFollowUpEntity>> {
     const row = [...this.rows.values()].find(
       (candidate) =>
         candidate.organizationId === organizationId &&
@@ -53,7 +54,7 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
         candidate.conditionKey === conditionKey &&
         candidate.status === 'active',
     );
-    return row ? this.load(row) : null;
+    return row ? Some(this.load(row)) : None;
   }
 
   async findForBot(

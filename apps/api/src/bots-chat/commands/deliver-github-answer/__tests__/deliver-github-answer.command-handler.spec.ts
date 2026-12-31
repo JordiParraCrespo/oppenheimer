@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { AddAppIssueCommentCommand } from '../../../../github/commands/add-app-issue-comment/add-app-issue-comment.command';
@@ -10,6 +10,7 @@ import {
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { ChannelTurnLine } from '../../../domain/channels/bot-channel-turn.policy';
+import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { githubAskTurn } from '../../../modules/work/domain/github/bot-github-ask.policy';
 import { DeliverGithubAnswerCommand } from '../deliver-github-answer.command';
@@ -69,7 +70,7 @@ const watched = watchUnexpectedCalls();
 
 function setup(
   turn: BotTurnEntity,
-  opening = asked().opening,
+  opening: BotMessageEntity | null = asked().opening,
   scope: AccessScope | null = emptyScope(ownerUserId, organizationId),
 ) {
   const turns = watched(
@@ -77,7 +78,7 @@ function setup(
   );
   const messages = watched(
     botMessageRepositoryFake({
-      findOpening: async () => opening,
+      findOpening: async () => Option(opening),
       findTurnLines: async () => LINES,
     }),
   );
@@ -114,7 +115,7 @@ describe('DeliverGithubAnswerCommandHandler', () => {
 
   // Breaks if an answer is posted before the turn ends, for a console turn,
   // or after the owner left the workspace.
-  it('posts nothing for a turn still running, a console turn, or an owner no longer there', async () => {
+  it('posts nothing for a turn still running, a console turn, an owner no longer there, or a question that was cleared', async () => {
     const running = setup(asked().turn);
     await running.deliver();
     expect(running.bus.execute).not.toHaveBeenCalled();
@@ -129,6 +130,10 @@ describe('DeliverGithubAnswerCommandHandler', () => {
     const gone = setup(ended(built.turn), built.opening, null);
     await gone.deliver();
     expect(gone.bus.execute).not.toHaveBeenCalled();
+
+    const cleared = setup(ended(asked().turn), null);
+    await cleared.deliver();
+    expect(cleared.bus.execute).not.toHaveBeenCalled();
   });
 
   // Breaks if GitHub refusing the comment fails the job, which is not retried

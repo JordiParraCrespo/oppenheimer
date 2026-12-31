@@ -52,7 +52,7 @@ function schedule(intervalMinutes: number | null) {
   const turn = run();
   const loop = loopSetBy(turn, intervalMinutes);
   const loops = botLoopRepositoryFake({
-    findForBot: async () => loop,
+    findForBot: async () => Some(loop),
     schedule: async () => true,
   });
   const turns = botTurnRepositoryFake({ findForRun: async () => Some(turn) });

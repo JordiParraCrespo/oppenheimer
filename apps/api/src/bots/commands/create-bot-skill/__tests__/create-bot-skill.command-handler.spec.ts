@@ -13,6 +13,8 @@ import { BotEntity } from '../../../domain/bot.entity';
 import { CreateBotSkillCommand } from '../create-bot-skill.command';
 import { CreateBotSkillCommandHandler } from '../create-bot-skill.command-handler';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A new skill under the per-bot cap, its name the bot's only one; the
  * counted-under-lock insert and the unique name are the integration spec's.
@@ -90,7 +92,7 @@ describe('CreateBotSkillCommandHandler', () => {
 
   it('refuses a skill nobody may run before it reaches the table', async () => {
     const { skills, add } = setup();
-    await expect(add({ userInvocable: false, modelInvocable: false })).rejects.toThrow();
+    await expect(add({ userInvocable: false, modelInvocable: false })).rejects.toThrow(INVALID);
     expect(skills.insert).not.toHaveBeenCalled();
   });
 });

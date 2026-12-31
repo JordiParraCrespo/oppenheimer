@@ -167,10 +167,12 @@ function followUpTools(
 ): EvalTool[] {
   const turns = {
     findQueuedBySourcePrefix: async () => [],
-    findRunningIn: async () => null,
+    findRunningIn: async () => ({ isNone: () => true }),
   };
   const factory = new BotCheckBackToolsFactory(
-    { findOpening: async () => opening } as never,
+    {
+      findOpening: async () => ({ isSome: () => opening !== null, unwrap: () => opening }),
+    } as never,
     store,
     new BotFollowUpResolver(
       store,

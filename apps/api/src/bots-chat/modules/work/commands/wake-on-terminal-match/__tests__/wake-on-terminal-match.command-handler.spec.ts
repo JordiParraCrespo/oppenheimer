@@ -8,6 +8,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Option } from 'oxide.ts';
 import { commandBusFake, queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -74,7 +75,7 @@ function session(): WorkSessionEntity {
 function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const subscriptions = watched(
     botSubscriptionRepositoryFake({
-      findForTerminalWatch: async () => stored,
+      findForTerminalWatch: async () => Option(stored),
       recordWake: async () => true,
       end: async () => true,
     }),

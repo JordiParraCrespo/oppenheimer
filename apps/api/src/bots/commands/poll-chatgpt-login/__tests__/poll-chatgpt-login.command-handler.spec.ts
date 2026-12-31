@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
 import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
 import type { ChatgptCredentialResolver } from '../../../application/model-access/chatgpt-credential.resolver';
@@ -57,7 +59,7 @@ function flowId(overrides: { organizationId?: string; expiresAt?: Date } = {}): 
     deviceAuthId: 'device-placeholder',
     userCode: 'ABCD-1234',
     organizationId: overrides.organizationId ?? organizationId,
-    expiresAt: overrides.expiresAt ?? new Date(Date.now() + 60_000),
+    expiresAt: overrides.expiresAt ?? CLOCK.now().add(Duration.minutes(1)).toDate(),
     intervalSeconds: 5,
   });
   return sealer.seal(flow).toString('base64url');
@@ -73,6 +75,7 @@ function setup(poll: () => Promise<ChatgptDevicePoll>) {
     sealer,
     chatgptCredentialResolverFake(chatgpt),
     cache,
+    CLOCK,
   );
   return { handler, auth, chatgpt, cache };
 }
@@ -97,7 +100,10 @@ describe('PollChatgptLoginCommandHandler', () => {
   });
 
   it.each([
-    ['lapsed', () => flowId({ expiresAt: new Date(Date.now() - 1) })],
+    [
+      'lapsed',
+      () => flowId({ expiresAt: CLOCK.now().subtract(Duration.milliseconds(1)).toDate() }),
+    ],
     ['started in another workspace', () => flowId({ organizationId: randomUUID() })],
     ['not sealed by this server', () => Buffer.from('forged').toString('base64url')],
   ])('refuses a sign-in that is %s with BOTS_018, without asking ChatGPT', async (_, id) => {

@@ -39,8 +39,10 @@ export class WakeOnAgentNoticeCommandHandler
   ) {}
 
   async execute(command: WakeOnAgentNoticeCommand): Promise<void> {
-    const subscription = await this.subscriptions.findForWake(command.subscriptionId);
-    if (!subscription || subscription.resourceKind !== 'session') return;
+    const found = await this.subscriptions.findForWake(command.subscriptionId);
+    if (found.isNone()) return;
+    const subscription = found.unwrap();
+    if (subscription.resourceKind !== 'session') return;
     const subject = await this.subjects.resolve(subscription);
     if (!subject) return this.wakes.end(subscription, 'access_lost');
     const notice = subject.session.notice;
