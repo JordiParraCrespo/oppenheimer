@@ -14,7 +14,6 @@ import type {
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { TaskErrors } from '../../../tasks/domain/tasks.errors';
 import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
 import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import {
@@ -978,8 +977,9 @@ function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
 
 /** Errors whose own words in the console speak of a page the reader has open, or of a kind it has none for. */
 const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
-  [TaskErrors.STALE_POSITION.code]: causeOf('changedMeanwhile'),
-  [TaskErrors.VERSION_CONFLICT.code]: causeOf('changedMeanwhile'),
+  // The Plan's: a move the board outran, and an edit of an older version.
+  TASKS_006: causeOf('changedMeanwhile'),
+  TASKS_008: causeOf('changedMeanwhile'),
   'GENERIC.VERSION_CONFLICT': causeOf('changedMeanwhile'),
   'GENERIC.CONFLICT': causeOf('changedMeanwhile'),
   'GENERIC.NOT_FOUND': causeOf('notFound'),
