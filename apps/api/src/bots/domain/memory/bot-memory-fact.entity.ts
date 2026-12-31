@@ -96,6 +96,7 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
   edit(
     change: { content?: string; tier?: BotMemoryTier; scope?: BotMemoryScope },
     actor: BotActor,
+    now: Date,
   ): void {
     const before = { ...this.props };
     if (change.content !== undefined) {
@@ -106,7 +107,7 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
     }
     if (change.tier) this.props.tier = change.tier;
     if (change.scope) this.props.scope = change.scope;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     for (const field of ['content', 'tier', 'scope'] as const) {
       if (this.props[field] !== before[field]) this.edited.add(field);

@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { loginFlowText } from '../../application/model-access/chatgpt-sign-in.factory';
 import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
@@ -27,13 +28,14 @@ export class StartChatgptLoginCommandHandler
     @Inject(CHATGPT_AUTH) private readonly auth: ChatgptAuthPort,
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
     private readonly mapper: ChatgptSignInResponseMapper,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope }: StartChatgptLoginCommand): Promise<ChatgptLoginResponseDto> {
     requireTenant(scope);
     this.providers.assertConfigured();
     const code = await this.auth.requestDeviceCode();
-    const expiresAt = chatgptLoginExpiry(new Date());
+    const expiresAt = chatgptLoginExpiry(this.clock.now().toDate());
     const flow = loginFlowText({
       deviceAuthId: code.deviceAuthId,
       userCode: code.userCode,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -37,7 +38,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     homeHostId: onHost ? 'host-1' : null,
     provider: 'anthropic',
   });
-  if (onHost) bot.edit({ runtime: 'host' });
+  if (onHost) bot.edit({ runtime: 'host' }, NOW);
   const document = BotDocumentEntity.create({
     id: `${bot.id}:soul`,
     props: {
@@ -81,6 +82,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
+    CLOCK,
   );
   const revert = (revision: number) =>
     handler.execute(new RevertBotDocumentCommand({ scope, botId: bot.id, name: 'soul', revision }));

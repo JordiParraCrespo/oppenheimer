@@ -1,3 +1,4 @@
+import { Duration, type Time } from '@oppenheimer/backend-core';
 import { parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import type { ChatgptTokens } from './chatgpt-auth.port';
 
@@ -13,7 +14,7 @@ export function accountIdOfAccessToken(accessToken: string): string | null {
 }
 
 /** The tokens of an `/oauth/token` answer, or null when it is missing a part. */
-export function chatgptTokensOf(body: Record<string, unknown>, now: number): ChatgptTokens | null {
+export function chatgptTokensOf(body: Record<string, unknown>, now: Time): ChatgptTokens | null {
   const { access_token: accessToken, refresh_token: refreshToken, expires_in: expiresIn } = body;
   if (typeof accessToken !== 'string' || typeof refreshToken !== 'string') return null;
   if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn)) return null;
@@ -22,7 +23,7 @@ export function chatgptTokensOf(body: Record<string, unknown>, now: number): Cha
   return {
     accessToken,
     refreshToken,
-    expiresAt: new Date(now + expiresIn * 1000),
+    expiresAt: now.add(Duration.milliseconds(Math.floor(expiresIn * 1000))).toDate(),
     accountId,
   };
 }

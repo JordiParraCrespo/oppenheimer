@@ -3,6 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import {
   botGroupRepositoryFake,
   botRepositoryFake,
@@ -47,7 +48,13 @@ function setup() {
   const hosts = {
     assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
   } satisfies HostAccessPort;
-  const handler = new UpdateBotCommandHandler(new BotLookupResolver(bots), bots, groups, hosts);
+  const handler = new UpdateBotCommandHandler(
+    new BotLookupResolver(bots),
+    bots,
+    groups,
+    hosts,
+    CLOCK,
+  );
   const update = (input: UpdateBotCommand['input']) =>
     handler.execute(new UpdateBotCommand({ scope, botId: bot.id, input }));
   return { bot, bots, groups, hosts, update };

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   BotDocumentConflictError,
@@ -29,6 +29,7 @@ export class RevertBotDocumentCommandHandler
     @Inject(BOT_DOCUMENT_REPOSITORY)
     private readonly documents: BotDocumentRepositoryPort,
     private readonly homes: BotHomeDocumentPolicy,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, botId, name, revision }: RevertBotDocumentCommand): Promise<AggregateID> {
@@ -45,7 +46,8 @@ export class RevertBotDocumentCommandHandler
     );
     const base = document.content;
     const revisionShown = document.revision;
-    if (document.revertTo(target, userActor(scope.userId)) === 'unchanged') return bot.id;
+    const now = this.clock.now().toDate();
+    if (document.revertTo(target, userActor(scope.userId), now) === 'unchanged') return bot.id;
     // A bot that works on its host takes the restore there first, or the
     // next backup of its home would bring the text it replaced back.
     await this.homes.writeThrough(bot, documentName, {
