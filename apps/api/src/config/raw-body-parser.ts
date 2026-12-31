@@ -1,6 +1,7 @@
-import { PayloadTooLargeException, type Type, VersioningType } from '@nestjs/common';
+import { type Type, VersioningType } from '@nestjs/common';
 import { PATH_METADATA, VERSION_METADATA } from '@nestjs/common/constants';
 import type { ApplicationConfig, HttpAdapterHost } from '@nestjs/core';
+import { PayloadTooLargeException } from '@oppenheimer/backend-ddd/domain';
 import bodyParser from 'body-parser';
 import type { Request, RequestHandler } from 'express';
 
@@ -59,7 +60,9 @@ export function isBodyTooLarge(request: Request): boolean {
  * signed.
  */
 export function rawBodyOf(request: Request): Buffer {
-  if (isBodyTooLarge(request)) throw new PayloadTooLargeException();
+  if (isBodyTooLarge(request)) {
+    throw new PayloadTooLargeException('The body is over the limit of this route');
+  }
   if (Buffer.isBuffer(request.body)) return request.body;
   if (request.body === undefined) return Buffer.alloc(0);
   throw new Error('A webhook body was parsed before the raw parser read it');
