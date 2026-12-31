@@ -136,6 +136,9 @@ export function mailAttachmentKey(file: MailPlanAttachment): string {
     : `chat:${file.attachmentId}`;
 }
 
+/** The longest subject a message has: the most characters RFC 5322 lets one line of a message hold. */
+export const MAIL_SUBJECT_MAX = 998;
+
 /** The longest body a plan holds; a draft's longer body is cut for its card and sent whole. */
 export const MAIL_PLAN_BODY_MAX = 100_000;
 
@@ -155,7 +158,7 @@ export const mailPlanSchema = z.object({
   bcc: z.array(z.string()).max(MAIL_RECIPIENTS_MAX),
   /** The recipients came from the message answered, not from the call. */
   recipientsFromMail: z.boolean(),
-  subject: z.string().max(998),
+  subject: z.string().max(MAIL_SUBJECT_MAX),
   /** What the bot wrote, in light markdown; the quoted original and the signature are added when sent. */
   body: z.string().max(MAIL_PLAN_BODY_MAX),
   /** The alias's Gmail signature goes below the body. */

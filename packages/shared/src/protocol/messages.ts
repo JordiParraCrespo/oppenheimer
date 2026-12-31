@@ -67,6 +67,7 @@ import {
 } from './ports.js';
 import {
   attachmentIdSchema,
+  COMMAND_FAILED_DETAIL_MAX,
   catalogCodeSchema,
   checkoutIdSchema,
   codexEnvironmentRefSchema,
@@ -1990,7 +1991,7 @@ export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
   code: catalogCodeSchema,
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(COMMAND_FAILED_DETAIL_MAX).optional(),
 });
 
 export type CommandFailedMessage = z.infer<typeof commandFailedSchema>;

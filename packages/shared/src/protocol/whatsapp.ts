@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX } from '../schemas/whatsapp.schema.js';
 import { wireInstant } from './formats.js';
 import { commandIdSchema } from './primitives.js';
 
@@ -28,8 +29,14 @@ export const WHATSAPP_TEXT_MAX_CHARS = 8_000;
  */
 export const WHATSAPP_MENTIONS_MAX = 64;
 
+/** The longest id WhatsApp gives a message, unique within its chat. */
+export const WHATSAPP_MESSAGE_ID_MAX = 128;
+
+/** The longest text of a pairing QR code. */
+export const WHATSAPP_QR_MAX = 1024;
+
 /** A WhatsApp JID (`34600111222@s.whatsapp.net`, `1203…@g.us`). A fresh schema per use. */
-const jid = () => z.string().min(3).max(128);
+const jid = () => z.string().min(3).max(WHATSAPP_JID_MAX);
 
 /** A name WhatsApp gives a chat or a person: a push name, a contact, a group subject. */
 const displayName = () => z.string().min(1).max(200);
@@ -84,7 +91,7 @@ export const whatsappStateSchema = z.object({
   type: z.literal('whatsapp.state'),
   state: z.enum(WHATSAPP_DEVICE_STATES),
   /** The QR code's text while `pairing`, which the console draws. */
-  qr: z.string().min(1).max(1024).optional(),
+  qr: z.string().min(1).max(WHATSAPP_QR_MAX).optional(),
   /** When `qr` stops being valid. */
   qrExpiresAt: wireInstant().optional(),
   /** The paired number's JID, once paired. */
@@ -122,9 +129,9 @@ export const whatsappInboundSchema = z.object({
   /** The runner's outbox key for it, which `whatsapp.ack` names. */
   key: z.string().min(1).max(256),
   /** WhatsApp's message id, unique within its chat. */
-  id: z.string().min(1).max(128),
+  id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX),
   chatId: jid(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   /** The group's subject, or the other person's name in a direct chat. */
   chatName: displayName().optional(),
   senderId: jid(),
@@ -134,7 +141,7 @@ export const whatsappInboundSchema = z.object({
   text: z.string().max(WHATSAPP_TEXT_MAX_CHARS),
   media: z.enum(WHATSAPP_MEDIA_KINDS).optional(),
   /** The message it replies to, when it quotes one. */
-  quotedId: z.string().min(1).max(128).optional(),
+  quotedId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX).optional(),
   /**
    * Who wrote the message `quotedId` names, by phone number when the runner
    * knows it, as `senderId` is. A reply to the linked number is one of the
@@ -178,7 +185,7 @@ export const WHATSAPP_CHATS_BATCH_MAX = 500;
 /** One chat the number can be reached in, as its device knows it before any message. */
 export const whatsappKnownChatSchema = z.object({
   chatId: jid(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   /** The group's subject, or the contact's name as the phone saved it or WhatsApp shows it. */
   chatName: displayName().optional(),
 });
@@ -256,7 +263,7 @@ export const whatsappSendSchema = z.object({
    */
   replyTo: z
     .object({
-      id: z.string().min(1).max(128),
+      id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX),
       senderId: jid(),
     })
     .optional(),
@@ -284,7 +291,7 @@ export const whatsappReactSchema = z.object({
   commandId: commandIdSchema,
   chatId: jid(),
   /** The message reacted to: its WhatsApp id and who wrote it. */
-  messageId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX),
   senderId: jid(),
   emoji: z.string().max(WHATSAPP_REACTION_MAX),
 });
@@ -295,7 +302,7 @@ export type WhatsappReactMessage = z.infer<typeof whatsappReactSchema>;
 export const whatsappSentSchema = z.object({
   type: z.literal('whatsapp.sent'),
   commandId: commandIdSchema,
-  id: z.string().min(1).max(128),
+  id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX),
   sentAt: wireInstant(),
 });
 
@@ -339,7 +346,7 @@ export const whatsappMediaGetSchema = z.object({
   commandId: commandIdSchema,
   chatId: jid(),
   /** WhatsApp's id of the media's message. */
-  messageId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX),
   /** What is asked for; absent is a voice note, as before images were. */
   kind: z.enum(WHATSAPP_MEDIA_GET_KINDS).optional(),
 });

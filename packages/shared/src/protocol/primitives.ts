@@ -36,8 +36,14 @@ export const checkoutIdSchema = wireUuid();
  */
 export const commandIdSchema = wireUuid();
 
+/** The longest code of an error catalog. */
+export const CATALOG_CODE_MAX = 32;
+
+/** What was refused, in words for whoever runs the host: the most characters a refusal carries of it. */
+export const COMMAND_FAILED_DETAIL_MAX = 500;
+
 /** A code of an error catalog (`SESS_003`, `DOCTOR_033`), so a client can word it. */
-export const catalogCodeSchema = z.string().min(1).max(32);
+export const catalogCodeSchema = z.string().min(1).max(CATALOG_CODE_MAX);
 
 /**
  * An **attachment** is one PTY on one window for one browser connection. It is

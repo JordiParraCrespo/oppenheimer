@@ -14,7 +14,7 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
-import { catalogCodeSchema } from './primitives.js';
+import { COMMAND_FAILED_DETAIL_MAX, catalogCodeSchema } from './primitives.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two
@@ -225,7 +225,7 @@ export const attachHintSchema = attachTicketHintSchema.extend({
 export const attachRefusedSchema = z.object({
   type: z.literal('refused'),
   code: catalogCodeSchema,
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(COMMAND_FAILED_DETAIL_MAX).optional(),
 });
 
 /**
