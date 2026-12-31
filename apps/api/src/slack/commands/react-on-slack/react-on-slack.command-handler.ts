@@ -7,6 +7,7 @@ import type { SlackAccountRepositoryPort } from '../../database/slack-account.re
 import { SlackErrors } from '../../domain/slack.errors';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { slackReactionName } from '../../domain/slack-reaction.policy';
+import { slackTokenRefusal } from '../../domain/slack-refusal.policy';
 import { slackThreadOf } from '../../domain/slack-text.policy';
 import { SLACK_ACCOUNT_REPOSITORY } from '../../slack.di-tokens';
 import { ReactOnSlackCommand, type SlackReactOutcome } from './react-on-slack.command';
@@ -21,7 +22,7 @@ import { ReactOnSlackCommand, type SlackReactOutcome } from './react-on-slack.co
  * turn's end takes off, so a bot's own would vanish with it: `working_sign`.
  * A call Slack refuses (the app made before `reactions:write`, the
  * message deleted) is `not_sent`, logged; a token it refuses marks the app
- * `revoked`, as a reply does.
+ * `revoked`, as a reply does; a scope it lacks does not (`slackTokenRefusal`).
  */
 @CommandHandler(ReactOnSlackCommand)
 export class ReactOnSlackCommandHandler
@@ -77,7 +78,7 @@ export class ReactOnSlackCommandHandler
   }
 
   private async refused(account: SlackAccountEntity, error: unknown): Promise<void> {
-    if (error instanceof AppError && error.code === SlackErrors.TOKEN_REFUSED.code) {
+    if (error instanceof AppError && slackTokenRefusal(error) === 'revoked') {
       account.revoke(error.detail ?? SlackErrors.TOKEN_REFUSED.message, this.clock.now().toDate());
       await this.accounts.saveStatus(account);
     }

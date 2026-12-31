@@ -1423,11 +1423,13 @@ owner in the thread they asked in.
 | `SLACK_007` <a id="slack_007" /> | Slack’s rate limit was reached                | 429  |
 | `SLACK_008` <a id="slack_008" /> | The Slack event’s signature does not match    | 401  |
 
-`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept.
+`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept,
+and one kept before the key was taken away cannot be opened.
 `SLACK_004` is Slack refusing the bot token when it is connected, or later
 when the bot answers (the app was uninstalled, or its token revoked): the app
 then reads `revoked` until it is connected again; `upstreamCode` carries
-Slack's error. `SLACK_005` is one Slack app pasted for a second bot: each bot
+Slack's error. With `missing_scope` there the app stays connected: it was made
+before the manifest asked for what the call needs, and goes on without it. `SLACK_005` is one Slack app pasted for a second bot: each bot
 needs its own. `SLACK_007` carries `Retry-After`. `SLACK_008` is answered to
 Slack, never to a person: a request not signed with the app's signing secret,
 or signed more than five minutes ago.

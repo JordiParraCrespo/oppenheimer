@@ -136,6 +136,13 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
   };
 }
 
+/** Slack's answer to an app made before the manifest asked for what the call needs. */
+async function unscoped(): Promise<never> {
+  throw new AppError(SlackErrors.TOKEN_REFUSED, {
+    extensions: { upstreamCode: 'missing_scope' },
+  });
+}
+
 function signed(payload: unknown, secret = SECRET, at = clock.now().toDate()) {
   const body = Buffer.from(JSON.stringify(payload));
   const timestamp = String(Math.floor(at.getTime() / 1000));
@@ -164,12 +171,26 @@ function fakeHub(watched: readonly string[] = []) {
   return { resolver, delivered };
 }
 
-function receiver(rows: SlackAccountEntity[], slack = fakeSlack(), hub = fakeHub()) {
+/** A server whose `SLACK_TOKEN_KEY` was taken away after the app was connected. */
+const keyless: SlackSealerPort = {
+  ...sealer,
+  isConfigured: () => false,
+  open: () => {
+    throw new Error('no key to open with');
+  },
+};
+
+function receiver(
+  rows: SlackAccountEntity[],
+  slack = fakeSlack(),
+  hub = fakeHub(),
+  opener = sealer,
+) {
   const accounts = fakeAccounts(rows);
   const handler = new ReceiveSlackEventCommandHandler(
     accounts.repository,
-    sealer,
-    new SlackLineResolver(sealer, slack),
+    opener,
+    new SlackLineResolver(opener, slack),
     hub.resolver(accounts.repository),
     clock,
   );
@@ -209,6 +230,17 @@ describe('a request to a bot’s Slack events address', () => {
       });
     }
     expect(published).toEqual([]);
+  });
+
+  // What breaks it: an internal error, which reads as a bug, for a missing key.
+  it('says Slack is not configured on a server with no key to check the signature with', async () => {
+    const { handler, published, delivered } = receiver([app()], fakeSlack(), fakeHub(), keyless);
+    const mention = eventOf({ type: 'app_mention', user: OWNER, text: 'hi', channel: 'C1' });
+    await expect(handler.execute(signed(mention))).rejects.toMatchObject({
+      code: SlackErrors.NOT_CONFIGURED.code,
+    });
+    expect(published).toEqual([]);
+    expect(delivered).toEqual([]);
   });
 
   it('wakes the bot on its owner’s mention, answering in a new thread under it', async () => {
@@ -630,6 +662,27 @@ describe('a bot’s answer in Slack', () => {
     expect(account.status).toBe('revoked');
     expect(accounts.repository.saveStatus).toHaveBeenCalledWith(account);
   });
+
+  // What breaks it: an app that lacks one scope disconnected from everything it can do.
+  it.each([
+    ['lacks a scope', sealer, SlackErrors.TOKEN_REFUSED.code],
+    ['cannot be opened on this server', keyless, SlackErrors.NOT_CONFIGURED.code],
+  ])('leaves the app connected when its token %s', async (_, opener, code) => {
+    const account = app();
+    const slack = fakeSlack({ post: vi.fn(unscoped) });
+    const accounts = fakeAccounts([account]);
+    const handler = new ReplyOnSlackCommandHandler(
+      accounts.repository,
+      new SlackBotAppResolver(accounts.repository),
+      new SlackLineResolver(opener, slack),
+      clock,
+    );
+    await expect(
+      handler.execute(new ReplyOnSlackCommand({ ...reply('hi'), accountId: account.id })),
+    ).rejects.toMatchObject({ code });
+    expect(account.isConnected).toBe(true);
+    expect(accounts.repository.saveStatus).not.toHaveBeenCalled();
+  });
 });
 
 describe('a bot’s turn starting on a Slack message', () => {
@@ -660,6 +713,18 @@ describe('a bot’s turn starting on a Slack message', () => {
       { channel: 'C1', ts: '1700000500.000001', name: 'eyes' },
       true,
     );
+  });
+
+  // What breaks it: a turn that never runs because the sign that it started could not be put up.
+  it('does not fail the turn on a server with no key to open the token', async () => {
+    const account = app();
+    const slack = fakeSlack();
+    const handler = new MarkSlackWorkingCommandHandler(
+      new SlackBotAppResolver(fakeAccounts([account]).repository),
+      new SlackLineResolver(keyless, slack),
+    );
+    await expect(handler.execute(mark(account.id))).resolves.toBeUndefined();
+    expect(slack.react).not.toHaveBeenCalled();
   });
 
   // What breaks this: Slack's three seconds pass while names are looked up, and Slack retries.
@@ -773,6 +838,14 @@ describe('a bot’s reaction on Slack', () => {
     await expect(handler.execute(react(account.id, '👍'))).resolves.toBe('not_sent');
     expect(account.status).toBe('revoked');
     expect(accounts.repository.saveStatus).toHaveBeenCalledWith(account);
+  });
+
+  // What breaks it: an app made before `reactions:write` disconnected by a bot's first reaction.
+  it('leaves an app that lacks the scope for reactions connected', async () => {
+    const { account, accounts, handler } = reacting(fakeSlack({ react: vi.fn(unscoped) }));
+    await expect(handler.execute(react(account.id, '👍'))).resolves.toBe('not_sent');
+    expect(account.isConnected).toBe(true);
+    expect(accounts.repository.saveStatus).not.toHaveBeenCalled();
   });
 
   it('names skin tones as Slack does, with or without the presentation selector', () => {
