@@ -2,7 +2,7 @@ import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { ClockModule, Duration, Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError, EmailService } from '@oppenheimer/backend-email';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { I18nService } from '@oppenheimer/backend-i18n';
@@ -133,6 +133,7 @@ describe('email dispatch (integration)', () => {
     reporter = new RecordingReporter();
     moduleRef = await Test.createTestingModule({
       imports: [
+        ClockModule,
         DiscoveryModule,
         BullModule.forRoot({ connection }),
         BullModule.registerQueue({

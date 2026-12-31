@@ -113,9 +113,9 @@ describe('the credential cutoff (integration)', () => {
 
     // The reset link is not a grant: its value is a bare id, not a code's JSON.
     expect(await held(userId)).toEqual({ tokens: 0, consents: 0, codes: 0, links: 1 });
-    expect(await cutoffOf(userId)).toEqual(LATER);
+    expect((await cutoffOf(userId)).unwrap()).toEqual(LATER);
     expect(await held(otherId)).toEqual({ tokens: 1, consents: 1, codes: 1, links: 1 });
-    expect(await cutoffOf(otherId)).toBeNull();
+    expect((await cutoffOf(otherId)).isNone()).toBe(true);
     expect(await writes.eventsOf(userId)).toEqual(['PasswordResetDomainEvent']);
   });
 
@@ -130,7 +130,7 @@ describe('the credential cutoff (integration)', () => {
       write: () => resetOn(writes.rival, second),
     });
 
-    expect(await cutoffOf(userId)).toEqual(LATER);
+    expect((await cutoffOf(userId)).unwrap()).toEqual(LATER);
   });
 
   it('writes no cutoff and deletes no grant when its event cannot be staged', async () => {
@@ -138,7 +138,7 @@ describe('the credential cutoff (integration)', () => {
       await expect(resetOn(writes.subject, LATER)).rejects.toThrow(/refuse_all/);
     });
 
-    expect(await cutoffOf(userId)).toBeNull();
+    expect((await cutoffOf(userId)).isNone()).toBe(true);
     expect(await held(userId)).toEqual({ tokens: 1, consents: 1, codes: 1, links: 1 });
   });
 });

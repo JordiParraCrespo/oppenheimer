@@ -102,10 +102,10 @@ describe('GitHub tokens schema (integration)', () => {
   it('finds, renames and deletes nobody else’s token', async () => {
     const anas = await added(ANA, 'private');
 
-    expect(await tokens.findOneOwn(BRUNO, anas)).toBeNull();
+    expect((await tokens.findOneOwn(BRUNO, anas)).isNone()).toBe(true);
     expect(await tokens.relabel(BRUNO, anas, 'mine now')).toBe(false);
     expect(await tokens.delete(BRUNO, anas)).toBe(false);
-    expect(await tokens.findOneOwn(ANA, anas)).not.toBeNull();
+    expect((await tokens.findOneOwn(ANA, anas)).unwrap()).toMatchObject({ label: 'private' });
   });
 
   it('refuses a pin that names somebody else’s token', async () => {
