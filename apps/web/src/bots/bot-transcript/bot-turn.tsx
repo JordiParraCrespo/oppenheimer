@@ -1,4 +1,9 @@
-import { type ChatTurnBlock, replyText, turnPhase } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatTurnBlock,
+  type SessionThread,
+  sessionThreads,
+  turnPhase,
+} from '@oppenheimer/frontend-consumer';
 import { type BotAttachment, type BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactElement, ReactNode } from 'react';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
@@ -10,6 +15,9 @@ import { BotReply } from './bot-reply';
 import { BotTurnFailure } from './bot-turn-failure';
 import { BotTurnLiveLine } from './bot-turn-live-line/bot-turn-live-line';
 import { BotTurnTrail } from './bot-turn-trail';
+
+const sessionLine = (thread: SessionThread | null | undefined) =>
+  thread ? <SessionLine key={thread.key} sessions={thread.sessions} /> : null;
 
 /**
  * One turn of the chat: what opened it (`BotAskedMessage`); then the bot's
@@ -27,9 +35,12 @@ import { BotTurnTrail } from './bot-turn-trail';
  * Hidden tool calls (the default) make the chat read like a messenger: no
  * trace, a live line that only says the bot is thinking (no call named, no
  * clock, no subagents) and goes once its words stream in, and a trail of
- * actions with no time, model or tokens. Words a followed session's wake
- * brought stand under a line naming that session (`SessionLine`). What each view draws is decided
- * once, in `turnTrail` and `liveLineFor`.
+ * actions with no time, model or tokens.
+ *
+ * In both views, what the bot says after it exchanged something with a session
+ * stands under a line naming that session (`SessionLine`, placed by
+ * `sessionThreads`). What each view draws is decided once, in `turnTrail` and
+ * `liveLineFor`.
  */
 export function BotTurn({
   homeHostLink,
@@ -86,9 +97,7 @@ export function BotTurn({
   const tokens = turn ? turn.inputTokens + turn.outputTokens : 0;
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
   const toolCallsShown = useToolCallsShownInChat();
-  // Once there are words to stand over: a wake with nothing to say leaves no line.
-  const spoke = Boolean(live) || replyText(block) !== '';
-  const about = spoke ? (block.about ?? []) : [];
+  const threads = sessionThreads(block, Boolean(live));
   const trail = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
 
   return (
@@ -107,18 +116,21 @@ export function BotTurn({
         data-phase={phase ?? undefined}
         className="group/turn flex flex-col gap-3"
       >
-        <SessionLine sessions={about} />
-        {block.answer.map((message) => (
-          <BotAnswerMessage
-            key={message.id}
-            message={message}
-            live={active}
-            named={about.map((session) => session.sessionId)}
-            images={images}
-            onReact={onReact}
-            describeCommand={describeCommand}
-          />
-        ))}
+        {/* One list, so a line keeps its fold and its focus as the words under it are stored. */}
+        {[
+          ...block.answer.flatMap((message) => [
+            sessionLine(threads.over.get(message.id)),
+            <BotAnswerMessage
+              key={message.id}
+              message={message}
+              live={active}
+              images={images}
+              onReact={onReact}
+              describeCommand={describeCommand}
+            />,
+          ]),
+          sessionLine(threads.after),
+        ]}
         {live ? <BotReply content={live} streaming /> : null}
         {behind ? null : (
           <BotTurnLiveLine

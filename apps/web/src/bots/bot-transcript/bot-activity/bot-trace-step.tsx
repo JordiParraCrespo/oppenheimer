@@ -2,6 +2,7 @@ import { TraceStep } from '@oppenheimer/design-system-web';
 import { Clock } from '@oppenheimer/design-system-web/icons';
 import {
   type BotToolStep,
+  sessionToOpen,
   stepFailure,
   toolAction,
   wasAsked,
@@ -21,7 +22,8 @@ import { viewOf } from './step-views';
  * may be called again. A call that would have asked and ran says why on its
  * line. A `delegate` call that stored its children is their group instead
  * (`BotSubagents`); one that ran none is a step like any other. A call that
- * started a session carries Open session on its own line.
+ * started or showed a session carries Open session on its own line
+ * (`sessionToOpen`).
  */
 export function BotTraceStep({ step }: { step: BotToolStep }) {
   const { t } = useTranslation();
@@ -30,6 +32,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
   const view = viewOf(action);
   const { meta, body } = view.detail(step, t);
   const failure = stepFailure(step);
+  const opens = sessionToOpen(step.name, step.sessionId);
   if (step.subagents?.length) {
     return <BotSubagents runs={step.subagents} note={step.allowedBy ?? undefined} />;
   }
@@ -59,7 +62,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
       error={failure?.reason}
       note={noteOf()}
       meta={failure ? undefined : meta}
-      action={step.sessionId ? <OpenSessionButton sessionId={step.sessionId} /> : undefined}
+      action={opens ? <OpenSessionButton sessionId={opens} /> : undefined}
     >
       {body}
     </TraceStep>

@@ -5708,7 +5708,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`sessions_start`); null for any other call.
+     * The session the call started, showed, wrote to, answered or waited on; null for any other call, one still running and one that failed.
      */
     sessionId: string | null;
     /**
@@ -5805,7 +5805,7 @@ export type BotApprovalEventResponseDto = {
      */
     summary: string;
     /**
-     * The session the approved call started; null when it started none.
+     * The session the approved call started, wrote to or answered; null for any other call, and until it has run.
      */
     sessionId: string | null;
     /**
@@ -6717,7 +6717,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     botName: string;
     /**
-     * The session the call started when it ran on a yes; null before, and when it started none.
+     * The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.
      */
     sessionId: string | null;
 };

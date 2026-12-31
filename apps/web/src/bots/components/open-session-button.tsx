@@ -5,7 +5,7 @@ import { useSessionLink } from '../hooks/use-session-beside';
 
 /**
  * Open session, at the end of a line that already names the session or the
- * call that started it: beside the chat where it can be (`useSessionLink`),
+ * call that started or showed it: beside the chat where it can be (`useSessionLink`),
  * else in a new tab, which the arrow says.
  */
 export function OpenSessionButton({ sessionId }: { sessionId: string }) {
