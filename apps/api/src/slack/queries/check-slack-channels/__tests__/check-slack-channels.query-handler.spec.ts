@@ -32,6 +32,14 @@ const sealer: SlackSealerPort = {
 /** A server whose key was taken away after the app was connected. */
 const keyless: SlackSealerPort = { ...sealer, isConfigured: () => false };
 
+/** A server whose key was replaced: it opens nothing the old one sealed. */
+const rekeyed: SlackSealerPort = {
+  ...sealer,
+  open: () => {
+    throw new Error('Sealed under another key');
+  },
+};
+
 function app(organizationId = ORG): SlackAccountEntity {
   return SlackAccountEntity.connect({
     organizationId,
@@ -140,13 +148,16 @@ describe('CheckSlackChannelsQueryHandler', () => {
     },
   );
 
-  // What breaks it: an internal error for a server whose key was taken away.
-  it('says Slack is not configured on a server with no key to open the token, asking nothing', async () => {
-    const { query, slack } = handlerWith(app(), async () => channelInfo(), keyless);
-    await expect(query(['C0ALERTS'])).rejects.toMatchObject({
-      code: SlackErrors.NOT_CONFIGURED.code,
-    });
+  // What breaks it: an internal error for a server whose key was taken away or replaced.
+  it.each([
+    ['Slack is not configured on a server with no key', keyless, 'NOT_CONFIGURED'],
+    ['the app is not connected on a server whose key was replaced', rekeyed, 'ACCOUNT_NOT_FOUND'],
+  ] as const)('says that %s, asking nothing', async (_, opener, refusal) => {
+    const account = app();
+    const { query, slack } = handlerWith(account, async () => channelInfo(), opener);
+    await expect(query(['C0ALERTS'])).rejects.toMatchObject({ code: SlackErrors[refusal].code });
     expect(slack.channel).not.toHaveBeenCalled();
+    expect(account.isConnected).toBe(true);
   });
 
   it('lets Slack being down surface as itself, for the save to answer or the run to retry', async () => {

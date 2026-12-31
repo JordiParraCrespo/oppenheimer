@@ -4,7 +4,7 @@ import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackAppAccess, SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { SLACK_SEALER, SLACK_WEB_API } from '../slack.di-tokens';
-import { SlackNotConfiguredError } from './slack-errors.factory';
+import { openSlackSecret } from './slack-secret.policy';
 
 /** The reaction on the owner's message while the bot works on it: seen, and on it. */
 export const SLACK_WORKING_REACTION = 'eyes';
@@ -29,11 +29,10 @@ export class SlackLineResolver {
     @Inject(SLACK_WEB_API) private readonly slack: SlackWebApiPort,
   ) {}
 
-  /** The app's token, opened; `SLACK_003` on a server whose key was taken away. */
+  /** The app's token, opened; refused as `openSlackSecret` does where this server cannot. */
   private access(account: SlackAccountEntity): SlackAppAccess {
-    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
     return {
-      botToken: this.sealer.open(account.sealedBotToken),
+      botToken: openSlackSecret(this.sealer, account.sealedBotToken),
       bucket: `app:${account.teamId}:${account.botUserId}`,
     };
   }
