@@ -1,7 +1,8 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FlagConfigurationChangedDomainEventHandler } from '../application/event-handlers/flag-configuration-changed.domain-event-handler';
 import { FlagConfigurationChangedDomainEvent } from '../domain/events/flag-configuration-changed.domain-event';
+import { flagChangeRepositoryFake, flagSnapshotFake } from './feature-flags-ports.spec-support';
 
 /** Where `@OnEvent` records its listeners; `@nestjs/event-emitter` does not export the key. */
 const EVENT_LISTENER_METADATA = 'EVENT_LISTENER_METADATA';
@@ -31,10 +32,10 @@ describe('FlagConfigurationChangedDomainEventHandler', () => {
     ],
     ['when it is delivered, if it does not say', undefined, '2027-01-01T12:00:00.000Z'],
   ])('dates the audit entry of a change by %s', async (_label, metadata, recordedAt) => {
-    const record = vi.fn(async () => undefined);
+    const changes = flagChangeRepositoryFake({ record: async () => undefined });
     const handler = new FlagConfigurationChangedDomainEventHandler(
-      { record, find: vi.fn() },
-      { reload: vi.fn(async () => undefined) },
+      changes,
+      flagSnapshotFake({ reload: async () => undefined }),
       new FakeClock(Time.fromDate(new Date('2027-01-01T12:00:00.000Z'))),
     );
     const event = new FlagConfigurationChangedDomainEvent({
@@ -51,7 +52,7 @@ describe('FlagConfigurationChangedDomainEventHandler', () => {
 
     await handler.handle({ ...event, metadata } as FlagConfigurationChangedDomainEvent);
 
-    expect(record).toHaveBeenCalledWith(
+    expect(changes.record).toHaveBeenCalledWith(
       expect.objectContaining({ id: event.id, createdAt: new Date(recordedAt) }),
     );
   });
