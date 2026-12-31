@@ -1,4 +1,4 @@
-import type { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
+import { type BotMemoryFactEntity, isFactAsRead } from '@oppenheimer/frontend-consumer';
 import { storedTexts } from '@oppenheimer/frontend-web';
 import {
   BOT_MEMORY_TIERS,
@@ -28,10 +28,16 @@ export type MemoryRows = Record<BotMemoryTier, MemoryRow[]>;
 
 const lineSchema = z.object({ content: z.string(), tier: z.enum(BOT_MEMORY_TIERS) });
 const draftSchema = z.object({
-  /** Facts that read differently now, each with the `updatedAt` it was read at; no `content` where only its part changed. */
+  /**
+   * Facts that read differently now, each with the `updatedAt` it was read at.
+   * No `content` where only its part changed; `tier` is the person's where they
+   * moved it, and else the part it was in, for a line whose fact goes.
+   */
   changed: z.record(
     z.string(),
-    lineSchema.partial({ content: true }).extend({ seenAt: z.string() }),
+    lineSchema
+      .partial({ content: true })
+      .extend({ seenAt: z.string(), moved: z.boolean().optional() }),
   ),
   added: z.record(z.string(), lineSchema),
   /** Facts taken out, by the `updatedAt` each was read at. */
@@ -84,7 +90,8 @@ function lineIn(
   const changed = draft.changed[id];
   if (!changed) return draft.added[id] ?? fact;
   const content = changed.content ?? fact?.content;
-  return content === undefined ? null : { content, tier: changed.tier };
+  const tier = fact && !changed.moved ? fact.tier : changed.tier;
+  return content === undefined ? null : { content, tier };
 }
 
 /**
@@ -118,8 +125,10 @@ function withLine(
   }
   const { content, tier } = line;
   if (!seenAt) next.added[id] = { content, tier };
-  else if (fact?.content !== content) next.changed[id] = { content, tier, seenAt };
-  else if (fact.tier !== tier) next.changed[id] = { tier, seenAt };
+  else if (fact?.content !== content) {
+    const moved = fact ? fact.tier !== tier : draft.changed[id]?.moved;
+    next.changed[id] = { content, tier, moved, seenAt };
+  } else if (fact.tier !== tier) next.changed[id] = { tier, moved: true, seenAt };
   return next;
 }
 
@@ -226,7 +235,7 @@ function droppedLine(draft: MemoryDraft, id: string): MemoryDraft {
 export function outdatedLines(draft: MemoryDraft, facts: readonly BotMemoryFactEntity[]): string[] {
   const { changed, removed } = memorySave(draft, facts);
   return [...changed, ...removed]
-    .filter(({ id, seenAt }) => factOf(facts, id)?.updatedAt.toISOString() !== seenAt)
+    .filter(({ id, seenAt }) => !isFactAsRead(factOf(facts, id), seenAt))
     .map(({ id }) => id);
 }
 
@@ -239,7 +248,7 @@ export function removedAsLines(
   const removed = { ...draft.removed };
   for (const [id, seenAt] of Object.entries(draft.removed)) {
     const fact = factOf(facts, id);
-    if (!fact || fact.updatedAt.toISOString() === seenAt) continue;
+    if (!fact || isFactAsRead(fact, seenAt)) continue;
     changed[id] = { content: '', tier: fact.tier, seenAt };
     delete removed[id];
   }
@@ -252,9 +261,9 @@ export function readsAnew(
   shown: readonly BotMemoryFactEntity[],
   now: readonly BotMemoryFactEntity[],
 ): boolean {
-  const saysAt = (facts: readonly BotMemoryFactEntity[], id: string) =>
-    factOf(facts, id)?.updatedAt.getTime();
-  return ids.some((id) => saysAt(shown, id) !== saysAt(now, id));
+  return ids.some(
+    (id) => !isFactAsRead(factOf(now, id), factOf(shown, id)?.updatedAt.toISOString()),
+  );
 }
 
 /** Those lines given up for what the bot remembers now. */

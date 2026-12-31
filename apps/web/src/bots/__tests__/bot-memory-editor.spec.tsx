@@ -44,6 +44,8 @@ const fact = (id: string, content: string, tier: BotMemoryTier = 'profile', at =
 let facts: BotMemoryFactEntity[];
 let refuse: (() => Error) | null;
 let answers: Promise<void> | null;
+let reads: Promise<void> | null;
+let readFails: boolean;
 const saved = vi.fn<(save: SaveBotMemoryDto) => void>();
 const updated = vi.fn();
 const tidied = vi.fn();
@@ -53,7 +55,11 @@ let dream: { latest: { undoneAt: Date | null } | null; pending: boolean } | null
 const bot = botEntity({ id: 'bot-1', name: 'Juno', learnAutomatically: true });
 const bots = {
   findById: async () => bot,
-  findMemory: async () => facts,
+  findMemory: async () => {
+    await reads;
+    if (readFails) throw down();
+    return facts;
+  },
   findDream: async () => {
     if (!dream) throw down();
     return dream;
@@ -155,6 +161,8 @@ beforeEach(() => {
   ];
   refuse = null;
   answers = null;
+  reads = null;
+  readFails = false;
   undoFails = false;
   dream = { latest: null, pending: false };
   queryClient = new QueryClient({
@@ -276,6 +284,14 @@ describe('BotMemoryEditor', () => {
     caret('Likes tea', 9);
     type('Likes tea', 'Likes\n tea');
     expect(texts().slice(0, 2)).toEqual(['Likes', 'tea']);
+    fireEvent.keyDown(line('Likes'), { key: 'z', ctrlKey: true });
+    type('Likes tea', 'One\nTwo\nThree');
+    expect(texts().slice(0, 3)).toEqual(['One', 'Two', 'Three']);
+    fireEvent.keyDown(line('One'), { key: 'z', ctrlKey: true });
+    type('Likes tea', 'One\nTwo\nLikes tea');
+    expect(texts().slice(0, 3)).toEqual(['One', 'Two', 'Likes tea']);
+    fireEvent.keyDown(line('One'), { key: 'z', ctrlKey: true });
+    type('Likes tea', 'Likes\n tea');
     // At its start the fact goes on being the one it was, as with the key.
     type('Ships on Fridays', '\nShips on Fridays');
     expect(texts()).toEqual(['Likes', 'tea', '', 'Ships on Fridays', 'Fixed the pager']);
@@ -304,6 +320,13 @@ describe('BotMemoryEditor', () => {
     expect(stops()).toEqual([0, -1, -1]);
     caret('Ships on Fridays', 0);
     expect(stops()).toEqual([-1, 0, -1]);
+  });
+
+  it('keeps a fact of two rows one fact while it is typed in', async () => {
+    facts = [fact('a', 'One\nTwo')];
+    await open();
+    type('One\nTwo', 'One\nTwo!');
+    expect(texts()).toEqual(['One\nTwo!']);
   });
 
   it('takes a step back with the focus out of the lines, but not from another field', async () => {
@@ -482,11 +505,93 @@ describe('BotMemoryEditor', () => {
       await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
     });
 
-    it('shows a line that was deleted again, with what it says now', async () => {
-      await open();
-      type('Likes tea', '');
+    const remove = (content: string) => {
+      type(content, '');
       caret('', 0);
       fireEvent.keyDown(line(''), { key: 'Backspace' });
+    };
+
+    it('says it when the fact is gone since it was shown', async () => {
+      await refused();
+      facts = facts.slice(1);
+      press('bots.chat.file.memory.keepMine');
+      await screen.findByText('bots.chat.file.memory.gone');
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps what is typed while the facts are read again, and waits for them', async () => {
+      await refused();
+      let read = () => {};
+      reads = new Promise((resolve) => {
+        read = resolve;
+      });
+      press('bots.chat.file.memory.keepMine');
+      expect(button('bots.chat.file.memory.keepMine').disabled).toBe(true);
+      expect(button('bots.chat.file.memory.takeNew').disabled).toBe(true);
+      type('Fixed the pager', 'Fixed the pager twice');
+      await act(async () => read());
+      await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+      expect(saved.mock.calls[1]?.[0].changed.map(({ content }) => content)).toContain(
+        'Fixed the pager twice',
+      );
+    });
+
+    it('settles nothing while the facts cannot be read', async () => {
+      await refused();
+      readFails = true;
+      for (const answer of ['takeNew', 'keepMine']) {
+        press(`bots.chat.file.memory.${answer}`);
+        await waitFor(() => expect(button('bots.chat.file.memory.keepMine').disabled).toBe(false));
+      }
+      expect(texts().slice(0, 2)).toEqual(['Likes green tea', 'Ships on Mondays']);
+      expect(screen.getByText('bots.chat.file.memory.conflict 1')).toBeTruthy();
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not answered with words that are too long to save', async () => {
+      await refused();
+      type('Likes green tea', 'x'.repeat(BOT_MEMORY_FACT_MAX + 1));
+      expect(button('bots.chat.file.memory.keepMine').disabled).toBe(true);
+    });
+
+    // What breaks this: a line that was taken out, whose fact a turn that ended
+    // rewrote behind the refusal, forgotten with words nobody read.
+    it('shows a deleted line again when its fact changes behind the refusal', async () => {
+      await open();
+      remove('Ships on Fridays');
+      type('Likes tea', 'Likes green tea');
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+      expect(texts()).toEqual(['Likes green tea', 'Fixed the pager']);
+      facts = facts.map((each) =>
+        each.id === 'b' ? fact('b', 'Ships on Sundays', 'profile', LATER) : each,
+      );
+      press('bots.chat.file.memory.keepMine');
+      await screen.findByText('bots.chat.file.memory.readsNow Ships on Sundays');
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws that line as soon as the list is read again', async () => {
+      await open();
+      remove('Ships on Fridays');
+      type('Likes tea', 'Likes green tea');
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+      facts = facts.map((each) =>
+        each.id === 'b' ? fact('b', 'Ships on Sundays', 'profile', LATER) : each,
+      );
+      await act(() => queryClient.invalidateQueries());
+      await screen.findByText('bots.chat.file.memory.readsNow Ships on Sundays');
+      expect(screen.getByText('bots.chat.file.memory.conflict 2')).toBeTruthy();
+    });
+
+    it('shows a line that was deleted again, with what it says now', async () => {
+      await open();
+      remove('Likes tea');
       expect(texts()).toHaveLength(2);
       facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
       refuse = conflict;
@@ -499,16 +604,22 @@ describe('BotMemoryEditor', () => {
       expect(saved.mock.calls[1]?.[0].removed).toEqual([{ id: 'a', seenAt: LATER.toISOString() }]);
     });
 
-    it('is over once the lines are taken back, or everything is forgotten', async () => {
+    it('is over once the line in question is taken back, whatever else is unsaved', async () => {
       await refused();
       type('Likes green tea', 'Likes black tea');
-      type('Ships on Mondays', 'Ships on Fridays');
       expect(screen.queryByRole('alert')).toBeNull();
-      type('Ships on Fridays', 'Ships on Mondays');
+      type('Ships on Mondays', 'Ships on Sundays');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('is over once everything is forgotten, with a line still to add', async () => {
+      await refused();
+      press(ADD);
+      type('', 'Mine');
       fireEvent.click(await item('bots.chat.file.memory.clear'));
       await screen.findByRole('alertdialog');
       press('bots.settings.memory.clearAll');
-      await waitFor(() => expect(texts()).toEqual([]));
+      await waitFor(() => expect(texts()).toEqual(['Mine']));
       expect(screen.queryByRole('alert')).toBeNull();
     });
 

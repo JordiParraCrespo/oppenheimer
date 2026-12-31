@@ -5,12 +5,16 @@ import { useTranslation } from 'react-i18next';
 /** A save refused because some of the same facts changed meanwhile, by the bot or from another tab: whose words stay is the person's to say. */
 export function BotMemoryConflict({
   count,
+  settling,
   onKeepMine,
   onTakeNew,
 }: {
   /** 0 until the facts are read again. */
   count: number;
-  onKeepMine: () => void;
+  /** The answer that is on its way. */
+  settling: 'mine' | 'new' | null;
+  /** Absent while a line is too long to be saved. */
+  onKeepMine?: () => void;
   onTakeNew: () => void;
 }) {
   const { t } = useTranslation();
@@ -21,10 +25,22 @@ export function BotMemoryConflict({
       title={t('bots.chat.file.memory.notSaved')}
       action={
         <>
-          <Button variant="secondary" size="sm" onClick={onKeepMine}>
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={settling === 'mine'}
+            disabled={settling !== null || !onKeepMine}
+            onClick={onKeepMine}
+          >
             {t('bots.chat.file.memory.keepMine')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onTakeNew}>
+          <Button
+            variant="ghost"
+            size="sm"
+            pending={settling === 'new'}
+            disabled={settling !== null}
+            onClick={onTakeNew}
+          >
             {t('bots.chat.file.memory.takeNew')}
           </Button>
         </>

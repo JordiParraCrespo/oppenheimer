@@ -324,6 +324,14 @@ export function documentConflictRevision(error: unknown): number | null {
 /** The code the API answers a save over facts that changed since with. */
 const MEMORY_CONFLICT = 'BOTS_057';
 
+/** Whether a fact is still what it was at `seenAt`, its `updatedAt` then; one that is gone is not. */
+export function isFactAsRead(
+  fact: BotMemoryFactEntity | null,
+  seenAt: string | undefined,
+): boolean {
+  return fact?.updatedAt.toISOString() === seenAt;
+}
+
 /**
  * Whether a save of the memory was refused because the bot, or another tab,
  * changed or forgot some of the same facts since they were read.

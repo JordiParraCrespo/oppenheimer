@@ -13,7 +13,9 @@ import {
   outdatedLines,
   pastedFacts,
   readMemoryDraft,
+  readsAnew,
   rebasedDraft,
+  removedAsLines,
   removedLine,
   savesNothing,
   typedLine,
@@ -132,6 +134,35 @@ describe('the memory as a document', () => {
       expect(memorySave(draft, now).changed[0]?.seenAt).toBe(DAY);
       expect(outdatedLines(draft, now)).toEqual(['n']);
     }
+  });
+
+  it('brings back only the lines taken out whose facts say something else now', () => {
+    const draft = ['a', 'b', 'c'].reduce((left, id) => removedLine(over(left), id, null), NO_DRAFT);
+    const now = [fact('b', 'Two'), fact('c', 'Newer', 'log', LATER)];
+    const back = removedAsLines(draft, now);
+    expect(back.removed).toEqual({ a: DAY, b: DAY });
+    expect(back.changed).toEqual({ c: { content: '', tier: 'log', seenAt: DAY } });
+    expect(readMemoryDraft(keptMemoryDraft(back))).toEqual(back);
+  });
+
+  it('knows when any of the facts says what was not shown, or is gone', () => {
+    const now = [fact('a', 'One'), fact('b', 'Newer', 'profile', LATER)];
+    expect(readsAnew(['a', 'b'], facts, now)).toBe(true);
+    expect(readsAnew(['a', 'c'], facts, now)).toBe(true);
+    expect(readsAnew(['a'], facts, now)).toBe(false);
+  });
+
+  // What breaks this: a fact somebody moved meanwhile, moved back by a save of its words.
+  it('sends the part a fact is in now with new words, but where the person moved it', () => {
+    const typed = typedLine(over(NO_DRAFT), 'a', 'Mine');
+    const now = [fact('a', 'One', 'log', LATER), ...facts.slice(1)];
+    expect(memorySave(typed, now).changed[0]?.tier).toBe('log');
+    const moved = typedLine(over(movedLine(over(NO_DRAFT), 'c', 'profile', null)), 'c', 'Mine');
+    expect(memorySave(moved, facts).changed[0]?.tier).toBe('profile');
+    expect(memorySave(typedLine(over(moved), 'c', 'Three'), facts).changed[0]).toMatchObject({
+      content: 'Three',
+      tier: 'profile',
+    });
   });
 
   it('adds new lines in the order they are read in', () => {

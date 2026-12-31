@@ -23,6 +23,7 @@ export {
   documentOverBy,
   factOverBy,
   type IssuedBotRoutineWebhook,
+  isFactAsRead,
   isMemoryConflict,
   type PersonAbout,
   type PersonFactPage,

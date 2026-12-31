@@ -189,8 +189,13 @@ export function useMemoryLines(
         const [first = '', ...rest] = value.split('\n');
         // A phone's keyboard may write the line break itself, with no key for it.
         const end = rest.pop();
-        if (end !== undefined && !lineOf(id)?.row.content.includes('\n')) {
-          return breakLine(id, [first, end], ['', ...rest, '']);
+        const was = lineOf(id)?.row.content;
+        if (end !== undefined && !was?.includes('\n')) {
+          // Put in front of what was there, it leaves that the fact it was.
+          const lines = [...rest, ''];
+          return end === was
+            ? breakLine(id, ['', end], [first, ...lines])
+            : breakLine(id, [first, end], ['', ...lines]);
         }
         change(typedLine(page(), id, value), `${id} ${wordsIn(value)}`);
       },
