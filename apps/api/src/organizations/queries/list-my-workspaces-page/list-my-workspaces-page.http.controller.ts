@@ -2,6 +2,7 @@ import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -43,7 +44,7 @@ export class ListMyWorkspacesPageHttpController {
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentScope() scope: ScopeContext | null,
     @Query() query: ListPageRequestDto,
   ): Promise<WorkspacePageResponseDto> {

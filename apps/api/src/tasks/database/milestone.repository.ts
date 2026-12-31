@@ -10,6 +10,7 @@ import {
   OutboxService,
   uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -62,7 +63,7 @@ export class MilestoneRepository
     super();
   }
 
-  async findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneEntity[]> {
+  async findAll(scope: AccessScope, filter: { projectId?: ProjectId }): Promise<MilestoneEntity[]> {
     const query = this.scopedQuery(scope).orderBy('milestone.createdAt').addOrderBy('milestone.id');
     if (filter.projectId) query.andWhere('milestone.projectId = :projectId', filter);
     return (await query.getMany()).map((record) => this.mapper.toDomain(record));
@@ -238,7 +239,7 @@ export class MilestoneRepository
 
   /** Counted from milestones the caller already reached; served by `IDX_task_milestone`. */
   private async progressByMilestone(
-    milestones: readonly { id: string; organizationId: string }[],
+    milestones: readonly { id: string; organizationId: OrganizationId }[],
   ): Promise<Map<string, MilestoneProgress>> {
     const byMilestone = new Map<string, MilestoneProgress>();
     if (milestones.length === 0) return byMilestone;

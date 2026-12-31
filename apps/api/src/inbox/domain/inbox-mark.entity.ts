@@ -5,14 +5,14 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { INBOX_MARKS, type InboxMark } from '@oppenheimer/shared';
+import { INBOX_MARKS, type InboxMark, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { InboxMarkChangedDomainEvent } from './events/inbox-mark-changed.domain-event';
 import { inboxMarkProblem } from './inbox-mark.policy';
 
 export interface InboxMarkProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose mark it is: a mark is a person's, even in a shared workspace. */
-  userId: string;
+  userId: UserId;
   /** The occurrence it answers (`approval:<id>`, `session:<id>:<observedSince>`…). */
   itemKey: string;
   mark: InboxMark;
@@ -45,10 +45,10 @@ export class InboxMarkEntity extends AggregateRoot<InboxMarkProps> {
     return mark;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get itemKey(): string {

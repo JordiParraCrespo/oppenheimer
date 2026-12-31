@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
-import { TELEGRAM_ACCOUNTS_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
+import {
+  type HostId,
+  type OrganizationId,
+  TELEGRAM_ACCOUNTS_MAX,
+  type TelegramAccountStatus,
+} from '@oppenheimer/shared';
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { TELEGRAM_ACCOUNT_REPOSITORY } from '../telegram.di-tokens';
@@ -32,8 +37,8 @@ export class TelegramHostAccountResolver {
    */
   async open(
     scope: AccessScope,
-    organizationId: string,
-    hostId: string,
+    organizationId: OrganizationId,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<LinkedAccount> {
     const held = await this.heldBy(scope, hostId, label);
@@ -59,7 +64,7 @@ export class TelegramHostAccountResolver {
   /** The caller's bot already on the host, connecting again; null for a free host. */
   private async heldBy(
     scope: AccessScope,
-    hostId: string,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<LinkedAccount | null> {
     const found = await this.accounts.findByHostForSystem(hostId);

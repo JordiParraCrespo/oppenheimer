@@ -1,6 +1,7 @@
-import type { OpenSessionWindowBody } from '@oppenheimer/shared';
+import type { OpenSessionWindowBody, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
@@ -24,8 +25,8 @@ import { type SessionWindowsFake, sessionWindowsFake } from './sessions-ports.sp
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -40,10 +41,10 @@ describe('session window handlers', () => {
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });

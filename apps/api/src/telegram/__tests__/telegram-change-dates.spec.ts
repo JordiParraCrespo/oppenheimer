@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 
 /**
@@ -8,9 +9,9 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 const linked = () =>
   TelegramAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'ana',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('ana'),
+    hostId: testId('host-1'),
     label: 'Shop',
   });
 

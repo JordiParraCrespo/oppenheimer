@@ -1,4 +1,5 @@
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * The OAuth (MCP) grants Better Auth's provider keeps for an account: its
@@ -16,5 +17,5 @@ export interface OAuthGrantRepositoryPort {
    * credential issued before `cutoff` is refused, whenever `owed` is
    * delivered. Resolves how many tokens were deleted.
    */
-  revokeAllForUser(userId: string, cutoff: Date, owed: readonly DomainEvent[]): Promise<number>;
+  revokeAllForUser(userId: UserId, cutoff: Date, owed: readonly DomainEvent[]): Promise<number>;
 }

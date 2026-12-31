@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -24,8 +26,8 @@ import { RetrySessionCommandHandler } from '../retry-session.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -33,10 +35,10 @@ const SCOPE = {
 
 function session(failed: boolean) {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-thistle-rnr3rj',
     agent: 'claude-code',
   });
@@ -63,7 +65,7 @@ function session(failed: boolean) {
 
 function project() {
   return ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'oppenheimer',
     slug: 'oppenheimer',
     repositories: [
@@ -143,10 +145,10 @@ describe('RetrySessionCommandHandler', () => {
     // Regression: its host holds the task, so the create was ignored and the
     // session sat in starting for good.
     const work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'quiet-heron-k2p9x1',
       agent: 'codex',
       place: 'cloud',

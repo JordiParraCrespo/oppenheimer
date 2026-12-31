@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -24,8 +25,8 @@ import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-suppo
 describe('RenameBotTools (integration)', () => {
   let dataSource: DataSource;
   let bots: BotRepository;
-  let organizationId: string;
-  let botId: string;
+  let organizationId: OrganizationId;
+  let botId: BotId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();

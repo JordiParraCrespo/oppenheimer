@@ -487,7 +487,9 @@ export class CreateProjectRequest extends createZodDto(createProjectSchema) {}
 ```
 
 ([`create-project.request.dto.ts`](./src/projects/commands/create-project/create-project.request.dto.ts)).
-Take an id, an instant or a URL from
+Take the id of an account, workspace, project, bot, session, host, automation or
+task from [`ids.ts`](../../packages/shared/src/schemas/ids.ts)
+(`projectIdSchema`), and any other id, an instant or a URL from
 [`scalars.ts`](../../packages/shared/src/schemas/scalars.ts) (`uuidSchema`,
 `instantSchema`, `absoluteUrlSchema`): Zod's own `uuid()`, `datetime()` and
 `url()` refuse values the API has always accepted. Put a `.default()` on the

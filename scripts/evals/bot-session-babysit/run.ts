@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type {
   BotToolContext,
   BotToolDefinition,
@@ -62,9 +64,9 @@ const WRITES = ['answer_session', 'send_to_session', 'stop_session', 'restart_se
 
 function context(): BotToolContext {
   return {
-    owner: authz.emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: authz.emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -110,7 +112,9 @@ function wakeOf(item: Case): { wake: SessionWake; state: 'stalled' | 'requires_a
     result: null,
     failureDetail: null,
   };
-  const sessionId = /Session ([0-9a-f-]{36})/.exec(item.sessionView)?.[1] ?? 'session';
+  const sessionId = testId<SessionId>(
+    /Session ([0-9a-f-]{36})/.exec(item.sessionView)?.[1] ?? 'session',
+  );
   const base = {
     subscriptionId: 'sub-1',
     sessionId,

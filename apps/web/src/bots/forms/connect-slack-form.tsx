@@ -10,6 +10,10 @@ import { useZodResolver } from '@oppenheimer/frontend-web';
 import { type ConnectSlackDto, connectSlackSchema } from '@oppenheimer/shared/schemas/slack';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import type { z } from 'zod';
+
+/** What the form holds before the schema has read it. */
+type ConnectSlackValues = z.input<typeof connectSlackSchema>;
 
 /**
  * The app's bot token and signing secret, over the shared schema. Both are
@@ -34,7 +38,7 @@ export function ConnectSlackForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<ConnectSlackDto>({
+  } = useForm<ConnectSlackValues, unknown, ConnectSlackDto>({
     resolver: useZodResolver(connectSlackSchema),
     defaultValues: { botId, botToken: '', signingSecret: '' },
   });

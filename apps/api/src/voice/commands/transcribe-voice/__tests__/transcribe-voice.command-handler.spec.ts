@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   polishModelResolverFake,
   voicePolishResolverFake,
@@ -86,7 +87,7 @@ function setup(
 
 function command(overrides: Partial<ConstructorParameters<typeof TranscribeVoiceCommand>[0]> = {}) {
   return new TranscribeVoiceCommand({
-    organizationId: 'org-placeholder',
+    organizationId: testId('org-placeholder'),
     audio: wav(),
     vocabulary: 'oppenheimer\n apps/web \noppenheimer',
     language: 'en',

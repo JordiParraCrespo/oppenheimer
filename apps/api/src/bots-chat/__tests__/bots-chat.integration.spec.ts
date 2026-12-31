@@ -2,10 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type AutomationId,
+  type BotId,
+  botFormSpecSchema,
+  type OrganizationId,
+  type PlanTaskEventKind,
+  type ProjectId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { None } from 'oxide.ts';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
@@ -186,10 +196,10 @@ describe('bots chat (integration)', () => {
   let goals: BotGoalRepository;
   let loops: BotLoopRepository;
   let usage: BotUsageRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (organization: string): AccessScope => ({
+  const scopeOf = (organization: OrganizationId): AccessScope => ({
     userId,
     organizationId: organization,
     teamIds: [],
@@ -326,7 +336,10 @@ describe('bots chat (integration)', () => {
 
   const insertOrganization = () => insertWorkspace(dataSource);
 
-  const create = (name: string, options: { organization?: string } = {}): Promise<BotEntity> =>
+  const create = (
+    name: string,
+    options: { organization?: OrganizationId } = {},
+  ): Promise<BotEntity> =>
     insertBot(bots, {
       organizationId: options.organization ?? organizationId,
       userId,
@@ -407,7 +420,7 @@ describe('bots chat (integration)', () => {
     await turns.enqueue(first.turn, first.message, null);
     await turns.enqueue(second.turn, second.message, null);
     expect(await turns.findWorkingBotIds(scope())).toEqual([bot.id]);
-    expect(await turns.findWorkingBotIds(scopeOf(randomUUID()))).toEqual([]);
+    expect(await turns.findWorkingBotIds(scopeOf(newId()))).toEqual([]);
     expect(await turnEvents()).toEqual([first.turn.id, second.turn.id]);
     expect(first.turn.domainEvents).toEqual([]);
 
@@ -467,12 +480,12 @@ describe('bots chat (integration)', () => {
     failing.end('failed', new Date(), { error: 'The provider refused the key' });
     await turns.finish(failing, null);
     expect(await turns.findBotIdsWithUnreadFailure(scope())).toContain(bot.id);
-    expect(await turns.findBotIdsWithUnreadFailure(scopeOf(randomUUID()))).toEqual([]);
+    expect(await turns.findBotIdsWithUnreadFailure(scopeOf(newId()))).toEqual([]);
 
     expect(await bots.acknowledge(scope(), bot.id)).toBe(true);
     expect(await unread()).toBe(false);
     expect(await turns.findBotIdsWithUnreadFailure(scope())).not.toContain(bot.id);
-    expect(await bots.acknowledge(scopeOf(randomUUID()), bot.id)).toBe(false);
+    expect(await bots.acknowledge(scopeOf(newId()), bot.id)).toBe(false);
 
     // A failure after the read waits again, until a later turn ends well.
     const second = sent(bot, 'Again');
@@ -492,14 +505,14 @@ describe('bots chat (integration)', () => {
     expect(await questions.findPendingBotIds(scope())).not.toContain(bot.id);
     expect(await questions.insertPending(card)).toBe('inserted');
     expect(await questions.findPendingBotIds(scope())).toContain(bot.id);
-    expect(await questions.findPendingBotIds(scopeOf(randomUUID()))).toEqual([]);
+    expect(await questions.findPendingBotIds(scopeOf(newId()))).toEqual([]);
   });
 
   it("queues a routine's run once, however often it is dispatched, and finds it live by its routine", async () => {
     await dataSource.query(`DELETE FROM outbox_message`);
     const bot = await create('Routine Bot');
     const firing = {
-      automationId: '6a1c4f9e-0000-4000-8000-000000000001',
+      automationId: testId<AutomationId>('6a1c4f9e-0000-4000-8000-000000000001'),
       runId: '6a1c4f9e-0000-4000-8000-000000000002',
       name: 'Morning PR digest',
       instructions: 'List the open pull requests.',
@@ -534,14 +547,14 @@ describe('bots chat (integration)', () => {
     // Another routine of the bot is not held by it; it waits its turn in the queue.
     const other = routineTurn(props, {
       ...firing,
-      automationId: '6a1c4f9e-0000-4000-8000-000000000004',
+      automationId: testId('6a1c4f9e-0000-4000-8000-000000000004'),
     });
     expect(
       await turns.enqueueOnce(
         other.turn,
         other.opening,
         null,
-        routinePrefix('6a1c4f9e-0000-4000-8000-000000000004'),
+        routinePrefix(testId('6a1c4f9e-0000-4000-8000-000000000004')),
       ),
     ).toEqual({ outcome: 'waiting', turnId: other.turn.id });
     expect(await stagedTurns()).toEqual([first.turn.id]);
@@ -676,7 +689,7 @@ describe('bots chat (integration)', () => {
     };
     expect(await zone('2126-01-01T13:00:00Z')).toBe('Europe/Madrid');
     expect(await zone('2126-01-03T00:00:00Z')).toBe('Asia/Tokyo');
-    expect(await zone('2126-01-03T00:00:00Z', randomUUID())).toBeNull();
+    expect(await zone('2126-01-03T00:00:00Z', newId())).toBeNull();
   });
 
   // What breaks this: a heartbeat that reads its own turns, another routine's
@@ -685,7 +698,7 @@ describe('bots chat (integration)', () => {
   // run's own queued turn for the beat before it.
   it('reads a heartbeat’s last beat and the bot’s last activity', async () => {
     const bot = await create('Heartbeat Bot');
-    const automationId = '6a1c4f9e-0000-4000-8000-0000000000b1';
+    const automationId = testId<AutomationId>('6a1c4f9e-0000-4000-8000-0000000000b1');
     const props = {
       organizationId: bot.organizationId,
       botId: bot.id,
@@ -714,7 +727,7 @@ describe('bots chat (integration)', () => {
     await turns.enqueueOnce(beat.turn, beat.opening, null, null);
     await at(beat.turn.id, '2026-11-15T10:00:00Z');
     const other = routineTurn(props, {
-      automationId: '6a1c4f9e-0000-4000-8000-0000000000b3',
+      automationId: testId('6a1c4f9e-0000-4000-8000-0000000000b3'),
       runId: '6a1c4f9e-0000-4000-8000-0000000000b4',
       name: 'Sentry triage',
       instructions: 'Look at Sentry.',
@@ -727,7 +740,7 @@ describe('bots chat (integration)', () => {
     const asking = routineTurn(
       { ...props, botId: askingBot.id },
       {
-        automationId: '6a1c4f9e-0000-4000-8000-0000000000b5',
+        automationId: testId('6a1c4f9e-0000-4000-8000-0000000000b5'),
         runId: '6a1c4f9e-0000-4000-8000-0000000000b6',
         name: 'Release check',
         instructions: 'Ask the heartbeat bot.',
@@ -1206,8 +1219,8 @@ describe('bots chat (integration)', () => {
 
     // What breaks this: a workspace bot that is not the owner's answering them.
     it('queues nothing for a bot the Telegram bot’s owner did not make', async () => {
-      await wake('50', { userId: randomUUID() });
-      await wake('51', { userId: randomUUID(), command: 'new', conversationStartsAt: '51' });
+      await wake('50', { userId: newId() });
+      await wake('51', { userId: newId(), command: 'new', conversationStartsAt: '51' });
 
       expect(await telegramTurns()).toEqual([]);
       const [{ count }] = await dataSource.query(
@@ -1543,7 +1556,7 @@ describe('bots chat (integration)', () => {
     const none = [
       [organizationId, bot.id, randomUUID(), carried.id],
       [organizationId, other.id, opening.conversationId, carried.id],
-      [randomUUID(), bot.id, opening.conversationId, carried.id],
+      [newId<OrganizationId>(), bot.id, opening.conversationId, carried.id],
       [organizationId, bot.id, opening.conversationId, unsent.id],
     ] as const;
     for (const [org, botId, conversationId, id] of none) {
@@ -2088,7 +2101,7 @@ describe('bots chat (integration)', () => {
   });
 
   it("runs the skill a person's /<name> names, read in the turn's workspace and never another's", async () => {
-    const skill = (botId: string, organization: string, body: string) =>
+    const skill = (botId: BotId, organization: OrganizationId, body: string) =>
       BotSkillEntity.createNew({
         organizationId: organization,
         botId,
@@ -2432,7 +2445,7 @@ describe('bots chat (integration)', () => {
     expect(
       (await approvals.findInWorkspace(scope(), 'denied', 100)).map((card) => card.id),
     ).toEqual([first.id]);
-    const staged: { aggregateId: string; status: string; botId: string }[] = await dataSource.query(
+    const staged: { aggregateId: string; status: string; botId: BotId }[] = await dataSource.query(
       `SELECT "aggregateId", payload->>'status' AS status, payload->>'botId' AS "botId"
        FROM outbox_message
        WHERE "eventName" = 'BotApprovalChangedDomainEvent' AND "aggregateId" = ANY($1)
@@ -2657,7 +2670,7 @@ describe('bots chat (integration)', () => {
       id: randomUUID(),
       organizationId,
       botId: bot.id,
-      automationId: randomUUID(),
+      automationId: newId(),
       runId: null,
       name: 'Morning PR digest',
       activity: 'paused',
@@ -2693,8 +2706,8 @@ describe('bots chat (integration)', () => {
     const gone = routineActivityLine({
       id: randomUUID(),
       organizationId,
-      botId: randomUUID(),
-      automationId: randomUUID(),
+      botId: newId(),
+      automationId: newId(),
       runId: null,
       name: 'Gone',
       activity: 'deleted',
@@ -2897,9 +2910,8 @@ describe('bots chat (integration)', () => {
     await dataSource.query(`DELETE FROM outbox_message WHERE topic = 'bot-summaries'`);
     const bot = await create('Staged');
     await summaries.stageSummarize(organizationId, bot.id, 'corr-1');
-    const rows: { payload: { organizationId: string; botId: string } }[] = await dataSource.query(
-      `SELECT payload FROM outbox_message WHERE topic = 'bot-summaries'`,
-    );
+    const rows: { payload: { organizationId: OrganizationId; botId: BotId } }[] =
+      await dataSource.query(`SELECT payload FROM outbox_message WHERE topic = 'bot-summaries'`);
     expect(rows.map((row) => row.payload)).toEqual([{ organizationId, botId: bot.id }]);
   });
 
@@ -2912,7 +2924,7 @@ describe('bots chat (integration)', () => {
   });
 
   /** Every row of the bot's conversation, by table. */
-  async function conversationRows(botId: string) {
+  async function conversationRows(botId: BotId) {
     const [row] = await dataSource.query(
       `SELECT
          (SELECT count(*)::int FROM bot_turn WHERE "botId" = $1) AS turns,
@@ -3513,7 +3525,7 @@ describe('bots chat (integration)', () => {
   });
 
   describe('subscriptions', () => {
-    const SESSION = '7b1c4f9e-0000-4000-8000-0000000000aa';
+    const SESSION = testId<SessionId>('7b1c4f9e-0000-4000-8000-0000000000aa');
 
     function watching(
       bot: BotEntity,
@@ -3557,7 +3569,7 @@ describe('bots chat (integration)', () => {
         credentialScopes: null,
         timeZone: null,
       });
-      const sessions = Array.from({ length: 7 }, () => watching(bot, { sessionId: randomUUID() }));
+      const sessions = Array.from({ length: 7 }, () => watching(bot, { sessionId: newId() }));
       // Connections open already, or the first watch is stored while the rest still connect.
       await Promise.all(sessions.map(() => dataSource.query('SELECT pg_sleep(0.05)')));
       const raced = await Promise.all(
@@ -3690,7 +3702,7 @@ describe('bots chat (integration)', () => {
     it('holds one pull request subscription per bot, finds it by repository and number in its workspace, and keeps its subject whole', async () => {
       const bot = await create('PR watcher');
       const other = await create('PR watcher two');
-      const pull = (overrides: { number?: number; purpose?: string | null; botId?: string } = {}) =>
+      const pull = (overrides: { number?: number; purpose?: string | null; botId?: BotId } = {}) =>
         BotSubscriptionEntity.subscribeToPullRequest({
           organizationId: bot.organizationId,
           botId: overrides.botId ?? bot.id,
@@ -3804,7 +3816,7 @@ describe('bots chat (integration)', () => {
     // deleted milestone's subscriptions left behind.
     it('stores a project or milestone watch, finds it by either place, and ends a milestone one', async () => {
       const bot = await create('Plan watcher');
-      const project = randomUUID();
+      const project = newId<ProjectId>();
       const milestone = randomUUID();
       const plan = (
         scope: 'project' | 'milestone',
@@ -3841,7 +3853,7 @@ describe('bots chat (integration)', () => {
       ).toEqual([onProject.id, onMilestone.id].sort());
       expect(
         await subscriptions.findIdsForPlan(bot.organizationId, {
-          projectIds: [randomUUID()],
+          projectIds: [newId()],
           milestoneIds: [],
         }),
       ).toEqual([]);

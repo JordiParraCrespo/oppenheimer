@@ -9,6 +9,7 @@
 import { Logger } from '@nestjs/common';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import { BotSkillEntity } from '../../../../bots/domain/skills/bot-skill.entity';
@@ -21,16 +22,16 @@ import type {
 import { CurateBotSkillsCommand } from '../curate-bot-skills.command';
 import { CurateBotSkillsCommandHandler } from '../curate-bot-skills.command-handler';
 
-const owner = emptyScope('u1', 'o1');
-const command = new CurateBotSkillsCommand({ organizationId: 'o1', botId: 'b1' });
+const owner = emptyScope(testId('u1'), testId('o1'));
+const command = new CurateBotSkillsCommand({ organizationId: testId('o1'), botId: testId('b1') });
 
 function skill(name: string, lastUsedAt: Date | null = null, id = `id-${name}`): BotSkillEntity {
   return BotSkillEntity.create({
     id,
     createdAt: new Date('2026-09-01T00:00:00Z'),
     props: {
-      organizationId: 'o1',
-      botId: 'b1',
+      organizationId: testId('o1'),
+      botId: testId('b1'),
       name,
       description: `How to ${name}.`,
       body: `Steps for ${name}.`,

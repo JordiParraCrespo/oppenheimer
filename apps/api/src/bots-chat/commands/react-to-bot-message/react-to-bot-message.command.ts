@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 
 export class ReactToBotMessageCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly messageId: string;
   /** One emoji; null takes the reaction back. */
   readonly emoji: string | null;

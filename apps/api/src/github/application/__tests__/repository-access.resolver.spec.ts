@@ -1,6 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacheServiceFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
@@ -25,12 +26,12 @@ const EXPIRES_AT = new Date('2026-09-19T12:00:00.000Z');
 function installation(suspendedAt: Date | null = null): GithubInstallationEntity {
   return GithubInstallationEntity.connect(
     {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       githubInstallationId: 45678901,
       accountLogin: 'acme-labs',
       accountType: 'Organization',
       repositorySelection: 'selected',
-      installedByUserId: 'ana',
+      installedByUserId: testId('ana'),
       suspendedAt,
     },
     CONNECTED_AT,

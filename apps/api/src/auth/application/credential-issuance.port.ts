@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * What an issue may go ahead with: whether the owner's address was verified
  * at this moment. A paired host and a routine's webhook URL record it, so a
@@ -23,5 +25,5 @@ export interface CredentialIssuancePort {
    * account is read fresh, not from the session cache: a stale "verified"
    * must not mint.
    */
-  assertMayIssue(userId: string): Promise<CredentialIssuance>;
+  assertMayIssue(userId: UserId): Promise<CredentialIssuance>;
 }

@@ -1,3 +1,5 @@
+import type { OrganizationId } from '@oppenheimer/shared';
+
 /**
  * A tracked mail watch's state: what one trigger has told about the items it
  * follows. Its own, apart from the hub's dedupe of mail by account and
@@ -16,7 +18,7 @@ export interface TrackedItem {
 /** One trigger's ledger; `version` 0 is a watch never stored. */
 export interface MailWatchState {
   triggerId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The account's history mark this watch last read up to; null before its first read. */
   historyId: string | null;
   items: TrackedItem[];

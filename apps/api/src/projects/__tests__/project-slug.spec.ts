@@ -1,4 +1,6 @@
+import type { ProjectId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   PROJECT_SLUG_MAX_LENGTH,
   PROJECT_SLUG_PATTERN,
@@ -31,7 +33,7 @@ describe('projectSlugFromName', () => {
 });
 
 describe('projectSlugCandidates', () => {
-  const id = '3f9a7b2c-1d4e-4f60-8a9b-0c1d2e3f4a5b';
+  const id = testId<ProjectId>('3f9a7b2c-1d4e-4f60-8a9b-0c1d2e3f4a5b');
 
   it('offers the name, then the name with the project’s own id', () => {
     expect(projectSlugCandidates('Client sites', id)).toEqual([

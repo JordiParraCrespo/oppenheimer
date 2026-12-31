@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { CloudAgentCredentialEntity } from '../domain/cloud-agent-credential.entity';
 
@@ -12,8 +12,8 @@ export interface CloudAgentCredentialRepositoryPort {
   findAllOwn(scope: AccessScope): Promise<CloudAgentCredentialEntity[]>;
   /** A provider's read, where only the workspace and the person are known. */
   findFor(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     provider: CloudAgentProviderId,
   ): Promise<Option<CloudAgentCredentialEntity>>;
   /** Stores the key, replacing the person's key for that vendor. */

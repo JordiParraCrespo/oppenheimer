@@ -1,4 +1,4 @@
-import type { BotSessionWakeState } from '@oppenheimer/shared';
+import type { BotSessionWakeState, SessionId } from '@oppenheimer/shared';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { wakeStateOf } from '../subscriptions/bot-subscription.policy';
 
@@ -58,7 +58,7 @@ export function sessionWaitOutcome(session: SessionWaitView): SessionWaitOutcome
 
 /** The words a wait answers with: what happened, and where to read on. */
 export function sessionWaitAnswer(
-  sessionId: string,
+  sessionId: SessionId,
   outcome: SessionWaitOutcome,
   waitedSeconds: number,
 ): string {

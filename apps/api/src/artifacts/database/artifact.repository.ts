@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { ArtifactEntity, ArtifactSummary } from '../domain/artifact.entity';
@@ -40,7 +41,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     return inserted;
   }
 
-  async revise(artifact: ArtifactEntity, botId: string): Promise<boolean> {
+  async revise(artifact: ArtifactEntity, botId: BotId): Promise<boolean> {
     const record = this.mapper.toPersistence(artifact);
     const revised = await this.outbox.transaction(async (manager) => {
       // PK_artifact; the bot in the condition is what keeps a revision the publisher's,
@@ -63,13 +64,13 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     return revised;
   }
 
-  async findOne(organizationId: string, id: string): Promise<Option<ArtifactEntity>> {
+  async findOne(organizationId: OrganizationId, id: string): Promise<Option<ArtifactEntity>> {
     // PK_artifact.
     const record = await this.repository.findOne({ where: { id, organizationId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findSummaries(organizationId: string, limit: number): Promise<ArtifactSummary[]> {
+  async findSummaries(organizationId: OrganizationId, limit: number): Promise<ArtifactSummary[]> {
     // IDX_artifact_org_updated, scanned backwards; the content stays in the table.
     const rows: unknown[] = await this.repository
       .createQueryBuilder('artifact')
@@ -174,7 +175,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   }
 
   async countMade(
-    organizationId: string,
+    organizationId: OrganizationId,
     range: { from: string; to: string; timeZone: string },
   ): Promise<number> {
     if (range.from > range.to) return 0;

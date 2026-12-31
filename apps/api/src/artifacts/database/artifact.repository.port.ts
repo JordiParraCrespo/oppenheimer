@@ -1,3 +1,4 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ArtifactEntity, ArtifactSummary } from '../domain/artifact.entity';
 
@@ -14,13 +15,13 @@ export interface ArtifactRepositoryPort {
    * that revises it, closing its link as the entity left it. Whether it was:
    * a delete or the bot's own delete in between leaves nothing to revise.
    */
-  revise(artifact: ArtifactEntity, botId: string): Promise<boolean>;
+  revise(artifact: ArtifactEntity, botId: BotId): Promise<boolean>;
 
   /** One artifact of the workspace, with its content; another workspace's is not found. */
-  findOne(organizationId: string, id: string): Promise<Option<ArtifactEntity>>;
+  findOne(organizationId: OrganizationId, id: string): Promise<Option<ArtifactEntity>>;
 
   /** The workspace's artifacts without their content, last changed first, at most `limit`. */
-  findSummaries(organizationId: string, limit: number): Promise<ArtifactSummary[]>;
+  findSummaries(organizationId: OrganizationId, limit: number): Promise<ArtifactSummary[]>;
 
   /**
    * Opens the artifact's link if it has none yet and the page is still the
@@ -54,7 +55,7 @@ export interface ArtifactRepositoryPort {
    * leaves no row to count.
    */
   countMade(
-    organizationId: string,
+    organizationId: OrganizationId,
     range: { from: string; to: string; timeZone: string },
   ): Promise<number>;
 }

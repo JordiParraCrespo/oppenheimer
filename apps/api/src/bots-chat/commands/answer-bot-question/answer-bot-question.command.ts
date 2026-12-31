@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotQuestionAnswer, Scope } from '@oppenheimer/shared';
+import type { BotId, BotQuestionAnswer, Scope } from '@oppenheimer/shared';
 
 export class AnswerBotQuestionCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly questionId: string;
   /** One per question, in order. */
   readonly answers: readonly BotQuestionAnswer[];

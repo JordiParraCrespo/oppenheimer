@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, Duration } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { SessionWakesPort } from '../../application/activity/session-wakes.port';
 import { SessionPromptTyperResolver } from '../../application/terminal/session-prompt-typer.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -69,7 +70,7 @@ export class DeliverSessionWakeCommandHandler
   }
 }
 
-function ids(wake: { sessionId: string; wakeId: string; source: string; attempt: number }) {
+function ids(wake: { sessionId: SessionId; wakeId: string; source: string; attempt: number }) {
   return {
     sessionId: wake.sessionId,
     wakeId: wake.wakeId,

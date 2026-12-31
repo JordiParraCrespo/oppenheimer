@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * An account's password has just been reset; take back every credential
@@ -7,7 +8,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * administrator's set-password (`SetUserPasswordCommandHandler`).
  */
 export class CompletePasswordResetCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly resetAt: Date;
 
   constructor(props: CommandProps<CompletePasswordResetCommand>) {

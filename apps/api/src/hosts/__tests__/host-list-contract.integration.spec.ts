@@ -1,8 +1,9 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { PAGINATION } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { type HostId, PAGINATION, type UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { HostMapper } from '../database/host.mapper';
 import { HostOrmEntity } from '../database/host.orm-entity';
@@ -32,9 +33,9 @@ describe('host lists contract (integration)', () => {
   let dataSource: DataSource;
   let hosts: HostRepository;
   let tokens: HostPairingTokenRepository;
-  let ownerId: string;
+  let ownerId: UserId;
 
-  const scopeOf = (userId: string, grantedHostIds: readonly string[] = []): AccessScope => ({
+  const scopeOf = (userId: UserId, grantedHostIds: readonly HostId[] = []): AccessScope => ({
     userId,
     organizationId: null,
     teamIds: [],
@@ -77,8 +78,8 @@ describe('host lists contract (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -153,7 +154,7 @@ describe('host lists contract (integration)', () => {
       const colleague = await insertUser();
       const [granted, notGranted] = await insertHosts(colleague, 2);
 
-      const listed = await hosts.findAllWithPresence(scopeOf(ownerId, [granted]));
+      const listed = await hosts.findAllWithPresence(scopeOf(ownerId, [testId(granted)]));
 
       const ids = listed.map((row) => row.host.id);
       expect(ids.sort()).toEqual([...own, granted].sort());

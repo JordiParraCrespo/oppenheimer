@@ -7,6 +7,7 @@
  */
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { MembershipEndedDomainEvent } from '../../organizations/domain/events/membership-ended.domain-event';
 import { MembershipEndedDomainEventHandler } from '../application/event-handlers/membership-ended.domain-event-handler';
 import { apiTokenRepositoryFake } from './api-tokens-ports.spec-support';
@@ -31,8 +32,8 @@ describe('MembershipEndedDomainEventHandler', () => {
     const apiTokens = apiTokenRepositoryFake({ revokePinnedTo: async () => [] });
 
     await new MembershipEndedDomainEventHandler(apiTokens, new FakeClock(now)).handle({
-      aggregateId: 'org-1',
-      userId: 'user-1',
+      aggregateId: testId('org-1'),
+      userId: testId('user-1'),
     });
 
     expect(apiTokens.revokePinnedTo).toHaveBeenCalledWith('user-1', 'org-1', now.toDate());

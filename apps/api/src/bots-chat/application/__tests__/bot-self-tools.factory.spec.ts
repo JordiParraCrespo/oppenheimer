@@ -1,6 +1,12 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { BOT_AVATAR_COLORS, BOT_MEMORY_FACTS_MAX, type BotSection } from '@oppenheimer/shared';
+import {
+  BOT_AVATAR_COLORS,
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+  type BotSection,
+} from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateBotMemoryFactCommand } from '../../../bots/commands/create-bot-memory-fact/create-bot-memory-fact.command';
 import { DeleteBotMemoryFactCommand } from '../../../bots/commands/delete-bot-memory-fact/delete-bot-memory-fact.command';
@@ -29,15 +35,15 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * only when the bot learns automatically. The commands themselves are the
  * bots module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const BOT_ID = '11111111-1111-4111-8111-111111111111';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const BOT_ID = testId<BotId>('11111111-1111-4111-8111-111111111111');
 const OTHER_BOT_ID = '22222222-2222-4222-8222-222222222222';
 const FACT_ID = '33333333-3333-4333-8333-333333333333';
 /** A Telegram chat's conversation, so a search shows it reads the turn's own. */
 const CONVERSATION_ID = '44444444-4444-4444-8444-444444444444';
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   botId: BOT_ID,
   conversationId: CONVERSATION_ID,
   turnId: 'turn-1',
@@ -57,8 +63,8 @@ function bot(
   return BotEntity.create({
     id: BOT_ID,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name: props.name ?? 'Ada',
       description: 'Keeps the release notes',
       avatarColor: BOT_AVATAR_COLORS[0],
@@ -80,13 +86,13 @@ function document(name: 'soul' | 'instructions', content: string, revision: numb
   return BotDocumentEntity.create({
     id: `${BOT_ID}:${name}`,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId: BOT_ID,
       name,
       content,
       revision,
       updatedBy: 'user',
-      updatedByUserId: 'owner-1',
+      updatedByUserId: testId('owner-1'),
     },
   });
 }
@@ -94,12 +100,12 @@ function document(name: 'soul' | 'instructions', content: string, revision: numb
 function fact(
   id: string,
   content: string,
-  kept: { tier?: 'profile' | 'log'; scope?: 'bot' | 'person'; botId?: string } = {},
+  kept: { tier?: 'profile' | 'log'; scope?: 'bot' | 'person'; botId?: BotId } = {},
 ) {
   return BotMemoryFactEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId: kept.botId ?? BOT_ID,
       content,
       source: 'user',
@@ -288,7 +294,7 @@ describe('BotSelfToolsFactory', () => {
         return [
           fact(FACT_ID, 'Ana prefers squash merges', {
             scope: 'person',
-            botId: '99999999-9999-4999-8999-999999999999',
+            botId: testId('99999999-9999-4999-8999-999999999999'),
           }),
         ];
       }
@@ -338,7 +344,7 @@ describe('BotSelfToolsFactory', () => {
   it('searches its turn’s own conversation in the owner’s scope and fences what it found as data', async () => {
     const said = (role: 'user' | 'assistant', content: string) =>
       BotMessageEntity.createNew({
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         botId: BOT_ID,
         turnId: 'turn-0',
         role,

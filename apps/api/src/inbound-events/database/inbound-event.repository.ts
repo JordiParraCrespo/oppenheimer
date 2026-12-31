@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, Repository } from 'typeorm';
 import type { MatchingEvents, MatchingEventsQuery } from '../application/inbound-event-lookup.port';
@@ -42,7 +42,7 @@ function insertPlaceholders(rows: number): string {
 }
 
 /** The unique `UQ_inbound_event_organization_external` holds, as a map key. */
-function businessKey(organizationId: string, source: string, externalId: string): string {
+function businessKey(organizationId: OrganizationId, source: string, externalId: string): string {
   return JSON.stringify([organizationId, source, externalId]);
 }
 
@@ -126,7 +126,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
 
   async recordProcessed(
     delivery: InboundDelivery,
-    organizationIds: readonly string[],
+    organizationIds: readonly OrganizationId[],
     events: readonly ExternalEvent[],
   ): Promise<number> {
     return this.outbox.transaction(async (manager) => {
@@ -150,7 +150,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
         const batch = rows.slice(start, start + INBOUND_EVENT_INSERT_BATCH);
         const inserted: {
           id: string;
-          organizationId: string;
+          organizationId: OrganizationId;
           source: string;
           externalId: string;
         }[] = await manager.query(
@@ -256,7 +256,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
     });
   }
 
-  async findOne(organizationId: string, id: string): Promise<Option<StoredExternalEvent>> {
+  async findOne(organizationId: OrganizationId, id: string): Promise<Option<StoredExternalEvent>> {
     const record = await this.events.findOneBy({ organizationId, id });
     return record ? Some(this.mapper.eventToDomain(record)) : None;
   }

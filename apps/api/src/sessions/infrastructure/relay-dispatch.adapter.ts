@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import { CODING_AGENTS, type CodingAgentId, isCodingAgentId } from '@oppenheimer/shared/agents';
 import type {
   ProtocolMessage,
@@ -215,13 +216,13 @@ export class RelayDispatchAdapter implements SessionDispatchPort {
     return this.withLink(session, () => NOT_SUPPORTED);
   }
 
-  prepareRefusal(hostId: string): 'host_offline' | 'not_supported' | null {
+  prepareRefusal(hostId: HostId): 'host_offline' | 'not_supported' | null {
     const link = this.links.find(hostId);
     if (!link) return 'host_offline';
     return link.capabilities.includes('repository.prepare') ? null : 'not_supported';
   }
 
-  prepare(hostId: string, spec: SessionPrepareSpec): SessionDispatchOutcome {
+  prepare(hostId: HostId, spec: SessionPrepareSpec): SessionDispatchOutcome {
     const link = this.links.find(hostId);
     if (!link) return OFFLINE;
     if (!link.capabilities.includes('repository.prepare')) return NOT_SUPPORTED;

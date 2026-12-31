@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { MergeMethod } from '@oppenheimer/shared';
+import type { MergeMethod, UserId } from '@oppenheimer/shared';
 import type { InstallationPullRequestAddress, ReviewSubmission } from './pull-request-access.port';
 
 /**
@@ -12,13 +12,13 @@ import type { InstallationPullRequestAddress, ReviewSubmission } from './pull-re
 export interface PullRequestWritePort {
   submitReview(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     review: ReviewSubmission,
   ): Promise<void>;
   addComment(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     comment: { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string },
   ): Promise<void>;
@@ -29,7 +29,7 @@ export interface PullRequestWritePort {
    */
   merge(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     method: MergeMethod,
     expectedHead?: string,
@@ -37,7 +37,7 @@ export interface PullRequestWritePort {
   /** Asks GitHub to merge it, in the caller's name, once what it requires passes; false when GitHub will not. */
   enableAutoMerge(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationPullRequestAddress,
     method: MergeMethod,
   ): Promise<boolean>;

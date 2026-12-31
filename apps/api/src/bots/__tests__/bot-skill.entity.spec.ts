@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { storedAuthorOf } from '../domain/bot.types';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { NOW } from './bot-clock.spec-support';
@@ -10,12 +12,12 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
  * source following whoever last changed its words. The table and its
  * constraints are the integration spec's.
  */
-const owner = { kind: 'user', userId: 'owner-1' } as const;
+const owner = { kind: 'user', userId: testId<UserId>('owner-1') } as const;
 
 function skill(overrides: Partial<Parameters<typeof BotSkillEntity.createNew>[0]> = {}) {
   return BotSkillEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     name: 'release-notes',
     description: ' Writes the release notes. ',
     body: ' 1. Read the merged pull requests. ',
@@ -147,7 +149,11 @@ describe('BotSkillEntity', () => {
       id: saved.id,
       props: { ...saved.getProps(), revision: 7, lastUsedAt: new Date() },
     });
-    expect(worn.copyFor('other')).toMatchObject({ botId: 'other', revision: 1, lastUsedAt: null });
+    expect(worn.copyFor(testId('other'))).toMatchObject({
+      botId: 'other',
+      revision: 1,
+      lastUsedAt: null,
+    });
   });
 });
 

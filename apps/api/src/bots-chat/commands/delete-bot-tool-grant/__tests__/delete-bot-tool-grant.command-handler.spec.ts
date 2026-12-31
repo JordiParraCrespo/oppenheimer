@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -9,7 +10,7 @@ import { DeleteBotToolGrantCommandHandler } from '../delete-bot-tool-grant.comma
  * Removing a grant from a bot. What breaks this: a grant that was not removed
  * answered as removed, so the bot goes on being held to it, or not, unseen.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const bot = storedBot();
 
 function setup(deleted: boolean) {

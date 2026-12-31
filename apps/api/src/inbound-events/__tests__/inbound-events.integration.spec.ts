@@ -1,6 +1,8 @@
 import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { InboundDeliveryOrmEntity } from '../database/inbound-delivery.orm-entity';
@@ -21,7 +23,7 @@ describe('inbound events store (integration)', () => {
   let dataSource: DataSource;
   let store: InboundEventRepository;
 
-  const ORG = '44444444-4444-4444-8444-444444444444';
+  const ORG = testId<OrganizationId>('44444444-4444-4444-8444-444444444444');
 
   beforeAll(async () => {
     const db = await useTestDatabase();

@@ -4,8 +4,16 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
+  newId,
 } from '@oppenheimer/backend-ddd/domain';
-import type { Scope } from '@oppenheimer/shared';
+import type {
+  AutomationId,
+  BotId,
+  OrganizationId,
+  ProjectId,
+  Scope,
+  UserId,
+} from '@oppenheimer/shared';
 import { effortLevelFor } from '@oppenheimer/shared/agents';
 import {
   type AutomationOverlapPolicy,
@@ -23,11 +31,11 @@ import type {
 import { nextFireOf } from './triggers/trigger-config.policy';
 
 export interface AutomationProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** What its runs start, and what only that kind has; fixed for the automation's life. */
   target: AutomationTarget;
   /** Whose runs these are: every run acts as this person. */
-  ownerUserId: string;
+  ownerUserId: UserId;
   name: string;
   /** In the editor's order. Replaced whole on a save. */
   triggers: AutomationTriggerProps[];
@@ -43,9 +51,9 @@ export interface AutomationProps {
 export type RevisionInput = Omit<SessionRevisionProps, 'id' | 'number' | 'createdAt' | 'kind'>;
 
 export interface CreateAutomationProps {
-  organizationId: string;
-  projectId: string;
-  ownerUserId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
+  ownerUserId: UserId;
   name: string;
   revision: RevisionInput;
   triggers: AutomationTriggerProps[];
@@ -57,9 +65,9 @@ export interface CreateAutomationProps {
 
 /** A bot routine as its bot saves it: a prompt and when. */
 export interface CreateRoutineProps {
-  organizationId: string;
-  ownerUserId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  ownerUserId: UserId;
+  botId: BotId;
   name: string;
   prompt: string;
   triggers: AutomationTriggerProps[];
@@ -78,7 +86,7 @@ export interface AutomationChanges {
 
 /** An edit of a session automation's own part: its project and what a run executes. */
 export interface SessionChanges {
-  projectId?: string;
+  projectId?: ProjectId;
   revision?: Partial<RevisionInput>;
 }
 
@@ -112,19 +120,19 @@ const REVISION_FIELDS = [
  * `nextFireAt`, which is what the scheduler claims by; resuming computes it
  * again from now, so a paused week does not fire a burst of missed slots.
  */
-export class AutomationEntity extends AggregateRoot<AutomationProps> {
+export class AutomationEntity extends AggregateRoot<AutomationProps, AutomationId> {
   /** Whether the last change created a revision the repository has to insert. */
   private revised = false;
   /** What this instance changed since it was last saved, in the order it did. */
   private readonly unsaved = new Set<AutomationChange>();
 
-  static create(create: CreateEntityProps<AutomationProps>): AutomationEntity {
+  static create(create: CreateEntityProps<AutomationProps, AutomationId>): AutomationEntity {
     return new AutomationEntity(create);
   }
 
   static createNew(props: CreateAutomationProps): AutomationEntity {
     const entity = new AutomationEntity({
-      id: randomUUID(),
+      id: newId(),
       createdAt: props.now,
       updatedAt: props.now,
       props: {
@@ -166,7 +174,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
   /** A routine its bot saved: no project, no host. */
   static createRoutine(props: CreateRoutineProps): AutomationEntity {
     const entity = new AutomationEntity({
-      id: randomUUID(),
+      id: newId(),
       createdAt: props.now,
       updatedAt: props.now,
       props: {
@@ -202,10 +210,10 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     return entity;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get ownerUserId(): string {
+  get ownerUserId(): UserId {
     return this.props.ownerUserId;
   }
   get name(): string {
@@ -219,7 +227,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     return this.props.target.kind;
   }
   /** Whether this is a routine of that bot; anything else is not that bot's to touch. */
-  isRoutineOf(botId: string): boolean {
+  isRoutineOf(botId: BotId): boolean {
     const { target } = this.props;
     return target.kind === 'bot' && target.botId === botId;
   }
@@ -287,7 +295,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
    * Edit a session automation's own part. A change to anything a run
    * executes is the next revision; the project is edited in place.
    */
-  reviseSession(changes: SessionChanges, by: string, now: Date): void {
+  reviseSession(changes: SessionChanges, by: UserId, now: Date): void {
     this.assertLive();
     const target = this.props.target;
     if (target.kind !== 'session') {
@@ -306,7 +314,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
    * Edit a routine's own part: a new prompt is its next revision, and the
    * scopes are those of the credential behind the edit.
    */
-  reviseRoutine(changes: RoutineChanges, by: string, now: Date): void {
+  reviseRoutine(changes: RoutineChanges, by: UserId, now: Date): void {
     this.assertLive();
     const target = this.props.target;
     if (target.kind !== 'bot') {
@@ -466,7 +474,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
 function nextSessionRevision(
   current: SessionRevisionProps,
   changes: Partial<RevisionInput>,
-  by: string,
+  by: UserId,
   now: Date,
 ): SessionRevisionProps {
   const next = { ...current, ...changes };

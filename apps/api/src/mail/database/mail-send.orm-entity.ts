@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   MAIL_PLAN_KINDS,
   MAIL_SUBJECT_MAX,
@@ -37,16 +38,16 @@ export class MailSendOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'uuid', nullable: true })
   connectionId!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   @Column({ type: 'uuid' })
   approvalId!: string;

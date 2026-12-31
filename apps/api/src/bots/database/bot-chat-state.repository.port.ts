@@ -1,10 +1,11 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import type { BotWordRole } from '../domain/bot-words.policy';
 
 /** The bot whose row a write of the chat touches. */
 export interface BotRef {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
 }
 
 /** Words said in a bot's chat: the person's, or the bot's own. */

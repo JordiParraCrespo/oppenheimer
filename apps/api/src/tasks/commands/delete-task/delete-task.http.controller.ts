@@ -17,6 +17,7 @@ import {
   ApiProblemResponse,
   ifMatchVersion,
 } from '@oppenheimer/backend-core';
+import type { TaskId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -56,8 +57,8 @@ export class DeleteTaskHttpController {
   })
   async delete(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Headers('if-match') ifMatch?: string,
   ): Promise<void> {
     await this.commandBus.execute(

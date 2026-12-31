@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import Redis from 'ioredis';
 import pg from 'pg';
 import type { StartedTestContainer } from 'testcontainers';
@@ -61,7 +62,7 @@ describe('Session cache (integration)', () => {
   const PASSWORD = 'Integration-test-password-1';
 
   interface Account {
-    id: string;
+    id: UserId;
     email: string;
     /** The session as a bearer token: the signed cookie value. */
     sessionToken: string;
@@ -97,7 +98,7 @@ describe('Session cache (integration)', () => {
       }),
     });
     expect(response.ok).toBe(true);
-    const payload = (await response.json()) as { user: { id: string } };
+    const payload = (await response.json()) as { user: { id: UserId } };
     const sessionToken = response.headers.get('set-auth-token') as string;
     return {
       id: payload.user.id,
@@ -115,7 +116,7 @@ describe('Session cache (integration)', () => {
       body: JSON.stringify({ email, password: PASSWORD }),
     });
     expect(response.ok).toBe(true);
-    const payload = (await response.json()) as { user: { id: string } };
+    const payload = (await response.json()) as { user: { id: UserId } };
     const sessionToken = response.headers.get('set-auth-token') as string;
     return {
       id: payload.user.id,
@@ -355,9 +356,12 @@ describe('Session cache (integration)', () => {
       );
       const context = await auth.$context;
       const tokens = [owner.rawToken];
-      for (let i = 0; i < 149; i++) {
+      for (let i = 0; i < 148; i++) {
         tokens.push((await context.internalAdapter.createSession(owner.id)).token);
       }
+      // The newest row, which is past the hundred the hook is handed.
+      const last = await signIn(owner.email);
+      tokens.push(last.rawToken);
       // Better Auth's own index is a cache entry too: without it, only the rows
       // lead to the copies, and it hands the hook at most a hundred of them.
       await redis.del(sessionStoreKey(`active-sessions-${owner.id}`));
@@ -366,6 +370,7 @@ describe('Session cache (integration)', () => {
           Boolean,
         ).length;
       expect(await cached()).toBe(150);
+      expect((await call('/api/v1/users/me', { token: last.sessionToken })).status).toBe(200);
 
       const revoked = await call(`/api/v1/admin/users/${owner.id}/revoke-sessions`, admin, {
         method: 'POST',
@@ -376,6 +381,7 @@ describe('Session cache (integration)', () => {
         await dataSource.query('SELECT 1 FROM "session" WHERE "userId" = $1', [owner.id]),
       ).toHaveLength(0);
       expect(await cached()).toBe(0);
+      expect((await call('/api/v1/users/me', { token: last.sessionToken })).status).toBe(401);
     }, 60_000);
   });
 
@@ -417,7 +423,7 @@ describe('Session cache (integration)', () => {
       (await (
         await fetch(`${baseUrl}/api/auth/get-session`, { headers: { cookie: account.cookie } })
       ).json()) as {
-        session: { activeOrganizationId: string | null };
+        session: { activeOrganizationId: OrganizationId | null };
         user: { firstName: string };
       };
 

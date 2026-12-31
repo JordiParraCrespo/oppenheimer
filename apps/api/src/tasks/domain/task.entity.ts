@@ -1,20 +1,25 @@
-import { randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
+  newId,
 } from '@oppenheimer/backend-ddd/domain';
 import {
+  type OrganizationId,
   type PlanFocusedPayload,
   type PlanTaskEventKind,
+  type ProjectId,
+  type SessionId,
   TASK_BLOCKED_REASON_MAX,
   TASK_NOTES_MAX,
   TASK_STATUSES_BEFORE_WORK,
   TASK_TITLE_MAX,
+  type TaskId,
   type TaskOrigin,
   type TaskPriority,
   type TaskStatus,
+  type UserId,
 } from '@oppenheimer/shared';
 import { TaskActivityLoggedDomainEvent } from './events/task-activity-logged.domain-event';
 import { TaskChangedDomainEvent } from './events/task-changed.domain-event';
@@ -31,17 +36,17 @@ export const DONE_TASK_STATUS = 'done' satisfies TaskStatus;
 export type TaskSessionOrigin = 'started' | 'linked';
 
 export interface TaskSessionLink {
-  sessionId: string;
+  sessionId: SessionId;
   origin: TaskSessionOrigin;
-  linkedByUserId: string | null;
+  linkedByUserId: UserId | null;
   linkedAt: Date;
 }
 
 export interface TaskProps {
   /** Immutable: a task never moves workspace. */
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Always set; a task with no project is filed under the Unassigned one. */
-  projectId: string;
+  projectId: ProjectId;
   /** One of the project's milestones, or none. The database refuses a milestone of another project. */
   milestoneId: string | null;
   status: TaskStatus;
@@ -71,7 +76,7 @@ export interface TaskProps {
   version: number;
   /** The `Idempotency-Key` of the create that made it. */
   idempotencyKey: string | null;
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   /** Who made it: its person, or an agent working for them. */
   origin: TaskOrigin;
   /**
@@ -84,8 +89,8 @@ export interface TaskProps {
 }
 
 export interface CreateTaskProps {
-  organizationId: string;
-  projectId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
   milestoneId: string | null;
   status: TaskStatus;
   title: string;
@@ -94,7 +99,7 @@ export interface CreateTaskProps {
   dueTime?: string | null;
   focusDate?: string | null;
   priority?: TaskPriority | null;
-  createdByUserId: string;
+  createdByUserId: UserId;
   actor: PlanActor;
   /** Who made it, as the request came in: an agent's waits for its person. */
   origin: TaskOrigin;
@@ -120,7 +125,7 @@ export interface TaskEdit {
  * starts sessions or links existing ones, and attaching one is the only thing that
  * moves it on its own.
  */
-export class TaskEntity extends AggregateRoot<TaskProps> {
+export class TaskEntity extends AggregateRoot<TaskProps, TaskId> {
   /**
    * Where it was filed when it was read. Its milestone moving or going refiles
    * the row without moving its version on, so an edit is held to this as well.
@@ -133,14 +138,14 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   private statusAtFirstPlace: TaskStatus | null = null;
   private placeChange: PlanChange | null = null;
 
-  static create(create: CreateEntityProps<TaskProps>): TaskEntity {
+  static create(create: CreateEntityProps<TaskProps, TaskId>): TaskEntity {
     return new TaskEntity(create);
   }
 
   static createNew(props: CreateTaskProps): TaskEntity {
     const { now } = props;
     const task = new TaskEntity({
-      id: randomUUID(),
+      id: newId(),
       props: {
         organizationId: props.organizationId,
         projectId: props.projectId,
@@ -234,10 +239,10 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get projectId(): string {
+  get projectId(): ProjectId {
     return this.props.projectId;
   }
   get milestoneId(): string | null {
@@ -285,7 +290,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   get idempotencyKey(): string | null {
     return this.props.idempotencyKey;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
   get origin(): TaskOrigin {
@@ -346,7 +351,7 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
   }
 
   /** File under a project and one of its milestones, or none. The caller resolved both. */
-  file(projectId: string, milestoneId: string | null, now: Date): void {
+  file(projectId: ProjectId, milestoneId: string | null, now: Date): void {
     const from = { projectId: this.props.projectId, milestoneId: this.props.milestoneId };
     this.props.projectId = projectId;
     this.props.milestoneId = milestoneId;

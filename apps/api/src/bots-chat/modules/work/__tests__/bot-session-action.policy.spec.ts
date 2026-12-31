@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   sessionActionAnswer,
   sessionActionFailure,
@@ -32,7 +33,7 @@ describe('what a stop, a restart or a close answers', () => {
     ],
   ] as const)('tells a %s done here from one sent and one its host missed', (verb, ...answers) => {
     const answer = (doneHere: boolean, hints: string[]) =>
-      sessionActionAnswer({ verb, sessionId: 's1', hints, doneHere });
+      sessionActionAnswer({ verb, sessionId: testId('s1'), hints, doneHere });
     const [done, sent, offline] = answers;
     expect(answer(true, ['host_offline'])).toBe(done);
     expect(answer(false, ['something_else'])).toBe(sent);

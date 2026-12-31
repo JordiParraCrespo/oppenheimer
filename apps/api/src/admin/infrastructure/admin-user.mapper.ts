@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { betterAuthFields, unwrap, unwrapArray } from '../../auth/infrastructure/better-auth.util';
 import type {
@@ -7,6 +8,9 @@ import type {
   AdminUserResponseDto,
 } from '../dtos/admin-user.response.dto';
 import { AdminUpstreamFailedError } from './admin-error.util';
+
+/** An account as the plugin answers it, its id typed for what acts on it next. */
+type AdminAccount = AdminUserResponseDto & { id: UserId };
 
 const fields = betterAuthFields((cause) => new AdminUpstreamFailedError({ cause }));
 
@@ -21,10 +25,10 @@ function toNumberOrNull(value: unknown): number | null {
  * narrow.
  */
 export class AdminUserMapper {
-  static toResponse(input: unknown): AdminUserResponseDto {
+  static toResponse(input: unknown): AdminAccount {
     const u = recordOf(input);
     return {
-      id: fields.id(u, 'id'),
+      id: fields.userId(u, 'id'),
       email: fields.text(u, 'email'),
       name: String(u.name ?? ''),
       role: (u.role as string | null) ?? null,
@@ -37,7 +41,7 @@ export class AdminUserMapper {
   }
 
   /** Unwrap a `{ user }` envelope (or use the root object) and map. */
-  static fromEnvelope(input: unknown): AdminUserResponseDto {
+  static fromEnvelope(input: unknown): AdminAccount {
     return AdminUserMapper.toResponse(unwrap(input, 'user'));
   }
 

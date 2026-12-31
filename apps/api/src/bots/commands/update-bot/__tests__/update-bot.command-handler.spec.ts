@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
@@ -18,8 +20,8 @@ import { UpdateBotCommandHandler } from '../update-bot.command-handler';
  * Editing a bot: what it names is checked as the caller before the write, and
  * a move says where the bot lands. The renumbering is the integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -90,7 +92,7 @@ describe('UpdateBotCommandHandler', () => {
 
   it('checks a new home host as the caller, and clearing one asks nothing', async () => {
     const { bot, hosts, update } = setup();
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
     await update({ homeHostId: hostId });
     expect(hosts.assertUsable).toHaveBeenCalledWith(scope, hostId);
     await update({ homeHostId: null });

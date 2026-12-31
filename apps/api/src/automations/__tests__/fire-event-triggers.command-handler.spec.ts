@@ -1,7 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
@@ -23,20 +25,20 @@ const now = new Date('2026-09-27T10:00:00Z');
 
 function watching(name: string) {
   const automation = AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name,
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: 'claude-sonnet-5',
       permission: 'auto',
       effort: null,
       prompt: 'Review the pull request.',
       repositories: [{ installationId: 'inst-1', githubRepoId: '101', fullName: 'acme/atlas' }],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers: [
       triggerFromInput(
@@ -55,10 +57,10 @@ function watching(name: string) {
   return { automation, trigger: automation.triggers[0] };
 }
 
-function routine(botId: string) {
+function routine(botId: BotId) {
   const automation = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('user-1'),
     botId,
     name: `Review for ${botId}`,
     prompt: 'Review every new pull request.',
@@ -87,7 +89,7 @@ function command(
   authorAssociation: string | null = 'OWNER',
 ) {
   return new FireEventTriggersCommand({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     inboundEventId: 'event-1',
     source: 'github',
     eventType: 'pr_opened',
@@ -101,20 +103,20 @@ function command(
 
 function issueWatcher() {
   const automation = AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name: 'Triage',
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: 'claude-sonnet-5',
       permission: 'auto',
       effort: null,
       prompt: 'Triage the issue.',
       repositories: [{ installationId: 'inst-1', githubRepoId: '101', fullName: 'acme/atlas' }],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers: [
       triggerFromInput(
@@ -130,7 +132,7 @@ function issueWatcher() {
 
 function issueOpened(authorAssociation: string | undefined) {
   return new FireEventTriggersCommand({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     inboundEventId: 'event-2',
     source: 'github',
     eventType: 'issue_opened',
@@ -228,8 +230,8 @@ describe('FireEventTriggersCommandHandler', () => {
     // Regression: the session opens its pull request with `gh` as the owner, so
     // the loop guard sees a person, and the routine woke its own bot to review
     // its own work, round and round until the hourly cap.
-    const own = routine('bot-1');
-    const other = routine('bot-2');
+    const own = routine(testId('bot-1'));
+    const other = routine(testId('bot-2'));
     const plain = watching('Plain');
     const { handler, decided, queryBus } = setup(
       { automation: 0, workspace: 0 },
@@ -245,7 +247,7 @@ describe('FireEventTriggersCommandHandler', () => {
     expect(queryBus.execute).toHaveBeenCalledTimes(1);
     expect(queryBus.execute.mock.calls[0][0]).toEqual(
       new FindBranchSessionBotsQuery({
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         githubRepoId: '101',
         repositoryFullName: 'acme/atlas',
         branch: 'opp/fix-login',
@@ -262,7 +264,7 @@ describe('FireEventTriggersCommandHandler', () => {
   it("fires a bot's routine for a fork's pull request, whatever its branch is called", async () => {
     // A fork's branch is the fork's, not the base repository's: a bot session's
     // branch name reused on a fork must not hide someone else's pull request.
-    const own = routine('bot-1');
+    const own = routine(testId('bot-1'));
     const { handler, decided, queryBus } = setup({ automation: 0, workspace: 0 }, [own], ['bot-1']);
     expect(
       await handler.execute(command(false, 'opp/fix-login', { fork: true, headRepoId: 202 })),
@@ -275,7 +277,7 @@ describe('FireEventTriggersCommandHandler', () => {
     // Regression: GitHub marks the head `fork` whenever its repository is a
     // fork, so keying on that flag let the loop back in for owners who work in
     // their fork. The head's repository is the event's own here.
-    const own = routine('bot-1');
+    const own = routine(testId('bot-1'));
     const { handler, decided } = setup({ automation: 0, workspace: 0 }, [own], ['bot-1']);
     expect(
       await handler.execute(command(false, 'opp/fix-login', { fork: true, headRepoId: 101 })),
@@ -320,9 +322,9 @@ describe('a routine watching Slack channels', () => {
 
   function slackRoutine(config: { author?: string; threadReplies?: boolean } = {}) {
     const automation = AutomationEntity.createRoutine({
-      organizationId: 'org-1',
-      ownerUserId: 'user-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      ownerUserId: testId('user-1'),
+      botId: testId('bot-1'),
       name: 'Watch #alerts',
       prompt: 'Look at each alert.',
       triggers: [
@@ -348,7 +350,7 @@ describe('a routine watching Slack channels', () => {
   function message(attributes: { author?: string; threadReply?: boolean; ts?: string } = {}) {
     const ts = attributes.ts ?? '1790000000.000100';
     return new FireEventTriggersCommand({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       inboundEventId: 'event-slack',
       source: 'slack',
       eventType: 'channel_message',

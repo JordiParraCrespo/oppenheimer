@@ -1,7 +1,8 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class TranscribeVoiceCommand extends CommandBase {
-  readonly organizationId: string | null;
+  readonly organizationId: OrganizationId | null;
   /** Absent when the request carried no `audio` part. */
   readonly audio: Buffer | undefined;
   /** The names the console shows, one per line, for the polish to spell as written. */

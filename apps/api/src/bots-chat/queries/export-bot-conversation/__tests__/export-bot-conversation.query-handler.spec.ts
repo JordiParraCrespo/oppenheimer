@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
@@ -18,19 +20,20 @@ import {
  * caller cannot see is `BOTS_001` before anything is read. The keyset itself
  * is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
-const botId = randomUUID();
+const botId = newId<BotId>();
 
 function messages(count: number): BotMessageEntity[] {
   return Array.from({ length: count }, (_, index) =>
     BotMessageEntity.createNew({
-      organizationId: scope.organizationId as string,
+      organizationId: ORG,
       botId,
       turnId: randomUUID(),
       role: 'user',

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import {
   BotAnswersOnTelegramError,
   BotAnswersOnWhatsappError,
@@ -16,14 +16,14 @@ import { DeleteBotCommand } from './delete-bot.command';
  * WhatsApp number's default or answers in a chat it allows (`BOTS_043`).
  */
 @CommandHandler(DeleteBotCommand)
-export class DeleteBotCommandHandler implements ICommandHandler<DeleteBotCommand, AggregateID> {
+export class DeleteBotCommandHandler implements ICommandHandler<DeleteBotCommand, BotId> {
   constructor(
     private readonly lookup: BotLookupResolver,
     @Inject(BOT_REPOSITORY)
     private readonly bots: BotRepositoryPort,
   ) {}
 
-  async execute({ scope, botId }: DeleteBotCommand): Promise<AggregateID> {
+  async execute({ scope, botId }: DeleteBotCommand): Promise<BotId> {
     const bot = await this.lookup.bot(scope, botId);
     const outcome = await this.bots.delete(bot);
     if (outcome !== 'deleted') {

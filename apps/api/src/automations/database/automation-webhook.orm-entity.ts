@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -10,10 +11,10 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique, UpdateDateColu
 @Unique('UQ_automation_webhook_token_hash', ['tokenHash'])
 export class AutomationWebhookOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_automation_webhook' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_automation_webhook' })
-  automationId!: string;
+  automationId!: AutomationId;
 
   @Column({ type: 'char', length: 64 })
   tokenHash!: string;

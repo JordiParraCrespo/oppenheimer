@@ -1,4 +1,9 @@
-import type { CloudChatSource, CloudReplyDelivery } from '@oppenheimer/shared';
+import type {
+  CloudChatSource,
+  CloudReplyDelivery,
+  OrganizationId,
+  SessionId,
+} from '@oppenheimer/shared';
 
 /** A line of a cloud session's transcript, numbered from 0. */
 export interface CloudChatLine {
@@ -33,7 +38,7 @@ export interface BrowserCloudReply extends CloudChatReply {
 
 /** A waiting reply's wake: the job that has a host send it once the Stop hook has had its time. */
 export interface CloudReplyWake {
-  sessionId: string;
+  sessionId: SessionId;
   replyId: string;
 }
 
@@ -49,8 +54,8 @@ export interface SessionCloudChatRepositoryPort {
    * had, and a session the extension has read takes none. How many were new.
    */
   appendLines(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     from: number,
     lines: readonly string[],
   ): Promise<number>;
@@ -60,8 +65,8 @@ export interface SessionCloudChatRepositoryPort {
    * lines its hook sent, which `appendLines` then leaves alone. How many were new.
    */
   appendEvents(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     events: readonly CloudChatEvent[],
     /** The log place of the first event; the others follow it. */
     from: number,
@@ -71,15 +76,23 @@ export interface SessionCloudChatRepositoryPort {
    * how many it has read: lines that landed below what it read (a stretch of
    * the log sent after a newer one) make the two differ.
    */
-  countLinesBefore(organizationId: string, sessionId: string, before: number): Promise<number>;
+  countLinesBefore(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    before: number,
+  ): Promise<number>;
   /** Where the session's lines came from: the extension once it has sent any, else the hook. */
-  findSource(organizationId: string, sessionId: string): Promise<CloudChatSource>;
+  findSource(organizationId: OrganizationId, sessionId: SessionId): Promise<CloudChatSource>;
   /** The last `limit` lines, in order. */
-  findLastLines(organizationId: string, sessionId: string, limit: number): Promise<CloudChatLine[]>;
+  findLastLines(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    limit: number,
+  ): Promise<CloudChatLine[]>;
   /** The lines from `from` on, in order, at most `limit`; with no `from`, from the copy's first line. */
   findLines(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     from: number | undefined,
     limit: number,
   ): Promise<CloudChatLine[]>;
@@ -89,26 +102,30 @@ export interface SessionCloudChatRepositoryPort {
    * without the job that sends it if the hook does not come.
    */
   addReply(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     authorId: string,
     text: string,
     wakeAt: Date,
   ): Promise<CloudChatReply>;
   /** The session's replies, oldest first, at most `limit`. */
-  findReplies(organizationId: string, sessionId: string, limit: number): Promise<CloudChatReply[]>;
+  findReplies(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    limit: number,
+  ): Promise<CloudChatReply[]>;
   /**
    * The oldest reply still waiting, now collected at the database's time (the
    * clock its `createdAt` came from); none waiting is null. Two hooks never
    * take one.
    */
-  collectReply(sessionId: string): Promise<CloudChatReply | null>;
+  collectReply(sessionId: SessionId): Promise<CloudChatReply | null>;
   /**
    * The reply `replyId` of `sessionId`, claimed for a host to send it, if it
    * still waits; null when the hook (or an earlier wake) took it. The same
    * claim as `collectReply`'s, so only one of them ever has it.
    */
-  claimReplyForHost(sessionId: string, replyId: string): Promise<CloudChatReply | null>;
+  claimReplyForHost(sessionId: SessionId, replyId: string): Promise<CloudChatReply | null>;
   /**
    * Every reply `authorId` typed that still waits, in this workspace's Claude
    * Code cloud sessions that are still open, now claimed for the browser
@@ -118,7 +135,7 @@ export interface SessionCloudChatRepositoryPort {
    * for any of the three, so a claim whose post never happened is not lost.
    */
   claimRepliesForBrowser(
-    organizationId: string,
+    organizationId: OrganizationId,
     authorId: string,
     leaseSeconds: number,
   ): Promise<BrowserCloudReply[]>;
@@ -128,13 +145,13 @@ export interface SessionCloudChatRepositoryPort {
    * so a reply the extension never posts still reaches a host. Answers when,
    * or null when nothing holds it that way (delivered, or another way's).
    */
-  deferWakeWhileLeased(sessionId: string, replyId: string): Promise<Date | null>;
+  deferWakeWhileLeased(sessionId: SessionId, replyId: string): Promise<Date | null>;
   /**
    * The extension's word that claude.ai took a reply it claimed: the claim no
    * longer lapses. Whether it was the caller's claim, still held.
    */
   confirmBrowserDelivery(
-    organizationId: string,
+    organizationId: OrganizationId,
     authorId: string,
     replyId: string,
   ): Promise<boolean>;
@@ -142,10 +159,14 @@ export interface SessionCloudChatRepositoryPort {
    * Hands a reply the extension claimed back, when claude.ai refused it, so
    * the Stop hook or a host can deliver it. Whether it was the extension's.
    */
-  releaseBrowserClaim(organizationId: string, authorId: string, replyId: string): Promise<boolean>;
+  releaseBrowserClaim(
+    organizationId: OrganizationId,
+    authorId: string,
+    replyId: string,
+  ): Promise<boolean>;
   /**
    * Hands a host's claim back to the Stop hook: the host certainly did not
    * send it. A reply the hook holds is left as it is.
    */
-  releaseHostClaim(sessionId: string, replyId: string): Promise<void>;
+  releaseHostClaim(sessionId: SessionId, replyId: string): Promise<void>;
 }

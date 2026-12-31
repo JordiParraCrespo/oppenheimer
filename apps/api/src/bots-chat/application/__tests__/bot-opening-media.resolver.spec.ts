@@ -11,6 +11,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SeeWhatsappImageCommand } from '../../../whatsapp/commands/see-whatsapp-image/see-whatsapp-image.command';
@@ -40,14 +42,14 @@ import type {
   BotOpeningMediaReading,
 } from '../messages/bot-opening-media-reader.port';
 
-const organizationId = randomUUID();
+const organizationId = newId<OrganizationId>();
 const whatsappAccountId = randomUUID();
 const messageRowId = randomUUID();
 
 const props = () => ({
   organizationId,
-  botId: randomUUID(),
-  requestedByUserId: randomUUID(),
+  botId: newId<BotId>(),
+  requestedByUserId: newId<UserId>(),
   provider: 'anthropic' as const,
   model: 'claude-model',
   effort: null,

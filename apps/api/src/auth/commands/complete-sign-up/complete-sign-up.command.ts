@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * An account has just been created; give it everything sign-up owes it.
@@ -10,7 +11,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * inject anything.
  */
 export class CompleteSignUpCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly email: string;
   readonly name?: string | null;
 

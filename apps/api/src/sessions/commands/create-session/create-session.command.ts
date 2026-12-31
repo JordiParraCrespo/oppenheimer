@@ -1,13 +1,13 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { CreateSessionDto } from '@oppenheimer/shared';
+import type { BotId, CreateSessionDto, UserId } from '@oppenheimer/shared';
 import type { SessionOrigin } from '../../domain/transcript/session-turn.policy';
 import type { SessionChild } from '../../domain/work-session.entity';
 
 export class CreateSessionCommand extends CommandBase {
   readonly scope: AccessScope;
   /** Whose session it is. A host is a person's, and so is the work put on it. */
-  readonly userId: string;
+  readonly userId: UserId;
   readonly input: CreateSessionDto;
   /** The caller's `Idempotency-Key` header, stored on the row so a retry returns this session. */
   readonly idempotencyKey: string | null;
@@ -18,7 +18,7 @@ export class CreateSessionCommand extends CommandBase {
    */
   readonly origin: SessionOrigin;
   /** The bot that asked, when origin is `bot`: the routines read it back (`ownSessionGuard`). */
-  readonly botId?: string;
+  readonly botId?: BotId;
   /**
    * The session whose agent asked for this one (`session.spawn`), never a
    * person's request: the HTTP body has no such field.

@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import {
   MembershipAccessPolicy,
   type RosterEntry,
@@ -112,6 +113,6 @@ export class AcceptInvitationCommandHandler
   }
 }
 
-function rosterEntry(userId: string, invitation: Invitation) {
+function rosterEntry(userId: UserId, invitation: Invitation) {
   return { userId, organizationId: invitation.organizationId, role: invitation.role ?? 'member' };
 }

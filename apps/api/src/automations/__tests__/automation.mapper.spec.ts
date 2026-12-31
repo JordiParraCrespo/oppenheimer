@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AutomationMapper } from '../database/automation.mapper';
 import type { AutomationOrmEntity } from '../database/automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
@@ -33,13 +34,13 @@ const wire = (value: unknown) => JSON.stringify(value, null, 2);
 
 function automationRow(overrides: Partial<AutomationOrmEntity> = {}): AutomationOrmEntity {
   return {
-    id: 'automation-1',
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    id: testId('automation-1'),
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     runTarget: 'session',
     botId: null,
     credentialScopes: null,
-    ownerUserId: 'user-1',
+    ownerUserId: testId('user-1'),
     name: 'Nightly audit',
     currentRevisionId: 'revision-3',
     pausedAt: null,
@@ -59,18 +60,18 @@ function revisionRow(
 ): AutomationRevisionOrmEntity {
   return {
     id: 'revision-3',
-    organizationId: 'org-1',
-    automationId: 'automation-1',
+    organizationId: testId('org-1'),
+    automationId: testId('automation-1'),
     number: 3,
     place: 'host',
-    hostId: 'host-1',
+    hostId: testId('host-1'),
     agent: 'claude-code',
     model: 'claude-opus-5-5',
     permission: 'full',
     effort: 'high',
     prompt: 'Audit the manifests.',
     repositories: repositories(),
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     createdAt: CREATED,
     ...overrides,
   };
@@ -124,7 +125,7 @@ describe('an automation read from its rows', () => {
 
   it('gives a routine only the scopes this build knows, and null for a browser session', () => {
     const revision = revisionRow({ hostId: null, agent: null });
-    const row = automationRow({ runTarget: 'bot', botId: 'bot-1', projectId: null });
+    const row = automationRow({ runTarget: 'bot', botId: testId('bot-1'), projectId: null });
     const scoped = { ...row, credentialScopes: ['bots:read', 'moon:write'] };
     expect(mapper().targetToDomain(scoped, revision)).toStrictEqual({
       kind: 'bot',
@@ -332,7 +333,7 @@ describe('what the console reads of an automation', () => {
 
   it('answers a routine whole, with every source of trigger, its runs and its webhook', () => {
     const last = run({
-      automationId: 'routine-1',
+      automationId: testId('routine-1'),
       automationName: 'Deploy watch',
       sessionId: null,
       routineTrace: { said: true, noticeSent: false, noticeFailed: true },
@@ -537,7 +538,10 @@ describe('the pages automations are listed in', () => {
   const asked = { page: 2, limit: 20 };
 
   it('list each automation as its viewer reads it, with its own digest', () => {
-    const [one, other] = [sessionAutomation({}, 'a-1'), sessionAutomation({}, 'a-2')];
+    const [one, other] = [
+      sessionAutomation({}, testId('a-1')),
+      sessionAutomation({}, testId('a-2')),
+    ];
     const listing = { ...listed, automations: [one, other], digests: new Map([['a-2', digest]]) };
     expect(wire(responses().toPageResponse(listing, 'user-1', asked))).toBe(
       wire({

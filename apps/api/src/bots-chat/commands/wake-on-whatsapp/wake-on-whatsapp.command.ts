@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.policy';
 
 /**
@@ -8,11 +9,11 @@ import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.p
  * Dispatched once per stored message.
  */
 export class WakeOnWhatsappCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who linked the number; the bot answers only its own maker. */
-  readonly userId: string;
+  readonly userId: UserId;
   /** The chat's bot at the message: the last switch's by name, or the number's default. */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly whatsappAccountId: string;
   /** The owner's direct chat with the number, as its JID. */
   readonly chatId: string;

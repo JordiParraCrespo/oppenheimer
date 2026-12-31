@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { WhatsappWakingCommand } from '../whatsapp-inbound.policy';
 
 /**
@@ -9,9 +10,9 @@ import type { WhatsappWakingCommand } from '../whatsapp-inbound.policy';
  * (`stop`). The aggregate is the WhatsApp account.
  */
 export class WhatsappOwnerWroteDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who linked the number: the turn is theirs. */
-  readonly userId: string;
+  readonly userId: UserId;
   readonly accountId: string;
   /** The owner's direct chat with the number, as its JID. */
   readonly chatId: string;
@@ -23,7 +24,7 @@ export class WhatsappOwnerWroteDomainEvent extends DomainEvent {
    * The chat's bot at this message: the bot of the last switch by name at
    * or before it, or the number's default.
    */
-  readonly botId: string;
+  readonly botId: BotId;
   /**
    * The seq the message's conversation starts at: the later of the owner's
    * last `/new` and the last switch at or before it, '0' for neither.

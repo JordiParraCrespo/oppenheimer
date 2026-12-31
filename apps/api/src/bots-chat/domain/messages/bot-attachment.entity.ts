@@ -10,7 +10,10 @@ import {
   BOT_IMAGE_MAX_BYTES,
   BOT_IMAGE_MIME_TYPES,
   type BotAttachment,
+  type BotId,
   type BotImageMimeType,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
 
@@ -31,10 +34,10 @@ export const BOT_ATTACHMENT_UNSENT_TTL_MS = Duration.days(1).toMilliseconds();
 export const BOT_ATTACHMENT_SEND_WINDOW_MS = BOT_ATTACHMENT_UNSENT_TTL_MS - HOUR_MS;
 
 export interface BotAttachmentProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** Who may send it; null once that account is gone. */
-  uploadedByUserId: string | null;
+  uploadedByUserId: UserId | null;
   /** The message that carries it; null until it is sent. */
   messageId: string | null;
   /** Where the file is in storage. */
@@ -97,13 +100,13 @@ export class BotAttachmentEntity extends AggregateRoot<BotAttachmentProps> {
     return attachment;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
-  get uploadedByUserId(): string | null {
+  get uploadedByUserId(): UserId | null {
     return this.props.uploadedByUserId;
   }
   get messageId(): string | null {

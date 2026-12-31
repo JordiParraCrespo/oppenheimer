@@ -1,4 +1,6 @@
+import type { BotId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { DeleteArtifactCommand } from '../commands/delete-artifact/delete-artifact.command';
 import { DeleteArtifactCommandHandler } from '../commands/delete-artifact/delete-artifact.command-handler';
 import { UnshareArtifactCommand } from '../commands/unshare-artifact/unshare-artifact.command';
@@ -13,7 +15,7 @@ import { artifactRepositoryFake } from './artifacts-ports.spec-support';
  * person believes is closed open to anyone who has it. Synthetic data.
  */
 function setup({ shared = true, found = true, written = true } = {}) {
-  const artifact = ArtifactEntity.publish('org-1', 'bot-1', {
+  const artifact = ArtifactEntity.publish(testId('org-1'), testId('bot-1'), {
     title: 'Report',
     format: 'markdown',
     content: '# Report',
@@ -27,13 +29,17 @@ function setup({ shared = true, found = true, written = true } = {}) {
   return {
     artifact,
     artifacts,
-    unshare: (botId: string | null) =>
+    unshare: (botId: BotId | null) =>
       new UnshareArtifactCommandHandler(artifacts).execute(
-        new UnshareArtifactCommand({ organizationId: 'org-1', artifactId: artifact.id, botId }),
+        new UnshareArtifactCommand({
+          organizationId: testId('org-1'),
+          artifactId: artifact.id,
+          botId,
+        }),
       ),
     remove: () =>
       new DeleteArtifactCommandHandler(artifacts).execute(
-        new DeleteArtifactCommand({ organizationId: 'org-1', artifactId: artifact.id }),
+        new DeleteArtifactCommand({ organizationId: testId('org-1'), artifactId: artifact.id }),
       ),
   };
 }
@@ -43,7 +49,7 @@ const NOT_FOUND = { code: 'ARTIFACTS_001' };
 describe('unsharing an artifact', () => {
   it.each([
     ['the person', null],
-    ['the bot that published it', 'bot-1'],
+    ['the bot that published it', testId<BotId>('bot-1')],
   ])('closes the link for %s', async (_who, botId) => {
     const { artifact, artifacts, unshare } = setup();
     await unshare(botId);
@@ -54,7 +60,7 @@ describe('unsharing an artifact', () => {
 
   it("refuses another bot's page as not found, and leaves its link open", async () => {
     const { artifact, artifacts, unshare } = setup();
-    await expect(unshare('bot-2')).rejects.toMatchObject(NOT_FOUND);
+    await expect(unshare(testId('bot-2'))).rejects.toMatchObject(NOT_FOUND);
     expect(artifact.shareSlug).not.toBeNull();
     expect(artifacts.saveUnshare).not.toHaveBeenCalled();
   });

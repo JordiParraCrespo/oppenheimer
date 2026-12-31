@@ -1,8 +1,8 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { VoiceSettingsChange } from '@oppenheimer/shared';
+import type { OrganizationId, VoiceSettingsChange } from '@oppenheimer/shared';
 
 export class UpdateVoiceSettingsCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly change: VoiceSettingsChange;
 
   constructor(props: CommandProps<UpdateVoiceSettingsCommand>) {

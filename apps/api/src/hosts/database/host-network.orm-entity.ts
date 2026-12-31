@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -31,7 +32,7 @@ export class HostNetworkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  hostId!: string;
+  hostId!: HostId;
 
   @Column({ type: 'inet' })
   ip!: string;

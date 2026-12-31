@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import { toolDecision } from '../../domain/approvals/bot-tool-permission.policy';
@@ -51,7 +52,11 @@ export class BotSkillCurationResolver {
     private readonly queryBus: QueryBus,
   ) {}
 
-  async curate(organizationId: string, botId: string, now: Date): Promise<SkillCuration | null> {
+  async curate(
+    organizationId: OrganizationId,
+    botId: BotId,
+    now: Date,
+  ): Promise<SkillCuration | null> {
     const bot = await this.access.findBot(organizationId, botId);
     if (!bot?.learnAutomatically) return null;
     const permissions = await this.settings.forBot(organizationId, botId);
@@ -71,15 +76,15 @@ export class BotSkillCurationResolver {
   }
 
   /** Every skill of the bot's, read as its owner. */
-  skills(owner: AccessScope, botId: string): Promise<BotSkillEntity[]> {
+  skills(owner: AccessScope, botId: BotId): Promise<BotSkillEntity[]> {
     return this.queryBus.execute<FindBotSkillsQuery, BotSkillEntity[]>(
       new FindBotSkillsQuery({ scope: owner, botId }),
     );
   }
 
   private async merges(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     skills: readonly BotSkillEntity[],
     unused: readonly BotSkillEntity[],
     whole: ReturnType<typeof mergeable>,

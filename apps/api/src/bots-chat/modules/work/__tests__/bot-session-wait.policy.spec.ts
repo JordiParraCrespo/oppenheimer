@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   sessionWaitAnswer,
   sessionWaitOutcome,
@@ -39,10 +40,12 @@ describe('sessionWaitOutcome', () => {
 
 describe('sessionWaitAnswer', () => {
   it('says the time ran out rather than that the task ended', () => {
-    expect(sessionWaitAnswer('s-1', { settled: false }, 60)).toMatch(/still working after 60s/);
-    expect(sessionWaitAnswer('s-1', { settled: true, state: 'completed', turnSeq: 3 }, 12)).toMatch(
-      /finished its task \(after 12s\)/,
+    expect(sessionWaitAnswer(testId('s-1'), { settled: false }, 60)).toMatch(
+      /still working after 60s/,
     );
+    expect(
+      sessionWaitAnswer(testId('s-1'), { settled: true, state: 'completed', turnSeq: 3 }, 12),
+    ).toMatch(/finished its task \(after 12s\)/);
   });
 });
 

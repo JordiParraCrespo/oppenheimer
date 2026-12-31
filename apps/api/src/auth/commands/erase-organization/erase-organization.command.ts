@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /** `held`: nothing was deleted, because sessions still keep the organization. */
 export type EraseOrganizationOutcome = 'erased' | 'held';
@@ -9,7 +10,7 @@ export type EraseOrganizationOutcome = 'erased' | 'held';
  * hook (`organization-delete-hook.util.ts`); no route does.
  */
 export class EraseOrganizationCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
 
   constructor(props: CommandProps<EraseOrganizationCommand>) {
     super(props);

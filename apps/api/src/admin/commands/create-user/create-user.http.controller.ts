@@ -2,7 +2,7 @@ import { Body, Controller, Post, Req, UseGuards, Version } from '@nestjs/common'
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -42,7 +42,7 @@ export class CreateUserHttpController {
     @Req() req: Request,
     @Body() body: AdminCreateUserRequest,
   ): Promise<AdminUserResponseDto> {
-    const userId = await this.commandBus.execute<CreateUserCommand, AggregateID>(
+    const userId = await this.commandBus.execute<CreateUserCommand, UserId>(
       new CreateUserCommand({ headers: req.headers, input: body }),
     );
     return this.queryBus.execute<GetUserQuery, AdminUserResponseDto>(

@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 /** The account behind a membership, as the members list shows it. */
 export interface MembershipUser {
   id: string;
@@ -18,8 +20,8 @@ export interface MembershipUser {
  */
 export interface Membership {
   id: string;
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   role: string;
   createdAt: Date;
   user: MembershipUser;

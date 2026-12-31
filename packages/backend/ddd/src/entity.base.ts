@@ -8,14 +8,14 @@ import { convertPropsToObject } from './utils';
 
 export type AggregateID = string;
 
-export interface BaseEntityProps {
-  id: AggregateID;
+export interface BaseEntityProps<Id extends AggregateID = AggregateID> {
+  id: Id;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface CreateEntityProps<T> {
-  id: AggregateID;
+export interface CreateEntityProps<T, Id extends AggregateID = AggregateID> {
+  id: Id;
   props: T;
   createdAt?: Date;
   updatedAt?: Date;
@@ -24,20 +24,21 @@ export interface CreateEntityProps<T> {
 /**
  * Base class for domain entities. Entities have an identity and protect their
  * own invariants through `validate()`. They contain no persistence or
- * framework concerns.
+ * framework concerns. `Id` is the type of its id, where that id has one of its
+ * own (`BotId`).
  */
-export abstract class Entity<EntityProps> {
+export abstract class Entity<EntityProps, Id extends AggregateID = AggregateID> {
   protected readonly props: EntityProps;
 
   // Concrete (not a subclass field) so it is set once in the constructor and
   // never reset by a subclass field initializer under `useDefineForClassFields`.
-  protected _id!: AggregateID;
+  protected _id!: Id;
 
   private readonly _createdAt: Date;
 
   private _updatedAt: Date;
 
-  constructor({ id, createdAt, updatedAt, props }: CreateEntityProps<EntityProps>) {
+  constructor({ id, createdAt, updatedAt, props }: CreateEntityProps<EntityProps, Id>) {
     this.setId(id);
     this.validateProps(props);
     const now = Date.now();
@@ -47,7 +48,7 @@ export abstract class Entity<EntityProps> {
     this.validate();
   }
 
-  get id(): AggregateID {
+  get id(): Id {
     return this._id;
   }
 
@@ -77,7 +78,7 @@ export abstract class Entity<EntityProps> {
     return entity instanceof Entity;
   }
 
-  public equals(object?: Entity<EntityProps>): boolean {
+  public equals(object?: Entity<EntityProps, Id>): boolean {
     if (object === null || object === undefined) {
       return false;
     }
@@ -91,7 +92,7 @@ export abstract class Entity<EntityProps> {
   }
 
   /** Returns a frozen copy of the entity props plus base props. */
-  public getProps(): EntityProps & BaseEntityProps {
+  public getProps(): EntityProps & BaseEntityProps<Id> {
     const propsCopy = {
       id: this._id,
       createdAt: this.createdAt,
@@ -116,7 +117,7 @@ export abstract class Entity<EntityProps> {
   /** Called on construction and after mutations. */
   public abstract validate(): void;
 
-  private setId(id: AggregateID): void {
+  private setId(id: Id): void {
     if (Guard.isEmpty(id)) {
       throw new ArgumentNotProvidedException('Entity id should not be empty');
     }

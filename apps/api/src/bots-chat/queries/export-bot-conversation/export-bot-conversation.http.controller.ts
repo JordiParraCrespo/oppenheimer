@@ -18,6 +18,7 @@ import {
   NDJSON_CONTENT_TYPE,
   ndjsonLines,
 } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -54,7 +55,7 @@ export class ExportBotConversationHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async export(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
   ): Promise<StreamableFile> {
     const pages = await this.queryBus.execute<
       ExportBotConversationQuery,

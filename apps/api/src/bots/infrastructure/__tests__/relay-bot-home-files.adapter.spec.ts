@@ -4,6 +4,9 @@
  * to the handler. What the runner writes and lists is `bot_home_test.go` and
  * `bot_computer_test.go`.
  */
+import type { BotId, HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -17,10 +20,10 @@ import type { LinkRegistryPort } from '../../../links/application/link-registry.
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import { RelayBotHomeFilesAdapter } from '../relay-bot-home-files.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const WRITE = {
   home: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6',
-  bot: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6',
+  bot: testId<BotId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c6'),
   file: 'INSTRUCTIONS.md' as const,
   content: 'Mondays.',
   base: '',

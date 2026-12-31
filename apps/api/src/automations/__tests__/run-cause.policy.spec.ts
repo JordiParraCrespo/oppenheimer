@@ -1,4 +1,5 @@
-import { AutomationRunMapper } from '../database/automation-run.mapper';
+import { testId } from '../../__tests__/ids.spec-support';
+import { AutomationRunMapper, type RunReadRow } from '../database/automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { persistedCauseSummaryOf } from '../domain/runs/run-cause.policy';
 import {
@@ -87,9 +88,12 @@ describe('persistedCauseSummaryOf', () => {
 describe('a stored cause through the run mapper', () => {
   const mapper = new AutomationRunMapper();
   const responseMapper = new AutomationRunResponseMapper();
-  const row = (causeSummary: unknown, cause: string, sessionNamed = false) => ({
+  const row = (causeSummary: unknown, cause: string, sessionNamed = false): RunReadRow => ({
     id: 'r1',
-    automationId: 'a1',
+    automationId: testId('a1'),
+    projectId: null,
+    sessionId: null,
+    hostId: null,
     automationName: 'Nightly audit',
     automationDeletedAt: null,
     status: 'completed',
@@ -123,8 +127,8 @@ describe('a stored cause through the run mapper', () => {
   it('reads the same cause when loading the run aggregate', () => {
     const record: AutomationRunOrmEntity = {
       id: 'r1',
-      organizationId: 'o1',
-      automationId: 'a1',
+      organizationId: testId('o1'),
+      automationId: testId('a1'),
       revisionId: 'v1',
       triggerId: null,
       cause: 'manual',

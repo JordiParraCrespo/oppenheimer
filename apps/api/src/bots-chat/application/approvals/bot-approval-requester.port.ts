@@ -1,11 +1,12 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { BotToolSubject } from '../../domain/approvals/bot-tool-permission.entity';
 import type { BotStepCause } from '../../domain/messages/bot-step-cause.policy';
 
 /** One call of an asking tool, as the owner will be asked about it. */
 export interface BotApprovalCall {
   /** Which turn of which bot asks. */
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   turnId: string;
   tool: string;
   /** The input exactly as the tool validated it. */

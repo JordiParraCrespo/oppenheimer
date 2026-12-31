@@ -1,8 +1,9 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { UserId } from '@oppenheimer/shared';
 
 /** What `changePassword` needs to know, independent of who verifies it. */
 export interface ChangePasswordInput {
-  userId: string;
+  userId: UserId;
   currentPassword: string;
   newPassword: string;
   revokeOtherSessions: boolean;
@@ -39,7 +40,7 @@ export interface ProfileAuthPort {
    */
   revokeOtherSessions(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     currentSessionId: string | undefined,
   ): Promise<void>;
 

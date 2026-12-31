@@ -1,8 +1,11 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
+  type OrganizationId,
   PLAN_MILESTONE_EVENT_KINDS,
   PLAN_TASK_EVENT_KINDS,
   type PlanEventKind,
+  type ProjectId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
@@ -36,7 +39,7 @@ export class PlanEventOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16 })
   subjectType!: 'task' | 'milestone';
@@ -46,7 +49,7 @@ export class PlanEventOrmEntity {
 
   /** The subject's project when it happened. */
   @Column({ type: 'uuid' })
-  projectId!: string;
+  projectId!: ProjectId;
 
   @Column({ type: 'uuid', nullable: true })
   milestoneId!: string | null;
@@ -59,7 +62,7 @@ export class PlanEventOrmEntity {
 
   /** The person, or the person the agent acted for. */
   @Column({ type: 'uuid', nullable: true })
-  actorUserId!: string | null;
+  actorUserId!: UserId | null;
 
   @Column({ type: 'uuid', nullable: true })
   actorAgentId!: string | null;

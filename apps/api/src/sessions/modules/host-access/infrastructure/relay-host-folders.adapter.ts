@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { FsFindMessage, FsListMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../../links/application/link-registry.port';
 import type { LinkRepliesPort, LinkReply } from '../../../../links/application/link-replies.port';
@@ -44,7 +45,7 @@ export class RelayHostFoldersAdapter implements HostFoldersPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  async list(hostId: string, path?: string): Promise<HostFoldersOutcome> {
+  async list(hostId: HostId, path?: string): Promise<HostFoldersOutcome> {
     const message: FsListMessage = {
       type: 'fs.list',
       commandId: randomUUID(),
@@ -58,7 +59,7 @@ export class RelayHostFoldersAdapter implements HostFoldersPort {
     return { kind: 'listed', listing };
   }
 
-  async find(hostId: string, query: string): Promise<HostFoldersOutcome<HostFolderSearch>> {
+  async find(hostId: HostId, query: string): Promise<HostFoldersOutcome<HostFolderSearch>> {
     const message: FsFindMessage = { type: 'fs.find', commandId: randomUUID(), query };
     const reply = await this.ask(hostId, message, FS_FIND_TIMEOUT_MS);
     if (reply.kind !== 'replied') return reply;
@@ -72,7 +73,7 @@ export class RelayHostFoldersAdapter implements HostFoldersPort {
    * what answers its command id: a refusal is resolved here, a reply returned.
    */
   private async ask(
-    hostId: string,
+    hostId: HostId,
     message: FsListMessage | FsFindMessage,
     timeoutMs: number,
   ): Promise<Asked> {

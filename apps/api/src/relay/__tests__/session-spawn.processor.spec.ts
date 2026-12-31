@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { QueryFailedError } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
@@ -17,7 +18,7 @@ describe('what a session.spawn logs', () => {
   const ask: SessionSpawnMessage = {
     type: 'session.spawn',
     requestId: 'ask-1',
-    parentSessionId: 'session-1',
+    parentSessionId: testId('session-1'),
     agent: 'claude-code',
     prompt: 'write to Ana',
     folder: '/srv/app',
@@ -35,7 +36,7 @@ describe('what a session.spawn logs', () => {
   async function refusedWith(failure: Error) {
     const send = vi.fn();
     const processor = new SessionSpawnProcessor({ spawn: vi.fn().mockRejectedValue(failure) });
-    await processor.onSpawn(runnerLinkFake({ hostId: 'host-1', send }), ask);
+    await processor.onSpawn(runnerLinkFake({ hostId: testId('host-1'), send }), ask);
     return send;
   }
 

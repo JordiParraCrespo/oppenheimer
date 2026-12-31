@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { composeRunPrompt } from '../../../apps/api/src/automations/domain/runs/run-launch.policy';
 import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
@@ -114,7 +115,7 @@ function runMessage(data: Cases, text: string): string {
   });
   if (!instructions) throw new Error('The run prompt did not fit.');
   return routineOpening({
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
     runId: 'run-1',
     name: data.routine.name,
     instructions,

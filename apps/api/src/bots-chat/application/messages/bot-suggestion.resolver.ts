@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Clock, Duration } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   BOT_SUGGESTER_PROMPT,
   composeSuggestionRequest,
@@ -37,7 +38,7 @@ export class BotSuggestionResolver {
 
   /** The suggestion answering `anchor`, the bot's last message in `messages`. */
   async suggest(
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: BotId },
     messages: readonly SuggestionMessage[],
     anchor: SuggestionMessage,
   ): Promise<string | null> {
@@ -59,7 +60,7 @@ export class BotSuggestionResolver {
   }
 
   private async ask(
-    { organizationId, id }: { organizationId: string; id: string },
+    { organizationId, id }: { organizationId: OrganizationId; id: BotId },
     messages: readonly SuggestionMessage[],
   ): Promise<string | null> {
     const target = await this.access.ownModel(organizationId, id, this.clock.now().toDate());

@@ -9,6 +9,7 @@ import {
   keysetAfter,
   keysetPage,
 } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
@@ -102,8 +103,8 @@ export class BotAttachmentRepository
   }
 
   async findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     id: string,
   ): Promise<Option<BotAttachmentEntity>> {
     // PK_bot_attachment.
@@ -112,8 +113,8 @@ export class BotAttachmentRepository
   }
 
   async findManyForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     ids: readonly string[],
   ): Promise<BotAttachmentEntity[]> {
     if (ids.length === 0) return [];
@@ -125,8 +126,8 @@ export class BotAttachmentRepository
   }
 
   async findInConversation(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     conversationId: string,
     id: string,
   ): Promise<Option<BotAttachmentEntity>> {
@@ -145,7 +146,10 @@ export class BotAttachmentRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findForMessage(organizationId: string, messageId: string): Promise<BotAttachmentEntity[]> {
+  async findForMessage(
+    organizationId: OrganizationId,
+    messageId: string,
+  ): Promise<BotAttachmentEntity[]> {
     // IDX_bot_attachment_message.
     const records = await this.repository.find({ where: { messageId, organizationId } });
     return records.map((record) => this.mapper.toDomain(record));

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { Session } from '../../auth/database/session.orm-entity';
 import { SessionSelectionRepository } from '../../auth/database/session-selection.repository';
@@ -72,10 +74,10 @@ describe('Organization access (integration)', () => {
    */
   async function seedMembership() {
     const ids = {
-      user: randomUUID(),
-      left: randomUUID(),
-      kept: randomUUID(),
-      session: randomUUID(),
+      user: newId<UserId>(),
+      left: newId<OrganizationId>(),
+      kept: newId<OrganizationId>(),
+      session: newId<SessionId>(),
     };
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
@@ -152,7 +154,7 @@ describe('Organization access (integration)', () => {
   // session is moved off an organization the person still holds.
   it('leaves their grants and sessions elsewhere, and everybody else’s here', async () => {
     const [ids, colleague] = [await seedMembership(), await seedMembership()];
-    const grant = (organizationId: string, principalType: string, principalId: string) =>
+    const grant = (organizationId: OrganizationId, principalType: string, principalId: string) =>
       dataSource.query(
         `INSERT INTO "access_grant" ("organizationId", "principalType", "principalId",
                                      "resourceType", "resourceId", "grantedBy")
@@ -198,14 +200,17 @@ describe('Organization access (integration)', () => {
       { organizationId: ids.kept, principalType: 'user', principalId: ids.user },
       { organizationId: ids.left, principalType: 'user', principalId: colleague.user },
     ]);
-    const openIn = async (sessionId: string) =>
+    const openIn = async (sessionId: SessionId) =>
       (
         await dataSource.query(
           `SELECT "activeOrganizationId", "activeTeamId" FROM "session" WHERE "id" = $1`,
           [sessionId],
         )
       )[0];
-    expect(await openIn(elsewhere)).toEqual({ activeOrganizationId: third, activeTeamId: null });
+    expect(await openIn(testId(elsewhere))).toEqual({
+      activeOrganizationId: third,
+      activeTeamId: null,
+    });
     expect(await openIn(colleague.session)).toMatchObject({ activeOrganizationId: ids.left });
     // The workspace it had selected is one of the organization it left.
     expect(await openIn(ids.session)).toEqual({
@@ -224,9 +229,9 @@ describe('Organization access (integration)', () => {
     const ids = await seedMembership();
     const failingAfterTheRoles: UserRoleRepositoryPort = Object.assign(Object.create(userRoles), {
       setRolesForUser: async (
-        userId: string,
+        userId: UserId,
         roleIds: string[],
-        organizationId: string | null,
+        organizationId: OrganizationId | null,
         manager?: EntityManager,
       ) => {
         await userRoles.setRolesForUser(userId, roleIds, organizationId, manager);

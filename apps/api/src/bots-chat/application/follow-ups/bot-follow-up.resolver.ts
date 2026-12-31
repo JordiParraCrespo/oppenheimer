@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_STREAM,
@@ -47,7 +48,7 @@ export class BotFollowUpResolver {
    */
   async queueCheck(
     followUp: BotFollowUpEntity,
-    check: { bot: WakeBot; ownerUserId: string; step: number; kind: 'look' | 'expired' },
+    check: { bot: WakeBot; ownerUserId: UserId; step: number; kind: 'look' | 'expired' },
     correlationId: string | null,
   ): Promise<void> {
     const { bot, ownerUserId, step, kind } = check;
@@ -74,8 +75,8 @@ export class BotFollowUpResolver {
    * `GENERIC.VERSION_CONFLICT`, with nothing cancelled.
    */
   async cancel(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     followUpId: string,
     correlationId: string | null,
   ): Promise<

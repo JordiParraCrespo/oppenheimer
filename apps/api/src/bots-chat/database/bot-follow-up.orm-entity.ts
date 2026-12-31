@@ -6,6 +6,8 @@ import {
   BOT_FOLLOW_UP_OUTCOMES,
   BOT_FOLLOW_UP_STATE_MAX,
   BOT_FOLLOW_UP_STATUSES,
+  type BotId,
+  type OrganizationId,
   TIME_ZONE_MAX,
 } from '@oppenheimer/shared';
 import {
@@ -53,10 +55,10 @@ export class BotFollowUpOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   originTurnId!: string;

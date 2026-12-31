@@ -7,6 +7,7 @@
  * bot not told there is more to `recall`. How the log is dated and where it
  * is said is `bot-turn-context.policy.spec.ts`.
  */
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   describeKept,
   memoryInMind,
@@ -70,15 +71,15 @@ describe('memoryInMind', () => {
 
 describe('describeKept', () => {
   it('says which memory keeps a fact, and when another of the person’s bots saved it', () => {
-    expect(describeKept({ tier: 'log', scope: 'bot', botId: 'b1' }, 'b1')).toBe(
+    expect(describeKept({ tier: 'log', scope: 'bot', botId: testId('b1') }, testId('b1'))).toBe(
       'your memory, in the log',
     );
-    expect(describeKept({ tier: 'profile', scope: 'person', botId: 'b1' }, 'b1')).toBe(
-      'general memory, in mind',
-    );
-    expect(describeKept({ tier: 'profile', scope: 'person', botId: 'b2' }, 'b1')).toBe(
-      'general memory, in mind, saved by another of their bots',
-    );
+    expect(
+      describeKept({ tier: 'profile', scope: 'person', botId: testId('b1') }, testId('b1')),
+    ).toBe('general memory, in mind');
+    expect(
+      describeKept({ tier: 'profile', scope: 'person', botId: testId('b2') }, testId('b1')),
+    ).toBe('general memory, in mind, saved by another of their bots');
   });
 
   it('keeps a fact in the bot’s own memory unless it was told to use the general one', () => {

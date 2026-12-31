@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { MatchingEvents, MatchingEventsQuery } from '../application/inbound-event-lookup.port';
 import type {
@@ -40,7 +41,7 @@ export interface InboundEventRepositoryPort {
    */
   recordProcessed(
     delivery: InboundDelivery,
-    organizationIds: readonly string[],
+    organizationIds: readonly OrganizationId[],
     events: readonly ExternalEvent[],
   ): Promise<number>;
 
@@ -58,7 +59,7 @@ export interface InboundEventRepositoryPort {
     batch: number,
   ): Promise<{ restaged: number; abandoned: number }>;
 
-  findOne(organizationId: string, id: string): Promise<Option<StoredExternalEvent>>;
+  findOne(organizationId: OrganizationId, id: string): Promise<Option<StoredExternalEvent>>;
   findMatching(query: MatchingEventsQuery): Promise<MatchingEvents>;
 
   /** Retention: batched deletes by age, each returning how many rows went. */

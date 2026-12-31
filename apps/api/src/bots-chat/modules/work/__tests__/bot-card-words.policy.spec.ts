@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { browserSummary } from '../application/hosts/bot-browser.policy';
 import { computerSummary } from '../application/hosts/bot-computer.policy';
 import { hostSettingsSummary } from '../application/hosts/bot-host-settings.policy';
@@ -21,7 +22,7 @@ describe('what a card shows of a long text', () => {
       computerSummary({ action: 'click', x: 1, y: 2, commits: long }, 'build-02'),
     ],
     ['commands to allow', hostSettingsSummary({ exec_allow: [long] }, 'build-02')],
-    ['a text for a terminal', terminalTypeSummary('session-1', long)],
+    ['a text for a terminal', terminalTypeSummary(testId('session-1'), long)],
   ])('cuts %s at 200 characters and says so', (_what, line) => {
     expect(line).toContain(shown);
     expect(line).not.toContain(long);

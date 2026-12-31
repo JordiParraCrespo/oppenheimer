@@ -1,3 +1,5 @@
+import type { HostId, OrganizationId, ProjectId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -19,9 +21,9 @@ import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
  * the runner's schema accepts, and never a write.
  */
 
-const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
-const PROJECT = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
+const PROJECT = testId<ProjectId>('c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4');
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 /** What the launch factory reads off the workspace. */
 const NAMES = { organizationSlug: 'jordi', workspaceId: ORG };
 
@@ -29,7 +31,7 @@ function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEnt
   const entity = WorkSessionEntity.request({
     organizationId: ORG,
     projectId: PROJECT,
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     hostId: HOST,
     slug: 'bold-otter-3f9a7k',
     agent,
@@ -132,7 +134,7 @@ describe('RelayDispatchAdapter', () => {
     const entity = WorkSessionEntity.request({
       organizationId: ORG,
       projectId: PROJECT,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       hostId: HOST,
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
@@ -212,7 +214,7 @@ describe('RelayDispatchAdapter', () => {
       const entity = WorkSessionEntity.request({
         organizationId: ORG,
         projectId: PROJECT,
-        createdByUserId: 'user-1',
+        createdByUserId: testId('user-1'),
         hostId: HOST,
         slug: 'bold-otter-3f9a7k',
         agent: 'codex',
@@ -270,7 +272,7 @@ describe('RelayDispatchAdapter', () => {
       WorkSessionEntity.request({
         organizationId: ORG,
         projectId: PROJECT,
-        createdByUserId: 'user-1',
+        createdByUserId: testId('user-1'),
         hostId: HOST,
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',

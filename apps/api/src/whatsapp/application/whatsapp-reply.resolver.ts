@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { splitReplyText, type WhatsappChatKind } from '@oppenheimer/shared';
+import { type BotId, splitReplyText, type WhatsappChatKind } from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -46,7 +46,7 @@ export class WhatsappReplyResolver {
     account: WhatsappAccountEntity,
     target: WhatsappReplyTarget,
     text: string,
-    botId: string | null,
+    botId: BotId | null,
   ): Promise<number> {
     let sentParts = 0;
     for (const [index, part] of splitReplyText(text, WHATSAPP_TEXT_MAX_CHARS).entries()) {
@@ -76,7 +76,7 @@ export class WhatsappReplyResolver {
     target: WhatsappReplyTarget,
     text: string,
     voice: { audio: Buffer; seconds: number },
-    botId: string,
+    botId: BotId,
   ): Promise<number> {
     const outcome = await this.device.sendVoice(
       account.hostId,
@@ -98,7 +98,7 @@ export class WhatsappReplyResolver {
     target: WhatsappReplyTarget,
     text: string,
     sent: BotSend['sent'],
-    botId: string | null,
+    botId: BotId | null,
     extras: Pick<BotSend, 'quotedId' | 'voiceSeconds'>,
   ): Promise<void> {
     return this.messages.recordBotSend(

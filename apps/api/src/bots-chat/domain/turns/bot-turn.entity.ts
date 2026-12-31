@@ -8,6 +8,7 @@ import {
 import {
   BOT_TURN_LANES,
   BOT_TURN_STATUSES,
+  type BotId,
   type BotProvider,
   type BotTurnEndedStatus,
   type BotTurnFailure,
@@ -16,7 +17,9 @@ import {
   type BotTurnStatus,
   botTurnEffort,
   isChannelOrigin,
+  type OrganizationId,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { Duration } from '@oppenheimer/shared/time';
@@ -29,8 +32,8 @@ export const BOT_CONTACT_CHATS = ['direct', 'group'] as const;
 export type BotContactChat = (typeof BOT_CONTACT_CHATS)[number];
 
 export interface BotTurnProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /**
    * The conversation it runs in (`bot_conversation`), whose messages are its
    * history: a Telegram chat's, or the bot's console chat, whose id is the
@@ -38,7 +41,7 @@ export interface BotTurnProps {
    */
   conversationId?: string;
   /** Who sent the message; null once that account is gone. */
-  requestedByUserId: string | null;
+  requestedByUserId: UserId | null;
   status: BotTurnStatus;
   /** Why it exists: a message of yours, an approval's decision, a routine's run, or a subscription's wake. */
   origin: BotTurnOrigin;
@@ -71,7 +74,7 @@ export interface BotTurnProps {
    * Oppenheimer recorded them when it ran the call. Null on a turn of yours,
    * and once that bot is deleted or its chat cleared.
    */
-  askedByBotId: string | null;
+  askedByBotId: BotId | null;
   askedByTurnId: string | null;
   /** Sent with `ask_bot`: when this turn ends, its answer is queued as a turn of the asker. */
   replyRequested: boolean;
@@ -217,10 +220,10 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
 
   static queue(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     conversationId?: string;
-    requestedByUserId: string;
+    requestedByUserId: UserId;
     provider: BotProvider;
     model: string;
     effort: SessionEffort | null;
@@ -231,7 +234,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     lane?: BotTurnLane;
     chainId?: string | null;
     chainDepth?: number;
-    askedByBotId?: string | null;
+    askedByBotId?: BotId | null;
     askedByTurnId?: string | null;
     replyRequested?: boolean;
     answersTurnId?: string | null;
@@ -288,7 +291,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   static queueFromBot(
     asker: BotTurnEntity,
     props: {
-      botId: string;
+      botId: BotId;
       provider: BotProvider;
       model: string;
       effort: SessionEffort | null;
@@ -317,7 +320,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   static queueAnswer(
     answered: BotTurnEntity,
     props: {
-      botId: string;
+      botId: BotId;
       provider: BotProvider;
       model: string;
       effort: SessionEffort | null;
@@ -350,10 +353,10 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get conversationId(): string {
@@ -363,7 +366,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   get inConsole(): boolean {
     return this.conversationId === this.botId;
   }
-  get requestedByUserId(): string | null {
+  get requestedByUserId(): UserId | null {
     return this.props.requestedByUserId;
   }
   get status(): BotTurnStatus {
@@ -397,7 +400,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   get chainDepth(): number {
     return this.props.chainDepth;
   }
-  get askedByBotId(): string | null {
+  get askedByBotId(): BotId | null {
     return this.props.askedByBotId;
   }
   get askedByTurnId(): string | null {
@@ -544,7 +547,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
   }
 
   /** Who sent the message the turn answers; a turn whose sender's account is gone queues nothing more. */
-  private requireRequester(): string {
+  private requireRequester(): UserId {
     if (!this.props.requestedByUserId) {
       throw new ArgumentInvalidException("The turn's sender no longer has an account");
     }

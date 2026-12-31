@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -27,10 +28,10 @@ export class BotDecisionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   kind!: string;

@@ -6,14 +6,17 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
 import type {
+  BotId,
   CiFindingAction,
   CiFindingConfidence,
   CiFindingFlake,
   CiFindingRelation,
+  OrganizationId,
+  UserId,
 } from '@oppenheimer/shared';
 
 export interface CiFindingProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   githubRepoId: number;
   number: number;
   /** The head commit the check failed on. */
@@ -31,9 +34,9 @@ export interface CiFindingProps {
   /** What it rests on: a line of the log, a file and line, a run. */
   evidence: string[];
   /** The person the record was made as; null once their account is gone. */
-  recordedByUserId: string | null;
+  recordedByUserId: UserId | null;
   /** The bot that made it, when a bot did; null otherwise or once it is gone. */
-  recordedByBotId: string | null;
+  recordedByBotId: BotId | null;
 }
 
 /**
@@ -55,7 +58,7 @@ export class CiFindingEntity extends AggregateRoot<CiFindingProps> {
     return finding;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
   get githubRepoId(): number {
@@ -91,10 +94,10 @@ export class CiFindingEntity extends AggregateRoot<CiFindingProps> {
   get evidence(): readonly string[] {
     return this.props.evidence;
   }
-  get recordedByUserId(): string | null {
+  get recordedByUserId(): UserId | null {
     return this.props.recordedByUserId;
   }
-  get recordedByBotId(): string | null {
+  get recordedByBotId(): BotId | null {
     return this.props.recordedByBotId;
   }
 

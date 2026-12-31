@@ -1,3 +1,5 @@
+import type { OrganizationId } from '@oppenheimer/shared';
+
 /**
  * Deletes the row of an organization whose delete Better Auth has allowed.
  *
@@ -11,5 +13,5 @@ export interface OrganizationErasurePort {
    * The organization and everything that goes with it, in the transaction that
    * stages its event: false, with nothing deleted, when sessions still keep it.
    */
-  eraseUnlessHeld(organizationId: string): Promise<boolean>;
+  eraseUnlessHeld(organizationId: OrganizationId): Promise<boolean>;
 }

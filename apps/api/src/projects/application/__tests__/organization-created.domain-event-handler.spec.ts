@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { OrganizationCreatedDomainEvent } from '../../../organizations/domain/events/organization-created.domain-event';
 import { projectRepositoryFake } from '../../__tests__/project-repository.spec-support';
 import { OrganizationCreatedDomainEventHandler } from '../event-handlers/organization-created.domain-event-handler';
@@ -19,7 +20,9 @@ describe('OrganizationCreatedDomainEventHandler', () => {
 
   it('gives the organization of the event its Unassigned project', async () => {
     const projects = projectRepositoryFake({ provisionUnassigned: async () => undefined });
-    await new OrganizationCreatedDomainEventHandler(projects).handle({ aggregateId: 'org-1' });
+    await new OrganizationCreatedDomainEventHandler(projects).handle({
+      aggregateId: testId('org-1'),
+    });
     expect(projects.provisionUnassigned).toHaveBeenCalledWith('org-1');
   });
 });

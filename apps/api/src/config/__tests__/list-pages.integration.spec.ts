@@ -1,4 +1,4 @@
-import { PAGINATION } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, PAGINATION, type UserId } from '@oppenheimer/shared';
 import { statementsOfRequest } from '../../__tests__/sent-statements.spec-support';
 import {
   type CredentialApi,
@@ -30,12 +30,12 @@ const AT = `timestamptz '2026-01-01 00:00:00.123456+00' - make_interval(mins => 
   - (g % 3 / 2) * interval '1 microsecond'`;
 
 interface Person {
-  id: string;
+  id: UserId;
   email: string;
   sessionToken: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** A bot of theirs, for the lists that hang from one. */
-  botId: string;
+  botId: BotId;
 }
 
 interface ListCase {
@@ -472,11 +472,11 @@ describe('Lists walked by key (integration)', () => {
 
   async function person(email: string): Promise<Person> {
     const user = await signUp(email);
-    const [{ organizationId }] = await query<{ organizationId: string }>([
+    const [{ organizationId }] = await query<{ organizationId: OrganizationId }>([
       'SELECT "organizationId" FROM member WHERE "userId" = $1',
       [user.id],
     ]);
-    const [bot] = await query<{ id: string }>([
+    const [bot] = await query<{ id: BotId }>([
       `INSERT INTO bot ("organizationId", name, "createdByUserId") VALUES ($1, 'Ava', $2) RETURNING id`,
       [organizationId, user.id],
     ]);

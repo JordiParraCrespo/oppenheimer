@@ -1,7 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  GOOGLE_CALENDAR_ACCOUNTS_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { googleConnectStateResolverFake } from '../../../__tests__/calendar-collaborators.spec-support';
 import {
@@ -42,8 +46,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * unkeyed, or a sixth account gets in. The index that backs the last two is
  * `calendar.integration.spec.ts`'s.
  */
-const ORG = randomUUID();
-const USER = randomUUID();
+const ORG = newId<OrganizationId>();
+const USER = newId<UserId>();
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,

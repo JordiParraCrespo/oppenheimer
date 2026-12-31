@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { Membership, MembershipUser } from '../domain/membership.types';
 
@@ -19,9 +20,9 @@ export interface MemberRepositoryPort {
    * `userId`'s membership in `organizationId`, with the account behind it;
    * `None` when they are not a member there.
    */
-  findMembership(organizationId: string, userId: string): Promise<Option<Membership>>;
+  findMembership(organizationId: OrganizationId, userId: UserId): Promise<Option<Membership>>;
 
-  findMembershipById(organizationId: string, memberId: string): Promise<Option<Membership>>;
+  findMembershipById(organizationId: OrganizationId, memberId: string): Promise<Option<Membership>>;
 
   /**
    * The organization's members, oldest first, narrowed in the query itself —
@@ -30,11 +31,11 @@ export interface MemberRepositoryPort {
    * (`organizationId IS NULL`), the union `user_role` documents as a user's
    * effective set.
    */
-  findMembers(organizationId: string, filters: MemberFilters): Promise<Membership[]>;
+  findMembers(organizationId: OrganizationId, filters: MemberFilters): Promise<Membership[]>;
 
   /**
    * The accounts behind these users, as the members list shows them. An id
    * with no account is left out rather than answered with a placeholder.
    */
-  findAccounts(userIds: string[]): Promise<MembershipUser[]>;
+  findAccounts(userIds: UserId[]): Promise<MembershipUser[]>;
 }

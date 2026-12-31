@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotGithubAskVia } from '@oppenheimer/shared';
+import type { BotGithubAskVia, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Wake the bot an ask on GitHub names, if its owner asked; dispatched for
@@ -8,7 +8,7 @@ import type { BotGithubAskVia } from '@oppenheimer/shared';
  * asker is known to be the owner.
  */
 export class WakeOnGithubAskCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The stored inbound event: one turn per event, however often it is delivered. */
   readonly inboundEventId: string;
   readonly via: BotGithubAskVia;

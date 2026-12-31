@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import type { SessionCachePort } from '../../../../auth/application/session-cache.port';
 import { roleRepositoryFake } from '../../../../roles/__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../../roles/database/role.repository.port';
@@ -11,7 +12,7 @@ import { ProvisionPersonalWorkspaceCommand } from '../provision-personal-workspa
 import { ProvisionPersonalWorkspaceCommandHandler } from '../provision-personal-workspace.command-handler';
 
 const command = new ProvisionPersonalWorkspaceCommand({
-  userId: 'user-uuid',
+  userId: testId('user-uuid'),
   email: 'ada@example.com',
   name: 'Ada Lovelace',
 });

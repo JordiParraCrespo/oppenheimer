@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { canAccessRow } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   type AuthzVersionRepositoryFake,
   authzVersionRepositoryFake,
@@ -20,7 +22,7 @@ function makeRole(
   name: string,
   permissions: Permission[],
   isSystem = false,
-  organizationId: string | null = null,
+  organizationId: OrganizationId | null = null,
 ): RoleEntity {
   return RoleEntity.create({
     id: `role-${name}`,
@@ -59,7 +61,7 @@ describe('AbilityFactory', () => {
       makeRole('writer', [Permission.fromDefinition({ action: 'create', subject: 'Article' })]),
     ]);
 
-    const ability = await factory.createForUser({ id: 'user-1' });
+    const ability = await factory.createForUser({ id: testId('user-1') });
 
     expect(ability.can('read', 'User')).toBe(true);
     expect(ability.can('create', 'Article')).toBe(true);
@@ -68,14 +70,14 @@ describe('AbilityFactory', () => {
 
   describe('forRequest', () => {
     /** A request `ApiAuthGuard` stamped with its tenant. */
-    const requestIn = (organizationId: string | null) => ({
-      user: { id: 'user-1' },
+    const requestIn = (organizationId: OrganizationId | null) => ({
+      user: { id: testId<UserId>('user-1') },
       session: { activeTeamId: null },
       tenant: { organizationId },
     });
 
     it("builds the ability in the request's tenant", async () => {
-      await factory.forRequest(requestIn('org-b'));
+      await factory.forRequest(requestIn(testId('org-b')));
 
       expect(versions.read).toHaveBeenCalledWith('user-1', 'org-b');
       expect(userRoleRepo.findRolesForUser).toHaveBeenCalledWith('user-1', 'org-b');
@@ -93,20 +95,20 @@ describe('AbilityFactory', () => {
         ]),
       ]);
 
-      const ability = await factory.forRequest(requestIn('org-b'));
+      const ability = await factory.forRequest(requestIn(testId('org-b')));
 
       expect(canAccessRow(ability, 'read', 'Member', { organizationId: 'org-b' })).toBe(true);
       expect(canAccessRow(ability, 'read', 'Member', { organizationId: 'org-a' })).toBe(false);
     });
 
     it('acts in no organization on a request no guard stamped: only global roles count', async () => {
-      await factory.forRequest({ user: { id: 'user-1' } });
+      await factory.forRequest({ user: { id: testId('user-1') } });
 
       expect(userRoleRepo.findRolesForUser).toHaveBeenCalledWith('user-1', null);
     });
 
     it('builds the ability once per request and serves every later caller the same one', async () => {
-      const request = requestIn('org-b');
+      const request = requestIn(testId('org-b'));
 
       const first = await factory.forRequest(request);
       const second = await factory.forRequest(request);
@@ -121,7 +123,7 @@ describe('AbilityFactory', () => {
       userRoleRepo.findRolesForUser.mockResolvedValue([
         makeRole('reader', [Permission.fromDefinition({ action: 'read', subject: 'User' })]),
       ]);
-      const request = requestIn('org-b');
+      const request = requestIn(testId('org-b'));
 
       const [ability, roleIds, again] = await Promise.all([
         factory.forRequest(request),
@@ -152,12 +154,15 @@ describe('AbilityFactory', () => {
     });
 
     it('serves a warm hit without reading the role tables', async () => {
-      const first = await factory.permissionsForUser({ id: 'user-1' }, { organizationId: 'org-1' });
+      const first = await factory.permissionsForUser(
+        { id: testId('user-1') },
+        { organizationId: testId('org-1') },
+      );
       userRoleRepo.findRolesForUser.mockClear();
 
       const second = await factory.permissionsForUser(
-        { id: 'user-1' },
-        { organizationId: 'org-1' },
+        { id: testId('user-1') },
+        { organizationId: testId('org-1') },
       );
 
       expect(second).toEqual(first);
@@ -176,19 +181,19 @@ describe('AbilityFactory', () => {
       ['catalog', { catalog: '2' }],
       ['user', { user: '1' }],
     ] as const)('misses once the %s version moves', async (_name, bump) => {
-      await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
+      await factory.createForUser({ id: testId('user-1') }, { organizationId: testId('org-1') });
       Object.assign(current, bump);
 
-      await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
+      await factory.createForUser({ id: testId('user-1') }, { organizationId: testId('org-1') });
 
       expect(userRoleRepo.findRolesForUser).toHaveBeenCalledTimes(2);
       expect(new Set(cache.set.mock.calls.map(([key]) => key)).size).toBe(2);
     });
 
     it('keys each organization apart, and a request in none apart from both', async () => {
-      await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
-      await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-2' });
-      await factory.createForUser({ id: 'user-1' });
+      await factory.createForUser({ id: testId('user-1') }, { organizationId: testId('org-1') });
+      await factory.createForUser({ id: testId('user-1') }, { organizationId: testId('org-2') });
+      await factory.createForUser({ id: testId('user-1') });
 
       expect(userRoleRepo.findRolesForUser).toHaveBeenCalledTimes(3);
     });
@@ -211,7 +216,7 @@ describe('AbilityFactory', () => {
         order.push('cache.set');
       });
 
-      await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
+      await factory.createForUser({ id: testId('user-1') }, { organizationId: testId('org-1') });
 
       expect(order).toEqual(['versions', 'cache.get', 'compute', 'cache.set']);
     });
@@ -222,8 +227,14 @@ describe('AbilityFactory', () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       onTestFinished(() => warn.mockRestore());
 
-      const first = await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
-      const second = await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
+      const first = await factory.createForUser(
+        { id: testId('user-1') },
+        { organizationId: testId('org-1') },
+      );
+      const second = await factory.createForUser(
+        { id: testId('user-1') },
+        { organizationId: testId('org-1') },
+      );
 
       expect(first.can('read', 'User')).toBe(true);
       expect(second.can('read', 'User')).toBe(true);
@@ -245,7 +256,7 @@ describe('AbilityFactory', () => {
     it('falls back to the legacy role name via the global role when no assignments exist', async () => {
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
-      const ability = await factory.createForUser({ id: 'user-1', role: 'admin' });
+      const ability = await factory.createForUser({ id: testId('user-1'), role: 'admin' });
 
       expect(ability.can('delete', 'Role')).toBe(true);
     });
@@ -259,7 +270,7 @@ describe('AbilityFactory', () => {
       ]);
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
-      const ability = await factory.createForUser({ id: 'user-1', role: 'admin' });
+      const ability = await factory.createForUser({ id: testId('user-1'), role: 'admin' });
 
       expect(ability.can('read', 'User')).toBe(true); // from the join role
       expect(ability.can('delete', 'Role')).toBe(true); // from user.role = admin
@@ -268,7 +279,7 @@ describe('AbilityFactory', () => {
     it('unions comma-separated Better Auth platform roles', async () => {
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
-      const ability = await factory.createForUser({ id: 'user-1', role: 'user, admin' });
+      const ability = await factory.createForUser({ id: testId('user-1'), role: 'user, admin' });
 
       expect(ability.can('delete', 'Role')).toBe(true);
     });
@@ -280,8 +291,8 @@ describe('AbilityFactory', () => {
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
       const ability = await factory.createForUser(
-        { id: 'user-1', role: 'admin' },
-        { organizationId: 'org-1' },
+        { id: testId('user-1'), role: 'admin' },
+        { organizationId: testId('org-1') },
       );
 
       expect(roleRepo.findOneByName).not.toHaveBeenCalled();
@@ -290,23 +301,23 @@ describe('AbilityFactory', () => {
     });
 
     it('issues no query for a platform role while the snapshot is current', async () => {
-      await factory.createForUser({ id: 'user-1', role: 'user' });
-      await factory.createForUser({ id: 'user-1', role: 'admin' });
-      await factory.createForUser({ id: 'user-2', role: 'user' });
+      await factory.createForUser({ id: testId('user-1'), role: 'user' });
+      await factory.createForUser({ id: testId('user-1'), role: 'admin' });
+      await factory.createForUser({ id: testId('user-2'), role: 'user' });
 
       expect(roleRepo.findGlobal).toHaveBeenCalledTimes(1);
     });
 
     it('reloads the snapshot once when the catalog version moves, shared by concurrent callers', async () => {
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', [], true)]);
-      const before = await factory.createForUser({ id: 'user-1', role: 'admin' });
+      const before = await factory.createForUser({ id: testId('user-1'), role: 'admin' });
       expect(before.can('manage', 'all')).toBe(false);
 
       roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
       current.catalog = '2';
       const [first, second] = await Promise.all([
-        factory.createForUser({ id: 'user-1', role: 'admin' }),
-        factory.createForUser({ id: 'user-2', role: 'admin' }),
+        factory.createForUser({ id: testId('user-1'), role: 'admin' }),
+        factory.createForUser({ id: testId('user-2'), role: 'admin' }),
       ]);
 
       expect(roleRepo.findGlobal).toHaveBeenCalledTimes(2);
@@ -315,7 +326,7 @@ describe('AbilityFactory', () => {
     });
 
     it('falls back to the seeded system-role permissions when the role is not in the DB', async () => {
-      const ability = await factory.createForUser({ id: 'user-1', role: 'user' });
+      const ability = await factory.createForUser({ id: testId('user-1'), role: 'user' });
 
       // The seeded `user` set grants its own API tokens but nothing on `User`, so
       // that rule is what proves the fallback was taken rather than an empty
@@ -331,10 +342,10 @@ describe('AbilityFactory', () => {
         .mockRejectedValueOnce(new Error('connection reset'))
         .mockResolvedValueOnce([makeRole('admin', manageAll(), true)]);
 
-      await expect(factory.createForUser({ id: 'user-1', role: 'admin' })).rejects.toThrow(
+      await expect(factory.createForUser({ id: testId('user-1'), role: 'admin' })).rejects.toThrow(
         'connection reset',
       );
-      const ability = await factory.createForUser({ id: 'user-1', role: 'admin' });
+      const ability = await factory.createForUser({ id: testId('user-1'), role: 'admin' });
 
       expect(ability.can('manage', 'all')).toBe(true);
     });

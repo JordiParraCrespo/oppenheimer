@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../../../bots/domain/bot.entity';
 import type {
   BotWakeTurnOutcome,
@@ -40,7 +41,7 @@ export class BotSessionWakeResolver {
    */
   async queue(
     subscription: BotSubscriptionEntity,
-    owner: { bot: BotEntity; ownerUserId: string },
+    owner: { bot: BotEntity; ownerUserId: UserId },
     wake: SessionWake,
     correlationId: string | null,
   ): Promise<'queued' | 'missing'> {

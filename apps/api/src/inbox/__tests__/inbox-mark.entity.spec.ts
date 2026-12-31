@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { InboxMarkChangedDomainEvent } from '../domain/events/inbox-mark-changed.domain-event';
 import { InboxMarkEntity } from '../domain/inbox-mark.entity';
 
@@ -8,8 +10,8 @@ import { InboxMarkEntity } from '../domain/inbox-mark.entity';
  */
 const NOW = new Date('2026-10-26T12:00:00Z');
 const props = {
-  organizationId: 'org-1',
-  userId: 'user-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  userId: testId<UserId>('user-1'),
   itemKey: 'approval:ap-1',
   mark: 'done' as const,
   until: null,

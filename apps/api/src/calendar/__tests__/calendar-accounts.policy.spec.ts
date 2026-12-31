@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   canConnectAnotherAccount,
   heldAccountOf,
@@ -29,8 +30,8 @@ describe('calendar accounts policy', () => {
   it('finds the account Google names before one kept by its address alone', () => {
     const held = (accountSubject: string | null, colorIndex: number) =>
       CalendarConnectionEntity.connect({
-        organizationId: '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5',
-        userId: '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5',
+        organizationId: testId('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5'),
+        userId: testId('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5'),
         accountEmail: 'ana@example.com',
         accountSubject,
         colorIndex,

@@ -2,7 +2,8 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
-import { type AggregateID, ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
 import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
@@ -23,7 +24,7 @@ import { SaveBotRoutineCommand } from './save-bot-routine.command';
  */
 @CommandHandler(SaveBotRoutineCommand)
 export class SaveBotRoutineCommandHandler
-  implements ICommandHandler<SaveBotRoutineCommand, AggregateID>
+  implements ICommandHandler<SaveBotRoutineCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -33,7 +34,7 @@ export class SaveBotRoutineCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: SaveBotRoutineCommand): Promise<AggregateID> {
+  async execute(command: SaveBotRoutineCommand): Promise<AutomationId> {
     const { scope, changes } = command;
     requireTenant(scope);
     const now = this.clock.now().toDate();

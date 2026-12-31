@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
 import type { Synthesizer } from '../../../application/synthesis/synthesis-provider.port';
@@ -51,7 +52,8 @@ function speech(
   return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository, clock) };
 }
 
-const speak = (text: string) => new SynthesizeSpeechCommand({ organizationId: 'org-1', text });
+const speak = (text: string) =>
+  new SynthesizeSpeechCommand({ organizationId: testId('org-1'), text });
 
 describe('SynthesizeSpeechCommandHandler', () => {
   it('speaks the trimmed text and answers the audio with how long it runs', async () => {

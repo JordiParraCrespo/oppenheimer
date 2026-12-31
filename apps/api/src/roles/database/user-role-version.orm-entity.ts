@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 /**
@@ -9,7 +10,7 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 @Entity('user_role_version')
 export class UserRoleVersionOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_user_role_version' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'bigint', default: 1 })
   version!: string;

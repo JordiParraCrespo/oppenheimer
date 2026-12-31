@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { HostEntity } from '../domain/host.entity';
@@ -36,7 +37,7 @@ export interface HostPresence {
 /** What the burn hands back about the token it claimed, and nothing more. */
 export interface RedeemedPairingToken {
   id: string;
-  ownerUserId: string;
+  ownerUserId: UserId;
   /** The name the console gave the machine before it existed. */
   intendedName: string;
   /**
@@ -47,7 +48,7 @@ export interface RedeemedPairingToken {
    * host built from this row must carry it, or the response would name a row
    * nobody can read.
    */
-  redeemedHostId: string;
+  redeemedHostId: HostId;
   /** Whether the owner's email was verified at the mint; the host inherits it. */
   issuedVerified: boolean;
 }
@@ -105,14 +106,14 @@ export interface HostRepositoryPort {
    * Every host a person owns, paired or not, with no access scope: deleting
    * the account is the system acting on the account's own machines.
    */
-  findOwnedBySystem(ownerUserId: string): Promise<HostEntity[]>;
+  findOwnedBySystem(ownerUserId: UserId): Promise<HostEntity[]>;
   /**
    * `hostId` and every host `ownerUserId` owns, paired only, with what their
    * runners last reported (`capabilities` off the inventory, as the console
    * reads them), and no access scope: the control plane acting for a session
    * it launched, which started on `hostId`.
    */
-  findPairedWithInventoryForMachine(hostId: string, ownerUserId: string): Promise<HostEntity[]>;
+  findPairedWithInventoryForMachine(hostId: HostId, ownerUserId: UserId): Promise<HostEntity[]>;
   /**
    * The hosts `ownerUserId` still has paired that were paired from an
    * unverified address (`issuedVerified` false) with a token minted up to
@@ -121,7 +122,7 @@ export interface HostRepositoryPort {
    * so a token minted before the reset and spent just after it is found; a
    * host with no token row is bounded by its own creation.
    */
-  findPairedIssuedUnverifiedBySystem(ownerUserId: string, mintedUpTo: Date): Promise<HostEntity[]>;
+  findPairedIssuedUnverifiedBySystem(ownerUserId: UserId, mintedUpTo: Date): Promise<HostEntity[]>;
   /**
    * Writes a loaded host back, only if nobody has written it since it was
    * loaded; otherwise `VersionConflictException` and nothing is written,

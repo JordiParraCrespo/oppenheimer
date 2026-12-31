@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * Asks for the permission catalog and the subset of it the caller may grant.
@@ -8,14 +9,14 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * an admin compose a role the API will reject.
  */
 export class FindAuthzCatalogQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly role?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     role?: string;
-    organizationId?: string | null;
+    organizationId?: OrganizationId | null;
   }) {
     super();
     this.userId = props.userId;

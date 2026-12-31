@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { WhatsappChatResolver } from '../application/whatsapp-chat.resolver';
 import { AllowWhatsappChatCommand } from '../commands/allow-whatsapp-chat/allow-whatsapp-chat.command';
@@ -32,16 +33,16 @@ import {
 const NOW = Time.fromDate(new Date('2026-12-01T12:00:00.000Z'));
 const BEFORE = NOW.subtract(Duration.minutes(5)).toDate();
 const clock = new FakeClock(NOW);
-const scope = emptyScope('ana', 'org-1');
+const scope = emptyScope(testId('ana'), testId('org-1'));
 const OWNER = '34600999888@s.whatsapp.net';
 const MARTA = '34600333444@s.whatsapp.net';
 const bots = queryBusFake(async () => undefined);
 
 function linked(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'ana',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('ana'),
+    hostId: testId('host-1'),
     label: 'Spare',
   });
 }
@@ -73,7 +74,7 @@ describe('the date of a WhatsApp number’s change', () => {
       clock,
     ).execute(
       new RecordWhatsappStateCommand({
-        hostId: 'host-1',
+        hostId: testId('host-1'),
         report: { type: 'whatsapp.state', state: 'pairing' },
       }),
     );
@@ -89,7 +90,11 @@ describe('the date of a WhatsApp number’s change', () => {
   it('is when another bot was chosen to answer there', async () => {
     const account = linked();
     await new UpdateWhatsappAccountCommandHandler(accountsHolding(account), bots, clock).execute(
-      new UpdateWhatsappAccountCommand({ scope, accountId: account.id, answeringBotId: 'bot-2' }),
+      new UpdateWhatsappAccountCommand({
+        scope,
+        accountId: account.id,
+        answeringBotId: testId('bot-2'),
+      }),
     );
     expect(account).toMatchObject({ answeringBotId: 'bot-2', updatedAt: NOW.toDate() });
   });
@@ -129,7 +134,7 @@ describe('the date of a WhatsApp number’s change', () => {
 describe('the date of an allowed chat’s change', () => {
   const allowed = (account: WhatsappAccountEntity) =>
     WhatsappChatGrantEntity.allow({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       accountId: account.id,
       chatId: MARTA,
       chatKind: 'direct',
@@ -156,7 +161,7 @@ describe('the date of an allowed chat’s change', () => {
         scope,
         accountId: account.id,
         grantId: updated.id,
-        botId: 'bot-2',
+        botId: testId('bot-2'),
       }),
     );
     await new AllowWhatsappChatCommandHandler(chats, grants, bots, clock).execute(
@@ -164,7 +169,7 @@ describe('the date of an allowed chat’s change', () => {
         scope,
         accountId: account.id,
         chat: '+34600333444',
-        botId: 'bot-2',
+        botId: testId('bot-2'),
         grantedByBotId: null,
       }),
     );

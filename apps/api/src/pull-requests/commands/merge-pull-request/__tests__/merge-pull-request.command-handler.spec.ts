@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestWriteFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../../../github/domain/github.errors';
 import { pullRequestRepositoryFake } from '../../../__tests__/pull-requests-ports.spec-support';
@@ -13,8 +14,8 @@ import { MergePullRequestCommandHandler } from '../merge-pull-request.command-ha
  * up. Once GitHub has merged it the row is closed, and only then.
  */
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,

@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ListPage } from '../../config/list-page';
 import { toListPageResponse } from '../../config/list-page.dto';
 import {
@@ -86,7 +87,7 @@ export class OrganizationResponseMapper {
   static toOrganizationPage(
     page: ListPage<Organization>,
     limit: number,
-    activeOrganizationId: string | null,
+    activeOrganizationId: OrganizationId | null,
   ): OrganizationPageResponseDto {
     const { data, meta } = toListPageResponse(
       page,

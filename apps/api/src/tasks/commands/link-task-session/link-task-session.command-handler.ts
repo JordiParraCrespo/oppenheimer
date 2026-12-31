@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { TaskId } from '@oppenheimer/shared';
 import { TaskNotFoundError, TaskSessionNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
@@ -15,7 +15,7 @@ import { LinkTaskSessionCommand } from './link-task-session.command';
  */
 @CommandHandler(LinkTaskSessionCommand)
 export class LinkTaskSessionCommandHandler
-  implements ICommandHandler<LinkTaskSessionCommand, AggregateID>
+  implements ICommandHandler<LinkTaskSessionCommand, TaskId>
 {
   constructor(
     @Inject(TASK_REPOSITORY)
@@ -23,7 +23,7 @@ export class LinkTaskSessionCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: LinkTaskSessionCommand): Promise<AggregateID> {
+  async execute(command: LinkTaskSessionCommand): Promise<TaskId> {
     const { scope, taskId, sessionId } = command;
     const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, type OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { BotMemoryClearRegistry } from '../../bots/application/bot-memory-clear.registry';
 import type { BotRepository } from '../../bots/database/bot.repository';
@@ -28,8 +28,8 @@ import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
  */
 
 /** A workspace; its id. */
-export async function insertOrganization(dataSource: DataSource): Promise<string> {
-  const id = randomUUID();
+export async function insertOrganization(dataSource: DataSource): Promise<OrganizationId> {
+  const id = newId<OrganizationId>();
   await dataSource.query(
     `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
     [id, `acme-${id.slice(0, 8)}`],
@@ -38,8 +38,8 @@ export async function insertOrganization(dataSource: DataSource): Promise<string
 }
 
 /** A person; their id. */
-export async function insertUser(dataSource: DataSource): Promise<string> {
-  const id = randomUUID();
+export async function insertUser(dataSource: DataSource): Promise<UserId> {
+  const id = newId<UserId>();
   await dataSource.query(
     `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
      VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -51,7 +51,7 @@ export async function insertUser(dataSource: DataSource): Promise<string> {
 /** A bot `userId` made, stored with an empty instructions document and `soul` as its soul. */
 export async function insertBot(
   bots: BotRepository,
-  props: { organizationId: string; userId: string; name: string; soul?: string },
+  props: { organizationId: OrganizationId; userId: UserId; name: string; soul?: string },
 ): Promise<BotEntity> {
   const bot = BotEntity.createNew({
     organizationId: props.organizationId,
@@ -82,7 +82,7 @@ export async function insertBot(
 /** A person's message to `bot` and the turn it queues, neither stored yet. */
 export function sentTurn(
   bot: BotEntity,
-  userId: string,
+  userId: UserId,
   content: string,
   options: { steer?: boolean } = {},
 ): { turn: BotTurnEntity; message: BotMessageEntity } {

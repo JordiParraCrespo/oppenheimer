@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, Duration } from '@oppenheimer/backend-core';
 import { mayHaveGone } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
+import { type HostId, WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import type {
   WhatsappDevicePort,
   WhatsappSendOutcome,
@@ -101,7 +101,7 @@ export class SendWhatsappMessageCommandHandler
    * (`WA_006`), before it could close the link.
    */
   private deliver(
-    hostId: string,
+    hostId: HostId,
     { chat, text, voice }: SendWhatsappMessageCommand,
   ): Promise<WhatsappSendOutcome> {
     return voice

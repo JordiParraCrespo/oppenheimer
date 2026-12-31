@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   WHATSAPP_ACCOUNT_STATUSES,
   WHATSAPP_LABEL_MAX,
@@ -43,13 +44,13 @@ export class WhatsappAccountOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'uuid' })
-  hostId!: string;
+  hostId!: HostId;
 
   @Column({ type: 'varchar', length: WHATSAPP_LABEL_MAX })
   label!: string;
@@ -82,7 +83,7 @@ export class WhatsappAccountOrmEntity {
    * one is not deleted (`NO ACTION`).
    */
   @Column({ type: 'uuid', nullable: true })
-  answeringBotId!: string | null;
+  answeringBotId!: BotId | null;
 
   /** The owner's own number, as its JID, once the code sent to it was entered. */
   @Column({ type: 'varchar', length: 128, nullable: true })

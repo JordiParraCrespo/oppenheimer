@@ -1,6 +1,7 @@
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
   CLOUD_ACTIVITY_WINDOW,
@@ -24,10 +25,10 @@ function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]>
   const now = Time.now();
   const at = (mins: number) => now.subtract(Duration.minutes(mins)).toDate();
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
-    projectId: 'proj-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    projectId: testId('proj-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'quiet-otter-1a2b3c',
     agent: 'antigravity',
   });
@@ -78,8 +79,8 @@ describe('CheckSessionIdleCommandHandler', () => {
     );
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
-        sessionId: session?.id ?? 'none',
-        organizationId: session?.organizationId ?? 'org-1',
+        sessionId: session?.id ?? testId('none'),
+        organizationId: session?.organizationId ?? testId('org-1'),
         activitySeq,
       }),
     );
@@ -177,8 +178,8 @@ describe('SessionCloudActivityDomainEventHandler', () => {
     const handler = new SessionCloudActivityDomainEventHandler(interaction);
     await handler.handle(
       new SessionCloudActivityDomainEvent({
-        aggregateId: 's1',
-        organizationId: 'org-1',
+        aggregateId: testId('s1'),
+        organizationId: testId('org-1'),
         source: 'cloud-reply',
         activityId: 'reply-1',
         reason: 'queued cloud reply',
@@ -194,8 +195,8 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
     const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 25);
     const quietSince = new Date('2026-12-03T18:00:00.000Z');
     const event = new SessionIdleCheckScheduledDomainEvent({
-      aggregateId: 's1',
-      organizationId: 'org-1',
+      aggregateId: testId('s1'),
+      organizationId: testId('org-1'),
       activitySeq: 4,
       quietSince: quietSince.toISOString(),
       reason: 'quiet',
@@ -214,8 +215,8 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
     const checks = sessionIdleChecksFake({ schedule: async () => undefined });
     const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 10);
     await handler.handle({
-      aggregateId: 's1',
-      organizationId: 'org-1',
+      aggregateId: testId('s1'),
+      organizationId: testId('org-1'),
       activitySeq: 4,
       dueAt: '2026-12-03T18:30:00.000Z',
       metadata: { correlationId: 'c1', timestamp: Date.parse('2026-12-03T18:00:00.000Z') },

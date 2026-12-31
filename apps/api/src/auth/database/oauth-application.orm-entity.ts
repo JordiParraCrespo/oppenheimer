@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -37,7 +38,7 @@ export class OAuthApplicationOrmEntity {
   disabled!: boolean;
 
   @Column({ type: 'varchar', nullable: true })
-  userId!: string | null;
+  userId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

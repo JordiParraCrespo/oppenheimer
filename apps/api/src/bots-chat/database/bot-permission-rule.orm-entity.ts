@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_PERMISSION_RULE_EFFECTS } from '@oppenheimer/shared';
+import {
+  BOT_PERMISSION_RULE_EFFECTS,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -26,10 +31,10 @@ export class BotPermissionRuleOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 8 })
   effect!: string;
@@ -38,7 +43,7 @@ export class BotPermissionRuleOrmEntity {
   text!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

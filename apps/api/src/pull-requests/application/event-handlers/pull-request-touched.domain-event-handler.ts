@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { PullRequestTouchedDomainEvent } from '../../../github/domain/events/pull-request-touched.domain-event';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import { refreshDelayMs } from '../../domain/pull-request-sync.policy';
@@ -52,7 +53,10 @@ export class PullRequestTouchedDomainEventHandler {
   }
 
   /** Every pull request the event names in one workspace, each tried; answers what failed. */
-  private async touchIn(organizationId: string, event: PullRequestTouched): Promise<unknown[]> {
+  private async touchIn(
+    organizationId: OrganizationId,
+    event: PullRequestTouched,
+  ): Promise<unknown[]> {
     const closedAt =
       event.kind === 'closed' && event.updatedAt !== null ? new Date(event.updatedAt) : null;
     const delay = refreshDelayMs(event.moved ?? 'checks');
@@ -69,7 +73,7 @@ export class PullRequestTouchedDomainEventHandler {
   }
 
   private async close(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     number: number,
     closedAt: Date,
@@ -80,7 +84,7 @@ export class PullRequestTouchedDomainEventHandler {
   }
 
   private async numbersIn(
-    organizationId: string,
+    organizationId: OrganizationId,
     { kind, headSha, githubRepoId, numbers }: PullRequestTouched,
   ): Promise<readonly number[]> {
     if (kind !== 'head' || !headSha) return numbers;

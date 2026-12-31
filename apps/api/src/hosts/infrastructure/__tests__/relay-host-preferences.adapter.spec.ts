@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostSettingsSetSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
@@ -13,7 +15,7 @@ import { RelayHostSettingsAdapter } from '../relay-host-settings.adapter';
  * been saved, and the console shows a setting the host never took.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 function harness(capabilities: RunnerCapability[]) {
   const link = runnerLinkFake({

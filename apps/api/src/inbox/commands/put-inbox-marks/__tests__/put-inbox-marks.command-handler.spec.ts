@@ -1,4 +1,5 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
 import { PutInboxMarksCommand } from '../put-inbox-marks.command';
@@ -29,8 +30,8 @@ function setup() {
 
 function command(overrides: Partial<ConstructorParameters<typeof PutInboxMarksCommand>[0]> = {}) {
   return new PutInboxMarksCommand({
-    organizationId: 'org-1',
-    userId: 'user-1',
+    organizationId: testId('org-1'),
+    userId: testId('user-1'),
     itemKeys: ['approval:ap-1', 'run:r-1'],
     mark: 'done',
     until: null,

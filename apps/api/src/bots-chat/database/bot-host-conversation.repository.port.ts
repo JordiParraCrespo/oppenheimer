@@ -1,11 +1,12 @@
+import type { BotId, HostId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 
 /** Which chat on which host: the conversation's id is the console chat's (the bot's) or a channel's. */
 export interface BotHostChat {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   conversationId: string;
-  hostId: string;
+  hostId: HostId;
 }
 
 /**

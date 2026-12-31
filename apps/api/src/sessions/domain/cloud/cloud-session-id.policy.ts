@@ -1,4 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd/domain';
+import {
+  type OrganizationId,
+  type SessionId,
+  sessionIdSchema,
+  type UserId,
+} from '@oppenheimer/shared';
 
 /** What a request asks a vendor for, in the words it was sent in. */
 export interface CloudLaunchAsk {
@@ -21,11 +28,11 @@ export interface CloudLaunchAsk {
  * nobody asked again, so whatever changed since, the run has one agent.
  */
 export function cloudSessionIdOf(
-  owner: { organizationId: string; userId: string },
+  owner: { organizationId: OrganizationId; userId: UserId },
   idempotencyKey: string | null,
   ask: CloudLaunchAsk | null,
-): string {
-  if (!idempotencyKey) return randomUUID();
+): SessionId {
+  if (!idempotencyKey) return newId();
   const parts = [
     'cloud-session',
     owner.organizationId,
@@ -43,11 +50,13 @@ export function cloudSessionIdOf(
   const digest = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   // Laid out as a version 8 UUID, the version RFC 9562 leaves to the application.
   const variant = ((Number.parseInt(digest[16], 16) & 0x3) | 0x8).toString(16);
-  return [
-    digest.slice(0, 8),
-    digest.slice(8, 12),
-    `8${digest.slice(13, 16)}`,
-    `${variant}${digest.slice(17, 20)}`,
-    digest.slice(20, 32),
-  ].join('-');
+  return sessionIdSchema.parse(
+    [
+      digest.slice(0, 8),
+      digest.slice(8, 12),
+      `8${digest.slice(13, 16)}`,
+      `${variant}${digest.slice(17, 20)}`,
+      digest.slice(20, 32),
+    ].join('-'),
+  );
 }

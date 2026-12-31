@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotApprovalDecision, Scope } from '@oppenheimer/shared';
+import type { BotApprovalDecision, BotId, Scope } from '@oppenheimer/shared';
 
 export class DecideBotApprovalCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly approvalId: string;
   /** One of the card's `availableDecisions`, named (`namedBotApprovalDecision`). */
   readonly decision: BotApprovalDecision;

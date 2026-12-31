@@ -1,9 +1,9 @@
-import type { TaskStatus } from '@oppenheimer/shared';
+import type { OrganizationId, ProjectId, SessionId, TaskId, TaskStatus } from '@oppenheimer/shared';
 
 /** One workspace's range, in calendar days of `timeZone`, for one project or all. */
 export interface WorkRange {
-  organizationId: string;
-  projectId: string | null;
+  organizationId: OrganizationId;
+  projectId: ProjectId | null;
   /** `YYYY-MM-DD`, both included. */
   from: string;
   to: string;
@@ -11,9 +11,9 @@ export interface WorkRange {
 }
 
 export interface WorkEventRow {
-  taskId: string;
+  taskId: TaskId;
   kind: string;
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   actorType: 'user' | 'agent';
   payload: Record<string, unknown>;
@@ -24,7 +24,7 @@ export interface WorkEventRow {
 
 export interface WorkTaskRow {
   id: string;
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   status: TaskStatus;
   dueDate: string | null;
@@ -34,8 +34,8 @@ export interface WorkTaskRow {
 
 /** A session on a task, with the milestone the task is on now. */
 export interface WorkSessionLinkRow {
-  taskId: string;
-  sessionId: string;
+  taskId: TaskId;
+  sessionId: SessionId;
   milestoneId: string | null;
 }
 
@@ -49,7 +49,7 @@ export const WORK_ANALYTICS_BATCH = 1_000;
 export interface WorkMilestoneNameRow {
   id: string;
   name: string;
-  projectId: string;
+  projectId: ProjectId;
 }
 
 /** An open milestone, with the tasks completed on it over the four weeks its pace is read from. */
@@ -90,21 +90,24 @@ export interface WorkAnalyticsReader {
    */
   taskEvents(range: WorkRange, ids: readonly string[]): Promise<WorkEventRow[]>;
   /** The rows of the workspace's tasks among `ids`; a deleted one is absent. */
-  tasks(organizationId: string, ids: readonly string[]): Promise<WorkTaskRow[]>;
+  tasks(organizationId: OrganizationId, ids: readonly string[]): Promise<WorkTaskRow[]>;
   /**
    * The tasks each of `sessionIds` is on, one row per task and session,
    * whether or not the task had Plan activity in the range.
    */
   tasksOfSessions(
-    organizationId: string,
-    sessionIds: readonly string[],
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
   ): Promise<WorkSessionLinkRow[]>;
   /** Open tasks blocked now. */
-  blockedNow(organizationId: string, projectId: string | null): Promise<number>;
+  blockedNow(organizationId: OrganizationId, projectId: ProjectId | null): Promise<number>;
   /** The workspace's milestones among `ids`, with their names and projects; a deleted one is absent. */
-  milestones(organizationId: string, ids: readonly string[]): Promise<WorkMilestoneNameRow[]>;
+  milestones(
+    organizationId: OrganizationId,
+    ids: readonly string[],
+  ): Promise<WorkMilestoneNameRow[]>;
   /** How many milestones, in the project or the workspace, have tasks and some of them not done. */
-  openMilestoneCount(organizationId: string, projectId: string | null): Promise<number>;
+  openMilestoneCount(organizationId: OrganizationId, projectId: ProjectId | null): Promise<number>;
   /**
    * One page of the open milestones: late ones first (projected past their
    * target at the pace of the four weeks to `range.to`, or with the target
@@ -117,7 +120,7 @@ export interface WorkAnalyticsReader {
     limit: number,
   ): Promise<WorkOpenMilestonePage>;
   /** Milestones moved to another target in the range, one row a move. */
-  retargets(range: WorkRange): Promise<{ projectId: string; milestoneId: string }[]>;
+  retargets(range: WorkRange): Promise<{ projectId: ProjectId; milestoneId: string }[]>;
   /** The day, in `timeZone`, the workspace's first `focused` event happened on; null for none yet. */
-  focusLoggedSince(organizationId: string, timeZone: string): Promise<string | null>;
+  focusLoggedSince(organizationId: OrganizationId, timeZone: string): Promise<string | null>;
 }

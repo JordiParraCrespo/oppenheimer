@@ -1,4 +1,4 @@
-import type { SessionPlace } from '@oppenheimer/shared';
+import type { HostId, ProjectId, SessionId, SessionPlace } from '@oppenheimer/shared';
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
 import { oneOf } from '@oppenheimer/shared/json';
 import {
@@ -72,9 +72,9 @@ export interface ActivityEvent {
 }
 
 export interface ActivitySession {
-  sessionId: string;
-  projectId: string;
-  hostId: string | null;
+  sessionId: SessionId;
+  projectId: ProjectId;
+  hostId: HostId | null;
   agent: string;
   place: SessionPlace;
   origin: SessionOrigin;
@@ -103,9 +103,9 @@ export interface ActivityWindow {
 }
 
 export interface SessionActivityRow {
-  sessionId: string;
-  projectId: string;
-  hostId: string | null;
+  sessionId: SessionId;
+  projectId: ProjectId;
+  hostId: HostId | null;
   agent: string;
   place: SessionPlace;
   origin: SessionOrigin;
@@ -145,7 +145,7 @@ export interface SessionActivityReport {
   startsByDay: Record<SessionOrigin, number[]> & { failed: number[] };
   agents: { agent: string; started: number; failed: number }[];
   places: { place: SessionPlace; sessions: number }[];
-  hosts: { hostId: string; sessions: number; workingSeconds: number }[];
+  hosts: { hostId: HostId; sessions: number; workingSeconds: number }[];
 }
 
 /**
@@ -174,7 +174,7 @@ export function sessionActivityReport(
   };
   const agents = new Map<string, { agent: string; started: number; failed: number }>();
   const places = new Map<SessionPlace, number>();
-  const hosts = new Map<string, { hostId: string; sessions: number; workingSeconds: number }>();
+  const hosts = new Map<string, { hostId: HostId; sessions: number; workingSeconds: number }>();
 
   const rows = sessions.map((session) => {
     const totals: Record<Bucket, number> = { working: 0, blocked: 0, idle: 0 };

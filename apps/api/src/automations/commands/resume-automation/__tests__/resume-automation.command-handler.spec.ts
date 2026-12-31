@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
@@ -25,9 +26,9 @@ const NOW = new Date('2026-12-30T10:00:00Z');
  */
 function routine(trigger: Parameters<typeof triggerFromInput>[0]) {
   const automation = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Watch',
     prompt: 'Look.',
     triggers: [triggerFromInput(trigger, 0, 'acct-old')],
@@ -59,7 +60,7 @@ function setup(automation: AutomationEntity, check: () => Promise<unknown>) {
   const resume = () =>
     handler.execute(
       new ResumeAutomationCommand({
-        scope: emptyScope('owner-1', 'org-1'),
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
         automationId: automation.id,
       }),
     );

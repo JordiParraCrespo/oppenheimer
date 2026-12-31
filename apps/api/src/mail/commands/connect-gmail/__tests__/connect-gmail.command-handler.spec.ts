@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { gmailConnectStateResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
@@ -30,8 +31,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * box left unticked) is kept and every bot call fails later, a reconnect adds
  * a second copy of the account and drops its name, or a sixth account gets in.
  */
-const ORG = randomUUID();
-const USER = randomUUID();
+const ORG = newId<OrganizationId>();
+const USER = newId<UserId>();
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,

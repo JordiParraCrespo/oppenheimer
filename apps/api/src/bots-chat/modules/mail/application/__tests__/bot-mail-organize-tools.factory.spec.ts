@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { OrganizeMailCommand } from '../../../../../mail/commands/organize-mail/organize-mail.command';
 import { TrashMailCommand } from '../../../../../mail/commands/trash-mail/trash-mail.command';
@@ -30,8 +31,8 @@ import { BotMailOrganizeToolsFactory } from '../bot-mail-organize-tools.factory'
  * answer. Gmail's own calls are the gateway's spec.
  */
 const ACCOUNT = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -70,9 +71,9 @@ function setup(
     approvalId: 'approval-1',
   }));
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

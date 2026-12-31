@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { PullRequestOrmEntity } from '../database/pull-request.orm-entity';
@@ -28,11 +29,11 @@ describe('stored pull requests (integration)', () => {
   let dataSource: DataSource;
   let pulls: PullRequestRepository;
   let watches: WatchedRepositoryRepository;
-  let organizationId: string;
+  let organizationId: OrganizationId;
   let installationId: string;
-  let userId: string;
+  let userId: UserId;
 
-  const scopeOf = (organization: string, user = userId): AccessScope => ({
+  const scopeOf = (organization: OrganizationId, user = userId): AccessScope => ({
     userId: user,
     organizationId: organization,
     teamIds: [],
@@ -65,8 +66,11 @@ describe('stored pull requests (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertOrganization(): Promise<{ organization: string; installation: string }> {
-    const organization = randomUUID();
+  async function insertOrganization(): Promise<{
+    organization: OrganizationId;
+    installation: string;
+  }> {
+    const organization = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organization, `acme-${organization.slice(0, 8)}`],
@@ -80,7 +84,7 @@ describe('stored pull requests (integration)', () => {
   }
 
   beforeEach(async () => {
-    userId = randomUUID();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,

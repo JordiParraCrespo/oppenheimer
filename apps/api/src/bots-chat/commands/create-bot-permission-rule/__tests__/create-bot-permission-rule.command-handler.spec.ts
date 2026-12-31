@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_PERMISSION_RULES_MAX } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { botPermissionRuleRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -12,7 +13,7 @@ import { CreateBotPermissionRuleCommandHandler } from '../create-bot-permission-
  * past the cap, or one the write refused answered as written, so the owner
  * believes a call will ask when it will not.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const bot = storedBot();
 
 function setup(outcome: Awaited<ReturnType<BotPermissionRuleRepositoryPort['insert']>>) {

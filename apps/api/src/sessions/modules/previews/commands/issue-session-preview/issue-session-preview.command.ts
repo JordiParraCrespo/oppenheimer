@@ -1,10 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 
 export class IssueSessionPreviewCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
-  readonly userId: string;
+  readonly sessionId: SessionId;
+  readonly userId: UserId;
   /** The session's port to open: one its own processes listen on. */
   readonly port: number;
   /** The path in the app to land on. */

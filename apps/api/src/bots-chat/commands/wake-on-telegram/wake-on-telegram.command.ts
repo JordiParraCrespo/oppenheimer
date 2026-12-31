@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.policy';
 
 /**
@@ -7,10 +8,10 @@ import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.p
  * (`stop`). Dispatched once per stored message.
  */
 export class WakeOnTelegramCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who owns the Telegram bot; the bot answers only its own owner. */
-  readonly userId: string;
-  readonly botId: string;
+  readonly userId: UserId;
+  readonly botId: BotId;
   readonly telegramAccountId: string;
   readonly chatId: string;
   readonly messageId: string;

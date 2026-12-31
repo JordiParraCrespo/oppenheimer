@@ -1,10 +1,11 @@
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import type { AttentionBucket } from '../domain/activity/session-attention.policy';
 
 /** Whose time it is: the person, in the session's workspace. */
 export interface AttentionOwner {
-  organizationId: string;
-  userId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
+  sessionId: SessionId;
 }
 
 export interface SessionAttentionRepositoryPort {

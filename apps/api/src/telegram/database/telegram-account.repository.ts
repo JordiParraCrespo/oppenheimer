@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { CappedInsertOutcome } from '../../config/capped-insert';
@@ -40,13 +41,13 @@ export class TelegramAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByHostForSystem(hostId: string): Promise<Option<TelegramAccountEntity>> {
+  async findByHostForSystem(hostId: HostId): Promise<Option<TelegramAccountEntity>> {
     const record = await this.repository.findOneBy({ hostId });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findByIdForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     id: string,
   ): Promise<Option<TelegramAccountEntity>> {
     const record = await this.repository.findOneBy({ organizationId, id });

@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { botMemoryFactRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotMemoryFactEntity } from '../../../bots/domain/memory/bot-memory-fact.entity';
@@ -51,8 +52,8 @@ describe('BotDreamResolver', () => {
       id: 'fact-1',
       createdAt: learned,
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         content: 'Deploys on Fridays',
         source: 'bot',
         tier: 'profile',
@@ -80,7 +81,7 @@ describe('BotDreamResolver', () => {
       clock,
     );
 
-    const write = await resolver.dream('org-1', 'bot-1', false);
+    const write = await resolver.dream(testId('org-1'), testId('bot-1'), false);
 
     expect(model.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
     expect(write?.facts.map((each) => [each.content, each.createdAt])).toEqual([
@@ -96,8 +97,8 @@ describe('BotSkillCurationResolver', () => {
       id: `id-${name}`,
       createdAt: new Date('2026-09-01T00:00:00Z'),
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         name,
         description: `How to ${name}.`,
         body: `Steps for ${name}.`,
@@ -120,7 +121,9 @@ describe('BotSkillCurationResolver', () => {
     const resolver = new BotSkillCurationResolver(
       model,
       botCompletionResolverFake({ complete }),
-      botOwnerScopeResolverFake({ resolve: async () => emptyScope('user-1', 'org-1') }),
+      botOwnerScopeResolverFake({
+        resolve: async () => emptyScope(testId('user-1'), testId('org-1')),
+      }),
       botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
       queryBusFake(async () => [
         skill('deploy', CALL_AT),
@@ -129,7 +132,7 @@ describe('BotSkillCurationResolver', () => {
       ]),
     );
 
-    const curation = await resolver.curate('org-1', 'bot-1', CALL_AT);
+    const curation = await resolver.curate(testId('org-1'), testId('bot-1'), CALL_AT);
 
     expect(curation?.unused.map((each) => each.name)).toEqual(['stale']);
     expect(model.ownModel).toHaveBeenCalledWith('org-1', 'bot-1', CALL_AT);
@@ -158,9 +161,9 @@ describe('BotSkillReviewResolver', () => {
 
   function reviewing(lastReviewAt: Date) {
     const turn = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'user-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('user-1'),
       provider: 'glm',
       model: 'glm-5',
       effort: null,
@@ -169,15 +172,17 @@ describe('BotSkillReviewResolver', () => {
     const resolver = new BotSkillReviewResolver(
       model,
       botCompletionResolverFake({ complete: async () => JSON.stringify({ action: 'none' }) }),
-      botOwnerScopeResolverFake({ resolve: async () => emptyScope('user-1', 'org-1') }),
+      botOwnerScopeResolverFake({
+        resolve: async () => emptyScope(testId('user-1'), testId('org-1')),
+      }),
       botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
       queryBusFake(async () => []),
       botTurnRepositoryFake({ findForRun: async () => Some(turn) }),
       botMessageRepositoryFake({
         findConversation: async () => [
           BotMessageEntity.createNew({
-            organizationId: 'org-1',
-            botId: 'bot-1',
+            organizationId: testId('org-1'),
+            botId: testId('bot-1'),
             turnId: turn.id,
             role: 'activity',
             content: '',
@@ -189,7 +194,7 @@ describe('BotSkillReviewResolver', () => {
       botUsageRepositoryFake({ lastCallAt: async () => lastReviewAt }),
       CALL_CLOCK,
     );
-    return { model, review: () => resolver.review('org-1', 'bot-1', turn.id) };
+    return { model, review: () => resolver.review(testId('org-1'), testId('bot-1'), turn.id) };
   }
 
   // What breaks this: a review after every turn, each a model call the workspace pays for.

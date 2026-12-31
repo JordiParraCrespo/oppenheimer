@@ -4,10 +4,11 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { HostId, UserId } from '@oppenheimer/shared';
 
 export interface HostPairingTokenProps {
   /** The person who minted it. The host it creates belongs to them. */
-  ownerUserId: string;
+  ownerUserId: UserId;
   /**
    * The name the machine is given before it exists — the console names a box
    * ("Dev box") and the host adopts it at registration, so nobody has to rename
@@ -24,7 +25,7 @@ export interface HostPairingTokenProps {
   expiresAt: Date;
   revokedAt: Date | null;
   redeemedAt: Date | null;
-  redeemedHostId: string | null;
+  redeemedHostId: HostId | null;
   /**
    * Whether the owner's email was verified at the mint
    * (`CredentialIssuance.ownerEmailVerified`); the host it pairs inherits it.
@@ -38,7 +39,7 @@ export interface HostPairingTokenProps {
 }
 
 export interface MintHostPairingTokenProps {
-  ownerUserId: string;
+  ownerUserId: UserId;
   intendedName: string;
   prefix: string;
   tokenHash: string;
@@ -84,7 +85,7 @@ export class HostPairingTokenEntity extends AggregateRoot<HostPairingTokenProps>
     });
   }
 
-  get ownerUserId(): string {
+  get ownerUserId(): UserId {
     return this.props.ownerUserId;
   }
 
@@ -120,7 +121,7 @@ export class HostPairingTokenEntity extends AggregateRoot<HostPairingTokenProps>
     return this.props.redeemedAt;
   }
 
-  get redeemedHostId(): string | null {
+  get redeemedHostId(): HostId | null {
     return this.props.redeemedHostId;
   }
 

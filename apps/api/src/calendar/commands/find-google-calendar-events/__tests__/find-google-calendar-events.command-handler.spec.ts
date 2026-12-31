@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   calendarConnectionRepositoryFake,
@@ -32,8 +33,8 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
  * account reads as an empty month, or a write that failed goes unheard.
  * The real Postgres side of the same is `calendar.integration.spec.ts`.
  */
-const ORG = randomUUID();
-const USER = randomUUID();
+const ORG = newId<OrganizationId>();
+const USER = newId<UserId>();
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,

@@ -1,3 +1,4 @@
+import type { BotId, UserId } from '@oppenheimer/shared';
 import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import type { SessionFold } from '../session-state.policy';
@@ -19,9 +20,9 @@ import type { SessionTurnFold } from '../transcript/session-turn.policy';
  * the log says who spoke whatever the words claim.
  */
 export type SessionPromptSender =
-  | { kind: 'bot'; botId: string; turnId: string }
+  | { kind: 'bot'; botId: BotId; turnId: string }
   | { kind: 'wake'; source: SessionWakeSource; wakeId: string }
-  | { kind: 'person'; userId: string };
+  | { kind: 'person'; userId: UserId };
 
 /** What a wake comes from: a pull request the agent watches, or a time it set. */
 export const SESSION_WAKE_SOURCES = ['github', 'schedule'] as const;

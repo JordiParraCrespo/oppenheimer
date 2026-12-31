@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../../sessions/queries/find-session/find-session.query';
@@ -13,9 +14,9 @@ import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
  * that already runs is `bot-watch-tools.factory.spec.ts`'s.
  */
 const context: BotToolCallContext = {
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -40,7 +41,7 @@ function waitingOn(...sessions: [WorkSessionEntity, ...WorkSessionEntity[]]) {
   });
   const answered = vi.fn<(session: WorkSessionEntity) => void>();
   const wait = new BotSessionWaitResolver(queryBusFake(execute))
-    .cloudStart(context, 'session-1', 9, new AbortController().signal)
+    .cloudStart(context, testId('session-1'), 9, new AbortController().signal)
     .then(answered);
   return { execute, answered, wait };
 }
@@ -70,7 +71,7 @@ describe('BotSessionWaitResolver.cloudStart', () => {
     await wait;
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute).toHaveBeenLastCalledWith(
-      new FindSessionQuery({ scope: context.owner, sessionId: 'session-1' }),
+      new FindSessionQuery({ scope: context.owner, sessionId: testId('session-1') }),
     );
   });
 });

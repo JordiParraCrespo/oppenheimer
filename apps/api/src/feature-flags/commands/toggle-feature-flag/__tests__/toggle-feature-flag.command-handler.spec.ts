@@ -1,6 +1,7 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   type FeatureFlagRepositoryFake,
@@ -32,7 +33,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
       new ToggleFeatureFlagCommand({
         key: 'api_token_creation',
         enabled: false,
-        actorId: 'admin-1',
+        actorId: testId('admin-1'),
       }),
     );
 
@@ -52,7 +53,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
       new ToggleFeatureFlagCommand({
         key: 'api_token_creation',
         enabled: false,
-        actorId: 'admin-1',
+        actorId: testId('admin-1'),
       }),
     );
 
@@ -71,7 +72,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
       new ToggleFeatureFlagCommand({
         key: 'api_token_creation',
         enabled: false,
-        actorId: 'admin-1',
+        actorId: testId('admin-1'),
       }),
     );
 

@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ConnectGmailHttpController } from '../commands/connect-gmail/connect-gmail.http.controller';
 import { UpdateGmailConnectionHttpController } from '../commands/update-gmail-connection/update-gmail-connection.http.controller';
@@ -19,12 +20,12 @@ import { gmailConnectionRepositoryFake } from './mail-ports.spec-support';
  * morning after.
  */
 const RESET_AT = Time.fromDate(new Date('2026-12-01T18:00:00Z'));
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function resetAccount(): GmailConnectionEntity {
   const { id, createdAt, updatedAt, ...connected } = GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',

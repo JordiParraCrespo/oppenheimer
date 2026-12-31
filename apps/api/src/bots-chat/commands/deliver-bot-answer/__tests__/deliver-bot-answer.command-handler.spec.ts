@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -25,8 +27,8 @@ import { DeliverBotAnswerCommandHandler } from '../deliver-bot-answer.command-ha
  * that finds the answer already queued publishes nothing. The answer's
  * uniqueness itself is the integration spec's.
  */
-const organizationId = randomUUID();
-const userId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const userId = newId<UserId>();
 const telegramConversationId = randomUUID();
 
 function bot(name: string): BotEntity {

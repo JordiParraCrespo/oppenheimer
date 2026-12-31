@@ -1,3 +1,5 @@
+import type { HostId, SessionId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
@@ -10,12 +12,12 @@ import { seal } from '../../hosts/infrastructure/seal.util';
 import type { SessionLookupPort } from '../../sessions/application/session-lookup.port';
 import { CredentialsProcessor } from '../infrastructure/credentials.processor';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const USER = 'e1d7f5a3-4152-4d6e-9f70-8192a3b4c5d6';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('e1d7f5a3-4152-4d6e-9f70-8192a3b4c5d6');
 const ASK = {
   type: 'credentials.token' as const,
   requestId: 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4',
-  sessionId: 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d',
+  sessionId: testId<SessionId>('b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d'),
   checkoutId: 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c',
   githubRepoId: 42,
 };
@@ -84,7 +86,12 @@ describe('CredentialsProcessor', () => {
 
   it.each([
     ['no such checkout', null, asIs, 'SESSIONS_001'],
-    ['a checkout on another host', { ...LIVE, hostId: 'other' }, asIs, 'SESSIONS_001'],
+    [
+      'a checkout on another host',
+      { ...LIVE, hostId: testId<HostId>('other') },
+      asIs,
+      'SESSIONS_001',
+    ],
     ['a checkout that is no longer live', { ...LIVE, live: false }, asIs, 'SESSIONS_001'],
     [
       "a repository that is not the checkout's",

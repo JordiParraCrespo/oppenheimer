@@ -1,4 +1,7 @@
 import {
+  type ProjectId,
+  type SessionId,
+  type TaskId,
   type TaskStatus,
   WORK_STAGES,
   type WorkNoCostReason,
@@ -23,10 +26,10 @@ export const PACE_DAYS = 28;
 
 /** One `plan_event` row of a task, with the day it happened on in the reader's zone. */
 export interface WorkEvent {
-  taskId: string;
+  taskId: TaskId;
   kind: string;
   /** Where the task was filed when it happened. */
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   actorType: 'user' | 'agent';
   payload: Record<string, unknown>;
@@ -38,7 +41,7 @@ export interface WorkEvent {
 /** A task's row as it is now; absent once the task is deleted. */
 export interface WorkTask {
   id: string;
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   status: TaskStatus;
   dueDate: string | null;
@@ -49,7 +52,7 @@ export interface WorkTask {
 export interface WorkMilestone {
   id: string;
   name: string;
-  projectId: string;
+  projectId: ProjectId;
   targetDate: string | null;
   done: number;
   total: number;
@@ -60,8 +63,8 @@ export type WorkMilestoneName = Pick<WorkMilestone, 'id' | 'name' | 'projectId'>
 
 /** One session's measures over the range: the reader's time on it and its tokens priced. */
 export interface WorkSessionMeasure {
-  sessionId: string;
-  projectId: string;
+  sessionId: SessionId;
+  projectId: ProjectId;
   attendedSeconds: number;
   tokens: number;
   /** What the priced tokens cost, in exact dollars; tokens of a model with no price add nothing. */
@@ -71,8 +74,8 @@ export interface WorkSessionMeasure {
 
 /** A session on a task, with the milestone the task is on now. */
 export interface WorkSessionLink {
-  taskId: string;
-  sessionId: string;
+  taskId: TaskId;
+  sessionId: SessionId;
   milestoneId: string | null;
 }
 
@@ -84,8 +87,8 @@ export interface DurationSummary {
 
 /** A completion in the range, and how long its task took from creation. */
 export interface WorkCompletion {
-  taskId: string;
-  projectId: string;
+  taskId: TaskId;
+  projectId: ProjectId;
   milestoneId: string | null;
   day: string;
   byAgent: boolean;
@@ -101,7 +104,7 @@ export interface WorkStint {
   /** The day it left, in the reader's zone. */
   leftDay: string;
   /** Where the task was filed when it left. */
-  projectId: string;
+  projectId: ProjectId;
 }
 
 /** The value at `q` (0 to 1) of `values`, between the two nearest when it falls between them. */
@@ -363,7 +366,7 @@ export function todoDays(
   tasks: ReadonlyMap<string, WorkTask>,
   days: readonly string[],
   measuredFrom: string | null,
-  projectId: string | null,
+  projectId: ProjectId | null,
 ): WorkTodoDay[] {
   const ids = new Set([...events.keys(), ...tasks.keys()]);
   return days.map((day) => {
@@ -420,20 +423,20 @@ export function isSlip(payload: Record<string, unknown>): boolean {
 
 /** Each session's time and priced tokens over the range, from the sessions module's rows. */
 export function sessionMeasures(
-  attention: readonly { sessionId: string; projectId: string; attendedSeconds: number }[],
+  attention: readonly { sessionId: SessionId; projectId: ProjectId; attendedSeconds: number }[],
   tokens: readonly {
-    sessionId: string;
-    projectId: string;
+    sessionId: SessionId;
+    projectId: ProjectId;
     model: string;
     inputTokens: number;
     outputTokens: number;
     cacheReadTokens: number;
     cacheWriteTokens: number;
   }[],
-): Map<string, WorkSessionMeasure> {
-  const out = new Map<string, WorkSessionMeasure>();
+): Map<SessionId, WorkSessionMeasure> {
+  const out = new Map<SessionId, WorkSessionMeasure>();
   const costs = new Map<string, CostTally>();
-  const of = (sessionId: string, projectId: string) => {
+  const of = (sessionId: SessionId, projectId: ProjectId) => {
     let row = out.get(sessionId);
     if (!row) {
       row = {
@@ -501,7 +504,7 @@ export interface WorkSources {
   to: string;
   days: readonly string[];
   weeks: readonly string[];
-  projectId: string | null;
+  projectId: ProjectId | null;
   /**
    * Every event of each task followed, oldest first, up to the range's end,
    * then its first reschedule and first focus move after it, which say what
@@ -510,7 +513,7 @@ export interface WorkSources {
   events: ReadonlyMap<string, readonly WorkEvent[]>;
   tasks: ReadonlyMap<string, WorkTask>;
   /** Milestone retargets in the range: where each was filed. */
-  retargets: readonly { projectId: string; milestoneId: string }[];
+  retargets: readonly { projectId: ProjectId; milestoneId: string }[];
   /** The milestones the events, retargets and session links name; a deleted one is absent. */
   milestones: readonly WorkMilestoneName[];
   sessions: ReadonlyMap<string, WorkSessionMeasure>;
@@ -548,7 +551,7 @@ export interface WorkReport {
 /** The Work tab's report from what its reads answered. */
 export function workReport(sources: WorkSources): WorkReport {
   const inRange = (day: string) => day >= sources.from && day <= sources.to;
-  const inProject = (projectId: string) =>
+  const inProject = (projectId: ProjectId) =>
     sources.projectId === null || projectId === sources.projectId;
   const dayIndex = new Map(sources.days.map((day, i) => [day, i]));
   const zeros = () => sources.days.map(() => 0);
@@ -681,16 +684,16 @@ function bump(values: number[], index: number | undefined): void {
 
 /** The table's rows by project or milestone: every key with a completion, a reopening, a slip or a measured session. */
 function rows(
-  keyOf: (item: { projectId: string; milestoneId: string | null }) => string | null,
+  keyOf: (item: { projectId: ProjectId; milestoneId: string | null }) => string | null,
   completions: readonly WorkCompletion[],
   reopenings: readonly WorkEvent[],
   slips: readonly WorkEvent[],
-  retargets: readonly { projectId: string; milestoneId: string }[],
+  retargets: readonly { projectId: ProjectId; milestoneId: string }[],
   costOf: (key: string) => WorkCost,
   measured: readonly string[],
 ): WorkRow[] {
   const keys = new Set<string>(measured);
-  const group = <T extends { projectId: string; milestoneId: string | null }>(
+  const group = <T extends { projectId: ProjectId; milestoneId: string | null }>(
     items: readonly T[],
   ) => {
     const map = new Map<string, T[]>();

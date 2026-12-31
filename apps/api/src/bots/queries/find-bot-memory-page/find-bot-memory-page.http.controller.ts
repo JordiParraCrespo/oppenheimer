@@ -12,7 +12,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_MEMORY_ORDERS } from '@oppenheimer/shared';
+import { BOT_MEMORY_ORDERS, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -65,7 +65,7 @@ export class FindBotMemoryPageHttpController {
   })
   async find(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Query() query: FindBotMemoryPageRequest,
   ): Promise<BotMemoryFactPageResponseDto> {
     const page = await this.queryBus.execute<FindBotMemoryPageQuery, ListPage<BotMemoryFactEntity>>(

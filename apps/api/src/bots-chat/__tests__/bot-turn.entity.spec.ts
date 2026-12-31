@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
@@ -11,9 +13,9 @@ import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/turns/bot-turn.enti
  */
 function running(): BotTurnEntity {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -71,7 +73,7 @@ describe('BotTurnEntity, between bots', () => {
 
   it('queues a message from a bot in the bots lane, one bot deeper in the chain your message started', () => {
     const yours = running();
-    const target = randomUUID();
+    const target = newId<BotId>();
     const asked = BotTurnEntity.queueFromBot(yours, {
       botId: target,
       ...engine,
@@ -91,7 +93,7 @@ describe('BotTurnEntity, between bots', () => {
     });
     asked.start(new Date());
     const further = BotTurnEntity.queueFromBot(asked, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
@@ -100,15 +102,15 @@ describe('BotTurnEntity, between bots', () => {
 
   it('gives the asked turn no more reach than the asking one: its zone and credential scopes', () => {
     const asking = BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       ...engine,
       timeZone: 'Europe/Madrid',
       credentialScopes: ['bots:read'],
     });
     const asked = BotTurnEntity.queueFromBot(asking, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
@@ -119,7 +121,7 @@ describe('BotTurnEntity, between bots', () => {
   it('answers an ask that ended on the asker, at its depth, marked as answering it', () => {
     const yours = running();
     const asked = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
@@ -142,9 +144,9 @@ describe('BotTurnEntity, between bots', () => {
   it('answers an ask made on WhatsApp in that conversation, as a WhatsApp turn', () => {
     const conversationId = randomUUID();
     const asking = BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       ...engine,
       conversationId,
       origin: 'whatsapp',
@@ -152,7 +154,7 @@ describe('BotTurnEntity, between bots', () => {
       sourceKey: `whatsapp:${randomUUID()}:${randomUUID()}`,
     });
     const asked = BotTurnEntity.queueFromBot(asking, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
@@ -169,7 +171,7 @@ describe('BotTurnEntity, between bots', () => {
   it('refuses to answer an ask still running, or a message that asked for no answer', () => {
     const yours = running();
     const asked = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: true,
     });
@@ -181,7 +183,7 @@ describe('BotTurnEntity, between bots', () => {
       }),
     );
     const told = BotTurnEntity.queueFromBot(yours, {
-      botId: randomUUID(),
+      botId: newId(),
       ...engine,
       replyRequested: false,
     });
@@ -201,7 +203,7 @@ describe('BotTurnEntity, between bots', () => {
       props: { ...running().getProps(), requestedByUserId: null },
     });
     expect(() =>
-      BotTurnEntity.queueFromBot(orphan, { botId: randomUUID(), ...engine, replyRequested: false }),
+      BotTurnEntity.queueFromBot(orphan, { botId: newId(), ...engine, replyRequested: false }),
     ).toThrow(
       expect.objectContaining({
         code: 'GENERIC.ARGUMENT_INVALID',
@@ -214,9 +216,9 @@ describe('BotTurnEntity, between bots', () => {
 describe('BotTurnEntity.queue as a steer', () => {
   it('lets only a message of yours steer, never a routine run', () => {
     const steer = {
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId<OrganizationId>(),
+      botId: newId<BotId>(),
+      requestedByUserId: newId<UserId>(),
       provider: 'glm' as const,
       model: 'glm-5.3',
       effort: null,
@@ -235,9 +237,9 @@ describe('BotTurnEntity.queue as a steer', () => {
 describe('BotTurnEntity.queue, effort', () => {
   const queued = (provider: 'chatgpt' | 'anthropic', model: string, effort: 'high' | null) =>
     BotTurnEntity.queue({
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      requestedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      requestedByUserId: newId(),
       provider,
       model,
       effort,

@@ -76,7 +76,7 @@ edit(
 edit(
   'P1',
   api('users/commands/update-user/update-user.command-handler.ts'),
-  `  async execute(command: UpdateUserCommand): Promise<AggregateID> {`,
+  `  async execute(command: UpdateUserCommand): Promise<UserId> {`,
   `  async execute(command: UpdateUserCommand): Promise<UserEntity> {`,
 );
 edit(
@@ -94,12 +94,12 @@ edit(
   'P2',
   api('users/commands/delete-user/delete-user.http.controller.ts'),
   `  async remove(
-    @CurrentUser('id') actorId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: UserId,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<void> {`,
   `  async remove(
-    @CurrentUser('id') actorId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: UserId,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Query('confirm') confirm?: string,
   ): Promise<void> {
     // Accounts created in the last 24h can be removed without confirmation;
@@ -234,10 +234,10 @@ import {`,
 edit(
   'P9',
   api('users/domain/user.entity.ts'),
-  `export class UserEntity extends AggregateRoot<UserProps> {
+  `export class UserEntity extends AggregateRoot<UserProps, UserId> {
   static create(`,
-  `export class UserEntity extends AggregateRoot<UserProps> {
-  protected _id!: string;
+  `export class UserEntity extends AggregateRoot<UserProps, UserId> {
+  protected _id!: UserId;
 
   static create(`,
 );

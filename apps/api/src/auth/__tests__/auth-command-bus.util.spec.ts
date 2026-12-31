@@ -1,4 +1,6 @@
 import { Logger } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command';
 import {
@@ -19,8 +21,11 @@ describe('a use case dispatched from an auth hook', () => {
       throw failure;
     }),
   );
-  const command = new RotateDelegatedSessionsCommand({ userId: 'user-1' });
-  const context = { description: 'complete sign-up for a new account', userId: 'user-1' };
+  const command = new RotateDelegatedSessionsCommand({ userId: testId('user-1') });
+  const context = {
+    description: 'complete sign-up for a new account',
+    userId: testId<UserId>('user-1'),
+  };
   const reported = [
     [
       {

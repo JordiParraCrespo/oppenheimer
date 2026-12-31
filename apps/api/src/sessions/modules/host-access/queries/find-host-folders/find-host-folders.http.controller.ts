@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
@@ -71,8 +72,8 @@ export class FindHostFoldersHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: HostId,
     @Query() query: FindHostFoldersRequest,
   ): Promise<HostFoldersResponseDto> {
     const read = await this.queryBus.execute<FindHostFoldersQuery, HostFoldersRead>(

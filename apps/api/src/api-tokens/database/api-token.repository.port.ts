@@ -1,5 +1,5 @@
 import type { RepositoryPort } from '@oppenheimer/backend-ddd';
-import type { ApiTokenListState } from '@oppenheimer/shared';
+import type { ApiTokenListState, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { ApiTokenEntity } from '../domain/api-token.entity';
@@ -29,11 +29,11 @@ export interface ApiTokenRepositoryPort
    * mint limit of them), and the latest `INACTIVE_TOKENS_LISTED` revoked or
    * expired ones. Revoking keeps the row, so those are the ones that pile up.
    */
-  findByUserId(userId: string, now: Date): Promise<ApiTokenEntity[]>;
+  findByUserId(userId: UserId, now: Date): Promise<ApiTokenEntity[]>;
 
   /** One page of a user's tokens, newest first, none cut, and how many `filter` keeps in all. */
   findPageForUser(
-    userId: string,
+    userId: UserId,
     filter: ApiTokenListFilter,
     page: ListPageRequest,
   ): Promise<ListPage<ApiTokenEntity>>;
@@ -72,15 +72,15 @@ export interface ApiTokenRepositoryPort
    * request to revoke does not take a token the owner made since. Resolves
    * how many it revoked.
    */
-  revokeIssuedBefore(userId: string, issuedBefore: Date, now: Date): Promise<number>;
+  revokeIssuedBefore(userId: UserId, issuedBefore: Date, now: Date): Promise<number>;
 
   /**
    * Revoke, at `now`, every token of `userId` not yet revoked whose pin names
    * `organizationId`, in one transaction that stages each token's `ApiTokenRevokedDomainEvent`.
    * Resolves the ids it revoked; none on a second call.
    */
-  revokePinnedTo(userId: string, organizationId: string, now: Date): Promise<string[]>;
+  revokePinnedTo(userId: UserId, organizationId: OrganizationId, now: Date): Promise<string[]>;
 
   /** The same for every account's tokens: the organization itself is gone. */
-  revokeAllPinnedTo(organizationId: string, now: Date): Promise<string[]>;
+  revokeAllPinnedTo(organizationId: OrganizationId, now: Date): Promise<string[]>;
 }

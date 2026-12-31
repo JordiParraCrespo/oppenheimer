@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * What the profile use cases need from avatar storage, in their own words.
  *
@@ -12,7 +14,7 @@ export interface AvatarStoragePort {
    * Rejects an unaccepted media type or an oversized file with a
    * `ProfileErrors` entry, so a handler never has to pre-validate.
    */
-  store(userId: string, file: Buffer, mimeType: string, size: number): Promise<string>;
+  store(userId: UserId, file: Buffer, mimeType: string, size: number): Promise<string>;
 
   /**
    * Remove a stored avatar. Best-effort: clearing an avatar that is already

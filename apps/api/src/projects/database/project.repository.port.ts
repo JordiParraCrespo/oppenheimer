@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ProjectEntity } from '../domain/project.entity';
 
@@ -96,7 +97,7 @@ export interface ProjectRepositoryPort {
    */
   archiveIfUnused(
     scope: AccessScope,
-    projectId: string,
+    projectId: ProjectId,
     now: Date,
     stillInUse: () => Promise<boolean>,
   ): Promise<ArchiveOutcome>;
@@ -106,7 +107,7 @@ export interface ProjectRepositoryPort {
    * change it owes staged with the write. An active project is answered as
    * `active` and nothing is written.
    */
-  restoreIfArchived(scope: AccessScope, projectId: string, now: Date): Promise<RestoreOutcome>;
+  restoreIfArchived(scope: AccessScope, projectId: ProjectId, now: Date): Promise<RestoreOutcome>;
   /**
    * One page of the projects the caller can reach under `filter`, newest first
    * on `(createdAt, id)`, after `after` when it is set, and how many the filter
@@ -130,11 +131,11 @@ export interface ProjectRepositoryPort {
    * writes nothing. Keyed by the organization rather than a scope, because the
    * workspace's own provisioning calls it before anyone has a scope in it.
    */
-  provisionUnassigned(organizationId: string): Promise<void>;
+  provisionUnassigned(organizationId: OrganizationId): Promise<void>;
   /**
    * Delete every project of a workspace, its repositories with it. Only
    * deleting the account that owns the workspace asks it, after the sessions
    * that refuse to lose their project are gone.
    */
-  eraseWorkspace(organizationId: string): Promise<void>;
+  eraseWorkspace(organizationId: OrganizationId): Promise<void>;
 }

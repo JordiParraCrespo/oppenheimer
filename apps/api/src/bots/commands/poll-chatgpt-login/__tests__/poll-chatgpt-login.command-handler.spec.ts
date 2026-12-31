@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { Duration } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { CLOCK } from '../../../__tests__/bot-clock.spec-support';
 import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
@@ -27,9 +28,9 @@ import { PollChatgptLoginCommandHandler } from '../poll-chatgpt-login.command-ha
  * asking ChatGPT). ChatGPT is asked once per interval it set for the code,
  * however fast a client polls.
  */
-const organizationId = randomUUID();
-const scope = (org: string | null = organizationId): AccessScope => ({
-  userId: randomUUID(),
+const organizationId = newId<OrganizationId>();
+const scope = (org: OrganizationId | null = organizationId): AccessScope => ({
+  userId: newId(),
   organizationId: org,
   teamIds: [],
   grants: new Map(),
@@ -54,7 +55,7 @@ const sealer: ProviderKeySealerPort = {
   },
 };
 
-function flowId(overrides: { organizationId?: string; expiresAt?: Date } = {}): string {
+function flowId(overrides: { organizationId?: OrganizationId; expiresAt?: Date } = {}): string {
   const flow = loginFlowText({
     deviceAuthId: 'device-placeholder',
     userCode: 'ABCD-1234',
@@ -104,7 +105,7 @@ describe('PollChatgptLoginCommandHandler', () => {
       'lapsed',
       () => flowId({ expiresAt: CLOCK.now().subtract(Duration.milliseconds(1)).toDate() }),
     ],
-    ['started in another workspace', () => flowId({ organizationId: randomUUID() })],
+    ['started in another workspace', () => flowId({ organizationId: newId() })],
     ['not sealed by this server', () => Buffer.from('forged').toString('base64url')],
   ])('refuses a sign-in that is %s with BOTS_018, without asking ChatGPT', async (_, id) => {
     const { handler, auth, chatgpt } = setup(async () => ({ status: 'authorized', tokens }));

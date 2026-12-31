@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -35,7 +36,7 @@ export class GetProfileHttpController {
     description: 'Profile not found',
     code: 'PROFILE_001',
   })
-  async getProfile(@CurrentUser('id') userId: string): Promise<ProfileResponseDto> {
+  async getProfile(@CurrentUser('id') userId: UserId): Promise<ProfileResponseDto> {
     const profile = await this.queryBus.execute<GetProfileQuery, ProfileView>(
       new GetProfileQuery(userId),
     );

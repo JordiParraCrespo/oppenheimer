@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import { botSkillRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
@@ -8,12 +9,12 @@ import { BotSkillEntity } from '../../../domain/skills/bot-skill.entity';
 import { UpdateBotSkillCommand } from '../update-bot-skill.command';
 import { UpdateBotSkillCommandHandler } from '../update-bot-skill.command-handler';
 
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 
 const triage = () =>
   BotSkillEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     name: 'triage',
     description: 'Sort the inbox',
     body: 'Read, label.',
@@ -33,7 +34,7 @@ function setup(
     handler.execute(
       new UpdateBotSkillCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         skillId: 'skill-1',
         change: { body: 'Read, label, archive.' },
         author,
@@ -46,8 +47,8 @@ const at = (revision: number) =>
   BotSkillEntity.create({
     id: 'skill-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       name: 'triage',
       description: 'Sorts new issues.',
       body: 'Label each issue.',
@@ -75,7 +76,7 @@ function setupFile(
     handler.execute(
       new UpdateBotSkillCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         skillId: 'skill-1',
         change: { body: 'Mine.' },
         baseRevision,

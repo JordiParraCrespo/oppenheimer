@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../../../mail/domain/mail.errors';
@@ -33,9 +34,9 @@ import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tool
  * reached through the bus.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -50,8 +51,8 @@ const context = (): BotToolContext => ({
 
 function account(label: string, email: string, subject: string): GmailConnectionEntity {
   return GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: subject,
     accountEmail: email,
     label,

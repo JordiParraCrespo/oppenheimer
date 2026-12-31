@@ -1,14 +1,19 @@
-import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
+import {
+  defineAbilitiesFromPermissions,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { EMPTY } from 'rxjs';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { AuthErrors } from '../../../../auth/domain/auth.errors';
 import { credentialWith } from '../../../__tests__/credentials.spec-support';
 import { StreamWorkspaceEventsHttpController } from '../stream-workspace-events.http.controller';
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,

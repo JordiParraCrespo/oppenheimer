@@ -1,8 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { BotStreamEvent } from '@oppenheimer/shared';
+import type { BotId, BotStreamEvent } from '@oppenheimer/shared';
 import Redis from 'ioredis';
 import { firstValueFrom, type Observable, take, toArray } from 'rxjs';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestRedis } from '../../__tests__/integration-services';
 import { storedBot } from '../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../bots/application/bot-lookup.port';
@@ -48,9 +49,9 @@ describe('Bot stream (integration)', () => {
   });
 
   /** A chat opening on the bot: the first `count` frames it is sent, keepalives aside. */
-  async function connect(botId: string, count: number): Promise<BotStreamFrame[]> {
+  async function connect(botId: BotId, count: number): Promise<BotStreamFrame[]> {
     const frames = (await handler.execute(
-      new StreamBotQuery(emptyScope('owner-1', 'org-1'), botId),
+      new StreamBotQuery(emptyScope(testId('owner-1'), testId('org-1')), botId),
     )) as Observable<BotStreamFrame>;
     return firstValueFrom(frames.pipe(take(count), toArray()));
   }
@@ -60,7 +61,7 @@ describe('Bot stream (integration)', () => {
 
   /** The regression: deltas published while the chat was away never reached it. */
   it('sends a chat that comes back the whole block, the deltas it missed included', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     const heard: BotStreamEvent[] = [];
     const unsubscribe = await stream.subscribe(
       botId,
@@ -83,7 +84,7 @@ describe('Bot stream (integration)', () => {
   });
 
   it('starts a new block from nothing, and keeps counting the turn’s writes', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     await stream.write(botId, 't1', 0, 'First block.');
     await stream.settle(botId, 't1');
     expect(await stream.inFlight(botId)).toEqual([
@@ -97,14 +98,14 @@ describe('Bot stream (integration)', () => {
   });
 
   it('replaces a block it was never told was stored when a later one starts', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     await stream.write(botId, 't1', 0, 'Kept');
     await stream.write(botId, 't1', 1, 'Next');
     expect(await stream.inFlight(botId)).toMatchObject([{ block: 1, text: 'Next' }]);
   });
 
   it('keeps nothing of a turn once it ended, and nothing outlives its expiry', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     await stream.write(botId, 't1', 0, 'Done');
     await stream.write(botId, 't2', 0, 'Going');
     await stream.forget(botId, 't1');
@@ -118,7 +119,7 @@ describe('Bot stream (integration)', () => {
   });
 
   it('reads every running turn at once, and drops one whose place expired under a dead worker', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     await stream.write(botId, 't1', 0, 'One');
     await stream.write(botId, 't2', 2, 'Two');
     await stream.write(botId, 't3', 0, 'Gone');
@@ -132,7 +133,7 @@ describe('Bot stream (integration)', () => {
   });
 
   it('gives every write of a turn its own seq when they race', async () => {
-    const botId = 'bot-1';
+    const botId = testId<BotId>('bot-1');
     const heard: BotStreamEvent[] = [];
     const unsubscribe = await stream.subscribe(
       botId,

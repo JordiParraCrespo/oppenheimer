@@ -1,6 +1,7 @@
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
@@ -14,7 +15,7 @@ const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -64,7 +65,9 @@ describe('UpdateProfileCommandHandler', () => {
       order.push('refresh');
     });
 
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', firstName: 'Renamed' }));
+    await service.execute(
+      new UpdateProfileCommand({ userId: testId('user-uuid'), firstName: 'Renamed' }),
+    );
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
     expect(order).toEqual(['edit', 'refresh']);
@@ -73,7 +76,7 @@ describe('UpdateProfileCommandHandler', () => {
   it('applies the fields it was given', async () => {
     await service.execute(
       new UpdateProfileCommand({
-        userId: 'user-uuid',
+        userId: testId('user-uuid'),
         firstName: 'Adrián',
         jobTitle: 'SEO lead',
       }),
@@ -86,7 +89,9 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('leaves fields it was not given alone', async () => {
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', firstName: 'Adrián' }));
+    await service.execute(
+      new UpdateProfileCommand({ userId: testId('user-uuid'), firstName: 'Adrián' }),
+    );
 
     expect(user.lastName).toBe('Rodrigo');
     expect(user.phone).toBe('+34 600 123 456');
@@ -95,7 +100,7 @@ describe('UpdateProfileCommandHandler', () => {
   it('clears a field set to null', async () => {
     // `undefined` means "leave it"; only an explicit null empties a field, so a
     // client can clear a phone number without resending the whole card.
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', phone: null }));
+    await service.execute(new UpdateProfileCommand({ userId: testId('user-uuid'), phone: null }));
 
     expect(user.phone).toBeNull();
     expect(user.jobTitle).toBe('Founder');
@@ -103,7 +108,9 @@ describe('UpdateProfileCommandHandler', () => {
 
   it('never touches the avatar', async () => {
     // Avatars have their own endpoints; a profile save must not blank one.
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', firstName: 'Adrián' }));
+    await service.execute(
+      new UpdateProfileCommand({ userId: testId('user-uuid'), firstName: 'Adrián' }),
+    );
 
     expect(user.avatarUrl).toBe('avatars/user-uuid.png');
   });
@@ -113,7 +120,7 @@ describe('UpdateProfileCommandHandler', () => {
     // handler is the only thing between a request body and the user aggregate.
     await service.execute(
       new UpdateProfileCommand({
-        userId: 'user-uuid',
+        userId: testId('user-uuid'),
         ...({ role: 'admin', isActive: false } as object),
       }),
     );
@@ -123,7 +130,9 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('sets the username the schema normalised, as the aggregate holds it', async () => {
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'Adri ' }));
+    await service.execute(
+      new UpdateProfileCommand({ userId: testId('user-uuid'), username: 'Adri ' }),
+    );
 
     expect(user.username).toBe('adri');
   });
@@ -132,7 +141,7 @@ describe('UpdateProfileCommandHandler', () => {
     vi.mocked(repo.edit).mockRejectedValue(new AppError(UserErrors.USERNAME_TAKEN));
 
     const error = await service
-      .execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'taken' }))
+      .execute(new UpdateProfileCommand({ userId: testId('user-uuid'), username: 'taken' }))
       .catch((e) => e as AppError);
 
     expect((error as AppError).code).toBe('USER_002');
@@ -140,7 +149,9 @@ describe('UpdateProfileCommandHandler', () => {
 
   it('refuses a malformed username at the aggregate', async () => {
     await expect(
-      service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'no spaces' })),
+      service.execute(
+        new UpdateProfileCommand({ userId: testId('user-uuid'), username: 'no spaces' }),
+      ),
     ).rejects.toMatchObject({ code: 'GENERIC.ARGUMENT_INVALID' });
     expect(user.username).toBeNull();
     expect(sessionCache.refreshUser).not.toHaveBeenCalled();
@@ -149,7 +160,9 @@ describe('UpdateProfileCommandHandler', () => {
   it('clears the username when sent null', async () => {
     user.updateProfile({ username: 'adri' }, NOW);
 
-    await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: null }));
+    await service.execute(
+      new UpdateProfileCommand({ userId: testId('user-uuid'), username: null }),
+    );
 
     expect(user.username).toBeNull();
   });
@@ -158,7 +171,7 @@ describe('UpdateProfileCommandHandler', () => {
     vi.mocked(repo.edit).mockResolvedValue(None);
 
     const error = await service
-      .execute(new UpdateProfileCommand({ userId: 'ghost' }))
+      .execute(new UpdateProfileCommand({ userId: testId('ghost') }))
       .catch((e) => e as AppError);
 
     expect(error).toBeInstanceOf(AppError);

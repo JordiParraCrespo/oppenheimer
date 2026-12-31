@@ -6,7 +6,9 @@
  */
 
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { None } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';
@@ -25,14 +27,14 @@ import { CloudTaskFactory } from '../cloud/cloud-task.factory';
 import { SessionLaunchSpecFactory } from '../launch/session-launch.factory';
 import { SessionReconciliationResolver } from '../runner-events/session-reconciliation.resolver';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const EPOCH = 7;
 
 function session(state: 'starting' | 'open', folder?: string, place?: 'cloud'): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
-    organizationId: 'org',
-    projectId: 'project',
-    createdByUserId: 'user',
+    organizationId: testId('org'),
+    projectId: testId('project'),
+    createdByUserId: testId('user'),
     hostId: HOST,
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
@@ -352,7 +354,7 @@ describe('SessionReconciliationResolver', () => {
     const held = session('open');
     const gone = session('open');
     const watch = SessionTerminalWatchEntity.watch({
-      organizationId: 'org',
+      organizationId: testId('org'),
       sessionId: held.id,
       pattern: 'FAIL',
     });

@@ -1,4 +1,6 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { ProjectRepositoryPort } from '../database/project.repository.port';
 import { ProjectEntity } from '../domain/project.entity';
 import {
@@ -15,8 +17,8 @@ const NOW = new Date('2026-12-01T10:00:00Z');
  * names the method, every method of the port is on it, and no two tests share one.
  */
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -28,7 +30,7 @@ describe('projectRepositoryFake', () => {
       restoreIfArchived: async () => ({ result: 'not-found' }),
     });
 
-    await expect(projects.restoreIfArchived(SCOPE, 'p-1', NOW)).resolves.toEqual({
+    await expect(projects.restoreIfArchived(SCOPE, testId('p-1'), NOW)).resolves.toEqual({
       result: 'not-found',
     });
     expect(() => projects.findOneById(SCOPE, 'p-1')).toThrow(
@@ -41,7 +43,7 @@ describe('projectRepositoryFake', () => {
     const first = projectRepositoryFake({ insert: async () => 'inserted' });
     const second = projectRepositoryFake({ insert: async () => 'slug-taken' });
     const entity = ProjectEntity.createNew({
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       name: 'xrp-mobile',
       slug: 'xrp-mobile',
       repositories: [],

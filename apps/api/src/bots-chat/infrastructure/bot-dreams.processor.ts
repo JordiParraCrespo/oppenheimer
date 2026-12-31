@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
 import { CurateBotSkillsCommand } from '../commands/curate-bot-skills/curate-bot-skills.command';
 import { DreamBotMemoryCommand } from '../commands/dream-bot-memory/dream-bot-memory.command';
@@ -62,8 +62,8 @@ export class BotDreamsProcessor extends WorkerHost {
 
 /** What a `bot-dreams` job carries; each job reads the fields its command needs. */
 type BotDreamsJobData = {
-  organizationId?: string;
-  botId?: string;
+  organizationId?: OrganizationId;
+  botId?: BotId;
   force?: boolean;
   turnId?: string;
 };

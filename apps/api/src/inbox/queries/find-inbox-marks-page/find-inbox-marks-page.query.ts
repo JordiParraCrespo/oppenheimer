@@ -1,12 +1,17 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { ListPageParams } from '../../../config/list-page';
 
 export class FindInboxMarksPageQuery extends QueryBase {
-  readonly organizationId: string | null;
-  readonly userId: string;
+  readonly organizationId: OrganizationId | null;
+  readonly userId: UserId;
   readonly page: ListPageParams;
 
-  constructor(props: { organizationId: string | null; userId: string; page: ListPageParams }) {
+  constructor(props: {
+    organizationId: OrganizationId | null;
+    userId: UserId;
+    page: ListPageParams;
+  }) {
     super();
     this.organizationId = props.organizationId;
     this.userId = props.userId;

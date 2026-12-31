@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { SessionCheckoutMapper } from '../database/session-checkout.mapper';
 import { WorkSessionMapper } from '../database/work-session.mapper';
 import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
@@ -11,10 +12,10 @@ describe('a session loaded from its rows', () => {
   // a repository answered the moment it was read as the moment it last changed.
   it('keeps the row’s last change, with a checkout attached', () => {
     const work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -46,7 +47,9 @@ describe('the origin of a stored session', () => {
   // Read as a person's, an automation's session would wait on somebody.
   it('is the one its row names', () => {
     const mapper = new WorkSessionMapper();
-    const record = mapper.toPersistence(storedSession('session-1', { origin: 'automation' }));
+    const record = mapper.toPersistence(
+      storedSession(testId('session-1'), { origin: 'automation' }),
+    );
     expect(mapper.toDomain(record, []).origin).toBe('automation');
   });
 });

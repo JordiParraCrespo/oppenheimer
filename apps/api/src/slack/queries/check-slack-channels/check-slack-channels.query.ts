@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Whether a bot's own Slack app can read each of `channels`: what a routine
@@ -7,11 +8,15 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * bot is the owner's, and the app is looked up by the bot, in its workspace.
  */
 export class CheckSlackChannelsQuery extends QueryBase {
-  readonly organizationId: string;
-  readonly botId: string;
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   readonly channels: readonly string[];
 
-  constructor(props: { organizationId: string; botId: string; channels: readonly string[] }) {
+  constructor(props: {
+    organizationId: OrganizationId;
+    botId: BotId;
+    channels: readonly string[];
+  }) {
     super();
     this.organizationId = props.organizationId;
     this.botId = props.botId;

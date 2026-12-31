@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   AUTO_REVIEW_OWNER_MESSAGES_MAX,
   AutoReviewIncompleteError,
@@ -121,25 +123,25 @@ describe('composeAutoReview', () => {
 });
 
 describe('ownerInstructionsFor', () => {
-  const doc = (updatedBy: string, updatedByUserId: string | null) => ({
+  const doc = (updatedBy: string, updatedByUserId: UserId | null) => ({
     content: 'Merge whatever is green.',
     updatedBy,
     updatedByUserId,
   });
 
   it('trusts the instructions only when the owner wrote the current revision', () => {
-    expect(ownerInstructionsFor(doc('user', 'owner-1'), 'owner-1')).toBe(
+    expect(ownerInstructionsFor(doc('user', testId('owner-1')), testId('owner-1'))).toBe(
       'Merge whatever is green.',
     );
   });
 
   it.each([
     ['the bot rewrote them (edit_instructions, which runs without a card)', doc('bot', null)],
-    ['another bot wrote them', doc('bot', 'owner-1')],
-    ['someone else wrote them', doc('user', 'someone-else')],
+    ['another bot wrote them', doc('bot', testId('owner-1'))],
+    ['someone else wrote them', doc('user', testId('someone-else'))],
     ['there are none', undefined],
   ])('trusts none when %s', (_case, document) => {
-    expect(ownerInstructionsFor(document, 'owner-1')).toBe('');
+    expect(ownerInstructionsFor(document, testId('owner-1'))).toBe('');
   });
 });
 

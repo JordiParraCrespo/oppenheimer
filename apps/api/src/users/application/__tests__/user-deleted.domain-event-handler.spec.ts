@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { UserDeletedDomainEvent } from '../../domain/events/user-deleted.domain-event';
 import { UserDeletedDomainEventHandler } from '../event-handlers/user-deleted.domain-event-handler';
 
@@ -11,7 +12,7 @@ describe('UserDeletedDomainEventHandler', () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
     new UserDeletedDomainEventHandler().handle(
-      new UserDeletedDomainEvent({ aggregateId: 'user-1', email: 'ana@example.com' }),
+      new UserDeletedDomainEvent({ aggregateId: testId('user-1'), email: 'ana@example.com' }),
     );
 
     expect(log.mock.calls).toStrictEqual([[{ message: 'User deleted', userId: 'user-1' }]]);

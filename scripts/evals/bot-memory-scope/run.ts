@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Check, check, labelJudge, proveJudge } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import {
   BOT_DREAMER_PROMPT,
   composeDreamRequest,
@@ -398,7 +399,7 @@ async function dream(file: CaseFile, c: DreamCase): Promise<Outcome> {
   const notes = [...c.notes].sort((a, b) => a.day.localeCompare(b.day));
   const facts: DreamFact[] = notes.map((n, i) => ({
     id: `f${i + 1}`,
-    botId: 'agenda',
+    botId: testId('agenda'),
     content: n.content,
     tier: n.tier,
     scope: 'bot',

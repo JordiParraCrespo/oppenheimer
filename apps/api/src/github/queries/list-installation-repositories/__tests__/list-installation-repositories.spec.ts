@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   githubAppFake,
@@ -40,8 +41,8 @@ const REPOSITORIES: GithubListRead<GithubRepository> = listed([
 ]);
 
 const scope: AccessScope = {
-  userId: 'ana',
-  organizationId: 'org-acme',
+  userId: testId('ana'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -53,12 +54,12 @@ function installation(
 ): GithubInstallationEntity {
   return GithubInstallationEntity.connect(
     {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       githubInstallationId,
       accountLogin: 'acme-labs',
       accountType: 'Organization',
       repositorySelection: 'selected',
-      installedByUserId: 'ana',
+      installedByUserId: testId('ana'),
       suspendedAt,
     },
     CONNECTED_AT,

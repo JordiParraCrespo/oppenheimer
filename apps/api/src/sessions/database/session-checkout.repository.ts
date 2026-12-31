@@ -1,3 +1,4 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import { SessionCheckoutMapper } from './session-checkout.mapper';
@@ -26,7 +27,10 @@ export class SessionCheckoutRepository {
   }
 
   /** One session's checkouts, oldest first, on the caller's transaction. */
-  findForSession(manager: EntityManager, sessionId: string): Promise<SessionCheckoutOrmEntity[]> {
+  findForSession(
+    manager: EntityManager,
+    sessionId: SessionId,
+  ): Promise<SessionCheckoutOrmEntity[]> {
     return manager.getRepository(SessionCheckoutOrmEntity).find({
       where: { sessionId },
       order: { createdAt: 'ASC' },
@@ -34,7 +38,7 @@ export class SessionCheckoutRepository {
   }
 
   /** Checkouts for a page of sessions, in one query rather than one per row. */
-  async findForSessions(sessionIds: string[]): Promise<Map<string, SessionCheckoutOrmEntity[]>> {
+  async findForSessions(sessionIds: SessionId[]): Promise<Map<string, SessionCheckoutOrmEntity[]>> {
     const byId = new Map<string, SessionCheckoutOrmEntity[]>();
     if (sessionIds.length === 0) return byId;
     const records = await this.manager
@@ -51,7 +55,10 @@ export class SessionCheckoutRepository {
     return byId;
   }
 
-  async deleteForOrganization(manager: EntityManager, organizationId: string): Promise<void> {
+  async deleteForOrganization(
+    manager: EntityManager,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await manager.delete(SessionCheckoutOrmEntity, { organizationId });
   }
 }

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ExternalEventSourcePort } from '../../inbound-events/application/external-event-source.port';
+import { tenantNamedIn } from '../../inbound-events/domain/delivery-tenant.policy';
 import type {
   ExternalEvent,
   InboundDelivery,
@@ -20,9 +22,8 @@ export class SlackEventSource implements ExternalEventSourcePort {
     return eventName === SLACK_DELIVERY_EVENT;
   }
 
-  async resolveTenants(delivery: InboundDelivery): Promise<string[]> {
-    const organizationId = delivery.payload.organizationId;
-    return typeof organizationId === 'string' && organizationId ? [organizationId] : [];
+  async resolveTenants(delivery: InboundDelivery): Promise<OrganizationId[]> {
+    return tenantNamedIn(delivery);
   }
 
   normalize(delivery: InboundDelivery): ExternalEvent[] {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { uuidSchema } from './scalars.js';
+import { botIdSchema, hostIdSchema } from './ids.js';
 
 /**
  * Telegram: a bot the person made with
@@ -47,7 +47,7 @@ export const TELEGRAM_TOKEN_MAX_CHARS = 160;
  * token, or hand the bot already there a new one (after a revoke).
  */
 export const linkTelegramSchema = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   token: z.string().trim().max(TELEGRAM_TOKEN_MAX_CHARS).regex(TELEGRAM_TOKEN_PATTERN),
   label: z.string().trim().max(TELEGRAM_LABEL_MAX).optional(),
 });
@@ -59,7 +59,7 @@ export type LinkTelegramDto = z.infer<typeof linkTelegramSchema>;
  * answers them on this Telegram bot; null for none.
  */
 export const updateTelegramAccountSchema = z.object({
-  answeringBotId: uuidSchema.nullable(),
+  answeringBotId: botIdSchema.nullable(),
 });
 
 export type UpdateTelegramAccountDto = z.infer<typeof updateTelegramAccountSchema>;

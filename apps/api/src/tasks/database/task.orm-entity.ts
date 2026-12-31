@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import {
   IDEMPOTENCY_KEY_MAX,
   TASK_BLOCKED_REASON_MAX,
@@ -6,6 +7,7 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   TASK_TITLE_MAX,
+  type TaskId,
   type TaskOrigin,
   type TaskPriority,
   type TaskStatus,
@@ -61,13 +63,13 @@ import {
 })
 export class TaskOrmEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: TaskId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  projectId!: string;
+  projectId!: ProjectId;
 
   @Column({ type: 'uuid', nullable: true })
   milestoneId!: string | null;
@@ -122,7 +124,7 @@ export class TaskOrmEntity {
   idempotencyKey!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   /** Who made it: the person, or an agent working for them. */
   @Column({ type: 'varchar', length: 16, default: 'person' })

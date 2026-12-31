@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * A partial update of the caller's own profile. `undefined` leaves a field
@@ -10,7 +11,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * rather than being filtered out somewhere downstream.
  */
 export class UpdateProfileCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly firstName?: string;
   readonly lastName?: string;
   readonly phone?: string | null;

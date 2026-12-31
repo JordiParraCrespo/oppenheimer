@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { IDEMPOTENCY_KEY_MAX, MILESTONE_NAME_MAX } from '@oppenheimer/shared';
 import {
   Check,
@@ -34,10 +35,10 @@ export class MilestoneOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  projectId!: string;
+  projectId!: ProjectId;
 
   @Column({ type: 'varchar', length: MILESTONE_NAME_MAX })
   name!: string;
@@ -49,7 +50,7 @@ export class MilestoneOrmEntity {
   targetDate!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   /** Goes up on every write, as a task's does. */
   @Column({ type: 'integer', default: 1 })

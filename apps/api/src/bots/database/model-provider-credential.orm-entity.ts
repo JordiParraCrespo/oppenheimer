@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { MODEL_PROVIDERS } from '@oppenheimer/shared';
 import {
   Check,
@@ -31,7 +32,7 @@ export class ModelProviderCredentialOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16 })
   provider!: string;
@@ -55,7 +56,7 @@ export class ModelProviderCredentialOrmEntity {
   spentAt!: Date | null;
 
   @Column({ type: 'uuid', nullable: true })
-  updatedByUserId!: string | null;
+  updatedByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 
 const api = vi.hoisted(() => ({
   createTeam: vi.fn(),
@@ -48,7 +49,7 @@ describe('WorkspaceAuthGateway', () => {
     api.createTeam.mockResolvedValue(workspace);
     const result = await gateway.create(headers, {
       name: 'Engineering',
-      organizationId: 'org1',
+      organizationId: testId('org1'),
     });
     expect(result.id).toBe('team1');
     expect(api.createTeam).toHaveBeenCalledWith(
@@ -92,7 +93,7 @@ describe('WorkspaceAuthGateway', () => {
   describe('listForOrganization', () => {
     it('passes the organizationId query when provided', async () => {
       api.listOrganizationTeams.mockResolvedValue([workspace]);
-      const result = await gateway.listForOrganization(headers, 'org1');
+      const result = await gateway.listForOrganization(headers, testId('org1'));
       expect(result).toHaveLength(1);
       expect(api.listOrganizationTeams).toHaveBeenCalledWith(
         expect.objectContaining({ query: { organizationId: 'org1' } }),
@@ -127,7 +128,7 @@ describe('WorkspaceAuthGateway', () => {
 
   it('adds a workspace member', async () => {
     api.addTeamMember.mockResolvedValue(workspaceMember);
-    const result = await gateway.addMember(headers, 'team1', 'u1');
+    const result = await gateway.addMember(headers, 'team1', testId('u1'));
     expect(result.userId).toBe('u1');
     expect(api.addTeamMember).toHaveBeenCalledWith(
       expect.objectContaining({ body: { teamId: 'team1', userId: 'u1' } }),
@@ -136,7 +137,7 @@ describe('WorkspaceAuthGateway', () => {
 
   it('removes a workspace member and resolves void', async () => {
     api.removeTeamMember.mockResolvedValue({ success: true });
-    await expect(gateway.removeMember(headers, 'team1', 'u1')).resolves.toBeUndefined();
+    await expect(gateway.removeMember(headers, 'team1', testId('u1'))).resolves.toBeUndefined();
     expect(api.removeTeamMember).toHaveBeenCalledWith(
       expect.objectContaining({ body: { teamId: 'team1', userId: 'u1' } }),
     );

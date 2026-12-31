@@ -1,4 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import type {
   SlackChannelAccess,
@@ -24,9 +26,9 @@ const APP = 'acct-1';
 
 function routine(name: string, trigger: Parameters<typeof triggerFromInput>[0], account = APP) {
   return AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name,
     prompt: 'Look at it.',
     triggers: [triggerFromInput(trigger, 0, account)],
@@ -85,8 +87,8 @@ function setup(
 
 const event = (cause: 'revoked' | 'removed' | 'left_channel', channel: string | null) => ({
   aggregateId: APP,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
   cause,
   channel,
 });

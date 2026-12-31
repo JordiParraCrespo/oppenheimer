@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
 import { FindSessionQuery } from '../../../../../sessions/queries/find-session/find-session.query';
 import {
@@ -18,7 +19,7 @@ export class BotHostTargetResolver {
   constructor(private readonly queryBus: QueryBus) {}
 
   /** The call's host, without checking it is the owner's: for hooks after `normalize`. */
-  idOf(input: { host_id?: string }, context: BotToolCallContext): string {
+  idOf(input: { host_id?: HostId }, context: BotToolCallContext): HostId {
     const hostId = input.host_id ?? context.homeHostId;
     if (!hostId) {
       throw new BotToolRefusal(promptText('sessions/tools-host.id-of'));
@@ -31,7 +32,7 @@ export class BotHostTargetResolver {
    * raised: a made-up or someone else's host id is refused, so the owner is
    * never asked to approve a call to a host that is not theirs.
    */
-  async usable(input: { host_id?: string }, context: BotToolCallContext): Promise<string> {
+  async usable(input: { host_id?: HostId }, context: BotToolCallContext): Promise<HostId> {
     const hostId = this.idOf(input, context);
     const found = await this.queryBus
       .execute(new FindHostQuery({ scope: context.owner, hostId }))
@@ -44,7 +45,7 @@ export class BotHostTargetResolver {
   }
 
   /** The host's name as the owner sees it, or its id when it cannot be read. */
-  async name(context: BotToolCallContext, hostId: string): Promise<string> {
+  async name(context: BotToolCallContext, hostId: HostId): Promise<string> {
     const overview = await this.queryBus
       .execute<FindHostQuery, { host: { name: string } }>(
         new FindHostQuery({ scope: context.owner, hostId }),
@@ -56,10 +57,10 @@ export class BotHostTargetResolver {
   /** The host a session runs on, for a tool that names only the session; null when it has none or cannot be read. */
   async ofSession(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
   ): Promise<{ id: string; name: string } | null> {
     const session = await this.queryBus
-      .execute<FindSessionQuery, { hostId: string | null }>(
+      .execute<FindSessionQuery, { hostId: HostId | null }>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       )
       .catch(() => null);

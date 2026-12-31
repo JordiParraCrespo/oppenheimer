@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 
 /**
  * Raised when a live session's unattended check confirms it is still quiet
@@ -6,8 +7,8 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * `session.changed` so connected consoles refresh right on time, and future
  * push/channel consumers can subscribe to the same event.
  */
-export class SessionUnattendedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionUnattendedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   readonly key: string;
   readonly since: string;
 

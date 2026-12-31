@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -32,7 +33,7 @@ export class FindApiTokensHttpController {
     description: 'Secrets are never returned — only the display prefix and metadata.',
   })
   @ApiResponse({ status: 200, type: [ApiTokenResponseDto] })
-  async findAll(@CurrentUser('id') userId: string): Promise<ApiTokenResponseDto[]> {
+  async findAll(@CurrentUser('id') userId: UserId): Promise<ApiTokenResponseDto[]> {
     const tokens = await this.queryBus.execute<FindApiTokensQuery, ApiTokenEntity[]>(
       new FindApiTokensQuery({ userId }),
     );

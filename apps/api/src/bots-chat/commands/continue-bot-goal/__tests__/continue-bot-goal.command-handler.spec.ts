@@ -1,4 +1,3 @@
-import { Duration, systemClock } from '@oppenheimer/backend-core';
 /**
  * A turn of a goal ended, with no limit of continuations.
  * What breaks this: a goal ending on a failed or stopped
@@ -9,8 +8,10 @@ import { Duration, systemClock } from '@oppenheimer/backend-core';
  * answered being continued anyway; a goal going on for an owner who left
  * the workspace. Queuing the continuation itself is the resolver's spec.
  */
-
+import { Duration, systemClock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import {
   botGoalRepositoryFake,
@@ -33,9 +34,9 @@ import { ContinueBotGoalCommand } from '../continue-bot-goal.command';
 import { ContinueBotGoalCommandHandler } from '../continue-bot-goal.command-handler';
 
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -47,8 +48,8 @@ function goal(props: Partial<BotGoalProps> = {}, id = 'goal-1'): BotGoalEntity {
   return BotGoalEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Get the release branch green',
       limit: null,

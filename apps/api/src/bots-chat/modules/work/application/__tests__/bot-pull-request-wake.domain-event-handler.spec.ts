@@ -5,6 +5,8 @@
  * with no pull request and events that wake nobody are dropped before any read.
  * What each wake does is `wake-on-pull-request.command-handler.spec.ts`.
  */
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
 import { WakeOnPullRequestCommand } from '../../commands/wake-on-pull-request/wake-on-pull-request.command';
@@ -27,7 +29,7 @@ function harness(ids: string[], execute = vi.fn(async (_command: unknown) => und
 const event = (overrides: Record<string, unknown> = {}) =>
   ({
     aggregateId: 'evt-1',
-    organizationId: 'org-acme',
+    organizationId: testId<OrganizationId>('org-acme'),
     source: 'github',
     eventType: 'check_failed',
     subjectRef: '821374923',

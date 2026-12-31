@@ -1,5 +1,7 @@
+import type { HostId, ProjectId, SessionId } from '@oppenheimer/shared';
 import { costOf } from '@oppenheimer/shared/pricing';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type AnalyticsSessionRow,
   type AnalyticsSources,
@@ -18,9 +20,24 @@ const DAYS = ['2026-12-04'];
 
 // s1 and s2 share one account (a host's Claude Code) in different projects;
 // s3 is a cloud session in s1's project, on no host and no plan reading.
-const S1 = { sessionId: 's1', projectId: 'web', hostId: 'host-a', agent: 'claude-code' };
-const S2 = { sessionId: 's2', projectId: 'mobile', hostId: 'host-a', agent: 'claude-code' };
-const S3 = { sessionId: 's3', projectId: 'web', hostId: null, agent: 'claude-code' };
+const S1 = {
+  sessionId: testId<SessionId>('s1'),
+  projectId: testId<ProjectId>('web'),
+  hostId: testId<HostId>('host-a'),
+  agent: 'claude-code',
+};
+const S2 = {
+  sessionId: testId<SessionId>('s2'),
+  projectId: testId<ProjectId>('mobile'),
+  hostId: testId<HostId>('host-a'),
+  agent: 'claude-code',
+};
+const S3 = {
+  sessionId: testId<SessionId>('s3'),
+  projectId: testId<ProjectId>('web'),
+  hostId: null,
+  agent: 'claude-code',
+};
 
 const tokens = (
   session: typeof S1 | typeof S3,
@@ -56,7 +73,7 @@ const tool = (
 ): ToolTotal => ({ ...session, tool: name, calls, errors });
 
 const reading = (iso: string, usedPercent: number): PlanReading => ({
-  hostId: 'host-a',
+  hostId: testId('host-a'),
   agent: 'claude-code',
   window: 'seven_day',
   observedAt: at(iso),
@@ -90,7 +107,7 @@ describe('analyticsPeriod', () => {
         readings: [reading('2026-12-04T09:50:00Z', 10), reading('2026-12-04T10:20:00Z', 14)],
       }),
       DAYS,
-      'web',
+      testId('web'),
     );
     expect(period.sessions.map((row) => row.sessionId)).toEqual(['s1']);
     expect(period.totals.sevenDayPercent).toBeCloseTo(3);
@@ -110,10 +127,10 @@ describe('analyticsPeriod', () => {
       null,
     );
     const byId = new Map(period.sessions.map((row) => [row.sessionId, row]));
-    expect(byId.get('s1')?.sevenDayPercent).toBe(0);
-    expect(byId.get('s3')?.sevenDayPercent).toBeNull();
+    expect(byId.get(testId('s1'))?.sevenDayPercent).toBe(0);
+    expect(byId.get(testId('s3'))?.sevenDayPercent).toBeNull();
     // Only the weekly window was read: the 5-hour one is unknown, not 0.
-    expect(byId.get('s1')?.fiveHourPercent).toBeNull();
+    expect(byId.get(testId('s1'))?.fiveHourPercent).toBeNull();
   });
 
   // A model the price table lacks is "no price", never $0: its tokens count,
@@ -127,7 +144,11 @@ describe('analyticsPeriod', () => {
       null,
     );
     const byId = new Map(period.sessions.map((row) => [row.sessionId, row]));
-    expect(byId.get('s3')).toMatchObject({ costUsd: null, unpricedTokens: 500, tokens: 500 });
+    expect(byId.get(testId('s3'))).toMatchObject({
+      costUsd: null,
+      unpricedTokens: 500,
+      tokens: 500,
+    });
     expect(period.unpricedModels).toEqual(['some-new-model']);
     expect(period.totals).toMatchObject({ tokens: 600_500, unpricedTokens: 500 });
     expect(period.totals.costUsd).toBe('3');
@@ -201,7 +222,7 @@ describe('analyticsPeriod', () => {
 });
 
 const botSpend = (model: string, over: Partial<BotSpendHour> = {}): BotSpendHour => ({
-  botId: 'bot-1',
+  botId: testId('bot-1'),
   day: '2026-12-04',
   model,
   messages: 1,
@@ -297,7 +318,7 @@ describe('analyticsPeriod, by source', () => {
     const period = analyticsPeriod(
       sources({ tokens: [tokens(S1, 'claude-opus-4-5', 100)] }),
       DAYS,
-      'web',
+      testId('web'),
     );
     expect(period.bySource.bots).toBeNull();
     expect(period.totals.tokens).toBe(100);
@@ -341,8 +362,8 @@ describe('sumTotals', () => {
   // one whose tokens have no price, the total is unknown, not $0.
   it('reads a total as unpriced when no row with tokens had a price', () => {
     const totals = sumTotals([
-      { ...row('a'), tokens: 500, unpricedTokens: 500, costUsd: null },
-      { ...row('b'), attendedSeconds: 30 },
+      { ...row(testId('a')), tokens: 500, unpricedTokens: 500, costUsd: null },
+      { ...row(testId('b')), attendedSeconds: 30 },
     ]);
     expect(totals.costUsd).toBeNull();
     expect(sumTotals([]).costUsd).toBe('0');
@@ -355,8 +376,8 @@ describe('rollUp', () => {
   it('counts a session in every group that holds it', () => {
     const groups = rollUp(
       [
-        { ...row('s1'), attendedSeconds: 60 },
-        { ...row('s2'), attendedSeconds: 30 },
+        { ...row(testId('s1')), attendedSeconds: 60 },
+        { ...row(testId('s2')), attendedSeconds: 30 },
       ],
       (session) => (session.sessionId === 's1' ? ['t1', 't2', 't1'] : ['t1']),
     );
@@ -365,10 +386,10 @@ describe('rollUp', () => {
   });
 });
 
-function row(sessionId: string): AnalyticsSessionRow {
+function row(sessionId: SessionId): AnalyticsSessionRow {
   return {
     sessionId,
-    projectId: 'web',
+    projectId: testId('web'),
     attendedSeconds: 0,
     openSeconds: 0,
     tokens: 0,

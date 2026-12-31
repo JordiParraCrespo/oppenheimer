@@ -3,6 +3,7 @@ import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   type CredentialScopeFake,
   credentialScopeFake,
@@ -37,9 +38,9 @@ function contextFor(
 
 function sessionFor(user: Record<string, unknown>): VerifiedSession {
   return {
-    session: { id: 'session-1', userId: 'user-1', activeOrganizationId: 'org-1' },
+    session: { id: 'session-1', userId: testId('user-1'), activeOrganizationId: 'org-1' },
     user: {
-      id: 'user-1',
+      id: testId('user-1'),
       email: 'someone@example.com',
       isActive: true,
       banned: false,
@@ -58,9 +59,9 @@ const noTenant = () => requestTenantFake({ stamp: () => ({ organizationId: null 
 const apiToken: ScopeContext = {
   kind: 'api-token',
   credentialId: 'token-1',
-  userId: 'user-1',
+  userId: testId('user-1'),
   owner: {
-    id: 'user-1',
+    id: testId('user-1'),
     email: 'someone@example.com',
     firstName: 'Some',
     lastName: 'One',
@@ -69,7 +70,7 @@ const apiToken: ScopeContext = {
     emailVerified: true,
   },
   scopes: ['organizations:read'],
-  resourceScope: toResourceScope(['org-1']),
+  resourceScope: toResourceScope([testId('org-1')]),
   expiresAt: null,
   issuedAt: new Date(0),
   mintingBounds: { expiresAt: null, ipAllowlist: null },

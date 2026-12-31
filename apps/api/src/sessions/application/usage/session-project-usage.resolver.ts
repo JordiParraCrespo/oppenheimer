@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { ProjectUsagePort } from '../../../projects/application/project-usage.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
@@ -20,7 +21,7 @@ export class SessionProjectUsage implements ProjectUsagePort {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  async hasUnresolvedSessions(scope: AccessScope, projectId: string): Promise<boolean> {
+  async hasUnresolvedSessions(scope: AccessScope, projectId: ProjectId): Promise<boolean> {
     return (await this.sessions.countUnresolvedForProject(scope, projectId)) > 0;
   }
 }

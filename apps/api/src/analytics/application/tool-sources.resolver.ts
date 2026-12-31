@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { analyticsDays, previousPlanStatsPeriod } from '@oppenheimer/shared';
+import {
+  analyticsDays,
+  type OrganizationId,
+  type ProjectId,
+  previousPlanStatsPeriod,
+  type UserId,
+} from '@oppenheimer/shared';
 import { BOT_LEDGER_READER } from '../../bots-chat/bots-chat.di-tokens';
 import type { BotLedgerReader } from '../../bots-chat/database/bot-ledger.repository.port';
 import type {
@@ -10,12 +16,12 @@ import { SESSION_ANALYTICS_READER } from '../../sessions/sessions.di-tokens';
 import { type ToolReport, type ToolRows, toolReport } from '../domain/tool-analytics.policy';
 
 export interface ToolRangeAsked {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   from: string;
   to: string;
   timeZone: string;
-  projectId: string | null;
+  projectId: ProjectId | null;
 }
 
 export interface ToolSources {

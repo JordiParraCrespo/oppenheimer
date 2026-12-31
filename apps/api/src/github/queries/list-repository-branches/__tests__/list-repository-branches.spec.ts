@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   githubAppFake,
@@ -41,8 +42,8 @@ const BEFORE_DELETE: GithubBranchListing = {
 const AFTER_DELETE: GithubBranchListing = LISTING;
 
 const scope: AccessScope = {
-  userId: 'ana',
-  organizationId: 'org-acme',
+  userId: testId('ana'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -50,12 +51,12 @@ const scope: AccessScope = {
 
 const installation = GithubInstallationEntity.connect(
   {
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     githubInstallationId: 45678901,
     accountLogin: 'acme-labs',
     accountType: 'Organization',
     repositorySelection: 'selected',
-    installedByUserId: 'ana',
+    installedByUserId: testId('ana'),
     suspendedAt: null,
   },
   new Date('2026-09-01T09:00:00Z'),

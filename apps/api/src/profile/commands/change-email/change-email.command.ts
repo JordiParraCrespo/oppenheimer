@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * Carries the request headers for the same reason `ChangePasswordCommand` does: Better Auth
@@ -7,7 +8,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  */
 export class ChangeEmailCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly userId: string;
+  readonly userId: UserId;
   readonly newEmail: string;
   /** The client's own screen to return to once the link is followed. */
   readonly callbackURL?: string;

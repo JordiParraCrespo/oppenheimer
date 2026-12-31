@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+
 /**
  * Whether a host assertion's `jti` was burned **before** the cache moved its
  * keys under `cache:` (#162), when the marker was written unprefixed as
@@ -10,5 +12,5 @@
  * `HostAssertionResolver.burn` then.
  */
 export interface LegacyReplayMarkerPort {
-  isBurned(hostId: string, jti: string): Promise<boolean>;
+  isBurned(hostId: HostId, jti: string): Promise<boolean>;
 }

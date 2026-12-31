@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -24,9 +25,9 @@ describe('a pairing WhatsApp number’s answer', () => {
     ['shows none from the instant it expires', Duration.milliseconds(0), null],
   ])('%s', async (_, before, qr) => {
     const account = WhatsappAccountEntity.link({
-      organizationId: 'org-1',
-      userId: 'ana',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      userId: testId('ana'),
+      hostId: testId('host-1'),
       label: 'Spare',
     });
     const now = EXPIRES.subtract(before);
@@ -40,7 +41,7 @@ describe('a pairing WhatsApp number’s answer', () => {
     const [answer] = await new FindWhatsappAccountsHttpController(
       queryBusFake((query: FindWhatsappAccountsQuery) => handler.execute(query)),
       new WhatsappAccountResponseMapper(),
-    ).find(emptyScope('ana', 'org-1'));
+    ).find(emptyScope(testId('ana'), testId('org-1')));
 
     expect(answer).toMatchObject({
       id: account.id,

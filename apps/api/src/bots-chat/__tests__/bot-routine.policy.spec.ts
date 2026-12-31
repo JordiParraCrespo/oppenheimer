@@ -6,6 +6,7 @@
  * are the integration suite's.
  */
 import { AUTOMATION_SKIP_REASONS } from '@oppenheimer/shared/automations';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type RoutineActivity,
   routineActivityLine,
@@ -16,9 +17,9 @@ import {
 function activity(overrides: Partial<RoutineActivity> = {}): RoutineActivity {
   return {
     id: '0b6f3c9e-6a1e-4d55-9f1e-6a7b2c3d4e5f',
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    automationId: 'automation-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    automationId: testId('automation-1'),
     runId: null,
     name: 'Morning PR digest',
     activity: 'saved',
@@ -57,7 +58,7 @@ describe('routineFailureLineId', () => {
   it('gives every run a rate limit refuses in one hour of one routine the same line', () => {
     const first = routineFailureLineId(
       'event-1',
-      'automation-1',
+      testId('automation-1'),
       'automation_rate_limited',
       at('2026-11-03T09:01:00Z'),
     );
@@ -67,7 +68,7 @@ describe('routineFailureLineId', () => {
     expect(
       routineFailureLineId(
         'event-2',
-        'automation-1',
+        testId('automation-1'),
         'automation_rate_limited',
         at('2026-11-03T09:59:59Z'),
       ),
@@ -77,26 +78,26 @@ describe('routineFailureLineId', () => {
   it('starts a new line for the next hour, another routine, or the other cap', () => {
     const first = routineFailureLineId(
       'event-1',
-      'automation-1',
+      testId('automation-1'),
       'automation_rate_limited',
       at('2026-11-03T09:01:00Z'),
     );
     const others = [
       routineFailureLineId(
         'e',
-        'automation-1',
+        testId('automation-1'),
         'automation_rate_limited',
         at('2026-11-03T10:00:00Z'),
       ),
       routineFailureLineId(
         'e',
-        'automation-2',
+        testId('automation-2'),
         'automation_rate_limited',
         at('2026-11-03T09:01:00Z'),
       ),
       routineFailureLineId(
         'e',
-        'automation-1',
+        testId('automation-1'),
         'workspace_rate_limited',
         at('2026-11-03T09:01:00Z'),
       ),
@@ -107,7 +108,7 @@ describe('routineFailureLineId', () => {
   it('keeps every other failure its own line, keyed by its event', () => {
     for (const reason of ['missed', 'agent_unavailable', 'expired']) {
       expect(
-        routineFailureLineId('event-7', 'automation-1', reason, at('2026-11-03T09:00:00Z')),
+        routineFailureLineId('event-7', testId('automation-1'), reason, at('2026-11-03T09:00:00Z')),
       ).toBe('event-7');
     }
   });

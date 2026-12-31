@@ -1,3 +1,5 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../__tests__/store-fakes.spec-support';
 import { BotMemoryClearRegistry } from '../application/bot-memory-clear.registry';
 import { botMemoryClearRepositoryFake } from './bots-ports.spec-support';
@@ -8,7 +10,7 @@ import { botMemoryClearRepositoryFake } from './bots-ports.spec-support';
  * done, while the last dream stays and its undo brings them back.
  */
 describe('BotMemoryClearRegistry', () => {
-  const bot = { organizationId: 'org-1', botId: 'bot-1' };
+  const bot = { organizationId: testId<OrganizationId>('org-1'), botId: testId<BotId>('bot-1') };
 
   it('runs every contribution once, in order, in the clear’s own transaction', async () => {
     const ran: string[] = [];

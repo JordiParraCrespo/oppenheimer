@@ -1,4 +1,5 @@
 import type {
+  ProjectId,
   SessionAgentId,
   SessionAgentReport,
   SessionDecision,
@@ -38,6 +39,7 @@ import {
   type ObservedAgentState,
   SESSION_FIRST_PROMPT_EVENT_KIND,
 } from '@oppenheimer/shared/protocol';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 
 /**
  * The fold: `(fold, event) → fold`.
@@ -389,7 +391,7 @@ export interface SessionFold {
    * The project the session is listed under, once a move has said so. Null in a
    * fold that has seen no move, where the row's own `projectId` stands.
    */
-  projectId: string | null;
+  projectId: ProjectId | null;
   /**
    * The close owed to the host, or null. Folded rather than read off the log, so the
    * console's "Deleting…" and the hello reconciliation read a column, never a walk.
@@ -504,6 +506,11 @@ function stringField(payload: unknown, field: string): string | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const value = (payload as Record<string, unknown>)[field];
   return typeof value === 'string' && value.trim() ? value : null;
+}
+
+function projectIdField(payload: unknown, field: string): ProjectId | null {
+  const value = stringField(payload, field);
+  return isProjectId(value) ? value : null;
 }
 
 /** A `session.visibility_set` payload's `hidden`, or null when it carries none. */
@@ -769,8 +776,8 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // `{ from, to }`; an entry written before the payload was settled carries
       // `{ projectId, fromProjectId }`, and a replay still has to read it.
       next.projectId =
-        stringField(event.payload, 'to') ??
-        stringField(event.payload, 'projectId') ??
+        projectIdField(event.payload, 'to') ??
+        projectIdField(event.payload, 'projectId') ??
         next.projectId;
       return next;
     case SESSION_EVENT_KINDS.CWD_SET:

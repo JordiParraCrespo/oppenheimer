@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
+import { type BotId, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatResolver } from '../../application/whatsapp-chat.resolver';
 import {
@@ -77,7 +77,7 @@ export class AllowWhatsappChatCommandHandler
   private async update(
     grant: WhatsappChatGrantEntity,
     chatName: string | null,
-    botId: string | null | undefined,
+    botId: BotId | null | undefined,
   ): Promise<AggregateID> {
     grant.seenAs(chatName);
     if (botId !== undefined) grant.answerAs(botId, this.clock.now().toDate());

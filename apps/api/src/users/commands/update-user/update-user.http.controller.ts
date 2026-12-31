@@ -11,7 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { AbilityRequest } from '../../../auth/application/ability.port';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -59,8 +59,8 @@ export class UpdateUserHttpController {
   })
   async update(
     @Req() request: AbilityRequest,
-    @CurrentUser('id') actorId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: UserId,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: UpdateUserRequest,
   ): Promise<UserResponseDto> {
     // Load before writing: checking after the command would authorize a write
@@ -70,7 +70,7 @@ export class UpdateUserHttpController {
     );
     assertCanAccessUser(request, 'update', target);
 
-    const userId = await this.commandBus.execute<UpdateUserCommand, AggregateID>(
+    const userId = await this.commandBus.execute<UpdateUserCommand, UserId>(
       new UpdateUserCommand({ ...body, userId: id, actorId }),
     );
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(

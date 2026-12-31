@@ -10,9 +10,13 @@ import { AppError, Clock } from '@oppenheimer/backend-core';
 import {
   BOT_MEMORY_LOG_IN_PROMPT_CHARS,
   BOT_MEMORY_PROFILE_IN_PROMPT_CHARS,
+  type BotId,
   botModelContextWindow,
   botTakesImages,
+  type HostId,
   isChannelOrigin,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { CLAUDE_LEVELS } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
@@ -371,8 +375,8 @@ export class BotTurnContextResolver {
    */
   private async hostTurn(
     turn: BotTurnEntity,
-    botId: string,
-    hostId: string | null,
+    botId: BotId,
+    hostId: HostId | null,
     guest: boolean,
   ): Promise<NonNullable<BotTurnContext['host']>> {
     const home = botHomeName(botId);
@@ -399,7 +403,7 @@ export class BotTurnContextResolver {
    * What the bot's owner wrote about themselves in Settings → Memory, or
    * nothing: a bot with no owner has nobody to read about.
    */
-  private async aboutOf(organizationId: string, ownerId: string | null): Promise<string> {
+  private async aboutOf(organizationId: OrganizationId, ownerId: UserId | null): Promise<string> {
     if (!ownerId) return '';
     return (await this.people.find(organizationId, ownerId)).about;
   }

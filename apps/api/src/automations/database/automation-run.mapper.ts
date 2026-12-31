@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { AutomationId, HostId, ProjectId, SessionId } from '@oppenheimer/shared';
 import {
   AUTOMATION_RUN_CAUSES,
   AUTOMATION_RUN_OUTCOMES,
@@ -15,7 +16,13 @@ import { AutomationRunEntity, type RunWebhookPayload } from '../domain/runs/auto
 import { persistedCauseSummaryOf } from '../domain/runs/run-cause.policy';
 import type { AutomationRunOrmEntity } from './automation-run.orm-entity';
 
-type Json = Record<string, unknown>;
+/** A row of the runs read model's select: its ids, and the rest as the driver sent it. */
+export interface RunReadRow extends Record<string, unknown> {
+  automationId: AutomationId;
+  projectId: ProjectId | null;
+  sessionId: SessionId | null;
+  hostId: HostId | null;
+}
 
 /**
  * A stored value narrowed to its vocabulary, failing closed: the columns carry
@@ -119,14 +126,14 @@ export class AutomationRunMapper {
    * A raw row of the runs read model (`AutomationRunRepository`'s one select)
    * into its typed shape. The status is already derived in SQL.
    */
-  readModelOf(row: Json): RunReadModel {
+  readModelOf(row: RunReadRow): RunReadModel {
     const turnState = textOf(row.turnState);
     return {
       id: String(row.id),
-      automationId: String(row.automationId),
+      automationId: row.automationId,
       automationName: String(row.automationName ?? ''),
       automationDeleted: row.automationDeletedAt !== null && row.automationDeletedAt !== undefined,
-      projectId: textOf(row.projectId),
+      projectId: row.projectId ?? null,
       status: known<AutomationRunStatus>(AUTOMATION_RUN_STATUSES, row.status, 'status'),
       outcome: known<AutomationRunOutcome>(AUTOMATION_RUN_OUTCOMES, row.outcome, 'outcome'),
       skipReason: row.skipReason
@@ -134,14 +141,14 @@ export class AutomationRunMapper {
         : null,
       cause: known<AutomationRunCause>(AUTOMATION_RUN_CAUSES, row.cause, 'cause'),
       causeSummary: persistedCauseSummaryOf(row.causeSummary),
-      sessionId: textOf(row.sessionId),
+      sessionId: row.sessionId ?? null,
       sessionName: textOf(row.sessionName),
       sessionNamed: row.sessionNameSource !== null && row.sessionNameSource !== undefined,
       branch: textOf(row.branch),
       revisionNumber: Number(row.revisionNumber),
       agent: textOf(row.agent),
       model: textOf(row.model),
-      hostId: textOf(row.hostId),
+      hostId: row.hostId ?? null,
       createdAt: required(date(row.createdAt), 'creation time'),
       scheduledFor: date(row.scheduledFor),
       dispatchedAt: date(row.dispatchedAt),

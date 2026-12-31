@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionAnalyticsRepository } from '../database/session-analytics.repository';
@@ -24,12 +26,12 @@ describe('sessions: activity read (integration)', () => {
   let dataSource: DataSource;
   let reader: SessionAnalyticsRepository;
 
-  const organizationId = randomUUID();
+  const organizationId = newId<OrganizationId>();
   const otherOrganizationId = randomUUID();
   const projectId = randomUUID();
-  const otherProjectId = randomUUID();
+  const otherProjectId = newId<ProjectId>();
   const foreignProjectId = randomUUID();
-  const userId = randomUUID();
+  const userId = newId<UserId>();
   const hostId = randomUUID();
   const busy = randomUUID();
   const quiet = randomUUID();
@@ -315,7 +317,7 @@ describe('sessions: activity read (integration)', () => {
   });
 
   it('reads every session past one batch, each with its own events', async () => {
-    const crowded = randomUUID();
+    const crowded = newId<OrganizationId>();
     const crowdedProject = randomUUID();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Busy', $2)`,

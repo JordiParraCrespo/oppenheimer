@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { CloudAgentCredentialMapper } from '../database/cloud-agent-credential.mapper';
@@ -16,10 +17,10 @@ import { CloudAgentCredentialEntity } from '../domain/cloud-agent-credential.ent
 describe('cloud agents (integration)', () => {
   let dataSource: DataSource;
   let credentials: CloudAgentCredentialRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (user: string): AccessScope => ({
+  const scopeOf = (user: UserId): AccessScope => ({
     userId: user,
     organizationId,
     teamIds: [],
@@ -46,8 +47,8 @@ describe('cloud agents (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -56,7 +57,7 @@ describe('cloud agents (integration)', () => {
   }
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -64,7 +65,7 @@ describe('cloud agents (integration)', () => {
     userId = await insertUser();
   });
 
-  const key = (user: string, hint: string) =>
+  const key = (user: UserId, hint: string) =>
     CloudAgentCredentialEntity.connect({
       organizationId,
       userId: user,

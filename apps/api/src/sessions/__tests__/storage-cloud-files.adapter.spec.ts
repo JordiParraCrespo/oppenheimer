@@ -1,7 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import type { StorageService } from '@oppenheimer/backend-storage';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { StorageCloudFilesAdapter } from '../infrastructure/storage-cloud-files.adapter';
 
 /**
@@ -34,7 +36,10 @@ function adapter(cache = memoryCacheFake()) {
   return { files: new StorageCloudFilesAdapter(storage, cache, config), objects, cache };
 }
 
-const owner = { organizationId: 'org-1', sessionId: 'session-1' };
+const owner = {
+  organizationId: testId<OrganizationId>('org-1'),
+  sessionId: testId<SessionId>('session-1'),
+};
 const png = { mediaType: 'image/png' as const, data: Buffer.from([0x89, 0x50, 0x4e, 0x47]) };
 
 describe('StorageCloudFilesAdapter', () => {

@@ -8,6 +8,9 @@ import { randomUUID } from 'node:crypto';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import type { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { AccountSelectingRequest } from '../domain/acting-account.types';
 import { accountSelection } from '../infrastructure/account-selection.adapter';
 import { multiCookieName, signCookieValue } from '../infrastructure/device-cookies.util';
@@ -15,8 +18,8 @@ import type { DeviceSessions } from '../infrastructure/device-sessions.adapter';
 
 const SECRET = 'unit-test-secret';
 const MAIN = 'better-auth.session_token';
-const ALICE = randomUUID();
-const BOB = randomUUID();
+const ALICE = newId<UserId>();
+const BOB = newId<UserId>();
 const ALICE_TOKEN = 'AliceToken0123456789abcdefABCDEF';
 const BOB_TOKEN = 'BobToken0123456789abcdefABCDEFgh';
 
@@ -68,7 +71,7 @@ async function run(
   return { request, response, passed, refused };
 }
 
-const named = (userId: string) => ({ 'x-oppenheimer-account': userId });
+const named = (userId: UserId) => ({ 'x-oppenheimer-account': userId });
 
 describe('account selection', () => {
   it('leaves a request that names no account to the main cookie, untouched', async () => {
@@ -143,7 +146,7 @@ describe('account selection', () => {
   // Breaks when an unknown account falls back to the default: a stale tab
   // would act as whoever the main cookie is.
   it('refuses an account with no session on the device with AUTH_003', async () => {
-    const { request, passed, refused } = await run({ headers: named(randomUUID()) });
+    const { request, passed, refused } = await run({ headers: named(newId()) });
     expect(passed).toBe(false);
     expect(refused[0]).toMatchObject({ code: 'AUTH_003' });
     expect(request.actingAccount).toBeUndefined();
@@ -169,7 +172,7 @@ describe('account selection', () => {
 
   it('refuses a malformed account with AUTH_004 before reading any session', async () => {
     const ownerOf = vi.fn(async () => null);
-    const { refused } = await run({ headers: named('not-a-user') }, sessions({ ownerOf }));
+    const { refused } = await run({ headers: named(testId('not-a-user')) }, sessions({ ownerOf }));
     expect(refused[0]).toMatchObject({ code: 'AUTH_004' });
     expect(ownerOf).not.toHaveBeenCalled();
   });
@@ -209,7 +212,7 @@ describe('account selection', () => {
   // the guard would then read the default from the cookie.
   it('selects from the cookies when the Authorization is not a bearer', async () => {
     const { request, refused } = await run({
-      headers: { ...named(randomUUID()), authorization: 'Basic dXNlcjpwYXNz' },
+      headers: { ...named(newId()), authorization: 'Basic dXNlcjpwYXNz' },
     });
     expect(refused[0]).toMatchObject({ code: 'AUTH_003' });
     expect(request.requestedAccount).toBeUndefined();
@@ -232,7 +235,7 @@ describe('account selection', () => {
   it('ignores the header on the listing of the device’s accounts', async () => {
     const { request, passed } = await run({
       url: '/api/v1/auth/device-accounts',
-      headers: named(randomUUID()),
+      headers: named(newId()),
     });
     expect(passed).toBe(true);
     expect(request.actingAccount).toBeUndefined();

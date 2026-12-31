@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDERS } from '@oppenheimer/shared';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { ModelProviderCredentialResponseMapper } from '../dtos/model-provider-credential-response.mapper';
@@ -21,11 +22,11 @@ const stored = (
     createdAt: extra.createdAt ?? updatedAt,
     updatedAt,
     props: {
-      organizationId: randomUUID(),
+      organizationId: newId(),
       provider,
       sealedKey: Buffer.from('sealed-bytes'),
       keyHint,
-      updatedByUserId: randomUUID(),
+      updatedByUserId: newId(),
       markedDefault,
       position: extra.position ?? 0,
       spentAt: extra.spentAt ?? null,

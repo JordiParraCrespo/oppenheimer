@@ -1,7 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
@@ -25,14 +27,14 @@ import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.qu
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
-const PROJECT_ID = '11111111-1111-4111-8111-111111111111';
+const PROJECT_ID = testId<ProjectId>('11111111-1111-4111-8111-111111111111');
 
 const repository = (githubRepoId: number, fullName: string): WorkspaceRepository => ({
   kind: 'installation',
@@ -70,11 +72,11 @@ const projectHolding = (repositories: ProjectRepositoryProps[]) =>
   ProjectEntity.create({
     id: PROJECT_ID,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       name: 'Website',
       slug: 'website',
       archivedAt: null,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       repositories: repositories.map((row, i) => ({ ...row, isDefault: i === 0 })),
       defaultHostId: null,
       defaultAgent: null,
@@ -140,7 +142,7 @@ function handlerWith({
   return { handler, listings, findOneById, findings, reviews, sessions };
 }
 
-const query = (projectId?: string) =>
+const query = (projectId?: ProjectId) =>
   new FindPullRequestAnalyticsQuery({ scope: SCOPE, range: 'week', timeZone: 'UTC', projectId });
 
 const readRepositories = (listings: ReturnType<typeof handlerWith>['listings']) =>

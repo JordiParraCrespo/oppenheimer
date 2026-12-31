@@ -1,3 +1,4 @@
+import type { BotId } from '@oppenheimer/shared';
 import { promptText } from '../tools/bot-prompt-text.policy';
 
 /**
@@ -37,8 +38,8 @@ export type BotChainVerdict = { allowed: true } | { allowed: false; refusal: str
  * stopped it, and to report back rather than route around it.
  */
 export function checkBotChain(
-  asker: { botId: string; chainDepth: number },
-  targetBotId: string,
+  asker: { botId: BotId; chainDepth: number },
+  targetBotId: BotId,
   state: BotChainState,
   limits: BotChainLimits = BOT_CHAIN_LIMITS,
 ): BotChainVerdict {

@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { TRANSCRIPTION_MODELS, type VoiceProvider, voiceModelFor } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  TRANSCRIPTION_MODELS,
+  type VoiceProvider,
+  voiceModelFor,
+} from '@oppenheimer/shared';
 import { VoiceErrors } from '../../domain/voice.errors';
 import { withoutSilenceHallucinations } from '../../domain/voice-speech.policy';
 import type { VoiceClip } from '../../infrastructure/speech-to-text.port';
@@ -43,7 +48,7 @@ export class VoiceTranscriptionResolver {
   constructor(private readonly registry: SpeechProviderRegistry) {}
 
   async hear(
-    organizationId: string,
+    organizationId: OrganizationId,
     clip: VoiceClip,
     now: Date,
     choice: TranscriptionChoice = AUTOMATIC,

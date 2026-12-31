@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../../../__tests__/integration-services';
 import { PlacesUsageOrmEntity } from '../database/places-usage.orm-entity';
@@ -15,10 +16,10 @@ import { PlacesUsageRepository } from '../database/places-usage.repository';
 describe('places usage (integration)', () => {
   let dataSource: DataSource;
   let usage: PlacesUsageRepository;
-  let organizationId: string;
+  let organizationId: OrganizationId;
 
-  async function newOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function newOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id}`],

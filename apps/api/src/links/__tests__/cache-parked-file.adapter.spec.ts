@@ -1,13 +1,15 @@
+import type { HostId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   CacheParkedFileAdapter,
   STAGED_FILES_PER_OWNER,
 } from '../infrastructure/cache-parked-file.adapter';
 
 const image = {
-  hostId: 'host-a',
-  sessionId: 'session-1',
+  hostId: testId<HostId>('host-a'),
+  sessionId: testId<SessionId>('session-1'),
   mediaType: 'image/png' as const,
   data: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
 };
@@ -17,20 +19,23 @@ describe('CacheParkedFileAdapter', () => {
     const parked = new CacheParkedFileAdapter(memoryCacheFake());
     await parked.park('cmd-1', image);
 
-    await expect(parked.collect('cmd-1', 'host-a')).resolves.toEqual(image);
-    await expect(parked.collect('cmd-1', 'host-a')).resolves.toBeUndefined();
+    await expect(parked.collect('cmd-1', testId('host-a'))).resolves.toEqual(image);
+    await expect(parked.collect('cmd-1', testId('host-a'))).resolves.toBeUndefined();
   });
 
   it('gives another host nothing, and leaves the image for its own', async () => {
     const parked = new CacheParkedFileAdapter(memoryCacheFake());
     await parked.park('cmd-1', image);
 
-    await expect(parked.collect('cmd-1', 'host-b')).resolves.toBeUndefined();
-    await expect(parked.collect('cmd-1', 'host-a')).resolves.toEqual(image);
+    await expect(parked.collect('cmd-1', testId('host-b'))).resolves.toBeUndefined();
+    await expect(parked.collect('cmd-1', testId('host-a'))).resolves.toEqual(image);
   });
 
   describe('staged uploads', () => {
-    const owner = { organizationId: 'org-1', userId: 'user-1' };
+    const owner = {
+      organizationId: testId<OrganizationId>('org-1'),
+      userId: testId<UserId>('user-1'),
+    };
     const png = (byte: number) => ({
       ...owner,
       mediaType: 'image/png' as const,
@@ -45,7 +50,7 @@ describe('CacheParkedFileAdapter', () => {
         /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
       );
       await expect(store.stage(png(1))).resolves.toBe(first);
-      await expect(store.stage({ ...png(1), userId: 'user-2' })).resolves.not.toBe(first);
+      await expect(store.stage({ ...png(1), userId: testId('user-2') })).resolves.not.toBe(first);
     });
 
     it('names the same text staged as two types twice, so neither takes the other’s type', async () => {
@@ -57,8 +62,8 @@ describe('CacheParkedFileAdapter', () => {
 
       expect(asPlain).not.toBe(asCsv);
       const claimed = await store.claim([asCsv as string], owner, {
-        hostId: 'host-1',
-        sessionId: 'session-1',
+        hostId: testId('host-1'),
+        sessionId: testId('session-1'),
       });
       expect(claimed?.[0]?.mediaType).toBe('text/csv');
     });
@@ -77,18 +82,21 @@ describe('CacheParkedFileAdapter', () => {
       const store = new CacheParkedFileAdapter(memoryCacheFake());
       const id = (await store.stage(png(1))) as string;
 
-      const claimed = await store.claim([id], owner, { hostId: 'host-a', sessionId: 's-1' });
+      const claimed = await store.claim([id], owner, {
+        hostId: testId('host-a'),
+        sessionId: testId('s-1'),
+      });
 
       expect(claimed).toHaveLength(1);
       const [{ imageId }] = claimed ?? [];
       expect(imageId).not.toBe(id);
-      await expect(store.collect(imageId as string, 'host-a')).resolves.toMatchObject({
+      await expect(store.collect(imageId as string, testId('host-a'))).resolves.toMatchObject({
         sessionId: 's-1',
         data: png(1).data,
       });
       // Still staged: a create that failed after the claim can be sent again.
       await expect(
-        store.claim([id], owner, { hostId: 'host-a', sessionId: 's-1' }),
+        store.claim([id], owner, { hostId: testId('host-a'), sessionId: testId('s-1') }),
       ).resolves.toHaveLength(1);
     });
 
@@ -102,7 +110,7 @@ describe('CacheParkedFileAdapter', () => {
       expect(staged?.map((file) => file.data)).toEqual([png(2).data, png(1).data]);
       await expect(store.readStaged([first], owner)).resolves.toHaveLength(1);
       await expect(
-        store.readStaged([first], { ...owner, userId: 'user-2' }),
+        store.readStaged([first], { ...owner, userId: testId('user-2') }),
       ).resolves.toBeUndefined();
       await expect(store.readStaged([first, 'missing'], owner)).resolves.toBeUndefined();
     });
@@ -110,10 +118,10 @@ describe('CacheParkedFileAdapter', () => {
     it('claims nothing another person staged, and nothing that is gone', async () => {
       const store = new CacheParkedFileAdapter(memoryCacheFake());
       const id = (await store.stage(png(1))) as string;
-      const target = { hostId: 'host-a', sessionId: 's-1' };
+      const target = { hostId: testId<HostId>('host-a'), sessionId: testId<SessionId>('s-1') };
 
       await expect(
-        store.claim([id], { ...owner, userId: 'user-2' }, target),
+        store.claim([id], { ...owner, userId: testId('user-2') }, target),
       ).resolves.toBeUndefined();
       await expect(store.claim([id, 'missing'], owner, target)).resolves.toBeUndefined();
     });

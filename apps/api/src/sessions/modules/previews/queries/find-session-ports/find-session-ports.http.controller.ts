@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../../../auth/guards/api-auth.guard';
@@ -53,7 +54,7 @@ export class FindSessionPortsHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
   ): Promise<SessionPortsResponseDto> {
     return this.queryBus.execute<FindSessionPortsQuery, SessionPortsRead>(
       new FindSessionPortsQuery({ scope, sessionId: id }),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { botIdSchema } from './ids.js';
 import { listPageSchema } from './pagination.schema.js';
-import { absoluteUrlSchema, uuidSchema } from './scalars.js';
+import { absoluteUrlSchema } from './scalars.js';
 
 /**
  * Slack: a Slack app of the bot's own, so it has its own name and face in
@@ -25,7 +26,7 @@ export const SLACK_OWNER_LINK_TTL_MINUTES = 10;
 
 /** `GET /slack/accounts/page`: your bots' apps, or only `botId`'s. */
 export const listSlackAccountsPageQuerySchema = listPageSchema.extend({
-  botId: uuidSchema.optional(),
+  botId: botIdSchema.optional(),
 });
 
 export type ListSlackAccountsPageQueryDto = z.infer<typeof listSlackAccountsPageQuerySchema>;
@@ -94,7 +95,7 @@ export const SLACK_APP_NAME_MAX = 35;
  * signing secret, or hand the app already connected new ones.
  */
 export const connectSlackSchema = z.object({
-  botId: uuidSchema,
+  botId: botIdSchema,
   botToken: z.string().trim().max(260).regex(SLACK_BOT_TOKEN_PATTERN),
   signingSecret: z.string().trim().toLowerCase().regex(SLACK_SIGNING_SECRET_PATTERN),
 });

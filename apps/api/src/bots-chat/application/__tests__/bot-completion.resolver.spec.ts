@@ -5,6 +5,8 @@
  * fails taking the call's answer down with it.
  */
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotCompletionResolver } from '../turns/bot-completion.resolver';
 
@@ -16,7 +18,11 @@ const REQUEST = {
   message: 'Is it met?',
   signal: new AbortController().signal,
 };
-const CALL = { organizationId: 'org-1', botId: 'bot-1', purpose: 'goal_review' as const };
+const CALL = {
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  purpose: 'goal_review' as const,
+};
 
 function setup(reports: boolean, fails = false) {
   const sent: BotTurnRequest[] = [];

@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotAuthor } from '@oppenheimer/shared';
+import type { BotAuthor, BotId } from '@oppenheimer/shared';
 
 export class CreateBotSkillCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly name: string;
   readonly description: string;
   readonly body: string;

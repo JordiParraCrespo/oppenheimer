@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../__tests__/ids.spec-support';
 import { GmailCallResolver } from '../application/gmail-call.resolver';
 import { mailUnconfirmedLog } from '../application/mail-send-log.factory';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
@@ -15,8 +16,8 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 const clock = new FakeClock(Time.fromDate(NOW));
 
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',

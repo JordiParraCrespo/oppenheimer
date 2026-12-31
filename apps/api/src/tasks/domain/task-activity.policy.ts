@@ -1,5 +1,11 @@
-import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
+import {
+  type PlanTaskEventKind,
+  type ProjectId,
+  TASK_STATUSES,
+  type TaskStatus,
+} from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
+import { isProjectId } from '../../auth/domain/stored-id.policy';
 import type { PlanChange } from './plan-change.types';
 
 /** The changes of a task that Stats counts by the week. */
@@ -16,7 +22,7 @@ export interface TaskActivity {
   kind: TaskActivityKind;
   from: TaskStatus | null;
   to: TaskStatus | null;
-  previous: { projectId: string; milestoneId: string | null } | null;
+  previous: { projectId: ProjectId; milestoneId: string | null } | null;
 }
 
 /**
@@ -54,6 +60,6 @@ export function taskStatusOf(value: unknown): TaskStatus | null {
 function placeOf(value: unknown): TaskActivity['previous'] {
   if (typeof value !== 'object' || value === null) return null;
   const { projectId, milestoneId } = value as Record<string, unknown>;
-  if (typeof projectId !== 'string') return null;
+  if (!isProjectId(projectId)) return null;
   return { projectId, milestoneId: typeof milestoneId === 'string' ? milestoneId : null };
 }

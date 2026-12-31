@@ -1,9 +1,10 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 
 /** One request Slack sent a bot's events address, unread until its signature is checked. */
 export class ReceiveSlackEventCommand extends CommandBase {
   /** The bot the address names (`?bot=`). */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly timestamp: string;
   readonly signature: string;
   readonly body: Buffer;

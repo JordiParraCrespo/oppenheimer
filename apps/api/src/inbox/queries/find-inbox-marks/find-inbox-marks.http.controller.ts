@@ -2,7 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { INBOX_MARKS_MAX } from '@oppenheimer/shared';
+import { INBOX_MARKS_MAX, type UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -37,7 +37,7 @@ export class FindInboxMarksHttpController {
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
   ): Promise<InboxMarkResponseDto[]> {
     const marks = await this.queryBus.execute<FindInboxMarksQuery, InboxMarkEntity[]>(
       new FindInboxMarksQuery(tenantOrganizationIdOf(request), userId),

@@ -1,6 +1,8 @@
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { linkRegistryFake, linkRepliesFake } from '../../links/__tests__/links-ports.spec-support';
@@ -24,8 +26,8 @@ import { type SessionChangesFake, sessionChangesFake } from './sessions-ports.sp
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -40,10 +42,10 @@ describe('reading a session’s changes', () => {
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -129,7 +131,7 @@ describe('reading a session’s changes', () => {
 });
 
 describe('the relay’s read of a session’s changes', () => {
-  const sessionId = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+  const sessionId = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 
   function relay(
     capabilities: RunnerCapability[],
@@ -159,7 +161,9 @@ describe('the relay’s read of a session’s changes', () => {
 
   it('never sends the read to a runner whose hello did not name it', async () => {
     const { adapter, sent } = relay(['session.windows.list'], () => null);
-    expect(await adapter.read('host-1', sessionId, 'base')).toEqual({ kind: 'not_supported' });
+    expect(await adapter.read(testId('host-1'), sessionId, 'base')).toEqual({
+      kind: 'not_supported',
+    });
     expect(sent).toEqual([]);
   });
 
@@ -171,7 +175,7 @@ describe('the relay’s read of a session’s changes', () => {
       scope: 'base',
       checkouts: [],
     }));
-    expect(await adapter.read('host-1', sessionId, 'base')).toEqual({
+    expect(await adapter.read(testId('host-1'), sessionId, 'base')).toEqual({
       kind: 'listed',
       checkouts: [],
     });
@@ -180,11 +184,11 @@ describe('the relay’s read of a session’s changes', () => {
     const other = relay(['session.changes.read'], (commandId) => ({
       type: 'session.changes',
       commandId,
-      sessionId: '7d3e5a10-0000-4000-8000-000000000000',
+      sessionId: testId('7d3e5a10-0000-4000-8000-000000000000'),
       scope: 'base',
       checkouts: [],
     }));
-    expect(await other.adapter.read('host-1', sessionId, 'base')).toEqual({
+    expect(await other.adapter.read(testId('host-1'), sessionId, 'base')).toEqual({
       kind: 'failed',
       code: 'UNEXPECTED_REPLY',
     });

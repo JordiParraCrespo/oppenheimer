@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 
 /**
  * Raised when a session's agent sent a line (`runner sessions notify`,
@@ -7,8 +8,8 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * following the session) reads the session again and takes the notice it
  * holds, so a stale or redelivered event never speaks for a newer one.
  */
-export class SessionAgentNotifiedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionAgentNotifiedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   /** The runner's id for the notice. */
   readonly noticeId: string;
 

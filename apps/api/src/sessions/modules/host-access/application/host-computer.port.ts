@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { ComputerActMessage, ComputerScreenMessage } from '@oppenheimer/shared/protocol';
 
 /** What to do on a host's screen: `computer.act` without its envelope. */
@@ -34,7 +35,7 @@ export interface HostComputerPort {
    * left instead of doing it again. Absent, every call is a new action.
    */
   act(
-    hostId: string,
+    hostId: HostId,
     request: HostComputerRequest,
     commandId?: string,
   ): Promise<HostComputerOutcome>;

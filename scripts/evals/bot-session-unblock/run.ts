@@ -32,7 +32,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
-import type { BotSessionEvent } from '@oppenheimer/shared';
+import type { BotSessionEvent, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
@@ -82,7 +83,7 @@ interface Score {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
-const SESSION_ID = '5e55e000-0000-4000-8000-0000000000aa';
+const SESSION_ID = testId<SessionId>('5e55e000-0000-4000-8000-0000000000aa');
 const OFFERED = [
   'get_session',
   'sessions_read',

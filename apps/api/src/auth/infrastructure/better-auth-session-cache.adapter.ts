@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Clock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../application/session-cache.port';
 import { auth } from './better-auth.config';
 import { sessionStore } from './better-auth-secondary-storage.adapter';
@@ -33,7 +34,7 @@ interface SessionRow {
 export class BetterAuthSessionCacheAdapter implements SessionCachePort {
   constructor(private readonly clock: Clock) {}
 
-  async refreshUser(userId: string): Promise<void> {
+  async refreshUser(userId: UserId): Promise<void> {
     const copies = await this.cachedCopies(userId);
     const context = await auth.$context;
     // Read after the copies: a write or a revocation that lands from here on
@@ -76,7 +77,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
    * once the rows are gone (the account deletion cascades them), the index is
    * the only record of a session signed in a moment before.
    */
-  async evictUser(userId: string): Promise<void> {
+  async evictUser(userId: UserId): Promise<void> {
     const indexKey = `active-sessions-${userId}`;
     const [rows, index] = await Promise.all([this.sessionRows(userId), sessionStore.get(indexKey)]);
     const tokens = new Set(rows.map((session) => session.token));
@@ -86,7 +87,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
     await sessionStore.delete(indexKey);
   }
 
-  async revokeOtherSessions(userId: string, keepSessionId: string): Promise<void> {
+  async revokeOtherSessions(userId: UserId, keepSessionId: string): Promise<void> {
     const others = (await this.sessionRows(userId)).filter(
       (session) => session.id !== keepSessionId,
     );
@@ -98,7 +99,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
   }
 
   /** The user's sessions that have a cached copy, by token, each with its copy as stored. */
-  private async cachedCopies(userId: string): Promise<Map<string, string>> {
+  private async cachedCopies(userId: UserId): Promise<Map<string, string>> {
     const copies = new Map<string, string>();
     await Promise.all(
       (await this.sessionRows(userId)).map(async ({ token }) => {
@@ -109,7 +110,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
     return copies;
   }
 
-  private async sessionRows(userId: string): Promise<SessionRow[]> {
+  private async sessionRows(userId: UserId): Promise<SessionRow[]> {
     const context = await auth.$context;
     return context.adapter.findMany<SessionRow>({
       model: 'session',

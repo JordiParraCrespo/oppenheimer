@@ -12,7 +12,11 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_CONVERSATION_PAGE_DEFAULT, BOT_CONVERSATION_PAGE_MAX } from '@oppenheimer/shared';
+import {
+  BOT_CONVERSATION_PAGE_DEFAULT,
+  BOT_CONVERSATION_PAGE_MAX,
+  type BotId,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -66,7 +70,7 @@ export class FindBotConversationHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Query() query: FindBotConversationRequest,
   ): Promise<BotConversationResponseDto> {
     const conversation = await this.queryBus.execute<FindBotConversationQuery, BotConversation>(

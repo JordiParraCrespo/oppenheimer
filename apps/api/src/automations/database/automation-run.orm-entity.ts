@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { AutomationId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -54,10 +55,10 @@ export class AutomationRunOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  automationId!: string;
+  automationId!: AutomationId;
 
   @Column({ type: 'uuid' })
   revisionId!: string;
@@ -97,14 +98,14 @@ export class AutomationRunOrmEntity {
   attempts!: number;
 
   @Column({ type: 'uuid', nullable: true })
-  sessionId!: string | null;
+  sessionId!: SessionId | null;
 
   /** The bot turn a routine's run queued; never set with `sessionId`. */
   @Column({ type: 'uuid', nullable: true })
   botTurnId!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  requestedByUserId!: string | null;
+  requestedByUserId!: UserId | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   dispatchedAt!: Date | null;

@@ -1,14 +1,14 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { BotRoutineActivity } from '@oppenheimer/shared';
+import type { AutomationId, BotId, BotRoutineActivity, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Raised when one of a bot's routines is saved, changed, paused, resumed or
  * deleted, whatever path made the change (its bot's tool, its Routines tab, a
  * system pause), so its bot's chat can say so once. Session automations raise nothing here.
  */
-export class BotRoutineChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
-  readonly botId: string;
+export class BotRoutineChangedDomainEvent extends DomainEvent<AutomationId> {
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   /** The routine's name at the time. */
   readonly name: string;
   readonly activity: Extract<

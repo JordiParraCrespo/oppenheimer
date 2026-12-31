@@ -1,4 +1,4 @@
-import type { BotProvider, VoiceProvider } from '@oppenheimer/shared';
+import type { BotProvider, OrganizationId, VoiceProvider } from '@oppenheimer/shared';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import type { VoiceClip } from '../../infrastructure/speech-to-text.port';
 
@@ -38,7 +38,7 @@ export interface SpeechGrant<A = unknown> {
  */
 export interface SpeechProvider<A = unknown> {
   readonly id: VoiceProvider;
-  availableFor(organizationId: string): Promise<boolean>;
-  grantFor(organizationId: string, now: Date): Promise<SpeechGrant<A>>;
+  availableFor(organizationId: OrganizationId): Promise<boolean>;
+  grantFor(organizationId: OrganizationId, now: Date): Promise<SpeechGrant<A>>;
   transcribe(clip: VoiceClip, grant: SpeechGrant<A>): Promise<string>;
 }

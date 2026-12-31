@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import type { BotComputerResponse } from '@oppenheimer/shared';
+import type { BotComputerResponse, BotId } from '@oppenheimer/shared';
 import { BOT_COMPUTER_ENTRIES_MAX, BOT_COMPUTER_JOBS_MAX } from '@oppenheimer/shared/protocol';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,7 +49,7 @@ export class FindBotComputerHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
   ): Promise<BotComputerResponseDto> {
     return this.queryBus.execute<FindBotComputerQuery, BotComputerResponse>(
       new FindBotComputerQuery({ scope, botId }),

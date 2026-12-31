@@ -1,10 +1,11 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 export class DeleteRoleCommand extends CommandBase {
   readonly roleId: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 
-  readonly actorId?: string;
+  readonly actorId?: UserId;
   readonly actorRole?: string;
 
   constructor(props: CommandProps<DeleteRoleCommand>) {

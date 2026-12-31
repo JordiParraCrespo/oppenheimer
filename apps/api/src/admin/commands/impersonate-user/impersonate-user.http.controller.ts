@@ -11,6 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request, Response } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -48,7 +49,7 @@ export class ImpersonateUserHttpController {
   async impersonate(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<AdminUserResponseDto> {
     const cookies = await this.commandBus.execute<ImpersonateUserCommand, string[]>(
       new ImpersonateUserCommand({ headers: req.headers, userId: id }),

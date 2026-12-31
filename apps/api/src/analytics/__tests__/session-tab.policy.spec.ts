@@ -1,3 +1,5 @@
+import type { SessionId, TaskId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { breakdownPage } from '../domain/analytics-breakdown.policy';
 import type { AnalyticsSessionRow } from '../domain/analytics-report.policy';
@@ -10,12 +12,12 @@ import {
 } from '../domain/session-tab.policy';
 
 const activity = (
-  sessionId: string,
+  sessionId: SessionId,
   over: Partial<SessionActivityRow> = {},
 ): SessionActivityRow => ({
   sessionId,
-  projectId: 'p1',
-  hostId: 'h1',
+  projectId: testId('p1'),
+  hostId: testId('h1'),
   agent: 'claude-code',
   place: 'worktree',
   origin: 'person',
@@ -31,12 +33,12 @@ const activity = (
 });
 
 const measured = (
-  sessionId: string,
+  sessionId: SessionId,
   tokens: number,
   costUsd: string | null,
 ): AnalyticsSessionRow => ({
   sessionId,
-  projectId: 'p1',
+  projectId: testId('p1'),
   attendedSeconds: 120,
   openSeconds: 300,
   tokens,
@@ -55,8 +57,8 @@ const measured = (
 describe('the Sessions tab rows', () => {
   it('leaves the cost of a session the meter reported nothing for unknown, not 0', () => {
     const rows = sessionTabRows(
-      [activity('metered'), activity('cloud', { hostId: null, place: 'cloud' })],
-      [measured('metered', 1000, '0.5')],
+      [activity(testId('metered')), activity(testId('cloud'), { hostId: null, place: 'cloud' })],
+      [measured(testId('metered'), 1000, '0.5')],
       new Map(),
     );
     expect(Object.fromEntries(rows.map((row) => [row.sessionId, row.costUsd]))).toEqual({
@@ -69,9 +71,9 @@ describe('the Sessions tab rows', () => {
   it('sums time over the measured sessions only, and a pull request followed twice once', () => {
     const rows = sessionTabRows(
       [
-        activity('a', { pulls: ['1#2'] }),
-        activity('b', { pulls: ['1#2', '1#3'] }),
-        activity('c', { workingSeconds: null, blockedSeconds: null, idleSeconds: null }),
+        activity(testId('a'), { pulls: ['1#2'] }),
+        activity(testId('b'), { pulls: ['1#2', '1#3'] }),
+        activity(testId('c'), { workingSeconds: null, blockedSeconds: null, idleSeconds: null }),
       ],
       [],
       new Map(),
@@ -83,23 +85,24 @@ describe('the Sessions tab rows', () => {
       pullsFollowed: 2,
     });
     expect(
-      sessionTabTotals(sessionTabRows([activity('c', { workingSeconds: null })], [], new Map()))
-        .workingSeconds,
+      sessionTabTotals(
+        sessionTabRows([activity(testId('c'), { workingSeconds: null })], [], new Map()),
+      ).workingSeconds,
     ).toBeNull();
   });
 
   it('counts sessions per task over the tasks holding them, a session in two tasks in both', () => {
     const rows = sessionTabRows(
-      [activity('a'), activity('b'), activity('c')],
+      [activity(testId('a')), activity(testId('b')), activity(testId('c'))],
       [],
-      new Map([
-        ['a', ['t1']],
-        ['b', ['t1', 't2']],
+      new Map<SessionId, TaskId[]>([
+        [testId('a'), [testId('t1')]],
+        [testId('b'), [testId('t1'), testId('t2')]],
       ]),
     );
     expect(sessionsPerTask(rows)).toEqual({ value: 1.5, tasks: 2 });
-    expect(rollUpSessionTab(rows, (row) => row.taskIds).get('t1')?.sessions).toBe(2);
-    expect(sessionsPerTask(sessionTabRows([activity('a')], [], new Map()))).toEqual({
+    expect(rollUpSessionTab(rows, (row) => row.taskIds).get(testId('t1'))?.sessions).toBe(2);
+    expect(sessionsPerTask(sessionTabRows([activity(testId('a'))], [], new Map()))).toEqual({
       value: null,
       tasks: 0,
     });
@@ -115,15 +118,19 @@ describe('the Sessions tab rows', () => {
 describe('Sessions tab table', () => {
   const rows = sessionTabRows(
     [
-      activity('a', { projectId: 'p1', blockedSeconds: 10, workingSeconds: 100 }),
-      activity('b', { projectId: 'p2', blockedSeconds: 50, workingSeconds: 10 }),
-      activity('c', { projectId: 'p2', blockedSeconds: null, workingSeconds: null }),
-      activity('d', { projectId: 'p3', blockedSeconds: 10, workingSeconds: 100 }),
+      activity(testId('a'), { projectId: testId('p1'), blockedSeconds: 10, workingSeconds: 100 }),
+      activity(testId('b'), { projectId: testId('p2'), blockedSeconds: 50, workingSeconds: 10 }),
+      activity(testId('c'), {
+        projectId: testId('p2'),
+        blockedSeconds: null,
+        workingSeconds: null,
+      }),
+      activity(testId('d'), { projectId: testId('p3'), blockedSeconds: 10, workingSeconds: 100 }),
     ],
     [],
-    new Map([
-      ['a', ['t1']],
-      ['b', ['t1', 't2']],
+    new Map<SessionId, TaskId[]>([
+      [testId('a'), [testId('t1')]],
+      [testId('b'), [testId('t1'), testId('t2')]],
     ]),
   );
 

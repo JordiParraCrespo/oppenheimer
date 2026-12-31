@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -42,7 +43,7 @@ export class UpdateAutomationSettingsHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdateAutomationSettingsRequest,
   ): Promise<AutomationSettingsResponseDto> {
-    await this.commandBus.execute<UpdateAutomationSettingsCommand, string>(
+    await this.commandBus.execute<UpdateAutomationSettingsCommand, OrganizationId>(
       new UpdateAutomationSettingsCommand({ scope, input: body }),
     );
     return this.queryBus.execute<FindAutomationSettingsQuery, AutomationLimits>(

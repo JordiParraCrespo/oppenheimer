@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
-import type { MailPlan, MailPlanKind } from '@oppenheimer/shared';
+import type { BotId, MailPlan, MailPlanKind, OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * `scheduled` waits for its time; `sending` was claimed and Gmail asked;
@@ -11,11 +11,11 @@ export const MAIL_SEND_STATUSES = ['scheduled', 'sending', 'sent', 'failed', 'ca
 export type MailSendStatus = (typeof MAIL_SEND_STATUSES)[number];
 
 export interface MailSendProps {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   /** Null once the account it went from is disconnected; the record stays. */
   connectionId: string | null;
-  botId: string | null;
+  botId: BotId | null;
   /** The approval it carries out: one send per approval, whatever retries. */
   approvalId: string;
   kind: MailPlanKind;
@@ -84,10 +84,10 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get approvalId(): string {
@@ -120,7 +120,7 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
   get connectionId(): string | null {
     return this.props.connectionId;
   }
-  get botId(): string | null {
+  get botId(): BotId | null {
     return this.props.botId;
   }
   get scheduledFor(): Date | null {

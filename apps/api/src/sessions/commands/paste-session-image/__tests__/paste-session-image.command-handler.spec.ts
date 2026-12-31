@@ -1,5 +1,7 @@
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
@@ -15,8 +17,8 @@ import { PasteSessionImageCommandHandler } from '../paste-session-image.command-
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -26,10 +28,10 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 
 function openSession() {
   return WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -50,7 +52,7 @@ function harness(
 }
 
 const paste = (
-  sessionId: string,
+  sessionId: SessionId,
   data: Buffer,
   window = 0,
   hint: { mediaType?: string; fileName?: string } = {},

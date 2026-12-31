@@ -28,7 +28,7 @@ import { wireEmail, wireOffsetInstant, wireUuid } from './formats.js';
  */
 
 /** A control-plane id. Every table in the design has a UUID primary key. */
-export const sessionIdSchema = wireUuid();
+export const sessionIdSchema = wireUuid().brand<'SessionId'>();
 export const checkoutIdSchema = wireUuid();
 
 /**

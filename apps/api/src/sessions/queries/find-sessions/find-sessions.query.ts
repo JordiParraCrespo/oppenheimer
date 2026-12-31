@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { SessionSortDto, SessionState } from '@oppenheimer/shared';
+import type { HostId, ProjectId, SessionSortDto, SessionState } from '@oppenheimer/shared';
 
 /**
  * `state` is the **stored lifecycle**, not the derived group the sidebar shows: the
@@ -11,8 +11,8 @@ export class FindSessionsQuery extends QueryBase {
   readonly scope: AccessScope;
   readonly page: number;
   readonly limit: number;
-  readonly projectId?: string;
-  readonly hostId?: string;
+  readonly projectId?: ProjectId;
+  readonly hostId?: HostId;
   readonly state?: SessionState;
   readonly githubRepoId?: number;
   readonly agent?: string;
@@ -30,8 +30,8 @@ export class FindSessionsQuery extends QueryBase {
     scope: AccessScope;
     page: number;
     limit: number;
-    projectId?: string;
-    hostId?: string;
+    projectId?: ProjectId;
+    hostId?: HostId;
     state?: SessionState;
     githubRepoId?: number;
     agent?: string;

@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import {
   unroutableWhatsappNumbers,
@@ -24,7 +26,7 @@ const NUMBER = '34611000000@s.whatsapp.net';
 const FAMILY = '120363000000000001@g.us';
 const MARTA = '34600111333@s.whatsapp.net';
 const account = {
-  organizationId: 'org',
+  organizationId: testId<OrganizationId>('org'),
   id: 'acc',
   phone: NUMBER,
   isOwner: (chatId: string) => chatId === OWNER,
@@ -48,9 +50,9 @@ function row(
   };
 }
 
-function grant(chatId: string, chatKind: 'direct' | 'group', botId: string | null) {
+function grant(chatId: string, chatKind: 'direct' | 'group', botId: BotId | null) {
   return WhatsappChatGrantEntity.allow({
-    organizationId: 'org',
+    organizationId: testId('org'),
     accountId: 'acc',
     chatId,
     chatKind,
@@ -67,9 +69,11 @@ describe('how an allowed chat stands', () => {
     const stopped = grant(MARTA, 'direct', null);
     stopped.stop(NOW);
     const unanswered = new Set([FAMILY, MARTA, '34600111555@s.whatsapp.net']);
-    expect(whatsappChatHealth(grant(FAMILY, 'group', 'shop'), unanswered)).toBe('unanswered');
+    expect(whatsappChatHealth(grant(FAMILY, 'group', testId('shop')), unanswered)).toBe(
+      'unanswered',
+    );
     expect(whatsappChatHealth(stopped, unanswered)).toBe('stopped');
-    expect(whatsappChatHealth(grant(FAMILY, 'group', 'shop'), new Set())).toBe('ok');
+    expect(whatsappChatHealth(grant(FAMILY, 'group', testId('shop')), new Set())).toBe('ok');
     expect(whatsappChatHealth(null, unanswered)).toBe('ok');
   });
 });
@@ -136,14 +140,21 @@ describe('whatsappKnownChatsUnderCap', () => {
 
 describe('whatsappRouteChanges', () => {
   const rows = (): WhatsappChatRouteRow[] => [
-    row(FAMILY, 'group', 'Family', grant(FAMILY, 'group', 'shop')),
+    row(FAMILY, 'group', 'Family', grant(FAMILY, 'group', testId('shop'))),
     row(MARTA, 'direct', 'Marta'),
   ];
 
   // Breaks if a bulk "Answer with Juno" leaves a chat on its old bot, allows
   // nothing new, or rewrites a chat already as asked.
   it('allows the chats not allowed yet, rebinds the others, and leaves alone what is already so', () => {
-    const changes = whatsappRouteChanges(account, rows(), [FAMILY, MARTA], 'bot', 'juno', NOW);
+    const changes = whatsappRouteChanges(
+      account,
+      rows(),
+      [FAMILY, MARTA],
+      'bot',
+      testId('juno'),
+      NOW,
+    );
     if ('kind' in changes) throw new Error(changes.kind);
     expect(changes.insert.map((g) => [g.chatId, g.chatKind, g.chatName, g.botId])).toEqual([
       [MARTA, 'direct', 'Marta', 'juno'],
@@ -152,7 +163,7 @@ describe('whatsappRouteChanges', () => {
       [FAMILY, 'juno', NOW],
     ]);
 
-    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', 'shop', NOW);
+    const same = whatsappRouteChanges(account, rows(), [FAMILY], 'bot', testId('shop'), NOW);
     expect(same).toEqual({ insert: [], save: [], delete: [] });
   });
 

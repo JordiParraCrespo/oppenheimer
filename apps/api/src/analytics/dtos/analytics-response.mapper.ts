@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
-import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type { AnalyticsBreakdownGroup, ProjectId } from '@oppenheimer/shared';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import type { SessionLabel } from '../../sessions/database/session-analytics.repository.port';
 import type { SessionActivityReport } from '../../sessions/domain/activity/session-activity.policy';
@@ -38,7 +38,7 @@ import {
 } from './session-analytics-breakdown.response.dto';
 
 export interface AnalyticsSourcesForResponse {
-  range: { from: string; to: string; timeZone: string; projectId: string | null };
+  range: { from: string; to: string; timeZone: string; projectId: ProjectId | null };
   botsLeftOut: boolean;
   days: string[];
   period: AnalyticsPeriod;
@@ -61,7 +61,7 @@ export interface LimitSourcesForResponse {
 }
 
 export interface SessionTabSourcesForResponse {
-  range: { from: string; to: string; timeZone: string; projectId: string | null };
+  range: { from: string; to: string; timeZone: string; projectId: ProjectId | null };
   days: string[];
   report: SessionActivityReport;
   totals: ReturnType<typeof sessionTabTotals>;
@@ -98,7 +98,9 @@ function rowNames(
 ): (id: string) => string | null {
   switch (sources.group) {
     case 'sessions': {
-      const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
+      const names = new Map<string, string>(
+        sources.labels.map((label) => [label.sessionId, label.name]),
+      );
       return (id) => names.get(id) ?? '';
     }
     case 'tasks':

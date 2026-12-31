@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
 import { moveTaskSchema } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,13 +23,13 @@ const scope = {} as AccessScope;
 function setup() {
   const task = TaskEntity.createNew({
     now: new Date(),
-    organizationId: randomUUID(),
-    projectId: randomUUID(),
+    organizationId: newId(),
+    projectId: newId(),
     milestoneId: null,
     status: 'todo',
     title: 'Biometric unlock',
-    createdByUserId: randomUUID(),
-    actor: userActor(randomUUID()),
+    createdByUserId: newId(),
+    actor: userActor(newId()),
     origin: 'person',
   });
   const tasks: Pick<TaskRepositoryPort, 'findOneById' | 'move'> = {
@@ -40,7 +41,7 @@ function setup() {
     await handler.execute(
       new MoveTaskCommand({
         scope,
-        actor: userActor(randomUUID()),
+        actor: userActor(newId()),
         taskId: task.id,
         move: moveTaskSchema.parse(body),
       }),

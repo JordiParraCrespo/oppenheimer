@@ -1,4 +1,4 @@
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { CloudAgentProvider } from './cloud-agent-provider.port';
 
 /**
@@ -26,7 +26,10 @@ export class CloudAgentProviderRegistry {
   }
 
   /** The ids the caller can launch on now, in order. */
-  async availableFor(organizationId: string, userId: string): Promise<CloudAgentProviderId[]> {
+  async availableFor(
+    organizationId: OrganizationId,
+    userId: UserId,
+  ): Promise<CloudAgentProviderId[]> {
     const answers = await Promise.all(
       this.providers.map((provider) => provider.availableFor(organizationId, userId)),
     );

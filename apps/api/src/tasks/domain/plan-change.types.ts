@@ -1,14 +1,14 @@
-import type { PlanEventKind } from '@oppenheimer/shared';
+import type { PlanEventKind, ProjectId, UserId } from '@oppenheimer/shared';
 
 /**
  * Who changed something on Plan: a person, or an agent acting for one. An agent can
  * do no more than its person may; the person is always named.
  */
 export type PlanActor =
-  | { type: 'user'; userId: string }
-  | { type: 'agent'; userId: string; agentId: string };
+  | { type: 'user'; userId: UserId }
+  | { type: 'agent'; userId: UserId; agentId: string };
 
-export function userActor(userId: string): PlanActor {
+export function userActor(userId: UserId): PlanActor {
   return { type: 'user', userId };
 }
 
@@ -19,7 +19,7 @@ export function userActor(userId: string): PlanActor {
 export interface PlanChange {
   kind: PlanEventKind;
   /** The subject's project and milestone when it happened. */
-  projectId: string;
+  projectId: ProjectId;
   milestoneId: string | null;
   actor: PlanActor;
   payload: Record<string, unknown>;

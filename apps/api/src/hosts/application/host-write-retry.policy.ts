@@ -1,4 +1,5 @@
 import { retryOnVersionConflict, VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import { HostChangedConcurrentlyError } from './host-errors.factory';
 
 /**
@@ -7,7 +8,7 @@ import { HostChangedConcurrentlyError } from './host-errors.factory';
  * too is `HOSTS_009`. Each attempt must load the host itself, since the copy
  * that lost was decided on a state that no longer exists.
  */
-export async function retryHostWrite<T>(hostId: string, attempt: () => Promise<T>): Promise<T> {
+export async function retryHostWrite<T>(hostId: HostId, attempt: () => Promise<T>): Promise<T> {
   try {
     return await retryOnVersionConflict(attempt);
   } catch (error) {

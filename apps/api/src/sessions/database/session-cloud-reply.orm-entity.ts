@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { CLOUD_REPLY_DELIVERIES, type CloudReplyDelivery } from '@oppenheimer/shared';
+import {
+  CLOUD_REPLY_DELIVERIES,
+  type CloudReplyDelivery,
+  type OrganizationId,
+  type SessionId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -28,10 +33,10 @@ export class SessionCloudReplyOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /** Who wrote it; null once their account is gone. */
   @Column({ type: 'uuid', nullable: true })

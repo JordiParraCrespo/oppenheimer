@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type {
   AttachmentChatImageDataMessage,
   AttachmentChatMessage,
@@ -86,7 +87,7 @@ export type AttachmentClosedReason = 'link_lost' | 'runner_closed' | 'reattach';
 /** A session command this link sent, remembered so a refusal of it can be recorded. */
 export interface SentSessionCommand {
   type: string;
-  sessionId: string;
+  sessionId: SessionId;
 }
 
 /**
@@ -99,7 +100,7 @@ export interface SentSessionCommand {
  * which is what lets the dispatcher and the tests exist without `ws`.
  */
 export interface RunnerLink {
-  readonly hostId: string;
+  readonly hostId: HostId;
   /** The runner's process id for idempotency keys; new on every runner start. */
   readonly runId: string;
   /** Bumped per accepted link on this host; frames from an older epoch are dropped. */
@@ -152,7 +153,7 @@ export interface LinkRegistryPort {
   register(link: RunnerLink): RunnerLink | undefined;
   /** A link went away. A no-op when a newer link has already replaced it. */
   unregister(link: RunnerLink): void;
-  find(hostId: string): RunnerLink | undefined;
+  find(hostId: HostId): RunnerLink | undefined;
   /** Allocate the epoch for the next link a host presents. */
-  nextEpoch(hostId: string): number;
+  nextEpoch(hostId: HostId): number;
 }

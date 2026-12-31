@@ -1,4 +1,5 @@
 import type { Clock } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostEntity } from '../../domain/host.entity';
@@ -49,7 +50,7 @@ export async function tryUnpairHost({
 export async function unpairHost(
   hosts: HostUnpair['hosts'],
   clock: Clock,
-  hostId: string,
+  hostId: HostId,
   load: HostUnpair['load'],
   { wipe = false }: { wipe?: boolean } = {},
 ): Promise<HostUnpairOutcome> {

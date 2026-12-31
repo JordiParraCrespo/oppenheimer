@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
@@ -35,7 +36,7 @@ export class BotSkillRepository
     super();
   }
 
-  async findAll(scope: AccessScope, botId: string): Promise<BotSkillEntity[]> {
+  async findAll(scope: AccessScope, botId: BotId): Promise<BotSkillEntity[]> {
     const records = await this.scopedQuery(scope)
       .andWhere('skill.botId = :botId', { botId })
       .orderBy('skill.name', 'ASC')
@@ -43,7 +44,7 @@ export class BotSkillRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findAllForTurn(organizationId: string, botId: string): Promise<BotSkillEntity[]> {
+  async findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotSkillEntity[]> {
     const records = await this.repository.find({
       where: { organizationId, botId, archivedAt: IsNull() },
       order: { name: 'ASC' },
@@ -53,7 +54,7 @@ export class BotSkillRepository
 
   async findOneById(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     skillId: string,
   ): Promise<Option<BotSkillEntity>> {
     const record = await this.scopedQuery(scope)
@@ -64,7 +65,7 @@ export class BotSkillRepository
 
   async findOneByName(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: string,
   ): Promise<Option<BotSkillEntity>> {
     const record = await this.scopedQuery(scope)
@@ -160,7 +161,12 @@ export class BotSkillRepository
     }
   }
 
-  async markUsed(organizationId: string, botId: string, name: string, at: Date): Promise<void> {
+  async markUsed(
+    organizationId: OrganizationId,
+    botId: BotId,
+    name: string,
+    at: Date,
+  ): Promise<void> {
     // UQ_bot_skill_name; "lastUsedAt" is in no index, so this is a HOT update,
     // and it leaves "updatedAt" alone: a use is not an edit.
     await this.repository.query(

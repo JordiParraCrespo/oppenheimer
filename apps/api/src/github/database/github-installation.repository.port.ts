@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
@@ -83,7 +84,7 @@ export interface GithubInstallationRepositoryPort {
    * has one — the row a reconnect revives rather than duplicating.
    */
   findDisconnectedForOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubInstallationId: number,
   ): Promise<Option<GithubInstallationEntity>>;
   /**
@@ -113,5 +114,5 @@ export interface GithubInstallationRepositoryPort {
    * Whether a row names `userId` as who connected it, in any workspace but
    * `organizationIds`. Unscoped: it is asked for deleting the account.
    */
-  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
+  namesUserOutside(userId: UserId, organizationIds: readonly OrganizationId[]): Promise<boolean>;
 }

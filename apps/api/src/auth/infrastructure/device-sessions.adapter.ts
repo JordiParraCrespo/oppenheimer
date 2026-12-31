@@ -1,13 +1,16 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Time } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { isOrganizationId } from '../domain/stored-id.policy';
 import { auth } from './better-auth.config';
+import { userIdOf } from './better-auth.util';
 import type { CookieAttributes, SessionCookieConfig } from './device-cookies.util';
 
 /** What selection needs from Better Auth, read once per request. */
 export interface DeviceSessions {
   cookie: SessionCookieConfig;
   /** The user a live session token belongs to; `null` for an unknown or expired one. */
-  ownerOf(token: string): Promise<string | null>;
+  ownerOf(token: string): Promise<UserId | null>;
   /** The user a bearer session token belongs to, on Better Auth's own routes. */
   bearerOwnerOf(headers: IncomingHttpHeaders): Promise<string | null>;
 }
@@ -17,8 +20,8 @@ export interface DeviceSession {
   createdAt: Date;
   /** Past its expiry but still on record: the account is listed, and cannot be acted as. */
   expired: boolean;
-  activeOrganizationId: string | null;
-  user: { id: string; name: string; email: string; image: string | null };
+  activeOrganizationId: OrganizationId | null;
+  user: { id: UserId; name: string; email: string; image: string | null };
 }
 
 /**
@@ -34,14 +37,14 @@ export async function betterAuthDeviceSessions(
   const find = async (token: string): Promise<DeviceSession | null> => {
     const found = await context.internalAdapter.findSession(token);
     if (!found) return null;
-    const session = found.session as typeof found.session & { activeOrganizationId?: string };
+    const { activeOrganizationId } = found.session as { activeOrganizationId?: unknown };
     return {
       token: found.session.token,
       createdAt: new Date(found.session.createdAt),
       expired: !Time.fromDate(new Date(found.session.expiresAt)).isAfter(now),
-      activeOrganizationId: session.activeOrganizationId ?? null,
+      activeOrganizationId: isOrganizationId(activeOrganizationId) ? activeOrganizationId : null,
       user: {
-        id: found.user.id,
+        id: userIdOf(found.user.id),
         name: found.user.name,
         email: found.user.email,
         image: found.user.image ?? null,

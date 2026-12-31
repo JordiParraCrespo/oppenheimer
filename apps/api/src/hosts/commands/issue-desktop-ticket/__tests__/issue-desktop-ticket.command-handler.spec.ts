@@ -1,6 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { type HostAccessFake, hostAccessFake } from '../../../__tests__/hosts-ports.spec-support';
 import { DesktopTicketFactory } from '../../../application/desktop/desktop-ticket.factory';
 import { HostErrors } from '../../../domain/hosts.errors';
@@ -14,8 +16,8 @@ import { IssueDesktopTicketCommandHandler } from '../issue-desktop-ticket.comman
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -34,7 +36,7 @@ describe('IssueDesktopTicketCommandHandler', () => {
 
   it('mints a single-use ticket naming the host, the person and their workspace', async () => {
     const issued = await handler.execute(
-      new IssueDesktopTicketCommand({ scope: SCOPE, hostId: 'host-1' }),
+      new IssueDesktopTicketCommand({ scope: SCOPE, hostId: testId('host-1') }),
     );
 
     expect(hosts.assertUsable).toHaveBeenCalledWith(SCOPE, 'host-1');
@@ -50,7 +52,7 @@ describe('IssueDesktopTicketCommandHandler', () => {
     hosts.assertUsable.mockRejectedValue(new AppError(HostErrors.NOT_FOUND));
 
     await expect(
-      handler.execute(new IssueDesktopTicketCommand({ scope: SCOPE, hostId: 'host-2' })),
+      handler.execute(new IssueDesktopTicketCommand({ scope: SCOPE, hostId: testId('host-2') })),
     ).rejects.toMatchObject({ code: 'HOSTS_001' });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
@@ -58,7 +60,10 @@ describe('IssueDesktopTicketCommandHandler', () => {
   it('refuses a caller acting in no workspace, since the relay could judge them in none', async () => {
     await expect(
       handler.execute(
-        new IssueDesktopTicketCommand({ scope: { ...SCOPE, organizationId: null }, hostId: 'h' }),
+        new IssueDesktopTicketCommand({
+          scope: { ...SCOPE, organizationId: null },
+          hostId: testId('h'),
+        }),
       ),
     ).rejects.toMatchObject({ code: 'HOSTS_001' });
     expect(hosts.assertUsable).not.toHaveBeenCalled();
@@ -69,7 +74,7 @@ describe('IssueDesktopTicketCommandHandler', () => {
     cache.setIfAbsent.mockResolvedValue(false);
 
     await expect(
-      handler.execute(new IssueDesktopTicketCommand({ scope: SCOPE, hostId: 'host-1' })),
+      handler.execute(new IssueDesktopTicketCommand({ scope: SCOPE, hostId: testId('host-1') })),
     ).rejects.toMatchObject({ code: 'HOSTS_010' });
   });
 });

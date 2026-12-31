@@ -1,10 +1,11 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 
 /** A duplicate and the bot it copies, in one workspace. */
 export interface BotCopy {
-  organizationId: string;
+  organizationId: OrganizationId;
   sourceId: string;
-  botId: string;
+  botId: BotId;
 }
 
 /**

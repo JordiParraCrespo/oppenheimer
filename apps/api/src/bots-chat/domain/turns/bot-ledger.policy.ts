@@ -3,11 +3,13 @@ import type {
   BotDecisionOutcome,
   BotGoalActivity,
   BotGoalEnding,
+  BotId,
   BotLedgerOrigin,
   BotProvider,
   BotTokenCounts,
   BotTurnFailure,
   BotTurnStatus,
+  OrganizationId,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { freshInputTokens } from '@oppenheimer/shared/tokens';
@@ -40,8 +42,8 @@ const AUTOMATION_RUN_KEY = new RegExp(`^automation-run:${UUID}:(${UUID})$`);
 
 /** What an ended turn writes to the ledger. */
 export interface TurnLedgerEntry {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   turnId: string;
   hourStart: Date;
   origin: BotLedgerOrigin;
@@ -64,8 +66,8 @@ export interface TurnLedgerEntry {
 /** The ended turn as the ledger reads it. */
 export interface LedgerTurn extends BotTokenCounts {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   origin: BotLedgerOrigin;
   status: BotTurnStatus;
   failure: BotTurnFailure | null;

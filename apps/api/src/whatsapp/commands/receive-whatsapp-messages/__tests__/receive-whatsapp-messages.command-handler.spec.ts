@@ -1,8 +1,10 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../../../__tests__/platform-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
@@ -42,12 +44,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 
 function account(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     hostId: HOST,
     label: 'Spare',
   });

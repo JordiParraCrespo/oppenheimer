@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botRepositoryFake,
   turnCredentialsFake,
@@ -53,40 +54,50 @@ function setup(
 
 describe('BotModelAccessResolver', () => {
   it('reads the bot, and refuses a gone one with BOTS_001', async () => {
-    expect(await setup().access.bot('org-1', 'bot-1')).toMatchObject({ id: 'bot-1' });
-    await expect(setup({ bot: false }).access.bot('org-1', 'bot-1')).rejects.toMatchObject({
+    expect(await setup().access.bot(testId('org-1'), testId('bot-1'))).toMatchObject({
+      id: 'bot-1',
+    });
+    await expect(
+      setup({ bot: false }).access.bot(testId('org-1'), testId('bot-1')),
+    ).rejects.toMatchObject({
       code: 'BOTS_001',
     });
   });
 
   it('asks the credentials port for the provider asked, and passes its BOTS_013 on', async () => {
     const { access, forTurn } = setup();
-    expect(await access.credential('org-1', 'anthropic', NOW)).toEqual({ apiKey: 'opened-key' });
+    expect(await access.credential(testId('org-1'), 'anthropic', NOW)).toEqual({
+      apiKey: 'opened-key',
+    });
     expect(forTurn).toHaveBeenCalledWith('org-1', 'anthropic', NOW);
     await expect(
-      setup({ credential: 'none' }).access.credential('org-1', 'glm', NOW),
+      setup({ credential: 'none' }).access.credential(testId('org-1'), 'glm', NOW),
     ).rejects.toMatchObject({ code: 'BOTS_013' });
   });
 
   it('gives a summary the bot’s own provider, its model or the default, and its credential', async () => {
-    expect(await setup({ model: 'glm-5.3' }).access.ownModel('org-1', 'bot-1', NOW)).toEqual({
+    expect(
+      await setup({ model: 'glm-5.3' }).access.ownModel(testId('org-1'), testId('bot-1'), NOW),
+    ).toEqual({
       provider: 'glm',
       model: 'glm-5.3',
       apiKey: 'opened-key',
     });
-    const fallback = await setup().access.ownModel('org-1', 'bot-1', NOW);
+    const fallback = await setup().access.ownModel(testId('org-1'), testId('bot-1'), NOW);
     expect(fallback?.model).toBeTruthy();
     expect(
-      await setup({ credential: 'sign-in' }).access.ownModel('org-1', 'bot-1', NOW),
+      await setup({ credential: 'sign-in' }).access.ownModel(testId('org-1'), testId('bot-1'), NOW),
     ).toMatchObject({ apiKey: 'access-token', accountId: 'acct-1' });
   });
 
   it('gives a summary nothing when the bot is gone or has no credential, and fails on anything else', async () => {
     for (const options of [{ bot: false }, { credential: 'none' as const }]) {
-      expect(await setup(options).access.ownModel('org-1', 'bot-1', NOW)).toBeNull();
+      expect(
+        await setup(options).access.ownModel(testId('org-1'), testId('bot-1'), NOW),
+      ).toBeNull();
     }
     await expect(
-      setup({ credential: 'fault' }).access.ownModel('org-1', 'bot-1', NOW),
+      setup({ credential: 'fault' }).access.ownModel(testId('org-1'), testId('bot-1'), NOW),
     ).rejects.toThrow('database down');
   });
 });

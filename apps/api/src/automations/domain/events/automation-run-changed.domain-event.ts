@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import type { AutomationRunOutcome, AutomationSkipReason } from '@oppenheimer/shared/automations';
 
 /**
@@ -6,8 +7,8 @@ import type { AutomationRunOutcome, AutomationSkipReason } from '@oppenheimer/sh
  * deferred or dispatched. Running and finished are its session's to say.
  */
 export class AutomationRunChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
-  readonly automationId: string;
+  readonly organizationId: OrganizationId;
+  readonly automationId: AutomationId;
   /** What the run became: a skipped or expired one never ran. */
   readonly outcome: AutomationRunOutcome;
   readonly skipReason: AutomationSkipReason | null;

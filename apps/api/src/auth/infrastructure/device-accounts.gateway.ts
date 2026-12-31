@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { DEVICE_ACCOUNTS_MAX, type DeviceAccount } from '@oppenheimer/shared';
+import { DEVICE_ACCOUNTS_MAX, type DeviceAccount, type UserId } from '@oppenheimer/shared';
 import { auth } from './better-auth.config';
 import { DeviceAccountMapper } from './device-account.mapper';
 import type {
@@ -151,7 +151,7 @@ function byAddedOrder(a: Entry, b: Entry): number {
  */
 async function accountsOf(
   entries: Entry[],
-  defaultUserId: string | null,
+  defaultUserId: UserId | null,
 ): Promise<DeviceAccount[]> {
   const byUser = new Map<string, Entry>();
   for (const entry of entries) {

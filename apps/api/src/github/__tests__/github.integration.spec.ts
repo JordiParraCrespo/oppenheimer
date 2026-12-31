@@ -1,5 +1,7 @@
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GithubInstallationMapper } from '../database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from '../database/github-installation.orm-entity';
@@ -32,8 +34,8 @@ describe('GitHub installations schema (integration)', () => {
     await dataSource?.destroy();
   });
 
-  const ORG_ONE = '11111111-1111-4111-8111-111111111111';
-  const ORG_TWO = '22222222-2222-4222-8222-222222222222';
+  const ORG_ONE = testId<OrganizationId>('11111111-1111-4111-8111-111111111111');
+  const ORG_TWO = testId<OrganizationId>('22222222-2222-4222-8222-222222222222');
   const USER = '33333333-3333-4333-8333-333333333333';
 
   async function seedTenants(): Promise<void> {
@@ -55,7 +57,7 @@ describe('GitHub installations schema (integration)', () => {
     }
   }
 
-  async function connect(organizationId: string, githubInstallationId: number) {
+  async function connect(organizationId: OrganizationId, githubInstallationId: number) {
     return dataSource.query(
       `INSERT INTO "github_installation"
          ("organizationId", "githubInstallationId", "accountLogin", "accountType",

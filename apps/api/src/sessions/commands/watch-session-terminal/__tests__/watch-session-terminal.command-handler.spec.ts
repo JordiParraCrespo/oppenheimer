@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   sessionTerminalWatchRepositoryFake,
   workSessionRepositoryFake,
@@ -14,7 +15,7 @@ import { WatchSessionTerminalCommandHandler } from '../watch-session-terminal.co
 
 describe('WatchSessionTerminalCommandHandler', () => {
   it('refuses a pattern RE2 cannot take with SESSIONS_042, keeps why, and stores nothing', async () => {
-    const session = storedSession('session-1');
+    const session = storedSession(testId('session-1'));
     const watches = sessionTerminalWatchRepositoryFake();
     const handler = new WatchSessionTerminalCommandHandler(
       new SessionLoaderResolver(
@@ -27,7 +28,7 @@ describe('WatchSessionTerminalCommandHandler', () => {
     await expect(
       handler.execute(
         new WatchSessionTerminalCommand({
-          scope: emptyScope('user-1', 'org-1'),
+          scope: emptyScope(testId('user-1'), testId('org-1')),
           sessionId: session.id,
           pattern: '(?=ahead)',
         }),

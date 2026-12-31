@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
@@ -40,22 +41,22 @@ export class SessionLoaderResolver implements SessionLoaderPort {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  async find(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {
+  async find(scope: AccessScope, sessionId: SessionId): Promise<WorkSessionEntity> {
     return requireFound(await this.sessions.findOneById(scope, sessionId), SessionNotFoundError, {
       detail: `No session with id ${sessionId}`,
     });
   }
 
-  async findOnHost(scope: AccessScope, sessionId: string): Promise<HostSession> {
+  async findOnHost(scope: AccessScope, sessionId: SessionId): Promise<HostSession> {
     return requireOnHost(await this.find(scope, sessionId));
   }
 
-  async findForMachine(sessionId: string): Promise<WorkSessionEntity | null> {
+  async findForMachine(sessionId: SessionId): Promise<WorkSessionEntity | null> {
     const found = await this.sessions.findOneByIdForMachine(sessionId);
     return found.isSome() ? found.unwrap() : null;
   }
 
-  async requireLive(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {
+  async requireLive(scope: AccessScope, sessionId: SessionId): Promise<WorkSessionEntity> {
     const session = await this.find(scope, sessionId);
     if (session.isResolved) {
       throw new SessionAlreadyResolvedError({
@@ -66,7 +67,7 @@ export class SessionLoaderResolver implements SessionLoaderPort {
   }
 
   /** {@link requireLive}, for a command only a host session takes. */
-  async requireLiveOnHost(scope: AccessScope, sessionId: string): Promise<HostSession> {
+  async requireLiveOnHost(scope: AccessScope, sessionId: SessionId): Promise<HostSession> {
     return requireOnHost(await this.requireLive(scope, sessionId));
   }
 }

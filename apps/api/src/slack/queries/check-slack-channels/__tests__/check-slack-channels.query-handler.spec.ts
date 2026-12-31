@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   slackAccountRepositoryFake,
   slackWebApiFake,
@@ -22,7 +24,7 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
  * workspace's app answering for this one, or the check marking an account
  * revoked behind the reply path's back. All data here is synthetic.
  */
-const ORG = 'org-1';
+const ORG = testId<OrganizationId>('org-1');
 
 const sealer: SlackSealerPort = {
   isConfigured: () => true,
@@ -44,8 +46,8 @@ const rekeyed: SlackSealerPort = {
 function app(organizationId = ORG): SlackAccountEntity {
   return SlackAccountEntity.connect({
     organizationId,
-    userId: 'user-1',
-    botId: 'bot-1',
+    userId: testId('user-1'),
+    botId: testId('bot-1'),
     identity: { teamId: 'T0ACME', teamName: 'Acme', botUserId: 'U0JUNO', botName: 'juno' },
     sealedBotToken: sealer.seal('xoxb-token'),
     sealedSigningSecret: sealer.seal('a'.repeat(32)),
@@ -75,7 +77,7 @@ function handlerWith(
   const slack = slackWebApiFake({ channel: vi.fn(channel) });
   const query = (channels: string[]) =>
     new CheckSlackChannelsQueryHandler(accounts, opener, slack).execute(
-      new CheckSlackChannelsQuery({ organizationId: ORG, botId: 'bot-1', channels }),
+      new CheckSlackChannelsQuery({ organizationId: ORG, botId: testId('bot-1'), channels }),
     );
   return { query, slack };
 }
@@ -138,7 +140,7 @@ describe('CheckSlackChannelsQueryHandler', () => {
       revokedApp.revoke('token_revoked', NOW);
       for (const [account, access] of [
         [null, 'no_app'],
-        [app('org-2'), 'no_app'],
+        [app(testId('org-2')), 'no_app'],
         [revokedApp, 'revoked'],
       ] as const) {
         const { query, slack } = handlerWith(account, async () => channelInfo(), opener);

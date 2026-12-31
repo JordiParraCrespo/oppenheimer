@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { HostCredentialContext } from '../../auth/domain/scope-context.types';
 import { credentialKindOf, personalCredentialOf } from '../domain/calling-credential.policy';
 import { apiTokenContext } from './credential-context.spec-support';
@@ -6,7 +7,7 @@ import { apiTokenContext } from './credential-context.spec-support';
 const HOST: HostCredentialContext = {
   kind: 'host',
   credentialId: 'host-1',
-  hostId: 'host-1',
+  hostId: testId('host-1'),
   scopes: [],
   resourceScope: { organizationIds: null },
   expiresAt: null,

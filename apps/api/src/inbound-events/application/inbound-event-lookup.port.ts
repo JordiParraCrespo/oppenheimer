@@ -1,8 +1,9 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { StoredExternalEvent } from '../domain/external-event.types';
 
 export interface MatchingEventsQuery {
-  organizationId: string;
+  organizationId: OrganizationId;
   source: string;
   eventType: string;
   subjectRefs: readonly string[];
@@ -34,6 +35,6 @@ export interface MatchingEvents {
  * fire anything.
  */
 export interface InboundEventLookupPort {
-  findOne(organizationId: string, id: string): Promise<Option<StoredExternalEvent>>;
+  findOne(organizationId: OrganizationId, id: string): Promise<Option<StoredExternalEvent>>;
   findMatching(query: MatchingEventsQuery): Promise<MatchingEvents>;
 }

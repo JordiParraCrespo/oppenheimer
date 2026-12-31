@@ -1,12 +1,12 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { CreateOrganizationDto } from '@oppenheimer/shared';
+import type { CreateOrganizationDto, UserId } from '@oppenheimer/shared';
 
 export class CreateOrganizationCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
   readonly input: CreateOrganizationDto;
   /** The authenticated caller, who becomes the organization's owner. */
-  readonly creatorId: string;
+  readonly creatorId: UserId;
 
   constructor(props: CommandProps<CreateOrganizationCommand>) {
     super(props);

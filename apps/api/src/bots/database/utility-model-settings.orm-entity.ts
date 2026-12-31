@@ -1,5 +1,9 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { UTILITY_MODEL_CHOICES, UTILITY_MODEL_ID_MAX } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  UTILITY_MODEL_CHOICES,
+  UTILITY_MODEL_ID_MAX,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -11,7 +15,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 @Check('CHK_utility_model_settings_provider', `"provider" IN (${sqlList(UTILITY_MODEL_CHOICES)})`)
 export class UtilityModelSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16, nullable: true })
   provider!: string | null;

@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { TerminalDriveMessage, TerminalScreenMessage } from '@oppenheimer/shared/protocol';
 
 /** What to type and how to wait: `terminal.drive` without its envelope and session. */
@@ -32,8 +33,8 @@ export interface SessionTerminalPort {
    * the screen it left instead of typing again. Absent, every call is new.
    */
   drive(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     request: TerminalDriveRequest,
     commandId?: string,
   ): Promise<SessionTerminalOutcome>;

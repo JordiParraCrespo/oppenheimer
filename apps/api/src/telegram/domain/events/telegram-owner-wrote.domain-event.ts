@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { TelegramOwnerCommand } from '../telegram-inbound.policy';
 
 /**
@@ -9,10 +10,10 @@ import type { TelegramOwnerCommand } from '../telegram-inbound.policy';
  * (`stop`). The aggregate is the Telegram account.
  */
 export class TelegramOwnerWroteDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who owns the Telegram bot: the turn is theirs. */
-  readonly userId: string;
-  readonly answeringBotId: string;
+  readonly userId: UserId;
+  readonly answeringBotId: BotId;
   readonly chatId: string;
   /** Telegram's id of the message, unique in its chat: what the reply answers. */
   readonly messageId: string;

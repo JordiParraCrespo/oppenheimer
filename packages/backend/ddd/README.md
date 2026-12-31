@@ -14,7 +14,9 @@ rules.
 
 - **Tactical patterns**: `Entity`, `AggregateRoot`, `ValueObject`, and their
   prop/ID types (`AggregateID`, `BaseEntityProps`, `CreateEntityProps`,
-  `DomainPrimitive`, `Primitives`).
+  `DomainPrimitive`, `Primitives`). `Entity`, `AggregateRoot` and `DomainEvent`
+  take the type of the id as well (`AggregateRoot<BotProps, BotId>`).
+- **`newId()`**: a new random id, of the type the place it goes to expects.
 - **CQRS bases**: `CommandBase`, `QueryBase`, `DomainEvent` (+ their metadata/props types).
 - **Ports**: `RepositoryPort` (`insert`, `save`, `findOneById`, `delete`),
   `Paginated`.
@@ -86,7 +88,7 @@ with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
-| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `rootCauseOf`, `describeError` | Node built-ins only |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `newId`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService`, `loggedError`, `loggedStack`, `rootCauseOf`, `describeError` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
 | `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, `sqlList`, `claimSend`, `mayHaveGone`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |

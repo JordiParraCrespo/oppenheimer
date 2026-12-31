@@ -1,4 +1,4 @@
-import type { BotTurnFailure, ModelProvider } from '@oppenheimer/shared';
+import type { BotTurnFailure, ModelProvider, OrganizationId } from '@oppenheimer/shared';
 
 /** What a turn runs on: the provider's key, or a sign-in's access token and the account it acts for. Never logged. */
 export interface TurnCredential {
@@ -15,13 +15,17 @@ export interface TurnCredential {
  */
 export interface TurnCredentialsPort {
   /** `BOTS_013` when the workspace has none for that provider that this server can open. */
-  forTurn(organizationId: string, provider: ModelProvider, now: Date): Promise<TurnCredential>;
+  forTurn(
+    organizationId: OrganizationId,
+    provider: ModelProvider,
+    now: Date,
+  ): Promise<TurnCredential>;
   /**
    * Whether the workspace has a credential for `provider` and the server a key
    * to open it with. A row read, neither opened nor refreshed, so a caller can
    * ask it on every request, and `forTurn` may still refuse.
    */
-  has(organizationId: string, provider: ModelProvider): Promise<boolean>;
+  has(organizationId: OrganizationId, provider: ModelProvider): Promise<boolean>;
   /**
    * The provider refused a call on `used` because the account behind it is out
    * of credit or quota: marks that key spent (unless it was replaced since),
@@ -29,7 +33,7 @@ export interface TurnCredentialsPort {
    * that is not spent and this server can open (or `used` was a sign-in, which has no other).
    */
   spent(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     used: TurnCredential,
     now: Date,
@@ -42,10 +46,14 @@ export interface TurnCredentialsPort {
    * other. The one place that decides it; read before a hold or a pause.
    */
   keyLeftAfter(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     failure: BotTurnFailure | null | undefined,
   ): Promise<boolean>;
   /** A call on `used` got through: a spent mark it carried (it was topped up) goes. */
-  worked(organizationId: string, provider: ModelProvider, used: TurnCredential): Promise<void>;
+  worked(
+    organizationId: OrganizationId,
+    provider: ModelProvider,
+    used: TurnCredential,
+  ): Promise<void>;
 }

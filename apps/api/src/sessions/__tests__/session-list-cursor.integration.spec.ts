@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import type { SessionSortDto } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type {
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionSortDto,
+  UserId,
+} from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -28,10 +35,10 @@ import { workSessionRepositoryFake } from './session-repository.spec-support';
 describe('sessions: the list cursor (integration)', () => {
   let dataSource: DataSource;
   let handler: FindSessionsQueryHandler;
-  let organizationId: string;
-  let projectId: string;
-  let userId: string;
-  let hostId: string;
+  let organizationId: OrganizationId;
+  let projectId: ProjectId;
+  let userId: UserId;
+  let hostId: HostId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -70,10 +77,10 @@ describe('sessions: the list cursor (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    projectId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
+    organizationId = newId();
+    projectId = newId();
+    userId = newId();
+    hostId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],

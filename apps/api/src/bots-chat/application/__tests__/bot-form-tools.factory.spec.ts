@@ -7,6 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedReason } from '../../__tests__/coded-reason.spec-support';
@@ -36,9 +37,9 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const factory = new BotFormToolsFactory(botFormRepositoryFake(forms), stream);
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

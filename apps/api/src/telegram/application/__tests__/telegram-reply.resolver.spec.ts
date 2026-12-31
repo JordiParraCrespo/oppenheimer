@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
   telegramDeviceFake,
@@ -27,9 +28,9 @@ afterEach(() => {
 
 function account(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
+    hostId: testId('host-1'),
     label: 'Shop',
   });
 }
@@ -68,7 +69,7 @@ describe('what a Telegram reply logs', () => {
     const store = messages();
     const replies = new TelegramReplyResolver(host, store);
 
-    await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(0);
+    await expect(replies.send(linked, TARGET, TWO_PARTS, testId('bot-1'))).resolves.toBe(0);
 
     expect(host.send).toHaveBeenCalledTimes(1);
     expect(store.recordBotSend).not.toHaveBeenCalled();
@@ -114,7 +115,7 @@ describe('what a Telegram reply logs', () => {
     const store = messages();
     const replies = new TelegramReplyResolver(host, store);
 
-    await expect(replies.send(account(), TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(2);
+    await expect(replies.send(account(), TARGET, TWO_PARTS, testId('bot-1'))).resolves.toBe(2);
 
     expect(store.recordBotSend).toHaveBeenCalledTimes(2);
     expect(logs.log).not.toHaveBeenCalled();

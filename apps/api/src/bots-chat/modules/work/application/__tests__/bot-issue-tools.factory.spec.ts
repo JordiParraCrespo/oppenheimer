@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   listed,
@@ -26,7 +27,7 @@ import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.res
  * naming the repository, and runs the github module's commands in the
  * owner's scope otherwise. The queries and commands are that module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
 const REPO = { installation_id: INSTALLATION, github_repo_id: 7 };
 const REPOSITORY = { fullName: 'acme/api', installationId: INSTALLATION, githubRepoId: 7 };
@@ -63,8 +64,8 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
   };
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

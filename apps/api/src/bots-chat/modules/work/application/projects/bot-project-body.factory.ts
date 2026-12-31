@@ -1,6 +1,7 @@
 import {
   type CreateProjectDto,
   createProjectSchema,
+  type HostId,
   type UpdateProjectDto,
   updateProjectSchema,
 } from '@oppenheimer/shared';
@@ -28,7 +29,7 @@ export interface ProjectRepositoryToolInput {
 export interface ProjectToolInput {
   name?: string;
   repositories?: readonly ProjectRepositoryToolInput[];
-  default_host_id?: string | null;
+  default_host_id?: HostId | null;
   default_agent?: CodingAgentId | null;
 }
 

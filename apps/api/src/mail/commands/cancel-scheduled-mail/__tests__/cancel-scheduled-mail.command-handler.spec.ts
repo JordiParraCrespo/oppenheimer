@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { mailSendRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { CancelScheduledMailCommand } from '../cancel-scheduled-mail.command';
 import { CancelScheduledMailCommandHandler } from '../cancel-scheduled-mail.command-handler';
@@ -15,14 +16,20 @@ describe('CancelScheduledMailCommandHandler', () => {
 
     await expect(
       handler.execute(
-        new CancelScheduledMailCommand({ scope: emptyScope('owner-1', 'org-1'), sendId: 'send-1' }),
+        new CancelScheduledMailCommand({
+          scope: emptyScope(testId('owner-1'), testId('org-1')),
+          sendId: 'send-1',
+        }),
       ),
     ).rejects.toMatchObject({ code: 'MAIL_017' });
 
     sends.cancelOwn.mockResolvedValueOnce(true);
     await expect(
       handler.execute(
-        new CancelScheduledMailCommand({ scope: emptyScope('owner-1', 'org-1'), sendId: 'send-1' }),
+        new CancelScheduledMailCommand({
+          scope: emptyScope(testId('owner-1'), testId('org-1')),
+          sendId: 'send-1',
+        }),
       ),
     ).resolves.toBe('send-1');
   });

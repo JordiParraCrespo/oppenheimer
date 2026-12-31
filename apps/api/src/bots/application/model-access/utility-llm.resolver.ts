@@ -2,7 +2,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type BotEngine, engineLlm } from '@oppenheimer/backend-agents';
 import { loggedError } from '@oppenheimer/backend-core';
 import { LlmService } from '@oppenheimer/backend-llm';
-import { BOT_PROVIDER_CATALOG, botDefaultModel, UTILITY_MODEL_OFF } from '@oppenheimer/shared';
+import {
+  BOT_PROVIDER_CATALOG,
+  botDefaultModel,
+  type OrganizationId,
+  UTILITY_MODEL_OFF,
+} from '@oppenheimer/shared';
 import {
   TURN_CREDENTIALS,
   UTILITY_ENGINE,
@@ -40,7 +45,7 @@ export class UtilityLlmResolver implements UtilityLlmPort {
     private readonly server: LlmService,
   ) {}
 
-  async for(organizationId: string, now: Date): Promise<UtilityLlm | null> {
+  async for(organizationId: OrganizationId, now: Date): Promise<UtilityLlm | null> {
     let choice: Awaited<ReturnType<UtilityModelSettingsRepositoryPort['find']>>;
     try {
       choice = await this.settings.find(organizationId);

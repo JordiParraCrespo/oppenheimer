@@ -1,6 +1,7 @@
 import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UserErrors } from '../../../../users/domain/user.errors';
 import { adminAuthFake } from '../../../__tests__/admin-ports.spec-support';
@@ -21,7 +22,9 @@ describe('RemoveUserCommandHandler', () => {
     );
 
     const failure = await handler
-      .execute(new RemoveUserCommand({ headers: {}, actorId: 'admin', userId: 'someone' }))
+      .execute(
+        new RemoveUserCommand({ headers: {}, actorId: testId('admin'), userId: testId('someone') }),
+      )
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(AdminUpstreamFailedError);
@@ -44,7 +47,11 @@ describe('RemoveUserCommandHandler', () => {
 
       await expect(
         handler.execute(
-          new RemoveUserCommand({ headers: {}, actorId: 'admin', userId: 'someone' }),
+          new RemoveUserCommand({
+            headers: {},
+            actorId: testId('admin'),
+            userId: testId('someone'),
+          }),
         ),
       ).rejects.toMatchObject({ code: answer.code, cause });
     },

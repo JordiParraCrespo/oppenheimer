@@ -1,9 +1,10 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { SessionUnattendedDomainEvent } from '../../domain/events/session-unattended.domain-event';
 
 /** One scheduled unattended check, pinned to the activity epoch that started the quiet period. */
 export interface SessionIdleCheck {
-  sessionId: string;
-  organizationId: string;
+  sessionId: SessionId;
+  organizationId: OrganizationId;
   activitySeq: number;
 }
 

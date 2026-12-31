@@ -1,5 +1,9 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { GMAIL_WATCH_FAILURES, type GmailWatchFailure } from '@oppenheimer/shared';
+import {
+  GMAIL_WATCH_FAILURES,
+  type GmailWatchFailure,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -27,7 +31,7 @@ export class GmailWatchCheckOrmEntity {
   connectionId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** The last read of the mailbox that worked. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })

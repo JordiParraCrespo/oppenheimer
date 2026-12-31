@@ -1,5 +1,6 @@
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { RoleEntity } from '../domain/role.entity';
 import { Permission } from '../domain/value-objects/permission.value-object';
 import { RoleResponseMapper } from '../dtos/roles-response.mapper';
@@ -12,7 +13,7 @@ const reviewer = RoleEntity.create({
     name: 'reviewer',
     description: 'Reads the projects',
     isSystem: false,
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     permissions: [Permission.fromDefinition({ action: 'read', subject: 'Project' })],
   },
 });

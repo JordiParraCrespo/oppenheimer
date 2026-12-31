@@ -17,6 +17,7 @@ import {
   ApiProblemResponse,
   ifMatchVersion,
 } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -56,7 +57,7 @@ export class DeleteMilestoneHttpController {
   })
   async delete(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('id', ParseUUIDPipe) id: string,
     @Headers('if-match') ifMatch?: string,
   ): Promise<void> {

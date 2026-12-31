@@ -1,8 +1,10 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   githubAccessResolverFake,
   githubTokenResolverFake,
@@ -41,17 +43,17 @@ const CONNECTED_AT = new Date('2026-09-01T09:00:00Z');
  * repository costs that repository, and a snapshot missing a part is not kept
  * as if it were whole.
  */
-const SCOPE = emptyScope('ana', 'org-acme');
+const SCOPE = emptyScope(testId('ana'), testId('org-acme'));
 
 function installation() {
   return GithubInstallationEntity.connect(
     {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       githubInstallationId: 45678901,
       accountLogin: 'acme-labs',
       accountType: 'Organization',
       repositorySelection: 'all',
-      installedByUserId: 'ana',
+      installedByUserId: testId('ana'),
       suspendedAt: null,
     },
     CONNECTED_AT,
@@ -468,10 +470,10 @@ describe('who the reader is on GitHub', () => {
       }),
     );
 
-  const personal = (installedByUserId: string) =>
+  const personal = (installedByUserId: UserId) =>
     GithubInstallationEntity.connect(
       {
-        organizationId: 'org-acme',
+        organizationId: testId('org-acme'),
         githubInstallationId: 11,
         accountLogin: 'ana-dev',
         accountType: 'User',
@@ -483,7 +485,7 @@ describe('who the reader is on GitHub', () => {
     );
 
   it('is the login their stored grant carries', async () => {
-    const directory = viewerResolver('ana-dev', [personal('ana')]);
+    const directory = viewerResolver('ana-dev', [personal(testId('ana'))]);
 
     expect(await directory.viewerLogin(SCOPE)).toBe('ana-dev');
   });
@@ -491,7 +493,7 @@ describe('who the reader is on GitHub', () => {
   // GitHub lets nobody but the account install an App on a user account, so the
   // personal installation this person connected is this person.
   it('is the account of a personal installation they connected, with no grant', async () => {
-    const directory = viewerResolver(null, [personal('ana')]);
+    const directory = viewerResolver(null, [personal(testId('ana'))]);
 
     expect(await directory.viewerLogin(SCOPE)).toBe('ana-dev');
   });
@@ -511,7 +513,7 @@ describe('who the reader is on GitHub', () => {
 
   // Another person's personal installation says who *they* are, never who asked.
   it('is nobody when the personal installation is somebody else’s', async () => {
-    const directory = viewerResolver(null, [personal('bruno')]);
+    const directory = viewerResolver(null, [personal(testId('bruno'))]);
 
     expect(await directory.viewerLogin(SCOPE)).toBeNull();
   });
@@ -527,12 +529,12 @@ describe('who the reader is on GitHub', () => {
 describe('one repository of the directory, for the reconciling read', () => {
   const broken = GithubInstallationEntity.connect(
     {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       githubInstallationId: 111,
       accountLogin: 'gone-org',
       accountType: 'Organization',
       repositorySelection: 'all',
-      installedByUserId: 'ana',
+      installedByUserId: testId('ana'),
       suspendedAt: null,
     },
     CONNECTED_AT,
@@ -782,7 +784,9 @@ describe('a merge pinned to the head it was decided on', () => {
   it('merges nothing, with GITHUB_014, once a push has moved the head on', async () => {
     const { writes, merge, address } = forMerge();
 
-    await expect(writes.merge(SCOPE, 'ana', address, 'squash', 'abc')).rejects.toMatchObject({
+    await expect(
+      writes.merge(SCOPE, testId('ana'), address, 'squash', 'abc'),
+    ).rejects.toMatchObject({
       code: 'GITHUB_014',
     });
     expect(merge).not.toHaveBeenCalled();
@@ -791,7 +795,7 @@ describe('a merge pinned to the head it was decided on', () => {
   it('merges at the head it was decided on while that is still the head', async () => {
     const { writes, merge, address } = forMerge();
 
-    await writes.merge(SCOPE, 'ana', address, 'squash', 'def');
+    await writes.merge(SCOPE, testId('ana'), address, 'squash', 'def');
 
     expect(merge).toHaveBeenCalledWith(
       { token: 'gho_ana', bucket: 'user:1' },
@@ -878,7 +882,7 @@ describe('a repository read through the person’s own token', () => {
     );
 
     await reads.pullRequest(SCOPE, address);
-    await reads.pullRequest({ ...SCOPE, userId: 'bruno' }, address);
+    await reads.pullRequest({ ...SCOPE, userId: testId('bruno') }, address);
 
     expect(listFiles).toHaveBeenCalledTimes(2);
   });
@@ -929,7 +933,7 @@ describe('with Redis down', () => {
     if (repository.kind !== 'installation') throw new Error('the fixture is an installation’s');
 
     await expect(
-      writes.merge(SCOPE, 'ana', { ...repository, number: PULL.number }, 'squash'),
+      writes.merge(SCOPE, testId('ana'), { ...repository, number: PULL.number }, 'squash'),
     ).resolves.toBeUndefined();
     expect(merge).toHaveBeenCalledTimes(1);
   });

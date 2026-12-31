@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { BotDocumentName } from '@oppenheimer/shared';
+import type { BotDocumentName, BotId } from '@oppenheimer/shared';
 import type { BotDocumentRevisionPage } from '../../database/bot-document.repository.port';
 
 /** The page, and the document it was read from: the one its cursor is issued for. */
@@ -11,7 +11,7 @@ export interface FindBotDocumentRevisionsResult {
 
 export class FindBotDocumentRevisionsQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly name: string;
   readonly limit: number;
   /** The previous page's `meta.nextCursor`, as the client sent it. */
@@ -19,7 +19,7 @@ export class FindBotDocumentRevisionsQuery extends QueryBase {
 
   constructor(props: {
     scope: AccessScope;
-    botId: string;
+    botId: BotId;
     name: string;
     limit: number;
     cursor?: string;

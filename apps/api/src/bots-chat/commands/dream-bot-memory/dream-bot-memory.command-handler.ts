@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
-import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
+import { BOT_MEMORY_FACTS_MAX, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { BotDreamResolver } from '../../application/memory/bot-dream.resolver';
 import {
   BOT_MEMORY_DREAM_REPOSITORY,
@@ -43,7 +43,11 @@ export class DreamBotMemoryCommandHandler implements ICommandHandler<DreamBotMem
     }
   }
 
-  private async dreamOnce(organizationId: string, botId: string, force: boolean): Promise<void> {
+  private async dreamOnce(
+    organizationId: OrganizationId,
+    botId: BotId,
+    force: boolean,
+  ): Promise<void> {
     const dream = await this.dreamer.dream(organizationId, botId, force);
     if (!dream) return;
     const outcome = await this.dreams.apply(dream, BOT_MEMORY_FACTS_MAX);

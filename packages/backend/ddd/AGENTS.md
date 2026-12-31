@@ -17,6 +17,7 @@ src/
 ├── persistence.ts              # `./persistence`: TypeORM, outbox, paging
 ├── aggregate-root.base.ts      # AggregateRoot base (emits domain events)
 ├── entity.base.ts              # Entity base
+├── new-id.ts                   # newId: a new random id, typed by where it goes
 ├── value-object.base.ts        # ValueObject base
 ├── domain-event.base.ts        # DomainEvent base
 ├── command.base.ts             # CQRS command base

@@ -1,5 +1,12 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_NOTE_MAX, BOT_FORM_STATUSES, BOT_FORM_TITLE_MAX } from '@oppenheimer/shared';
+import {
+  BOT_APPROVAL_NOTE_MAX,
+  BOT_FORM_STATUSES,
+  BOT_FORM_TITLE_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -28,10 +35,10 @@ export class BotFormOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   turnId!: string;
@@ -55,7 +62,7 @@ export class BotFormOrmEntity {
   note!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  decidedByUserId!: string | null;
+  decidedByUserId!: UserId | null;
 
   @Column({ type: 'jsonb', nullable: true })
   decidedWithScopes!: string[] | null;

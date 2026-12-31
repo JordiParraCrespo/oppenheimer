@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { Locale, TableDensity, Theme } from '@oppenheimer/shared';
+import type { Locale, TableDensity, Theme, UserId } from '@oppenheimer/shared';
 
 /**
  * Replaces every preference at once — there is no partial variant on purpose,
@@ -7,7 +7,7 @@ import type { Locale, TableDensity, Theme } from '@oppenheimer/shared';
  * stale and silently revert someone else's change to a field it did not show.
  */
 export class UpdateUserSettingsCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly theme: Theme;
   readonly locale: Locale;
   readonly density: TableDensity;

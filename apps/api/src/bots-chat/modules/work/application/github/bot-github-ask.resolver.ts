@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { BotListPage } from '../../../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../../../../bots/domain/bot-list.policy';
@@ -20,7 +21,7 @@ type GithubAskNaming = Parameters<typeof askedBotNames>[0];
 
 /** The workspace's owner, as an ask on GitHub is checked against them. */
 export interface GithubAskOwner {
-  userId: string;
+  userId: UserId;
   scope: AccessScope;
   /** Their GitHub login, or null when none is known here (nobody can then ask). */
   login: string | null;
@@ -41,7 +42,7 @@ export class BotGithubAskResolver {
     private readonly repositories: BotRepositoryLookupResolver,
   ) {}
 
-  async owner(organizationId: string): Promise<GithubAskOwner | null> {
+  async owner(organizationId: OrganizationId): Promise<GithubAskOwner | null> {
     const userId = await this.workspaces.ownerOf(organizationId);
     const scope = await this.owners.resolve(organizationId, userId);
     if (!userId || !scope) return null;

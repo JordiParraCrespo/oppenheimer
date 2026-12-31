@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
+import { type BotId, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type { BotListFilter, BotListPage } from '../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
@@ -176,7 +176,7 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
     grants: readonly WhatsappChatGrantEntity[],
   ): Promise<ReadonlyMap<string, string>> {
     const ids = [...new Set(grants.flatMap((grant) => [grant.botId, grant.grantedByBotId]))].filter(
-      (id): id is string => typeof id === 'string',
+      (id): id is BotId => typeof id === 'string',
     );
     if (ids.length === 0) return new Map();
     const bots = await this.ownBots(owner, { ids }, ids.length);
@@ -197,8 +197,9 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
    */
   private async ownBot(owner: AccessScope, wanted: string): Promise<BotEntity> {
     const trimmed = wanted.trim();
-    if (z.uuid().safeParse(trimmed).success) {
-      const byId = await this.ownBots(owner, { ids: [trimmed] }, 1);
+    const id = z.uuid().brand<'BotId'>().safeParse(trimmed);
+    if (id.success) {
+      const byId = await this.ownBots(owner, { ids: [id.data] }, 1);
       if (byId.items[0]) return byId.items[0];
     }
     const named = await this.ownBots(owner, { names: [trimmed] }, 2);

@@ -1,4 +1,6 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import type { ParkedFilePort } from '../../../../links/application/parked-file.port';
 import { UploadSessionAttachmentCommand } from '../upload-session-attachment.command';
 import { UploadSessionAttachmentCommandHandler } from '../upload-session-attachment.command-handler';
@@ -17,9 +19,9 @@ function harness() {
 
 const upload = (
   data: Buffer | undefined,
-  organizationId: string | null = 'org-acme',
+  organizationId: OrganizationId | null = testId('org-acme'),
   hint: { mediaType?: string; fileName?: string } = {},
-) => new UploadSessionAttachmentCommand({ organizationId, userId: 'user-1', data, hint });
+) => new UploadSessionAttachmentCommand({ organizationId, userId: testId('user-1'), data, hint });
 
 describe('UploadSessionAttachmentCommandHandler', () => {
   it('keeps an image for its uploader and says what it is by its bytes', async () => {
@@ -41,13 +43,15 @@ describe('UploadSessionAttachmentCommandHandler', () => {
 
     const pdf = Buffer.from('%PDF-1.7\n');
     expect(
-      await handler.execute(upload(pdf, 'org-acme', { mediaType: 'application/pdf' })),
+      await handler.execute(upload(pdf, testId('org-acme'), { mediaType: 'application/pdf' })),
     ).toMatchObject({
       mediaType: 'application/pdf',
     });
     const notes = Buffer.from('# Notes\n');
     expect(
-      await handler.execute(upload(notes, 'org-acme', { mediaType: '', fileName: 'notes.md' })),
+      await handler.execute(
+        upload(notes, testId('org-acme'), { mediaType: '', fileName: 'notes.md' }),
+      ),
     ).toMatchObject({ mediaType: 'text/markdown' });
     expect(store.stage).toHaveBeenCalledTimes(2);
   });
@@ -62,7 +66,9 @@ describe('UploadSessionAttachmentCommandHandler', () => {
     const { store, handler } = harness();
 
     await expect(
-      handler.execute(upload(data, 'org-acme', { mediaType: 'text/plain', fileName: 'notes.txt' })),
+      handler.execute(
+        upload(data, testId('org-acme'), { mediaType: 'text/plain', fileName: 'notes.txt' }),
+      ),
     ).rejects.toMatchObject({ code: 'SESSIONS_013' });
     expect(store.stage).not.toHaveBeenCalled();
   });

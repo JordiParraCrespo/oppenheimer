@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {
@@ -16,7 +17,7 @@ import { UndoBotMemoryDreamCommandHandler } from '../undo-bot-memory-dream.comma
  * bot can read; a line announced twice; nothing to undo answered as done. Which
  * facts come back is `bot-memory-dream.integration.spec.ts`.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const bot = storedBot();
 const DREAM = '5f0c6f0e-6f0b-4c0e-9a55-0d8f5a4f2f11';
 const undone = {

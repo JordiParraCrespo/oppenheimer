@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { MAIL_SUBJECT_MAX, type MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
   gmailProviderFake,
@@ -28,8 +29,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * race are the integration suite's.
  */
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -60,10 +61,10 @@ const DRAFT_PLAN: MailPlan = { ...PLAN, kind: 'draft', draftId: 'd1', draftMessa
 
 function claimed(status: 'sending' | 'sent' | 'failed'): MailSendEntity {
   const send = MailSendEntity.claim({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     connectionId: CONNECTION.id,
-    botId: 'bot-1',
+    botId: testId('bot-1'),
     approvalId: 'approval-1',
     kind: 'new',
     accountEmail: 'ana@gmail.test',
@@ -124,10 +125,10 @@ function setup(
   const send = (plan: MailPlan = PLAN) =>
     handler.execute(
       new SendMailCommand({
-        scope: emptyScope('owner-1', 'org-1'),
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
         plan,
         approvalId: 'approval-1',
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         localFiles: new Map(),
       }),
     );

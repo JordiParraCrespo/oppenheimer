@@ -1,4 +1,10 @@
-import type { WhatsappChatHealth, WhatsappChatKind, WhatsappChatRoute } from '@oppenheimer/shared';
+import type {
+  BotId,
+  OrganizationId,
+  WhatsappChatHealth,
+  WhatsappChatKind,
+  WhatsappChatRoute,
+} from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import type { WhatsappKnownChat } from './whatsapp-message.types';
 import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.policy';
@@ -24,7 +30,7 @@ export interface WhatsappChatRouteRow {
 
 /** What the number knows of its owner, to keep the owner's own chat and its own out. */
 export interface WhatsappRouteAccount {
-  organizationId: string;
+  organizationId: OrganizationId;
   id: string;
   phone: string | null;
   isOwner(chatId: string): boolean;
@@ -54,7 +60,7 @@ export interface WhatsappChatFacets {
     none: number;
     default: number;
     /** Per bot that answers at least one of them by name; any other bot answers none. */
-    bots: { botId: string; count: number }[];
+    bots: { botId: BotId; count: number }[];
   };
   count: number;
   answeredCount: number;
@@ -157,7 +163,7 @@ export function whatsappRouteChanges(
   rows: readonly WhatsappChatRouteRow[],
   chatIds: readonly string[],
   route: WhatsappChatRoute,
-  botId: string | null,
+  botId: BotId | null,
   now: Date,
 ): WhatsappRouteChanges | WhatsappRouteRefusal {
   const rowOf = new Map(rows.map((row) => [row.chatId, row]));

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import type { BotCappedInsertOutcome } from '../../bots/database/bot-memory-fact.repository.port';
@@ -26,11 +27,11 @@ export class BotPermissionRuleRepository
     super();
   }
 
-  findAll(scope: AccessScope, botId: string): Promise<BotPermissionRuleEntity[]> {
+  findAll(scope: AccessScope, botId: BotId): Promise<BotPermissionRuleEntity[]> {
     return this.oldestFirst(this.scopedQuery(scope).andWhere('rule.botId = :botId', { botId }));
   }
 
-  findAllForTurn(organizationId: string, botId: string): Promise<BotPermissionRuleEntity[]> {
+  findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotPermissionRuleEntity[]> {
     return this.oldestFirst(
       this.repository
         .createQueryBuilder('rule')
@@ -72,7 +73,7 @@ export class BotPermissionRuleRepository
     });
   }
 
-  async delete(scope: AccessScope, botId: string, ruleId: string): Promise<boolean> {
+  async delete(scope: AccessScope, botId: BotId, ruleId: string): Promise<boolean> {
     const found = await this.scopedQuery(scope)
       .andWhere('rule.botId = :botId AND rule.id = :ruleId', { botId, ruleId })
       .getOne();

@@ -4,14 +4,18 @@ import {
   ArgumentOutOfRangeException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import {
+  GOOGLE_CALENDAR_ACCOUNTS_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 
 export type CalendarConnectionStatus = 'active' | 'revoked';
 
 export interface CalendarConnectionProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose Google account it is. Only they read it. */
-  userId: string;
+  userId: UserId;
   provider: 'google';
   accountEmail: string;
   /** Google's `sub`: what tells one account from another. Null on a row from before it was kept. */
@@ -51,10 +55,10 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get provider(): 'google' {

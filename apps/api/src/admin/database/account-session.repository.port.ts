@@ -1,9 +1,10 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 
 /** A sign-in session as an administrator sees it: never its token, which would be the session itself. */
 export interface AccountSession {
   id: string;
-  userId: string;
+  userId: UserId;
   expiresAt: Date;
   ipAddress: string | null;
   userAgent: string | null;
@@ -17,5 +18,5 @@ export interface AccountSessionRepositoryPort {
    * there are in all. Whether the caller may read them is asked first
    * (`AdminAuthPort.assertMayListSessions`).
    */
-  findLivePage(userId: string, page: ListPageRequest): Promise<ListPage<AccountSession>>;
+  findLivePage(userId: UserId, page: ListPageRequest): Promise<ListPage<AccountSession>>;
 }

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Option, Some } from 'oxide.ts';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
@@ -24,11 +26,11 @@ import { DeliverGithubAnswerCommandHandler } from '../deliver-github-answer.comm
  * is not retried). That the App's comment wakes nothing again is
  * `githubAskVia` (`bot-github-ask.policy.spec.ts`).
  */
-const organizationId = randomUUID();
-const ownerUserId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const ownerUserId = newId<UserId>();
 const installationId = randomUUID();
 const bot = {
-  id: randomUUID(),
+  id: newId<BotId>(),
   organizationId,
   provider: 'glm' as const,
   model: 'glm-5.3',

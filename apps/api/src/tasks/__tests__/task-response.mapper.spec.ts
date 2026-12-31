@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
 import { TaskResponseMapper } from '../dtos/task-response.mapper';
@@ -9,17 +10,19 @@ describe('TaskResponseMapper', () => {
     const mapper = new TaskResponseMapper();
     const task = TaskEntity.createNew({
       now: new Date('2026-12-07T09:00:00Z'),
-      organizationId: 'org-1',
-      projectId: 'project-1',
+      organizationId: testId('org-1'),
+      projectId: testId('project-1'),
       milestoneId: null,
       status: 'todo',
       title: 'Biometric unlock',
-      createdByUserId: 'user-1',
-      actor: userActor('user-1'),
+      createdByUserId: testId('user-1'),
+      actor: userActor(testId('user-1')),
       origin: 'person',
     });
 
-    expect(mapper.toStartedResponse(task, { sessionId: 's-1', hints: ['slow'] })).toStrictEqual({
+    expect(
+      mapper.toStartedResponse(task, { sessionId: testId('s-1'), hints: ['slow'] }),
+    ).toStrictEqual({
       task: mapper.toResponse(task),
       sessionId: 's-1',
       hints: ['slow'],

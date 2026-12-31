@@ -1,3 +1,4 @@
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import type { SessionShareViewer } from '../domain/session-share.entity';
 
 /** What the relay asks of a share while a terminal opened through it is open. */
@@ -13,8 +14,8 @@ export interface SessionShareAdmissionPort {
    */
   shareAdmits(
     shareId: string,
-    sessionId: string,
-    sharedByUserId: string,
+    sessionId: SessionId,
+    sharedByUserId: UserId,
     viewer: SessionShareViewer,
     readOnly: boolean,
   ): Promise<boolean>;

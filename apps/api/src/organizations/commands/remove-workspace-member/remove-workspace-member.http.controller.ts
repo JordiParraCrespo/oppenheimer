@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -43,7 +44,7 @@ export class RemoveWorkspaceMemberHttpController {
   removeMember(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('userId', ParseUUIDPipe) userId: UserId,
   ): Promise<void> {
     return this.commandBus.execute<RemoveWorkspaceMemberCommand, void>(
       new RemoveWorkspaceMemberCommand({ headers: req.headers, workspaceId: id, userId }),

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { botSoulFor } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { botSoulFor, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
@@ -25,8 +26,8 @@ import { DuplicateBotCommandHandler } from '../duplicate-bot.command-handler';
  * documents and skills, placed after it. A source the caller cannot see is not
  * found and nothing is written. The single write is the integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -38,12 +39,12 @@ const scope: AccessScope = {
 function sourceBot(): BotEntity {
   const bot = BotEntity.createNew({
     organizationId,
-    createdByUserId: randomUUID(),
+    createdByUserId: newId(),
     name: 'Feynman',
     description: 'Reviews pull requests',
     avatarColor: 'mint',
     groupId: randomUUID(),
-    homeHostId: randomUUID(),
+    homeHostId: newId(),
     provider: 'anthropic',
     permission: 'full',
     sections: ['plan'],
@@ -194,7 +195,7 @@ describe('DuplicateBotCommandHandler', () => {
     const { handler, bots } = setup(undefined, '');
 
     await expect(
-      handler.execute(new DuplicateBotCommand({ scope, botId: randomUUID() })),
+      handler.execute(new DuplicateBotCommand({ scope, botId: newId() })),
     ).rejects.toMatchObject({ code: 'BOTS_001' });
     expect(bots.insert).not.toHaveBeenCalled();
   });

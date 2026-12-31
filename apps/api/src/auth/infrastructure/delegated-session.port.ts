@@ -1,10 +1,12 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 export interface DelegatedSessionRequest {
   credentialId: string;
-  userId: string;
+  userId: UserId;
   /** Human-readable name for the credential, recorded on the session row. */
   label: string;
   /** Set as the session's active organization, when the credential pins one. */
-  activeOrganizationId?: string | null;
+  activeOrganizationId?: OrganizationId | null;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface DelegatedSessionPort {
   resolveSessionToken(request: DelegatedSessionRequest): Promise<string | null>;
 
   /** Drop the session held for one credential, e.g. when it is revoked. */
-  invalidate(credentialId: string, userId: string): Promise<void>;
+  invalidate(credentialId: string, userId: UserId): Promise<void>;
 
-  invalidateForUser(userId: string): Promise<void>;
+  invalidateForUser(userId: UserId): Promise<void>;
 }

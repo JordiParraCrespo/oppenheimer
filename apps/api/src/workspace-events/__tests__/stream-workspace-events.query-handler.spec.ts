@@ -1,5 +1,7 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { WorkspaceEvent, WorkspaceEventType } from '@oppenheimer/shared/workspace-events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type {
   WorkspaceEventAudience,
   WorkspaceEventBusPort,
@@ -47,7 +49,7 @@ function fakeFeed() {
 
 async function open(
   fake: ReturnType<typeof fakeFeed>,
-  organizationId: string | null = 'org-1',
+  organizationId: OrganizationId | null = testId('org-1'),
   types: WorkspaceEventType[] = ['session.changed', 'host.changed'],
 ) {
   const handler = new StreamWorkspaceEventsQueryHandler(fake.feed);
@@ -55,7 +57,11 @@ async function open(
   let completed = false;
   const subscription = (
     await handler.execute(
-      new StreamWorkspaceEventsQuery({ userId: 'u-1', organizationId, types: new Set(types) }),
+      new StreamWorkspaceEventsQuery({
+        userId: testId('u-1'),
+        organizationId,
+        types: new Set(types),
+      }),
     )
   ).subscribe({
     next: (frame) => frames.push(frame),
@@ -104,7 +110,7 @@ describe('StreamWorkspaceEventsQueryHandler', () => {
   /** The feed is opened to anyone who may read one kind of change; the rest stay theirs. */
   it('drops a kind of change the caller may not read', async () => {
     const fake = fakeFeed();
-    const { frames } = await open(fake, 'org-1', ['session.changed']);
+    const { frames } = await open(fake, testId('org-1'), ['session.changed']);
     await fake.subscribed();
     fake.deliver({ type: 'automationRun.changed', id: 'r-1', automationId: 'a-1' });
     expect(frames).toEqual([{ kind: 'ready' }]);

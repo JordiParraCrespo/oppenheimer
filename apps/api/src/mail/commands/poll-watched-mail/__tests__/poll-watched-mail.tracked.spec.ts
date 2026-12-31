@@ -1,5 +1,6 @@
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
 import { triggerTakesEvent } from '../../../../automations/domain/triggers/trigger-address.policy';
@@ -176,8 +177,8 @@ const SHIPMENTS = {
 function setup() {
   const mailbox = new SyntheticMailbox();
   const connection = GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -283,7 +284,7 @@ function setup() {
       trigger.config.filter.op === 'equals' ? trigger.config.filter.value : null;
     return [
       {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         subjectRef: connection.id,
         filters: live.filter((t) => !t.config.track).map(query),
         tracked: live.flatMap((t) =>

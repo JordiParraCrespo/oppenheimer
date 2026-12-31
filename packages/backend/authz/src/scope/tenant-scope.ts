@@ -1,4 +1,5 @@
 import { namedErrorClass } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { AccessScope } from './access-scope';
 
 /**
@@ -7,7 +8,7 @@ import type { AccessScope } from './access-scope';
  * that takes it cannot be handed the platform tier's global scope by mistake.
  */
 export interface TenantScope extends AccessScope {
-  organizationId: string;
+  organizationId: OrganizationId;
 }
 
 /**
@@ -49,7 +50,7 @@ export function requireTenant(scope: AccessScope): asserts scope is TenantScope 
  * {@link requireTenant} for a message that holds the id and not the scope.
  */
 export function requireOrganization(
-  organizationId: string | null | undefined,
-): asserts organizationId is string {
+  organizationId: OrganizationId | null | undefined,
+): asserts organizationId is OrganizationId {
   if (!organizationId) throw new TenancyNoActiveOrganizationError();
 }

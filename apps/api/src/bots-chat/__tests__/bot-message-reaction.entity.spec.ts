@@ -1,9 +1,10 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotMessageEntity, type BotMessageProps } from '../domain/messages/bot-message.entity';
 
 const line = (props: Partial<BotMessageProps>) =>
   BotMessageEntity.createNew({
-    organizationId: 'org',
-    botId: 'bot',
+    organizationId: testId('org'),
+    botId: testId('bot'),
     turnId: 'turn',
     role: 'assistant',
     content: 'Done.',

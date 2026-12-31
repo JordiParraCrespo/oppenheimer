@@ -1,7 +1,9 @@
 import { Inject, Injectable, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { ProjectId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { ProjectUsagePort } from '../application/project-usage.port';
 import { ProjectUsageRegistry } from '../application/project-usage.registry';
 import { ProjectsModule } from '../projects.module';
@@ -16,9 +18,9 @@ const FEATURE_ONLY = Symbol('FEATURE_ONLY');
 
 @Injectable()
 class FeatureProjectUsage implements ProjectUsagePort {
-  constructor(@Inject(FEATURE_ONLY) private readonly store: { busyProjectId: string }) {}
+  constructor(@Inject(FEATURE_ONLY) private readonly store: { busyProjectId: ProjectId }) {}
 
-  async hasUnresolvedSessions(_scope: AccessScope, projectId: string): Promise<boolean> {
+  async hasUnresolvedSessions(_scope: AccessScope, projectId: ProjectId): Promise<boolean> {
     return projectId === this.store.busyProjectId;
   }
 }
@@ -40,13 +42,13 @@ class ProjectsStubModule {}
 })
 class FeatureModule {}
 
-const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+const SCOPE: AccessScope = {
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
-} as AccessScope;
+};
 
 describe('ProjectsModule.contributeUsage', () => {
   it('registers at boot, building the implementation in the contributing module’s injector', async () => {
@@ -59,8 +61,8 @@ describe('ProjectsModule.contributeUsage', () => {
     // registration, so a module that is never imported contributes nothing.
     expect(registry.canAnswer()).toBe(true);
     // Answered from a provider only `FeatureModule` declares.
-    await expect(registry.isInUse(SCOPE, 'project-busy')).resolves.toBe(true);
-    await expect(registry.isInUse(SCOPE, 'project-quiet')).resolves.toBe(false);
+    await expect(registry.isInUse(SCOPE, testId('project-busy'))).resolves.toBe(true);
+    await expect(registry.isInUse(SCOPE, testId('project-quiet'))).resolves.toBe(false);
   });
 
   it('cannot answer at all when nothing was contributed', async () => {

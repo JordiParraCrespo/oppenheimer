@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
@@ -14,9 +14,7 @@ import { UpdateProfileCommand } from './update-profile.command';
  * and the repository reports a violation as `USER_002`.
  */
 @CommandHandler(UpdateProfileCommand)
-export class UpdateProfileCommandHandler
-  implements ICommandHandler<UpdateProfileCommand, AggregateID>
-{
+export class UpdateProfileCommandHandler implements ICommandHandler<UpdateProfileCommand, UserId> {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepositoryPort,
@@ -25,7 +23,7 @@ export class UpdateProfileCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateProfileCommand): Promise<AggregateID> {
+  async execute(command: UpdateProfileCommand): Promise<UserId> {
     const edited = await this.userRepository.edit(command.userId, (account) =>
       account.updateProfile(
         {

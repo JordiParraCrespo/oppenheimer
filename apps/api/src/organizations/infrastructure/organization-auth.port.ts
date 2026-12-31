@@ -1,5 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { AddMemberDto, UpdateOrganizationDto } from '@oppenheimer/shared';
+import type {
+  AddMemberDto,
+  OrganizationId,
+  UpdateOrganizationDto,
+  UserId,
+} from '@oppenheimer/shared';
 import type {
   FullOrganizationResponseDto,
   MemberResponseDto,
@@ -12,6 +17,10 @@ export interface NewOrganization {
   logo?: string;
 }
 
+/** An organization and a membership the provider wrote, their ids typed for what acts on them next. */
+export type RosterOrganization = OrganizationResponseDto & { id: OrganizationId };
+export type RosterMember = MemberResponseDto & { userId: UserId; organizationId: OrganizationId };
+
 /**
  * What the organization and membership use cases need from the identity
  * provider, which owns the `organization` and `member` tables and enforces its
@@ -23,43 +32,46 @@ export interface NewOrganization {
  * (`MemberRepositoryPort`).
  */
 export interface OrganizationAuthPort {
-  create(headers: IncomingHttpHeaders, input: NewOrganization): Promise<OrganizationResponseDto>;
+  create(headers: IncomingHttpHeaders, input: NewOrganization): Promise<RosterOrganization>;
   update(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     data: UpdateOrganizationDto,
   ): Promise<OrganizationResponseDto>;
-  delete(headers: IncomingHttpHeaders, organizationId: string): Promise<OrganizationResponseDto>;
+  delete(
+    headers: IncomingHttpHeaders,
+    organizationId: OrganizationId,
+  ): Promise<OrganizationResponseDto>;
   /** Select the session's organization; `null` when the provider cleared it. */
   setActive(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<OrganizationResponseDto | null>;
   /** The organizations the caller belongs to, in the provider's order. */
-  list(headers: IncomingHttpHeaders): Promise<OrganizationResponseDto[]>;
+  list(headers: IncomingHttpHeaders): Promise<RosterOrganization[]>;
   /** With its members, invitations and teams; `null` when there is none. */
   getFull(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<FullOrganizationResponseDto | null>;
   isSlugAvailable(headers: IncomingHttpHeaders, slug: string): Promise<boolean>;
 
   addMember(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     input: AddMemberDto,
-  ): Promise<MemberResponseDto>;
+  ): Promise<RosterMember>;
   removeMember(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     memberIdOrEmail: string,
-  ): Promise<MemberResponseDto>;
+  ): Promise<RosterMember>;
   updateMemberRole(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     memberId: string,
     role: string,
-  ): Promise<MemberResponseDto>;
+  ): Promise<RosterMember>;
   /** The caller's own membership, ended; the provider refuses the last owner. */
-  leave(headers: IncomingHttpHeaders, organizationId: string): Promise<MemberResponseDto>;
+  leave(headers: IncomingHttpHeaders, organizationId: OrganizationId): Promise<RosterMember>;
 }

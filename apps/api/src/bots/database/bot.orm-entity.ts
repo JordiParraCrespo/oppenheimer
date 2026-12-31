@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   BOT_AVATAR_COLORS,
   BOT_DESCRIPTION_MAX,
@@ -7,6 +8,7 @@ import {
   BOT_PROVIDERS,
   BOT_RUNTIMES,
   BOT_URGENT_CHANNELS,
+  type BotId,
   IDEMPOTENCY_KEY_MAX,
   MODEL_ID_MAX,
 } from '@oppenheimer/shared';
@@ -58,17 +60,17 @@ import {
 )
 export class BotOrmEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: BotId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   /** The bot that made it through `create_bot` (`1791002400000-AddBotCreatedByBot`). */
   @Column({ type: 'uuid', nullable: true })
-  createdByBotId!: string | null;
+  createdByBotId!: BotId | null;
 
   /** The creating tool call's key, so a retried call finds the bot instead of making another. */
   @Column({ type: 'varchar', length: IDEMPOTENCY_KEY_MAX, nullable: true })
@@ -94,7 +96,7 @@ export class BotOrmEntity {
   position!: number;
 
   @Column({ type: 'uuid', nullable: true })
-  homeHostId!: string | null;
+  homeHostId!: HostId | null;
 
   @Column({ type: 'varchar', length: 16, default: 'anthropic' })
   provider!: string;

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { IsNull, type Repository } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import { TeamOrmEntity } from '../../organizations/database/team.orm-entity';
@@ -25,7 +26,7 @@ export class PrincipalRepository implements PrincipalRepositoryPort {
    * `teamMember` carries no organization, so the tenant filter has to come from
    * `team`: skipping the join would leak a team id across tenants.
    */
-  async findTeamIdsForUser(userId: string, organizationId: string): Promise<string[]> {
+  async findTeamIdsForUser(userId: UserId, organizationId: OrganizationId): Promise<string[]> {
     const rows = await this.teamMembers
       .createQueryBuilder('tm')
       .innerJoin(TeamOrmEntity, 't', 't.id = tm.teamId')
@@ -37,12 +38,16 @@ export class PrincipalRepository implements PrincipalRepositoryPort {
   }
 
   async existsInOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     principalType: AccessGrantPrincipalType,
     principalId: string,
   ): Promise<boolean> {
     if (principalType === 'user') {
-      return this.members.existsBy({ organizationId, userId: principalId });
+      return this.members
+        .createQueryBuilder('member')
+        .where('member.organizationId = :organizationId', { organizationId })
+        .andWhere('member.userId = :principalId', { principalId })
+        .getExists();
     }
     if (principalType === 'team') {
       return this.teams.existsBy({ organizationId, id: principalId });

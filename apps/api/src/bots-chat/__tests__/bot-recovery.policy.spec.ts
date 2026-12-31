@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { loopSetPrompt } from '../domain/follow-ups/bot-loop-message.factory';
 import { ROUTINE_QUIET, routineOpening } from '../domain/follow-ups/bot-routine.policy';
 import {
@@ -53,7 +54,7 @@ describe('recovery policy', () => {
   // note that opens the turn.
   it('reaches a routine and a loop in the note that opens each run', () => {
     const opening = routineOpening({
-      automationId: 'automation-1',
+      automationId: testId('automation-1'),
       runId: 'run-1',
       name: 'Sentry check',
       instructions: 'Run the Sentry check.',

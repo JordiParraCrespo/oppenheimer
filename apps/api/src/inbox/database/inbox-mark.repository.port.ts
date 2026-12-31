@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { InboxMarkEntity } from '../domain/inbox-mark.entity';
@@ -15,8 +16,8 @@ export interface InboxMarkRepositoryPort {
 
   /** The person's mark on one occurrence in the workspace. */
   findOne(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     itemKey: string,
   ): Promise<Option<InboxMarkEntity>>;
 
@@ -25,8 +26,8 @@ export interface InboxMarkRepositoryPort {
    * whose end has passed does not), the newest changed first, at most `limit`.
    */
   findInForce(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     now: Date,
     limit: number,
   ): Promise<InboxMarkEntity[]>;
@@ -36,8 +37,8 @@ export interface InboxMarkRepositoryPort {
    * in all. No cap: the walk reaches the first mark the person ever set.
    */
   findInForcePage(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     now: Date,
     page: ListPageRequest,
   ): Promise<ListPage<InboxMarkEntity>>;
@@ -49,8 +50,8 @@ export interface InboxMarkRepositoryPort {
    * matter.
    */
   findByKeys(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     itemKeys: readonly string[],
     now: Date,
   ): Promise<InboxMarkEntity[]>;
@@ -62,5 +63,9 @@ export interface InboxMarkRepositoryPort {
    * Clears the person's marks on these occurrences in one transaction, each
    * with its event; an occurrence with no mark is skipped. How many there were.
    */
-  clear(organizationId: string, userId: string, itemKeys: readonly string[]): Promise<number>;
+  clear(
+    organizationId: OrganizationId,
+    userId: UserId,
+    itemKeys: readonly string[],
+  ): Promise<number>;
 }

@@ -1,3 +1,5 @@
+import type { AutomationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationTriggerOrmEntity } from '../database/automation-trigger.orm-entity';
 import { AutomationEntity } from '../domain/automation.entity';
@@ -89,10 +91,10 @@ export function sessionRevision(): SessionRevisionProps {
     id: 'revision-3',
     number: 3,
     prompt: 'Audit the manifests.',
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     createdAt: CREATED,
     place: 'host',
-    hostId: 'host-1',
+    hostId: testId('host-1'),
     agent: 'claude-code',
     model: 'claude-opus-5-5',
     permission: 'full',
@@ -101,15 +103,18 @@ export function sessionRevision(): SessionRevisionProps {
   };
 }
 
-export function sessionAutomation(overrides: Partial<AutomationProps> = {}, id = 'automation-1') {
+export function sessionAutomation(
+  overrides: Partial<AutomationProps> = {},
+  id = testId<AutomationId>('automation-1'),
+) {
   return AutomationEntity.create({
     id,
     createdAt: CREATED,
     updatedAt: UPDATED,
     props: {
-      organizationId: 'org-1',
-      target: { kind: 'session', projectId: 'project-1', revision: sessionRevision() },
-      ownerUserId: 'user-1',
+      organizationId: testId('org-1'),
+      target: { kind: 'session', projectId: testId('project-1'), revision: sessionRevision() },
+      ownerUserId: testId('user-1'),
       name: 'Nightly audit',
       triggers: [triggers().schedule, triggers().github],
       pausedAt: null,
@@ -125,25 +130,25 @@ export function sessionAutomation(overrides: Partial<AutomationProps> = {}, id =
 
 export function routine(overrides: Partial<AutomationProps> = {}) {
   return AutomationEntity.create({
-    id: 'routine-1',
+    id: testId('routine-1'),
     createdAt: CREATED,
     updatedAt: UPDATED,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       target: {
         kind: 'bot',
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         credentialScopes: ['bots:read'],
         revision: {
           kind: 'bot',
           id: 'revision-1',
           number: 1,
           prompt: 'Say whether the deploy went out.',
-          createdByUserId: 'user-1',
+          createdByUserId: testId('user-1'),
           createdAt: CREATED,
         },
       },
-      ownerUserId: 'user-1',
+      ownerUserId: testId('user-1'),
       name: 'Deploy watch',
       triggers: Object.values(triggers()),
       pausedAt: null,
@@ -160,23 +165,23 @@ export function routine(overrides: Partial<AutomationProps> = {}) {
 export function run(overrides: Partial<RunReadModel> = {}): RunReadModel {
   return {
     id: 'run-1',
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
     automationName: 'Nightly audit',
     automationDeleted: false,
-    projectId: 'project-1',
+    projectId: testId('project-1'),
     status: 'completed',
     outcome: 'dispatched',
     skipReason: null,
     cause: 'manual',
     causeSummary: { label: 'Manual run', text: 'Started by hand', eventType: 'manual' },
-    sessionId: 'session-1',
+    sessionId: testId('session-1'),
     sessionName: null,
     sessionNamed: false,
     branch: null,
     revisionNumber: 3,
     agent: 'claude-code',
     model: null,
-    hostId: 'host-1',
+    hostId: testId('host-1'),
     createdAt: UPDATED,
     scheduledFor: null,
     dispatchedAt: null,
@@ -188,7 +193,7 @@ export function run(overrides: Partial<RunReadModel> = {}): RunReadModel {
 
 export function webhookView(overrides: Partial<RoutineWebhookView> = {}): RoutineWebhookView {
   return {
-    automationId: 'routine-1',
+    automationId: testId('routine-1'),
     tokenPrefix: 'owh_ab12cd',
     signed: true,
     issuedAt: CREATED,
@@ -200,7 +205,7 @@ export function webhookView(overrides: Partial<RoutineWebhookView> = {}): Routin
 export function storedEvent(overrides: Partial<StoredExternalEvent> = {}): StoredExternalEvent {
   return {
     id: 'event-1',
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     source: 'github',
     type: 'pr_opened',
     externalId: 'delivery-1:pr_opened',
@@ -227,8 +232,8 @@ export function triggerRow(
 ): AutomationTriggerOrmEntity {
   return {
     id: 'trigger-1',
-    organizationId: 'org-1',
-    automationId: 'automation-1',
+    organizationId: testId('org-1'),
+    automationId: testId('automation-1'),
     position: 0,
     source,
     eventType: 'stored_event',

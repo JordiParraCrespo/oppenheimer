@@ -1,5 +1,5 @@
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
-import type { BotFollowUpStatus } from '@oppenheimer/shared';
+import type { BotFollowUpStatus, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 
@@ -22,23 +22,27 @@ export interface BotFollowUpRepositoryPort {
     correlationId: string | null,
   ): Promise<{ kind: 'started' } | { kind: 'existing'; followUp: BotFollowUpEntity }>;
   /** By id, in the workspace: a due job's read, a look's, a cancel's. */
-  findOne(organizationId: string, followUpId: string): Promise<Option<BotFollowUpEntity>>;
+  findOne(organizationId: OrganizationId, followUpId: string): Promise<Option<BotFollowUpEntity>>;
   /** The bot's active follow-up of a condition, if it has one. */
   findActive(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     conditionKey: string,
   ): Promise<Option<BotFollowUpEntity>>;
   /** A bot's follow-ups, the active ones first, then the newest ended; at most `limit`. */
-  findForBot(organizationId: string, botId: string, limit: number): Promise<BotFollowUpEntity[]>;
+  findForBot(
+    organizationId: OrganizationId,
+    botId: BotId,
+    limit: number,
+  ): Promise<BotFollowUpEntity[]>;
   /**
    * One page of a bot's follow-ups in one status (every status when none is
    * named), newest first, after `after` when it is given; `total` counts the
    * whole status, not the page.
    */
   findPage(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     status: BotFollowUpStatus | undefined,
     limit: number,
     after?: KeysetCursor,

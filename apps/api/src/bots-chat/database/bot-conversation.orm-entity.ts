@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_JID_MAX } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, WHATSAPP_JID_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -63,10 +63,10 @@ export class BotConversationOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   kind!: BotConversationKind;

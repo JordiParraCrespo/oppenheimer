@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { cacheServiceFake, memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { githubAccessResolverFake } from '../../__tests__/github-collaborators.spec-support';
 import { githubPullsFake } from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
@@ -16,7 +17,7 @@ import { PullRequestSourceResolver } from '../pull-requests/pull-request-source.
  * answer, the rate-limit short-circuit and a refused listing are proven
  * there, through the listings.
  */
-const SCOPE = emptyScope('ana', 'org-acme');
+const SCOPE = emptyScope(testId('ana'), testId('org-acme'));
 const REPOSITORY: WorkspaceRepository = {
   kind: 'installation',
   installationId: 'inst',

@@ -152,6 +152,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     return { channel: textOf(body.channel) ?? message.channel, ts: textOf(body.ts) ?? '' };
   }
 
+  // allow(raw-id): Slack’s id of a person.
   async userName(access: SlackAppAccess, userId: string): Promise<string | null> {
     const unscoped = cacheKey<boolean>('slack:unscoped-names', access.bucket);
     if (await this.cache?.get(unscoped)) return null;
@@ -173,6 +174,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     }
   }
 
+  // allow(raw-id): Slack’s id of a person.
   private async lookUpName(access: SlackAppAccess, userId: string): Promise<string | null> {
     const users = { ...access, bucket: `${access.bucket}:users` };
     const body = await this.call(users, 'users.info', { user: userId }, 1, NAME_TIMEOUT_MS);

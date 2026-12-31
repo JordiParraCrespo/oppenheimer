@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
@@ -152,7 +153,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
    */
   private async retireSuperseded(
     credentialId: string,
-    userId: string,
+    userId: UserId,
     keepToken: string,
     now: Time,
   ): Promise<void> {
@@ -200,7 +201,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
    * tokens and OAuth grants, so one write rotates the user's generation stamp
    * and every entry minted under the old one stops answering.
    */
-  async invalidateForUser(userId: string): Promise<void> {
+  async invalidateForUser(userId: UserId): Promise<void> {
     await this.cache
       .set(this.generationKey(userId), randomUUID(), GENERATION_TTL_SECONDS)
       .catch((error) =>
@@ -214,7 +215,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
     return cacheKey('delegated-session', credentialId);
   }
 
-  private generationKey(userId: string): CacheKey<string> {
+  private generationKey(userId: UserId): CacheKey<string> {
     return cacheKey('delegated-session-generation', userId);
   }
 }

@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { ExternalEventSourcePort } from '../application/external-event-source.port';
 import { ExternalEventSourceRegistry } from '../application/external-event-source.registry';
 import { ProcessInboundDeliveryCommand } from '../commands/process-inbound-delivery/process-inbound-delivery.command';
@@ -49,7 +51,7 @@ function build(events: ExternalEvent[]) {
     id: 'github' as const,
     accepts: () => true,
     normalize: () => events,
-    resolveTenants: vi.fn(async () => ['org-1']),
+    resolveTenants: vi.fn(async () => [testId<OrganizationId>('org-1')]),
   } satisfies ExternalEventSourcePort;
   const registry = new ExternalEventSourceRegistry();
   registry.registerAll([source]);

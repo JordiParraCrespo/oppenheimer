@@ -10,6 +10,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -38,7 +39,7 @@ export class RevokeApiTokenHttpController {
   @ApiResponse({ status: 204, description: 'Token revoked' })
   @ApiProblemResponse({ status: 404, description: 'Token not found', code: 'TOKEN_001' })
   async revoke(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.commandBus.execute(new RevokeApiTokenCommand({ tokenId: id, userId }));

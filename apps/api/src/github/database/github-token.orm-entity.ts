@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { GITHUB_TOKEN_KINDS, type GithubTokenKind } from '@oppenheimer/shared';
 import {
   Check,
@@ -30,7 +31,7 @@ export class GithubTokenOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: 80 })
   label!: string;

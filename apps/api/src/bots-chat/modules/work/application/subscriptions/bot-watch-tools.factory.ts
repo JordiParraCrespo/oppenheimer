@@ -60,7 +60,10 @@ export class BotWatchToolsFactory implements BotToolArea {
         subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
       }),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-watch.watch-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools-watch.watch-session-session-id')),
         until: z
           .enum(BOT_SUBSCRIPTION_UNTIL)
           .optional()
@@ -108,6 +111,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       input: z.object({
         session_id: z
           .uuid()
+          .brand<'SessionId'>()
           .describe(promptText('sessions/tools-watch.unwatch-session-session-id')),
       }),
       run: async (input, context) => {
@@ -168,6 +172,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       input: z.object({
         session_id: z
           .uuid()
+          .brand<'SessionId'>()
           .describe(promptText('sessions/tools-watch.wait-for-session-session-id')),
         seconds: z
           .number()

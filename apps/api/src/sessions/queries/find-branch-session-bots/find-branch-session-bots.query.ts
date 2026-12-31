@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /**
  * The bots that started a session on this repository's branch, a host
@@ -7,7 +8,7 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * Workspace-scoped by argument, as the event is.
  */
 export class FindBranchSessionBotsQuery extends QueryBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** GitHub's repository id, as the event's subject names it. */
   readonly githubRepoId: string;
   /** Its `owner/name`: a cloud session's run names its repository by URL, not by id. */
@@ -15,7 +16,7 @@ export class FindBranchSessionBotsQuery extends QueryBase {
   readonly branch: string;
 
   constructor(props: {
-    organizationId: string;
+    organizationId: OrganizationId;
     githubRepoId: string;
     repositoryFullName: string;
     branch: string;

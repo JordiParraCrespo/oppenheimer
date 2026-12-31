@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * Give a newly created account the default application role.
@@ -9,7 +10,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * column.
  */
 export class AssignDefaultRoleCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
 
   constructor(props: CommandProps<AssignDefaultRoleCommand>) {
     super(props);

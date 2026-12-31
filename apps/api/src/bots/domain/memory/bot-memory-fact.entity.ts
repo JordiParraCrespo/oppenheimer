@@ -10,14 +10,16 @@ import {
   BOT_MEMORY_SCOPES,
   BOT_MEMORY_TIERS,
   type BotAuthor,
+  type BotId,
   type BotMemoryScope,
   type BotMemoryTier,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { authorOf, type BotActor } from '../bot.types';
 
 export interface BotMemoryFactProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   content: string;
   /** Who wrote it last: a person in Settings, or the bot through `remember`. */
   source: BotAuthor;
@@ -45,8 +47,8 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
   static createNew(props: {
     /** The id a client gave it, so a save it sends twice adds it once. */
     id?: string;
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     content: string;
     actor: BotActor;
     tier?: BotMemoryTier;
@@ -67,10 +69,10 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
     return fact;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get content(): string {

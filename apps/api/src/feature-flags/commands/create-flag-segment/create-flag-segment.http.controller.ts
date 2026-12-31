@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, Post, UseGuards, Version } from '@nestjs/co
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,7 +50,7 @@ export class CreateFlagSegmentHttpController {
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })
   async createFlagSegment(
     @Body() body: CreateFlagSegmentRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FlagSegmentResponseDto> {
     await this.commandBus.execute(new CreateFlagSegmentCommand({ ...body, actorId: actor.id }));
     const [view] = await this.queryBus.execute<FindFlagSegmentsQuery, FlagSegmentView[]>(

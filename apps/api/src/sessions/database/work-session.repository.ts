@@ -11,9 +11,15 @@ import {
   OutboxService,
 } from '@oppenheimer/backend-ddd';
 import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
   SESSION_CHILD_MAX_RUNNING,
   SESSION_SEARCH_FIELDS,
+  type SessionId,
   type SessionSearchField,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
@@ -66,7 +72,7 @@ import type {
   SessionSearchMatch,
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
-import { WorkSessionEventMapper } from './work-session-event.mapper';
+import { type SearchedRow, WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventRepository } from './work-session-event.repository';
 
 /** Sessions the system's own reads load at a time (`inBatches`). */
@@ -325,8 +331,8 @@ export class WorkSessionRepository
   }
 
   async appendEventsForHost(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     events: NewSessionEvent[],
   ): Promise<Option<{ session: WorkSessionEntity; outcome: SessionAppendOutcome }>> {
     const appended = await this.outbox.transaction(async (manager) => {
@@ -350,7 +356,7 @@ export class WorkSessionRepository
 
   async appendMove(
     session: WorkSessionEntity,
-    targetProjectId: string,
+    targetProjectId: ProjectId,
     events: NewSessionEvent[],
   ): Promise<'moved' | 'project-archived'> {
     const outcome = await this.outbox.transaction(async (manager) => {
@@ -503,7 +509,7 @@ export class WorkSessionRepository
     // index's expression and predicate exactly. Every hit is ranked within its
     // session, each session is kept for its best hit, and only the best
     // few of a kept session come back.
-    const rows: unknown[] = await this.repository.manager.query(
+    const rows: SearchedRow[] = await this.repository.manager.query(
       `WITH hits AS (
          SELECT e."sessionId", e."kind", e."payload", NULL::varchar AS "name",
                 e."occurredAt" AS "at", e."seq", ts_rank(${eventWords}, ${words}) AS "rank"
@@ -628,7 +634,7 @@ export class WorkSessionRepository
     return Some({ id: record.id, organizationId, hostId, state, stoppedAt });
   }
 
-  async findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]> {
+  async findUnresolvedForHostForMachine(hostId: HostId): Promise<HostSessionRow[]> {
     const records = await this.unscopedQuery(
       "the link reconciles a host's hello against what this host should hold; the host proved who it is with a signature and there is no person on the frame",
     )
@@ -658,8 +664,8 @@ export class WorkSessionRepository
   }
 
   async findStoppedToSettleForMachine(
-    hostId: string,
-    heldSessionIds: readonly string[],
+    hostId: HostId,
+    heldSessionIds: readonly SessionId[],
   ): Promise<WorkSessionEntity[]> {
     const records = await this.unscopedQuery(
       'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
@@ -679,7 +685,7 @@ export class WorkSessionRepository
     return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
   }
 
-  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+  findRunningOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.running(
         'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
@@ -687,7 +693,7 @@ export class WorkSessionRepository
     );
   }
 
-  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+  findUnresolvedOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.unscopedQuery(
         'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
@@ -698,7 +704,7 @@ export class WorkSessionRepository
   }
 
   findWatchingPullForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: string,
     number: number,
   ): AsyncIterable<WorkSessionEntity[]> {
@@ -717,13 +723,13 @@ export class WorkSessionRepository
   }
 
   async findBotsOnBranchForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     repository: { githubRepoId: string; repositoryFullName: string; branch: string },
   ): Promise<string[]> {
     const { githubRepoId, repositoryFullName, branch } = repository;
     const reason =
       'a routine woken by a GitHub event asks whether its own bot started the branch, and a webhook has no person to scope by';
-    const onCheckout: { botId: string }[] = await this.unscopedQuery(reason)
+    const onCheckout: { botId: BotId }[] = await this.unscopedQuery(reason)
       .innerJoin(
         SessionCheckoutOrmEntity,
         'checkout',
@@ -738,7 +744,7 @@ export class WorkSessionRepository
       .getRawMany();
     // A cloud run names its repository the one way a plan writes it,
     // `https://github.com/<owner>/<name>`; GitHub compares names case-blind.
-    const onCloudRun: { botId: string }[] = await this.unscopedQuery(reason)
+    const onCloudRun: { botId: BotId }[] = await this.unscopedQuery(reason)
       .innerJoin(
         SessionCloudRunOrmEntity,
         'run',
@@ -756,9 +762,9 @@ export class WorkSessionRepository
     return [...new Set([...onCheckout, ...onCloudRun].map((row) => row.botId))];
   }
 
-  async countRunningByHost(hostIds: readonly string[]): Promise<Map<string, number>> {
+  async countRunningByHost(hostIds: readonly HostId[]): Promise<Map<string, number>> {
     if (hostIds.length === 0) return new Map();
-    const rows: { hostId: string; count: string }[] = await this.running(
+    const rows: { hostId: HostId; count: string }[] = await this.running(
       'the hosts were read under the caller’s scope already, and this returns a count per host rather than a row',
     )
       .andWhere('session.hostId IN (:...hostIds)', { hostIds: [...hostIds] })
@@ -769,13 +775,16 @@ export class WorkSessionRepository
     return new Map(rows.map((row) => [row.hostId, Number(row.count)]));
   }
 
-  async countRunningChildrenForMachine(parentSessionId: string): Promise<number> {
+  async countRunningChildrenForMachine(parentSessionId: SessionId): Promise<number> {
     return this.running('a host asking for a child proved the parent runs on it; this is a count')
       .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
       .getCount();
   }
 
-  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+  async namesUserOutside(
+    userId: UserId,
+    organizationIds: readonly OrganizationId[],
+  ): Promise<boolean> {
     const [row]: { held: boolean }[] = await this.dataSource.query(
       `SELECT EXISTS (
          SELECT 1 FROM "work_session"
@@ -788,7 +797,7 @@ export class WorkSessionRepository
     return row.held;
   }
 
-  async eraseWorkspace(organizationId: string): Promise<void> {
+  async eraseWorkspace(organizationId: OrganizationId): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects
       // a create or a move holds `FOR SHARE`, then the rows an append holds.
@@ -825,8 +834,8 @@ export class WorkSessionRepository
 
   async findRecentFolders(
     scope: AccessScope,
-    hostId: string,
-    userId: string,
+    hostId: HostId,
+    userId: UserId,
     limit: number,
   ): Promise<RecentFolder[]> {
     const rows: unknown[] = await this.scopedQuery(scope)
@@ -843,7 +852,7 @@ export class WorkSessionRepository
     return rows.map((row) => HostFoldersMapper.recentFolderOf(row));
   }
 
-  async countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number> {
+  async countUnresolvedForProject(scope: AccessScope, projectId: ProjectId): Promise<number> {
     return this.scopedQuery(scope)
       .andWhere('session.projectId = :projectId', { projectId })
       .andWhere('session.state <> :closed', { closed: CLOSED_SESSION_STATE })
@@ -873,7 +882,7 @@ export class WorkSessionRepository
   /** `SELECT … FOR UPDATE` on the session row; null when there is no such row. */
   private async lock(
     manager: EntityManager,
-    sessionId: string,
+    sessionId: SessionId,
   ): Promise<WorkSessionOrmEntity | null> {
     const locked: WorkSessionOrmEntity[] = await manager.query(
       `SELECT * FROM "work_session" WHERE "id" = $1 FOR UPDATE`,
@@ -1069,7 +1078,7 @@ export class WorkSessionRepository
   }
 
   private async findOneByKeyUnscoped(
-    organizationId: string,
+    organizationId: OrganizationId,
     idempotencyKey: string,
   ): Promise<Option<WorkSessionEntity>> {
     const record = await this.unscopedQuery(

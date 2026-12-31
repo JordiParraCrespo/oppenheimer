@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { MilestoneEntity } from '../domain/milestone.entity';
 
@@ -16,8 +17,8 @@ export interface MilestoneWithProgress {
 
 /** What the milestones list narrows to: one project's or several's, and those whose name holds `q`. */
 export interface MilestoneListFilter {
-  projectId?: string;
-  projectIds?: readonly string[];
+  projectId?: ProjectId;
+  projectIds?: readonly ProjectId[];
   q?: string;
 }
 
@@ -45,7 +46,7 @@ export interface MilestoneRepositoryPort {
    * Every milestone of one project, or of the workspace, oldest first: what the
    * plan summary counts, beside every task it counts. The HTTP list pages.
    */
-  findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneEntity[]>;
+  findAll(scope: AccessScope, filter: { projectId?: ProjectId }): Promise<MilestoneEntity[]>;
   /** One page of the milestones the filter keeps, oldest first, with their progress. */
   findPage(
     scope: AccessScope,

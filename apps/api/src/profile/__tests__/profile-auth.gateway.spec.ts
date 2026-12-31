@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { delegatedSessionAdapterFake } from '../../auth/__tests__/auth-collaborators.spec-support';
 import {
   type SessionCacheFake,
@@ -43,7 +44,12 @@ describe('ProfileAuthGateway', () => {
     it('hands back the reissued session cookie', async () => {
       const cookies = await facade.changePassword(
         {},
-        { userId: 'user-1', currentPassword: 'old', newPassword: 'new', revokeOtherSessions: true },
+        {
+          userId: testId('user-1'),
+          currentPassword: 'old',
+          newPassword: 'new',
+          revokeOtherSessions: true,
+        },
       );
 
       expect(changePassword).toHaveBeenCalledWith(expect.objectContaining({ returnHeaders: true }));
@@ -54,7 +60,7 @@ describe('ProfileAuthGateway', () => {
       await facade.changePassword(
         {},
         {
-          userId: 'user-1',
+          userId: testId('user-1'),
           currentPassword: 'old',
           newPassword: 'new',
           revokeOtherSessions: true,
@@ -68,7 +74,7 @@ describe('ProfileAuthGateway', () => {
       await facade.changePassword(
         {},
         {
-          userId: 'user-1',
+          userId: testId('user-1'),
           currentPassword: 'old',
           newPassword: 'new',
           revokeOtherSessions: false,
@@ -85,7 +91,7 @@ describe('ProfileAuthGateway', () => {
         facade.changePassword(
           {},
           {
-            userId: 'user-1',
+            userId: testId('user-1'),
             currentPassword: 'wrong',
             newPassword: 'new',
             revokeOtherSessions: true,
@@ -99,20 +105,20 @@ describe('ProfileAuthGateway', () => {
 
   describe('revokeOtherSessions', () => {
     it('evicts the caller’s delegated sessions', async () => {
-      await facade.revokeOtherSessions({}, 'user-1', 'session-1');
+      await facade.revokeOtherSessions({}, testId('user-1'), 'session-1');
 
       expect(delegatedSessions.invalidateForUser).toHaveBeenCalledWith('user-1');
     });
 
     it('sweeps the sessions Better Auth’s cache index missed, sparing this one', async () => {
-      await facade.revokeOtherSessions({}, 'user-1', 'session-1');
+      await facade.revokeOtherSessions({}, testId('user-1'), 'session-1');
 
       expect(revokeOtherSessions).toHaveBeenCalled();
       expect(sessionCache.revokeOtherSessions).toHaveBeenCalledWith('user-1', 'session-1');
     });
 
     it('sweeps nothing when the current session is not known', async () => {
-      await facade.revokeOtherSessions({}, 'user-1', undefined);
+      await facade.revokeOtherSessions({}, testId('user-1'), undefined);
 
       expect(sessionCache.revokeOtherSessions).not.toHaveBeenCalled();
     });

@@ -1,6 +1,7 @@
 import { DEFAULT_USER_SETTINGS } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
@@ -17,7 +18,7 @@ describe('GetUserSettingsQueryHandler', () => {
   });
 
   it('answers with the defaults when nothing is saved', async () => {
-    const settings = await handler.execute(new GetUserSettingsQuery('user-uuid'));
+    const settings = await handler.execute(new GetUserSettingsQuery(testId('user-uuid')));
 
     expect(settings.userId).toBe('user-uuid');
     expect(settings.theme).toBe(DEFAULT_USER_SETTINGS.theme);
@@ -27,7 +28,7 @@ describe('GetUserSettingsQueryHandler', () => {
 
   it('returns the saved record when there is one', async () => {
     const saved = UserSettingsEntity.create({
-      id: 'user-uuid',
+      id: testId('user-uuid'),
       props: {
         theme: 'dark',
         locale: 'en',
@@ -40,6 +41,8 @@ describe('GetUserSettingsQueryHandler', () => {
     });
     vi.mocked(repo.findOneById).mockResolvedValue(Some(saved));
 
-    await expect(handler.execute(new GetUserSettingsQuery('user-uuid'))).resolves.toBe(saved);
+    await expect(handler.execute(new GetUserSettingsQuery(testId('user-uuid')))).resolves.toBe(
+      saved,
+    );
   });
 });

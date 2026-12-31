@@ -111,7 +111,11 @@ export class BotComputerToolsFactory implements BotToolArea {
           .max(COMPUTER_COMMITS_MAX)
           .optional()
           .describe(promptText('computer/tools.use-computer-commits')),
-        host_id: z.uuid().optional().describe(promptText('computer/tools.use-computer-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('computer/tools.use-computer-host-id')),
       }),
       normalize: async (input, context) => {
         this.refuseUnusable(input, context);

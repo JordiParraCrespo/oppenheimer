@@ -1,14 +1,16 @@
 import { ConfigService } from '@nestjs/config';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { storedUser } from '../../../users/__tests__/user-rows.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { HostRegisteredDomainEventHandler } from '../event-handlers/host-registered.domain-event-handler';
 
 const EVENT = {
-  aggregateId: 'host-1',
-  ownerUserId: 'user-1',
+  aggregateId: testId<HostId>('host-1'),
+  ownerUserId: testId<UserId>('user-1'),
   publicKeyFingerprint: 'f'.repeat(64),
   name: 'Dev box',
   hostname: 'devbox.local',
@@ -17,7 +19,7 @@ const EVENT = {
 
 function handler(options: { owner?: boolean } = {}) {
   const users = userRepositoryFake({
-    findOneById: async () => (options.owner === false ? None : Some(storedUser('user-1'))),
+    findOneById: async () => (options.owner === false ? None : Some(storedUser(testId('user-1')))),
   });
   const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
   const config = new ConfigService({ 'app.frontendUrl': 'https://app.oppenheimer.dev' });

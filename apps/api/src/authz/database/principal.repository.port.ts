@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { AccessGrantPrincipalType } from '../domain/access-grant.entity';
 
 /**
@@ -7,10 +8,10 @@ import type { AccessGrantPrincipalType } from '../domain/access-grant.entity';
  */
 export interface PrincipalRepositoryPort {
   /** The teams the user belongs to in this organization, read fresh every time. */
-  findTeamIdsForUser(userId: string, organizationId: string): Promise<string[]>;
+  findTeamIdsForUser(userId: UserId, organizationId: OrganizationId): Promise<string[]>;
   /** A member or team of the organization, or a role it owns or shares with every other. */
   existsInOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     principalType: AccessGrantPrincipalType,
     principalId: string,
   ): Promise<boolean>;

@@ -1,7 +1,16 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { CreateSessionDto, SessionCheckoutInputDto } from '@oppenheimer/shared';
+import type {
+  CreateSessionDto,
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionCheckoutInputDto,
+  SessionId,
+  UserId,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import {
   type HostAccessFake,
@@ -48,23 +57,23 @@ import { CreateSessionCommandHandler } from '../create-session.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
 const INPUT = {
-  hostId: 'host-1',
-  projectId: 'project-1',
+  hostId: testId<HostId>('host-1'),
+  projectId: testId<ProjectId>('project-1'),
   agent: 'claude-code' as const,
   checkouts: [{ installationId: 'installation-1', githubRepoId: 42 }],
 };
 
 function project() {
   return ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'xrp-mobile',
     slug: 'xrp-mobile',
     repositories: [
@@ -79,9 +88,9 @@ function project() {
   });
 }
 
-function checkoutOf(sessionId: string, input: SessionCheckoutInputDto): SessionCheckoutEntity {
+function checkoutOf(sessionId: SessionId, input: SessionCheckoutInputDto): SessionCheckoutEntity {
   return SessionCheckoutEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     sessionId,
     installationId: 'installation-1',
     githubRepoId: String(input.githubRepoId),
@@ -118,7 +127,10 @@ function cloudStore() {
 function imageStore(uploads: Record<string, StagedFile> = {}) {
   const staged = new Map(Object.entries(uploads));
   let next = 0;
-  const read = (ids: readonly string[], owner: { organizationId: string; userId: string }) => {
+  const read = (
+    ids: readonly string[],
+    owner: { organizationId: OrganizationId; userId: UserId },
+  ) => {
     const found = ids.map((id) => staged.get(id));
     return found.every(
       (image) => image?.organizationId === owner.organizationId && image.userId === owner.userId,
@@ -207,7 +219,7 @@ describe('CreateSessionCommandHandler', () => {
   ) =>
     new CreateSessionCommand({
       scope: SCOPE,
-      userId: 'user-1',
+      userId: testId('user-1'),
       input: INPUT,
       idempotencyKey: 'key-1',
       origin: 'person',
@@ -246,10 +258,10 @@ describe('CreateSessionCommandHandler', () => {
     // decided rather than detected afterwards.
     vi.mocked(sessions.createIfUnclaimed).mockResolvedValue({
       session: WorkSessionEntity.request({
-        organizationId: 'org-acme',
-        projectId: 'project-1',
-        createdByUserId: 'user-1',
-        hostId: 'host-1',
+        organizationId: testId('org-acme'),
+        projectId: testId('project-1'),
+        createdByUserId: testId('user-1'),
+        hostId: testId('host-1'),
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',
       }),
@@ -264,10 +276,10 @@ describe('CreateSessionCommandHandler', () => {
   it('refuses when the host was unpaired while it was being planned', async () => {
     vi.mocked(sessions.createIfUnclaimed).mockResolvedValue({
       session: WorkSessionEntity.request({
-        organizationId: 'org-acme',
-        projectId: 'project-1',
-        createdByUserId: 'user-1',
-        hostId: 'host-1',
+        organizationId: testId('org-acme'),
+        projectId: testId('project-1'),
+        createdByUserId: testId('user-1'),
+        hostId: testId('host-1'),
         slug: 'bold-otter-3f9a7k',
         agent: 'claude-code',
       }),
@@ -281,10 +293,10 @@ describe('CreateSessionCommandHandler', () => {
 
   it('returns the session a retry already created, and asks nobody anything', async () => {
     const existing = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
       idempotencyKey: 'key-1',
@@ -301,10 +313,10 @@ describe('CreateSessionCommandHandler', () => {
 
   it('does not dispatch again when the insert lost the race', async () => {
     const other = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'quiet-heron-b210c4',
       agent: 'claude-code',
       idempotencyKey: 'key-1',
@@ -347,7 +359,7 @@ describe('CreateSessionCommandHandler', () => {
     const inFolder = () =>
       command({
         input: {
-          hostId: 'host-1',
+          hostId: testId('host-1'),
           agent: 'claude-code',
           checkouts: [],
           folder: '/home/jordi/notes',
@@ -449,8 +461,8 @@ describe('CreateSessionCommandHandler', () => {
 
   describe('attached images', () => {
     const upload = (userId = 'user-1'): StagedFile => ({
-      organizationId: 'org-acme',
-      userId,
+      organizationId: testId('org-acme'),
+      userId: testId(userId),
       mediaType: 'image/png',
       data: Buffer.from('png'),
     });

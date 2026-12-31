@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService, writeVersioned } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService, writeVersioned } from '@oppenheimer/backend-ddd';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import {
@@ -95,7 +95,7 @@ export class HostRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOwnedBySystem(ownerUserId: string): Promise<HostEntity[]> {
+  async findOwnedBySystem(ownerUserId: UserId): Promise<HostEntity[]> {
     const records = await this.unscopedQuery(
       'deleting an account lets go of every machine it owns; the account is the scope',
     )
@@ -105,8 +105,8 @@ export class HostRepository
   }
 
   async findPairedWithInventoryForMachine(
-    hostId: string,
-    ownerUserId: string,
+    hostId: HostId,
+    ownerUserId: UserId,
   ): Promise<HostEntity[]> {
     const records = await this.unscopedQuery(
       'a session the control plane launched is sent a message from its own host or its launcher’s; there is no person on the request to scope by',
@@ -118,7 +118,7 @@ export class HostRepository
   }
 
   async findPairedIssuedUnverifiedBySystem(
-    ownerUserId: string,
+    ownerUserId: UserId,
     mintedUpTo: Date,
   ): Promise<HostEntity[]> {
     const records = await this.unscopedQuery(
@@ -167,7 +167,7 @@ export class HostRepository
    * woken after commit.
    */
   async redeemAndRegister(input: RedeemAndRegisterInput): Promise<Option<HostEntity>> {
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
 
     const registered = await this.outbox.transaction(async (manager) => {
       // TypeORM answers an `UPDATE … RETURNING` with `[rows, affectedCount]`,

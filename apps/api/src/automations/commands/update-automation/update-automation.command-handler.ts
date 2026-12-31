@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   AutomationNotFoundError,
   AutomationVersionConflictError,
@@ -20,7 +20,7 @@ import { UpdateAutomationCommand } from './update-automation.command';
  */
 @CommandHandler(UpdateAutomationCommand)
 export class UpdateAutomationCommandHandler
-  implements ICommandHandler<UpdateAutomationCommand, AggregateID>
+  implements ICommandHandler<UpdateAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -29,7 +29,7 @@ export class UpdateAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateAutomationCommand): Promise<AggregateID> {
+  async execute(command: UpdateAutomationCommand): Promise<AutomationId> {
     const { scope, input } = command;
     const automation = requireFound(
       await this.automations.findOneById(scope, command.automationId),

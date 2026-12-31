@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { type AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
@@ -30,9 +31,9 @@ const NOW = new Date('2026-12-30T10:00:00Z');
  */
 function setup(mailAccount: () => Promise<unknown> = async () => []) {
   const routine = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Morning PR digest',
     prompt: 'List the open pull requests.',
     triggers: [
@@ -71,8 +72,8 @@ function setup(mailAccount: () => Promise<unknown> = async () => []) {
   ) =>
     handler.execute(
       new SaveBotRoutineCommand({
-        scope: emptyScope('owner-1', 'org-1'),
-        botId: 'bot-1',
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
+        botId: testId('bot-1'),
         routineId,
         changes,
         credentialScopes: scopes,
@@ -263,9 +264,9 @@ describe('SaveBotRoutineCommandHandler', () => {
   describe('resuming a routine on Slack channels', () => {
     function slackRoutine(account: string) {
       const routine = AutomationEntity.createRoutine({
-        organizationId: 'org-1',
-        ownerUserId: 'owner-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        ownerUserId: testId('owner-1'),
+        botId: testId('bot-1'),
         name: 'Watch #alerts',
         prompt: 'Look at each alert.',
         triggers: [
@@ -310,8 +311,8 @@ describe('SaveBotRoutineCommandHandler', () => {
       const resume = () =>
         handler.execute(
           new SaveBotRoutineCommand({
-            scope: emptyScope('owner-1', 'org-1'),
-            botId: 'bot-1',
+            scope: emptyScope(testId('owner-1'), testId('org-1')),
+            botId: testId('bot-1'),
             routineId: routine.id,
             changes: { enabled: true },
             credentialScopes: null,

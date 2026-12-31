@@ -1,4 +1,4 @@
-import type { WhatsappChatKind, WhatsappChatsBy } from '@oppenheimer/shared';
+import type { OrganizationId, WhatsappChatKind, WhatsappChatsBy } from '@oppenheimer/shared';
 import type {
   WhatsappChatFacets,
   WhatsappChatRouteRow,
@@ -12,7 +12,7 @@ import type {
  * answered only then).
  */
 export interface WhatsappChatListing {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
   unroutable: readonly string[];
   ownerChatId: string | null;

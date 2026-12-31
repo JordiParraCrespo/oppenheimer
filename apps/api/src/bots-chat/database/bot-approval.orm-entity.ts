@@ -3,6 +3,10 @@ import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_APPROVAL_REACHES,
   BOT_APPROVAL_STATUSES,
+  type BotId,
+  type OrganizationId,
+  type SessionId,
+  type UserId,
 } from '@oppenheimer/shared';
 import {
   Check,
@@ -51,10 +55,10 @@ export class BotApprovalOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   turnId!: string;
@@ -77,7 +81,7 @@ export class BotApprovalOrmEntity {
 
   /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   @Column({ type: 'uuid', nullable: true })
-  sessionId!: string | null;
+  sessionId!: SessionId | null;
 
   @Column({ type: 'varchar', length: BOT_APPROVAL_NOTE_MAX, nullable: true })
   note!: string | null;
@@ -108,7 +112,7 @@ export class BotApprovalOrmEntity {
   reach!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  decidedByUserId!: string | null;
+  decidedByUserId!: UserId | null;
 
   /** The deciding credential's scopes, read whole; null for a browser session. */
   @Column({ type: 'jsonb', nullable: true })

@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotAuthor } from '@oppenheimer/shared';
+import type { BotAuthor, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
@@ -22,11 +22,11 @@ export type BotSkillSaveOutcome = 'saved' | 'taken' | 'missing' | 'changed';
 
 export interface BotSkillRepositoryPort {
   /** A bot's skills, by name, archived ones included (Settings lists them with Restore). */
-  findAll(scope: AccessScope, botId: string): Promise<BotSkillEntity[]>;
+  findAll(scope: AccessScope, botId: BotId): Promise<BotSkillEntity[]>;
   /** The ones in use, for a turn the worker runs in the bot's workspace: archived ones are left out. */
-  findAllForTurn(organizationId: string, botId: string): Promise<BotSkillEntity[]>;
-  findOneById(scope: AccessScope, botId: string, skillId: string): Promise<Option<BotSkillEntity>>;
-  findOneByName(scope: AccessScope, botId: string, name: string): Promise<Option<BotSkillEntity>>;
+  findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotSkillEntity[]>;
+  findOneById(scope: AccessScope, botId: BotId, skillId: string): Promise<Option<BotSkillEntity>>;
+  findOneByName(scope: AccessScope, botId: BotId, name: string): Promise<Option<BotSkillEntity>>;
   /**
    * The skill, unless the bot already keeps `max` (counted under a lock on the
    * bot's row, so two adds at once cannot both take the last place) or has one
@@ -45,6 +45,6 @@ export interface BotSkillRepositoryPort {
    * a slash command ran it): what the curator reads as unused. Never moves
    * it back in time, and is not an edit (`updatedAt` stays).
    */
-  markUsed(organizationId: string, botId: string, name: string, at: Date): Promise<void>;
+  markUsed(organizationId: OrganizationId, botId: BotId, name: string, at: Date): Promise<void>;
   delete(skill: BotSkillEntity): Promise<void>;
 }

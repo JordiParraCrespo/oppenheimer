@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Duration } from '@oppenheimer/backend-core';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { TerminalDriveMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -29,8 +30,8 @@ export class RelaySessionTerminalAdapter implements SessionTerminalPort {
   ) {}
 
   async drive(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     request: TerminalDriveRequest,
     commandId?: string,
   ): Promise<SessionTerminalOutcome> {

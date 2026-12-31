@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentSession } from '../../../auth/decorators/current-session.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -34,7 +35,7 @@ export class FindProfileSessionsHttpController {
   })
   @ApiResponse({ status: 200, type: [UserSessionResponseDto] })
   async findSessions(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentSession('id') currentSessionId: string | undefined,
   ): Promise<UserSessionResponseDto[]> {
     const sessions = await this.queryBus.execute<FindSessionsQuery, OwnedSession[]>(

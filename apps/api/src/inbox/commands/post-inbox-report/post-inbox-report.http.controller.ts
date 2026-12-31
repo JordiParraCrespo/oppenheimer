@@ -22,7 +22,11 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { INBOX_REPORT_IMAGE_MAX_BYTES, INBOX_REPORT_IMAGES_MAX } from '@oppenheimer/shared';
+import {
+  INBOX_REPORT_IMAGE_MAX_BYTES,
+  INBOX_REPORT_IMAGES_MAX,
+  type UserId,
+} from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -71,7 +75,7 @@ export class PostInboxReportHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async post(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: PostInboxReportRequest,
     @UploadedFiles() files: Express.Multer.File[] | undefined,
   ): Promise<InboxReportResponseDto> {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Brackets, In, type Repository, type SelectQueryBuilder } from 'typeorm';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
@@ -20,7 +21,10 @@ export class MemberRepository implements MemberRepositoryPort {
     private readonly users: Repository<UserOrmEntity>,
   ) {}
 
-  async findMembership(organizationId: string, userId: string): Promise<Option<Membership>> {
+  async findMembership(
+    organizationId: OrganizationId,
+    userId: UserId,
+  ): Promise<Option<Membership>> {
     const row = await this.membershipQuery()
       .where('member.organizationId = :organizationId', { organizationId })
       .andWhere('member.userId = :userId', { userId })
@@ -28,7 +32,10 @@ export class MemberRepository implements MemberRepositoryPort {
     return row ? Some(OrganizationMapper.toMembership(row)) : None;
   }
 
-  async findMembershipById(organizationId: string, memberId: string): Promise<Option<Membership>> {
+  async findMembershipById(
+    organizationId: OrganizationId,
+    memberId: string,
+  ): Promise<Option<Membership>> {
     const row = await this.membershipQuery()
       .where('member.organizationId = :organizationId', { organizationId })
       .andWhere('member.id = :memberId', { memberId })
@@ -36,7 +43,7 @@ export class MemberRepository implements MemberRepositoryPort {
     return row ? Some(OrganizationMapper.toMembership(row)) : None;
   }
 
-  async findMembers(organizationId: string, filters: MemberFilters): Promise<Membership[]> {
+  async findMembers(organizationId: OrganizationId, filters: MemberFilters): Promise<Membership[]> {
     const query = this.membershipQuery()
       .where('member.organizationId = :organizationId', { organizationId })
       .orderBy('member.createdAt', 'ASC');
@@ -76,7 +83,7 @@ export class MemberRepository implements MemberRepositoryPort {
     return rows.map(OrganizationMapper.toMembership);
   }
 
-  async findAccounts(userIds: string[]): Promise<MembershipUser[]> {
+  async findAccounts(userIds: UserId[]): Promise<MembershipUser[]> {
     if (userIds.length === 0) return [];
     const users = await this.users.find({ where: { id: In(userIds) } });
     return users.map(OrganizationMapper.toMembershipUser);

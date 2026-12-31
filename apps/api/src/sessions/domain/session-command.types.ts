@@ -1,4 +1,4 @@
-import type { AggregateID } from '@oppenheimer/backend-ddd/domain';
+import type { SessionId } from '@oppenheimer/shared';
 
 /**
  * What a command that talks to a host answers with.
@@ -11,7 +11,7 @@ import type { AggregateID } from '@oppenheimer/backend-ddd/domain';
  * not reach the host just now" is not part of the session's history.
  */
 export interface SessionCommandResult {
-  sessionId: AggregateID;
+  sessionId: SessionId;
   hints: string[];
   /**
    * The log entry this request recorded, when it recorded one before acting

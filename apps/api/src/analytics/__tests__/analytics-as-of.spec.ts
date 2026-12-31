@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../__tests__/ids.spec-support';
 import { sessionAnalyticsReaderFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import { SessionTabSourcesResolver } from '../application/session-tab-sources.resolver';
 import { AnalyticsResponseMapper } from '../dtos/analytics-response.mapper';
@@ -28,9 +29,9 @@ describe('analytics as of now', () => {
         tokensByHour: async () => [],
         activity: async () => [
           {
-            sessionId: 's1',
-            projectId: 'p1',
-            hostId: 'h1',
+            sessionId: testId('s1'),
+            projectId: testId('p1'),
+            hostId: testId('h1'),
             agent: 'claude-code',
             place: 'worktree',
             origin: 'person',
@@ -52,7 +53,7 @@ describe('analytics as of now', () => {
     );
 
     const { report } = await sources.read(
-      { ...range, organizationId: 'org-1', userId: 'ana' },
+      { ...range, organizationId: testId('org-1'), userId: testId('ana') },
       null,
       false,
     );
@@ -65,7 +66,9 @@ describe('analytics as of now', () => {
       sessionAnalyticsReaderFake({ bounds, planReadings: async () => [] }),
       new AnalyticsResponseMapper(),
       clock,
-    ).execute(new FindLimitAnalyticsQuery({ scope: emptyScope('ana', 'org-1'), range }));
+    ).execute(
+      new FindLimitAnalyticsQuery({ scope: emptyScope(testId('ana'), testId('org-1')), range }),
+    );
 
     expect(answer.now).toBe(NOW.toEpochMilliseconds());
   });

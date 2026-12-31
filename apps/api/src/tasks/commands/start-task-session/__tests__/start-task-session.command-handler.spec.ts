@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { FIELD_BOUNDS, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
@@ -20,8 +21,8 @@ import { StartTaskSessionCommandHandler } from '../start-task-session.command-ha
  * that overrides a name the caller sent, or a title past a session name's
  * bound refused instead of cut.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope = emptyScope(userId, organizationId);
 
 const NOW = new Date('2026-12-07T09:00:00Z');
@@ -30,7 +31,7 @@ function setup(title: string, origin: 'person' | 'agent' = 'person') {
   const task = TaskEntity.createNew({
     now: new Date(),
     organizationId,
-    projectId: randomUUID(),
+    projectId: newId(),
     milestoneId: null,
     status: 'todo',
     title,
@@ -69,7 +70,7 @@ function setup(title: string, origin: 'person' | 'agent' = 'person') {
 
 const session = (name?: string): StartTaskSessionCommand['input'] => ({
   session: {
-    hostId: randomUUID(),
+    hostId: newId(),
     agent: 'claude-code',
     checkouts: [],
     prompt: 'Biometric unlock\n\nFace ID on the lock screen',

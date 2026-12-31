@@ -1,5 +1,6 @@
 import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -62,8 +63,8 @@ describe('bot summary boundary (integration)', () => {
   let turns: BotTurnRepository;
   let messages: BotMessageRepository;
   let summaries: BotConversationSummaryRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   /** One instant, and the next microsecond, which a JavaScript `Date` cannot tell apart. */
   const T = '2026-03-01T10:00:00.123000Z';

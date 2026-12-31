@@ -1,6 +1,8 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ProjectEntity, UNASSIGNED_PROJECT_LABELS } from '../domain/project.entity';
 
 const NOW = new Date('2026-12-01T10:00:00Z');
@@ -16,7 +18,7 @@ const REPOSITORIES = [
 ];
 
 const VALID = {
-  organizationId: 'org-1',
+  organizationId: testId<OrganizationId>('org-1'),
   name: 'xrp-mobile',
   slug: 'xrp-mobile',
   repositories: REPOSITORIES,
@@ -86,7 +88,7 @@ describe('ProjectEntity', () => {
   });
 
   it('refuses a project with no organization or no name', () => {
-    expect(() => ProjectEntity.createNew({ ...VALID, organizationId: ' ' })).toThrow(
+    expect(() => ProjectEntity.createNew({ ...VALID, organizationId: testId(' ') })).toThrow(
       expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' }),
     );
     expect(() => ProjectEntity.createNew({ ...VALID, name: '  ' })).toThrow(
@@ -173,7 +175,7 @@ describe('a project’s repositories and defaults', () => {
   it('clears a default given null, and leaves it given nothing', () => {
     const project = ProjectEntity.createNew({
       ...VALID,
-      defaultHostId: 'host-1',
+      defaultHostId: testId('host-1'),
       defaultAgent: 'codex',
     });
 
@@ -207,9 +209,9 @@ describe('a project’s repositories and defaults', () => {
 
   it('still loads a project named so before the rule, and lets it be renamed', () => {
     const project = ProjectEntity.create({
-      id: 'project-lookalike',
+      id: testId('project-lookalike'),
       props: {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         name: 'Unassigned',
         slug: 'unassigned-0986fac9',
         archivedAt: null,
@@ -231,9 +233,9 @@ describe('a project’s repositories and defaults', () => {
   describe('the Unassigned project', () => {
     const unassigned = () =>
       ProjectEntity.create({
-        id: 'project-unassigned',
+        id: testId('project-unassigned'),
         props: {
-          organizationId: 'org-1',
+          organizationId: testId('org-1'),
           name: 'Unassigned',
           slug: 'unassigned',
           archivedAt: null,

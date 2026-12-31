@@ -2,6 +2,7 @@ import {
   AGENT_DECISION_EVENT_KIND,
   AGENT_NOTIFIED_EVENT_KIND,
   FILE_SHARED_EVENT_KIND,
+  type SessionId,
   WAKE_REQUESTED_EVENT_KIND,
 } from '@oppenheimer/shared';
 import { SESSION_EVENT_KINDS } from './session-state.policy';
@@ -81,7 +82,7 @@ export function sessionSearchText(kind: string, payload: unknown): string {
 
 /** One matching entry of a session, as it came back ranked. */
 export interface SessionSearchRow<Hit> {
-  sessionId: string;
+  sessionId: SessionId;
   hit: Hit;
 }
 
@@ -92,8 +93,8 @@ export interface SessionSearchRow<Hit> {
  */
 export function groupSessionHits<Hit>(
   rows: readonly SessionSearchRow<Hit>[],
-): { sessionId: string; hits: Hit[] }[] {
-  const groups = new Map<string, Hit[]>();
+): { sessionId: SessionId; hits: Hit[] }[] {
+  const groups = new Map<SessionId, Hit[]>();
   for (const row of rows) {
     const hits = groups.get(row.sessionId);
     if (hits) hits.push(row.hit);

@@ -6,7 +6,9 @@
 
 import { Duration } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DelayedError, Job } from 'bullmq';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
@@ -19,7 +21,7 @@ function refusedWith(error: Error) {
     new Job(
       queueFake({}),
       DREAM_BOT_MEMORY_JOB,
-      { organizationId: 'org-1', botId: 'bot-1' },
+      { organizationId: testId<OrganizationId>('org-1'), botId: testId<BotId>('bot-1') },
       {},
       'job-1',
     ),

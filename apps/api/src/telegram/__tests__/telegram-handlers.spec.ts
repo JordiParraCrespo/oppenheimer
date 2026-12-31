@@ -1,3 +1,11 @@
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  TELEGRAM_ACCOUNTS_MAX,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/notify-telegram-owner.command';
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import {
@@ -12,7 +20,6 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
@@ -49,11 +56,11 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * own words.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 
-function scopeOf(userId = USER, organizationId: string | null = ORG): AccessScope {
+function scopeOf(userId = USER, organizationId: OrganizationId | null = ORG): AccessScope {
   return { userId, organizationId, teamIds: [], grants: new Map(), bypass: false };
 }
 
@@ -161,7 +168,7 @@ const inbound = {
 
 const TOKEN = '7012345678:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
 
-function account(props: { userId?: string; status?: 'connected' | 'revoked' } = {}) {
+function account(props: { userId?: UserId; status?: 'connected' | 'revoked' } = {}) {
   const linked = TelegramAccountEntity.link({
     organizationId: ORG,
     userId: props.userId ?? USER,
@@ -299,7 +306,7 @@ describe('LinkTelegramCommandHandler', () => {
     const connectBoth = (accounts: ReturnType<typeof fakeAccounts>, users: [string, string]) =>
       Promise.allSettled(
         users.map((user) =>
-          linkHandler(fakeDevice(), accounts.repository).execute(link(scopeOf(user))),
+          linkHandler(fakeDevice(), accounts.repository).execute(link(scopeOf(testId(user)))),
         ),
       );
 
@@ -326,7 +333,7 @@ describe('LinkTelegramCommandHandler', () => {
         TelegramAccountEntity.link({
           organizationId: ORG,
           userId: USER,
-          hostId: `host-${n}`,
+          hostId: testId(`host-${n}`),
           label: 'Shop',
         }),
       ),
@@ -338,7 +345,7 @@ describe('LinkTelegramCommandHandler', () => {
   });
 
   it('refuses a host holding someone else’s bot, an offline host and an older runner', async () => {
-    const taken = fakeAccounts([account({ userId: 'someone-else' })]);
+    const taken = fakeAccounts([account({ userId: testId('someone-else') })]);
     expect(await codeOf(linkHandler(fakeDevice(), taken.repository).execute(link()))).toBe(
       'TELEGRAM_006',
     );
@@ -439,7 +446,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('owes a wake for the owner’s message to the bot that answers, and none for a stranger’s', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    linked.answerAs(testId('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5'), NOW);
     const { code } = linked.openOwnerLink(NOW);
     linked.claimOwner(code, '123456789', NOW);
     const stranger = { ...inbound, key: '555/43', id: '43', chatId: '555', senderId: '555' };
@@ -476,7 +483,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('keeps the owner’s late messages as context and answers the newest once, waking nothing', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    linked.answerAs(testId('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5'), NOW);
     const { code } = linked.openOwnerLink(NOW);
     linked.claimOwner(code, '123456789', NOW);
     const send = vi.fn(async () => 1);
@@ -530,7 +537,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       ]),
     });
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    linked.answerAs(testId('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5'), NOW);
     const { code } = linked.openOwnerLink(NOW);
     linked.claimOwner(code, '123456789', NOW);
     const quoting = { ...inbound, text: 'Which tests?', replyToId: '40' };
@@ -591,7 +598,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('claims a start link before reading the messages after it in the same batch', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    linked.answerAs(testId('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5'), NOW);
     const { code } = linked.openOwnerLink(NOW);
     const { repository } = fakeAccounts([linked]);
     const handler = new ReceiveTelegramMessagesCommandHandler(
@@ -730,7 +737,7 @@ describe('NotifyTelegramOwnerCommandHandler', () => {
   // the owner's bots answers on, or to anyone but the recorded owner.
   it('sends the line to the owner’s chat with the Telegram bot this bot answers on', async () => {
     const linked = account({ status: 'connected' });
-    linked.answerAs('bot-1', NOW);
+    linked.answerAs(testId('bot-1'), NOW);
     const { code } = linked.openOwnerLink(NOW);
     linked.claimOwner(code, '123456789', NOW);
     const send = vi.fn(async () => 1);
@@ -740,17 +747,17 @@ describe('NotifyTelegramOwnerCommandHandler', () => {
         send,
       }),
     );
-    const notify = (botId: string) =>
+    const notify = (botId: BotId) =>
       handler.execute(new NotifyTelegramOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
 
-    await expect(notify('bot-1')).resolves.toBe(1);
+    await expect(notify(testId('bot-1'))).resolves.toBe(1);
     expect(send).toHaveBeenCalledWith(
       linked,
       { chatId: '123456789', chatName: null, replyToId: null },
       'Down.',
       'bot-1',
     );
-    await expect(notify('bot-2')).resolves.toBe(0);
+    await expect(notify(testId('bot-2'))).resolves.toBe(0);
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
@@ -768,7 +775,7 @@ describe('SendTelegramMessageCommandHandler', () => {
       chat,
       text: 'Green since 10:12.',
       replyToId: '42',
-      botId: 'bot-1',
+      botId: testId('bot-1'),
     });
 
   // What breaks this: a bot nudging a chat again and again while nobody answers.
@@ -883,7 +890,7 @@ describe('SendTelegramMessageCommandHandler', () => {
   });
 
   it('treats someone else’s Telegram bot as not connected', async () => {
-    const theirs = account({ userId: 'someone-else', status: 'connected' });
+    const theirs = account({ userId: testId('someone-else'), status: 'connected' });
     expect(
       await codeOf(
         new SendTelegramMessageCommandHandler(
@@ -898,12 +905,12 @@ describe('SendTelegramMessageCommandHandler', () => {
 });
 
 describe('ReplyOnTelegramCommandHandler', () => {
-  const BOT = '0b3e2a1c-4444-4c5d-8e6f-70819203b4c5';
-  const OTHER_BOT = '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5';
+  const BOT = testId<BotId>('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
+  const OTHER_BOT = testId<BotId>('0b3e2a1c-5555-4c5d-8e6f-70819203b4c5');
   // Three paragraphs of 3,000 characters: one Telegram message cannot hold two.
   const long = ['a', 'b', 'c'].map((letter) => letter.repeat(3_000)).join('\n\n');
 
-  function answering(botId: string | null = BOT, status: 'connected' | 'revoked' = 'connected') {
+  function answering(botId: BotId | null = BOT, status: 'connected' | 'revoked' = 'connected') {
     const linked = account({ status });
     linked.answerAs(botId, NOW);
     return linked;

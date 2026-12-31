@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, Clock } from '@oppenheimer/backend-core';
+import { type HostId, hostIdSchema } from '@oppenheimer/shared';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -89,13 +90,14 @@ export class HostAssertionResolver implements HostAssertionPort {
   /**
    * `iss` and `sub` must agree: the runner is both the issuer and the subject of
    * its own credential, and a token where they differ is describing some other
-   * relationship than "this host is calling".
+   * relationship than "this host is calling". The lookup comes before the
+   * signature, so a subject the `uuid` column cannot hold is refused here.
    */
-  private subjectOf(decoded: DecodedHostAssertion): string {
-    const subject = stringClaim(decoded.claims.sub);
-    const issuer = stringClaim(decoded.claims.iss);
-    if (!subject || subject !== issuer) throw this.rejected('issuer and subject disagree');
-    return subject;
+  private subjectOf(decoded: DecodedHostAssertion): HostId {
+    const subject = hostIdSchema.safeParse(decoded.claims.sub);
+    if (!subject.success) throw this.rejected('the subject is not a host id');
+    if (subject.data !== decoded.claims.iss) throw this.rejected('issuer and subject disagree');
+    return subject.data;
   }
 
   private expiryOf(decoded: DecodedHostAssertion, now: Date): Date {
@@ -135,7 +137,7 @@ export class HostAssertionResolver implements HostAssertionPort {
    * in the five and a half minutes before that deploy could otherwise be used
    * once more after it. See `LegacyReplayMarkerPort`.
    */
-  private async burn(hostId: string, jti: string, expiresAt: Date, now: Date): Promise<void> {
+  private async burn(hostId: HostId, jti: string, expiresAt: Date, now: Date): Promise<void> {
     if (await this.legacyMarkers.isBurned(hostId, jti)) throw this.rejected('already used');
     const claimed = await this.cache.setIfAbsent(
       cacheKey<string>('host-assertion:jti', hostId, jti),

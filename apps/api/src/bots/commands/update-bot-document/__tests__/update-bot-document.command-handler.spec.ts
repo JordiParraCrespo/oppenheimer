@@ -1,6 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
@@ -22,8 +24,8 @@ import { UpdateBotDocumentCommandHandler } from '../update-bot-document.command-
  * conditional write is told so. The conditional write itself is the
  * integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -40,7 +42,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: onHost ? 'host-1' : null,
+    homeHostId: onHost ? testId('host-1') : null,
     provider: 'anthropic',
   });
   if (onHost) bot.edit({ runtime: 'host' }, NOW);

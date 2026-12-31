@@ -3,6 +3,9 @@ import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_QUESTION_STATUSES,
   BOT_QUESTIONS_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import {
   Check,
@@ -35,10 +38,10 @@ export class BotQuestionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'uuid' })
   turnId!: string;
@@ -61,7 +64,7 @@ export class BotQuestionOrmEntity {
   note!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  decidedByUserId!: string | null;
+  decidedByUserId!: UserId | null;
 
   @Column({ type: 'jsonb', nullable: true })
   decidedWithScopes!: string[] | null;

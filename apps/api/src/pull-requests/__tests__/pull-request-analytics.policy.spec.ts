@@ -1,4 +1,6 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   agentFunnelOf,
   analyticsWindow,
@@ -182,7 +184,7 @@ describe('the agent funnel', () => {
 
 describe('a review session’s time', () => {
   const START = new Date('2026-12-04T10:00:00Z');
-  const at = (iso: string) => ({ sessionId: 's1', occurredAt: new Date(iso) });
+  const at = (iso: string) => ({ sessionId: testId<SessionId>('s1'), occurredAt: new Date(iso) });
 
   // `stoppedAt` is cleared by a restart; the log keeps the first stop, which is when the review ended.
   it('runs to the first stop, not to a later one after a restart', () => {
@@ -200,16 +202,16 @@ describe('a review session’s time', () => {
   it('counts an open review apart from the measured ones, never as a duration', () => {
     const { summary, hours } = reviewSessionSummaryOf(
       [
-        { sessionId: 'a', startedAt: START },
-        { sessionId: 'b', startedAt: START },
-        { sessionId: 'c', startedAt: START },
-        { sessionId: 'open', startedAt: START },
+        { sessionId: testId('a'), startedAt: START },
+        { sessionId: testId('b'), startedAt: START },
+        { sessionId: testId('c'), startedAt: START },
+        { sessionId: testId('open'), startedAt: START },
       ],
       [
-        { sessionId: 'a', occurredAt: new Date('2026-12-04T11:00:00Z') },
-        { sessionId: 'b', occurredAt: new Date('2026-12-04T12:00:00Z') },
-        { sessionId: 'c', occurredAt: new Date('2026-12-04T15:00:00Z') },
-        { sessionId: 'c', occurredAt: new Date('2026-12-04T19:00:00Z') },
+        { sessionId: testId('a'), occurredAt: new Date('2026-12-04T11:00:00Z') },
+        { sessionId: testId('b'), occurredAt: new Date('2026-12-04T12:00:00Z') },
+        { sessionId: testId('c'), occurredAt: new Date('2026-12-04T15:00:00Z') },
+        { sessionId: testId('c'), occurredAt: new Date('2026-12-04T19:00:00Z') },
       ],
     );
 

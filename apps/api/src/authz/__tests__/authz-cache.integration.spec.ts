@@ -3,9 +3,11 @@ import type { INestApplication } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { CacheService } from '@oppenheimer/backend-cache';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, PermissionDefinition, UserId } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
@@ -31,7 +33,7 @@ describe('authorization cache (integration)', () => {
   /** Every SQL statement TypeORM ran, while recording. */
   let recorded: string[] | null = null;
 
-  let user: { id: string; token: string; workspaceId: string };
+  let user: { id: UserId; token: string; workspaceId: OrganizationId };
 
   beforeAll(async () => {
     await useTestDatabase();
@@ -72,7 +74,7 @@ describe('authorization cache (integration)', () => {
   });
 
   /** Sign up, then wait for sign-up's personal workspace to reach the session. */
-  async function signUp(email: string) {
+  async function signUp(email: string): Promise<typeof user> {
     const response = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -86,11 +88,11 @@ describe('authorization cache (integration)', () => {
     });
     expect(response.ok).toBe(true);
     const token = response.headers.get('set-auth-token') as string;
-    const { user: created } = (await response.json()) as { user: { id: string } };
+    const { user: created } = (await response.json()) as { user: { id: UserId } };
 
     // Provisioning runs after sign-up commits, and moves the open session into
     // the workspace it creates.
-    let workspaceId = '';
+    let workspaceId = testId<OrganizationId>('');
     await vi.waitFor(
       async () => {
         const [row] = await dataSource.query(
@@ -106,7 +108,7 @@ describe('authorization cache (integration)', () => {
   }
 
   /** Point the caller's session at `organizationId`: the request's tenant. */
-  async function actIn(organizationId: string) {
+  async function actIn(organizationId: OrganizationId) {
     await dataSource.query(`UPDATE "session" SET "activeOrganizationId" = $1 WHERE "userId" = $2`, [
       organizationId,
       user.id,
@@ -116,8 +118,8 @@ describe('authorization cache (integration)', () => {
     await app.get<SessionCachePort>(SESSION_CACHE).refreshUser(user.id);
   }
 
-  async function newOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function newOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -205,7 +207,7 @@ describe('authorization cache (integration)', () => {
   });
 
   describe('every writer is visible on the next request', () => {
-    let organizationId: string;
+    let organizationId: OrganizationId;
 
     const readProjects: PermissionDefinition[] = [
       {

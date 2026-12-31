@@ -1,4 +1,4 @@
-import type { LimitPace, LimitPaceGap, LimitSeries } from '@oppenheimer/shared';
+import type { HostId, LimitPace, LimitPaceGap, LimitSeries } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
 import { groupSeries, type PlanSample, RESET_SLACK_MS, stepOf } from './plan-share.policy';
 
@@ -163,7 +163,7 @@ function bucketValues(
  * since nothing is known after it.
  */
 function paceOf(
-  account: { hostId: string; agent: string },
+  account: { hostId: HostId; agent: string },
   level: PlanSample | undefined,
   window: { fullAt: number | null } | null,
   now: number,

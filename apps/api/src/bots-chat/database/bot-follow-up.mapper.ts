@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
 import { BOT_FOLLOW_UP_OUTCOMES, knownScopes } from '@oppenheimer/shared';
 import { oneOf, recordOf } from '@oppenheimer/shared/json';
+import { isOrganizationId } from '../../auth/domain/stored-id.policy';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 import {
   type FollowUpJob,
@@ -89,7 +90,7 @@ export class BotFollowUpMapper {
     const data = recordOf(input);
     const { followUpId, organizationId, step, kind } = data;
     const at = new Date(typeof data.at === 'string' ? data.at : Number.NaN);
-    if (typeof followUpId !== 'string' || typeof organizationId !== 'string') return null;
+    if (typeof followUpId !== 'string' || !isOrganizationId(organizationId)) return null;
     if (typeof step !== 'number' || !Number.isInteger(step) || step < 0) return null;
     if (kind !== 'look' && kind !== 'expire') return null;
     if (Number.isNaN(at.getTime())) return null;

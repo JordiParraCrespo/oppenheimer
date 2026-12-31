@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
@@ -18,10 +20,10 @@ describe('PrincipalRepository (integration)', () => {
   let principals: PrincipalRepository;
 
   const ids = {
-    here: randomUUID(),
+    here: newId<OrganizationId>(),
     elsewhere: randomUUID(),
-    user: randomUUID(),
-    stranger: randomUUID(),
+    user: newId<UserId>(),
+    stranger: newId<UserId>(),
     teamHere: randomUUID(),
     teamElsewhere: randomUUID(),
     roleHere: randomUUID(),

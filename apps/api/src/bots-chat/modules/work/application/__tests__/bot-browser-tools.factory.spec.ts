@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { UseHostBrowserCommand } from '../../../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
@@ -16,8 +18,8 @@ import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
 const watch = watchUnexpectedCalls();
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const BOT = 'A1B2C3D4-0000-4000-8000-00000000BEEF';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const BOT = testId<BotId>('A1B2C3D4-0000-4000-8000-00000000BEEF');
 
 const PAGE = {
   url: 'https://shop.example/',
@@ -36,8 +38,8 @@ function setup(
 ) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
     botId: BOT,
     conversationId: BOT,
     turnId: 'turn-1',
@@ -53,7 +55,7 @@ function setup(
     ...overrides,
   };
   const queryBus = {
-    execute: vi.fn(async (query: { hostId?: string }) => {
+    execute: vi.fn(async (query: { hostId?: HostId }) => {
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'studio' } };
     }),

@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
@@ -9,7 +10,7 @@ import { UpdateUserSettingsCommandHandler } from '../update-user-settings.comman
 const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const COMMAND = new UpdateUserSettingsCommand({
-  userId: 'user-uuid',
+  userId: testId('user-uuid'),
   theme: 'dark',
   locale: 'en',
   density: 'compact',
@@ -24,7 +25,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
   let stored: UserSettingsEntity;
 
   beforeEach(() => {
-    stored = UserSettingsEntity.createDefault('user-uuid');
+    stored = UserSettingsEntity.createDefault(testId('user-uuid'));
     repo = {
       edit: vi.fn(async (_userId, change) => {
         change(stored);
@@ -54,7 +55,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
     // The reset path: switching back to comfortable, or opting out of product
     // updates, must replace the saved value rather than leave it stuck.
     stored = UserSettingsEntity.create({
-      id: 'user-uuid',
+      id: testId('user-uuid'),
       props: {
         theme: 'light',
         locale: 'es',
@@ -68,7 +69,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
 
     await service.execute(
       new UpdateUserSettingsCommand({
-        userId: 'user-uuid',
+        userId: testId('user-uuid'),
         theme: 'system',
         locale: 'es',
         density: 'comfortable',

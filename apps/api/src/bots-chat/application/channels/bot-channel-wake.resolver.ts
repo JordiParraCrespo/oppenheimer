@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { botDefaultModel, type UserId } from '@oppenheimer/shared';
 import { BOT_CONVERSATION_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type {
   BotChannelChat,
@@ -24,7 +24,7 @@ export interface BotChannelWake {
   messageId: string;
   command: BotChannelCommand;
   /** The owner who wrote it, or whose number a contact wrote to: only a bot they made answers. */
-  userId: string;
+  userId: UserId;
   /**
    * The turn the message queues, and its opening, in the conversation that
    * holds it; made only once the bot is known to answer, so what it fetches

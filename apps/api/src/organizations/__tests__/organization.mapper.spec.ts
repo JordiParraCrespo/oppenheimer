@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { OrganizationMapper } from '../database/organization.mapper';
 import type { OrganizationOrmEntity } from '../database/organization.orm-entity';
 
 const row = (metadata: string | null): OrganizationOrmEntity => ({
-  id: 'org-1',
+  id: testId('org-1'),
   name: 'Acme',
   slug: 'acme',
   logo: null,

@@ -4,6 +4,7 @@ import {
   type Locale,
   type TableDensity,
   type Theme,
+  type UserId,
 } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
@@ -15,7 +16,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 )
 export class UserSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', default: 'system' })
   theme!: Theme;

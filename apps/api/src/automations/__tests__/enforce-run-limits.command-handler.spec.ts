@@ -2,7 +2,9 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { StopSessionCommand } from '../../sessions/commands/stop-session/stop-session.command';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
@@ -23,14 +25,14 @@ import {
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR_SECONDS = Duration.hours(1).toSeconds();
-const OWNER_SCOPE = emptyScope('user-1', 'org-1');
+const OWNER_SCOPE = emptyScope(testId('user-1'), testId('org-1'));
 
-function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
+function live(runId: string, automationId: AutomationId, hoursAgo: number): LiveRun {
   return {
     runId,
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     automationId,
-    sessionId: `session-${runId}`,
+    sessionId: testId(`session-${runId}`),
     dispatchedAt: Time.fromDate(now).subtract(Duration.hours(hoursAgo)).toDate(),
   };
 }
@@ -41,7 +43,7 @@ function setup(candidates: LiveRun[]) {
   );
   const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
   const findManyByIdForSystem = vi.fn(async (ids: readonly string[]) =>
-    ids.filter((id) => id !== 'gone').map((id) => sessionAutomation({}, id)),
+    ids.filter((id) => id !== 'gone').map((id) => sessionAutomation({}, testId(id))),
   );
   const automations = automationRepositoryFake({ findManyByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
@@ -82,11 +84,11 @@ describe('EnforceRunLimitsCommandHandler', () => {
 
   it('loads the automations in one read and each owner scope once, however many of its runs are over', async () => {
     const { handler, findManyByIdForSystem, resolve, execute } = setup([
-      live('run-1', 'automation-1', 2),
-      live('run-2', 'automation-1', 3),
-      live('run-3', 'gone', 2),
-      live('run-4', 'gone', 4),
-      live('run-5', 'automation-1', 0.5), // within its limit
+      live('run-1', testId('automation-1'), 2),
+      live('run-2', testId('automation-1'), 3),
+      live('run-3', testId('gone'), 2),
+      live('run-4', testId('gone'), 4),
+      live('run-5', testId('automation-1'), 0.5), // within its limit
     ]);
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
     expect(findManyByIdForSystem.mock.calls).toEqual([[['automation-1', 'gone']]]);
@@ -101,7 +103,7 @@ describe('EnforceRunLimitsCommandHandler', () => {
   });
 
   it('leaves a run that is at its limit and not past it', async () => {
-    const { handler, execute } = setup([live('run-1', 'automation-1', 1)]);
+    const { handler, execute } = setup([live('run-1', testId('automation-1'), 1)]);
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(0);
     expect(execute).not.toHaveBeenCalled();
   });
@@ -109,8 +111,8 @@ describe('EnforceRunLimitsCommandHandler', () => {
   // Regression: a stop that failed for any reason but a refusal ended the sweep.
   it('stops the runs after one that fails, then throws that failure', async () => {
     const { handler, execute } = setup([
-      live('run-1', 'automation-1', 2),
-      live('run-2', 'automation-1', 3),
+      live('run-1', testId('automation-1'), 2),
+      live('run-2', testId('automation-1'), 3),
     ]);
     execute.mockRejectedValueOnce(new Error('the relay went away'));
 
@@ -125,9 +127,9 @@ describe('the limits a sweep reads', () => {
   // What breaks this: a read per workspace on every sweep, or one workspace's
   // runs weighed against another's limit.
   it('reads every workspace’s limit at once and weighs each run against its own', async () => {
-    const runs = ['org-1', 'org-2', 'org-3'].map((organizationId, n) => ({
-      ...live(`run-${n + 1}`, `automation-${n + 1}`, 2),
-      organizationId,
+    const runs = ['org-1', 'org-2', 'org-3'].map((org, n) => ({
+      ...live(`run-${n + 1}`, testId(`automation-${n + 1}`), 2),
+      organizationId: testId<OrganizationId>(org),
     }));
     const { handler, settings, execute } = setup(runs);
     vi.mocked(settings.findMany).mockResolvedValue(
@@ -160,8 +162,8 @@ describe('what enforcing run limits logs', () => {
   it('warns once per run the stop refused, with only the run and the code', async () => {
     const logs = spyOnLogs();
     const { handler, execute } = setup([
-      live('run-1', 'automation-1', 2),
-      live('run-2', 'automation-1', 3),
+      live('run-1', testId('automation-1'), 2),
+      live('run-2', testId('automation-1'), 3),
     ]);
     execute
       .mockRejectedValueOnce(new AppError(SessionErrors.NOT_FOUND, { detail: 'secret detail' }))
@@ -185,8 +187,8 @@ describe('what enforcing run limits logs', () => {
   it('names each run it leaves running and why', async () => {
     const logs = spyOnLogs();
     const { handler, resolve, execute } = setup([
-      live('run-1', 'gone', 2),
-      live('run-2', 'automation-1', 2),
+      live('run-1', testId('gone'), 2),
+      live('run-2', testId('automation-1'), 2),
     ]);
     resolve.mockResolvedValue(null);
 
@@ -208,8 +210,8 @@ describe('what enforcing run limits logs', () => {
   it('logs every failure with its run, though it throws only the first', async () => {
     const logs = spyOnLogs();
     const { handler, execute } = setup([
-      live('run-1', 'automation-1', 2),
-      live('run-2', 'automation-1', 3),
+      live('run-1', testId('automation-1'), 2),
+      live('run-2', testId('automation-1'), 3),
     ]);
     execute.mockRejectedValue(new Error('the relay went away'));
 
@@ -227,8 +229,8 @@ describe('what enforcing run limits logs', () => {
   it('logs nothing for runs it stopped or did not weigh', async () => {
     const logs = spyOnLogs();
     const { handler } = setup([
-      live('run-1', 'automation-1', 2),
-      live('run-2', 'automation-1', 0.5),
+      live('run-1', testId('automation-1'), 2),
+      live('run-2', testId('automation-1'), 0.5),
     ]);
 
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);

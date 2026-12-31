@@ -8,7 +8,12 @@ import {
   OutboxService,
 } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { type BotFollowUpStatus, QUEUE_NAMES } from '@oppenheimer/shared';
+import {
+  type BotFollowUpStatus,
+  type BotId,
+  type OrganizationId,
+  QUEUE_NAMES,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -63,14 +68,17 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
     }
   }
 
-  async findOne(organizationId: string, followUpId: string): Promise<Option<BotFollowUpEntity>> {
+  async findOne(
+    organizationId: OrganizationId,
+    followUpId: string,
+  ): Promise<Option<BotFollowUpEntity>> {
     const record = await this.repository.findOne({ where: { organizationId, id: followUpId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findActive(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     conditionKey: string,
   ): Promise<Option<BotFollowUpEntity>> {
     const record = await this.repository.findOne({
@@ -80,8 +88,8 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
   }
 
   async findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotFollowUpEntity[]> {
     // IDX_bot_follow_up_bot; a bot holds a few rows a day, so the order by
@@ -101,8 +109,8 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
   }
 
   async findPage(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     status: BotFollowUpStatus | undefined,
     limit: number,
     after?: KeysetCursor,

@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * No controller: the GitHub accounts a person acts as here, by GitHub's
@@ -6,9 +7,9 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * one behind each token they added: what their agents post as through `gh`.
  */
 export class FindGithubUserIdsQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
 
-  constructor(props: { userId: string }) {
+  constructor(props: { userId: UserId }) {
     super();
     this.userId = props.userId;
   }

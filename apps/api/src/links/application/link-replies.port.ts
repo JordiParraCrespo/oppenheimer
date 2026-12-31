@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type {
   BotComputerFileMessage,
   BotComputerViewMessage,
@@ -76,7 +77,7 @@ export interface LinkRepliesPort {
    * Wait for the reply to `commandId` from `hostId`'s link, for at most
    * `timeoutMs`. A reply from another host's link never settles it.
    */
-  expect(hostId: string, commandId: string, timeoutMs: number): PendingReply;
+  expect(hostId: HostId, commandId: string, timeoutMs: number): PendingReply;
   /** Route an inbound reply; true when a waiter took it, so nothing else should. */
-  settle(hostId: string, reply: LinkReply): boolean;
+  settle(hostId: HostId, reply: LinkReply): boolean;
 }

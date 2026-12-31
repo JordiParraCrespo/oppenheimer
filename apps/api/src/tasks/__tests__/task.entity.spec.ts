@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { TaskActivityLoggedDomainEvent } from '../domain/events/task-activity-logged.domain-event';
 import { userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
@@ -8,13 +11,13 @@ import { rankBetween } from '../domain/task-rank.policy';
 const newTask = (status: TaskEntity['status'] = 'todo') =>
   TaskEntity.createNew({
     now: new Date(),
-    organizationId: randomUUID(),
-    projectId: randomUUID(),
+    organizationId: newId(),
+    projectId: newId(),
     milestoneId: null,
     status,
     title: 'Biometric unlock',
-    createdByUserId: randomUUID(),
-    actor: userActor(randomUUID()),
+    createdByUserId: newId(),
+    actor: userActor(newId()),
     origin: 'person',
   });
 
@@ -32,7 +35,7 @@ describe('TaskEntity: what a write logs', () => {
 
   it('refuses a change that names no one', () => {
     const task = TaskEntity.create({
-      id: randomUUID(),
+      id: newId(),
       props: { ...newTask().getProps() },
     });
     expect(() => task.block('waiting', new Date())).toThrow(
@@ -60,13 +63,13 @@ describe('TaskEntity: a task an agent made', () => {
   const fromAgent = () =>
     TaskEntity.createNew({
       now: new Date(),
-      organizationId: randomUUID(),
-      projectId: randomUUID(),
+      organizationId: newId(),
+      projectId: newId(),
       milestoneId: null,
       status: 'todo',
       title: 'Rotate the staging keys',
-      createdByUserId: randomUUID(),
-      actor: { type: 'agent', userId: randomUUID(), agentId: randomUUID() },
+      createdByUserId: newId(),
+      actor: { type: 'agent', userId: newId(), agentId: randomUUID() },
       origin: 'agent',
     });
 
@@ -126,7 +129,7 @@ describe('TaskEntity: what a follower of its project is told', () => {
     const task = newTask();
     const before = { projectId: task.projectId, milestoneId: null };
     task.clearChanges();
-    task.file(randomUUID(), null, new Date());
+    task.file(newId(), null, new Date());
     const [event] = task.activityEvents();
     expect(event).toMatchObject({ kind: 'reassigned', previous: before });
     expect(event.projectId).not.toBe(before.projectId);
@@ -188,14 +191,14 @@ describe('TaskEntity: what To do can be rebuilt from', () => {
   it('logs the day a task is made with, and tells no follower of it', () => {
     const task = TaskEntity.createNew({
       now: new Date(),
-      organizationId: randomUUID(),
-      projectId: randomUUID(),
+      organizationId: newId(),
+      projectId: newId(),
       milestoneId: null,
       status: 'todo',
       title: 'Biometric unlock',
       focusDate: '2026-12-07',
-      createdByUserId: randomUUID(),
-      actor: userActor(randomUUID()),
+      createdByUserId: newId(),
+      actor: userActor(newId()),
       origin: 'person',
     });
     expect(focusLog(task)).toEqual([
@@ -211,9 +214,9 @@ describe('TaskEntity: the session that works it', () => {
     task.clearChanges();
     const linkedAt = new Date('2026-12-07T09:00:00Z');
     const link = {
-      sessionId: 'session-1',
+      sessionId: testId<SessionId>('session-1'),
       origin: 'linked' as const,
-      linkedByUserId: 'user-1',
+      linkedByUserId: testId<UserId>('user-1'),
       linkedAt,
     };
     task.attach(link, linkedAt);
@@ -250,13 +253,13 @@ describe('TaskEntity: each change is dated by the instant it is told', () => {
     const made = (status: TaskEntity['status']) =>
       TaskEntity.createNew({
         now: AT,
-        organizationId: 'org-1',
-        projectId: 'project-1',
+        organizationId: testId('org-1'),
+        projectId: testId('project-1'),
         milestoneId: null,
         status,
         title: 'Biometric unlock',
-        createdByUserId: 'user-1',
-        actor: userActor('user-1'),
+        createdByUserId: testId('user-1'),
+        actor: userActor(testId('user-1')),
         origin: 'person',
       });
     expect(made('done').completedAt).toEqual(AT);
@@ -282,7 +285,7 @@ describe('TaskEntity: each change is dated by the instant it is told', () => {
   });
 
   it('a move to another project and milestone', () => {
-    const { task, log } = logged((it) => it.file('project-2', 'milestone-2', AT));
+    const { task, log } = logged((it) => it.file(testId('project-2'), 'milestone-2', AT));
     expect(task.updatedAt).toEqual(AT);
     expect(log).toEqual([
       {

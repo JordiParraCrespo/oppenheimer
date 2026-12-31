@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import { type AutomationId, FIELD_BOUNDS } from '@oppenheimer/shared';
 import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
@@ -18,7 +17,7 @@ import { DuplicateAutomationCommand } from './duplicate-automation.command';
  */
 @CommandHandler(DuplicateAutomationCommand)
 export class DuplicateAutomationCommandHandler
-  implements ICommandHandler<DuplicateAutomationCommand, AggregateID>
+  implements ICommandHandler<DuplicateAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -26,7 +25,7 @@ export class DuplicateAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: DuplicateAutomationCommand): Promise<AggregateID> {
+  async execute(command: DuplicateAutomationCommand): Promise<AutomationId> {
     const { scope } = command;
     const original = requireFound(
       await this.automations.findOneById(scope, command.automationId),

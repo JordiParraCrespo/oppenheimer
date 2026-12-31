@@ -1,3 +1,5 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
 import { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
 import {
@@ -20,7 +22,11 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
  * win over the preset; a grant for one repository covering another, or
  * another tool; a per-call tool (merging) made standing by any route.
  */
-const base = { organizationId: 'org-1', botId: 'bot-1', userId: 'user-1' };
+const base = {
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  userId: testId<UserId>('user-1'),
+};
 const merge = { name: 'merge_pull_request', asks: true, perCallOnly: true };
 const comment = { name: 'comment_on_pull_request', asks: true, perCallOnly: false };
 const recall = { name: 'recall', asks: false, perCallOnly: false };

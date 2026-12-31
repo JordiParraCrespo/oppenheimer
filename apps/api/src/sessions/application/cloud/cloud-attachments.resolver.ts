@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { CreateSessionDto } from '@oppenheimer/shared';
+import type { CreateSessionDto, SessionId, UserId } from '@oppenheimer/shared';
 import type { StagedFileReaderPort } from '../../../links/application/staged-file-reader.port';
 import { STAGED_FILE_READER } from '../../../links/links.di-tokens';
 import type { SessionLaunchFile } from '../../domain/launch/session-launch-file.types';
@@ -36,8 +36,8 @@ export class CloudAttachmentsResolver {
 
   async claim(
     scope: AccessScope,
-    userId: string,
-    sessionId: string,
+    userId: UserId,
+    sessionId: SessionId,
     { attachmentIds: ids, prompt }: Pick<CreateSessionDto, 'attachmentIds' | 'prompt'>,
   ): Promise<SessionLaunchFile[]> {
     if (!ids?.length || !scope.organizationId) return [];

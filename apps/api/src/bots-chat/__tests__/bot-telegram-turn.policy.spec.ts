@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   telegramMessageIdOf,
   telegramSourceKey,
@@ -14,9 +16,9 @@ import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 const CONVERSATION = '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5';
 const ACCOUNT = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5';
 const props = {
-  organizationId: 'org',
-  botId: 'bot',
-  requestedByUserId: 'user',
+  organizationId: testId<OrganizationId>('org'),
+  botId: testId<BotId>('bot'),
+  requestedByUserId: testId<UserId>('user'),
   provider: 'anthropic' as const,
   model: 'claude',
   effort: null,
@@ -64,7 +66,7 @@ describe('an ask made on Telegram', () => {
       text: 'Ask Shop what sold today',
     });
     const asked = BotTurnEntity.queueFromBot(asking, {
-      botId: 'shop',
+      botId: testId('shop'),
       provider: 'anthropic',
       model: 'claude',
       effort: null,
@@ -74,7 +76,7 @@ describe('an ask made on Telegram', () => {
 
     const answer = BotTurnEntity.queueAnswer(
       asked,
-      { botId: 'bot', provider: 'anthropic', model: 'claude', effort: null },
+      { botId: testId('bot'), provider: 'anthropic', model: 'claude', effort: null },
       asking,
     );
 

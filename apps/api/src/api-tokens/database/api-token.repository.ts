@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import {
   type FindOptionsWhere,
@@ -35,7 +36,7 @@ const TOKENS_ORDER = byInstant('token', 'DESC');
 const FOR_UPDATE = { mode: 'pessimistic_write' } as const;
 
 /** A user's tokens that still authenticate at `now`: not revoked, not expired. */
-function usableWhere(userId: string, now: Date): FindOptionsWhere<ApiTokenOrmEntity>[] {
+function usableWhere(userId: UserId, now: Date): FindOptionsWhere<ApiTokenOrmEntity>[] {
   return [
     { userId, revokedAt: IsNull(), expiresAt: IsNull() },
     { userId, revokedAt: IsNull(), expiresAt: MoreThan(now) },
@@ -45,7 +46,7 @@ function usableWhere(userId: string, now: Date): FindOptionsWhere<ApiTokenOrmEnt
 /** The tokens not yet revoked whose pin names the organization, locked as they are read. */
 function lockLivePinnedTo(
   tokens: Repository<ApiTokenOrmEntity>,
-  organizationId: string,
+  organizationId: OrganizationId,
 ): SelectQueryBuilder<ApiTokenOrmEntity> {
   return tokens
     .createQueryBuilder('token')
@@ -73,7 +74,7 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByUserId(userId: string, now: Date): Promise<ApiTokenEntity[]> {
+  async findByUserId(userId: UserId, now: Date): Promise<ApiTokenEntity[]> {
     const [usable, spent] = await Promise.all([
       this.repository.find({ where: usableWhere(userId, now) }),
       this.repository.find({
@@ -91,7 +92,7 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
   }
 
   findPageForUser(
-    userId: string,
+    userId: UserId,
     { state, now }: ApiTokenListFilter,
     page: ListPageRequest,
   ): Promise<ListPage<ApiTokenEntity>> {
@@ -159,7 +160,7 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
     return revoked.length > 0;
   }
 
-  async revokeIssuedBefore(userId: string, issuedBefore: Date, now: Date): Promise<number> {
+  async revokeIssuedBefore(userId: UserId, issuedBefore: Date, now: Date): Promise<number> {
     const revoked = await this.revokeLocked(
       (tokens) =>
         tokens.find({
@@ -178,7 +179,11 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
    * `@>` on the jsonb pin, after the `userId` index has narrowed the rows to
    * one owner's (at most the mint limit of usable ones).
    */
-  async revokePinnedTo(userId: string, organizationId: string, now: Date): Promise<string[]> {
+  async revokePinnedTo(
+    userId: UserId,
+    organizationId: OrganizationId,
+    now: Date,
+  ): Promise<string[]> {
     const revoked = await this.revokeLocked(
       (tokens) =>
         lockLivePinnedTo(tokens, organizationId)
@@ -194,7 +199,7 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
    * organization deleted, in a listener and not a request. The members, who
    * would narrow it, are gone with the organization.
    */
-  async revokeAllPinnedTo(organizationId: string, now: Date): Promise<string[]> {
+  async revokeAllPinnedTo(organizationId: OrganizationId, now: Date): Promise<string[]> {
     const revoked = await this.revokeLocked(
       (tokens) => lockLivePinnedTo(tokens, organizationId).getMany(),
       now,

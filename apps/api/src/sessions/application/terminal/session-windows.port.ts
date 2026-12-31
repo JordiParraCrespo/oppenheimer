@@ -1,4 +1,4 @@
-import type { OpenSessionWindowBody } from '@oppenheimer/shared';
+import type { HostId, OpenSessionWindowBody, SessionId } from '@oppenheimer/shared';
 import type { SessionWindowsMessage } from '@oppenheimer/shared/protocol';
 
 /** One tmux window of a session, as its runner listed it. */
@@ -32,7 +32,7 @@ export type SessionWindowOpenOutcome = SessionWindowsOutcome | { kind: 'agent_no
  * runner's answer, and nothing is stored.
  */
 export interface SessionWindowsPort {
-  list(hostId: string, sessionId: string): Promise<SessionWindowsOutcome>;
+  list(hostId: HostId, sessionId: SessionId): Promise<SessionWindowsOutcome>;
   /**
    * A plain shell, or with `agent` that coding agent started in the new
    * window, with the `model`, `effort` and `permission` given (each absent the
@@ -40,9 +40,9 @@ export interface SessionWindowsPort {
    * `agent` none of those is sent.
    */
   open(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     window?: OpenSessionWindowBody,
   ): Promise<SessionWindowOpenOutcome>;
-  close(hostId: string, sessionId: string, window: number): Promise<SessionWindowsOutcome>;
+  close(hostId: HostId, sessionId: SessionId, window: number): Promise<SessionWindowsOutcome>;
 }

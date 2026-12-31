@@ -1,6 +1,8 @@
 import { AppError, systemClock } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../../../hosts/domain/hosts.errors';
 import { workSessionRepositoryFake } from '../../../../../__tests__/session-repository.spec-support';
@@ -17,14 +19,14 @@ import { PutSessionShareCommandHandler } from '../put-session-share.command-hand
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
-function harness(work: WorkSessionEntity | null = storedSession('s1')) {
+function harness(work: WorkSessionEntity | null = storedSession(testId('s1'))) {
   const sessions = workSessionRepositoryFake({
     findOneById: async () => (work ? Some(work) : None),
   });
@@ -45,8 +47,8 @@ function harness(work: WorkSessionEntity | null = storedSession('s1')) {
 const command = () =>
   new PutSessionShareCommand({
     scope: SCOPE,
-    sessionId: 's1',
-    userId: 'user-1',
+    sessionId: testId('s1'),
+    userId: testId('user-1'),
     share: { audience: 'people', access: 'write', people: ['Ada@Example.com'], lifetime: '1h' },
   });
 
@@ -70,7 +72,7 @@ describe('PutSessionShareCommandHandler', () => {
 
   it.each([
     ['a session outside the caller’s scope', null, 'SESSIONS_001'],
-    ['a closed session', storedSession('s1', { state: 'resolved' }), 'SESSIONS_005'],
+    ['a closed session', storedSession(testId('s1'), { state: 'resolved' }), 'SESSIONS_005'],
   ])('shares nothing for %s', async (_what, work, code) => {
     const { handler, shares } = harness(work);
     await expect(handler.execute(command())).rejects.toMatchObject({ code });

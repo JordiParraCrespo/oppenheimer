@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import { ReactToBotMessageCommand } from '../react-to-bot-message.command';
@@ -12,8 +13,8 @@ import { ReactToBotMessageCommandHandler } from '../react-to-bot-message.command
  */
 const lineOf = (role: 'assistant' | 'activity') =>
   BotMessageEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: 'turn-1',
     role,
     content: role === 'activity' ? '' : 'Done.',
@@ -30,8 +31,8 @@ function setup(message: BotMessageEntity | null) {
   const react = (emoji: string | null) =>
     handler.execute(
       new ReactToBotMessageCommand({
-        scope: emptyScope('user-1', 'org-1'),
-        botId: 'bot-1',
+        scope: emptyScope(testId('user-1'), testId('org-1')),
+        botId: testId('bot-1'),
         messageId: message?.id ?? 'gone',
         emoji,
       }),

@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -63,7 +64,7 @@ export class CreateRoleHttpController {
   })
   async create(
     @Body() body: CreateRoleRequest,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest & AbilityRequest,
   ): Promise<RoleResponseDto> {
     const organizationId = tenantOrganizationIdOf(request);

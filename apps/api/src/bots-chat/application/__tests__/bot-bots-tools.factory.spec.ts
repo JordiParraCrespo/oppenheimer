@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
+import { BOT_AVATAR_COLORS, type BotId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
@@ -38,12 +39,12 @@ const watch = watchUnexpectedCalls();
  * and send at most five a turn. The write itself is the command's and the
  * integration spec's.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const SELF_ID = '11111111-1111-4111-8111-111111111111';
-const PEER_ID = '22222222-2222-4222-8222-222222222222';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const SELF_ID = testId<BotId>('11111111-1111-4111-8111-111111111111');
+const PEER_ID = testId<BotId>('22222222-2222-4222-8222-222222222222');
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   botId: SELF_ID,
   conversationId: SELF_ID,
   turnId: 'turn-1',
@@ -57,12 +58,12 @@ const context: BotToolContext = {
   approvals: { request: vi.fn() },
 };
 
-function bot(id: string, name: string, description: string): BotEntity {
+function bot(id: BotId, name: string, description: string): BotEntity {
   return BotEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name,
       description,
       avatarColor: BOT_AVATAR_COLORS[0],
@@ -96,7 +97,7 @@ function setup(answer: (query: unknown) => unknown) {
 
 describe('BotPeerToolsFactory', () => {
   it('lists the workspace’s bots in the owner’s scope, with what each is for and itself marked', async () => {
-    const web = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Web' });
+    const web = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Web' });
     const grace = bot(PEER_ID, 'Grace', 'Reviews pull requests');
     grace.moveTo(web.id, undefined);
     const { queryBus, call } = setup((query) =>
@@ -165,14 +166,14 @@ describe('BotPeerToolsFactory', () => {
   });
 });
 
-const NEW_ID = '33333333-3333-4333-8333-333333333333';
+const NEW_ID = testId<BotId>('33333333-3333-4333-8333-333333333333');
 
 function creator(permission: BotEntity['permission'] = 'auto'): BotEntity {
   return BotEntity.create({
     id: SELF_ID,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name: 'Ada',
       description: 'Release notes',
       avatarColor: BOT_AVATAR_COLORS[0],
@@ -193,8 +194,8 @@ function created(command: CreateBotCommand): BotEntity {
   return BotEntity.create({
     id: NEW_ID,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       createdByBotId: command.creatorBotId ?? null,
       name: command.input.name ?? 'New Bot',
       description: command.input.description ?? '',
@@ -213,7 +214,7 @@ function created(command: CreateBotCommand): BotEntity {
 }
 
 describe('create_bot', () => {
-  const research = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Research' });
+  const research = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Research' });
 
   function creating(
     permission: BotToolContext['permission'],
@@ -397,7 +398,7 @@ describe('create_bot', () => {
   // owner's groups, so one past them is refused as not theirs.
   it('finds the group by id or name past any list of the owner’s groups', async () => {
     const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) =>
-      BotGroupEntity.createNew({ organizationId: 'org-1', name: `Filler ${at}` }),
+      BotGroupEntity.createNew({ organizationId: testId('org-1'), name: `Filler ${at}` }),
     );
     const { command, call } = creating('full', { groups: [...fillers, research] });
     await call({ name: 'Scout', group: research.id });
@@ -499,9 +500,9 @@ describe('create_bot', () => {
 });
 
 describe('update_bot', () => {
-  const ZENGUE = '44444444-4444-4444-8444-444444444444';
-  const COVERD = '55555555-5555-4555-8555-555555555555';
-  const web = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Web' });
+  const ZENGUE = testId<BotId>('44444444-4444-4444-8444-444444444444');
+  const COVERD = testId<BotId>('55555555-5555-4555-8555-555555555555');
+  const web = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Web' });
 
   function updating(permission: BotToolContext['permission'], options: { keyed?: string[] } = {}) {
     const bots = new Map<string, BotEntity>([

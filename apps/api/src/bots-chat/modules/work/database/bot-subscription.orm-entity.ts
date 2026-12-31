@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_SESSION_WAKE_STATES, TIME_ZONE_MAX } from '@oppenheimer/shared';
+import {
+  BOT_SESSION_WAKE_STATES,
+  type BotId,
+  type OrganizationId,
+  TIME_ZONE_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -74,10 +79,10 @@ export class BotSubscriptionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 32 })
   resourceKind!: string;

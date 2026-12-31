@@ -3,6 +3,7 @@ import {
   type BotApprovalDecision,
   botDefaultModel,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import type { BotApprovalEffects } from '../../database/bot-approval.repository.port';
@@ -18,7 +19,7 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 
 /** Who decides, and through what. */
 export interface BotApprovalDecider {
-  userId: string;
+  userId: UserId;
   /** Their name, as the bot is told. */
   name: string;
   /** The deciding credential's scopes; null for a browser session. */

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PLACES_SKUS, type PlacesSku } from '@oppenheimer/shared';
+import { type OrganizationId, PLACES_SKUS, type PlacesSku } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
 import { PlacesUsageOrmEntity } from './places-usage.orm-entity';
 import type { PlacesUsageRepositoryPort } from './places-usage.repository.port';
@@ -19,7 +19,7 @@ export class PlacesUsageRepository implements PlacesUsageRepositoryPort {
   ) {}
 
   async reserve(
-    organizationId: string,
+    organizationId: OrganizationId,
     firstDay: string,
     sku: PlacesSku,
     cap: number,
@@ -37,7 +37,7 @@ export class PlacesUsageRepository implements PlacesUsageRepositoryPort {
   }
 
   async findMonth(
-    organizationId: string,
+    organizationId: OrganizationId,
     firstDay: string,
   ): Promise<Partial<Record<PlacesSku, number>>> {
     const rows: { sku: string; calls: number }[] = await this.repository.query(

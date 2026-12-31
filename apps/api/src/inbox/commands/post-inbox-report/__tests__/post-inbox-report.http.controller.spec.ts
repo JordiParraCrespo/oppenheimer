@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 import 'reflect-metadata';
 import { type ExecutionContext, type INestApplication, VersioningType } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -25,8 +26,8 @@ describe('POST /v1/inbox/reports', () => {
   let url: string;
   const execute = vi.fn();
   const stored = InboxReportEntity.post({
-    organizationId: 'org-acme',
-    createdByUserId: 'user-1',
+    organizationId: testId('org-acme'),
+    createdByUserId: testId('user-1'),
     title: 'Checkout is down',
     body: '',
     source: '',

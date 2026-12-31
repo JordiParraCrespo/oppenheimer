@@ -1,11 +1,12 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { AccessScope } from './access-scope';
 
 /** DI token for the application's {@link ScopeResolverPort} implementation. */
 export const SCOPE_RESOLVER = Symbol('SCOPE_RESOLVER');
 
 export interface ResolveScopeInput {
-  userId: string;
-  organizationId: string | null;
+  userId: UserId;
+  organizationId: OrganizationId | null;
   /** The platform tier short-circuits scoping entirely. */
   isPlatformAdmin: boolean;
   /** A `manage all` holder within the organization. */

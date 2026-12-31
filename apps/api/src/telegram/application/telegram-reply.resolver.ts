@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { BotId } from '@oppenheimer/shared';
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { sentDraftOf } from '../domain/telegram-message-draft.factory';
@@ -38,7 +39,7 @@ export class TelegramReplyResolver {
     account: TelegramAccountEntity,
     target: TelegramReplyTarget,
     text: string,
-    botId: string | null,
+    botId: BotId | null,
   ): Promise<number> {
     let sentParts = 0;
     for (const [index, part] of splitTelegramText(text).entries()) {

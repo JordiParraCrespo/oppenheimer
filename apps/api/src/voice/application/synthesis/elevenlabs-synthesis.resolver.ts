@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
@@ -22,11 +23,11 @@ export class ElevenlabsSynthesisResolver implements Synthesizer<TurnCredential> 
     @Inject(ELEVENLABS_SPEECH) private readonly gateway: ElevenlabsSpeechPort,
   ) {}
 
-  availableFor(organizationId: string): Promise<boolean> {
+  availableFor(organizationId: OrganizationId): Promise<boolean> {
     return this.credentials.has(organizationId, 'elevenlabs');
   }
 
-  grantFor(organizationId: string, now: Date): Promise<TurnCredential> {
+  grantFor(organizationId: OrganizationId, now: Date): Promise<TurnCredential> {
     return this.credentials.forTurn(organizationId, 'elevenlabs', now);
   }
 

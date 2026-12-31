@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { SetAttentionIdleCommand } from '../commands/set-attention-idle/set-attention-idle.command';
@@ -24,7 +24,7 @@ describe('writes to a user’s settings (integration)', () => {
   const STATEMENT = /"user_settings"/;
 
   let writes: InterleavedWrites;
-  let userId: string;
+  let userId: UserId;
 
   beforeAll(async () => {
     writes = await InterleavedWrites.open([UserSettingsOrmEntity]);
@@ -35,7 +35,7 @@ describe('writes to a user’s settings (integration)', () => {
   });
 
   beforeEach(async () => {
-    userId = randomUUID();
+    userId = newId();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ada Lovelace', $2, 'Ada', 'Lovelace')`,

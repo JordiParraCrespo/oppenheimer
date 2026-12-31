@@ -1,5 +1,6 @@
 import { DEFAULT_USER_SETTINGS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ClaudeRemoteControlChangedDomainEvent } from '../domain/events/claude-remote-control-changed.domain-event';
 import {
   type ReplaceableUserSettings,
@@ -21,13 +22,13 @@ const refused = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 describe('UserSettingsEntity', () => {
   it('is keyed by the user id', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
     expect(settings.id).toBe('user-uuid');
     expect(settings.userId).toBe('user-uuid');
   });
 
   it('starts from the shared defaults', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
 
     expect(settings.theme).toBe(DEFAULT_USER_SETTINGS.theme);
     expect(settings.locale).toBe(DEFAULT_USER_SETTINGS.locale);
@@ -40,15 +41,15 @@ describe('UserSettingsEntity', () => {
     // Holding the object itself would let one user's first save mutate the
     // module-level defaults, silently changing what every later account starts
     // with.
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
     settings.update(SAVED, NOW);
 
     expect(DEFAULT_USER_SETTINGS.theme).toBe('system');
-    expect(UserSettingsEntity.createDefault('other').theme).toBe('system');
+    expect(UserSettingsEntity.createDefault(testId('other')).theme).toBe('system');
   });
 
   it('replaces every preference on update', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
     settings.update(SAVED, NOW);
 
     expect(settings.theme).toBe('dark');
@@ -64,7 +65,7 @@ describe('UserSettingsEntity', () => {
     ['the Remote Control switch', (settings) => settings.setClaudeRemoteControl(true, NOW)],
   ])('dates a change of %s by the instant it is told', (_what, change) => {
     const settings = UserSettingsEntity.create({
-      id: 'user-uuid',
+      id: testId('user-uuid'),
       createdAt: new Date('2020-01-01'),
       updatedAt: new Date('2020-01-01'),
       props: { ...DEFAULT_USER_SETTINGS, claudeRemoteControl: false, attentionIdleSeconds: 60 },
@@ -80,7 +81,7 @@ describe('UserSettingsEntity', () => {
     ['locale', { ...SAVED, locale: 'fr' }],
     ['density', { ...SAVED, density: 'cosy' }],
   ])('rejects an unknown %s', (_field, props) => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
 
     expect(() => settings.update(props as UserSettingsProps, NOW)).toThrow(refused);
   });
@@ -88,7 +89,7 @@ describe('UserSettingsEntity', () => {
   it('rejects an unknown value coming back out of the database', () => {
     expect(() =>
       UserSettingsEntity.create({
-        id: 'user-uuid',
+        id: testId('user-uuid'),
         props: {
           ...SAVED,
           claudeRemoteControl: false,
@@ -104,7 +105,7 @@ describe('UserSettingsEntity', () => {
   // through a replace of the preferences, and refused outside 15 to 600
   // seconds, so a hand-edited row cannot make every minute attended.
   it('keeps the idle threshold through a replace and refuses one out of range', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
     expect(settings.attentionIdleSeconds).toBe(60);
 
     settings.setAttentionIdleSeconds(300, NOW);
@@ -119,7 +120,7 @@ describe('UserSettingsEntity', () => {
   // turned on, and the preferences' replace never touches it: a settings pane
   // that saves the theme must not turn the person's hosts' Remote Control off.
   it('starts with Remote Control off and keeps it through a replace of the preferences', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
     expect(settings.claudeRemoteControl).toBe(false);
 
     settings.setClaudeRemoteControl(true, NOW);
@@ -131,7 +132,7 @@ describe('UserSettingsEntity', () => {
   // The hosts follow the event: a change raises one, a save of the value the
   // switch already has raises none, so no host is asked again for nothing.
   it('raises the change for the hosts only when the switch moves', () => {
-    const settings = UserSettingsEntity.createDefault('user-uuid');
+    const settings = UserSettingsEntity.createDefault(testId('user-uuid'));
 
     settings.setClaudeRemoteControl(false, NOW);
     expect(settings.domainEvents).toEqual([]);

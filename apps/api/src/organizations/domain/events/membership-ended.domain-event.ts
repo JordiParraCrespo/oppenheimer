@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * A person is no longer a member of an organization: removed by an
@@ -10,9 +11,9 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * module revokes the tokens pinned to the organization) is never lost to a
  * crash between the two. Delivered at least once: listeners are idempotent.
  */
-export class MembershipEndedDomainEvent extends DomainEvent {
+export class MembershipEndedDomainEvent extends DomainEvent<OrganizationId> {
   /** The account whose membership ended. */
-  readonly userId: string;
+  readonly userId: UserId;
 
   constructor(props: DomainEventProps<MembershipEndedDomainEvent>) {
     super(props);

@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   modelProviderCredentialRepositoryFake,
   providerKeySealerFake,
@@ -12,7 +13,7 @@ import { ReplaceModelProviderKeyCommandHandler } from '../replace-model-provider
  * key stored unsealed; a key the workspace does not have answered as replaced,
  * so calls go on with the old one.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function setup(replaced = true) {
   const sealer = providerKeySealerFake({

@@ -41,7 +41,7 @@ export class FindBotAnalyticsQueryHandler
 
   async execute({ scope, range }: FindBotAnalyticsQuery): Promise<BotAnalyticsResponseDto> {
     requireTenant(scope);
-    const organizationId = scope.organizationId as string;
+    const organizationId = scope.organizationId;
     const span: BotLedgerRange = {
       organizationId,
       from: range.from,

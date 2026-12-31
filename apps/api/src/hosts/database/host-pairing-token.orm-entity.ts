@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -23,7 +24,7 @@ export class HostPairingTokenOrmEntity {
    * into carries, because it is the same person and the same scope rule.
    */
   @Column({ type: 'uuid' })
-  ownerUserId!: string;
+  ownerUserId!: UserId;
 
   /** The name the host adopts when it registers with this token. */
   @Column({ type: 'varchar', length: 80 })
@@ -66,7 +67,7 @@ export class HostPairingTokenOrmEntity {
 
   /** The host this token created, written in the same transaction as the burn. */
   @Column({ type: 'uuid', nullable: true })
-  redeemedHostId!: string | null;
+  redeemedHostId!: HostId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

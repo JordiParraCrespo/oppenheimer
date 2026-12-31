@@ -4,7 +4,13 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { SLACK_OWNER_LINK_TTL_MINUTES, type SlackAccountStatus } from '@oppenheimer/shared';
+import {
+  type BotId,
+  type OrganizationId,
+  SLACK_OWNER_LINK_TTL_MINUTES,
+  type SlackAccountStatus,
+  type UserId,
+} from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
 import { SlackOwnerWroteDomainEvent } from './events/slack-owner-wrote.domain-event';
@@ -12,11 +18,11 @@ import type { SlackInboundAction } from './slack-inbound.policy';
 import { slackChatIdOf } from './slack-text.policy';
 
 export interface SlackAccountProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Who connected it: the bot's maker, the only person it answers. */
-  userId: string;
+  userId: UserId;
   /** The Oppenheimer bot this Slack app is. One app per bot. */
-  botId: string;
+  botId: BotId;
   status: SlackAccountStatus;
   /** Why it is revoked, in Slack's words. */
   statusReason: string | null;
@@ -78,9 +84,9 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
 
   /** A bot's Slack app, its token checked by Slack: connected, and its owner not met yet. */
   static connect(props: {
-    organizationId: string;
-    userId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    userId: UserId;
+    botId: BotId;
     identity: SlackIdentity;
     sealedBotToken: Buffer;
     sealedSigningSecret: Buffer;
@@ -101,13 +107,13 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get status(): SlackAccountStatus {

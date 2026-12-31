@@ -5,6 +5,7 @@ import {
   cacheKey,
   issueSingleUseTicket,
 } from '@oppenheimer/backend-cache';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { GithubInstallStateRejectedError } from '../github-errors.factory';
 
 /**
@@ -15,8 +16,8 @@ import { GithubInstallStateRejectedError } from '../github-errors.factory';
 export const INSTALL_STATE_TTL_SECONDS = 900;
 
 interface InstallState {
-  userId: string;
-  organizationId: string;
+  userId: UserId;
+  organizationId: OrganizationId;
 }
 
 function installStateKey(state: string): CacheKey<InstallState> {
@@ -43,7 +44,7 @@ export interface MintedInstallState {
 export class InstallStateResolver {
   constructor(private readonly cache: CacheService) {}
 
-  async mint(userId: string, organizationId: string): Promise<MintedInstallState> {
+  async mint(userId: UserId, organizationId: OrganizationId): Promise<MintedInstallState> {
     const issued = await issueSingleUseTicket(
       this.cache,
       installStateKey,
@@ -60,7 +61,7 @@ export class InstallStateResolver {
    * cannot be retried against it; and every failure is the same `GITHUB_011`,
    * with no detail saying which.
    */
-  async redeem(state: string, userId: string, organizationId: string): Promise<void> {
+  async redeem(state: string, userId: UserId, organizationId: OrganizationId): Promise<void> {
     const claim = await this.cache.take(installStateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
       throw new GithubInstallStateRejectedError();

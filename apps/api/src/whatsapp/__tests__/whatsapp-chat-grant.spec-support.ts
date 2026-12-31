@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 
 /** A linked number of the person's, and a chat it allows that one of the workspace's bots answers. */
 export async function allowWhatsappChat(
   dataSource: DataSource,
-  { userId, organizationId }: { userId: string; organizationId: string },
-): Promise<{ botId: string }> {
+  { userId, organizationId }: { userId: UserId; organizationId: OrganizationId },
+): Promise<{ botId: BotId }> {
   const [grant] = await dataSource.query(
     `WITH "h" AS (
        INSERT INTO "host" ("ownerUserId", "name", "publicKey", "publicKeyFingerprint")

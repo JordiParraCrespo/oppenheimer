@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   UtilityLlm,
   UtilityLlmPort,
@@ -249,7 +250,7 @@ export class SessionNamingResolver {
    * `timeoutMs`; the lookup is left to finish on its own.
    */
   private async utilityWithin(
-    organizationId: string,
+    organizationId: OrganizationId,
     timeoutMs: number | undefined,
   ): Promise<UtilityLlm | null> {
     const lookup = this.utility.for(organizationId, this.clock.now().toDate());

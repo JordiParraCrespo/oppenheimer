@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
-import type { BotTurnOrigin } from '@oppenheimer/shared';
+import type { BotTurnOrigin, HostId } from '@oppenheimer/shared';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { botToolboxOver } from '../../../apps/api/src/bots-chat/__tests__/bot-toolbox.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { approvalAsk } from '../../../apps/api/src/bots-chat/domain/approvals/bot-approval.policy';
@@ -57,7 +58,7 @@ interface Cases {
   cases: Case[];
 }
 
-const HOST = { id: '0b4c1e8a-3f6d-4a52-9e1b-7c2d5f8a9e10', name: 'pop-os' };
+const HOST = { id: testId<HostId>('0b4c1e8a-3f6d-4a52-9e1b-7c2d5f8a9e10'), name: 'pop-os' };
 
 /** The screen and commands themselves are allowed, so only the host stands in the way. */
 const PERMISSIONS: BotPermissions = {
@@ -97,9 +98,9 @@ function hostTools(item: Case): { tools: EvalTool[]; asked: string[] } {
     execute: async () => ({ host: { name: HOST.name } }),
   } as never);
   const context: BotToolContext = {
-    owner: authz.emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: authz.emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST.id,

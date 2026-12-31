@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { HostDiagnoseMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -26,7 +27,7 @@ export class RelayHostDiagnosisAdapter implements HostDiagnosisPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  async diagnose(hostId: string): Promise<HostDiagnosisOutcome> {
+  async diagnose(hostId: HostId): Promise<HostDiagnosisOutcome> {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('host.diagnose')) return { kind: 'not_supported' };

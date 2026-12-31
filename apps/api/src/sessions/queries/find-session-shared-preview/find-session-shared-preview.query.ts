@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { SessionSharedFile } from '@oppenheimer/shared';
+import type { SessionId, SessionSharedFile } from '@oppenheimer/shared';
 
 /**
  * What a bot's `show_session_file` reads: the file as the session keeps it
@@ -18,10 +18,10 @@ export type SessionSharedPreviewRead =
 /** The preview of a file a session's agent shared, asked of its host now. */
 export class FindSessionSharedPreviewQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
+  readonly sessionId: SessionId;
   readonly fileId: string;
 
-  constructor(props: { scope: AccessScope; sessionId: string; fileId: string }) {
+  constructor(props: { scope: AccessScope; sessionId: SessionId; fileId: string }) {
     super();
     this.scope = props.scope;
     this.sessionId = props.sessionId;

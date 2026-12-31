@@ -1,7 +1,13 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
-import { parseBotSlashCommand } from '@oppenheimer/shared';
+import {
+  type HostId,
+  type OrganizationId,
+  parseBotSlashCommand,
+  type UserId,
+} from '@oppenheimer/shared';
 import { None, Option, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
@@ -70,7 +76,7 @@ import { BotTurnHoldPolicy } from '../turns/bot-turn-hold.policy';
  * unchanged bot and the provider's prompt cache hits. The reads of the bot's
  * own rows are the integration spec's.
  */
-const HOME = '11111111-1111-4111-8111-111111111111';
+const HOME = testId<HostId>('11111111-1111-4111-8111-111111111111');
 
 const watched = watchUnexpectedCalls();
 
@@ -79,7 +85,13 @@ function whatsappChat(
   chatId: string,
   whatsappAccountId = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5',
 ): BotChannelChat {
-  return { kind: 'whatsapp', organizationId: 'org-1', botId: 'bot-1', whatsappAccountId, chatId };
+  return {
+    kind: 'whatsapp',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    whatsappAccountId,
+    chatId,
+  };
 }
 
 function skill(
@@ -87,13 +99,13 @@ function skill(
   invocable: { userInvocable?: boolean; modelInvocable?: boolean } = {},
 ): BotSkillEntity {
   return BotSkillEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     name,
     description: `Does ${name}.`,
     body: `Steps for ${name}.`,
     ...invocable,
-    actor: { kind: 'user', userId: 'owner-1' },
+    actor: { kind: 'user', userId: testId('owner-1') },
   });
 }
 
@@ -125,7 +137,7 @@ function setup(
     /** Where the bot's owner turns run; in the API by default. */
     runtime?: 'oppenheimer' | 'host';
     /** Its home host; `HOME` by default. */
-    homeHostId?: string | null;
+    homeHostId?: HostId | null;
     /** The Claude Code conversation its chat continues on the host; none by default. */
     hostConversation?: string;
     /** Whether the bot's owner can still act; they can by default. */
@@ -145,7 +157,7 @@ function setup(
   const opening = conversation.opening ?? 'Hi';
   const skills = conversation.skills ?? [];
   const offered = (conversation.offered ?? []).map((name) => ({ name, description: `${name}.` }));
-  const owner = emptyScope('owner-1', 'org-1');
+  const owner = emptyScope(testId('owner-1'), testId('org-1'));
   const bot = botOf({
     name: 'Ops',
     homeHostId: conversation.homeHostId === undefined ? HOME : conversation.homeHostId,
@@ -153,14 +165,14 @@ function setup(
     runtime: conversation.runtime ?? 'oppenheimer',
   });
   const approval = BotApprovalEntity.request({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: 't-1',
     tool: 'archive_mail',
     input: {},
     summary: 'Archive 25 threads',
   });
-  approval.approve('owner-1', new Date('2026-10-15T08:59:00Z'));
+  approval.approve(testId('owner-1'), new Date('2026-10-15T08:59:00Z'));
   if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
   const hostConversations = {
     find: vi.fn(async () => Option(conversation.hostConversation)),
@@ -200,7 +212,7 @@ function setup(
       markUsed,
     }),
     personMemoryRepositoryFake({
-      find: async (organizationId: string, userId: string) => ({
+      find: async (organizationId: OrganizationId, userId: UserId) => ({
         organizationId,
         userId,
         about: userId === 'owner-1' ? (conversation.about ?? '') : 'Not the owner.',
@@ -289,9 +301,9 @@ function setup(
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: conversation.model ?? 'model-1',
       effort: null,
@@ -338,8 +350,8 @@ describe('BotTurnContextResolver', () => {
     expect(usual?.request.maxSteps).toBeUndefined();
 
     const started = BotMessageEntity.createNew({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: 't-1',
       role: 'event',
       content: 'Ana approved: Archive 25 threads\nIt is running now.',
@@ -480,9 +492,9 @@ describe('BotTurnContextResolver', () => {
     });
     const { turn } = whatsappContactTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -527,9 +539,9 @@ describe('BotTurnContextResolver', () => {
     });
     const { turn } = whatsappContactTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -580,9 +592,9 @@ describe('BotTurnContextResolver', () => {
       });
       const { turn } = whatsappContactTurn(
         {
-          organizationId: 'org-1',
-          botId: 'bot-1',
-          requestedByUserId: 'owner-1',
+          organizationId: testId('org-1'),
+          botId: testId('bot-1'),
+          requestedByUserId: testId('owner-1'),
           provider: 'glm',
           model: 'model-1',
           effort: null,
@@ -615,9 +627,9 @@ describe('BotTurnContextResolver', () => {
     const { resolver, conversations } = setup(async () => []);
     const { turn } = telegramTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'glm',
         model: 'model-1',
         effort: null,
@@ -643,9 +655,9 @@ describe('BotTurnContextResolver', () => {
   it('ends a routine run at once after the provider refused the account, but runs your message', async () => {
     const at = new Date('2026-10-15T09:00:00Z');
     const refused = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: 'model-1',
       effort: null,
@@ -657,9 +669,9 @@ describe('BotTurnContextResolver', () => {
     });
     const { resolver, shape } = setup(async () => [], { lastOnProvider: refused });
     const routine = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('owner-1'),
       provider: 'glm',
       model: 'model-1',
       effort: null,
@@ -792,15 +804,15 @@ describe('BotTurnContextResolver', () => {
 
   it('sends the summary first, then the messages after its cutoff, read from there', async () => {
     const summary = BotConversationSummaryEntity.first({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       content: 'The person deploys from build-01.',
       through: { id: 'm-cut', createdAt: new Date('2026-10-14T09:00:00Z') },
     });
     const findHistory = vi.fn<BotMessageRepositoryPort['findHistory']>(async () => [
       BotMessageEntity.createNew({
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         turnId: 'turn-0',
         role: 'user',
         content: 'Deploy again?',

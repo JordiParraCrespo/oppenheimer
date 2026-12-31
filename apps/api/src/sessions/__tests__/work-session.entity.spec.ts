@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import {
   checkoutDirectoryCandidates,
@@ -27,10 +28,10 @@ function entry(kind: string, payload: unknown = {}) {
 
 function session(overrides: Partial<Parameters<typeof WorkSessionEntity.request>[0]> = {}) {
   return WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     ...overrides,
@@ -102,11 +103,11 @@ describe('where a session runs', () => {
   it('holds its place as the stored fact it is', () => {
     const props = session().getProps();
     const stored = WorkSessionEntity.create({
-      id: 'session-1',
+      id: testId('session-1'),
       props: { ...props, place: 'folder', folderPath: '/srv' },
     });
     expect(stored.place).toBe('folder');
-    expect(WorkSessionEntity.create({ id: 'session-2', props }).place).toBe('worktree');
+    expect(WorkSessionEntity.create({ id: testId('session-2'), props }).place).toBe('worktree');
   });
 });
 
@@ -311,10 +312,10 @@ describe('the place', () => {
 describe('a cloud session', () => {
   it('is in the cloud place, and names its Claude Code session once the host started it', () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
       place: 'cloud',
@@ -449,7 +450,7 @@ describe('an agent that asks for the person', () => {
   // A vendor's word on its own session is no guess, and comes once a minute.
   it('asks at once when a cloud session’s vendor says so', () => {
     const work = WorkSessionEntity.create({
-      id: 'session-1',
+      id: testId('session-1'),
       props: { ...session().getProps(), place: 'cloud', hostId: null },
     });
     work.recordEvents([entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' })]);

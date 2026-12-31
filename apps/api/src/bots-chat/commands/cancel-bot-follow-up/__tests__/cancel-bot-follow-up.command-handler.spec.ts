@@ -6,6 +6,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {
@@ -20,7 +21,7 @@ import { firstFollowUpJob } from '../../../domain/follow-ups/bot-follow-up.polic
 import { CancelBotFollowUpCommand } from '../cancel-bot-follow-up.command';
 import { CancelBotFollowUpCommandHandler } from '../cancel-bot-follow-up.command-handler';
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 async function setup() {
   const bot = storedBot();

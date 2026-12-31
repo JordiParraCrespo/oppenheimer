@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ExternalTriggerSource, TriggerSubjectKind } from '@oppenheimer/shared/automations';
 
 /**
@@ -65,7 +66,7 @@ export interface InboundDelivery {
 /** An event as it is stored in one workspace. */
 export interface StoredExternalEvent extends ExternalEvent {
   id: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   receivedAt: Date;
 }
 

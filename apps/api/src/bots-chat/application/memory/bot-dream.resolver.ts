@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { BOT_MEMORY_FACT_READER } from '../../../bots/bots.di-tokens';
 import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import {
@@ -46,7 +47,11 @@ export class BotDreamResolver {
     private readonly clock: Clock,
   ) {}
 
-  async dream(organizationId: string, botId: string, force: boolean): Promise<DreamWrite | null> {
+  async dream(
+    organizationId: OrganizationId,
+    botId: BotId,
+    force: boolean,
+  ): Promise<DreamWrite | null> {
     const now = this.clock.now().toDate();
     const bot = await this.access.findBot(organizationId, botId);
     if (!bot) return null;

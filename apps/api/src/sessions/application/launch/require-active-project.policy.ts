@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import type { ProjectEntity } from '../../../projects/domain/project.entity';
 import { ProjectErrors } from '../../../projects/domain/projects.errors';
@@ -17,7 +18,7 @@ import { SessionProjectArchivedError } from '../session-errors.factory';
 export async function requireActiveProject(
   projects: ProjectLookupPort,
   scope: AccessScope,
-  projectId: string,
+  projectId: ProjectId,
 ): Promise<ProjectEntity> {
   const found = await projects.findOneById(scope, projectId);
   if (found.isNone()) {

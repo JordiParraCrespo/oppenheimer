@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Put the working reaction on the owner's Slack message a bot's turn has
@@ -7,14 +8,14 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * turn already running, or one that never became a turn, gets none.
  */
 export class MarkSlackWorkingCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   /** The conversation's chat: `<channel>:<thread ts>`. */
   readonly chatId: string;
   /** The Slack timestamp of the owner's message the turn is on. */
   readonly ts: string;
   /** The Oppenheimer bot whose turn it is: it must still be the app's. */
-  readonly botId: string;
+  readonly botId: BotId;
   /** On when the turn starts, off when it ended. */
   readonly working: boolean;
 

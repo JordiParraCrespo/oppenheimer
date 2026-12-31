@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { KeysetPage } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_STATUSES, BOT_APPROVALS_PAGE_MAX } from '@oppenheimer/shared';
+import { BOT_APPROVAL_STATUSES, BOT_APPROVALS_PAGE_MAX, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -58,7 +58,7 @@ export class FindBotApprovalsHttpController {
   })
   async find(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Query() query: FindBotApprovalsRequest,
   ): Promise<BotApprovalPageResponseDto> {
     const page = await this.queryBus.execute<FindBotApprovalsQuery, KeysetPage<BotApprovalEntity>>(

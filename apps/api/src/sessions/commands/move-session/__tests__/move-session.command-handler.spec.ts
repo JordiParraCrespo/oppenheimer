@@ -1,6 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { ProjectId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -16,22 +18,22 @@ import { MoveSessionCommand } from '../move-session.command';
 import { MoveSessionCommandHandler } from '../move-session.command-handler';
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
-function project(id: string, githubRepoIds: string[]): ProjectEntity {
+function project(id: ProjectId, githubRepoIds: string[]): ProjectEntity {
   return ProjectEntity.create({
     id,
     props: {
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       name: `Project ${id}`,
       slug: id,
       archivedAt: null,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
       defaultHostId: null,
       defaultAgent: null,
       isUnassigned: false,
@@ -48,17 +50,17 @@ function project(id: string, githubRepoIds: string[]): ProjectEntity {
 
 function session(githubRepoIds: string[]): WorkSessionEntity {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'home',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('home'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
   });
   for (const githubRepoId of githubRepoIds) {
     work.attachCheckout(
       SessionCheckoutEntity.createNew({
-        organizationId: 'org-acme',
+        organizationId: testId('org-acme'),
         sessionId: work.id,
         installationId: 'installation-1',
         githubRepoId,
@@ -85,7 +87,7 @@ describe('MoveSessionCommandHandler', () => {
       appendMove: async () => 'moved',
     });
     projects = projectLookupFake({
-      findOneById: vi.fn(async (_scope: AccessScope, id: string) => Some(project(id, ['7']))),
+      findOneById: vi.fn(async (_scope: AccessScope, id: ProjectId) => Some(project(id, ['7']))),
     });
     handler = new MoveSessionCommandHandler(
       new SessionLoaderResolver(sessions),
@@ -94,13 +96,13 @@ describe('MoveSessionCommandHandler', () => {
     );
   });
 
-  const move = (projectId: string) =>
+  const move = (projectId: ProjectId) =>
     handler.execute(new MoveSessionCommand({ scope: SCOPE, sessionId: work.id, projectId }));
 
   it('lists the session under the target, whatever repositories the target holds', async () => {
     // No membership rule: a project's repositories are suggestions, and a
     // session may work on any repository in any project.
-    const { sessionId, hints } = await move('narrow');
+    const { sessionId, hints } = await move(testId('narrow'));
 
     expect(sessionId).toBe(work.id);
     expect(hints).toEqual([]);
@@ -114,7 +116,7 @@ describe('MoveSessionCommandHandler', () => {
   });
 
   it('writes nothing when the session is already there', async () => {
-    await move('home');
+    await move(testId('home'));
 
     expect(projects.findOneById).not.toHaveBeenCalled();
     expect(sessions.appendMove).not.toHaveBeenCalled();
@@ -130,18 +132,18 @@ describe('MoveSessionCommandHandler', () => {
       },
     ]);
 
-    await expect(move('wide')).rejects.toMatchObject({ code: 'SESSIONS_005' });
+    await expect(move(testId('wide'))).rejects.toMatchObject({ code: 'SESSIONS_005' });
   });
 
   it('reports a target the caller cannot see as not found', async () => {
     vi.mocked(projects.findOneById).mockResolvedValue(None);
 
-    await expect(move('elsewhere')).rejects.toMatchObject({ code: 'PROJECTS_001' });
+    await expect(move(testId('elsewhere'))).rejects.toMatchObject({ code: 'PROJECTS_001' });
   });
 
   it('refuses when an archive of the target committed first', async () => {
     sessions.appendMove.mockResolvedValue('project-archived');
 
-    await expect(move('wide')).rejects.toMatchObject({ code: 'SESSIONS_006' });
+    await expect(move(testId('wide'))).rejects.toMatchObject({ code: 'SESSIONS_006' });
   });
 });

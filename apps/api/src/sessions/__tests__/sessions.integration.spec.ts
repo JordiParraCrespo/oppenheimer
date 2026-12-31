@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { systemClock, Time } from '@oppenheimer/backend-core';
-import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
+  SESSION_CHILD_MAX_RUNNING,
+  type SessionId,
+  SYSTEM_ROLE_PERMISSIONS,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -44,14 +54,14 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 describe('sessions: the log, the fold and the keys (integration)', () => {
   let dataSource: DataSource;
   let repository: WorkSessionRepository;
-  let organizationId: string;
-  let otherOrganizationId: string;
-  let projectId: string;
-  let foreignProjectId: string;
+  let organizationId: OrganizationId;
+  let otherOrganizationId: OrganizationId;
+  let projectId: ProjectId;
+  let foreignProjectId: ProjectId;
   let installationId: string;
   let foreignInstallationId: string;
-  let hostId: string;
-  let userId: string;
+  let hostId: HostId;
+  let userId: UserId;
 
   const scope = () => ({
     userId,
@@ -154,10 +164,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    otherOrganizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
+    organizationId = newId();
+    otherOrganizationId = newId();
+    userId = newId();
+    hostId = newId();
 
     for (const [id, name] of [
       [organizationId, 'Acme'],
@@ -186,8 +196,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     foreignInstallationId = await insertInstallation(otherOrganizationId);
   });
 
-  async function insertProject(org: string, slug: string): Promise<string> {
-    const id = randomUUID();
+  async function insertProject(org: string, slug: string): Promise<ProjectId> {
+    const id = newId<ProjectId>();
     await dataSource.query(
       `INSERT INTO "project" ("id", "organizationId", "name", "slug")
        VALUES ($1, $2, $3, $4)`,
@@ -215,7 +225,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     return id;
   }
 
-  const events = (sessionId: string) =>
+  const events = (sessionId: SessionId) =>
     dataSource.query(
       `SELECT "seq", "kind", "idempotencyKey", "source" FROM "work_session_event"
         WHERE "sessionId" = $1 ORDER BY "seq"`,
@@ -514,7 +524,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         kind,
         payload,
       });
-      const owedOnHost = async (held: string[] = []) =>
+      const owedOnHost = async (held: SessionId[] = []) =>
         (await repository.findStoppedToSettleForMachine(hostId, held)).filter(
           (row) => row.id === work.id,
         );
@@ -813,12 +823,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       const work = session();
       await repository.createIfUnclaimed(work, requested());
 
-      const elsewhere = await repository.appendEventsForHost(randomUUID(), work.id, [
+      const elsewhere = await repository.appendEventsForHost(newId(), work.id, [
         observed('run-1:1'),
       ]);
-      const missing = await repository.appendEventsForHost(hostId, randomUUID(), [
-        observed('run-1:1'),
-      ]);
+      const missing = await repository.appendEventsForHost(hostId, newId(), [observed('run-1:1')]);
 
       expect(elsewhere.isNone()).toBe(true);
       expect(missing.isNone()).toBe(true);
@@ -1113,15 +1121,15 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // Regression: a routine's own bot opened a pull request through a
       // session, and nothing could tell it was that bot's, so the routine woke
       // it to review its own work.
-      const botId = randomUUID();
-      const otherBotId = randomUUID();
+      const botId = newId<BotId>();
+      const otherBotId = newId<BotId>();
       for (const id of [botId, otherBotId]) {
         await dataSource.query(
           `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
           [id, organizationId],
         );
       }
-      const started = (bot: string | null) =>
+      const started = (bot: BotId | null) =>
         WorkSessionEntity.request({
           organizationId,
           projectId,
@@ -1547,7 +1555,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         work.id,
       ]);
       expect(await attach()).toEqual({ ...target, state: 'resolved' });
-      expect(await lookup.findAttachTarget(randomUUID())).toBeNull();
+      expect(await lookup.findAttachTarget(newId())).toBeNull();
     });
 
     it('reads a folder session back with its place and its path', async () => {
@@ -1605,7 +1613,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // A worktree session is not a folder anybody picked.
       await repository.createIfUnclaimed(session(), requested());
       // Someone else's folder session on the same host is theirs.
-      const other = randomUUID();
+      const other = newId<UserId>();
       await dataSource.query(
         `INSERT INTO "user" ("id", "email", "name", "firstName", "lastName", "emailVerified")
          VALUES ($1, $2, 'Ana', 'Ana', 'B', false)`,
@@ -2022,7 +2030,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
+    function cloudSession(report = run(), id = newId<SessionId>(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -2056,7 +2064,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       // The insert's conflict target is the key's index, so without the lock the
       // slower request can fail on the primary key instead of reading the first.
       for (let round = 0; round < 15; round += 1) {
-        const id = randomUUID();
+        const id = newId<SessionId>();
         const key = `retry:${id}`;
         const outcomes = await Promise.all(
           Array.from({ length: 4 }, () =>
@@ -2069,7 +2077,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     });
 
     it('waits for the request creating under the same key', async () => {
-      const id = randomUUID();
+      const id = newId<SessionId>();
       const key = `retry:${id}`;
       const first = dataSource.createQueryRunner();
       await first.connect();
@@ -2096,12 +2104,12 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
-      const botId = randomUUID();
+      const botId = newId<BotId>();
       await dataSource.query(
         `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
         [botId, organizationId],
       );
-      const id = randomUUID();
+      const id = newId<SessionId>();
       const work = WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(

@@ -1,6 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { systemClock } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
 import { DeleteBotRoutineCommand } from '../commands/delete-bot-routine/delete-bot-routine.command';
 import { DeleteBotRoutineCommandHandler } from '../commands/delete-bot-routine/delete-bot-routine.command-handler';
@@ -28,9 +30,9 @@ import {
  */
 function setup() {
   const routine = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Morning PR digest',
     prompt: 'List the open pull requests.',
     triggers: [
@@ -69,7 +71,7 @@ function setup() {
   };
 }
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 describe("a bot's routine, run or deleted from its tab", () => {
   it('runs and deletes the routine of the bot the path names', async () => {
@@ -77,13 +79,13 @@ describe("a bot's routine, run or deleted from its tab", () => {
     await run.execute(
       new RunBotRoutineCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         routineId: routine.id,
         idempotencyKey: null,
       }),
     );
     await remove.execute(
-      new DeleteBotRoutineCommand({ scope, botId: 'bot-1', routineId: routine.id }),
+      new DeleteBotRoutineCommand({ scope, botId: testId('bot-1'), routineId: routine.id }),
     );
     expect(insertFiring).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledTimes(1);
@@ -95,14 +97,16 @@ describe("a bot's routine, run or deleted from its tab", () => {
       run.execute(
         new RunBotRoutineCommand({
           scope,
-          botId: 'bot-2',
+          botId: testId('bot-2'),
           routineId: routine.id,
           idempotencyKey: null,
         }),
       ),
     ).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
     await expect(
-      remove.execute(new DeleteBotRoutineCommand({ scope, botId: 'bot-2', routineId: routine.id })),
+      remove.execute(
+        new DeleteBotRoutineCommand({ scope, botId: testId('bot-2'), routineId: routine.id }),
+      ),
     ).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
     expect(insertFiring).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
@@ -110,13 +114,13 @@ describe("a bot's routine, run or deleted from its tab", () => {
 
   it("revokes the URL of the named bot's routine, and never another bot's", async () => {
     const { routine, revoke, webhooks } = setup();
-    const revokeFor = (botId: string) =>
+    const revokeFor = (botId: BotId) =>
       revoke.execute(new RevokeRoutineWebhookCommand({ scope, botId, routineId: routine.id }));
 
-    await expect(revokeFor('bot-2')).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
+    await expect(revokeFor(testId('bot-2'))).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
     expect(webhooks.revoke).not.toHaveBeenCalled();
 
-    await revokeFor('bot-1');
+    await revokeFor(testId('bot-1'));
     expect(webhooks.revoke).toHaveBeenCalledWith('org-1', routine.id);
   });
 });

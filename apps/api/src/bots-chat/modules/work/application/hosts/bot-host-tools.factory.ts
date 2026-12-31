@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import {
+  type BotId,
+  type HostId,
   PAGINATION,
+  type ProjectId,
   rfc3339InstantSchema,
   SESSION_GROUPS,
   SESSION_STATES,
@@ -11,6 +14,7 @@ import {
   SESSION_TRANSCRIPT_PAGE_MAX,
   SESSIONS_QUERY_MAX,
   type SessionGroup,
+  type SessionId,
   type SessionTranscriptPage,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
@@ -198,7 +202,10 @@ export class BotHostToolsFactory implements BotToolArea {
       }),
       description: promptText('sessions/tools-host.update-host-runner'),
       input: z.object({
-        host_id: z.uuid().describe(promptText('sessions/tools-host.update-host-runner-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .describe(promptText('sessions/tools-host.update-host-runner-host-id')),
       }),
       summarize: async (input, context) =>
         `Update the runner on ${await this.hostName(context, input.host_id)} to the newest release`,
@@ -240,10 +247,12 @@ export class BotHostToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-host.search-sessions-since')),
         project_id: z
           .uuid()
+          .brand<'ProjectId'>()
           .optional()
           .describe(promptText('sessions/tools-host.list-sessions-project-id')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-host.list-sessions-host-id')),
         state: z
@@ -349,7 +358,10 @@ export class BotHostToolsFactory implements BotToolArea {
       scope: 'sessions:read',
       description: promptText('sessions/tools-host.get-session'),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools-host.get-session-session-id')),
       }),
       run: async (input, context) => {
         const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
@@ -404,7 +416,10 @@ export class BotHostToolsFactory implements BotToolArea {
       scope: 'sessions:read',
       description: promptText('sessions/tools-host.show-session'),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools-host.get-session-session-id')),
       }),
       run: async (input, context) => {
         const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
@@ -443,7 +458,10 @@ export class BotHostToolsFactory implements BotToolArea {
         activityLimitMax: String(ACTIVITY_LIMIT_MAX),
       }),
       input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
+        session_id: z
+          .uuid()
+          .brand<'SessionId'>()
+          .describe(promptText('sessions/tools-host.get-session-session-id')),
         from: z
           .enum(SESSION_READ_SOURCES)
           .optional()
@@ -538,7 +556,7 @@ export class BotHostToolsFactory implements BotToolArea {
 
   /** A session's log, the latest entries or those after `after_seq`, worded and counted to the turn's read budget. */
   private async readLog(
-    input: { session_id: string; limit?: number; after_seq?: number },
+    input: { session_id: SessionId; limit?: number; after_seq?: number },
     context: BotToolCallContext,
   ): Promise<string> {
     const read = {
@@ -556,8 +574,8 @@ export class BotHostToolsFactory implements BotToolArea {
   private async searchSessions(
     input: {
       query: string;
-      host_id?: string;
-      project_id?: string;
+      host_id?: HostId;
+      project_id?: ProjectId;
       since?: string;
       limit: number;
     },
@@ -639,7 +657,7 @@ export class BotHostToolsFactory implements BotToolArea {
   /** The latest entries, or a page after one, with the session they belong to. */
   private async activity(
     context: BotToolCallContext,
-    input: { session_id: string; limit: number; after_seq?: number },
+    input: { session_id: SessionId; limit: number; after_seq?: number },
   ): Promise<{
     session: WorkSessionEntity;
     events: WorkSessionEventEntity[];
@@ -680,7 +698,7 @@ export class BotHostToolsFactory implements BotToolArea {
   }
 
   /** The host's name as the owner sees it, quoted; its id when they cannot read it. */
-  private async hostName(context: BotToolCallContext, hostId: string): Promise<string> {
+  private async hostName(context: BotToolCallContext, hostId: HostId): Promise<string> {
     const overview = await this.queryBus
       .execute<FindHostQuery, { host: { name: string } }>(
         new FindHostQuery({ scope: context.owner, hostId }),
@@ -743,7 +761,7 @@ function describeSession(
 }
 
 /** `"Website" (id)`, or the bare id when the owner cannot read the project. */
-function projectLabel(projectId: string, projects: ProjectNames): string {
+function projectLabel(projectId: ProjectId, projects: ProjectNames): string {
   const name = projects.get(projectId);
   return name ? `"${name}" (${projectId})` : projectId;
 }
@@ -767,7 +785,7 @@ function describeTurn(turn: NonNullable<WorkSessionEntity['latestTurn']>): strin
  * Who started a session, as `get_session` says it: a bot's own session is
  * "you", so it can tell the ones it may close from another bot's.
  */
-function startedBy(session: { origin: string; botId: string | null }, botId: string): string {
+function startedBy(session: { origin: string; botId: BotId | null }, botId: BotId): string {
   if (session.origin !== 'bot') return session.origin;
   return session.botId === botId ? 'you (this bot)' : 'another bot';
 }

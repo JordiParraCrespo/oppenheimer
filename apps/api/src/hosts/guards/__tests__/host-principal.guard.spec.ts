@@ -1,6 +1,7 @@
-import { toResourceScope } from '@oppenheimer/shared';
+import { type HostId, toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { credentialScopeFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialScopePort } from '../../../auth/application/credential-scope.port';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
@@ -21,7 +22,7 @@ describe('HostPrincipalGuard', () => {
   const host = () => ({
     kind: 'host' as const,
     credentialId: 'host:host-1',
-    hostId: 'host-1',
+    hostId: testId<HostId>('host-1'),
     scopes: [],
     resourceScope: toResourceScope(null),
     expiresAt: null,
@@ -52,9 +53,9 @@ describe('HostPrincipalGuard', () => {
     vi.mocked(credentials.resolve).mockResolvedValue({
       kind: 'api-token',
       credentialId: 'token-1',
-      userId: 'jordi',
+      userId: testId('jordi'),
       owner: {
-        id: 'jordi',
+        id: testId('jordi'),
         email: 'jordi@example.com',
         firstName: 'Jordi',
         lastName: 'P',

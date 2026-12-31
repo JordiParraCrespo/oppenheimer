@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -7,8 +8,8 @@ import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment
 
 /** The conversation an image is looked up in: a bot's chat, or one of its contacts'. */
 export interface BotChatImageWhere {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   conversationId: string;
 }
 

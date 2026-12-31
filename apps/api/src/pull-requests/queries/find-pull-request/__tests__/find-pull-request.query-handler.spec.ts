@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   pullRequestDirectoryFake,
   pullRequestReadFake,
@@ -19,8 +20,8 @@ import { FindPullRequestQueryHandler } from '../find-pull-request.query-handler'
  * new push would send someone to fix what is already fixed.
  */
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -30,7 +31,7 @@ describe('FindPullRequestQueryHandler', () => {
   it('answers GitHub’s detail with the diagnoses of the head commit', async () => {
     const snapshot = openSnapshot(7);
     const finding = CiFindingEntity.record({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       githubRepoId: 1,
       number: 7,
       headSha: snapshot.pull.headSha,

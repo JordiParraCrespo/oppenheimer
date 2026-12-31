@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { CALENDAR_EVENT_TITLE_MAX } from '@oppenheimer/shared';
 import {
   Check,
@@ -33,7 +34,7 @@ export class CalendarEventOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: CALENDAR_EVENT_TITLE_MAX })
   title!: string;
@@ -57,7 +58,7 @@ export class CalendarEventOrmEntity {
   busy!: boolean;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

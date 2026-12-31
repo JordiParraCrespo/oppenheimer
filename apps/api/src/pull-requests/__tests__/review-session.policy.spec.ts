@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { reviewSessionInput } from '../domain/review-session.policy';
 
 /**
@@ -17,7 +18,7 @@ const PULL = {
 };
 
 describe('a review session', () => {
-  const input = reviewSessionInput(PULL, 'studio');
+  const input = reviewSessionInput(PULL, testId('studio'));
 
   it('checks out the head branch on the picked host, with Claude Code launched in it', () => {
     expect(input).toMatchObject({

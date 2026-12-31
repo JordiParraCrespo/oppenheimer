@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { TaskStatus } from '@oppenheimer/shared';
+import type { ProjectId, SessionId, TaskId, TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import type { Option } from 'oxide.ts';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
@@ -11,14 +11,14 @@ import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
  */
 export interface TaskPlacement {
   status: TaskStatus;
-  after: { kind: 'first' } | { kind: 'last' } | { kind: 'task'; taskId: string };
+  after: { kind: 'first' } | { kind: 'last' } | { kind: 'task'; taskId: TaskId };
 }
 
 export interface TaskListFilter {
-  projectId?: string;
+  projectId?: ProjectId;
   milestoneId?: string;
   /** The tasks a session is on. */
-  sessionId?: string;
+  sessionId?: SessionId;
   dueFrom?: string;
   dueTo?: string;
   /** Only these columns. */
@@ -67,14 +67,14 @@ export interface TaskTally {
 /** The workspace's tasks counted by project and by milestone; see `findBreakdown`. */
 export interface TaskBreakdown {
   total: number;
-  projects: (TaskTally & { projectId: string })[];
+  projects: (TaskTally & { projectId: ProjectId })[];
   milestones: (TaskTally & { milestoneId: string })[];
 }
 
 /** What a board column is narrowed to, as the board narrows it: every filter narrows. */
 export interface TaskColumnFilter {
   /** Absent is every project. */
-  projectIds?: readonly string[];
+  projectIds?: readonly ProjectId[];
   milestoneId?: string;
 }
 
@@ -106,7 +106,7 @@ export type TaskPlaceOutcome = 'placed' | 'stale-position';
  * milestone it is filed in left that project or was deleted meanwhile; nothing
  * was made.
  */
-export type TaskInsertOutcome = TaskPlaceOutcome | 'milestone-changed' | { existingId: string };
+export type TaskInsertOutcome = TaskPlaceOutcome | 'milestone-changed' | { existingId: TaskId };
 
 /** `version-conflict` when the row no longer holds the version the write needs; nothing changed. */
 export type TaskWriteOutcome = 'saved' | 'version-conflict';
@@ -195,5 +195,5 @@ export interface TaskRepositoryPort {
     seenStatus: TaskStatus,
   ): Promise<TaskAttachOutcome>;
   /** Remove a session from the task. Removing one that is not there does nothing. */
-  detach(task: TaskEntity, sessionId: string): Promise<void>;
+  detach(task: TaskEntity, sessionId: SessionId): Promise<void>;
 }

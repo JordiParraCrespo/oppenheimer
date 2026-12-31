@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { telegramAccountRepositoryFake } from '../../../__tests__/telegram-ports.spec-support';
 import { TelegramAccountEntity } from '../../../domain/telegram-account.entity';
@@ -13,9 +14,9 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 describe('UpdateTelegramAccountCommandHandler', () => {
   it('hands the account to another bot, dated now', async () => {
     const account = TelegramAccountEntity.link({
-      organizationId: 'org-1',
-      userId: 'ana',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      userId: testId('ana'),
+      hostId: testId('host-1'),
       label: 'Shop',
     });
     const accounts = telegramAccountRepositoryFake({
@@ -29,9 +30,9 @@ describe('UpdateTelegramAccountCommandHandler', () => {
       new FakeClock(Time.fromDate(NOW)),
     ).execute(
       new UpdateTelegramAccountCommand({
-        scope: emptyScope('ana', 'org-1'),
+        scope: emptyScope(testId('ana'), testId('org-1')),
         accountId: account.id,
-        answeringBotId: 'bot-2',
+        answeringBotId: testId('bot-2'),
       }),
     );
 

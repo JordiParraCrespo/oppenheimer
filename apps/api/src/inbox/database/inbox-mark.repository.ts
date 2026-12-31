@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import {
@@ -65,8 +66,8 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
   }
 
   async findOne(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     itemKey: string,
   ): Promise<Option<InboxMarkEntity>> {
     // UQ_inbox_mark_item.
@@ -75,8 +76,8 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
   }
 
   async findInForce(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     now: Date,
     limit: number,
   ): Promise<InboxMarkEntity[]> {
@@ -96,8 +97,8 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
   }
 
   findInForcePage(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     now: Date,
     page: ListPageRequest,
   ): Promise<ListPage<InboxMarkEntity>> {
@@ -113,8 +114,8 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
   }
 
   async findByKeys(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     itemKeys: readonly string[],
     now: Date,
   ): Promise<InboxMarkEntity[]> {
@@ -148,8 +149,8 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
   }
 
   async clear(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     itemKeys: readonly string[],
   ): Promise<number> {
     if (itemKeys.length === 0) return 0;

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { UsageReportedPayload } from '@oppenheimer/shared/protocol';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -17,8 +19,8 @@ describe('sessions: the usage meter (integration)', () => {
   let meter: SessionMeterRepository;
   const organizationId = randomUUID();
   const userId = randomUUID();
-  const [hostId, otherHostId] = [randomUUID(), randomUUID()];
-  const sessionId = randomUUID();
+  const [hostId, otherHostId] = [newId<HostId>(), newId<HostId>()];
+  const sessionId = newId<SessionId>();
   const hour = Date.UTC(2026, 11, 4, 10) / 1000;
 
   const tokens = (messages: number, output: number) => ({
@@ -204,7 +206,7 @@ describe('sessions: the usage meter (integration)', () => {
       }),
     );
 
-    const kept: { hostId: string; old: number; recent: number }[] = await dataSource.query(
+    const kept: { hostId: HostId; old: number; recent: number }[] = await dataSource.query(
       `SELECT "hostId", count(*) FILTER (WHERE "observedAt" < now() - interval '300 days')::int AS old,
               count(*) FILTER (WHERE "observedAt" >= now() - interval '300 days')::int AS recent
          FROM "plan_limit_sample" GROUP BY 1`,

@@ -36,7 +36,9 @@ trivially unit-testable and reusable.
 ### No `as`-cast soup — narrow once, in the mapper
 
 Mapper functions **accept `unknown`** and narrow a single time with a small
-helper, so callers pass values cast-free. Never write `x as unknown as { ... }`
+helper, so callers pass values cast-free. One of a raw row of
+ours takes a row type that names its ids (`RunReadRow`) and reads the figures from
+it. Never write `x as unknown as { ... }`
 double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts

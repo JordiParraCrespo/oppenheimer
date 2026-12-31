@@ -1,6 +1,7 @@
 import {
   BOT_PROVIDER_CATALOG,
   type BotAvatarColor,
+  type BotId,
   type BotPermission,
   type BotProvider,
   botEffortLevelFor,
@@ -255,7 +256,7 @@ export function engineLabelOf(provider: BotProvider, model: string | null): stri
  * what to change on each. A field left out stays as it is.
  */
 export interface UpdateBotsInput {
-  bot_ids: string[];
+  bot_ids: BotId[];
   name?: string;
   description?: string;
   avatar_color?: BotAvatarColor;

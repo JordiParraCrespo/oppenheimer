@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { HostUsagePort } from '../application/overview/host-usage.port';
 import { HostUsageRegistry } from '../application/overview/host-usage.registry';
 import { presenceOf } from './host-rows.spec-support';
@@ -12,16 +13,19 @@ describe('HostUsageRegistry', () => {
     const registry = new HostUsageRegistry();
     registry.register(usage({ a: 2 }));
 
-    const overview = await registry.overview([presenceOf('a'), presenceOf('b', false)]);
+    const overview = await registry.overview([
+      presenceOf(testId('a')),
+      presenceOf(testId('b'), false),
+    ]);
 
     expect(overview).toEqual([
-      { ...presenceOf('a'), runningSessions: 2 },
-      { ...presenceOf('b', false), runningSessions: 0 },
+      { ...presenceOf(testId('a')), runningSessions: 2 },
+      { ...presenceOf(testId('b'), false), runningSessions: 0 },
     ]);
   });
 
   it('answers with nothing running when no module contributed, rather than refusing', async () => {
-    const [bare] = await new HostUsageRegistry().overview([presenceOf('a')]);
+    const [bare] = await new HostUsageRegistry().overview([presenceOf(testId('a'))]);
 
     expect(bare.runningSessions).toBe(0);
   });
@@ -30,7 +34,7 @@ describe('HostUsageRegistry', () => {
     const registry = new HostUsageRegistry();
     registry.registerAll([usage({ a: 2 }), usage({ a: 1 })]);
 
-    const [a] = await registry.overview([presenceOf('a')]);
+    const [a] = await registry.overview([presenceOf(testId('a'))]);
 
     expect(a.runningSessions).toBe(3);
   });
@@ -40,7 +44,11 @@ describe('HostUsageRegistry', () => {
     const sessions = usage({});
     registry.register(sessions);
 
-    await registry.overview([presenceOf('a'), presenceOf('b'), presenceOf('c')]);
+    await registry.overview([
+      presenceOf(testId('a')),
+      presenceOf(testId('b')),
+      presenceOf(testId('c')),
+    ]);
 
     expect(sessions.countRunningSessions).toHaveBeenCalledTimes(1);
     expect(sessions.countRunningSessions).toHaveBeenCalledWith(['a', 'b', 'c']);

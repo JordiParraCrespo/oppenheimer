@@ -1,5 +1,7 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
 import { ProjectNotFoundError } from '../../../application/project-errors.factory';
@@ -18,8 +20,8 @@ const NOW = new Date('2026-12-01T10:00:00Z');
  * (`projects.integration.spec.ts`).
  */
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -27,7 +29,7 @@ const SCOPE = {
 
 const project = () =>
   ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'local SEO',
     slug: 'local-seo',
     repositories: [],
@@ -61,7 +63,7 @@ describe('RestoreProjectCommandHandler', () => {
     const { handler } = handlerAnswering({ result: 'not-found' });
 
     const error = await rejectionOf(
-      handler.execute(new RestoreProjectCommand({ scope: SCOPE, projectId: 'p-1' })),
+      handler.execute(new RestoreProjectCommand({ scope: SCOPE, projectId: testId('p-1') })),
     );
 
     expect(error).toMatchObject({ code: 'PROJECTS_001' });

@@ -1,11 +1,13 @@
 import {
   BOT_MODEL_CALL_PURPOSES,
+  type BotId,
   type BotModelCallPurpose,
   type BotProvider,
   type BotTokenCounts,
   type BotUsage,
   type BotUsageBackground,
   type BotUsageModel,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 
 /**
@@ -17,8 +19,8 @@ import {
 
 /** One call outside a turn, as it is recorded. */
 export interface BotModelCall extends BotTokenCounts {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   purpose: BotModelCallPurpose;
   provider: BotProvider;
   model: string;

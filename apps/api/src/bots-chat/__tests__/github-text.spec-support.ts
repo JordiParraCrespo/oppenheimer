@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import type { BotToolCallContext } from '../application/tools/bot-tool.factory';
 import { BotTurnBudget } from '../domain/turns/bot-turn-budget.policy';
@@ -14,9 +15,9 @@ export const FAILED = 'The tool failed unexpectedly. Say so; do not retry it in 
 
 export function context(): BotToolCallContext {
   return {
-    owner: emptyScope('user-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('user-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

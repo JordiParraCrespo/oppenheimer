@@ -2,6 +2,7 @@ import { Controller, Delete, Param, ParseUUIDPipe, Req, UseGuards, Version } fro
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -36,7 +37,7 @@ export class DeleteRoleHttpController {
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest,
   ): Promise<void> {
     await this.commandBus.execute<DeleteRoleCommand, void>(

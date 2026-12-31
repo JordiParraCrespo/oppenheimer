@@ -4,12 +4,13 @@ import {
   type CreateEntityProps,
   Entity,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 
 export type CheckoutMode = 'worktree' | 'clone';
 
 export interface SessionCheckoutProps {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   /** The control plane's installation row, not GitHub's number. */
   installationId: string;
   /** GitHub's repository id, as the string the driver exchanges a bigint as. */
@@ -37,8 +38,8 @@ export interface SessionCheckoutProps {
 }
 
 export interface CreateSessionCheckoutProps {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   installationId: string;
   githubRepoId: string;
   repositoryFullName: string;
@@ -93,11 +94,11 @@ export class SessionCheckoutEntity extends Entity<SessionCheckoutProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
-  get sessionId(): string {
+  get sessionId(): SessionId {
     return this.props.sessionId;
   }
 

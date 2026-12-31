@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { MAIL_SUBJECT_MAX, type MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import { mailSendRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -19,8 +20,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * cannot wait (`MAIL_018`).
  */
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -57,11 +58,11 @@ function setup(prior?: MailSendEntity) {
   const schedule = (sendAt: Date, plan: MailPlan = PLAN) =>
     handler.execute(
       new ScheduleMailCommand({
-        scope: emptyScope('owner-1', 'org-1'),
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
         plan,
         sendAt,
         approvalId: 'approval-1',
-        botId: 'bot-1',
+        botId: testId('bot-1'),
       }),
     );
   return { schedule, sends };

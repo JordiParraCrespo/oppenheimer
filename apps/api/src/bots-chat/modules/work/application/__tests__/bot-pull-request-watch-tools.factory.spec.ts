@@ -7,6 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import {
   listed,
@@ -29,7 +30,7 @@ import { BotPullRequestWatchResolver } from '../github/bot-pull-request-watch.re
 import { BotPullRequestWatchToolsFactory } from '../github/bot-pull-request-watch-tools.factory';
 import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
 const REPO = { githubRepoId: 821374923, fullName: 'acme-labs/app' };
 
@@ -81,8 +82,8 @@ function setup(
   );
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -104,8 +105,8 @@ function setup(
 
 function followed(number: number, githubRepoId = '821374923') {
   return BotSubscriptionEntity.subscribeToPullRequest({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     pullRequest: { githubRepoId, repository: 'acme-labs/app', number },
     originTurnId: 'turn-0',
     purpose: null,

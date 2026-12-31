@@ -1,8 +1,10 @@
+import type { OrganizationId, SessionId, TaskId } from '@oppenheimer/shared';
+
 /** A task that holds a session, started from it or linked to it. */
 export interface TaskOfSession {
-  taskId: string;
+  taskId: TaskId;
   title: string;
-  sessionId: string;
+  sessionId: SessionId;
 }
 
 /**
@@ -13,5 +15,8 @@ export interface TaskOfSession {
  */
 export interface TaskSessionReader {
   /** The workspace's tasks holding any of `sessionIds`, one row per task and session. */
-  tasksOfSessions(organizationId: string, sessionIds: readonly string[]): Promise<TaskOfSession[]>;
+  tasksOfSessions(
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
+  ): Promise<TaskOfSession[]>;
 }

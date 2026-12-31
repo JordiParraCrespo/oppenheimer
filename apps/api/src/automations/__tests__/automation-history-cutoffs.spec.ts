@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
@@ -30,7 +31,7 @@ import {
  * purge that samples the clock per batch and moves its cutoff mid-run.
  */
 const NOW = Time.fromDate(new Date('2026-03-29T12:00:00.000Z'));
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 let clock: FakeClock;
 
 beforeEach(() => {
@@ -86,10 +87,10 @@ describe('the run-history window', () => {
   it("reads an automation's digest from exactly thirty elapsed days back", async () => {
     const runs = digestRuns();
     const automations = automationRepositoryFake({
-      findOneById: vi.fn(async () => Some(sessionAutomation({}, 'auto-1'))),
+      findOneById: vi.fn(async () => Some(sessionAutomation({}, testId('auto-1')))),
     });
     await new FindAutomationQueryHandler(automations, runs, clock).execute(
-      new FindAutomationQuery({ scope, automationId: 'auto-1' }),
+      new FindAutomationQuery({ scope, automationId: testId('auto-1') }),
     );
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
       '2026-02-27T12:00:00.000Z',
@@ -100,7 +101,7 @@ describe('the run-history window', () => {
     const runs = digestRuns();
     const automations = automationRepositoryFake({
       page: vi.fn(async () => ({
-        items: [sessionAutomation({}, 'auto-1')],
+        items: [sessionAutomation({}, testId('auto-1'))],
         total: 1,
         counts: { all: 1, running: 0, active: 1, paused: 0 },
       })),

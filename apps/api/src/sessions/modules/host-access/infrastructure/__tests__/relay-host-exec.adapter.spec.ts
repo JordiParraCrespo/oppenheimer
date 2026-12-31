@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostExecSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
@@ -15,7 +17,7 @@ import { HOST_EXEC_REPLY_GRACE_MS, RelayHostExecAdapter } from '../relay-host-ex
  * once the run's own timeout and the grace after it have passed.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const REQUEST = { argv: ['python3', 'report.py'], home: 'bot-1', timeoutSeconds: 30 };
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['host.exec']) {

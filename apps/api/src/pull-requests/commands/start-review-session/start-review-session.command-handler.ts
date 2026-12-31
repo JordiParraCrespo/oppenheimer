@@ -67,7 +67,7 @@ export class StartReviewSessionCommandHandler
       }),
     );
 
-    const sessionId = String(result.sessionId);
+    const { sessionId } = result;
     try {
       await this.reviews.link(scope, { sessionId, ...reviewed });
     } catch (error) {

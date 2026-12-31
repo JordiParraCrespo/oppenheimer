@@ -1,16 +1,18 @@
+import type { BotId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotEntity, type BotProps } from '../domain/bot.entity';
 
 /**
  * A bot as a repository answers it: `bot-1` of `org-1`, made by `owner-1`, on
  * Claude. A spec names only what its case turns on.
  */
-export function storedBot(overrides: Partial<BotProps> & { id?: string } = {}): BotEntity {
-  const { id = 'bot-1', ...props } = overrides;
+export function storedBot(overrides: Partial<BotProps> & { id?: BotId } = {}): BotEntity {
+  const { id = testId<BotId>('bot-1'), ...props } = overrides;
   return BotEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name: 'Ada',
       description: '',
       avatarColor: 'mint',

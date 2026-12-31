@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, IsNull, Repository } from 'typeorm';
 import {
@@ -66,7 +67,7 @@ export class HostPairingTokenRepository
   }
 
   async revokeUnspentIssuedUnverified(
-    ownerUserId: string,
+    ownerUserId: UserId,
     mintedUpTo: Date,
     now: Date,
   ): Promise<number> {

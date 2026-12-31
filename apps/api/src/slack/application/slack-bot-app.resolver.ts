@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import { SLACK_ACCOUNT_REPOSITORY } from '../slack.di-tokens';
@@ -17,9 +18,9 @@ export class SlackBotAppResolver {
   ) {}
 
   async answering(
-    organizationId: string,
+    organizationId: OrganizationId,
     accountId: string,
-    botId: string,
+    botId: BotId,
   ): Promise<SlackAccountEntity | null> {
     const found = await this.accounts.findByIdForSystem(organizationId, accountId);
     if (found.isNone()) return null;

@@ -115,10 +115,11 @@ import {
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { BookmarkRenamedDomainEvent } from './events/bookmark-renamed.domain-event';
 
 export interface BookmarkProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   title: string;
   url: string;
 }
@@ -128,7 +129,7 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
     return new BookmarkEntity(create);
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -165,9 +166,10 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
 
 ```typescript
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class BookmarkRenamedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly title: string;
 
   constructor(props: DomainEventProps<BookmarkRenamedDomainEvent>) {
@@ -220,6 +222,7 @@ Dates are `TIMESTAMP_COLUMN_TYPE`; the version column backs `writeVersioned`. Th
 
 ```typescript
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -237,7 +240,7 @@ export class BookmarkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 120 })
   title!: string;
@@ -869,6 +872,7 @@ A rule in `domain/` has a spec of its own: the entity, no container and no fake.
 
 ```typescript
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BookmarkEntity } from '../domain/bookmark.entity';
 
 const now = new Date('2026-01-01T00:00:00Z');
@@ -876,7 +880,7 @@ const now = new Date('2026-01-01T00:00:00Z');
 function bookmark(): BookmarkEntity {
   return BookmarkEntity.create({
     id: 'bookmark-1',
-    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+    props: { organizationId: testId('org-1'), title: 'Runbook', url: 'https://example.com' },
   });
 }
 
@@ -910,14 +914,15 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { bookmarkRepositoryFake } from '../../../__tests__/bookmarks-ports.spec-support';
 import { BookmarkEntity } from '../../../domain/bookmark.entity';
 import { RenameBookmarkCommand } from '../rename-bookmark.command';
 import { RenameBookmarkCommandHandler } from '../rename-bookmark.command-handler';
 
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -928,7 +933,7 @@ const clock = new FakeClock(Time.fromDate(new Date('2026-01-01T00:00:00Z')));
 const stored = () =>
   BookmarkEntity.create({
     id: 'bookmark-1',
-    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+    props: { organizationId: testId('org-1'), title: 'Runbook', url: 'https://example.com' },
   });
 
 /** What the caller is told when the bookmark is not theirs, or someone else keeps writing it. */

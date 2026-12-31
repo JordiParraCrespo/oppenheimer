@@ -1,5 +1,7 @@
 import { systemClock } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   sessionBatches,
   workSessionRepositoryFake,
@@ -21,13 +23,13 @@ function harness(watching: string[], ownerIds: string[] = ['5101']) {
     findWatchingPullForSystem: () =>
       sessionBatches(
         ...watching.map((id) => [
-          storedSession(id, {
-            organizationId: 'org-acme',
-            createdByUserId: 'user-pau',
+          storedSession(testId(id), {
+            organizationId: testId('org-acme'),
+            createdByUserId: testId('user-pau'),
             checkouts: [
               SessionCheckoutEntity.createNew({
-                organizationId: 'org-acme',
-                sessionId: id,
+                organizationId: testId('org-acme'),
+                sessionId: testId(id),
                 installationId: 'installation-1',
                 githubRepoId: '821374923',
                 repositoryFullName: 'acme-labs/xrp-mobile',
@@ -54,7 +56,7 @@ function harness(watching: string[], ownerIds: string[] = ['5101']) {
 
 const event = (overrides: Record<string, unknown> = {}) => ({
   aggregateId: 'evt-1',
-  organizationId: 'org-acme',
+  organizationId: testId<OrganizationId>('org-acme'),
   source: 'github',
   eventType: 'check_failed',
   subjectRef: '821374923',

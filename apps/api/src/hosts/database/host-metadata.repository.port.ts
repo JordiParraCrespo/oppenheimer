@@ -1,4 +1,5 @@
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type {
   HostInventory,
@@ -60,20 +61,20 @@ export interface TimelinePage {
  */
 export interface HostMetadataRepositoryPort {
   /** Inventory, vitals, network and presence for each host; three primary-key reads in all. */
-  findForHosts(hostIds: readonly string[]): Promise<Map<string, HostMetadata>>;
+  findForHosts(hostIds: readonly HostId[]): Promise<Map<string, HostMetadata>>;
   /**
    * One narrow upsert per heartbeat, for a host that is still paired, in one
    * statement. Values not reported keep what is on file. `false` when the host
    * is unpaired or unknown, and then no presence was written. A report that opens a
    * link first dates the network the host was on by its last heartbeat before it.
    */
-  recordVitalsIfPaired(hostId: string, report: VitalsReport, at: Date): Promise<boolean>;
+  recordVitalsIfPaired(hostId: HostId, report: VitalsReport, at: Date): Promise<boolean>;
   /**
    * Write the inventory only when it changed — the hash, or a newly reported
    * channel — and append what changed to the timeline in the same transaction.
    * Returns the entries appended; empty on the common, unchanged path.
    */
-  recordInventory(hostId: string, inventory: HostInventory, at: Date): Promise<HostTimelineEntry[]>;
+  recordInventory(hostId: HostId, inventory: HostInventory, at: Date): Promise<HostTimelineEntry[]>;
   /**
    * Record the address a link came from, make it the host's current network,
    * and append `network_changed` when that moved the host. `eventsFor` names
@@ -83,13 +84,13 @@ export interface HostMetadataRepositoryPort {
    * unpaired: a network made current then would never leave with retention.
    */
   recordNetwork(
-    hostId: string,
+    hostId: HostId,
     observation: NetworkObservation,
     at: Date,
     eventsFor?: (movedFrom: HostNetwork, network: HostNetwork) => DomainEvent[],
   ): Promise<Option<RecordedNetwork>>;
   /** A host's timeline, newest first, keyset-paginated. */
-  findTimeline(hostId: string, before: TimelineCursor | null, limit: number): Promise<TimelinePage>;
+  findTimeline(hostId: HostId, before: TimelineCursor | null, limit: number): Promise<TimelinePage>;
   /** Retention, one batch per call: networks unseen since `cutoff` and current for no host. */
   deleteNetworksUnseenSince(cutoff: Date, batch: number): Promise<number>;
   /**

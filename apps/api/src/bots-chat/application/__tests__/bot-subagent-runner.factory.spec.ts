@@ -1,6 +1,7 @@
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
 import { type Clock, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import type { BotStreamEvent } from '@oppenheimer/shared';
+import type { BotId, BotStreamEvent } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botEngineFake } from '../../../__tests__/platform-fakes.spec-support';
 import { botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
@@ -15,7 +16,7 @@ import { BotSubagentRunnerFactory } from '../turns/bot-subagent-runner.factory';
  * turn. The engine is a double that answers each task as the spec says.
  */
 const MODEL = { provider: 'anthropic', apiKey: 'sk-key', model: 'claude-x', effort: null } as const;
-const TURN = { botId: 'bot-1', turnId: 'turn-1' };
+const TURN = { botId: testId<BotId>('bot-1'), turnId: 'turn-1' };
 
 type Script = (request: BotTurnRequest) => AsyncIterable<BotEngineEvent>;
 

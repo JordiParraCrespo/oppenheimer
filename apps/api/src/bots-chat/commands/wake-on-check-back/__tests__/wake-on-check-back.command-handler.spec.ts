@@ -6,6 +6,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -26,8 +27,8 @@ import { WakeOnCheckBackCommandHandler } from '../wake-on-check-back.command-han
 const watched = watchUnexpectedCalls();
 
 const LOOK: CheckBack = {
-  botId: 'bot-1',
-  organizationId: 'org-1',
+  botId: testId('bot-1'),
+  organizationId: testId('org-1'),
   originTurnId: 'turn-0',
   chainId: 'turn-0',
   step: 2,
@@ -55,7 +56,7 @@ function setup(options: {
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnCheckBackCommandHandler(

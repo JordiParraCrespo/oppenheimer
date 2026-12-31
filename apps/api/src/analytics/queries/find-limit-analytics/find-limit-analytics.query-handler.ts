@@ -32,7 +32,7 @@ export class FindLimitAnalyticsQueryHandler
   async execute({ scope, range }: FindLimitAnalyticsQuery): Promise<LimitAnalyticsResponseDto> {
     requireTenant(scope);
     const span: SessionAnalyticsRange = {
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       userId: scope.userId,
       from: range.from,
       to: range.to,

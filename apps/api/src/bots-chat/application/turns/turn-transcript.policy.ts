@@ -11,6 +11,7 @@ import {
   type BotTurnEndedStatus,
   type BotTurnFailure,
 } from '@oppenheimer/shared';
+import { isSessionId } from '../../../auth/domain/stored-id.policy';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import {
   ALLOWED_BY_DATA_KEY,
@@ -288,7 +289,8 @@ export class TurnTranscript {
       data?.[LOOP_GUARD_DATA_KEY] === 'refused'
         ? erredBecause(output, causeOf('loopGuard'))
         : stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY]);
-    step.sessionId = isError ? null : (data?.sessionId ?? null);
+    const sessionId = data?.sessionId;
+    step.sessionId = !isError && isSessionId(sessionId) ? sessionId : null;
     step.subagents = isError ? null : toSubagentRuns(data?.[SUBAGENT_DATA_KEY]);
     step.allowedBy = data?.[ALLOWED_BY_DATA_KEY]?.slice(0, BOT_ALLOWED_BY_MAX) ?? null;
     step.mailDraft = isError ? null : toMailDraft(data?.[MAIL_DRAFT_DATA_KEY]);

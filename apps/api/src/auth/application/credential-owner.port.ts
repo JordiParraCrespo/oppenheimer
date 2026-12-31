@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { CredentialOwner } from '../domain/scope-context.types';
 
 /**
@@ -9,7 +10,7 @@ import type { CredentialOwner } from '../domain/scope-context.types';
  * their credential is not usable.
  */
 export interface CredentialOwnerPort {
-  findActiveOwner(userId: string): Promise<CredentialOwner | null>;
+  findActiveOwner(userId: UserId): Promise<CredentialOwner | null>;
 
   /**
    * The owner, or the opaque `INVALID_CREDENTIAL` (`TOKEN_003`) — the same
@@ -17,5 +18,5 @@ export interface CredentialOwnerPort {
    * indistinguishable from outside. What the OAuth path and the API-token
    * resolver ask.
    */
-  requireActiveOwner(userId: string): Promise<CredentialOwner>;
+  requireActiveOwner(userId: UserId): Promise<CredentialOwner>;
 }

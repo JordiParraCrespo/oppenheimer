@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * A bot's Slack app can no longer read some channels: Slack refused its token
@@ -9,8 +10,8 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * aggregate is the Slack app.
  */
 export class SlackAccessLostDomainEvent extends DomainEvent {
-  readonly organizationId: string;
-  readonly botId: string;
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   readonly cause: 'revoked' | 'removed' | 'left_channel';
   /** The one channel it left; null when it lost every channel. */
   readonly channel: string | null;

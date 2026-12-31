@@ -1,4 +1,4 @@
-import type { TelegramChatKind } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, TelegramChatKind } from '@oppenheimer/shared';
 import type { TelegramMediaKind } from '@oppenheimer/shared/protocol';
 
 /**
@@ -10,7 +10,7 @@ import type { TelegramMediaKind } from '@oppenheimer/shared/protocol';
 export interface TelegramMessage {
   id: string;
   accountId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Telegram's message id, unique within its chat. */
   externalId: string;
   chatId: string;
@@ -26,7 +26,7 @@ export interface TelegramMessage {
   replyToId: string | null;
   sentAt: Date;
   /** The Oppenheimer bot that sent it through `send_telegram_message`; null for everything else. */
-  sentByBotId: string | null;
+  sentByBotId: BotId | null;
 }
 
 /** A message as intake writes it: everything but the row's own id. */

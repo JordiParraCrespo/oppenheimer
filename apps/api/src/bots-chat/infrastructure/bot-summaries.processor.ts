@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { Clock } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../database/bot-conversation-summary.repository';
@@ -34,7 +34,7 @@ export class BotSummariesProcessor extends WorkerHost {
   }
 
   async process(
-    job: Job<{ organizationId?: string; botId?: string }>,
+    job: Job<{ organizationId?: OrganizationId; botId?: BotId }>,
     token?: string,
   ): Promise<void> {
     const { organizationId, botId } = job.data;

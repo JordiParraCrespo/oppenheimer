@@ -4,6 +4,7 @@
  * `bot-subscription.policy.spec.ts`; the stored row's checks are the
  * integration suite's.
  */
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
@@ -12,9 +13,9 @@ type SubscribeProps = Parameters<typeof BotSubscriptionEntity.subscribe>[0];
 
 function subscribe(overrides: Partial<SubscribeProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribe({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    sessionId: 'session-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    sessionId: testId('session-1'),
     originTurnId: 'turn-1',
     purpose: null,
     until: 'task',
@@ -33,6 +34,25 @@ describe('BotSubscriptionEntity', () => {
     expect(() => subscribe({ watchedTurn: null })).toThrow(INVALID);
     expect(() => subscribe({ watchedTurn: 0 })).toThrow(INVALID);
     expect(() => subscribe({ purpose: 'x'.repeat(501) })).toThrow(INVALID);
+  });
+
+  // What breaks this: a project's id handed out as a session's, which would be
+  // read, and woken on, as a session nobody follows.
+  it('names a session only when it follows one', () => {
+    expect(subscribe({ sessionId: testId('session-9') }).sessionId).toBe('session-9');
+    const plan = BotSubscriptionEntity.subscribeToPlan({
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      scope: 'project',
+      resourceId: 'project-1',
+      taskEvents: ['created'],
+      originTurnId: 'turn-1',
+      purpose: null,
+      credentialScopes: null,
+      timeZone: null,
+    });
+    expect(plan.resourceId).toBe('project-1');
+    expect(plan.sessionId).toBeNull();
   });
 
   it('starts from the state the bot already knows, with no wakes', () => {
