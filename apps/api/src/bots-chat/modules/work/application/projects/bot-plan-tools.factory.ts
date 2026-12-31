@@ -8,6 +8,7 @@ import {
   TASK_TITLE_MAX,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary, totalPlan } from '@oppenheimer/shared/plan';
+import { calendarDayIn } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type { ProjectListPage } from '../../../../../projects/database/project.repository.port';
 import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
@@ -49,7 +50,6 @@ import {
   TASKS_LIMIT_MAX,
   timeOfDay,
   titleInput,
-  todayIn,
 } from './bot-plan-text.policy';
 import { projectsByIds } from './bot-project-reads.resolver';
 
@@ -241,7 +241,7 @@ export class BotPlanToolsFactory implements BotToolArea {
           new FindPlanSummaryQuery({
             scope: context.owner,
             projectId: input.project_id,
-            today: todayIn(context.timeZone, context.clock.now().toDate()),
+            today: calendarDayIn(context.clock.now().toDate(), context.timeZone),
           }),
         );
         if (summaries.length === 0) {

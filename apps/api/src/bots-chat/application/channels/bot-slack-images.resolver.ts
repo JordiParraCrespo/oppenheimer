@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { BOT_IMAGE_MAX_BYTES, type BotAttachment } from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
@@ -7,13 +7,11 @@ import {
   FindSlackImagesQuery,
   type SlackImageFetched,
 } from '../../../slack/queries/find-slack-images/find-slack-images.query';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import {
   BotAttachmentEntity,
   isBotImageMimeType,
 } from '../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 
 /** Where the images came from and who shared them: the owner, through the bot's Slack app. */
 export interface BotSlackImagesSource {
@@ -37,8 +35,7 @@ export interface BotSlackImagesSource {
 export class BotSlackImagesResolver {
   constructor(
     private readonly queries: QueryBus,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
   ) {}
 
   async store(source: BotSlackImagesSource): Promise<{ stored: BotAttachment[]; unread: number }> {
@@ -67,24 +64,14 @@ export class BotSlackImagesResolver {
     const mimeType = sniffSessionFile(image.bytes);
     if (!mimeType || !isBotImageMimeType(mimeType) || image.bytes.length === 0) return null;
     const extension = SESSION_FILE_TYPES.find((type) => type.mediaType === mimeType)?.extension;
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: source.organizationId,
-        botId: source.botId,
-        uploadedByUserId: source.ownerUserId,
-        mimeType,
-        sizeBytes: image.bytes.length,
-        name: image.name,
-      },
-      (extension ?? '.bin').slice(1),
-    );
-    await this.files.store(attachment.storageKey, image.bytes, mimeType);
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
-    return attachment;
+    return this.attachmentStore.store({
+      organizationId: source.organizationId,
+      botId: source.botId,
+      uploadedByUserId: source.ownerUserId,
+      mimeType,
+      name: image.name,
+      bytes: image.bytes,
+      extension: (extension ?? '.bin').slice(1),
+    });
   }
 }

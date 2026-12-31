@@ -1,5 +1,6 @@
 import type { BotPeerMessageEvent, BotPeerReplyEvent, BotReplyOutcome } from '@oppenheimer/shared';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import { clipped } from '../tools/bot-tool-text.policy';
 
 /**
  * Messages between bots, as rules: what may be sent, how
@@ -125,12 +126,16 @@ export function peerAnswerOf(
   if (turn.status === 'cancelled') {
     return {
       outcome: 'cancelled',
-      content: last ? fit(last) : promptText('bots/tools-peer-messages.answer-stopped'),
+      content: last
+        ? clipped(last, BOT_PEER_ANSWER_MAX)
+        : promptText('bots/tools-peer-messages.answer-stopped'),
     };
   }
   return {
     outcome: 'answered',
-    content: last ? fit(last) : promptText('bots/tools-peer-messages.answer-empty'),
+    content: last
+      ? clipped(last, BOT_PEER_ANSWER_MAX)
+      : promptText('bots/tools-peer-messages.answer-empty'),
   };
 }
 
@@ -153,9 +158,4 @@ function attribute(name: string): string {
 /** The words, with every closing tag of the envelope defused, so the content stays inside it. */
 function enclose(content: string, tag: string): string {
   return content.replace(new RegExp(`</(${tag})`, 'gi'), '<\\/$1');
-}
-
-function fit(text: string): string {
-  if (text.length <= BOT_PEER_ANSWER_MAX) return text;
-  return `${text.slice(0, BOT_PEER_ANSWER_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }

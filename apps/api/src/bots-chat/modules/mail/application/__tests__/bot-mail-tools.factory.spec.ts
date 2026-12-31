@@ -13,6 +13,7 @@ import {
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { BotAttachmentStorePolicy } from '../../../../application/messages/bot-attachment-store.policy';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -101,8 +102,10 @@ function setup(answer: (query: unknown) => unknown) {
     queryBus,
     new BotMailAccountsResolver(queryBus),
     new BotShownImagesResolver(
-      botAttachmentRepositoryFake(attachments),
-      botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
+      new BotAttachmentStorePolicy(
+        botAttachmentRepositoryFake(attachments),
+        botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
+      ),
     ),
   ).definitions();
   const tool = (name: string) => {

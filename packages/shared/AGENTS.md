@@ -27,7 +27,9 @@ src/
 ├── sessions/      # driving a session from a client, with no schema: the keys that answer its agent, a launch's body, when a wait is over
 ├── plan/          # where a project stands, from its tasks and milestones, and which tasks To do lists on a day
 ├── workspace-events/ # what `GET /v1/events` says has changed, one type per change
-├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several
+├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several; `oneLine`, `capitalised`, `escapeRegExp`, `lastFourOf`, and `fillSlots` for a prompt's `{{name}}`
+├── json/          # reading JSON from outside: `recordOf`, `listOf`, `textOf`, `parsedRecordOf`, `oneOf`, each with its empty value for another shape
+├── tokens/        # `TokenCounts` and `freshInputTokens`: what a model read and wrote, with no price table behind it
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts
@@ -160,6 +162,12 @@ worked out here for each of them.
 The test is whether both tiers would need the thing if the other were replaced
 wholesale. A DTO shape, a role name, an endpoint's rules: yes. A screen, a
 sidebar row, a URL: no.
+
+One kind of code passes that test before a second tier asks for it: a small pure
+function with no import of its own (`json/`, `text/`, `time/`). The API's
+`domain/` may import no other package of ours that the clients can import too, and the console,
+the phone and the extension still carry copies to replace (the ledger of the
+practice `repeated-function`).
 
 ## What the link promises
 

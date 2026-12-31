@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountOfIdToken } from '../infrastructure/google-id-token.util';
+import { accountOfIdToken } from '../google-id-token';
 
 /**
  * The account a token response is for. What breaks if this regresses: a grant
@@ -20,6 +20,7 @@ describe('accountOfIdToken', () => {
   it('is nothing without a token, a subject or an address', () => {
     expect(accountOfIdToken(undefined)).toBeNull();
     expect(accountOfIdToken('not-a-jwt')).toBeNull();
+    expect(accountOfIdToken('header.not-json.signature')).toBeNull();
     expect(accountOfIdToken(token({ email: 'ana@example.com' }))).toBeNull();
     expect(accountOfIdToken(token({ sub: '1098' }))).toBeNull();
   });

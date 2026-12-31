@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -6,6 +5,7 @@ import {
   AppError,
   fetchUpstream,
   type RefusalReader,
+  secretBucket,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
 import { BotsChatPlacesRateLimitedError } from '../application/places-errors.factory';
@@ -172,7 +172,7 @@ export class GooglePlacesGateway implements PlacesPort {
     let errorBody: string | null;
     try {
       const exchanged = await this.limiter.exchange(
-        keyBucket(apiKey),
+        secretBucket('key', apiKey),
         () =>
           fetchUpstream(
             `${this.baseUrl}${path}`,
@@ -226,11 +226,6 @@ export class GooglePlacesGateway implements PlacesPort {
       this.configService.get<string>('bots.googlePlacesUrl') ?? 'https://places.googleapis.com'
     ).replace(/\/+$/, '');
   }
-}
-
-/** A key's bucket: a digest of it, never the key. */
-function keyBucket(apiKey: string): string {
-  return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
 const readRateRefusal: RefusalReader = (errorBody) => ({

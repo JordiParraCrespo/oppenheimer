@@ -1,4 +1,5 @@
 import { SafeMath } from '@oppenheimer/math';
+import { recordOf } from '@oppenheimer/shared/json';
 import type { SessionUsageWeek } from './session-usage.repository.port';
 
 /** A sum as the aggregate returns it: a numeric string, a number, or null for nothing summed. */
@@ -22,7 +23,7 @@ export class SessionUsageMapper {
    * decimal it is.
    */
   static toWeek(row: unknown): SessionUsageWeek {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
+    const record = recordOf(row);
     return {
       weekStart: String(record.weekStart),
       projectId: String(record.projectId),

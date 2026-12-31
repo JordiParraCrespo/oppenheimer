@@ -1,8 +1,8 @@
 import { ConfigService } from '@nestjs/config';
+import { parsedRecordOf } from '@oppenheimer/shared/json';
 import { AppError } from '../../errors/app.error';
 import { fetchUpstream } from '../upstream-fetch';
 import type { UpstreamLimiter } from '../upstream-limiter';
-import { jsonOf } from './google-json';
 import {
   GOOGLE_PROJECT_BUCKET,
   type GoogleBucket,
@@ -170,12 +170,12 @@ export class GoogleOAuthClient {
       buckets,
     );
     if (errorBody !== null) {
-      if (jsonOf(errorBody).error === 'invalid_grant') {
+      if (parsedRecordOf(errorBody).error === 'invalid_grant') {
         throw this.options.errors.grantRevoked('invalid_grant');
       }
       throw this.options.errors.provider(`Google token endpoint answered ${status}`);
     }
-    return jsonOf(body);
+    return parsedRecordOf(body);
   }
 
   private config(key: 'googleAuthUrl' | 'googleOauthBaseUrl'): string {

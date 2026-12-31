@@ -1,3 +1,4 @@
+import { recordOf } from '@oppenheimer/shared/json';
 import {
   SESSION_NAME_HIT,
   type SessionSearchRow,
@@ -108,7 +109,7 @@ export class WorkSessionEventMapper {
    * name it carries.
    */
   static searchRowOf(row: unknown): SessionSearchRow<SessionSearchHit> {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
+    const record = recordOf(row);
     const kind = String(record.kind);
     const at = record.at instanceof Date ? record.at : new Date(String(record.at));
     const text =

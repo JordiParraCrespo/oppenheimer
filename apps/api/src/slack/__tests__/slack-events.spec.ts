@@ -833,6 +833,8 @@ describe('connecting a bot’s Slack app', () => {
     );
     expect(kept[0].sealedBotToken.toString()).toBe('sealed:xoxb-good-token');
     expect(kept[0].sealedSigningSecret.toString()).toBe(`sealed:${SECRET}`);
+    // The end of the token, never of the signing secret.
+    expect(kept[0].tokenHint).toBe('oken');
   });
 
   it('forgets the owner when the bot is given another Slack app, who has never met them', async () => {
@@ -855,12 +857,13 @@ describe('connecting a bot’s Slack app', () => {
       new ConnectSlackCommand({
         scope: scopeOf(),
         botId: BOT,
-        botToken: 'xoxb-other-token',
+        botToken: 'xoxb-other-9876',
         signingSecret: SECRET,
       }),
     );
     expect(account.ownerSlackUserId).toBeNull();
     expect(account.teamId).toBe('T0OTHER');
+    expect(account.tokenHint).toBe('9876');
   });
 });
 

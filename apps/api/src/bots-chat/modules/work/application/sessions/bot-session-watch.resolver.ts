@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { Clock, Duration, loggedStack } from '@oppenheimer/backend-core';
+import { Clock, Duration, describeError, loggedStack } from '@oppenheimer/backend-core';
 import { RequestContextService } from '@oppenheimer/backend-ddd';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import {
@@ -94,7 +94,7 @@ export class BotSessionWatchResolver {
       if (turn !== null) await this.stageLooks(subscription, session, turn);
       return HANDED_OFF;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = describeError(error);
       return promptText('sessions/tools-watch.follow', { reason });
     }
   }

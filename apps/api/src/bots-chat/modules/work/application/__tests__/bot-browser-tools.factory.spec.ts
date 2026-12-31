@@ -12,7 +12,7 @@ import {
   stepOutcomeOfData,
 } from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { browserCommandIdOf } from '../hosts/bot-browser.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
@@ -157,7 +157,7 @@ describe('use_browser', () => {
       new AbortController().signal,
     );
     const command = commandBus.execute.mock.calls[0]?.[0];
-    expect(command?.commandId).toBe(browserCommandIdOf('approval-9'));
+    expect(command?.commandId).toBe(approvedCommandIdOf('browser.act', 'approval-9'));
     expect(command?.request.picture).toBeUndefined();
     expect(result.modelImages).toBeUndefined();
     expect(result.content).toContain('e1 textbox');
@@ -321,7 +321,7 @@ describe('submit_in_browser', () => {
     });
     const result = await run();
     const command = commandBus.execute.mock.calls[0]?.[0];
-    expect(command?.commandId).toBe(browserCommandIdOf('approval-7'));
+    expect(command?.commandId).toBe(approvedCommandIdOf('browser.act', 'approval-7'));
     expect(command?.request).toEqual({ browser: BOT.toLowerCase(), action: 'submit', ...SUBMIT });
     expect(result.content).toContain(
       'Submitted once on studio: the page now shows "Order confirmed"',

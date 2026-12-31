@@ -1,11 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { lastFourOf } from '@oppenheimer/shared';
 import { CloudAgentResolver, requireOrganization } from '../../application/cloud-agent.resolver';
 import { CloudAgentNotConfiguredError } from '../../application/cloud-agent-errors.factory';
 import { CLOUD_AGENT_CREDENTIAL_REPOSITORY, KEY_SEALER } from '../../cloud-agents.di-tokens';
 import type { CloudAgentCredentialRepositoryPort } from '../../database/cloud-agent-credential.repository.port';
-import { CloudAgentCredentialEntity, keyHintOf } from '../../domain/cloud-agent-credential.entity';
+import { CloudAgentCredentialEntity } from '../../domain/cloud-agent-credential.entity';
 import type { KeySealerPort } from '../../infrastructure/key-sealer.port';
 import { PutCloudAgentCredentialCommand } from './put-cloud-agent-credential.command';
 
@@ -36,7 +37,7 @@ export class PutCloudAgentCredentialCommandHandler
       userId: scope.userId,
       provider: vendor.id,
       sealedKey: this.sealer.seal(apiKey),
-      keyHint: keyHintOf(apiKey),
+      keyHint: lastFourOf(apiKey),
       keyName: owner.keyName.slice(0, 100),
       accountEmail: owner.email,
       accountId: owner.accountId,

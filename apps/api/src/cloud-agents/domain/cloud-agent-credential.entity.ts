@@ -22,11 +22,6 @@ export interface CloudAgentCredentialProps {
   accountId: string | null;
 }
 
-/** The four characters a stored key is told apart by. */
-export function keyHintOf(apiKey: string): string {
-  return apiKey.slice(-4);
-}
-
 /**
  * A person's own key for one cloud agent vendor:
  * what their cloud agents are launched and followed with. One per person,

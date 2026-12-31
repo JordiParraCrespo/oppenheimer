@@ -37,10 +37,3 @@ export const botsConfig = registerAs('bots', () =>
     { providerKey: 'bots' },
   ),
 );
-
-/** A key `BOTS_PROVIDER_KEY` can hold: 32 bytes, base64; null otherwise. */
-export function botsProviderKeyOf(value: string | undefined): Buffer | null {
-  if (!value) return null;
-  const key = Buffer.from(value, 'base64');
-  return key.length === 32 ? key : null;
-}

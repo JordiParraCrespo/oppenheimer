@@ -5,6 +5,7 @@ import {
   BOT_SKILL_NAME_PATTERN,
   type BotAuthor,
   type BotMessageRole,
+  oneLine,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from '../messages/bot-history.policy';
@@ -411,8 +412,4 @@ function stepInput(input: unknown): string {
 function cut(text: string, max: number): string {
   const points = Array.from(text);
   return points.length > max ? `${points.slice(0, max).join('')}…` : text;
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
 }

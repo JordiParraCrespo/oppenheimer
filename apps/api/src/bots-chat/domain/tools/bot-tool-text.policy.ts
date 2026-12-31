@@ -86,6 +86,11 @@ export function formatToolList(
   return `${heading} (${lines.length}):\n${lines.map((line) => `- ${line}`).join('\n')}${tail}`;
 }
 
+/** `text` within `max` characters, an ellipsis for its last when it was cut, never half a pair. */
+export function clipped(text: string, max: number): string {
+  return text.length > max ? `${startOf(text, max - 1)}…` : text;
+}
+
 /** `text` cut to `max` characters, the cut said. */
 export function cut(text: string, max: number): string {
   return text.length > max ? `${startOf(text, max)}… (cut)` : text;

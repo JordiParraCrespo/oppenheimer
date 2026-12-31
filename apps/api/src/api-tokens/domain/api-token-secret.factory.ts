@@ -35,6 +35,7 @@ export function generateApiTokenSecret(): GeneratedApiTokenSecret {
 }
 
 /** SHA-256 digest of a presented secret, in hex. */
+// allow(repeated-function): the stored hashes are of API tokens alone, and a stronger one here leaves the pairing codes as they are.
 export function hashApiTokenSecret(secret: string): string {
   return createHash('sha256').update(secret, 'utf8').digest('hex');
 }

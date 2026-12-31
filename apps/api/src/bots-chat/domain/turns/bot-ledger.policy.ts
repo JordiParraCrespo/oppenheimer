@@ -9,6 +9,7 @@ import type {
   BotTurnStatus,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { freshInputTokens } from '@oppenheimer/shared/tokens';
 
 /**
  * The bots' ledger: what a turn, a card or a goal leaves behind when it ends,
@@ -21,15 +22,6 @@ const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** The UTC hour a moment falls in: the ledger's buckets are hourly, as the sessions' meters are. */
 export function hourStartOf(at: Date): Date {
   return new Date(Math.floor(at.getTime() / HOUR_MS) * HOUR_MS);
-}
-
-/**
- * The input a model read fresh: a bot's `inputTokens` counts its cache reads
- * and writes in, where a session's input and `costOf` count them apart. Never
- * below zero, for a provider whose cached share is reported past its input.
- */
-export function freshInputTokens(counts: BotTokenCounts): number {
-  return Math.max(0, counts.inputTokens - counts.cacheReadTokens - counts.cacheWriteTokens);
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
   BOT_DOCUMENT_REPOSITORY,
@@ -25,6 +26,7 @@ import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-docum
 import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
+import { botHomeName } from '../../../bots/domain/home/bot-home.policy';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
 import {
@@ -60,7 +62,7 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../../domain/turns/bot-turn-context.policy';
 import { turnReach } from '../../domain/turns/bot-turn-reach.policy';
-import { botHomeFolder, turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
+import { turnPlace } from '../../domain/turns/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from '../approvals/bot-approval-request.factory';
 import {
@@ -83,7 +85,7 @@ import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
 import { turnTimeZone } from './bot-turn-time-zone.policy';
 
-const ENGINE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const ENGINE_EFFORTS: readonly BotEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
 export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
@@ -194,7 +196,7 @@ export class BotTurnContextResolver {
       provider: turn.provider,
       ...access,
       model: turn.model,
-      effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
+      effort: oneOf(ENGINE_EFFORTS, turn.effort),
       // A turn on a host runs as Claude Code there, whatever the workspace's loop.
       engine:
         place === 'api'
@@ -367,7 +369,7 @@ export class BotTurnContextResolver {
     hostId: string | null,
     guest: boolean,
   ): Promise<NonNullable<BotTurnContext['host']>> {
-    const home = botHomeFolder(botId);
+    const home = botHomeName(botId);
     const as = guest ? { guest: true } : {};
     if (!hostId || guest) return { hostId, home, ...as, remember: async () => {} };
     const chat = {

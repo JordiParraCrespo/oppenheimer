@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Time } from '@oppenheimer/backend-core';
+import { textOf } from '@oppenheimer/shared/json';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { RunReadModel } from '../domain/automation-read.types';
 import { routineRunReportOf } from '../domain/routines/routine-run-report.policy';
@@ -13,20 +14,16 @@ import {
 } from './automation-run.response.dto';
 import { BotRoutineRunResponseDto } from './bot-routine.response.dto';
 
-function optionalText(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
-}
-
 @Injectable()
 export class AutomationRunResponseMapper {
   /** One event the trigger preview lists: "#124 · Harden API config loading · jordiparra · 2h ago". */
   toPreviewMatch(event: StoredExternalEvent): TriggerPreviewMatchResponseDto {
     const dto = new TriggerPreviewMatchResponseDto();
     dto.repository = event.subject.name;
-    dto.ref = optionalText(event.context.ref);
-    dto.title = optionalText(event.context.title);
+    dto.ref = textOf(event.context.ref) ?? undefined;
+    dto.title = textOf(event.context.title) ?? undefined;
     dto.actor = event.actor.login ?? undefined;
-    dto.url = optionalText(event.context.url);
+    dto.url = textOf(event.context.url) ?? undefined;
     dto.occurredAt = event.occurredAt.toISOString();
     return dto;
   }

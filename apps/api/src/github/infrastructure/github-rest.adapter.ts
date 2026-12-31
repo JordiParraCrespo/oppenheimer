@@ -21,6 +21,7 @@ import type {
 } from './github-app.port';
 import { GithubHttp, type GithubRequest, type StatusMap } from './github-http.adapter';
 import type { GithubBucket } from './github-pulls.port';
+import { type RawRepository, toRepository } from './github-repository.util';
 
 const OAUTH_TOKEN_PATH = '/login/oauth/access_token';
 
@@ -47,16 +48,6 @@ interface RawInstallation {
   account: { id?: unknown; login?: unknown; slug?: unknown; type?: unknown } | null;
   repository_selection: string;
   suspended_at?: string | null;
-}
-
-interface RawRepository {
-  id: number;
-  name: string;
-  full_name: string;
-  default_branch: string;
-  private: boolean;
-  archived: boolean;
-  pushed_at: string | null;
 }
 
 interface RawBranch {
@@ -492,18 +483,6 @@ function collectionOf<T>(body: unknown, field: string): T[] {
   if (Array.isArray(body)) return body as T[];
   const wrapped = (body as Record<string, unknown> | null)?.[field];
   return Array.isArray(wrapped) ? (wrapped as T[]) : [];
-}
-
-function toRepository(repository: RawRepository): GithubRepository {
-  return {
-    githubRepoId: repository.id,
-    name: repository.name,
-    fullName: repository.full_name,
-    defaultBranch: repository.default_branch,
-    private: repository.private,
-    archived: repository.archived,
-    pushedAt: repository.pushed_at ?? null,
-  };
 }
 
 /**

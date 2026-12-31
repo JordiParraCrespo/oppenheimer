@@ -32,6 +32,7 @@ import {
   WAKE_REQUESTED_EVENT_KIND,
 } from '@oppenheimer/shared';
 import { CODING_AGENTS, effortLevelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
 
 /**
@@ -596,10 +597,7 @@ export function readAgentReport(value: unknown): SessionAgentReport | null {
 }
 
 function observedStateOf(payload: unknown): AgentObservedState | null {
-  const value = stringField(payload, 'state');
-  return AGENT_OBSERVED_STATES.includes(value as AgentObservedState)
-    ? (value as AgentObservedState)
-    : null;
+  return oneOf(AGENT_OBSERVED_STATES, stringField(payload, 'state'));
 }
 
 /**

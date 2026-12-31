@@ -27,6 +27,24 @@ const costs = (values: (string | null)[]) =>
     })
     .data.map((dto) => dto.costUsd);
 
+describe('AnalyticsResponseMapper, what a row is called', () => {
+  const namesOf = (group: 'sessions' | 'tasks' | 'projects') =>
+    new AnalyticsResponseMapper()
+      .toBreakdownResponse({
+        group,
+        page: { rows: [row({ id: 'a' }), row({ id: 'gone' })], total: 2, page: 1, limit: 25 },
+        labels: [{ sessionId: 'a', name: 'fix the build', projectId: 'p1', agent: 'claude-code' }],
+        taskTitles: new Map([['a', 'Ship it']]),
+      })
+      .data.map((dto) => dto.name);
+
+  it('is its session’s name or its task’s title, empty for one that is gone, null for another group', () => {
+    expect(namesOf('sessions')).toEqual(['fix the build', '']);
+    expect(namesOf('tasks')).toEqual(['Ship it', '']);
+    expect(namesOf('projects')).toEqual([null, null]);
+  });
+});
+
 describe('AnalyticsResponseMapper, cents', () => {
   // The wire keeps a number of cents, or null for no price. Regression: 1.005
   // times 100 is 100.49999999999999, so a half cent went down.

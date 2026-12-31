@@ -21,7 +21,14 @@ export const RATE_LIMIT_DATA_KEY = 'rateLimit';
 
 /** The limit as a call's data stores it. */
 export function rateLimitData(limit: BotRateLimit): string {
-  return JSON.stringify({ system: limit.system, resetAt: limit.resetAt.toISOString() });
+  return JSON.stringify(rateLimitRecordOf(limit));
+}
+
+/** A step's limit as its message's row and the response hold it, the time as ISO; null when it met none. */
+export function rateLimitRecordOf(
+  limit: BotRateLimit | null | undefined,
+): { system: string; resetAt: string } | null {
+  return limit ? { system: limit.system, resetAt: limit.resetAt.toISOString() } : null;
 }
 
 /** The limit a call's data carried (JSON, as tool data is strings), or null when none or malformed. */

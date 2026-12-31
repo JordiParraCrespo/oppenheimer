@@ -3,6 +3,7 @@ import {
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_PATTERN,
   type BotAuthor,
+  oneLine,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from '../messages/bot-history.policy';
@@ -189,8 +190,4 @@ function readMerge(raw: unknown): CurationMerge | null {
   if (!body || body.length > BOT_SKILL_BODY_MAX) return null;
   const why = typeof merge.why === 'string' ? oneLine(storableText(merge.why)) : '';
   return { into, from, description, body, why };
-}
-
-function oneLine(text: string): string {
-  return text.trim().replace(/\s+/g, ' ');
 }

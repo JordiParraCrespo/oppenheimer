@@ -221,6 +221,7 @@ function credentialKey(presented: string): string {
  * digest is what goes into cache keys and logs; the secret itself never
  * leaves this function.
  */
+// allow(repeated-function): it names buckets and cached entries and is stored nowhere, so it moves apart from the stored hashes.
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }

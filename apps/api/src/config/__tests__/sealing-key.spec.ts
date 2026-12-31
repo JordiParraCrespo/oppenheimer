@@ -7,12 +7,12 @@
  */
 import { randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { botsConfig, botsProviderKeyOf } from '../bots.config';
-import { calendarConfig, calendarTokenKeyOf } from '../calendar.config';
+import { botsConfig } from '../bots.config';
+import { calendarConfig } from '../calendar.config';
 import { cloudAgentsConfig } from '../cloud-agents.config';
 import { githubAppConfig } from '../github.config';
 import { mailConfig } from '../mail.config';
-import { SEALING_PURPOSES, type SealingPurpose } from '../sealing-key';
+import { SEALING_PURPOSES, type SealingPurpose, sealingKeyBytes } from '../sealing-key';
 import { slackConfig } from '../slack.config';
 
 afterEach(() => {
@@ -49,7 +49,7 @@ describe('SECRETS_MASTER_KEY', () => {
     for (const { env } of areas) vi.stubEnv(env, '');
     vi.stubEnv('SECRETS_MASTER_KEY', key());
     const keys = derivedKeys();
-    for (const value of keys) expect(botsProviderKeyOf(value)).not.toBeNull();
+    for (const value of keys) expect(sealingKeyBytes(value)).not.toBeNull();
     expect(new Set(keys).size).toBe(keys.length);
   });
 
@@ -70,6 +70,6 @@ describe('SECRETS_MASTER_KEY', () => {
     vi.stubEnv('SECRETS_MASTER_KEY', '');
     expect(derivedKeys().every((value) => value === undefined)).toBe(true);
     vi.stubEnv('SECRETS_MASTER_KEY', randomBytes(16).toString('base64'));
-    expect(calendarTokenKeyOf(calendarConfig().tokenKey)).toBeNull();
+    expect(sealingKeyBytes(calendarConfig().tokenKey)).toBeNull();
   });
 });

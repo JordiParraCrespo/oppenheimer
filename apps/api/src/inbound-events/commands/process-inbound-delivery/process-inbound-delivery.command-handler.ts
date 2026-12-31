@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { loggedError } from '@oppenheimer/backend-core';
+import { describeError, loggedError } from '@oppenheimer/backend-core';
 import { ExternalEventSourceRegistry } from '../../application/external-event-source.registry';
 import type { InboundEventRepositoryPort } from '../../database/inbound-event.repository.port';
 import { isBeyondReplayWindow } from '../../domain/delivery-retention.policy';
@@ -46,7 +46,7 @@ export class ProcessInboundDeliveryCommandHandler
     } catch (error) {
       // A normalizer that throws is a bug in our code, not a transient fault:
       // record it on the row, where a replay after the fix will find it.
-      const message = error instanceof Error ? error.message : String(error);
+      const message = describeError(error);
       await this.store.markFailed(delivery.id, message);
       this.logger.error({
         message: 'A delivery could not be normalized',

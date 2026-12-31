@@ -31,10 +31,3 @@ export const cloudAgentsConfig = registerAs('cloudAgents', () =>
     { sealKey: 'cloudAgents' },
   ),
 );
-
-/** A key `CLOUD_AGENTS_KEY` can hold: 32 bytes, base64; null otherwise. */
-export function cloudAgentsSealKeyOf(value: string | undefined): Buffer | null {
-  if (!value) return null;
-  const key = Buffer.from(value, 'base64');
-  return key.length === 32 ? key : null;
-}

@@ -33,6 +33,8 @@ export function issueWebhookToken(): IssuedToken {
   };
 }
 
+/** A webhook's token as stored: never the token itself. */
+// allow(repeated-function): the stored hashes are of webhook tokens alone, and a change of them here leaves the others as they are.
 export function webhookTokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

@@ -2,8 +2,6 @@ import { AppError } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it } from 'vitest';
 import {
-  asArray,
-  asRecord,
   type BetterAuthFailure,
   betterAuthFields,
   betterAuthInvoker,
@@ -11,38 +9,6 @@ import {
   unwrap,
   unwrapArray,
 } from '../infrastructure/better-auth.util';
-
-describe('asRecord', () => {
-  it('returns the object itself when given a plain object', () => {
-    const obj = { a: 1 };
-    expect(asRecord(obj)).toBe(obj);
-  });
-
-  it('returns an empty object for non-objects and null', () => {
-    expect(asRecord(null)).toEqual({});
-    expect(asRecord(undefined)).toEqual({});
-    expect(asRecord('string')).toEqual({});
-    expect(asRecord(42)).toEqual({});
-  });
-
-  it('treats an array as an object (typeof array === object)', () => {
-    const arr = [1, 2];
-    expect(asRecord(arr)).toBe(arr);
-  });
-});
-
-describe('asArray', () => {
-  it('returns arrays untouched', () => {
-    const arr = [1, 2, 3];
-    expect(asArray(arr)).toBe(arr);
-  });
-
-  it('returns an empty array for non-arrays', () => {
-    expect(asArray(null)).toEqual([]);
-    expect(asArray({})).toEqual([]);
-    expect(asArray('nope')).toEqual([]);
-  });
-});
 
 describe('unwrap', () => {
   it('unwraps a single-key envelope', () => {

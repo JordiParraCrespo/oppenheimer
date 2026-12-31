@@ -59,6 +59,24 @@ describe('resolveCapabilities', () => {
     expect(resolveCapabilities(configWith({ 'bots.providerKey': key })).bot_providers).toBe(true);
   });
 
+  it('reports Slack and cloud agents each only with its own 32-byte sealing key', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const none = { slack: false, cloud_agents: false };
+    expect(
+      resolveCapabilities(
+        configWith({ 'slack.tokenKey': 'too-short', 'cloudAgents.sealKey': 'x' }),
+      ),
+    ).toMatchObject(none);
+    expect(resolveCapabilities(configWith({ 'slack.tokenKey': key }))).toMatchObject({
+      ...none,
+      slack: true,
+    });
+    expect(resolveCapabilities(configWith({ 'cloudAgents.sealKey': key }))).toMatchObject({
+      ...none,
+      cloud_agents: true,
+    });
+  });
+
   it('reports Google Calendar only with the Google client and a 32-byte sealing key', () => {
     const client = { 'oauth.google.clientId': 'id', 'oauth.google.clientSecret': 'secret' };
     const key = Buffer.alloc(32, 7).toString('base64');

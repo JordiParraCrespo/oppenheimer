@@ -115,11 +115,6 @@ export function gmailDraftLink(accountEmail: string, messageId: string): string 
   return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#drafts?compose=${encodeURIComponent(messageId)}`;
 }
 
-/** A sent message, where it opens in Gmail. */
-export function gmailMessageLink(accountEmail: string, messageId: string): string {
-  return `https://mail.google.com/mail/?authuser=${encodeURIComponent(accountEmail)}#all/${encodeURIComponent(messageId)}`;
-}
-
 /** Who a planned message goes to, in one line: the first few, and how many more. */
 function recipientsLine(plan: MailPlan): string {
   const all = [

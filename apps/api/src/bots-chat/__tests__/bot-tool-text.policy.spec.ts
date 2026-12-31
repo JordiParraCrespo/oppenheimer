@@ -1,5 +1,6 @@
 import {
   BOT_TOOL_OUTPUT_MAX,
+  clipped,
   clippedForCard,
   cut,
   fenceUntrusted,
@@ -76,6 +77,15 @@ describe('fitToolOutput', () => {
     const fitted = fitToolOutput(answer);
     expect(fitted).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
     expect(fitted).not.toMatch(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+  });
+});
+
+describe('clipped', () => {
+  it('leaves a text of exactly the limit whole, and marks one a character longer', () => {
+    expect(clipped('abcde', 5)).toBe('abcde');
+    expect(clipped('abcdef', 5)).toBe('abcd…');
+    // Half an emoji is no character, and Postgres and a provider may refuse it.
+    expect(clipped('abc😀e', 5)).toBe('abc…');
   });
 });
 

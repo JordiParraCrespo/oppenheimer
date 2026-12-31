@@ -16,7 +16,7 @@ export interface ConfigKeySealerOptions {
   configKey: string;
   /** The variable that sets it, named in the error when it is missing. */
   envName: string;
-  /** The config section's parser: the 32-byte key, or `null` when there is none. */
+  /** Reads the key's bytes from the config's text: 32 of them, or `null` when it holds no such key. */
   keyOf: (value: string | undefined) => Buffer | null;
 }
 

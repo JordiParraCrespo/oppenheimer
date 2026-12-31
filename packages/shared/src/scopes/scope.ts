@@ -1,3 +1,4 @@
+import { listOf } from '../json/index.js';
 import type { AppAbility } from '../permissions/index.js';
 import {
   PERMISSION_GROUPS,
@@ -12,6 +13,15 @@ const SCOPE_SET = new Set<string>(SCOPES);
 
 function isScope(value: unknown): value is Scope {
   return typeof value === 'string' && SCOPE_SET.has(value);
+}
+
+/**
+ * The scopes a stored grant still names, in its order. One the catalog no
+ * longer has is dropped, and what is no list grants nothing: a grant is never
+ * read as wider than it was written.
+ */
+export function knownScopes(stored: unknown): Scope[] {
+  return listOf(stored).filter(isScope);
 }
 
 function parseScope(scope: Scope): {

@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-core';
-import { BOT_ATTENDED_ORIGINS, type BotTurnOrigin } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import { BOT_SKILL_REVIEWS } from '../../bots-chat.di-tokens';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { isAttended } from '../../domain/turns/bot-turn-origin.policy';
 import type { BotSkillReviewsPort } from '../../infrastructure/bot-skill-reviews.port';
 
 /**
@@ -46,8 +46,4 @@ export class BotSkillReviewTriggerPolicy {
       return false;
     }
   }
-}
-
-function isAttended(origin: BotTurnOrigin): boolean {
-  return (BOT_ATTENDED_ORIGINS as readonly BotTurnOrigin[]).includes(origin);
 }
