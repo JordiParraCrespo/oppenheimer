@@ -100,6 +100,21 @@ describe('BotQuestionToolsFactory', () => {
     );
   });
 
+  // What breaks this: a label of spaces failing as "The tool failed
+  // unexpectedly", which names no cause and is written for the bot.
+  it('refuses a question or an option of only spaces, naming it, before any card', async () => {
+    const { questions, call } = setup();
+    const [first] = QUESTIONS.questions;
+    const blank = await call({
+      questions: [{ ...first, options: [{ label: ' ' }, { label: 'Today' }] }],
+    });
+    expect(blank.isError).toBe(true);
+    expect(blank.content).toContain('questions.0.options.0.label');
+    const unasked = await call({ questions: [{ ...first, question: '  ' }] });
+    expect(unasked.content).toContain('questions.0.question');
+    expect(questions.insertPending).not.toHaveBeenCalled();
+  });
+
   it('is offered only on a turn a person is waiting on, and never asks to be approved', () => {
     const { askUser } = setup();
     expect(askUser.attendedOnly).toBe(true);

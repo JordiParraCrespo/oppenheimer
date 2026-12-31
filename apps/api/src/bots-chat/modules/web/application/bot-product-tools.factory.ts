@@ -15,7 +15,9 @@ import {
   marketOf,
   type PageOutcome,
   verifyPage,
+  whyNoneRead,
 } from '../domain/bot-product-lookup.policy';
+import { pagesSpent, whatHappened } from '../domain/web-reason.policy';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import { WEB_PAGE } from '../web.di-tokens';
 import { WEB_FETCHES_PER_TURN } from './bot-web-tools.factory';
@@ -104,18 +106,31 @@ export class BotProductToolsFactory implements BotToolArea {
                   failed: promptText('web/tools-product-lookup.refused-turn-has', {
                     webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
                   }),
+                  reason: pagesSpent(WEB_FETCHES_PER_TURN),
                 },
               });
               continue;
             }
             const result = await this.web.fetch(url, signal);
             if (result.kind !== 'page') {
-              pages.push({ url, verdict: { failed: `${result.kind}: ${result.reason}` } });
+              pages.push({
+                url,
+                verdict: {
+                  failed: `${result.kind}: ${result.reason}`,
+                  reason: whatHappened(result.reason),
+                },
+              });
               continue;
             }
             const { page } = result;
             if (page.status < 200 || page.status >= 300) {
-              pages.push({ url, verdict: { failed: `the page answered ${page.status}.` } });
+              pages.push({
+                url,
+                verdict: {
+                  failed: `the page answered ${page.status}.`,
+                  reason: `The page answered ${page.status}.`,
+                },
+              });
               continue;
             }
             const listings = productListingsOf(page.structuredData);
@@ -139,12 +154,4 @@ export class BotProductToolsFactory implements BotToolArea {
       }),
     ];
   }
-}
-
-/** Why a lookup read no page at all, for the person's chat; null when it read one. */
-function whyNoneRead(pages: readonly PageOutcome[]): string | null {
-  const reasons = pages.flatMap(({ verdict }) => ('failed' in verdict ? [verdict.failed] : []));
-  if (reasons.length < pages.length) return null;
-  const [reason = null] = reasons;
-  return reasons.length > 1 ? `None of the ${pages.length} pages was read: ${reason}` : reason;
 }

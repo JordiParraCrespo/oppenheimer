@@ -13,11 +13,15 @@ import { BotTrace } from '../bot-transcript/bot-activity/bot-trace';
  * compact view, or cut with no way to the rest.
  */
 
+// The words whose number a case reads.
+const COUNTED =
+  /search\.results|group\.agents|failedCount|activity\.seconds|activity\.subagentTokens/;
+
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, values?: { count?: number }) =>
-      key.startsWith('common.chat.search.results') ? `${key} ${values?.count}` : key,
+    t: (key: string, values?: { count?: number; tokens?: string }) =>
+      COUNTED.test(key) ? `${key} ${values?.count ?? values?.tokens}` : key,
     i18n: { resolvedLanguage: 'en' },
   }),
 }));
@@ -102,23 +106,75 @@ describe('BotTrace', () => {
             subagents: [
               run('Check #12', 'completed', 'Checks pass.'),
               run('Check #13', 'timed_out', 'Stopped after 90 seconds, its limit.'),
+              run('Check #14', 'completed', ''),
             ],
+            allowedBy: 'Always allowed for ana',
           }),
         ]}
       />,
     );
     const line = screen.getByRole('button', { name: /common\.chat\.tools\.group\.agents/ });
-    expect(line.textContent).toContain('common.chat.tools.failedCount');
+    expect(line.textContent).toContain('group.agents 3');
+    expect(line.textContent).toContain('failedCount 1');
+    // Why the call ran without asking stays on its line.
+    expect(line.textContent).toContain('Always allowed for ana');
     fireEvent.click(line);
     expect(line.closest('[data-slot=trace-group]')).toBeTruthy();
     const children = screen.getAllByRole('listitem').slice(1);
     expect(children.map((child) => child.textContent?.includes('subagent.timed_out'))).toEqual([
       false,
       true,
+      false,
     ]);
+    expect(children[0]?.textContent).toContain('activity.seconds 12');
+    expect(children[0]?.textContent).toContain('subagentTokens 1K');
     expect(within(children[1] as HTMLElement).getByText(/Stopped after 90 seconds/)).toBeTruthy();
     fireEvent.click(within(children[0] as HTMLElement).getByRole('button', { name: /Check #12/ }));
     expect(screen.getByText('Checks pass.')).toBeTruthy();
+    expect(screen.getByText('Get pull request')).toBeTruthy();
+  });
+
+  // What breaks this: "0 failed" after a delegation that went well, "0 tokens"
+  // for a child whose spend nobody reported, a chevron that opens nothing.
+  it('says nothing failed, spent or to open for a child that has none of it', () => {
+    const run = {
+      task: 'Check #12',
+      status: 'completed' as const,
+      result: '',
+      toolCalls: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 2_000,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    const line = screen.getByRole('button', { name: /group\.agents/ });
+    expect(line.textContent).not.toContain('failedCount');
+    fireEvent.click(line);
+    expect(screen.getByText('Check #12')).toBeTruthy();
+    expect(screen.queryByText(/subagentTokens/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Check #12/ })).toBeNull();
+  });
+
+  it.each([
+    [{ toolCalls: ['get_pull_request'], result: '' }, 'Get pull request'],
+    [{ toolCalls: [], result: 'Checks pass.' }, 'Checks pass.'],
+  ])('opens a child to the one of its tools and its answer that it has: %j', (kept, said) => {
+    const run = {
+      task: 'Check #12',
+      status: 'completed' as const,
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 2_000,
+      ...kept,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /group\.agents/ }));
+    const child = screen.getByRole('button', { name: /Check #12/ });
+    expect(child.textContent).not.toContain('·');
+    fireEvent.click(child);
+    const opened = child.parentElement?.lastElementChild;
+    expect(opened?.textContent).toBe(said);
+    expect(opened?.querySelectorAll('[data-slot^=trace-]')).toHaveLength(1);
   });
 
   it('folds read-only calls into one Explored line naming each thing once, which another call ends', () => {

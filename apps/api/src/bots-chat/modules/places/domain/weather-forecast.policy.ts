@@ -136,7 +136,9 @@ export function noForecastReason(answer: WeatherForecastAnswer): string | null {
     case 'stale':
       return 'The latest forecast is too old to use';
     case 'outside':
-      return 'The forecast does not reach that time';
+      return answer.coverage
+        ? 'The forecast does not reach that time'
+        : 'The forecast held no hourly values';
     case 'window':
       return null;
   }

@@ -572,7 +572,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.place === 'cloud';
   }
 
-  /** Whether a restart launches it for the first time: its host never started it, and still owes that launch. */
+  /**
+   * Whether a restart sends its launch again: its host has not said it
+   * started it, so the launch is still owed to that host.
+   */
   get restartLaunches(): boolean {
     return this.state === 'starting';
   }

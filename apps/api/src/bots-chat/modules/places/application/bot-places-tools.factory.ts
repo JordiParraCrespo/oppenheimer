@@ -135,9 +135,9 @@ export class BotPlacesToolsFactory implements BotToolArea {
 
   /**
    * Counts the call against the workspace's free Google Places calls for
-   * the month: null when it was counted, or the refusal the model reads when
-   * the month's free calls of that kind are used up, so the call is never
-   * sent and Google never bills the workspace for it.
+   * the month: null when it was counted, or the call's answer when the month's
+   * free calls of that kind are used up (the refusal the model reads, and why
+   * for the person's chat), so the call is never sent and Google never bills the workspace for it.
    */
   private async freeCallRefused(
     organizationId: string,

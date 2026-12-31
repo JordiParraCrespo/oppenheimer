@@ -19,7 +19,9 @@ import { viewOf } from './step-views';
  * what the bot asked to do, never that it did it. A call a system's rate limit
  * stopped is stored as no error, and draws a clock, the system and the time it
  * may be called again. A call that would have asked and ran says why on its
- * line. A `delegate` call is the group of its children. A call that started a session carries Open session on its own line.
+ * line. A `delegate` call that stored its children is their group instead
+ * (`BotSubagents`); one that ran none is a step like any other. A call that
+ * started a session carries Open session on its own line.
  */
 export function BotTraceStep({ step }: { step: BotToolStep }) {
   const { t } = useTranslation();
@@ -28,7 +30,9 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
   const view = viewOf(action);
   const { meta, body } = view.detail(step, t);
   const failure = stepFailure(step);
-  if (step.subagents?.length) return <BotSubagents runs={step.subagents} />;
+  if (step.subagents?.length) {
+    return <BotSubagents runs={step.subagents} note={step.allowedBy ?? undefined} />;
+  }
 
   function titleOf() {
     if (!wasAsked(step)) return view.title(t, action);

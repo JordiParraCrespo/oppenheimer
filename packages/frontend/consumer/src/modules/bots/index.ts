@@ -87,7 +87,7 @@ export {
   visibleTurns,
 } from './chat/chat-turns';
 export { looksAround, type TraceRun, traceRuns } from './chat/explored-steps';
-export { stepFailure, wasAsked } from './chat/step-outcome';
+export { botSubagentFailed, stepFailure, wasAsked } from './chat/step-outcome';
 export { outputWasCut } from './chat/step-output';
 export {
   runningStep,

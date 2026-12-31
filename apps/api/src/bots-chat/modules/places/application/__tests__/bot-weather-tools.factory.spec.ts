@@ -347,6 +347,7 @@ describe('weather_forecast', () => {
   it.each([
     ['Lisbon', '2026-11-30T10:00', '2026-11-30T12:00', 'MET Norway answered 503.'],
     ['Xyzzyqqq', '2026-11-30T10:00', '2026-11-30T12:00', 'No such place'],
+    ['Sada', '2026-11-30T10:00', '2026-11-30T12:00', 'More than one place has that name'],
     ['Barcelona', 'soon', '2026-11-30T12:00', 'Not a time: soon'],
     ['Barcelona', '2026-11-30T12:00', '2026-11-30T10:00', 'The end is not after the start'],
     ['Barcelona', '2026-11-30T10:00', 'later', 'Not a time: later'],

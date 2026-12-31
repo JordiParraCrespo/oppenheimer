@@ -28,6 +28,7 @@ import {
   PAGE_FIND_PASSAGES_MAX,
   webFetchAnswer,
 } from '../domain/web-page-find.policy';
+import { pagesSpent, sharedReason, whatHappened } from '../domain/web-reason.policy';
 import type { WebPagePort } from '../infrastructure/web-page.port';
 import { WEB_PAGE } from '../web.di-tokens';
 
@@ -85,14 +86,14 @@ export class BotWebToolsFactory implements BotToolArea {
               promptText('web/tools.web-fetch-refused-turn-has', {
                 webFetchesPerTurn: String(WEB_FETCHES_PER_TURN),
               }),
-              `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`,
+              pagesSpent(WEB_FETCHES_PER_TURN),
             );
           }
           const result = await this.web.fetch(input.url, signal);
           if (result.kind !== 'page') {
             return notDone(
               `${result.kind === 'refused' ? 'Refused' : 'Failed'}: ${result.reason}`,
-              result.reason,
+              whatHappened(result.reason),
             );
           }
           const { page } = result;
@@ -137,9 +138,9 @@ export class BotWebToolsFactory implements BotToolArea {
               continue;
             }
             const outcome = await this.show(image, context, signal);
-            if (typeof outcome === 'string') {
-              lines.push(`${image.url}: ${outcome}`);
-              failures.push(outcome);
+            if ('failed' in outcome) {
+              lines.push(`${image.url}: ${outcome.failed}`);
+              failures.push(outcome.reason);
             } else {
               shown.push(outcome);
               lines.push(`${image.url}: shown as "${outcome.name}".`);
@@ -155,7 +156,7 @@ export class BotWebToolsFactory implements BotToolArea {
           return {
             content: [said, ...lines].join('\n'),
             images: shown,
-            outcome: shown.length > 0 ? null : failedBecause(failures[0] ?? said),
+            outcome: shown.length > 0 ? null : failedBecause(whyNoneShown(failures) ?? said),
           };
         },
       }),
@@ -165,21 +166,28 @@ export class BotWebToolsFactory implements BotToolArea {
   /**
    * One image fetched, known by its bytes (never by the type the server
    * named) through the table a session's files are judged by, and stored
-   * as the chat's own: the attachment the reply carries, or why there is none.
+   * as the chat's own: the attachment the reply carries, or why there is
+   * none, in words for the model (`failed`) and for the person's chat (`reason`).
    */
   private async show(
     image: z.output<typeof shownImageInput>,
     context: BotToolCallContext,
     signal: AbortSignal,
-  ): Promise<BotAttachment | string> {
+  ): Promise<BotAttachment | { failed: string; reason: string }> {
     const result = await this.web.fetchImage(image.url, BOT_IMAGE_MAX_BYTES, signal);
     if (result.kind !== 'image') {
-      return `${result.kind === 'refused' ? 'refused' : 'failed'}, ${result.reason}`;
+      return {
+        failed: `${result.kind === 'refused' ? 'refused' : 'failed'}, ${result.reason}`,
+        reason: whatHappened(result.reason),
+      };
     }
     const { bytes } = result.image;
     const mimeType = sniffSessionFile(bytes);
     if (!mimeType || !isBotImageMimeType(mimeType)) {
-      return promptText('web/tools.show');
+      return {
+        failed: promptText('web/tools.show'),
+        reason: 'Not a PNG, JPEG, GIF or WebP image',
+      };
     }
     const extension = SESSION_FILE_TYPES.find((type) => type.mediaType === mimeType)?.extension;
     return this.shownImages.store({
@@ -192,3 +200,7 @@ export class BotWebToolsFactory implements BotToolArea {
     });
   }
 }
+
+/** Why a call showed no image, for the person's chat. */
+const whyNoneShown = (reasons: readonly string[]) =>
+  sharedReason(reasons, (count) => `None of the ${count} images could be shown`);

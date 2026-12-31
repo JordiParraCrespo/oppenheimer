@@ -126,7 +126,7 @@ function TraceGroup({
   detail?: React.ReactNode;
   defaultOpen?: boolean;
   className?: string;
-  /** The `TraceStep`s. */
+  /** The `TraceStep`s, or a `TraceGroup` in a list item for a step that is a group itself (a call's subagents). */
   children: React.ReactNode;
 }) {
   return (

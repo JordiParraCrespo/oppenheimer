@@ -192,6 +192,24 @@ describe('GooglePlacesGateway', () => {
     await expect(failure).rejects.toThrow('Google Places answered 403: API key not valid.');
   });
 
+  // What breaks this: a key Google does not know told to the person as a place it does not know.
+  it('tells a key Google refuses with a 400 from a malformed id', async () => {
+    stubFetch(
+      json(400, {
+        error: {
+          status: 'INVALID_ARGUMENT',
+          message: 'API key not valid. Please pass a valid API key.',
+        },
+      }),
+      json(400, { error: { status: 'INVALID_ARGUMENT', message: 'Not a valid Place ID: x' } }),
+    );
+    const places = gateway();
+    await expect(places.details(ACCESS, 'ChIJa', { hours: false }, signal)).rejects.toThrow(
+      'Google Places answered 400: API key not valid.',
+    );
+    await expect(places.details(ACCESS, 'x', { hours: false }, signal)).resolves.toBeNull();
+  });
+
   it('pauses only the refused key: another workspace’s key still reaches Google', async () => {
     const fetch = stubFetch(json(429, EXHAUSTED), json(200, { places: [] }));
     const places = gateway();

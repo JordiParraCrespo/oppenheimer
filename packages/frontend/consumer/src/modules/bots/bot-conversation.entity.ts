@@ -42,8 +42,8 @@ export interface BotToolStep {
   /**
    * What became of a call that answered without an error and still did not do
    * its work, or may not have: `asked`, on a card and not run; `failed`, refused,
-   * never reached its host, ran and failed, or not known to have gone through,
-   * with why. `null` when it did its work.
+   * never reached its host, ran and failed, back without what it went for (a
+   * page, a forecast), or not known to have gone through, with why. `null` when it did its work.
    */
   outcome: BotToolOutcome | null;
 }

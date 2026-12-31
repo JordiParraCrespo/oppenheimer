@@ -1413,6 +1413,32 @@ describe('BotSessionToolsFactory', () => {
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('Its host is offline');
   });
 
+  // What breaks this: a launch the API still sends marked as lost.
+  it('marks no failure on a restart of a session its offline host never started', async () => {
+    const { commandBus, queryBus, call } = setup('full');
+    const session = WorkSessionEntity.request({
+      organizationId: 'org-1',
+      projectId: PROJECT,
+      createdByUserId: 'owner-1',
+      hostId: HOME,
+      slug: 'swift-wren-7gyezw',
+      agent: 'claude-code',
+    });
+    queryBus.execute.mockImplementation(async (query: unknown) => {
+      if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: false };
+      return query instanceof FindSessionQuery ? session : null;
+    });
+    session.recordEvent({
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STOPPED,
+      payload: {},
+      occurredAt: new Date(),
+    });
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+  });
+
   // What breaks this: a session stopped idle could be brought back only by the
   // person opening it in the console, so a bot that followed it stalled there.
   it('restarts a stopped session through the sessions’ own command, and says to prompt once it is back', async () => {

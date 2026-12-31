@@ -467,6 +467,17 @@ describe('place_details', () => {
     );
   });
 
+  it('names the lookups, not those with hours, when a lookup without hours is refused', async () => {
+    const { usage, lookup } = setup();
+    usage.reserve.mockResolvedValueOnce(false);
+    const { data } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJfarmaciasol', hours: false }, { signal });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'The free lookups for 2026-12 are used up until 2027-01-01',
+    );
+  });
+
   it('asks Google for no hours when the turn needs none', async () => {
     const { places, lookup } = setup();
     const { content } = await lookup

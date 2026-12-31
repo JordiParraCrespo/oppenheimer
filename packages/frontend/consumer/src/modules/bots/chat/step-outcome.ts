@@ -1,3 +1,4 @@
+import type { BotSubagentRun } from '@oppenheimer/shared/schemas/bot';
 import { firstLine } from '../../chat/first-line';
 import type { BotToolStep } from '../bot-conversation.entity';
 
@@ -18,3 +19,7 @@ export function stepFailure(
   if (step.isError) return { reason: firstLine(step.output) };
   return step.outcome?.kind === 'failed' ? { reason: step.outcome.reason } : null;
 }
+
+/** Whether a stored subagent ended without doing its task: it failed, was cancelled or ran out of time. */
+export const botSubagentFailed = (run: Pick<BotSubagentRun, 'status'>): boolean =>
+  run.status !== 'completed';

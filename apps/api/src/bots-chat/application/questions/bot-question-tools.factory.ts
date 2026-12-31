@@ -40,6 +40,7 @@ const askUserInput = z.object({
           .describe(promptText('core/tools-questions.ask-user-questions-header')),
         question: z
           .string()
+          .trim()
           .min(1)
           .max(BOT_QUESTION_TEXT_MAX)
           .describe(promptText('core/tools-questions.ask-user-questions-question')),
@@ -50,7 +51,7 @@ const askUserInput = z.object({
         options: z
           .array(
             z.object({
-              label: z.string().min(1).max(BOT_QUESTION_OPTION_LABEL_MAX),
+              label: z.string().trim().min(1).max(BOT_QUESTION_OPTION_LABEL_MAX),
               description: z
                 .string()
                 .max(BOT_QUESTION_OPTION_DESCRIPTION_MAX)

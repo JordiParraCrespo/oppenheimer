@@ -63,7 +63,7 @@ export const botToolStepOutcomeResponseSchema = z
   .object({
     kind: z.enum(BOT_STEP_OUTCOMES).meta({
       description:
-        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, or nothing said whether it went through (a silent host, a page that did not confirm).',
+        '`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).',
     }),
     reason: z.string().nullable().meta({
       description: 'Why it failed, on one line ("Exit code 1"); null when it was asked for.',

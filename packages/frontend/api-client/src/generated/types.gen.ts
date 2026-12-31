@@ -5766,7 +5766,7 @@ export type BotToolStepRateLimitResponseDto = {
 
 export type BotToolStepOutcomeResponseDto = {
     /**
-     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, or nothing said whether it went through (a silent host, a page that did not confirm).
+     * `asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm).
      */
     kind: 'asked' | 'failed';
     /**

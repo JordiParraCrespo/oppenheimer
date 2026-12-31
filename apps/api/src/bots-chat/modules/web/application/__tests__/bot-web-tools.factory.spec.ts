@@ -16,6 +16,7 @@ import {
   STEP_OUTCOME_DATA_KEY,
   stepOutcomeOfData,
 } from '../../../../domain/messages/bot-step-outcome.policy';
+import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../../../infrastructure/bot-attachment-files.port';
 import type {
@@ -46,6 +47,9 @@ const context = (): BotToolContext => ({
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });
+
+/** A refusal as the adapter words it: what happened, then advice for the bot only. */
+const NOT_PUBLIC = promptText('web/tools.resolve-reason-address-public-internet');
 
 function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   const web = {
@@ -185,14 +189,11 @@ describe('BotWebToolsFactory', () => {
   });
 
   it('says why a page was refused', async () => {
-    const { definition } = setup({
-      kind: 'refused',
-      reason: 'That address is not on the public internet.',
-    });
+    const { definition } = setup({ kind: 'refused', reason: NOT_PUBLIC });
     const { content, isError, data } = await definition
       .bind(context())
       .run({ url: 'http://10.0.0.1/' }, { signal });
-    expect(content).toBe('Refused: That address is not on the public internet.');
+    expect(content).toBe(`Refused: ${NOT_PUBLIC}`);
     // Without this the person's chat says the page was fetched.
     expect(isError).toBe(false);
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
@@ -209,7 +210,9 @@ describe('BotWebToolsFactory', () => {
     }
     const over = await turn.run({ url: 'https://example.com/' }, { signal });
     expect(over.content).toContain('the limit');
-    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.kind).toBe('failed');
+    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      `Over the ${WEB_FETCHES_PER_TURN} pages one turn may open`,
+    );
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN);
     await definition.bind(context()).run({ url: 'https://example.com/' }, { signal });
     expect(web.fetch).toHaveBeenCalledTimes(WEB_FETCHES_PER_TURN + 1);
@@ -269,8 +272,8 @@ describe('BotWebToolsFactory', () => {
       .run({ images: [{ url: 'https://example.com/x.svg' }] }, { signal });
     expect(result.content).toContain('Nothing was shown.');
     // The reason starts with why, not with the address, which may fill the line.
-    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
-      /^refused, that is not a PNG, JPEG, GIF or WebP image/,
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Not a PNG, JPEG, GIF or WebP image',
     );
     expect(result.content).toContain('not a PNG, JPEG, GIF or WebP');
     expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
@@ -310,16 +313,24 @@ describe('BotWebToolsFactory', () => {
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
-  it('gives the first reason when none of several images could be shown', async () => {
-    const { showImage } = setup({ kind: 'failed', reason: 'unused' }, (url) => ({
-      kind: 'refused',
-      reason: url.endsWith('a') ? 'a private address' : 'too large',
-    }));
-    const { data } = await showImage
-      .bind(context())
-      .run({ images: [{ url: 'https://x.test/a' }, { url: 'https://x.test/b' }] }, { signal });
-    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
-      'refused, a private address',
-    );
-  });
+  it.each([
+    ['too large', 'None of the 2 images could be shown'],
+    [
+      NOT_PUBLIC,
+      'None of the 2 images could be shown: That address is not on the public internet.',
+    ],
+  ])(
+    'says why none of several images could be shown, the second one for %j',
+    async (other, reason) => {
+      const { showImage } = setup({ kind: 'failed', reason: 'unused' }, (url) => ({
+        kind: 'refused',
+        reason: url.endsWith('a') ? NOT_PUBLIC : other,
+      }));
+      const { data, content } = await showImage
+        .bind(context())
+        .run({ images: [{ url: 'https://x.test/a' }, { url: 'https://x.test/b' }] }, { signal });
+      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+      expect(content).toContain(`https://x.test/a: refused, ${NOT_PUBLIC}`);
+    },
+  );
 });
