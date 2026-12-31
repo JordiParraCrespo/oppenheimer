@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Clock, type Time } from '@oppenheimer/backend-core';
 import type { TelegramMessagesMessage, TelegramStateMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import { ReceiveTelegramMessagesCommand } from '../../telegram/commands/receive-telegram-messages/receive-telegram-messages.command';
@@ -24,8 +23,8 @@ export const TELEGRAM_INTAKE_PER_MINUTE = 600;
 interface LinkIntake {
   tail: Promise<void>;
   waiting: number;
-  /** When each message of the last minute was taken, oldest first. */
-  taken: Time[];
+  /** When each message of the last minute was taken, on the monotonic clock, oldest first. */
+  taken: number[];
 }
 
 /**
@@ -46,10 +45,7 @@ export class TelegramLinkProcessor {
   private readonly logger = new Logger(TelegramLinkProcessor.name);
   private readonly intakes = new WeakMap<RunnerLink, LinkIntake>();
 
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly clock: Clock,
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   async onState(link: RunnerLink, message: TelegramStateMessage): Promise<void> {
     await this.commandBus.execute(
@@ -86,7 +82,7 @@ export class TelegramLinkProcessor {
 
   /** Takes the frame's messages from the minute's allowance, or none of them. */
   private admit(intake: LinkIntake, message: TelegramMessagesMessage): boolean {
-    const now = this.clock.now();
+    const now = performance.now();
     intake.taken = withinMinute(intake.taken, now);
     if (intake.taken.length + message.messages.length > TELEGRAM_INTAKE_PER_MINUTE) return false;
     for (const _ of message.messages) intake.taken.push(now);

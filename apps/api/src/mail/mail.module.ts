@@ -56,7 +56,6 @@ import {
   MAIL_WATCH_STATE_REPOSITORY,
 } from './mail.di-tokens';
 import { MailResource } from './mail.resource';
-import { FindGmailAccountsQueryHandler } from './queries/find-gmail-accounts/find-gmail-accounts.query-handler';
 import { FindGmailConnectionQueryHandler } from './queries/find-gmail-connection/find-gmail-connection.query-handler';
 import { FindGmailConnectionsHttpController } from './queries/find-gmail-connections/find-gmail-connections.http.controller';
 import { FindGmailConnectionsQueryHandler } from './queries/find-gmail-connections/find-gmail-connections.query-handler';
@@ -105,7 +104,6 @@ const commandHandlers: Provider[] = [
  */
 const queryHandlers: Provider[] = [
   FindScheduledMailQueryHandler,
-  FindGmailAccountsQueryHandler,
   FindGmailConnectionQueryHandler,
   FindGmailConnectionsQueryHandler,
   SearchMailQueryHandler,

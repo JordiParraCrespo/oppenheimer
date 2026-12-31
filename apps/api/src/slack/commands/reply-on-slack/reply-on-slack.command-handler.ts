@@ -6,6 +6,7 @@ import { SlackBotAppResolver } from '../../application/slack-bot-app.resolver';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackErrors } from '../../domain/slack.errors';
+import { slackTokenRefusal } from '../../domain/slack-refusal.policy';
 import { slackMessages, slackMrkdwn, slackThreadOf } from '../../domain/slack-text.policy';
 import { SLACK_ACCOUNT_REPOSITORY } from '../../slack.di-tokens';
 import { ReplyOnSlackCommand } from './reply-on-slack.command';
@@ -17,8 +18,8 @@ import { ReplyOnSlackCommand } from './reply-on-slack.command';
  * a key, a password as the session transcript finds them) goes as
  * `[redacted]`; the console keeps the words as written. Otherwise nothing
  * goes (it was disconnected while the turn ran). A token
- * Slack refuses marks the app `revoked`, so its settings say why the bot went
- * quiet. Answers how many messages went.
+ * Slack refuses for good (`slackTokenRefusal`) marks the app `revoked`, so its
+ * settings say why the bot went quiet. Answers how many messages went.
  */
 @CommandHandler(ReplyOnSlackCommand)
 export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackCommand, number> {
@@ -45,7 +46,7 @@ export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackC
         sent = count;
       });
     } catch (error) {
-      if (error instanceof AppError && error.code === SlackErrors.TOKEN_REFUSED.code) {
+      if (error instanceof AppError && slackTokenRefusal(error) === 'revoked') {
         account.revoke(
           error.detail ?? SlackErrors.TOKEN_REFUSED.message,
           this.clock.now().toDate(),

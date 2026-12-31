@@ -6,11 +6,11 @@ import { ConnectGmailHttpController } from '../commands/connect-gmail/connect-gm
 import { UpdateGmailConnectionHttpController } from '../commands/update-gmail-connection/update-gmail-connection.http.controller';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import { GmailConnectionResponseMapper } from '../dtos/gmail-connection-response.mapper';
-import { FindGmailAccountsQuery } from '../queries/find-gmail-accounts/find-gmail-accounts.query';
-import { FindGmailAccountsQueryHandler } from '../queries/find-gmail-accounts/find-gmail-accounts.query-handler';
 import { FindGmailConnectionQuery } from '../queries/find-gmail-connection/find-gmail-connection.query';
 import { FindGmailConnectionQueryHandler } from '../queries/find-gmail-connection/find-gmail-connection.query-handler';
 import { FindGmailConnectionsHttpController } from '../queries/find-gmail-connections/find-gmail-connections.http.controller';
+import { FindGmailConnectionsQuery } from '../queries/find-gmail-connections/find-gmail-connections.query';
+import { FindGmailConnectionsQueryHandler } from '../queries/find-gmail-connections/find-gmail-connections.query-handler';
 import { gmailConnectionRepositoryFake } from './mail-ports.spec-support';
 
 /**
@@ -55,8 +55,8 @@ describe('a Gmail account’s answer', () => {
     const mapper = new GmailConnectionResponseMapper();
     const wrote = commandBusFake(async () => account.id);
     const one = new FindGmailConnectionQueryHandler(connections, clock);
-    const all = new FindGmailAccountsQueryHandler(connections, clock);
-    const read = queryBusFake((query: FindGmailConnectionQuery | FindGmailAccountsQuery) =>
+    const all = new FindGmailConnectionsQueryHandler(connections, clock);
+    const read = queryBusFake((query: FindGmailConnectionQuery | FindGmailConnectionsQuery) =>
       query instanceof FindGmailConnectionQuery ? one.execute(query) : all.execute(query),
     );
 

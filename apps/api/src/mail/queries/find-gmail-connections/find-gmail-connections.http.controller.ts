@@ -11,8 +11,8 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
 import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
-import { FindGmailAccountsQuery } from '../find-gmail-accounts/find-gmail-accounts.query';
 import type { GmailConnectionView } from '../find-gmail-connection/find-gmail-connection.query';
+import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 
 @ApiTags('Mail')
 @ApiBearerAuth()
@@ -38,9 +38,10 @@ export class FindGmailConnectionsHttpController {
   // Bounded: at most GMAIL_ACCOUNTS_MAX (5) per person, checked on connect
   @ApiResponse({ status: 200, type: [GmailConnectionResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<GmailConnectionResponseDto[]> {
-    const connections = await this.queryBus.execute<FindGmailAccountsQuery, GmailConnectionView[]>(
-      new FindGmailAccountsQuery({ scope }),
-    );
+    const connections = await this.queryBus.execute<
+      FindGmailConnectionsQuery,
+      GmailConnectionView[]
+    >(new FindGmailConnectionsQuery({ scope }));
     return connections.map((connection) => this.mapper.toResponse(connection));
   }
 }

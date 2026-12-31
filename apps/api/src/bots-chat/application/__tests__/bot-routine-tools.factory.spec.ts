@@ -87,7 +87,7 @@ function setup(ranCommand: string | null = null) {
   const queryBus = queryBusFake(
     vi.fn(async (query: unknown) =>
       query instanceof FindGmailConnectionsQuery
-        ? [ACCOUNT]
+        ? [{ connection: ACCOUNT, readAt: new Date() }]
         : { automations: [routine], digests: new Map() },
     ),
   );

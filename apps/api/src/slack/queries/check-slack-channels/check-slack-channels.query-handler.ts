@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { SlackNotConfiguredError } from '../../application/slack-errors.factory';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import { SlackErrors } from '../../domain/slack.errors';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import {
   type SlackChannelAccess,
@@ -10,6 +10,7 @@ import {
   type SlackChannelsCheck,
   slackChannelAccess,
 } from '../../domain/slack-channel-watch.policy';
+import { slackTokenRefusal } from '../../domain/slack-refusal.policy';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../../infrastructure/slack-web-api.port';
 import { SLACK_ACCOUNT_REPOSITORY, SLACK_SEALER, SLACK_WEB_API } from '../../slack.di-tokens';
@@ -21,7 +22,8 @@ import { CheckSlackChannelsQuery } from './check-slack-channels.query';
  * refused, reads every channel so without asking Slack; a refusal while
  * asking is read as what it says (a refused token, a missing scope) and
  * changes nothing on the account, which the reply path marks revoked as it
- * always has. Slack down or slow is thrown, for the caller to answer or retry.
+ * always has. Slack down or slow is thrown, for the caller to answer or retry,
+ * and so is a server with no key to open the token (`SLACK_003`).
  */
 @QueryHandler(CheckSlackChannelsQuery)
 export class CheckSlackChannelsQueryHandler
@@ -42,6 +44,7 @@ export class CheckSlackChannelsQueryHandler
     if (!account.isConnected) {
       return { accountId: account.id, channels: everyChannel(query.channels, 'revoked') };
     }
+    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
     const channels: SlackChannelCheck[] = [];
     for (const channel of query.channels) channels.push(await this.check(account, channel));
     return { accountId: account.id, channels };
@@ -56,11 +59,9 @@ export class CheckSlackChannelsQueryHandler
       const info = await this.slack.channel(access, channel);
       return { channel, name: info?.name ?? null, access: slackChannelAccess(info) };
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== SlackErrors.TOKEN_REFUSED.code) {
-        throw error;
-      }
-      const missingScope = error.extensions.upstreamCode === 'missing_scope';
-      return { channel, name: null, access: missingScope ? 'missing_scope' : 'revoked' };
+      const refusal = error instanceof AppError ? slackTokenRefusal(error) : null;
+      if (!refusal) throw error;
+      return { channel, name: null, access: refusal };
     }
   }
 }

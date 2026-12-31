@@ -2,10 +2,12 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import { SlackChannelWatchResolver } from '../../application/slack-channel-watch.resolver';
-import { SlackSignatureInvalidError } from '../../application/slack-errors.factory';
+import {
+  SlackNotConfiguredError,
+  SlackSignatureInvalidError,
+} from '../../application/slack-errors.factory';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import { SlackOwnerWroteDomainEvent } from '../../domain/events/slack-owner-wrote.domain-event';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { hashSlackOwnerCode } from '../../domain/slack-account.entity';
 import {
@@ -22,7 +24,6 @@ import {
   slackTsPosition,
 } from '../../domain/slack-inbound.policy';
 import { isSlackSigned } from '../../domain/slack-signature.policy';
-import { slackChatIdOf } from '../../domain/slack-text.policy';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
 import { SLACK_ACCOUNT_REPOSITORY, SLACK_SEALER } from '../../slack.di-tokens';
 import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-slack-event.command';
@@ -33,7 +34,8 @@ import { type ReceivedSlackEvent, ReceiveSlackEventCommand } from './receive-sla
  * `url_verification`: Slack sends it when the app is created, before the
  * person has a secret to paste (or while the bot still has an older app's),
  * and the answer only echoes its challenge. A request signed wrong is refused
- * (`SLACK_008`); one for a bot with no app connected is answered with nothing.
+ * (`SLACK_008`), and any on a server with no key to open the secret with
+ * (`SLACK_003`); one for a bot with no app connected is answered with nothing.
  *
  * An event from the app's workspace is acted on (`slackInboundAction`): the
  * owner's message wakes the bot through `SlackOwnerWroteDomainEvent`, a `link`
@@ -62,6 +64,7 @@ export class ReceiveSlackEventCommandHandler
     const found = await this.accounts.findByBotForSystem(command.botId);
     if (found.isNone()) return {};
     const account = found.unwrap();
+    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
     const secret = this.sealer.open(account.sealedSigningSecret);
     const now = this.clock.now().toDate();
     if (!isSlackSigned(secret, command, now)) {
@@ -95,24 +98,7 @@ export class ReceiveSlackEventCommandHandler
     if (isLateSlackMessage(action.ts, now)) {
       return this.lines.say(account, action.channel, action.threadTs, SLACK_LATE_LINE);
     }
-    await this.accounts.publish([
-      new SlackOwnerWroteDomainEvent({
-        aggregateId: account.id,
-        reason: `the owner of bot ${account.botId}'s Slack app asked it (${action.command})`,
-        metadata: { correlationId },
-        organizationId: account.organizationId,
-        userId: account.userId,
-        botId: account.botId,
-        channel: action.channel,
-        chatId: slackChatIdOf(action.channel, action.threadTs),
-        ts: action.ts,
-        position,
-        command: action.command,
-        text: action.command === 'stop' ? '' : action.text,
-        images: action.images,
-        skippedFiles: action.skippedFiles,
-      }),
-    ]);
+    await this.accounts.publish([account.ownerWrote(action, position, correlationId)]);
     if (action.command === 'stop')
       this.lines.say(account, action.channel, action.threadTs, SLACK_STOP_LINE);
   }
