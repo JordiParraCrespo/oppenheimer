@@ -176,6 +176,29 @@ describe('the memory as a document', () => {
     expect(memorySave(typed, facts).changed[0]?.tier).toBe('profile');
   });
 
+  it('has no line for a fact that is gone when only its part was changed, or it was taken out', () => {
+    const now = facts.slice(1);
+    const moved = movedLine(over(NO_DRAFT), 'a', 'log', null);
+    expect(texts(moved, now)).toEqual([['Two'], ['Three']]);
+    const typed = typedLine(over(NO_DRAFT), 'a', 'Mine');
+    expect(memoryRows(now, typed).profile.at(-1)).toMatchObject({ fact: null, stored: true });
+    expect(removedLine({ facts: now, draft: typed }, 'a', null).removed).toEqual({});
+  });
+
+  it('moves a line whose words were changed, and no other', () => {
+    const more = [...facts, fact('d', 'Four', 'log')];
+    const typed = typedLine({ facts: more, draft: NO_DRAFT }, 'a', 'Mine');
+    const moved = movedLine({ facts: more, draft: typed }, 'a', 'log', 'c');
+    expect(texts(moved, more)).toEqual([['Two'], ['Three', 'Mine', 'Four']]);
+    const added = addedLine(
+      { facts: more, draft: NO_DRAFT },
+      'n',
+      { content: 'New', tier: 'profile' },
+      'a',
+    );
+    expect(texts(added, more)[1]).toEqual(['Three', 'Four']);
+  });
+
   it('adds new lines in the order they are read in', () => {
     const first = addedLine(over(NO_DRAFT), 'n', { content: 'Second', tier: 'profile' }, null);
     const both = addedLine(over(first), 'm', { content: 'First', tier: 'profile' }, null);
