@@ -201,7 +201,8 @@ export function dreamTranscript(messages: readonly DreamMessage[]): string {
  * checked: an empty one, one past `BOT_MEMORY_FACT_MAX`, or one with a tier
  * or a memory the store does not know is left out, as is an exact repeat.
  * A note's `from` keeps only references the request gave; a note with none
- * is new, and past `BOT_DREAM_NEW_MAX` new ones the rest are left out.
+ * is new, unless it repeats a fact word for word, and past
+ * `BOT_DREAM_NEW_MAX` new ones the rest are left out.
  *
  * The whole answer is refused when it keeps fewer than `BOT_DREAM_KEEP_MIN`
  * of the facts it rewrites, keeps none, or would hold more than the bot may

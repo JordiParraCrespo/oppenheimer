@@ -260,26 +260,23 @@ export function draftAfterSave(
   );
 }
 
-/** The places a save has not stored: those of other lines, and where a line of `sent` was moved since. */
+/**
+ * The places a save has not stored: those of other lines, and where a line of
+ * `sent` was moved since. From the top, so one under another goes in after it.
+ */
 function placesAfterSave(
   draft: MemoryDraft,
   before: readonly BotMemoryFactEntity[],
   sent: SaveBotMemoryDto,
 ): MemoryDraft['placed'] {
-  const written = new Map([...sent.changed, ...sent.added].map((line) => [line.id, line]));
-  const stands = new Map<string, MemoryDraft['placed'][number] & { tier: BotMemoryTier }>();
-  for (const rows of Object.values(memoryRows(before, draft))) {
-    let after: string | null = null;
-    for (const { id, tier } of rows) {
-      stands.set(id, { id, after, tier });
-      after = id;
-    }
-  }
-  const moved = [...written.values()].flatMap(({ id, tier }) => {
-    const now = stands.get(id);
-    return now && now.tier !== tier ? [{ id, after: now.after }] : [];
-  });
-  return [...draft.placed.filter(({ id }) => !written.has(id)), ...moved];
+  const sentTier = new Map([...sent.changed, ...sent.added].map(({ id, tier }) => [id, tier]));
+  const placed = new Set(draft.placed.map(({ id }) => id));
+  return Object.values(memoryRows(before, draft)).flatMap((rows) =>
+    rows.flatMap(({ id, tier }, index) => {
+      const isUnstored = sentTier.has(id) ? sentTier.get(id) !== tier : placed.has(id);
+      return isUnstored ? [{ id, after: rows[index - 1]?.id ?? null }] : [];
+    }),
+  );
 }
 
 const readsAs = (line: MemoryLine | null, sent: MemoryLine) =>

@@ -134,6 +134,17 @@ describe('the memory as a document', () => {
     expect(memorySave(back, now).changed).toEqual([
       { id: 'b', content: 'Two', tier: 'profile', seenAt: LATER, after: 'a' },
     ]);
+
+    // And a line typed under it before the answer.
+    const typed = addedLine(
+      over(movedLine(over(away), 'b', 'profile', 'a')),
+      'n',
+      { content: 'New', tier: 'profile' },
+      'b',
+    );
+    const both = draftAfterSave(typed, facts, saved, sent);
+    expect(texts(both, now)).toEqual([['One', 'Two', 'New'], ['Three']]);
+    expect(memorySave(both, now).added[0]?.after).toBe('b');
   });
 
   it('moves a line to the other part, and there only once', () => {

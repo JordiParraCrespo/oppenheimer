@@ -246,6 +246,28 @@ describe('BotMemoryDreamRepository (integration)', () => {
     expect(await lines()).toEqual(['Low', 'Mine', 'High']);
   });
 
+  // What breaks this: an undo that takes back what the person did to a line the dream never changed.
+  it('leaves a line it kept where the person has moved it since, when undone', async () => {
+    const ada = await createBot();
+    const [kept, other] = [await remember(ada, 'Kept'), await remember(ada, 'Other')];
+    const dream = dreamOf(ada, await ownFacts(ada));
+    const day = new Date('2026-10-20T00:00:00Z');
+    const facts = [
+      { content: 'Kept', tier: 'log', scope: 'bot', createdAt: day, keeps: kept.id },
+    ] as const;
+    expect(await dreams.apply({ ...dream, facts }, BOT_MEMORY_FACTS_MAX)).toBe('applied');
+    const moved = (await memory.findOneById(ownerScope(), ada.id, kept.id)).unwrap();
+    moved.edit({ tier: 'profile' }, userActor(userId));
+    expect(await memory.save(moved)).toBe('saved');
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+    const back = await memory.findAll(ownerScope(), ada.id);
+    expect(back.map(({ id, tier }) => [id, tier])).toEqual([
+      [other.id, 'log'],
+      [kept.id, 'profile'],
+    ]);
+    expect(back[1].createdAt).toEqual(kept.createdAt);
+  });
+
   it('undoes a dream from before facts had a place, each where its date puts it', async () => {
     const ada = await createBot();
     for (const content of ['one', 'two', 'three']) await remember(ada, content);

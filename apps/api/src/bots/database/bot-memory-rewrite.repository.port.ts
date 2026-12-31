@@ -34,7 +34,8 @@ export interface BotMemoryRewriteRepositoryPort {
   takeBackWithin(manager: EntityManager, bot: BotRef, ids: readonly string[]): Promise<void>;
   /**
    * Puts back rows of `bot_memory_fact` as they were stored (`to_jsonb`), with
-   * their ids, dates and places. `rows` is the array as the database prints it:
+   * their ids, dates and places. One that is still there keeps what was done to
+   * it since, and only its date goes back. `rows` is the array as the database prints it:
    * a place has more digits than a number of JavaScript keeps.
    */
   restoreWithin(manager: EntityManager, bot: BotRef, rows: string): Promise<void>;

@@ -730,6 +730,9 @@ describe('bots (integration)', () => {
     ]);
     await put({ added: [line('over it', null)] });
     expect((await order()).slice(0, 2)).toEqual(['over it', 'three']);
+    // Under lines that were forgotten meanwhile: on top of what is dated before, as they were written.
+    await put({ added: [line('lost one', randomUUID()), line('lost two', randomUUID())] });
+    expect((await order()).slice(2, 5)).toEqual(['lost one', 'lost two', 'four']);
   });
 
   // What breaks this: every memory shuffled on the day the column comes, or two facts of one instant with no room between them.

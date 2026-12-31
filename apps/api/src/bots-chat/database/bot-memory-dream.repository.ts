@@ -105,7 +105,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       if (current.length - own.length + dream.facts.length > max) return 'changed' as const;
       const readIds = dream.read.map((fact) => fact.id);
       const outputs = dream.facts.map((fact) => ({ ...fact, id: fact.keeps ?? randomUUID() }));
-      const outputIds = outputs.map((fact) => fact.id);
+      const outputIds = outputs.filter((fact) => !fact.keeps).map((fact) => fact.id);
       // The record reads the facts it replaces as they stand, so it goes before the swap.
       await this.recordDream(manager, dream, readIds, outputIds);
       await this.facts.swapWithin(manager, dream, readIds, outputs);
@@ -240,7 +240,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   /**
    * Every fact of the bot, locked: an edit or a forget (which do not take the
    * bot's lock) either committed before and is seen here, or waits until the
-   * dream's write is done and then finds its fact gone.
+   * dream's write is done and then finds its fact gone,
+   * or left as it was and writes it.
    */
   private lockFacts(
     manager: EntityManager,

@@ -69,7 +69,8 @@ export class BotMemoryRewriteRepository implements BotMemoryRewriteRepositoryPor
               coalesce((e->>'position')::numeric,
                        ${positionByDate(`(e->>'createdAt')::timestamptz`)} + nth * ${SAME_INSTANT_GAP_SECONDS})
          FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS snapshot(e, nth)
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET "createdAt" = EXCLUDED."createdAt"
+        WHERE bot_memory_fact."organizationId" = $1 AND bot_memory_fact."botId" = $2`,
       [organizationId, botId, rows],
     );
   }

@@ -48,7 +48,7 @@ export class BotMemoryDreamOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   snapshot!: unknown[] | null;
 
-  /** The facts the dream wrote or left as they were, which an undo deletes before it puts those it read back. */
+  /** The facts the dream wrote, which an undo deletes; not those it left as they were. */
   @Column({ type: 'uuid', array: true, nullable: true })
   outputFactIds!: string[] | null;
 
