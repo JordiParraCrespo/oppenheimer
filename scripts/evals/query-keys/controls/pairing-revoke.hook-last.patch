@@ -1,0 +1,24 @@
+diff --git a/packages/frontend/consumer/src/react/hosts.queries.ts b/packages/frontend/consumer/src/react/hosts.queries.ts
+index 2305e9b22..3e2ed4282 100644
+--- a/packages/frontend/consumer/src/react/hosts.queries.ts
++++ b/packages/frontend/consumer/src/react/hosts.queries.ts
+@@ -243,10 +243,15 @@ export function usePairingTokens(
+ }
+ 
+ /** Leaves the token on screen alone: refetching a pairing's detail mints a new one. */
+-export const useRevokePairing = mutation<void, string>({
+-  run: (app, id) => app.hosts.revokePairing(id),
+-  invalidates: () => [hostsKeys.pairingLists()],
+-});
++export function useRevokePairing(options?: UseMutationOptions<void, Error, string>) {
++  const app = useConsumerApp();
++  const queryClient = useQueryClient();
++  return useMutation({
++    mutationFn: (id: string) => app.hosts.revokePairing(id),
++    ...options,
++    onSuccess: () => queryClient.invalidateQueries({ queryKey: hostsKeys.pairingLists() }),
++  });
++}
+ 
+ export const useRemoveHost = mutation<void, { id: string; wipe?: boolean }>({
+   run: (app, { id, wipe }) => app.hosts.remove(id, wipe),

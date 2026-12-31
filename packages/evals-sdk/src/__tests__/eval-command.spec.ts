@@ -20,13 +20,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function exitOf(answers: Record<string, Answer>, flags: string[] = [], proven?: boolean) {
+async function exitOf(
+  answers: Record<string, Answer>,
+  flags: string[] = [],
+  proven?: boolean,
+  own?: Record<string, 'string' | 'boolean'>,
+) {
   process.argv = ['node', 'run.ts', ...flags];
   await evalCommand({
     dir,
     about: { model: 'test-model' },
     cases: [{ id: 'one' }],
     variants: answers,
+    ...(own ? { flags: own } : {}),
     ...(proven === undefined ? {} : { prove: async () => ({ proven, read: 1, misread: [] }) }),
     ...('before' in answers ? { compare: { before: 'before', after: 'after' } } : {}),
     turn: async (_, answer) => answer,
@@ -72,6 +78,37 @@ it('compares: a pass that is no better than before is not a success', async () =
 
 it('takes a flag with no value for a mistake', () => {
   expect(arg('case', ['--case', 'one'])).toBe('one');
+  expect(arg('case', ['--cases=two', '--case=one=1'])).toBe('one=1');
   expect(arg('case', ['--runs', '1'])).toBeUndefined();
   expect(() => arg('case', ['--case', '--runs'])).toThrow('--case needs a value');
+});
+
+it('refuses what an eval does not take, where the eval names its own flags', async () => {
+  const exitWith = (...argv: string[]) =>
+    exitOf({ only: 'right' }, argv, undefined, { model: 'string', keep: 'boolean' });
+  expect(await exitWith('--case', 'one', '--runs', '1', '--model', 'a', '--keep')).toBe(0);
+  expect(await exitWith('--trials', '3')).toBe(2);
+  expect(await exitWith('one')).toBe(2);
+  expect(await exitWith('--keep', 'one')).toBe(2);
+  expect(await exitWith('--keep=one')).toBe(2);
+  expect(await exitOf({ only: 'right' }, ['--baseline'])).toBe(0);
+});
+
+it('takes the name of a case that the eval calls otherwise', async () => {
+  process.argv = ['node', 'run.ts', '--case', 'uno'];
+  const ran: string[] = [];
+  await evalCommand({
+    dir,
+    about: {},
+    cases: [
+      { id: 'one', name: 'uno' },
+      { id: 'two', name: 'dos' },
+    ],
+    isCalled: (item, name) => item.name === name,
+    runs: 1,
+    variants: { only: null },
+    turn: async ({ id }) => ran.push(id),
+    grade: () => [{ name: 'ran', answer: 'right' }],
+  });
+  expect(ran).toEqual(['one']);
 });
