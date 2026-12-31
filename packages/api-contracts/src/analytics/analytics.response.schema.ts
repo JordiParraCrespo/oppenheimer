@@ -74,7 +74,11 @@ export const analyticsBySourceSchema = z
 export const analyticsModelSourceSchema = z
   .object({
     tokens: z.number().meta({ description: 'Input plus output.' }),
-    costUsd: z.number().nullable().optional(),
+    costUsd: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'At API list prices; null when none of its tokens has a price.' }),
     messages: z
       .number()
       .meta({ description: 'Model responses for sessions; assistant messages for bots.' }),
@@ -135,11 +139,9 @@ export const analyticsToolSchema = z
       description: 'As the agent calls it; an MCP tool keeps `mcp__server__tool`.',
       example: 'Bash',
     }),
-    server: z
-      .string()
-      .nullable()
-      .optional()
-      .meta({ description: 'The MCP server of an MCP tool.' }),
+    server: z.string().nullable().optional().meta({
+      description: 'The MCP server of an MCP tool. Null for an agent’s own tools and every bot’s.',
+    }),
     calls: z.number(),
     errors: z
       .number()
@@ -183,7 +185,13 @@ export const analyticsResponseSchema = analyticsRangeResponseSchema
       .nullable()
       .optional()
       .meta({ description: 'The range before; null without `compare=true`.' }),
-    previousFrom: calendarDateSchema.nullable().optional(),
-    previousTo: calendarDateSchema.nullable().optional(),
+    previousFrom: calendarDateSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The first day of the range before; null without `compare=true`.' }),
+    previousTo: calendarDateSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The last day of the range before; null without `compare=true`.' }),
   })
   .meta({ id: 'AnalyticsResponseDto' });

@@ -8,10 +8,21 @@ export const cloudAgentProviderStatusSchema = z
     id: z.enum(CLOUD_AGENT_PROVIDERS),
     label: z.string().meta({ example: 'Cursor' }),
     connected: z.boolean().meta({ description: 'Whether the caller stored a key for it.' }),
-    keyName: z.string().nullable().meta({ description: 'The name the key has at the vendor.' }),
-    keyHint: z.string().nullable().meta({ description: 'The key’s last four characters.' }),
-    accountEmail: z.string().nullable().meta({ description: 'The vendor account it is.' }),
-    connectedAt: instantSchema.nullable(),
+    keyName: z
+      .string()
+      .nullable()
+      .meta({ description: 'The name the key has at the vendor. Null while none is connected.' }),
+    keyHint: z
+      .string()
+      .nullable()
+      .meta({ description: 'The key’s last four characters. Null while none is connected.' }),
+    accountEmail: z.string().nullable().meta({
+      description:
+        'The vendor account it is. Null while none is connected, and when the vendor gives no address.',
+    }),
+    connectedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When the key was last stored; null while none is connected.' }),
   })
   .meta({ id: 'CloudAgentProviderStatusDto' });
 

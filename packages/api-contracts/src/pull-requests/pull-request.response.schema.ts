@@ -177,7 +177,10 @@ export const pullRequestQueueResponseSchema = pageSchema(
     }),
     readyToMerge: z.number().meta({ description: 'In the scope asked for, nothing holds them.' }),
     withConflicts: z.number(),
-    oldestWaitingSeconds: z.number().nullable().optional(),
+    oldestWaitingSeconds: z.number().nullable().optional().meta({
+      description:
+        'Seconds since the oldest open pull request in the scope asked for was opened; null when it has none.',
+    }),
     viewerLogin: z.string().nullable().optional().meta({
       description:
         'The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name.',
@@ -207,9 +210,17 @@ export const pullRequestGateSchema = z
 export const pullRequestFailingCheckSchema = z
   .object({
     name: z.string().meta({ description: 'The check run’s name, or the commit status’s context.' }),
-    url: z.string().nullable().meta({ description: 'Where its log or details are.' }),
-    title: z.string().nullable().meta({ description: 'Its one-line result.' }),
-    summary: z.string().nullable().meta({ description: 'The start of its summary.' }),
+    url: z
+      .string()
+      .nullable()
+      .meta({ description: 'Where its log or details are. Null when GitHub gave none.' }),
+    title: z
+      .string()
+      .nullable()
+      .meta({ description: 'Its one-line result. Null when GitHub gave none.' }),
+    summary: z.string().nullable().meta({
+      description: 'The start of its summary. Null when GitHub gave none, and for a commit status.',
+    }),
   })
   .meta({ id: 'PullRequestFailingCheckDto' });
 
@@ -254,14 +265,22 @@ export const pullRequestDetailResponseSchema = pullRequestRowSchema
     }),
     gates: z.array(pullRequestGateSchema),
     reviewers: z.array(pullRequestReviewerSchema),
-    viewerLogin: z.string().nullable().optional(),
+    viewerLogin: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'The caller’s GitHub login; null until they connect GitHub.' }),
   })
   .meta({ id: 'PullRequestDetailResponseDto' });
 
 export const pullRequestFileSchema = z
   .object({
     path: z.string(),
-    previousPath: z.string().nullable().optional(),
+    previousPath: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Where the file was before a rename; null when it was not renamed.' }),
     status: z.string().meta({ example: 'modified' }),
     additions: z.number(),
     deletions: z.number(),
@@ -275,7 +294,10 @@ export const pullRequestCommentSchema = z
   .object({
     id: z.number(),
     path: z.string(),
-    line: z.number().nullable().optional(),
+    line: z.number().nullable().optional().meta({
+      description:
+        'The line it is on; null when GitHub gave none, as for a comment on a whole file.',
+    }),
     side: z.enum(['LEFT', 'RIGHT']),
     body: z.string(),
     author: z.string(),
@@ -303,11 +325,31 @@ export const pullRequestActivityItemSchema = z
         'For a comment or a review: whether its author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say or for a commit or event.',
     }),
     at: instantSchema,
-    body: z.string().nullable().optional().meta({ description: 'Markdown, or a commit message.' }),
-    state: z.enum(REVIEW_STATES).nullable().optional(),
-    sha: z.string().nullable().optional(),
-    event: z.enum(ACTIVITY_EVENTS).nullable().optional(),
-    subject: z.string().nullable().optional(),
+    body: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Markdown, or a commit message. Null for an event.' }),
+    state: z
+      .enum(REVIEW_STATES)
+      .nullable()
+      .optional()
+      .meta({ description: 'A review’s verdict; null for anything else.' }),
+    sha: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'A commit’s hash; null for anything else.' }),
+    event: z
+      .enum(ACTIVITY_EVENTS)
+      .nullable()
+      .optional()
+      .meta({ description: 'What happened, for an event; null for anything else.' }),
+    subject: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Who a review was asked of; null for anything else.' }),
   })
   .meta({ id: 'PullRequestActivityItemDto' });
 

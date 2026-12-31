@@ -36,8 +36,15 @@ export const planStatsPeriodSchema = planStatsTotalsSchema
   .extend({
     completedByWeek: z.array(z.number()),
     createdByWeek: z.array(z.number()),
-    tokensByModel: z.array(planStatsModelTokensSchema).nullable().optional(),
-    costByWeek: z.array(z.number()).nullable().optional(),
+    tokensByModel: z
+      .array(planStatsModelTokensSchema)
+      .nullable()
+      .optional()
+      .meta({ description: 'The model with most tokens first; null when no turn reported usage.' }),
+    costByWeek: z.array(z.number()).nullable().optional().meta({
+      description:
+        'US dollars per week, in the order of `weeks`; null when no turn reported usage.',
+    }),
   })
   .meta({ id: 'PlanStatsPeriodDto' });
 
@@ -46,9 +53,19 @@ export const planStatsProjectSchema = z
   .object({
     projectId: uuidSchema,
     tasksCompleted: z.number(),
-    tokens: z.number().nullable().optional(),
-    costUsd: z.number().nullable().optional(),
-    pullRequestsMerged: z.number().nullable().optional(),
+    tokens: z.number().nullable().optional().meta({
+      description:
+        'Input plus output tokens; null when no turn in the period reported usage, whatever its project.',
+    }),
+    costUsd: z.number().nullable().optional().meta({
+      description:
+        'In US dollars; null when no turn in the period reported usage, whatever its project.',
+    }),
+    pullRequestsMerged: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null while pull requests are not counted on Plan.' }),
   })
   .meta({ id: 'PlanStatsProjectDto' });
 
@@ -65,8 +82,14 @@ export const planStatsResponseSchema = z
     previous: planStatsTotalsSchema.nullable().optional().meta({
       description: 'The period of the same length just before `from`; null without `compare`.',
     }),
-    previousFrom: calendarDateSchema.nullable().optional(),
-    previousTo: calendarDateSchema.nullable().optional(),
+    previousFrom: calendarDateSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The first day of the period before; null without `compare`.' }),
+    previousTo: calendarDateSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The last day of the period before; null without `compare`.' }),
     projects: z.array(planStatsProjectSchema).meta({
       description:
         'Projects with any activity in the period, the most tasks completed first, then by id.',

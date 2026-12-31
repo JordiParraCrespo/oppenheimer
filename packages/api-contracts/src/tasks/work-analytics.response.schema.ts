@@ -6,8 +6,16 @@ const NO_COST_REASONS = ['none_completed', 'not_measured', 'no_price'] as const;
 /** A duration's median and 75th percentile, in hours; null when nothing was measured. */
 export const workDurationSchema = z
   .object({
-    medianHours: z.number().nullable().optional(),
-    p75Hours: z.number().nullable().optional(),
+    medianHours: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null when nothing was measured.' }),
+    p75Hours: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null when nothing was measured.' }),
     count: z.number().meta({ description: 'How many durations the figures are of.' }),
   })
   .meta({ id: 'WorkDurationDto' });
@@ -23,11 +31,11 @@ export const workCostPerCompletedSchema = z
   .object({
     costUsd: z.number().nullable().optional().meta({
       description:
-        'The range’s cost at API prices of the sessions on the tasks it completed, per task completed.',
+        'The range’s cost at API prices of the sessions on the tasks it completed, per task completed. Null when `reason` says why there is no figure.',
     }),
     reason: z.enum(NO_COST_REASONS).nullable().optional().meta({
       description:
-        'Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.',
+        'Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price. Null when there is one.',
     }),
   })
   .meta({ id: 'WorkCostPerCompletedDto' });
@@ -35,13 +43,19 @@ export const workCostPerCompletedSchema = z
 export const workStageWeekSchema = z
   .object({
     weekStart: z.string().meta({ description: 'The Monday the week starts on, `YYYY-MM-DD`.' }),
-    todo: z
+    todo: z.number().nullable().optional().meta({
+      description: 'Median hours in To do of the tasks that left it that week. Null when none did.',
+    }),
+    doing: z
       .number()
       .nullable()
       .optional()
-      .meta({ description: 'Median hours in To do of the tasks that left it that week.' }),
-    doing: z.number().nullable().optional(),
-    review: z.number().nullable().optional(),
+      .meta({ description: 'The same for Doing; null when none left it.' }),
+    review: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The same for Review; null when none left it.' }),
     moves: z
       .number()
       .meta({ description: 'How many moves out of a column the week’s medians are of.' }),
@@ -55,7 +69,10 @@ export const workMilestoneSchema = z
     projectId: uuidSchema,
     done: z.number(),
     total: z.number(),
-    targetDate: calendarDateSchema.nullable().optional(),
+    targetDate: calendarDateSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The day it should end; null when none is set.' }),
     projectedDate: calendarDateSchema.nullable().optional().meta({
       description: 'When it reaches 100% at the last four weeks’ pace; null with no pace.',
     }),
@@ -74,7 +91,11 @@ export const workTodoDaySchema = z
     planned: z.number().nullable().optional().meta({
       description: 'Tasks planned for the day or due that day; null before TODO days were logged.',
     }),
-    done: z.number().nullable().optional().meta({ description: 'Of those, done that day.' }),
+    done: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Of those, done that day. Null when `planned` is.' }),
   })
   .meta({ id: 'WorkTodoDayDto' });
 
@@ -104,7 +125,10 @@ export const workRowSchema = z
       .nullable()
       .optional()
       .meta({ description: 'Its sessions’ cost at API prices; null when no tokens had a price.' }),
-    costPerCompletedUsd: z.number().nullable().optional(),
+    costPerCompletedUsd: z.number().nullable().optional().meta({
+      description:
+        'That cost per task completed; null when nothing was completed or there is no cost.',
+    }),
   })
   .meta({ id: 'WorkRowDto' });
 
@@ -127,7 +151,10 @@ export const workAnalyticsResponseSchema = z
     from: calendarDateSchema,
     to: calendarDateSchema,
     timeZone: z.string().meta({ example: 'Europe/Madrid' }),
-    projectId: uuidSchema.nullable().optional(),
+    projectId: uuidSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The project the read was narrowed to; null for every project.' }),
     days: z.array(z.string()).meta({ description: 'Every day of the range, oldest first.' }),
     weeks: z.array(z.string()).meta({ description: 'The Mondays of the weeks the range touches.' }),
     tiles: workTilesSchema,

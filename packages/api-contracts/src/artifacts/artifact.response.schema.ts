@@ -16,7 +16,9 @@ export const artifactSummaryResponseSchema = z
       description:
         'The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.',
     }),
-    sharedAt: instantSchema.nullable(),
+    sharedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When its link was made public; null while it is not shared.' }),
     createdAt: instantSchema,
     updatedAt: instantSchema.meta({ description: 'Its last publish or revision.' }),
   })

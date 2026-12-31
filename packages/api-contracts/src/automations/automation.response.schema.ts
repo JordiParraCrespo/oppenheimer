@@ -46,9 +46,17 @@ export const automationRevisionResponseSchema = z
       .nullable()
       .meta({ description: 'The host a run starts on or from; null at a vendor' }),
     agent: z.string().meta({ example: 'claude-code' }),
-    model: z.string().nullable().optional(),
+    model: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'The model a run uses; null for the agent’s default.' }),
     permission: z.enum(AUTOMATION_PERMISSIONS),
-    effort: z.string().nullable().optional(),
+    effort: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'The effort a run uses; null for the agent’s default.' }),
     prompt: z.string().meta({ description: 'The instructions every run is given.' }),
     repositories: z.array(automationRepositoryResponseSchema),
     createdAt: instantSchema,
@@ -143,10 +151,10 @@ export const automationTriggerResponseSchema = z
       .boolean()
       .optional()
       .meta({ description: 'Slack: whether a reply in a thread fires it too.' }),
-    nextFireAt: instantSchema
-      .nullable()
-      .optional()
-      .meta({ description: 'Schedule: the next slot, UTC.' }),
+    nextFireAt: instantSchema.nullable().optional().meta({
+      description:
+        'Schedule: the next slot, UTC. Null for any other source, while the automation is paused, and when no slot is left.',
+    }),
   })
   .meta({ id: 'AutomationTriggerResponseDto' });
 
@@ -177,16 +185,27 @@ export const automationResponseSchema = z
     status: z
       .enum(AUTOMATION_STATUSES)
       .meta({ description: '`running` while any run is live, else `active` or `paused`.' }),
-    pausedAt: instantSchema.nullable().optional(),
-    pausedReason: z.enum(AUTOMATION_PAUSED_REASONS).nullable().optional(),
+    pausedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When it was paused; null while it is not.' }),
+    pausedReason: z
+      .enum(AUTOMATION_PAUSED_REASONS)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why it is paused; null while it is not.' }),
     nextRunAt: instantSchema.nullable().optional().meta({
       description:
         'The earliest next slot of its schedule triggers. Null when paused or event-only.',
     }),
     revision: automationRevisionResponseSchema,
     triggers: z.array(automationTriggerResponseSchema),
-    overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
-    maxRunsPerHour: z.number().nullable().optional(),
+    overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional().meta({
+      description: 'What it does when a run is still going; null for the workspace’s setting.',
+    }),
+    maxRunsPerHour: z.number().nullable().optional().meta({
+      description: 'The most runs it may start in an hour; null for the workspace’s setting.',
+    }),
     version: z
       .number()
       .meta({ description: 'Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).' }),

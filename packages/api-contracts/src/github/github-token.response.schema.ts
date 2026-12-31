@@ -36,12 +36,10 @@ export const githubTokenResponseSchema = z
     refusedAt: instantSchema
       .nullable()
       .meta({ description: 'When GitHub last refused the token; null while it is accepted.' }),
-    usable: z
-      .boolean()
-      .meta({
-        description:
-          'Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does.',
-      }),
+    usable: z.boolean().meta({
+      description:
+        'Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does.',
+    }),
     repositories: z.array(githubTokenRepositorySchema).meta({
       description:
         'What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.',

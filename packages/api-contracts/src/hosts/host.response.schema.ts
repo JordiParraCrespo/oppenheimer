@@ -21,13 +21,28 @@ export const hostResponseSchema = z
       description: 'The person who paired this machine. A host has no workspace.',
     }),
     name: z.string().meta({ example: 'Dev box' }),
-    hostname: z.string().nullable().optional().meta({ example: 'jordis-macbook.local' }),
-    os: z.string().nullable().optional().meta({ example: 'macos' }),
-    arch: z.string().nullable().optional().meta({ example: 'arm64' }),
-    runnerVersion: z.string().nullable().optional().meta({ example: '0.3.1' }),
+    hostname: z.string().nullable().optional().meta({
+      description: 'Null until the runner has reported it.',
+      example: 'jordis-macbook.local',
+    }),
+    os: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null until the runner has reported it.', example: 'macos' }),
+    arch: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null until the runner has reported it.', example: 'arm64' }),
+    runnerVersion: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null until the runner has reported it.', example: '0.3.1' }),
     capabilities: z.record(z.string(), z.unknown()).nullable().optional().meta({
       description:
-        'What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed.',
+        'What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed. Null until it has reported.',
     }),
     publicKeyFingerprint: z.string().meta({
       description:
@@ -59,7 +74,10 @@ export const hostResponseSchema = z
       description:
         'The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.',
     }),
-    lastSeenAt: instantSchema.nullable().optional(),
+    lastSeenAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'Its last heartbeat; null until the first.' }),
     machine: hostMachineResponseSchema
       .nullable()
       .optional()
@@ -73,7 +91,8 @@ export const hostResponseSchema = z
       .optional()
       .meta({ description: 'Where its current (or last) link came from. Null until one has.' }),
     unpairedAt: instantSchema.nullable().optional().meta({
-      description: 'When the host was unpaired. The row is kept so its history survives.',
+      description:
+        'When the host was unpaired. The row is kept so its history survives. Null while it is paired.',
     }),
     createdAt: instantSchema,
     updatedAt: instantSchema,
