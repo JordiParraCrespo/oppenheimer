@@ -335,4 +335,10 @@ export const BotErrors = {
     message: 'The bot’s host could not be read',
     httpStatus: 503,
   },
+  /** A fact the save names was changed or forgotten since it was read, or this bot does not keep it; nothing was saved. */
+  MEMORY_CONFLICT: {
+    code: 'BOTS_057',
+    message: 'The memory was changed since it was loaded',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

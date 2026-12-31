@@ -494,6 +494,11 @@ describe('the text styles', () => {
     expect(run('⟦- one\n\n# two⟧', toggleInline('italic'))).toBe('- *⟦one*\n\n# *two⟧*');
   });
 
+  // What breaks this: the words after the code on its second line, left out of the style.
+  it('styles code written over two lines, and the words after it, as one stretch', () => {
+    expect(run('⟦a `b\nc` d⟧', toggleInline('bold'))).toBe('**⟦a `b\nc` d⟧**');
+  });
+
   it('makes one bold stretch of words that were partly bold', () => {
     expect(run('⟦a **b** c⟧', toggleInline('bold'))).toBe('**⟦a b c⟧**');
     expect(run('⟦a **b⟧ c**', toggleInline('bold'))).toBe('**⟦a b⟧ c**');

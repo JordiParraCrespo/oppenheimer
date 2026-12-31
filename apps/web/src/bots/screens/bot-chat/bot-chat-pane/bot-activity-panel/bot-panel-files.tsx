@@ -1,22 +1,20 @@
-import { KeepsakeCardGrid } from '@oppenheimer/design-system-web';
 import { useSuspenseBotDocuments } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import type { BotFile } from '../../../../lib/document-files';
 import { BotPanelInstructions } from './bot-panel-instructions';
-import { BotPanelMemory } from './bot-panel-memory';
 import { BotPanelSoul } from './bot-panel-soul';
 
 /**
- * Who the bot is and what it remembers as two covers, its rules under them.
- * A file opens beside the chat.
+ * Who the bot is as a cover, first in the panel's grid, and its rules in a row
+ * under every cover. A file opens beside the chat.
  */
 export function BotPanelFiles({
   botId,
   onOpenFile,
 }: {
   botId: string;
-  onOpenFile: (file: BotDocumentName) => void;
+  onOpenFile: (file: BotFile) => void;
 }) {
   const { t } = useTranslation();
   const { data: documents, error } = useSuspenseBotDocuments(botId);
@@ -25,20 +23,19 @@ export function BotPanelFiles({
 
   return (
     <>
-      <ErrorAlert error={error} fallback={t('bots.chat.file.loadFailed')} />
-      <KeepsakeCardGrid className="mb-2">
-        {soul ? (
-          <BotPanelSoul botId={botId} document={soul} onOpen={() => onOpenFile('soul')} />
-        ) : null}
-        <BotPanelMemory botId={botId} />
-      </KeepsakeCardGrid>
-      {instructions ? (
-        <BotPanelInstructions
-          botId={botId}
-          document={instructions}
-          onOpen={() => onOpenFile('instructions')}
-        />
+      {soul ? (
+        <BotPanelSoul botId={botId} document={soul} onOpen={() => onOpenFile('soul')} />
       ) : null}
+      <div className="order-last col-span-full">
+        <ErrorAlert error={error} fallback={t('bots.chat.file.loadFailed')} />
+        {instructions ? (
+          <BotPanelInstructions
+            botId={botId}
+            document={instructions}
+            onOpen={() => onOpenFile('instructions')}
+          />
+        ) : null}
+      </div>
     </>
   );
 }

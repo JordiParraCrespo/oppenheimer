@@ -6,14 +6,22 @@ import { useTranslation } from 'react-i18next';
 export function ClearMemoryDialog({
   botId,
   count,
+  onCleared,
   onClose,
 }: {
   botId: string;
   count: number;
+  /** Once they are forgotten, before it closes. */
+  onCleared?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const clear = useClearBotMemory({ onSuccess: onClose });
+  const clear = useClearBotMemory({
+    onSuccess: () => {
+      onCleared?.();
+      onClose();
+    },
+  });
 
   return (
     <ConfirmDialog

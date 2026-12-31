@@ -51,17 +51,16 @@ test("a bot's file is edited beside its chat, and reverted", async ({ page }) =>
   await expect(editor.getByText('Saved · revision 3')).toBeVisible();
   await expect(text).not.toContainText('Watch');
 
-  // The covers: the soul opens beside the chat too, the memory its own page.
+  // The covers: the soul and the memory open beside the chat too.
   await editor.getByRole('button', { name: 'Close the file' }).click();
   await panel.getByRole('button', { name: /^Soul/ }).click();
   await page
     .getByRole('region', { name: 'SOUL.md' })
     .getByRole('button', { name: 'Close the file' })
     .click();
-  await panel.getByRole('link', { name: /^Memory/ }).click();
-  await expect(page).toHaveURL(`/bots/${bot.id}/settings/memory`);
-  await page.goBack();
-  await panel.getByRole('button', { name: 'Files' }).first().click();
+  await panel.getByRole('button', { name: /^Memory/ }).click();
+  const memory = page.getByRole('region', { name: 'MEMORY.md' });
+  await memory.getByRole('button', { name: 'Close the file' }).click();
   await row.click();
 
   // On a phone the file covers the chat, and closing it leads back.
@@ -69,4 +68,93 @@ test("a bot's file is edited beside its chat, and reverted", async ({ page }) =>
   await expect(text).toBeInViewport();
   await editor.getByRole('button', { name: 'Close the file' }).click();
   await expect(page.locator('[data-slot="chat-face"]')).toBeVisible();
+});
+
+/**
+ * The memory typed as a document, over facts the API keeps apart. What breaks
+ * this: a line that does not reach its fact, a line left in the draft after a
+ * save, or a fact the bot changed meanwhile written over without a word.
+ */
+test("a bot's memory is edited as a document", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = await provisionedUser('botmemory');
+  await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Juno', provider: 'glm' } })
+  ).json()) as { id: string };
+  const memoryUrl = `/api/v1/bots/${bot.id}/memory`;
+  const read = async () =>
+    (await (await owner.api.get(memoryUrl)).json()) as {
+      id: string;
+      content: string;
+      tier: string;
+    }[];
+  for (const content of ['Ships on Fridays.', 'Likes small changes.'])
+    await owner.api.post(memoryUrl, { data: { content } });
+  await signInAs(page, owner.user);
+  await page.goto(`/bots/${bot.id}`);
+
+  await page.getByRole('button', { name: 'Files' }).click();
+  await page.getByRole('button', { name: /^Memory/ }).click();
+  const editor = page.getByRole('region', { name: 'MEMORY.md' });
+  const lines = editor.getByRole('textbox');
+  await expect(lines).toHaveCount(2);
+  await lines.first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Reviews in the morning.');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(', never later.');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(editor.getByText('Saved · 3 facts')).toBeVisible();
+  const after = await read();
+  expect(after.map(({ content }) => content)).toEqual([
+    'Reviews in the morning.',
+    'Likes small changes.',
+    'Ships on Fridays, never later.',
+  ]);
+
+  // The same fact changes elsewhere before the save: nothing is written until the person says whose words stay.
+  const shipping = after[2]?.id;
+  await lines.last().fill('Ships on Mondays.');
+  await owner.api.patch(`${memoryUrl}/${shipping}`, { data: { content: 'Ships on Tuesdays.' } });
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor.getByRole('alert')).toContainText('A fact you changed reads differently now');
+  await expect(editor.getByText('Now reads: “Ships on Tuesdays.”')).toBeVisible();
+  expect((await read())[2]?.content).toBe('Ships on Tuesdays.');
+  await editor.getByRole('button', { name: 'Save mine' }).click();
+  await expect(editor.getByText('Saved · 3 facts')).toBeVisible();
+  expect((await read())[2]?.content).toBe('Ships on Mondays.');
+
+  // Or the bot's words are taken, which leaves nothing to save.
+  await lines.last().fill('Ships on Sundays.');
+  await owner.api.patch(`${memoryUrl}/${shipping}`, { data: { content: 'Ships on Wednesdays.' } });
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await editor.getByRole('button', { name: 'Use the new ones' }).click();
+  await expect(lines.last()).toHaveValue('Ships on Wednesdays.');
+  await expect(editor.getByText('Saved · 3 facts')).toBeVisible();
+
+  // A line goes to the other part and stays there.
+  await lines.last().click();
+  await editor.getByRole('button', { name: 'Noted along the way' }).click();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(editor.getByText('Saved · 3 facts')).toBeVisible();
+  expect((await read()).find(({ id }) => id === shipping)?.tier).toBe('log');
+
+  const menu = editor.getByRole('button', { name: 'More about this file' });
+  await menu.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Learn automatically' }).click();
+  await expect
+    .poll(
+      async () => (await (await owner.api.get(`/api/v1/bots/${bot.id}`)).json()).learnAutomatically,
+    )
+    .toBe(false);
+  await page.keyboard.press('Escape');
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Clear all…' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Clear all' }).click();
+  await expect(editor.getByText('Saved · 0 facts')).toBeVisible();
+  expect(await read()).toEqual([]);
 });

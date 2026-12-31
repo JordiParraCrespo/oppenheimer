@@ -28,6 +28,8 @@ export const botsKeys = {
     [...botsKeys.documents(id), name, 'save'] as const,
   memory: (id: string) => [...botsKeys.detail(id), 'memory'] as const,
   memoryList: (id: string) => [...botsKeys.memory(id), 'list'] as const,
+  /** A save of the memory on its way, as `documentSave` is one of a file. */
+  memorySave: (id: string) => [...botsKeys.memory(id), 'save'] as const,
   memoryDream: (id: string) => [...botsKeys.memory(id), 'dream'] as const,
   // What every bot of the reader's knows about them (Settings → Memory):
   // apart from any one bot's, so a write to a fact about them refreshes both.

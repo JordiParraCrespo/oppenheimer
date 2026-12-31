@@ -77,6 +77,8 @@ import { ReplaceModelProviderKeyCommandHandler } from './commands/replace-model-
 import { ReplaceModelProviderKeyHttpController } from './commands/replace-model-provider-key/replace-model-provider-key.http.controller';
 import { RevertBotDocumentCommandHandler } from './commands/revert-bot-document/revert-bot-document.command-handler';
 import { RevertBotDocumentHttpController } from './commands/revert-bot-document/revert-bot-document.http.controller';
+import { SaveBotMemoryCommandHandler } from './commands/save-bot-memory/save-bot-memory.command-handler';
+import { SaveBotMemoryHttpController } from './commands/save-bot-memory/save-bot-memory.http.controller';
 import { SetDefaultModelProviderCommandHandler } from './commands/set-default-model-provider/set-default-model-provider.command-handler';
 import { SetDefaultModelProviderHttpController } from './commands/set-default-model-provider/set-default-model-provider.http.controller';
 import { StartChatgptLoginCommandHandler } from './commands/start-chatgpt-login/start-chatgpt-login.command-handler';
@@ -190,6 +192,7 @@ const httpControllers = [
   UpdatePersonAboutHttpController,
   CreateBotMemoryFactHttpController,
   ClearBotMemoryHttpController,
+  SaveBotMemoryHttpController,
   UpdateBotMemoryFactHttpController,
   DeleteBotMemoryFactHttpController,
   FindBotSkillsHttpController,
@@ -233,6 +236,7 @@ const commandHandlers: Provider[] = [
   UpdateBotMemoryFactCommandHandler,
   DeleteBotMemoryFactCommandHandler,
   ClearBotMemoryCommandHandler,
+  SaveBotMemoryCommandHandler,
   UpdatePersonAboutCommandHandler,
   CreateBotSkillCommandHandler,
   UpdateBotSkillCommandHandler,
