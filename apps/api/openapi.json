@@ -16730,7 +16730,7 @@
         ]
       },
       "patch": {
-        "description": "Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.",
+        "description": "Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. `after` names the line that one stands under in the document, null for the top. A changed line without it, or whose `after` is not there, stays where it is; an added one goes on top. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.",
         "operationId": "saveBotMemory",
         "parameters": [
           {
@@ -16830,7 +16830,7 @@
     },
     "/api/v1/bots/{id}/memory/page": {
       "get": {
-        "description": "Newest first: the bot's own facts, and the facts about its owner that their other bots keep. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "description": "The bot's own facts, and the facts about its owner that their other bots keep. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
         "operationId": "findBotMemoryPage",
         "parameters": [
           {
@@ -16861,6 +16861,19 @@
             "schema": {
               "minLength": 1,
               "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "`newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.",
+            "schema": {
+              "enum": [
+                "newest",
+                "placed"
+              ],
               "type": "string"
             }
           }
@@ -43883,6 +43896,12 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                },
+                "after": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "nullable": true
                 }
               },
               "required": [
@@ -43915,6 +43934,13 @@
                     "profile",
                     "log"
                   ]
+                },
+                "after": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "default": null,
+                  "nullable": true
                 }
               },
               "required": [

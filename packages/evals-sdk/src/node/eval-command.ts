@@ -14,7 +14,7 @@ import { arg, type EvalFlags, refuseOtherFlags } from './flags';
 import { writeReport } from './report';
 
 export interface EvalCommand<C extends { id: string }, V, T, N extends string>
-  extends Omit<EvalSpec<C, V, T, N>, 'runs'> {
+  extends Omit<EvalSpec<C, V, T, N>, 'runs' | 'onRun'> {
   /** The eval's folder: its report goes to `reports/` in it. */
   dir: string;
   /** What ran it, printed and kept in the report: the model, the engine. */
@@ -101,7 +101,16 @@ async function run<C extends { id: string }, V, T, N extends string>(
     console.log(`judge: ${proof.read}/${proof.read} examples read right`);
   }
 
-  const result = await runEval({ ...command, cases, runs });
+  const startedAt = new Date();
+  const report = (data: object) =>
+    writeReport(command.dir, { ...command.about, runs, ...data }, startedAt);
+  // After each run, so that one that is stopped leaves what it paid for.
+  const ended: Run<T>[] = [];
+  const onRun = (run: Run<T>) => {
+    ended.push(run);
+    report({ verdict: 'unfinished', results: ended });
+  };
+  const result = await runEval({ ...command, cases, runs, onRun });
   const width = Math.max(...result.caseIds.map((id) => id.length));
   const verdicts = {} as Record<N, CaseVerdict[]>;
   for (const variant of result.variants) {
@@ -138,9 +147,7 @@ async function run<C extends { id: string }, V, T, N extends string>(
       `${after} is ${words[comparison.outcome]} ${before}${comparison.worse.length ? `; it now fails ${comparison.worse.join(', ')}` : ''}.`,
     );
   }
-  console.log(
-    `Report: ${writeReport(command.dir, { ...command.about, runs, verdict, verdicts, comparison, results: result.runs })}`,
-  );
+  console.log(`Report: ${report({ verdict, verdicts, comparison, results: result.runs })}`);
   return exitCodeOf(verdict, comparison);
 }
 

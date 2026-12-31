@@ -39,7 +39,7 @@ type DreamRow = Pick<
   | 'note'
   | 'createdAt'
   | 'undoneAt'
-> & { outputFactIds?: string[]; snapshot?: unknown[] };
+> & { outputFactIds?: string[]; snapshot?: string | null };
 
 /**
  * A bot's latest dream and the rewrite it stands for. Every write locks the
@@ -104,8 +104,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       if (!sameFacts(own, dream.read)) return 'changed' as const;
       if (current.length - own.length + dream.facts.length > max) return 'changed' as const;
       const readIds = dream.read.map((fact) => fact.id);
-      const outputs = dream.facts.map((fact) => ({ ...fact, id: randomUUID() }));
-      const outputIds = outputs.map((fact) => fact.id);
+      const outputs = dream.facts.map((fact) => ({ ...fact, id: fact.keeps ?? randomUUID() }));
+      const outputIds = outputs.filter((fact) => !fact.keeps).map((fact) => fact.id);
       // The record reads the facts it replaces as they stand, so it goes before the swap.
       await this.recordDream(manager, dream, readIds, outputIds);
       await this.facts.swapWithin(manager, dream, readIds, outputs);
@@ -117,14 +117,14 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     return this.outbox.transaction(async (manager) => {
       if (!(await this.lockBot(manager, organizationId, botId))) return null;
       const [row]: DreamRow[] = await manager.query(
-        `SELECT ${DREAM_COLUMNS}, "outputFactIds", snapshot FROM bot_memory_dream
+        `SELECT ${DREAM_COLUMNS}, "outputFactIds", snapshot::text AS snapshot FROM bot_memory_dream
           WHERE "organizationId" = $1 AND "botId" = $2 AND id IS NOT NULL AND "undoneAt" IS NULL`,
         [organizationId, botId],
       );
       if (!row) return null;
       const bot = { organizationId, botId };
       await this.facts.takeBackWithin(manager, bot, row.outputFactIds ?? []);
-      await this.facts.restoreWithin(manager, bot, row.snapshot ?? []);
+      await this.facts.restoreWithin(manager, bot, row.snapshot ?? '[]');
       await this.facts.trimWithin(manager, bot, max);
       const [[undone]]: [DreamRow[], number] = await manager.query(
         `UPDATE bot_memory_dream SET "undoneAt" = now(), "updatedAt" = now()
@@ -240,7 +240,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   /**
    * Every fact of the bot, locked: an edit or a forget (which do not take the
    * bot's lock) either committed before and is seen here, or waits until the
-   * dream's write is done and then finds its fact gone.
+   * dream's write is done and then finds its fact gone,
+   * or left as it was and writes it.
    */
   private lockFacts(
     manager: EntityManager,

@@ -158,6 +158,29 @@ const LISTS: Record<string, ListCase> = {
       [organizationId],
     ],
   },
+  // Against their dates, where a page read by them would come out.
+  'bot memory, as placed': {
+    path: ({ botId }) => `/bots/${botId}/memory/page?order=placed`,
+    // Every other fact is about the person, kept by another bot of theirs.
+    seed: ({ organizationId, id, botId }, from, to) => [
+      [
+        `INSERT INTO bot (id, "organizationId", name, "createdByUserId")
+         VALUES (md5($1 || 'sibling')::uuid, $1::uuid, 'Sibling', $2) ON CONFLICT DO NOTHING`,
+        [organizationId, id],
+      ],
+      [
+        `INSERT INTO bot_memory_fact ("organizationId", "botId", content, scope, "createdAt", position)
+         SELECT $1::uuid, CASE WHEN g % 2 = 0 THEN $2::uuid ELSE md5($1 || 'sibling')::uuid END, 'fact ' || g,
+                CASE WHEN g % 2 = 0 THEN 'bot' ELSE 'person' END, ${AT}, g / 3 + 0.5
+           FROM generate_series($3::int, $4::int) g`,
+        [organizationId, botId, from, to],
+      ],
+    ],
+    expected: ({ organizationId }) => [
+      `SELECT id AS key FROM bot_memory_fact WHERE "organizationId" = $1 ORDER BY position DESC, id DESC`,
+      [organizationId],
+    ],
+  },
   'Slack apps': {
     path: () => '/slack/accounts/page',
     seed: (person, from, to) => [

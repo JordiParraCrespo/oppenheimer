@@ -35,5 +35,10 @@ export function evalRepository(t, { paths, commands }) {
     write(`bin/${name}`, `#!/bin/sh\n${script}\n`);
     chmodSync(join(bin, name), 0o755);
   }
-  return { root, write, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
+  const as = ['-c', 'user.name=eval', '-c', 'user.email=eval@local', '-c', 'commit.gpgsign=false'];
+  const commit = () => {
+    execFileSync('git', ['add', '.'], { cwd: root });
+    execFileSync('git', [...as, 'commit', '--quiet', '--message', 'the start'], { cwd: root });
+  };
+  return { root, write, commit, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
 }
