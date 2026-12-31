@@ -14,10 +14,6 @@ import type {
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { AutomationErrors } from '../../../automations/domain/automations.errors';
-import { BotErrors } from '../../../bots/domain/bots.errors';
-import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
-import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import {
   ALLOWED_BY_DATA_KEY,
   askedForApproval,
@@ -69,6 +65,7 @@ import type { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import type { BotRuleReviewer } from '../approvals/bot-rule-reviewer.factory';
+import { causeOfError } from './bot-error-cause.policy';
 
 /**
  * What a tool's call acts with: the owner's scope, the bot, the turn, the
@@ -968,50 +965,10 @@ function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   const content = describeToolFailure(error, context);
   const rateLimit = upstreamRateLimitOf(error);
   if (rateLimit) return { content, isError: true, rateLimit };
-  const cause = causeOfError(error);
+  if (error instanceof BotToolRefusal) return { content, isError: true };
+  const cause =
+    error instanceof BotToolUnconfirmed ? causeOf('commentUnconfirmed') : causeOfError(error);
   return cause ? toolError(content, cause) : { content, isError: true };
-}
-
-/**
- * Errors whose own words in the console would mislead here (they speak of a
- * page the reader has open, a file, a try again), or that it has none for. The
- * modules this one does not import are named by their code; the spec holds each
- * to its error.
- */
-const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
-  // The Plan's: a move the board outran, and an edit of an older version.
-  TASKS_006: causeOf('changedMeanwhile'),
-  TASKS_008: causeOf('changedMeanwhile'),
-  [BotErrors.DOCUMENT_CONFLICT.code]: causeOf('changedMeanwhile'),
-  [BotErrors.MEMORY_CONFLICT.code]: causeOf('changedMeanwhile'),
-  [AutomationErrors.VERSION_CONFLICT.code]: causeOf('changedMeanwhile'),
-  'GENERIC.VERSION_CONFLICT': causeOf('changedMeanwhile'),
-  // A session stopped, and one whose host went offline: the console says both of a file.
-  SESSIONS_014: causeOf('sessionStopped'),
-  SESSIONS_016: causeOf('sessionHostOffline'),
-  'GENERIC.NOT_FOUND': causeOf('notFound'),
-  'GENERIC.ARGUMENT_INVALID': causeOf('inputInvalid'),
-  'GENERIC.ARGUMENT_NOT_PROVIDED': causeOf('inputInvalid'),
-  'GENERIC.ARGUMENT_OUT_OF_RANGE': causeOf('inputInvalid'),
-  // Said of a send with no answer from its host; one the host refused carries its `upstreamCode`.
-  [TelegramErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
-  [WhatsappErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
-};
-
-/**
- * An error as a code, or null when only its own words say it: a tool's
- * refusal, or what a host or a system answered.
- */
-function causeOfError(error: unknown): BotStepCause | null {
-  if (error instanceof BotToolRefusal) return null;
-  if (error instanceof BotToolUnconfirmed) return causeOf('commentUnconfirmed');
-  if (error instanceof AppError && (error.upstreamMessage || error.extensions.upstreamCode)) {
-    return null;
-  }
-  if (error instanceof AppError || error instanceof ExceptionBase) {
-    return CAUSE_BY_ERROR[error.code] ?? causeOf('catalogError', { error: error.code });
-  }
-  return causeOf('unexpected');
 }
 
 /**
