@@ -30,7 +30,7 @@ export interface EvalCommand<C extends { id: string }, V, T, N extends string>
   prove?: () => Promise<JudgeProof<unknown, unknown>>;
   /** Two of the variants to set against each other; the eval's own verdict is then `after`'s. */
   compare?: { before: NoInfer<N>; after: NoInfer<N> };
-  /** What a case's line says of its runs beside how many were right, and the last line of them all. */
+  /** What a case's line says of its runs beside how many were right, and the totals' line of all of them. */
   summary?(runs: Run<T>[]): string;
   /** What a run's line shows of its turn. */
   show?(turn: T, item: C): string;

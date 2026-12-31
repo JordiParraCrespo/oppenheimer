@@ -227,9 +227,9 @@ export function rootManifestChange(before, after) {
 }
 
 /**
- * What the frontend audit eval's `--validate` runs: its cases, and the checks
- * it holds them to. The console's code moving under a case is caught by the
- * scheduled run on main.
+ * What the frontend audit eval's `validate.mjs` runs: its cases, the checks
+ * it holds them to, and the scripts that make its worktree. The console's code
+ * moving under a case is caught by the scheduled run on main.
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,

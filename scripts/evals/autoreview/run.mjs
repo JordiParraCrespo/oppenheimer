@@ -28,16 +28,16 @@ class Autoreview extends ReviewEval {
   flags = { bundles: 'boolean', concurrency: 'string' };
   timeoutMinutes = 20;
   tools = [...this.tools, 'Bash(git grep:*)'];
-  parallel = Number(arg('concurrency') ?? DEFAULT_CONCURRENCY);
 
-  constructor(dir) {
-    super(dir);
+  async run() {
+    this.parallel = Number(arg('concurrency') ?? DEFAULT_CONCURRENCY);
     const { cases, bundles } = loadCases();
     const lone = cases.map(alone);
     const bundled = bundles.map((bundle) => together(bundle, cases));
     // A saved report may be of either.
     if (arg('grade')) this.cases = [...lone, ...bundled];
     else this.cases = flag('bundles') ? bundled : lone;
+    await super.run();
   }
 
   /** In a worktree of its own, beside the others. */

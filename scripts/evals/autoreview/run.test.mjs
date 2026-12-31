@@ -28,6 +28,7 @@ test('a planted case passes only on a P0/P1 finding, on its file, that names the
     summary: 'slice can split a surrogate pair; jsonb refuses it',
   };
   assert.equal(grade(planted, reviewIn(answer([hit]))).isRight, true);
+  assert.equal(grade(planted, reviewIn(answer([{ ...hit, priority: 'P0' }]))).isRight, true);
   assert.equal(grade(planted, reviewIn(answer([{ ...hit, priority: 'P2' }]))).isRight, false);
   assert.equal(
     grade(planted, reviewIn(answer([{ ...hit, file: 'apps/api/src/other.ts' }]))).isRight,
@@ -55,6 +56,16 @@ test('a decoy passes with no P0/P1 on its files, and fails with one', () => {
     grade(decoy, reviewIn(answer([{ priority: 'P1', file, summary: 'x' }]))).isRight,
     false,
   );
+});
+
+test('a P0 on a decoy is wrong too', () => {
+  const p0 = answer([{ priority: 'P0', file, summary: 'x' }]);
+  assert.equal(grade(byId('surrogate-cut-ok'), reviewIn(p0)).isRight, false);
+});
+
+test("the console's cases and bundle are among them", () => {
+  assert.ok(byId('draft-lost-on-error'));
+  assert.ok(bundles.some(({ id }) => id === 'console'));
 });
 
 test('an answer with no JSON block is no review', () => {

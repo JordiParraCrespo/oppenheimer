@@ -59,12 +59,16 @@ the old brief missed bugs (`RESULTS.md`).
 
 Grading:
 
-- a planted case passes when a `P0` or `P1` finding sits on one of the files
-  in its `expect.files` and its summary matches `expect.match`;
-- a decoy passes when no `P0` or `P1` finding sits on any of its files;
-- an answer with no JSON block is unparsed, which is a failure.
+There is a check for each case on the branch:
 
-The last line has the totals: "caught n/m, decoys clean n/m".
+- a planted one's is right when a `P0` or `P1` finding sits on one of the files
+  in its `expect.files` and its summary matches `expect.match`;
+- a decoy's is right when no `P0` or `P1` finding sits on any of its files;
+- without a JSON block in the answer every check is wrong.
+
+A run is right when all its checks are, so a bundle's needs every one of its cases.
+A case or a bundle passes when more than half of its runs are right. The line before
+the report's path has the totals: "caught n/m, decoys clean n/m" and the cost.
 
 Run it when the autoreview brief, its hunt list, or the rules it points at
 (`edge-cases.md`, `client-state.md`, the concurrency and scope sections)

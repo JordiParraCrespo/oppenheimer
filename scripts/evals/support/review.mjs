@@ -1,8 +1,8 @@
 const FENCE = '```';
 
 /**
- * What a reviewer ends its answer with: the last fenced `json` block that has `findings`, or the
- * whole answer. Null where there is none.
+ * What a reviewer ends its answer with: the last fenced `json` block, or the whole answer. Null
+ * where neither has `findings`.
  */
 export function reviewIn(answer) {
   if (!answer) return null;

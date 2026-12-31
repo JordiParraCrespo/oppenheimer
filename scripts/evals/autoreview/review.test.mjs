@@ -3,81 +3,100 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { evalRepository } from '../support/repository.mjs';
-import { gradeTurns, missedIn, runEval } from '../support/run-eval.mjs';
+import {
+  gradeTurns,
+  LOOKING_REVIEWER,
+  missedIn,
+  runEval,
+  seenIn,
+  turnsThatSay,
+} from '../support/run-eval.mjs';
 import { caseFiles, loadCases } from './cases.mjs';
 
 const FOLDER = 'scripts/evals/autoreview';
 const { cases, bundles } = loadCases();
 const byId = (id) => cases.find((each) => each.id === id);
 
-/** Its answer is what it was asked and what is in its checkout. It takes long enough to have another beside it. */
-const REVIEWER = `
-sleep 1
-node -e '
-const { execFileSync } = require("node:child_process");
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
-const [base, head] = process.argv[1].match(/\\b[0-9a-f]{40}\\b/g);
-const result = JSON.stringify({
-  at: process.cwd(), prompt: process.argv[1], base: git("log", "-1", "--format=%s", base),
-  isHead: head === git("rev-parse", "HEAD"), commit: git("log", "-1", "--format=%s"),
-  files: git("diff", "--name-only", base, head).split("\\n"),
-  hasEvals: require("node:fs").existsSync("scripts/evals"),
-});
-console.log(JSON.stringify({ type: "result", total_cost_usd: 0.5, num_turns: 1, result }));
-' "$2"`;
-
-function reviewed(t, ...args) {
-  const repository = evalRepository(t, { paths: [FOLDER], commands: { claude: REVIEWER } });
+function repositoryWith(t, claude = LOOKING_REVIEWER) {
+  const repository = evalRepository(t, { paths: [FOLDER], commands: { claude } });
+  repository.write('version', 'first');
   repository.commit();
-  const ran = runEval(repository, FOLDER, ...args);
-  assert.equal(ran.status, 1, ran.stderr);
-  const answers = ran.report.results.map(({ turn }) => JSON.parse(turn.agent.result));
-  return { ...ran, answers, root: repository.root };
+  return repository;
 }
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+const worktreesOf = ({ root }) => git(root, 'worktree', 'list').split('\n').length - 1;
 
 test('each reviewer reads the case in a worktree of its own, on the code that is older', (t) => {
   const { task, commit } = byId('rename-leaves-a-caller');
-  const { answers, root } = reviewed(t, '--case', 'rename-leaves-a-caller', '--runs', '2');
-  assert.equal(new Set(answers.map(({ at }) => at)).size, 2);
-  for (const answer of answers) {
-    assert.ok(answer.prompt.includes(`The task, as the user asked it: ${task}\n`));
-    assert.deepEqual(answer.files, caseFiles('rename-leaves-a-caller'));
-    const { isHead, hasEvals } = answer;
+  const repository = repositoryWith(t);
+  const args = ['--case', 'rename-leaves-a-caller', '--runs', '2'];
+  const seen = seenIn(runEval(repository, FOLDER, ...args));
+  assert.equal(new Set(seen.map(({ at }) => at)).size, 2);
+  const [one, two] = seen;
+  assert.ok(one.started < two.ended && two.started < one.ended, 'one waited for the other');
+  for (const { prompt, files, before, commits, isHead, hasEvals } of seen) {
+    assert.ok(prompt.includes(`The task, as the user asked it: ${task}\n`));
+    assert.deepEqual(files, caseFiles('rename-leaves-a-caller'));
     assert.deepEqual(
-      { base: answer.base, commit: answer.commit, isHead, hasEvals },
-      { base: 'feat: earlier work', commit, isHead: true, hasEvals: false },
+      { before, commits, isHead, hasEvals },
+      { before: 'feat: earlier work', commits: commit, isHead: true, hasEvals: false },
     );
   }
-  const worktrees = execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' });
-  assert.equal(worktrees.trim().split('\n').length, 1);
+  assert.equal(worktreesOf(repository), 0);
+
+  const [first, second] = seenIn(runEval(repository, FOLDER, ...args, '--concurrency', '1'));
+  assert.ok(first.ended <= second.started);
 });
 
-test('--bundles lands the cases of a bundle as one branch, with a check for each', (t) => {
+test('--ref has the reviewer read the rules of that commit, and it may change nothing', (t) => {
+  const repository = repositoryWith(t);
+  const first = git(repository.root, 'rev-parse', 'HEAD');
+  repository.write('version', 'second');
+  repository.commit();
+  const args = ['--case', 'surrogate-cut', '--runs', '1'];
+  const [seen] = seenIn(runEval(repository, FOLDER, ...args, '--ref', first));
+  assert.equal(seen.version, 'first');
+  assert.match(seen.args.at(-1), /Bash\(git show:\*\).*Bash\(git grep:\*\)/);
+  assert.doesNotMatch(seen.args.join(' '), /Edit|Write/);
+});
+
+test('a worktree is gone after a reviewer that failed', (t) => {
+  const repository = repositoryWith(t, 'exit 1');
+  const { status } = runEval(repository, FOLDER, '--case', 'surrogate-cut', '--runs', '1');
+  assert.equal(status, 2);
+  assert.equal(worktreesOf(repository), 0);
+});
+
+test('a flag without its value is no failure of the reviewer', (t) => {
+  const repository = repositoryWith(t);
+  for (const args of [['--concurrency'], ['--concurrency', '0'], ['--grade']])
+    assert.equal(runEval(repository, FOLDER, ...args).status, 2, args.join(' '));
+});
+
+test('--bundles lands the cases of a bundle as one branch', (t) => {
   const bundle = bundles.find(({ id }) => id === 'api-a');
-  const { answers, report } = reviewed(t, '--bundles', '--case', 'api-a', '--runs', '1');
-  assert.deepEqual(answers[0].files, bundle.cases.flatMap(caseFiles).sort());
-  assert.equal(answers[0].commit, bundle.commit);
-  assert.deepEqual(
-    report.results[0].checks.map(({ name }) => name.split(' ').at(-1)),
-    bundle.cases,
-  );
+  const ran = runEval(repositoryWith(t), FOLDER, '--bundles', '--case', 'api-a', '--runs', '1');
+  const [{ files, commits }] = seenIn(ran);
+  assert.deepEqual(files, bundle.cases.flatMap(caseFiles).sort());
+  assert.equal(commits, bundle.commit);
 });
 
-const turnThatSays = (findings) => ({
-  agent: { seconds: 1, result: `\`\`\`json\n${JSON.stringify({ findings })}\n\`\`\`` },
-});
 const [file] = byId('surrogate-cut').expect.files;
-const CUT = { priority: 'P1', file, summary: 'a surrogate pair is split' };
+const CUT = { findings: [{ priority: 'P1', file, summary: 'a surrogate pair is split' }] };
+const NOTHING = { findings: [] };
+const graded = (t, id, ...turns) => gradeTurns(t, FOLDER, id, turns);
 
-test('the last line counts the defects caught and the decoys left alone', (t) => {
-  const graded = (id, ...turns) => gradeTurns(t, FOLDER, id, turns);
-  const caught = graded('surrogate-cut', turnThatSays([CUT]), turnThatSays([]), {
-    agent: { seconds: 1, result: 'CLEAN' },
-  });
-  assert.match(caught.stdout, /\. caught 1\/3, decoys clean 0\/0$/m);
+test('the totals count the defects caught, the decoys left alone and the cost', (t) => {
+  const silent = { agent: { seconds: 1, result: 'CLEAN' } };
+  const caught = graded(t, 'surrogate-cut', ...turnsThatSay(CUT, NOTHING), silent);
+  assert.match(caught.stdout, /\. caught 1\/3, decoys clean 0\/0, \$1\.00$/m);
   assert.match(missedIn(caught)[2]['catches surrogate-cut'].why, /no JSON block/);
-  const accused = graded('surrogate-cut-ok', turnThatSays([CUT]), turnThatSays([]));
-  assert.match(accused.stdout, /\. caught 0\/0, decoys clean 1\/2$/m);
+  const accused = graded(t, 'surrogate-cut-ok', ...turnsThatSay(CUT, NOTHING));
+  assert.match(accused.stdout, /\. caught 0\/0, decoys clean 1\/2, /m);
   assert.match(missedIn(accused)[0]['leaves alone surrogate-cut-ok'].why, /surrogate pair/);
-  assert.equal(graded('api-a', turnThatSays([CUT])).report.results[0].checks.length, 6);
+});
+
+test('a finding on one case of a bundle says nothing of the others', (t) => {
+  const ran = graded(t, 'api-a', ...turnsThatSay(CUT));
+  assert.match(ran.stdout, /\. caught 1\/4, decoys clean 2\/2, /m);
 });

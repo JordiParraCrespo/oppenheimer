@@ -523,7 +523,8 @@ test('a change to the console alone runs the tests it reaches, not the whole sui
   assert.ok(step(plan(affected('@oppenheimer/web')), 'test/turbo test'));
   // The audit eval still waits for whichever unit tests there are.
   const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
-  const { after } = step(audited, 'evals/Frontend audit eval fixtures');
+  const { after, args: fixtures } = step(audited, 'evals/Frontend audit eval fixtures');
+  assert.deepEqual(fixtures, ['scripts/evals/frontend-audit/validate.mjs']);
   assert.deepEqual(after, [PUSH_READY, 'test/Console tests the change reaches']);
 });
 

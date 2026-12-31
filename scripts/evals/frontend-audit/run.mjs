@@ -16,6 +16,7 @@
 // The ways to run it are in `../support/case-eval.mjs`; `validate.mjs` holds
 // the cases to the console as it is.
 import { check } from '@oppenheimer/evals-sdk';
+import { counted } from '../../lib/text.mjs';
 import { reviewIn } from '../support/review.mjs';
 import { ReviewEval } from '../support/review-eval.mjs';
 import { Worktree } from '../support/worktree.mjs';
@@ -50,13 +51,13 @@ class FrontendAudit extends ReviewEval {
 
   checks({ agent }, item) {
     const audit = reviewIn(agent.result);
-    if (!audit) return [check('ends with the JSON block', false)];
-    const { expected, noise } = grade(item, audit, this.tolerate);
+    const { expected, noise } = grade(item, audit ?? { findings: [] }, this.tolerate);
     const said = noise.map((n) => `${n.rule} ${n.severity} on ${n.file}: ${n.summary ?? ''}`);
-    return [
-      ...expected.map(({ rule, file, isFound }) => check(`finds ${rule} on ${file}`, isFound)),
-      check(NO_NOISE, noise.length === 0, said.join('\n')),
-    ];
+    const finds = expected.map(({ rule, file, isFound }) =>
+      check(`finds ${rule} on ${file}`, isFound),
+    );
+    if (!audit) return [check('ends with the JSON block', false), ...finds];
+    return [...finds, check(NO_NOISE, noise.length === 0, said.join('\n'))];
   }
 
   summary(runs) {
@@ -64,7 +65,7 @@ class FrontendAudit extends ReviewEval {
     const found = checks.filter(({ name }) => name.startsWith('finds '));
     const isRight = ({ answer }) => answer === 'right';
     const noisy = checks.filter((each) => each.name === NO_NOISE && !isRight(each));
-    return `found ${found.filter(isRight).length}/${found.length}, noise in ${noisy.length} runs`;
+    return `found ${found.filter(isRight).length}/${found.length}, noise in ${counted(noisy.length, 'run')}`;
   }
 
   show(turn, item) {

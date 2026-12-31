@@ -45,7 +45,7 @@ class SavedTurns {
  * The options are in `agent-eval.mjs`.
  */
 export class CaseEval extends AgentEval {
-  /** How many cases at once. More than one needs a checkout for each. */
+  /** How many runs at once, those of one case included. More than one needs a checkout for each. */
   parallel = 1;
 
   constructor(dir) {

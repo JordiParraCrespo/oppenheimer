@@ -6,7 +6,7 @@ routine runs, so this is how a change to it gets measured before it ships.
 
 A case in `cases.json` is a small change to `apps/web`: the files under
 `cases/<id>/`, laid over the repo at their own paths and committed on top of
-HEAD in a throwaway worktree. The auditor then runs exactly what the routine
+`--ref` (default `HEAD`) in a throwaway worktree. The auditor then runs exactly what the routine
 runs, in diff mode against the commit before the case, with `scripts/evals`
 removed so the expectations are out of its reach. A case plants the breaks that
 its `expect` names. One that names none is a decoy, the same kind of code done
@@ -20,6 +20,7 @@ node scripts/evals/frontend-audit/validate.mjs              # the fixtures, no a
 node --test scripts/evals/frontend-audit/practices.test.mjs # the practices' part of it, in seconds
 node scripts/evals/frontend-audit/run.mjs [--case <id>]     # the agent (default claude-sonnet-5-5)
 node scripts/evals/frontend-audit/run.mjs --runs 3          # each case three times
+node scripts/evals/frontend-audit/run.mjs --ref origin/main # the same cases, main's skill and rules
 node scripts/evals/frontend-audit/run.mjs --grade <report>  # re-grade a saved report
 ```
 
@@ -52,7 +53,7 @@ Grading:
   the codebase's.
 - A run is right with full recall and no noise, and a decoy's with no noise. A case
   passes when more than half of its runs are right. An answer without the JSON block
-  is wrong.
+  is wrong, and finds nothing.
 
 The fixtures are whole files, not patches, so they survive edits to the
 files around them. A fixture that stops typechecking after an API change
