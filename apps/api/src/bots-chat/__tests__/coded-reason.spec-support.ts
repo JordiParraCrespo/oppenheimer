@@ -4,6 +4,10 @@ import {
   stepOutcomeOfData,
 } from '../domain/messages/bot-step-outcome.policy';
 
+/** The code and values of why a call did not do its work. */
+export const codedCause = (data: Record<string, string> | undefined) =>
+  stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.cause;
+
 /**
  * Why a call did not do its work, as the chat stores it, once it is known to
  * be there as a code too. A tool that hands over English alone leaves a

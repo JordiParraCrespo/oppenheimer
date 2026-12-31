@@ -2,7 +2,7 @@ import { BOT_STEP_CAUSES, type BotStepCause } from '@oppenheimer/shared/schemas/
 import es from '@oppenheimer/translations/es/index.json';
 import i18next, { type TFunction } from 'i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { causeText } from '../lib/cause-text';
+import { causeText, chatCauseFormat } from '../lib/cause-text';
 
 /**
  * Why a call failed, in the reader's language. What breaks this: an English
@@ -35,6 +35,12 @@ describe('causeText', () => {
   it('says when a limit lifts in the reader’s own time', () => {
     const values = { system: 'Gmail', until: '2026-12-31T14:05:00.000Z' };
     expect(said({ code: 'rateLimited', values })).toContain('(hasta: 15:05)');
+  });
+
+  it('writes a time and a date in the reader’s own way', () => {
+    const at = new Date(2027, 0, 1, 15, 5);
+    expect(chatCauseFormat('es').time(at)).toBe('15:05');
+    expect(chatCauseFormat('es').day(at)).toBe('1 ene 2027');
   });
 
   it('says a day as a date', () => {

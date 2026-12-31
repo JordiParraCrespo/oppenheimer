@@ -6,6 +6,7 @@ import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../__tests__/coded-reason.spec-support';
 import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
@@ -22,6 +23,8 @@ import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import {
   type BotToolCallContext,
   type BotToolContext,
+  BotToolRefusal,
+  BotToolUnconfirmed,
   defineBotTool,
   describeToolFailure,
 } from '../tools/bot-tool.factory';
@@ -110,6 +113,36 @@ describe('defineBotTool, a read-only tool', () => {
         run: async () => 'ok',
       }),
     ).toThrow('cannot both ask first and be read-only');
+  });
+});
+
+/**
+ * An error under a step. What breaks this: a send its host never answered,
+ * which may have gone, told in the words of its code alone ("try again").
+ */
+describe('defineBotTool, a call that throws', () => {
+  const CODE = { code: 'TELEGRAM_008', message: 'Not sent', httpStatus: 502 };
+  it.each<[string, Error, string | null]>([
+    ['with nothing to add to its code', new AppError(CODE), 'catalogError'],
+    [
+      'that says the message may still have gone',
+      new AppError(CODE, { detail: 'The message may still have gone.' }),
+      null,
+    ],
+    ['with a system’s own words', new AppError(CODE, { upstreamMessage: 'chat not found' }), null],
+    ['that nobody foresaw', new Error('boom'), 'unexpected'],
+    ['a tool refused with', new BotToolRefusal('Say where.'), null],
+    [
+      'of a write nothing confirmed',
+      new BotToolUnconfirmed('Not confirmed.'),
+      'commentUnconfirmed',
+    ],
+  ])('gives a code to an error %s, or leaves its words: %#', async (_, error, code) => {
+    const { run, call } = setup();
+    run.mockRejectedValueOnce(error);
+    const result = await call({ task: 'deploy' }, { permission: 'full' });
+    expect(result.isError).toBe(true);
+    expect(codedCause(result.data)?.code ?? null).toBe(code);
   });
 });
 

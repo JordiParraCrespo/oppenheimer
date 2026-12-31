@@ -873,7 +873,7 @@ export interface BotApprovalEvent {
   approvalId?: string;
   /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
   reason?: string;
-  /** The same as a code, to say in the reader's language; absent when only the words say it: a system's own, or a tool's refusal. */
+  /** The same as a code, to say in the reader's language; absent when only the words say it: a system's own, a tool's refusal, an error with more to say than its code. */
   cause?: BotStepCause;
   /**
    * Which of an approved call's two lines this is: `started` opens the short

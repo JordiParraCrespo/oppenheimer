@@ -187,7 +187,9 @@ describe('BotMailToolsFactory', () => {
 
     expect(first.content).toContain('<email>\nTotal due: 1,250.00 EUR\n</email>');
     expect(past.content).toMatch(/^Refused: this turn has already opened/);
-    expect(codedReason(past.data)).toContain('attachments one turn may open');
+    expect(codedReason(past.data)).toBe(
+      `Over the ${MAIL_ATTACHMENTS_PER_TURN} attachments one turn may open`,
+    );
     expect(
       execute.mock.calls.filter(([query]) => query instanceof ReadMailAttachmentQuery),
     ).toHaveLength(MAIL_ATTACHMENTS_PER_TURN);

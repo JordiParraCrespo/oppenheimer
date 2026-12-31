@@ -15,7 +15,7 @@ export interface BotStepOutcome {
   kind: BotStepOutcomeKind;
   /** Why it failed, on one line for the person ("Exit code 1"); null when it was asked for. */
   reason: string | null;
-  /** The same as a code, for a client to say in its own language; absent when only the words say it: a system's own, or a tool's refusal. */
+  /** The same as a code, for a client to say in its own language; absent when only the words say it: a system's own, a tool's refusal, an error with more to say than its code. */
   cause?: BotStepCause;
 }
 

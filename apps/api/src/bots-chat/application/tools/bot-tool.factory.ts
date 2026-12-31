@@ -657,7 +657,7 @@ function decidedFirst<Input extends z.ZodType>(
         const call = spec.normalize ? await spec.normalize(parsed.data, context) : parsed.data;
         const traits = traitsOf(asStoredInput(call));
         if (!traits) {
-          throw new BotToolRefusal(promptText('core/tools-toolbox.no-place', { tool: spec.name }));
+          return toEngineResult(noPlace(spec.name));
         }
         const decision = toolDecision(context.permissions, traits, context.permission);
         if (decision === 'off') {
@@ -894,7 +894,7 @@ export class BotToolUnconfirmed extends Error {}
  * the draft, the limit) as the call's data. Every path a call ends on, run,
  * refused or failed, goes through here.
  */
-function toEngineResult(
+export function toEngineResult(
   result: Omit<BotToolResult, 'fix'>,
 ): Awaited<ReturnType<BotEngineTool['run']>> {
   const {
@@ -960,6 +960,10 @@ export const toolTurnedOff = (tool: string) =>
     causeOf('toolOff', { tool }),
   );
 
+/** A call that names no place it runs in, of a tool kept apart per place. */
+export const noPlace = (tool: string) =>
+  toolError(promptText('core/tools-toolbox.no-place', { tool }), causeOf('toolNoPlace'));
+
 /** A failed call: its words, why for the person's chat, and the limit it met when a system was limiting our requests. */
 function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   const content = describeToolFailure(error, context);
@@ -969,10 +973,16 @@ function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   return cause ? toolError(content, cause) : { content, isError: true };
 }
 
-/** An error as a code, or null when only its own words say it: a tool's refusal, or what a system told us. */
+/**
+ * An error as a code, or null when only its own words say it: a tool's
+ * refusal, or an error with something to add to its code (what a host or a
+ * system told us, that a message may still have gone), which the code's words
+ * would hide.
+ */
 function causeOfError(error: unknown): BotStepCause | null {
-  if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return null;
-  if (error instanceof AppError && error.upstreamMessage) return null;
+  if (error instanceof BotToolRefusal) return null;
+  if (error instanceof BotToolUnconfirmed) return causeOf('commentUnconfirmed');
+  if (error instanceof AppError && (error.upstreamMessage || error.detail)) return null;
   if (error instanceof AppError || error instanceof ExceptionBase) {
     return causeOf('catalogError', { error: error.code });
   }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
+import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
@@ -188,6 +189,25 @@ describe('TurnTranscript', () => {
     ]);
     const steps = inserted(writes).flatMap((message) => message.steps);
     expect(steps.map((step) => step.outcome)).toEqual([outcome, null, outcome]);
+  });
+
+  it('says a call the loop guard refused as a code, beside its words', () => {
+    const { writes } = run([
+      { type: 'tool.started', callId: 'a', name: 'search', input: {} },
+      {
+        type: 'tool.finished',
+        callId: 'a',
+        name: 'search',
+        output: 'Not run: same call.',
+        isError: true,
+        data: { [LOOP_GUARD_DATA_KEY]: 'refused' },
+      },
+    ]);
+    expect(inserted(writes)[0]?.steps[0]?.outcome).toEqual({
+      kind: 'failed',
+      reason: 'Not run: same call.',
+      cause: { code: 'loopGuard', values: {} },
+    });
   });
 
   it('keeps the session a call says it started on its step, never read from its words', () => {

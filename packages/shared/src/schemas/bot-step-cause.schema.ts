@@ -114,6 +114,9 @@ export const BOT_STEP_CAUSES = [
   'credentialLacksScope',
   'needsOwner',
   'commentUnconfirmed',
+  'approvalRunning',
+  'loopGuard',
+  'resultNotSaved',
 ] as const;
 export type BotStepCauseCode = (typeof BOT_STEP_CAUSES)[number];
 

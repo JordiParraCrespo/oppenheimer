@@ -55,8 +55,10 @@ import {
   type BotToolFix,
   type BotToolResult,
   inChannel,
+  noPlace,
   ownersOwnTurn,
   raisedCard,
+  toEngineResult,
   toolError,
   toolTurnedOff,
 } from './bot-tool.factory';
@@ -277,8 +279,10 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       return {
         ...tool,
         deferrable: !loaded.has(definition.name),
-        run: async (input, options) =>
-          (await refusalFor(definition, held)) ?? tool.run(input, options),
+        run: async (input, options) => {
+          const refusal = await refusalFor(definition, held);
+          return refusal ? toEngineResult(refusal) : tool.run(input, options);
+        },
       };
     });
   }
@@ -314,10 +318,7 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     // Where the call stands: the tool's, or the place's for a tool kept apart per place.
     const traits = definition.traitsFor(current.input);
     if (!traits) {
-      return toolError(
-        promptText('core/tools-toolbox.no-place', { tool: current.tool }),
-        causeOf('toolNoPlace'),
-      );
+      return noPlace(current.tool);
     }
     // Turned Off while the card waited: the owner's latest word stands.
     if (toolDecision(standing.permissions, traits, standing.preset) === 'off') {

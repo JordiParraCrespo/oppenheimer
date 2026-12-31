@@ -284,6 +284,9 @@ describe('RunApprovedCallCommandHandler', () => {
     await byToken.execute();
     expect(byToken.changeHost).not.toHaveBeenCalled();
     expect(byToken.approval.status).toBe('failed');
+    expect(byToken.effects().continuation?.opening.event).toMatchObject({
+      cause: { code: 'needsOwner' },
+    });
     const byOwner = setup({ tool: 'set_host_settings' });
     await byOwner.execute();
     expect(byOwner.changeHost).toHaveBeenCalledOnce();

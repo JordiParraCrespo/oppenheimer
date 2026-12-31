@@ -262,9 +262,8 @@ describe('BotHostToolsFactory', () => {
     const result = await call('get_session', {
       session_id: '33333333-3333-4333-8333-333333333333',
     });
-    // The code goes to the chat too, which says it in the reader's language.
-    expect(result).toMatchObject({
-      data: { stepOutcome: expect.stringContaining('"error":"SESSIONS_001"') },
+    // It says more than its code, so its words stand: no code goes to the chat.
+    expect(result).toEqual({
       content: 'SESSIONS_001: Session not found. No session with that id',
       isError: true,
     });

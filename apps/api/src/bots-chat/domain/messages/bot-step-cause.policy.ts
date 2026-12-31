@@ -118,6 +118,9 @@ export const CAUSE_WORDS = {
   credentialLacksScope: 'Not run: the API token does not cover {{scope}}',
   needsOwner: 'Not run: this has to be approved signed in to Oppenheimer, not with an API token',
   commentUnconfirmed: 'The comment may already be on GitHub, but nothing confirmed it',
+  approvalRunning: 'Not run yet: the call that was approved is still running',
+  loopGuard: 'Not run: the bot kept making the same call',
+  resultNotSaved: 'What it answered could not be saved',
 } as const satisfies Record<BotStepCauseCode, string>;
 
 /** The names in a sentence's `{{…}}`. */

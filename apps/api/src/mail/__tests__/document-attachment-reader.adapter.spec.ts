@@ -56,6 +56,13 @@ describe('DocumentAttachmentReaderAdapter', () => {
     expect(reading.kind === 'text' && reading.text).toContain('Total due: 1,250.00 EUR');
   });
 
+  // What breaks this: a scanned invoice told as a damaged file.
+  it('says a PDF with no text in it is a scan', async () => {
+    await expect(
+      reader.read({ filename: 'scan.pdf', mimeType: 'application/pdf', bytes: pdfSaying('') }),
+    ).resolves.toMatchObject({ kind: 'unreadable', why: 'scan' });
+  });
+
   // Invoice PDFs map glyphs to U+0000 in their fonts' ToUnicode,
   // and text that keeps those NULs cannot be stored as the bot's tool result.
   it('reads a PDF whose font maps a glyph to NUL without the NUL', async () => {

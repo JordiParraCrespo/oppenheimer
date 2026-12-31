@@ -716,7 +716,10 @@
       "ownerLacksScope": "No se ejecutó: el propietario del bot no tiene el permiso {{scope}}",
       "credentialLacksScope": "No se ejecutó: el token de API no cubre {{scope}}",
       "needsOwner": "No se ejecutó: hay que aprobarlo con la sesión iniciada en Oppenheimer, no con un token de API",
-      "commentUnconfirmed": "Puede que el comentario ya esté en GitHub, pero nada lo confirmó"
+      "commentUnconfirmed": "Puede que el comentario ya esté en GitHub, pero nada lo confirmó",
+      "approvalRunning": "Aún no se ejecutó: la llamada aprobada sigue en marcha",
+      "loopGuard": "No se ejecutó: el bot repetía la misma llamada",
+      "resultNotSaved": "No se pudo guardar lo que respondió"
     }
   },
   "settings": {

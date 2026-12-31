@@ -58,6 +58,10 @@ describe('why GuardedWebPageAdapter had nothing', () => {
     expect(await page(path)).toMatchObject({ kind, cause });
   });
 
+  it('tells the model a page that names no type is unknown', async () => {
+    expect(await page('/untyped')).toMatchObject({ reason: expect.stringContaining('(unknown)') });
+  });
+
   it('when the page never answers', async () => {
     expect(await page('/silent', AbortSignal.timeout(50))).toMatchObject({
       kind: 'failed',

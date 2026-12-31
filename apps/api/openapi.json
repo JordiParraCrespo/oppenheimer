@@ -51340,7 +51340,10 @@
               "ownerLacksScope",
               "credentialLacksScope",
               "needsOwner",
-              "commentUnconfirmed"
+              "commentUnconfirmed",
+              "approvalRunning",
+              "loopGuard",
+              "resultNotSaved"
             ],
             "description": "Which cause."
           },
@@ -51459,7 +51462,10 @@
                   "ownerLacksScope",
                   "credentialLacksScope",
                   "needsOwner",
-                  "commentUnconfirmed"
+                  "commentUnconfirmed",
+                  "approvalRunning",
+                  "loopGuard",
+                  "resultNotSaved"
                 ],
                 "description": "Which cause."
               },
