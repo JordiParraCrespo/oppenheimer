@@ -210,6 +210,13 @@ describe('GooglePlacesGateway', () => {
     await expect(places.details(ACCESS, 'x', { hours: false }, signal)).resolves.toBeNull();
   });
 
+  it('fails a search Google answers with a 400, rather than finding nothing', async () => {
+    stubFetch(json(400, { error: { status: 'INVALID_ARGUMENT', message: 'Invalid location.' } }));
+    await expect(
+      gateway().search(ACCESS, { textQuery: 'Correos', near: null }, signal),
+    ).rejects.toThrow('Google Places answered 400: Invalid location.');
+  });
+
   it('pauses only the refused key: another workspace’s key still reaches Google', async () => {
     const fetch = stubFetch(json(429, EXHAUSTED), json(200, { places: [] }));
     const places = gateway();

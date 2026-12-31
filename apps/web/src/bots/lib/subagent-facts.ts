@@ -1,3 +1,4 @@
+import { botSubagentFailed } from '@oppenheimer/frontend-consumer';
 import type { BotSubagentProgressState } from '@oppenheimer/shared/schemas/bot';
 import type { TFunction } from 'i18next';
 
@@ -16,5 +17,7 @@ export function subagentFacts(
     durationMs === null
       ? undefined
       : t('bots.chat.activity.seconds', { count: Math.max(1, Math.round(durationMs / 1_000)) });
-  return state === 'completed' ? { meta: took ?? word } : { failed: word, meta: took };
+  return botSubagentFailed({ status: state })
+    ? { failed: word, meta: took }
+    : { meta: took ?? word };
 }
