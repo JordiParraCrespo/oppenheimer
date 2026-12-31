@@ -177,6 +177,8 @@ describe('show_session_file', () => {
       .bind(context())
       .run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(result.content).toContain(said);
+    // The bot reads its own words for it, never the person's line.
+    expect(result.content).not.toContain(reason);
     expect(Object.keys(result.data ?? {})).toEqual([STEP_OUTCOME_DATA_KEY]);
     expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
       kind: 'failed',

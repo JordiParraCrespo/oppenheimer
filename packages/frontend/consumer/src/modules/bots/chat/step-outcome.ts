@@ -20,6 +20,6 @@ export function stepFailure(
   return step.outcome?.kind === 'failed' ? { reason: step.outcome.reason } : null;
 }
 
-/** Whether a stored subagent ended without doing its task: it failed, was cancelled or ran out of time. */
+/** Whether a subagent that has ended did not do its task: it failed, was cancelled or ran out of time. */
 export const botSubagentFailed = (run: Pick<BotSubagentRun, 'status'>): boolean =>
   run.status !== 'completed';

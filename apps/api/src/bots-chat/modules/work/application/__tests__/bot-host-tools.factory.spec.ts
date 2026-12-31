@@ -642,16 +642,27 @@ describe('BotHostToolsFactory', () => {
       ['host_offline', 'Its host is offline'],
       ['timed_out', 'Its host did not answer in time'],
       ['host_refused', 'Its host could not read it'],
-    ])('says for the chat that %s kept it from reading', async (reason, said) => {
-      const unread = setup(answer(page({ status: 'unavailable', reason, atEnd: false })));
-      const { data } = await unread.call('sessions_read', { session_id: work.id });
-      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
-        kind: 'failed',
-        reason: said,
-      });
-      const read = await setup(answer(page())).call('sessions_read', { session_id: work.id });
-      expect(stepOutcomeOfData(read.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
-    });
+      ['cloud_vendor', 'Its conversation is in its vendor’s cloud', 'unsupported'],
+      ['agent_keeps_none', 'Its agent keeps no conversation to read', 'unsupported'],
+      ['runner_too_old', 'The runner on its host is too old for this', 'unsupported'],
+    ])(
+      'says for the chat that %s kept it from reading',
+      async (reason, said, status = 'unavailable') => {
+        const unread = setup(answer(page({ status, reason, atEnd: false })));
+        const { data, content } = await unread.call('sessions_read', {
+          session_id: work.id,
+          from: 'transcript',
+        });
+        // The bot reads its own words for it, never the person's line.
+        expect(content).not.toContain(said);
+        expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+          kind: 'failed',
+          reason: said,
+        });
+        const read = await setup(answer(page())).call('sessions_read', { session_id: work.id });
+        expect(stepOutcomeOfData(read.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+      },
+    );
 
     // The regression: a bot could only read a session's latest turns and on,
     // and was never told its conversation started before them.

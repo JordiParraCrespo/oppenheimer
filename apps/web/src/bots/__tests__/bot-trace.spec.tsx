@@ -134,6 +134,26 @@ describe('BotTrace', () => {
     expect(screen.getByText('Get pull request')).toBeTruthy();
   });
 
+  it.each(['failed', 'cancelled', 'timed_out'] as const)(
+    'counts a child that ended %s as failed, and says how on its line',
+    (status) => {
+      const run = {
+        task: 'Check #12',
+        status,
+        result: '',
+        toolCalls: [],
+        inputTokens: 0,
+        outputTokens: 0,
+        durationMs: 2_000,
+      };
+      render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+      const line = screen.getByRole('button', { name: /group\.agents/ });
+      expect(line.textContent).toContain('failedCount 1');
+      fireEvent.click(line);
+      expect(screen.getByText(`bots.chat.activity.subagent.${status}`)).toBeTruthy();
+    },
+  );
+
   // What breaks this: "0 failed" after a delegation that went well, "0 tokens"
   // for a child whose spend nobody reported, a chevron that opens nothing.
   it('says nothing failed, spent or to open for a child that has none of it', () => {

@@ -214,12 +214,13 @@ export const LEDGER = [
   },
   {
     file: 'bots-chat/modules/web/domain/web-reason.policy.ts',
+    starts: 'Over the   pages one turn may open',
     why: "why a call was not done, on its line in the person's chat",
   },
   {
     file: 'bots-chat/modules/work/application/hosts/bot-browser.policy.ts',
     starts: 'Pressed, but the page did not confirm it;',
-    why: "why a call was not done, on its line in the person's chat",
+    why: "why a call may not have been done, on its line in the person's chat",
   },
   {
     file: 'bots-chat/modules/work/application/sessions/bot-session-file-tools.factory.ts',
@@ -253,7 +254,18 @@ export const LEDGER = [
   },
   {
     file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'The runner on   is too old for this',
     why: "why a call was not done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'did not answer in time; it may have done it',
+    why: "why a call may not have been done, on its line in the person's chat",
+  },
+  {
+    file: 'bots-chat/modules/work/domain/hosts/bot-host-failure.policy.ts',
+    starts: 'It may have been done, but   failed:',
+    why: "why a call may not have been done, on its line in the person's chat",
   },
   {
     file: 'bots-chat/modules/work/domain/sessions/bot-session-transcript.policy.ts',
