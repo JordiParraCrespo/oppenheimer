@@ -1,6 +1,6 @@
 import { Button, FileEditorLine, FileEditorLines, useNow } from '@oppenheimer/design-system-web';
 import { Plus } from '@oppenheimer/design-system-web/icons';
-import { CORE_CONFIG } from '@oppenheimer/frontend-core';
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useLocale } from '@oppenheimer/frontend-web';
 import { BOT_MEMORY_TIERS } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
