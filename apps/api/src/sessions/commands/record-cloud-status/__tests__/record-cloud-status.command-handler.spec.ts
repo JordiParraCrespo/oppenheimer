@@ -22,7 +22,7 @@ const SCOPE = {
 };
 const CLOUD_ID = 'session_014a8EH8DJs95X1iK8ZH9Y82';
 
-function startedCloudSession(): WorkSessionEntity {
+function startedCloudSession(cloudId = CLOUD_ID): WorkSessionEntity {
   const session = WorkSessionEntity.request({
     organizationId: 'org-acme',
     projectId: 'project-1',
@@ -35,7 +35,7 @@ function startedCloudSession(): WorkSessionEntity {
   session.recordEvent({
     seq: 1,
     kind: SESSION_EVENT_KINDS.STARTED,
-    payload: { agentSessionId: CLOUD_ID, checkouts: [] },
+    payload: { agentSessionId: cloudId, checkouts: [] },
     occurredAt: new Date(),
   });
   return session;
@@ -50,7 +50,7 @@ describe('RecordCloudStatusCommandHandler', () => {
     session = startedCloudSession();
     sessions = workSessionRepositoryFake({
       findCloudByCloudIds: async () => [session],
-      appendEvents: async (target, events) => {
+      appendEventsIf: async (target, events) => {
         for (const [index, event] of events.entries()) {
           target.recordEvent({
             seq: 10 + index,
@@ -76,24 +76,54 @@ describe('RecordCloudStatusCommandHandler', () => {
   it('records what the extension saw as the agent observed', async () => {
     await expect(report('running')).resolves.toEqual({ matched: 1 });
     expect(sessions.findCloudByCloudIds).toHaveBeenCalledWith(SCOPE, [CLOUD_ID]);
-    expect(sessions.appendEvents).toHaveBeenCalledWith(session, [
-      expect.objectContaining({
-        kind: SESSION_EVENT_KINDS.AGENT_OBSERVED,
-        payload: { state: 'working', cloudState: 'running' },
+    expect(sessions.appendEventsIf).toHaveBeenCalledWith(
+      session,
+      [
+        expect.objectContaining({
+          kind: SESSION_EVENT_KINDS.AGENT_OBSERVED,
+          payload: { state: 'working', cloudState: 'running' },
+        }),
+      ],
+      expect.any(Function),
+    );
+  });
+
+  // What breaks this: an append that refuses the deleted session with a 404, so
+  // the sessions after it in the report are never written.
+  it('goes on with the report past a session deleted since it was read', async () => {
+    const deleted = startedCloudSession('session_deleted');
+    const recordAppend = sessions.appendEventsIf.getMockImplementation();
+    sessions.findCloudByCloudIds.mockResolvedValue([deleted, session]);
+    sessions.appendEventsIf.mockImplementation(async (target, events, holds) =>
+      target === deleted ? null : (recordAppend?.(target, events, holds) ?? null),
+    );
+
+    await handler.execute(
+      new RecordCloudStatusCommand({
+        scope: SCOPE,
+        report: {
+          sessions: [
+            { cloudSessionId: 'session_deleted', state: 'running' },
+            { cloudSessionId: CLOUD_ID, state: 'running' },
+          ],
+        },
       }),
-    ]);
+    );
+
+    expect(deleted.lastObservedState).toBeNull();
+    expect(session.lastObservedState).toBe('working');
   });
 
   it('writes nothing for a repeat, but takes the second report of waiting on you', async () => {
     await report('running');
     await report('running');
-    expect(sessions.appendEvents).toHaveBeenCalledTimes(1);
+    expect(sessions.appendEventsIf).toHaveBeenCalledTimes(1);
 
     await report('needs-input');
     await report('needs-input');
     await report('needs-input');
     // The change, then the confirmation that starts the clock; then nothing.
-    expect(sessions.appendEvents).toHaveBeenCalledTimes(3);
+    expect(sessions.appendEventsIf).toHaveBeenCalledTimes(3);
     expect(session.lastObservedState).toBe('blocked');
     expect(session.observedSince).not.toBeNull();
   });
@@ -108,6 +138,6 @@ describe('RecordCloudStatusCommandHandler', () => {
   it('touches nothing it was not asked about', async () => {
     sessions.findCloudByCloudIds.mockResolvedValue([]);
     await expect(report('running')).resolves.toEqual({ matched: 0 });
-    expect(sessions.appendEvents).not.toHaveBeenCalled();
+    expect(sessions.appendEventsIf).not.toHaveBeenCalled();
   });
 });
