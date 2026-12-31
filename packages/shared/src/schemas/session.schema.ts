@@ -25,6 +25,7 @@ import {
   gitRefSchema,
   hostPathSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
   windowIndexSchema,
 } from './primitives.js';
@@ -66,7 +67,7 @@ export type SessionEffortDto = z.infer<typeof sessionEffortSchema>;
  */
 export const sessionLaunchSchema = z.object({
   /** An id or alias the agent's own CLI takes; absent runs that agent's default. */
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   /** Absent is `ask` for an agent with approvals, and nothing for one without. */
   permission: sessionPermissionSchema.optional(),
   /**
@@ -300,7 +301,7 @@ export const startCloudSessionSchema = z.object({
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
   prompt: promptSchema,
-  model: z.string().trim().min(1).max(128).optional(),
+  model: z.string().trim().min(1).max(MODEL_ID_MAX).optional(),
   /** Start it hidden from the console's sidebar, as `POST /sessions`'s `hidden`. */
   hidden: z.boolean().optional(),
 });

@@ -18,11 +18,14 @@ export const SESSION_SHARED_FILES_MAX = 20;
 /** The runner's own bound on a caption, in bytes. */
 export const SESSION_SHARED_FILE_CAPTION_MAX = 500;
 
-/** The runner's id for a shared file: 16 hex characters today. */
+/** Room for the runner's id of a shared file: 16 hex characters today. */
+export const SHARED_FILE_ID_MAX = 64;
+
+/** The runner's id for a shared file. */
 export const sharedFileIdSchema = z
   .string()
   .min(1)
-  .max(64)
+  .max(SHARED_FILE_ID_MAX)
   .regex(/^[A-Za-z0-9_-]+$/);
 
 /** What the runner logs. */

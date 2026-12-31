@@ -38,6 +38,9 @@ export const FIELD_BOUNDS = {
   codexEnvironment: { min: 1, max: 128 },
 } as const;
 
+/** The longest id or alias of a model that a coding agent or a provider is given. */
+export const MODEL_ID_MAX = 128;
+
 /** Printable text: no control characters (a Codex environment's id or label). */
 export const PRINTABLE_PATTERN = /^[^\p{Cc}]+$/u;
 

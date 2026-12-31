@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CLAUDE_LEVELS } from '../agents/effort-levels.js';
+import { MODEL_ID_MAX } from '../schemas/primitives.js';
 import { Duration } from '../time/index.js';
 import { wireInstant, wireUuid } from './formats.js';
 import { commandIdSchema } from './primitives.js';
@@ -68,7 +69,7 @@ export const botTurnSchema = z.object({
   conversation: conversationIdSchema.optional(),
   message: z.string().min(1).max(BOT_TURN_MESSAGE_MAX_CHARS),
   systemPrompt: z.string().max(BOT_TURN_SYSTEM_PROMPT_MAX_CHARS).optional(),
-  model: z.string().min(1).max(128),
+  model: z.string().min(1).max(MODEL_ID_MAX),
   effort: z.enum(CLAUDE_LEVELS).optional(),
   credential: z
     .object({

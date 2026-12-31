@@ -86,6 +86,11 @@ export const MAIL_RECIPIENTS_MAX = 10;
 export const MAIL_SENDS_PER_DAY = 50;
 /** Gmail's own limit on a message, attachments included. */
 export const MAIL_MESSAGE_MAX_BYTES = 25 * 1024 * 1024;
+/** How many files one message carries. */
+export const MAIL_ATTACHMENTS_MAX = 25;
+/** Room for Gmail's own ids, of a message and of a part in it: opaque, and far shorter today. */
+export const MAIL_MESSAGE_ID_MAX = 100;
+export const MAIL_PART_ID_MAX = 50;
 
 /** What a message is: a new one, an answer in a thread, a forward, or a saved draft sent as it stands. */
 export const MAIL_PLAN_KINDS = ['new', 'reply', 'reply_all', 'forward', 'draft'] as const;
@@ -105,8 +110,8 @@ const sourcedAttachmentSchema = z.discriminatedUnion('source', [
   /** A file of a message in the account, by its message and part. */
   z.object({
     source: z.literal('mail'),
-    messageId: z.string().min(1).max(100),
-    partId: z.string().min(1).max(50),
+    messageId: z.string().min(1).max(MAIL_MESSAGE_ID_MAX),
+    partId: z.string().min(1).max(MAIL_PART_ID_MAX),
     ...fileFacts,
   }),
   /** An image the person sent in the bot's chat, by its attachment id. */
@@ -170,7 +175,7 @@ export const mailPlanSchema = z.object({
     })
     .nullable(),
   threadId: z.string().nullable(),
-  attachments: z.array(mailPlanAttachmentSchema).max(25),
+  attachments: z.array(mailPlanAttachmentSchema).max(MAIL_ATTACHMENTS_MAX),
   /** For a draft sent as it stands: the draft, and the version of it the card showed. */
   draftId: z.string().nullable(),
   draftMessageId: z.string().nullable(),

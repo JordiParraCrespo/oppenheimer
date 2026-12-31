@@ -27,6 +27,7 @@ import {
   githubRepoIdSchema,
   gitRefSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
 } from './primitives.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
@@ -46,8 +47,13 @@ import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.
 export const MAX_AUTOMATION_TRIGGERS = 10;
 /** How many of the project's repositories an automation may work in. */
 export const MAX_AUTOMATION_REPOSITORIES = 20;
+/** The highest hourly cap on its own runs that an automation takes. */
+export const AUTOMATION_RUNS_PER_HOUR_MAX = 1_000;
 
-export const timeZoneSchema = z.string().min(1).max(64).refine(isValidTimeZone);
+/** The longest name of a time zone; the IANA database's own stay under half of it. */
+export const TIME_ZONE_MAX = 64;
+
+export const timeZoneSchema = z.string().min(1).max(TIME_ZONE_MAX).refine(isValidTimeZone);
 
 const hourSchema = z.number().int().min(0).max(23);
 const minuteSchema = z.number().int().min(0).max(59);
@@ -214,7 +220,7 @@ export type TriggerInputDto = z.infer<typeof triggerInputSchema>;
  * field must not make.
  */
 export const automationLaunchSchema = z.object({
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   permission: z.enum(AUTOMATION_PERMISSIONS).default('auto'),
   effort: z.enum(SESSION_EFFORTS).optional(),
 });
@@ -273,7 +279,7 @@ const automationFields = z.object({
   /** What a firing does while a run of this automation is still live. Null inherits the workspace's. */
   overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
   /** This automation's own hourly cap, under the workspace's. Null inherits. */
-  maxRunsPerHour: z.number().int().min(1).max(1000).nullable().optional(),
+  maxRunsPerHour: z.number().int().min(1).max(AUTOMATION_RUNS_PER_HOUR_MAX).nullable().optional(),
 });
 
 /**
