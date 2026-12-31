@@ -18454,6 +18454,14 @@ export type ResumeAutomationErrors = {
      */
     422: ProblemDetailsDto;
     /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
+    /**
      * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
      */
     503: ProblemDetailsDto;
@@ -18862,6 +18870,14 @@ export type UpdateBotRoutineErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_007 — Slack's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SLACK_006 — Slack did not answer
+     */
+    502: ProblemDetailsDto;
     /**
      * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
      */

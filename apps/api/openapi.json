@@ -21656,6 +21656,26 @@
               }
             }
           },
+          "429": {
+            "description": "SLACK_007 — Slack's rate limit was reached; try again after Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SLACK_006 — Slack did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "503": {
             "description": "SLACK_003 — The routine watches Slack channels and Slack is not configured on this server",
             "content": {
@@ -22476,6 +22496,26 @@
           },
           "422": {
             "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "SLACK_007 — Slack's rate limit was reached; try again after Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SLACK_006 — Slack did not answer",
             "content": {
               "application/problem+json": {
                 "schema": {
