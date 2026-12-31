@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Duration } from '@oppenheimer/backend-core';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import { configDefaults, configStub } from '../../../../config/__tests__/config-stub';
-import { botAttachmentRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../../database/bot-attachment.repository.port';
-import {
-  BOT_ATTACHMENT_UNSENT_TTL_MS,
-  BotAttachmentEntity,
-} from '../../../domain/messages/bot-attachment.entity';
-import type { BotAttachmentFilesPort } from '../../../infrastructure/bot-attachment-files.port';
+import { BotAttachmentEntity } from '../../../domain/messages/bot-attachment.entity';
 import { PurgeBotAttachmentsCommandHandler } from '../purge-bot-attachments.command-handler';
 
 /**
@@ -19,9 +19,9 @@ import { PurgeBotAttachmentsCommandHandler } from '../purge-bot-attachments.comm
  * after it, and never makes it read the same rows twice in a night.
  */
 const { retention } = configDefaults();
-const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => CALL_CLOCK.now().subtract(Duration.days(days));
 
-function image(createdAt = new Date(CALL_AT.getTime() - 2 * DAY_MS)) {
+function image(createdAt = daysAgo(2).toDate()) {
   const uploaded = BotAttachmentEntity.upload(
     {
       organizationId: randomUUID(),
@@ -38,8 +38,10 @@ function image(createdAt = new Date(CALL_AT.getTime() - 2 * DAY_MS)) {
 
 /** `count` images uploaded a millisecond apart, oldest first, all past the cutoff. */
 function images(count: number): BotAttachmentEntity[] {
-  const start = CALL_AT.getTime() - 3 * DAY_MS;
-  return Array.from({ length: count }, (_, i) => image(new Date(start + i)));
+  const start = daysAgo(3);
+  return Array.from({ length: count }, (_, i) =>
+    image(start.add(Duration.milliseconds(i)).toDate()),
+  );
 }
 
 function order(a: BotAttachmentEntity, b: BotAttachmentEntity): number {
@@ -77,11 +79,7 @@ function setup(rows: BotAttachmentEntity[], batchSize = retention.batchSize, max
       return ids.length;
     }),
   } satisfies Partial<BotAttachmentRepositoryPort>;
-  const files = {
-    store: vi.fn(),
-    read: vi.fn(),
-    remove: vi.fn(async (_key: string) => undefined),
-  } satisfies BotAttachmentFilesPort;
+  const files = botAttachmentFilesFake({ remove: vi.fn(async (_key: string) => undefined) });
   const subject = new PurgeBotAttachmentsCommandHandler(
     botAttachmentRepositoryFake(attachments),
     files,
@@ -107,7 +105,7 @@ describe('PurgeBotAttachmentsCommandHandler', () => {
     await expect(subject.execute()).resolves.toBe(2);
 
     const [cutoff, limit, cursor] = attachments.findUnclaimedBefore.mock.calls[0];
-    expect(cutoff.getTime()).toBe(CALL_AT.getTime() - BOT_ATTACHMENT_UNSENT_TTL_MS);
+    expect(cutoff).toEqual(daysAgo(1).toDate());
     expect(limit).toBe(retention.batchSize);
     expect(cursor).toBeUndefined();
     expect(files.remove.mock.calls.map(([key]) => key)).toEqual([

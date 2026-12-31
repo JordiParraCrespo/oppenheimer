@@ -46,7 +46,7 @@ export class PurgeBotAttachmentsCommandHandler
       .now()
       .subtract(Duration.milliseconds(BOT_ATTACHMENT_UNSENT_TTL_MS))
       .toDate();
-    const { batchSize, maxBatches } = this.config.getOrThrow<RetentionConfig>('retention');
+    const { batchSize, maxBatches } = this.retention;
     let attachments = 0;
     let after: KeysetCursor | undefined;
     for (let i = 0; i < maxBatches; i += 1) {
@@ -57,6 +57,10 @@ export class PurgeBotAttachmentsCommandHandler
     }
     this.logger.log({ message: 'bot attachment retention ran', attachments });
     return attachments;
+  }
+
+  private get retention(): RetentionConfig {
+    return this.config.getOrThrow<RetentionConfig>('retention');
   }
 
   /** Each file, then the rows of the files that went; how many rows went. */
