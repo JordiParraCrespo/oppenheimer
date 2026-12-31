@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
  *
  * - `{ suppressErrors: false }`: the outbox delivers the event again. One row is one
  *   delivery to every listener of the event, so all of them have to be safe to repeat.
- *   An event emitted in process has no row: there the error reaches whoever emitted it.
  * - `{ suppressErrors: true }`: the loss is accepted, and `NOT_RETRIED` says why.
  * - An open case is in `NOT_RETRIED` with who has to settle it. It is not an accepted loss.
  */

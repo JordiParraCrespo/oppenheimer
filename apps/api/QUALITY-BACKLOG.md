@@ -73,7 +73,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | A-14 · The email queue was built at import | #1505 |
 | A-15 · WhatsApp names were looked up one at a time | #1513 |
 | A-16 · Internal reads that load every row | #1542 reads sessions in batches; the reads left whole say in their ports what bounds them |
-| A-17 · Failures that lost their cause | #1545, #1555; the practice `lost-cause` refuses a new one and lists the few left, mostly deliberate |
+| A-17 · Failures that lost their cause | #1545, #1555; the practice `lost-cause` refuses a new one, and the two left say why above them |
 | A-18 · Small rules written many times | `uniqueViolationOf` and `foreignKeyViolationOf` in `backend-ddd`, `escapeLike` in `backend-core` |
 | A-22 · Two listeners had no retry decision | #1547 |
 | A-23 · Leftover casts and names | #1531, #1535, #1545 |

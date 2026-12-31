@@ -17,8 +17,8 @@ const NAME_CONSTRAINTS: readonly string[] = ['UQ_role_global_name', 'UQ_role_org
 
 /**
  * Every write also bumps the authorization version that covers the role, in
- * the same transaction (`bumpForRole`): a role's rules are cached by version,
- * and an edit that did not move the version would leave a revoked permission
+ * the same transaction (`bumpForNewRoles` for a create, `bumpForRole` for the
+ * rest): a role's rules are cached by version, and an edit that did not move the version would leave a revoked permission
  * live until the cache entry expired.
  */
 @Injectable()

@@ -201,8 +201,8 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 > `foreign-table-write` and `whole-repository-for-a-fact`.
 > **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
 > `authz`) are not in the graph, so its cycles with some features are not caught.
-> The modules that already write another's table or take its whole repository
-> port are in the two ledgers.
+> The modules that already take another's whole repository port are in that
+> practice's ledger. The one write to another's table that stays says why above it.
 
 ## 3. Query boundaries
 
@@ -698,7 +698,7 @@ A metric is a `ModuleMetrics` constant, registered with
 > `log-shape`: a fixed message, an error through `loggedError` or `loggedStack`, no
 > field named for a person's words, address or credential, no `url` or `query` of a
 > request, and no `console.*`. No check requires a builder.
-> **Status:** shipped; the few older calls that break the shape are in the ledger. Of
+> **Status:** shipped; the one call that breaks the shape says why above it. Of
 > the jobs that fail for good only a refused email is logged:
 > `job-failure-reporting.adapter.ts` tells the error tracker, where there is one.
 > Rules: [`api-config.md`](../../.agents/rules/api-config.md) ("Logging").

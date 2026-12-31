@@ -227,8 +227,8 @@ resolution (`roles/database/authz-version.repository.ts`), then:
 
 | Counter | Covers | Bumped by |
 | --- | --- | --- |
-| `organization."roleVersion"` | the organization's own roles and every assignment scoped to it | `bumpRoleVersion` / `bumpForAssignment` (scoped writes), `bumpForRole` (an org role's create/edit/delete) |
-| `role_catalog_version` (one row) | every **global** role definition (`organizationId IS NULL` — `owner`, `user`, `admin`…) | `bumpRoleCatalogVersion` via `bumpForRole` |
+| `organization."roleVersion"` | the organization's own roles and every assignment scoped to it | `bumpRoleVersion` / `bumpForAssignment` (scoped writes), `bumpForNewRoles` (an org role's create), `bumpForRole` (its edit/delete) |
+| `role_catalog_version` (one row) | every **global** role definition (`organizationId IS NULL` — `owner`, `user`, `admin`…) | `bumpRoleCatalogVersion` via `bumpForNewRoles` and `bumpForRole` |
 | `user_role_version` (one row per user) | a user's **global** assignments | `bumpUserRoleVersion` via `bumpForAssignment`; `bumpForRole` for holders of an org role outside that org |
 
 `RoleRepository` and `UserRoleRepository` call these inside their own
