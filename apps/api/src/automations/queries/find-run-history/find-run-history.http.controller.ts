@@ -10,6 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { ApiRunFacetQueries } from '../../decorators/api-run-facet-queries.decorator';
 import type { RunHistory } from '../../domain/automation-read.types';
 import { RunHistoryResponseDto } from '../../dtos/automation-run.response.dto';
 import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
@@ -37,13 +38,7 @@ export class FindRunHistoryHttpController {
     description:
       'One bucket per local day of the given zone, today last: runs that did not fail (running ones included) and runs that failed, under the same facets as the runs list.',
   })
-  @ApiQuery({
-    name: 'automationId',
-    required: false,
-    type: String,
-    description: 'One automation’s runs',
-  })
-  @ApiQuery({ name: 'projectId', required: false, type: String, description: 'One project’s runs' })
+  @ApiRunFacetQueries()
   @ApiQuery({
     name: 'days',
     required: false,

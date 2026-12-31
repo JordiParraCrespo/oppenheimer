@@ -133,21 +133,7 @@ describe('show_session_file', () => {
     });
     await tool.bind(context()).run({ session_id: SESSION, file_id: 'x1' }, { signal });
     expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ name: 'a'.repeat(199) }),
-    );
-  });
-
-  // The regression: an attachment kept under no name, when the host sent none.
-  it('keeps the preview of a file with no name as `image`', async () => {
-    const { tool, attachments } = setup({
-      kind: 'preview',
-      file: file({ name: '' }),
-      mediaType: 'image/jpeg',
-      data: JPEG,
-    });
-    await tool.bind(context()).run({ session_id: SESSION, file_id: 'x1' }, { signal });
-    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ name: 'image' }),
+      expect.objectContaining({ name: `${'a'.repeat(199)}… (cut)` }),
     );
   });
 

@@ -13,7 +13,7 @@ import { causeOf } from './bot-step-cause.policy';
 export const SHOWN_IMAGES_PER_TURN = 8;
 
 /** How much of a file's name an image shown from it is kept under, in UTF-16 units. */
-const SHOWN_IMAGE_NAME_MAX = 200;
+export const SHOWN_IMAGE_NAME_MAX = 200;
 
 /** Why an image past them was not shown, for the person's chat. */
 export const IMAGES_SPENT = causeOf('imagesSpent', { max: String(SHOWN_IMAGES_PER_TURN) });

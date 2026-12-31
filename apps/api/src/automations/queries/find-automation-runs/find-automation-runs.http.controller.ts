@@ -16,6 +16,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { ApiRunFacetQueries } from '../../decorators/api-run-facet-queries.decorator';
 import type { RunPage } from '../../domain/automation-read.types';
 import { AutomationRunPageResponseDto } from '../../dtos/automation-page.response.dto';
 import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
@@ -43,13 +44,7 @@ export class FindAutomationRunsHttpController {
     description:
       'The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.',
   })
-  @ApiQuery({
-    name: 'automationId',
-    required: false,
-    type: String,
-    description: 'One automation’s runs',
-  })
-  @ApiQuery({ name: 'projectId', required: false, type: String, description: 'One project’s runs' })
+  @ApiRunFacetQueries()
   @ApiQuery({
     name: 'status',
     required: false,
