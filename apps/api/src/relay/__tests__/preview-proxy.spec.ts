@@ -412,7 +412,8 @@ describe('preview proxy', () => {
   // serving someone who was taken off the workspace.
   it('refuses a request past the interval once its reader is no longer allowed', async () => {
     gateway.reauthorizeIntervalMs = 60_000;
-    const start = performance.now();
+    // A whole number: with the fraction of a real reading, 60 000 later can come out just under it.
+    const start = Math.ceil(performance.now());
     const passed = vi.spyOn(performance, 'now').mockReturnValue(start);
     try {
       const cookie = await enter();
