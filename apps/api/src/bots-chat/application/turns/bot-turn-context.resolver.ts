@@ -18,13 +18,13 @@ import { CLAUDE_LEVELS } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
-  BOT_DOCUMENT_REPOSITORY,
-  BOT_MEMORY_FACT_REPOSITORY,
+  BOT_DOCUMENT_READER,
+  BOT_MEMORY_FACT_READER,
   BOT_SKILL_REPOSITORY,
   PERSON_MEMORY_REPOSITORY,
 } from '../../../bots/bots.di-tokens';
-import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
+import type { BotDocumentReader } from '../../../bots/database/bot-document.repository.port';
+import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
 import { botHomeName } from '../../../bots/domain/home/bot-home.policy';
@@ -115,8 +115,8 @@ export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnC
 export class BotTurnContextResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
-    @Inject(BOT_DOCUMENT_REPOSITORY) private readonly documents: BotDocumentRepositoryPort,
-    @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
+    @Inject(BOT_DOCUMENT_READER) private readonly documents: BotDocumentReader,
+    @Inject(BOT_MEMORY_FACT_READER) private readonly memory: BotMemoryFactReader,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
     @Inject(PERSON_MEMORY_REPOSITORY) private readonly people: PersonMemoryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,

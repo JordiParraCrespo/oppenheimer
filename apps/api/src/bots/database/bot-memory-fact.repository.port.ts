@@ -73,3 +73,6 @@ export interface BotMemoryFactRepositoryPort {
   /** Every fact of the bot, and its latest dream, which an undo would bring them back from. */
   clear(bot: { organizationId: string; id: string }): Promise<void>;
 }
+
+/** What the chat reads of a bot's memory when the worker runs its turn or its dream. */
+export type BotMemoryFactReader = Pick<BotMemoryFactRepositoryPort, 'findAllForTurn'>;

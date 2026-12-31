@@ -9,7 +9,6 @@ import {
   providerKeySealerFake,
 } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-access/model-provider-credential.entity';
 import {
   botApprovalRepositoryFake,
   botAttachmentRepositoryFake,
@@ -105,15 +104,8 @@ function setup(
       uploads.filter((upload) => ids.includes(upload.id)),
     ),
   } satisfies Partial<BotAttachmentRepositoryPort>;
-  const stored = ModelProviderCredentialEntity.createNew({
-    organizationId: bot.organizationId,
-    provider: bot.provider,
-    sealedKey: Buffer.from('sealed'),
-    keyHint: 'k3y4',
-    updatedByUserId: scope.userId,
-  });
   const credentials = {
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
+    hasKey: vi.fn(async () => options.key ?? true),
   };
   const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
   const stream = botStreamFake({ publish: async () => undefined });
