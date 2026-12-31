@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { FlagRule, FlagServe } from '@oppenheimer/shared/feature-flags';
+import { FLAG_KEY_MAX, type FlagRule, type FlagServe } from '@oppenheimer/shared/feature-flags';
 import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -14,7 +14,7 @@ export class FeatureFlagOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: FLAG_KEY_MAX })
   key!: string;
 
   @Column({ type: 'boolean', default: false })

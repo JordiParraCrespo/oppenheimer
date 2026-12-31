@@ -1,4 +1,5 @@
 import {
+  type AnalyticsSource,
   mcpServerOf,
   type AnalyticsModel as WireModel,
   type AnalyticsModelSource as WireModelSource,
@@ -31,7 +32,7 @@ export interface AnalyticsSourceFigures extends Omit<WireSourceFigures, 'costUsd
 export interface AnalyticsModel extends Omit<WireModel, 'costUsd' | 'costByDay' | 'sources'> {
   costUsd: string | null;
   costByDay: string[];
-  sources: Record<AnalyticsSourceName, AnalyticsModelSource>;
+  sources: Record<AnalyticsSource, AnalyticsModelSource>;
 }
 
 /** The session a measured row is about. */
@@ -120,7 +121,7 @@ export interface AnalyticsSources {
 
 export interface AnalyticsTool {
   /** Whose tool: an agent's in a session, or a bot's own. */
-  source: AnalyticsSourceName;
+  source: AnalyticsSource;
   tool: string;
   /** The MCP server an `mcp__server__tool` belongs to; null for the agent's own tools. */
   server: string | null;
@@ -132,8 +133,6 @@ export interface AnalyticsSessionRow extends AnalyticsTotals {
   sessionId: string;
   projectId: string;
 }
-
-export type AnalyticsSourceName = 'sessions' | 'bots';
 
 /** One range, measured: the totals, by day, by model and tool, and per session. */
 export interface AnalyticsPeriod {
@@ -229,7 +228,7 @@ export function analyticsPeriod(
   };
   /** One row of spend, a session's or a bot's, into its source, its model and its day. */
   const spend = (
-    source: AnalyticsSourceName,
+    source: AnalyticsSource,
     row: { model: string; day: string; messages: number } & TokenCounts,
   ) => {
     const tokens = tokensOf(row);
@@ -280,7 +279,7 @@ export function analyticsPeriod(
   }
 
   const tools = new Map<string, AnalyticsTool>();
-  const toolOf = (source: AnalyticsSourceName, name: string, server: string | null) => {
+  const toolOf = (source: AnalyticsSource, name: string, server: string | null) => {
     const key = `${source}\u0000${name}`;
     let tool = tools.get(key);
     if (!tool) {
@@ -438,7 +437,7 @@ interface ModelAccumulator
       'sessions' | 'agents' | 'bots' | 'cacheHitByDay' | 'costUsd' | 'costByDay' | 'sources'
     >,
     CostAccumulator {
-  sources: Record<AnalyticsSourceName, ModelSourceAccumulator>;
+  sources: Record<AnalyticsSource, ModelSourceAccumulator>;
   inputByDay: number[];
   cacheReadByDay: number[];
   sessionIds: Set<string>;
@@ -568,12 +567,12 @@ function hourlyWork(tokens: readonly TokenHour[]): HourlyWork[] {
       hostId: row.hostId,
       agent: row.agent,
       hourStart: row.hourStart,
-      costUsd: null,
+      costWeight: null,
       tokens: 0,
     };
     found.tokens += tokensOf(row);
     const weight = costWeightOf(row.model, row);
-    if (weight !== null) found.costUsd = (found.costUsd ?? 0) + weight;
+    if (weight !== null) found.costWeight = (found.costWeight ?? 0) + weight;
     work.set(key, found);
   }
   return [...work.values()];

@@ -22,6 +22,7 @@ export type HostReleaseChannel = (typeof HOST_RELEASE_CHANNELS)[number];
  * `4h`), the form `RUNNER_IDLE_STOP` takes.
  */
 export const HOST_IDLE_STOP_PATTERN = /^(default|off|[1-9][0-9]{0,3}[mh])$/;
+export const HOST_IDLE_STOP_MAX_CHARS = 8;
 
 /**
  * The widest a device's screen goes to the console: `default` (720), `full`
@@ -29,6 +30,7 @@ export const HOST_IDLE_STOP_PATTERN = /^(default|off|[1-9][0-9]{0,3}[mh])$/;
  * `RUNNER_DEVICE_SCREEN_WIDTH` takes.
  */
 export const HOST_DEVICE_SCREEN_WIDTH_PATTERN = /^(default|full|[1-9][0-9]{2,3})$/;
+export const HOST_DEVICE_SCREEN_WIDTH_MAX_CHARS = 8;
 
 /**
  * The preferences a host's `preferences` block can say were set on the host

@@ -20,20 +20,24 @@ export const TURN_ENDED_EVENT_KIND = 'turn.ended';
 /** The longest model id `session_turn."model"` keeps. */
 export const TURN_MODEL_MAX_LENGTH = 64;
 
+/** The longest conversation id of an agent, and the longest name of a turn's output, that a turn keeps. */
+export const AGENT_SESSION_ID_MAX_LENGTH = 128;
+export const TURN_OUTPUT_REF_MAX_LENGTH = 512;
+
 const tokenCount = z.number().int().nonnegative();
 
 export const turnEndedPayloadSchema = z.object({
   /** The wrapper's exit code: 0 completes the turn, anything else fails it. */
   exitCode: z.number().int(),
   /** The agent's own conversation id, for a later `--resume`. */
-  agentSessionId: z.string().min(1).max(128).optional(),
+  agentSessionId: z.string().min(1).max(AGENT_SESSION_ID_MAX_LENGTH).optional(),
   /** The agent's final answer, truncated by the runner to fit the payload cap. */
   result: z.string().optional(),
   /** What the agent says the turn cost, in US dollars. */
   costUsd: z.number().nonnegative().optional(),
   /** How many tool uses the agent was refused during the turn. */
   permissionDenials: z.number().int().nonnegative().optional(),
-  outputRef: z.string().max(512).optional(),
+  outputRef: z.string().max(TURN_OUTPUT_REF_MAX_LENGTH).optional(),
   /** The model that did the turn's work, as the agent names it. */
   model: z.string().min(1).max(TURN_MODEL_MAX_LENGTH).optional(),
   /** Uncached input tokens, over every model the turn used. */

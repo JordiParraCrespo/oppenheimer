@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -70,9 +70,6 @@ export class FindUsersHttpController {
       new FindUsersQuery(query),
     );
 
-    return {
-      data: result.data.map((user) => this.mapper.toResponse(user)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toPageResponse(result);
   }
 }

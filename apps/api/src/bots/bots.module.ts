@@ -29,6 +29,7 @@ import {
   BOT_LOOKUP,
   BOT_MEMORY_FACT_REPOSITORY,
   BOT_MEMORY_REWRITE_REPOSITORY,
+  BOT_NAME_READER,
   BOT_REPOSITORY,
   BOT_SKILL_REPOSITORY,
   CHATGPT_AUTH,
@@ -349,6 +350,7 @@ const queryHandlers: Provider[] = [
       useClass: ModelProviderCredentialRepository,
     },
     { provide: BOT_REPOSITORY, useClass: BotRepository },
+    { provide: BOT_NAME_READER, useExisting: BOT_REPOSITORY },
     { provide: BOT_GROUP_REPOSITORY, useClass: BotGroupRepository },
     { provide: BOT_DOCUMENT_REPOSITORY, useClass: BotDocumentRepository },
     { provide: BOT_MEMORY_FACT_REPOSITORY, useClass: BotMemoryFactRepository },
@@ -365,6 +367,7 @@ const queryHandlers: Provider[] = [
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.
   exports: [
     BOT_LOOKUP,
+    BOT_NAME_READER,
     BOT_REPOSITORY,
     BOT_DOCUMENT_REPOSITORY,
     BOT_MEMORY_FACT_REPOSITORY,

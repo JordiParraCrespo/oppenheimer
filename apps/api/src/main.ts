@@ -54,7 +54,7 @@ async function bootstrap() {
   // client (the throttler keys on it, and API-token IP allowlists and audit
   // logs record it). 0 means no proxy — leave `trust proxy` off so a direct
   // client cannot spoof `X-Forwarded-For`.
-  const trustProxy = configService.get<number>('app.trustProxy') ?? 0;
+  const trustProxy = configService.getOrThrow<number>('app.trustProxy');
   if (trustProxy > 0) app.set('trust proxy', trustProxy);
 
   app.use(helmet());
@@ -81,8 +81,8 @@ async function bootstrap() {
   // Only the `avatars/` subtree is mounted, never the upload root: this route has no
   // guard, which suits avatars (public, loaded cross-origin by an `<img>`). Anything
   // else added here must be public by nature too, or it needs a guarded route.
-  if ((configService.get<string>('storage.provider') ?? 'local') === 'local') {
-    const uploadDir = resolve(configService.get<string>('storage.uploadDir') ?? './uploads');
+  if (configService.getOrThrow<string>('storage.provider') === 'local') {
+    const uploadDir = resolve(configService.getOrThrow<string>('storage.uploadDir'));
     app.useStaticAssets(resolve(uploadDir, 'avatars'), {
       prefix: '/uploads/avatars',
       // These files are public and loaded cross-origin by the SPA, so relax

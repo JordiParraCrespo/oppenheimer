@@ -23,6 +23,7 @@ import { CloudAgentCredentialMapper } from './database/cloud-agent-credential.ma
 import { CloudAgentCredentialOrmEntity } from './database/cloud-agent-credential.orm-entity';
 import { CloudAgentCredentialRepository } from './database/cloud-agent-credential.repository';
 import { CloudAgentCredentialResponseMapper } from './dtos/cloud-agent-credential-response.mapper';
+import { CloudAgentModelResponseMapper } from './dtos/cloud-agent-model-response.mapper';
 import { CloudAgentRepositoryResponseMapper } from './dtos/cloud-agent-repository-response.mapper';
 
 import { CursorCloudAgentsGateway } from './infrastructure/cursor-cloud-agents.gateway';
@@ -77,6 +78,7 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     CloudAgentCredentialMapper,
     CloudAgentCredentialResponseMapper,
+    CloudAgentModelResponseMapper,
     CloudAgentRepositoryResponseMapper,
     CloudAgentResolver,
     CursorCloudAgentResolver,

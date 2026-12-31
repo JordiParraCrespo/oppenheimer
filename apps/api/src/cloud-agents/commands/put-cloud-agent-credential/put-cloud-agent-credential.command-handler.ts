@@ -6,7 +6,10 @@ import { CloudAgentResolver, requireOrganization } from '../../application/cloud
 import { CloudAgentNotConfiguredError } from '../../application/cloud-agent-errors.factory';
 import { CLOUD_AGENT_CREDENTIAL_REPOSITORY, KEY_SEALER } from '../../cloud-agents.di-tokens';
 import type { CloudAgentCredentialRepositoryPort } from '../../database/cloud-agent-credential.repository.port';
-import { CloudAgentCredentialEntity } from '../../domain/cloud-agent-credential.entity';
+import {
+  CLOUD_AGENT_KEY_NAME_MAX,
+  CloudAgentCredentialEntity,
+} from '../../domain/cloud-agent-credential.entity';
 import type { KeySealerPort } from '../../infrastructure/key-sealer.port';
 import { PutCloudAgentCredentialCommand } from './put-cloud-agent-credential.command';
 
@@ -38,7 +41,7 @@ export class PutCloudAgentCredentialCommandHandler
       provider: vendor.id,
       sealedKey: this.sealer.seal(apiKey),
       keyHint: lastFourOf(apiKey),
-      keyName: owner.keyName.slice(0, 100),
+      keyName: owner.keyName.slice(0, CLOUD_AGENT_KEY_NAME_MAX),
       accountEmail: owner.email,
       accountId: owner.accountId,
     });

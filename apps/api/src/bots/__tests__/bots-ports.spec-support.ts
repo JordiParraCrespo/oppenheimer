@@ -35,6 +35,7 @@ export function botRepositoryFake(answers: Partial<BotRepositoryPort> = {}): Bot
     findOneByIdempotencyKey: vi.fn(
       answers.findOneByIdempotencyKey ?? fake.unexpected('findOneByIdempotencyKey'),
     ),
+    namesById: vi.fn(answers.namesById ?? fake.unexpected('namesById')),
     namesIn: vi.fn(answers.namesIn ?? fake.unexpected('namesIn')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),

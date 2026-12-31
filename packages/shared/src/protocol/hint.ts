@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DETAIL_MAX_CHARS } from './free-text.js';
 
 /**
  * Hints, split by the socket that carries them.
@@ -26,7 +27,7 @@ export const hintSchema = z.object({
   kind: hintKindSchema,
   retryAfterSeconds: z.number().int().min(0).optional(),
   /** Free-form operator detail. Never a translated string: the console renders the kind. */
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(DETAIL_MAX_CHARS).optional(),
 });
 
 export type HintMessage = z.infer<typeof hintSchema>;
@@ -45,7 +46,7 @@ export type AttachTicketHintKind = (typeof ATTACH_TICKET_HINT_KINDS)[number];
 export const attachTicketHintSchema = z.object({
   kind: z.enum(ATTACH_TICKET_HINT_KINDS),
   retryAfterSeconds: z.number().int().min(0).optional(),
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(DETAIL_MAX_CHARS).optional(),
 });
 
 export type AttachTicketHint = z.infer<typeof attachTicketHintSchema>;

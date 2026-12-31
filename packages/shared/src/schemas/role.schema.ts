@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { roleConditionProblems } from '../permissions/conditions.js';
 import { uuidSchema } from './scalars.js';
 
+export const ROLE_DESCRIPTION_MAX = 255;
+
 /**
  * A single CASL rule on a role. `action` and `subject` are free-form so admins
  * can author permissions for any resource; `conditions` enables resource
@@ -39,12 +41,12 @@ export const createRoleSchema = z.object({
     .min(2)
     .max(50)
     .regex(/^[a-zA-Z0-9][a-zA-Z0-9 _-]*$/),
-  description: z.string().max(255).optional(),
+  description: z.string().max(ROLE_DESCRIPTION_MAX).optional(),
   permissions: z.array(permissionInputSchema).default([]),
 });
 
 export const updateRoleSchema = z.object({
-  description: z.string().max(255).optional(),
+  description: z.string().max(ROLE_DESCRIPTION_MAX).optional(),
   permissions: z.array(permissionInputSchema).optional(),
 });
 

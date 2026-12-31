@@ -1,8 +1,7 @@
+import { GOOGLE_CALENDAR_READ_STATUSES } from '@oppenheimer/shared';
 import { uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 import { calendarEventResponseSchema } from './calendar-event.response.schema.js';
-
-const ACCOUNT_READ_STATUSES = ['ok', 'revoked', 'error'] as const;
 
 /** A Google event, and the account it was read from. */
 export const googleCalendarEventResponseSchema = calendarEventResponseSchema
@@ -18,7 +17,7 @@ export const googleCalendarEventResponseSchema = calendarEventResponseSchema
 export const googleCalendarAccountReadResponseSchema = z
   .object({
     id: uuidSchema.meta({ description: 'The connection.' }),
-    status: z.enum(ACCOUNT_READ_STATUSES).meta({
+    status: z.enum(GOOGLE_CALENDAR_READ_STATUSES).meta({
       description:
         '`revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.',
     }),

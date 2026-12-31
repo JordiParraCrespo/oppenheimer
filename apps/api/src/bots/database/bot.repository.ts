@@ -179,6 +179,14 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     return rows.map((row) => row.name);
   }
 
+  async namesById(scope: AccessScope): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.scopedQuery(scope)
+      .select('bot.id', 'id')
+      .addSelect('bot.name', 'name')
+      .getRawMany<{ id: string; name: string }>();
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async insert(
     bot: BotEntity,
     documents: readonly BotDocumentEntity[],

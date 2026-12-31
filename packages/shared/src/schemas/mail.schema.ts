@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { googleRedirectFields } from './google-redirect.schema.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -9,6 +11,9 @@ export const GMAIL_ACCOUNTS_MAX = 5;
 
 /** What a person calls one of their Gmail accounts: "Personal", "Work". */
 export const GMAIL_LABEL_MAX = 64;
+
+/** The longest line a mail's header may be, by RFC 5322: a longer subject cannot be sent whole. */
+export const MAIL_SUBJECT_MAX = 998;
 
 /** Why the minute's poll last failed to read a watched account (`gmail_watch_check`). */
 export const GMAIL_WATCH_FAILURES = ['disconnected', 'rate_limited', 'unavailable'] as const;
@@ -42,8 +47,7 @@ export type StartGmailConnectionDto = z.infer<typeof startGmailConnectionSchema>
 
 /** `POST /mail/gmail/connection`: what Google put on the redirect. */
 export const connectGmailSchema = z.object({
-  code: z.string().min(1).max(2048),
-  state: z.string().min(1).max(256),
+  ...googleRedirectFields,
 });
 
 export type ConnectGmailDto = z.infer<typeof connectGmailSchema>;
@@ -73,7 +77,7 @@ export const findScheduledMailSchema = z.object({
     .min(1)
     .max(SCHEDULED_MAIL_PAGE_MAX)
     .default(SCHEDULED_MAIL_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindScheduledMailDto = z.infer<typeof findScheduledMailSchema>;
 
@@ -86,6 +90,11 @@ export const MAIL_RECIPIENTS_MAX = 10;
 export const MAIL_SENDS_PER_DAY = 50;
 /** Gmail's own limit on a message, attachments included. */
 export const MAIL_MESSAGE_MAX_BYTES = 25 * 1024 * 1024;
+/** How many files one message carries. */
+export const MAIL_ATTACHMENTS_MAX = 25;
+/** Room for Gmail's own ids, of a message and of a part in it: opaque, and far shorter today. */
+export const MAIL_MESSAGE_ID_MAX = 100;
+export const MAIL_PART_ID_MAX = 50;
 
 /** What a message is: a new one, an answer in a thread, a forward, or a saved draft sent as it stands. */
 export const MAIL_PLAN_KINDS = ['new', 'reply', 'reply_all', 'forward', 'draft'] as const;
@@ -105,8 +114,8 @@ const sourcedAttachmentSchema = z.discriminatedUnion('source', [
   /** A file of a message in the account, by its message and part. */
   z.object({
     source: z.literal('mail'),
-    messageId: z.string().min(1).max(100),
-    partId: z.string().min(1).max(50),
+    messageId: z.string().min(1).max(MAIL_MESSAGE_ID_MAX),
+    partId: z.string().min(1).max(MAIL_PART_ID_MAX),
     ...fileFacts,
   }),
   /** An image the person sent in the bot's chat, by its attachment id. */
@@ -155,7 +164,7 @@ export const mailPlanSchema = z.object({
   bcc: z.array(z.string()).max(MAIL_RECIPIENTS_MAX),
   /** The recipients came from the message answered, not from the call. */
   recipientsFromMail: z.boolean(),
-  subject: z.string().max(998),
+  subject: z.string().max(MAIL_SUBJECT_MAX),
   /** What the bot wrote, in light markdown; the quoted original and the signature are added when sent. */
   body: z.string().max(MAIL_PLAN_BODY_MAX),
   /** The alias's Gmail signature goes below the body. */
@@ -170,7 +179,7 @@ export const mailPlanSchema = z.object({
     })
     .nullable(),
   threadId: z.string().nullable(),
-  attachments: z.array(mailPlanAttachmentSchema).max(25),
+  attachments: z.array(mailPlanAttachmentSchema).max(MAIL_ATTACHMENTS_MAX),
   /** For a draft sent as it stands: the draft, and the version of it the card showed. */
   draftId: z.string().nullable(),
   draftMessageId: z.string().nullable(),

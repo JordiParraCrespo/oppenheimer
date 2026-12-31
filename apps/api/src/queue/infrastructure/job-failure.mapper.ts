@@ -1,5 +1,6 @@
 import type { ErrorReportContext } from '@oppenheimer/backend-error-reporting';
 import type { Job } from 'bullmq';
+import { attemptsMadeBy } from './job-failure-report.util';
 
 /**
  * A failed job as an error report: grouped by queue and job name rather than
@@ -16,7 +17,7 @@ export class JobFailureMapper {
       tags: {
         'queue.name': queue,
         'queue.job': name,
-        'queue.attempts': job?.attemptsMade ?? job?.opts.attempts ?? 1,
+        'queue.attempts': attemptsMadeBy(job),
       },
       extra: { jobId: job?.id, failedReason: job?.failedReason },
       fingerprint: ['queue-job-failed', queue, name, error?.name ?? 'Error'],

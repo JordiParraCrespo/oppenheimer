@@ -12,6 +12,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { CloudAgentModel } from '../../application/cloud-agent-provider.port';
 import { CloudAgentVendorProblemResponses } from '../../decorators/cloud-agent-problem-responses.decorator';
 import { CloudAgentModelResponseDto } from '../../dtos/cloud-agent-model.response.dto';
+import { CloudAgentModelResponseMapper } from '../../dtos/cloud-agent-model-response.mapper';
 import { FindCloudAgentModelsQuery } from './find-cloud-agent-models.query';
 
 @ApiTags('Cloud agents')
@@ -21,7 +22,10 @@ import { FindCloudAgentModelsQuery } from './find-cloud-agent-models.query';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('cloud-agents')
 export class FindCloudAgentModelsHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: CloudAgentModelResponseMapper,
+  ) {}
 
   @Get('providers/:provider/models')
   @Version('1')
@@ -44,6 +48,6 @@ export class FindCloudAgentModelsHttpController {
     const models = await this.queryBus.execute<FindCloudAgentModelsQuery, CloudAgentModel[]>(
       new FindCloudAgentModelsQuery({ scope, provider }),
     );
-    return models.map((model) => ({ id: model.id, label: model.label }));
+    return models.map((model) => this.mapper.toResponse(model));
   }
 }

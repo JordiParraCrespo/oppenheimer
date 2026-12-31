@@ -26,6 +26,9 @@ export const PROCESS_DELIVERY_JOB = 'process';
  */
 export const INBOUND_EVENT_INSERT_BATCH = 500;
 
+/** How much of why a delivery last failed is kept beside it. */
+const LAST_ERROR_MAX_CHARS = 2000;
+
 const INSERT_COLUMN_LIST = INBOUND_EVENT_INSERT_COLUMNS.map((column) => `"${column}"`).join(', ');
 
 /** `($1,…,$14),($15,…,$28),…` for `rows` rows. */
@@ -203,7 +206,7 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
   async markFailed(id: string, error: string): Promise<void> {
     await this.dataSource.query(
       `UPDATE "inbound_delivery" SET "status" = 'failed', "lastError" = $2 WHERE "id" = $1`,
-      [id, error.slice(0, 2000)],
+      [id, error.slice(0, LAST_ERROR_MAX_CHARS)],
     );
   }
 

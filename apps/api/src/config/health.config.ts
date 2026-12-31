@@ -5,6 +5,9 @@ import { parseEnv } from './env';
 /** The longest any probe may wait on one dependency: past it, the orchestrator's own timeout has fired. */
 const MAX_DEPENDENCY_TIMEOUT_MS = 30_000;
 
+/** Shorter than this, the token could be guessed. */
+const METRICS_TOKEN_MIN_CHARS = 32;
+
 const timeoutMs = (fallback: number) =>
   z.coerce.number().int().positive().max(MAX_DEPENDENCY_TIMEOUT_MS).default(fallback);
 
@@ -26,7 +29,10 @@ const schema = z.object({
   redisTimeoutMs: timeoutMs(1_000),
   /** How often the backlog gauges (queues, outbox) are re-read while metrics are on. */
   metricsSampleIntervalMs: z.coerce.number().int().min(1_000).max(300_000).default(15_000),
-  metricsToken: z.string().min(32, 'must be at least 32 characters').optional(),
+  metricsToken: z
+    .string()
+    .min(METRICS_TOKEN_MIN_CHARS, `must be at least ${METRICS_TOKEN_MIN_CHARS} characters`)
+    .optional(),
 });
 
 export const healthConfig = registerAs('health', () =>

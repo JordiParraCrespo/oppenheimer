@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { SESSION_ANALYTICS_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -29,8 +30,7 @@ export class FindSessionAnalyticsHttpController {
   @RequireScopes('sessions:read', 'tasks:read')
   @ApiOperation({
     summary: 'Session analytics for a range',
-    description:
-      'What the sessions did from `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project: the agents’ working, waiting-on-you and idle time per day from their observed states, how long you took to answer a blocked agent (median and p75, per day, and the slowest hour), starts by origin and agent with the failed ones, restarts, where they ran, the pull requests they followed and how many sessions each task took, over every session that lived in the range. The same sessions by session, task or project, one page at a time, are `GET /analytics/sessions/breakdown`.',
+    description: `What the sessions did from \`from\` to \`to\` (included, at most ${SESSION_ANALYTICS_MAX_DAYS} days) in \`timeZone\`, for the workspace or one project: the agents’ working, waiting-on-you and idle time per day from their observed states, how long you took to answer a blocked agent (median and p75, per day, and the slowest hour), starts by origin and agent with the failed ones, restarts, where they ran, the pull requests they followed and how many sessions each task took, over every session that lived in the range. The same sessions by session, task or project, one page at a time, are \`GET /analytics/sessions/breakdown\`.`,
   })
   @ApiQuery({ name: 'from', required: true, type: String, format: 'date', example: '2026-11-05' })
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })

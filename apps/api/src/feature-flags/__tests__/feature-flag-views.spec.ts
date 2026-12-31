@@ -70,3 +70,25 @@ describe('A flag past its expiry', () => {
     expect(all).toEqual(FEATURE_FLAG_KEYS.map((key) => ({ key, entity: undefined, readAt: NOW })));
   });
 });
+
+describe('A flag as the console reads it', () => {
+  it('says what a split buckets by, also when its catalog entry names nothing', () => {
+    const flag: FlagDefinition = {
+      description: 'A kill switch',
+      kind: 'ops',
+      owner: 'platform',
+      type: 'boolean',
+      defaultValue: true,
+      client: false,
+    };
+    const bucketByOf = (definition: FlagDefinition) =>
+      new FeatureFlagResponseMapper().toFlagResponse(
+        'api_token_creation',
+        definition,
+        undefined,
+        NOW,
+      ).bucketBy;
+    expect(bucketByOf(flag)).toBe('organization');
+    expect(bucketByOf({ ...flag, bucketBy: 'user' })).toBe('user');
+  });
+});

@@ -95,6 +95,14 @@ describe('JobFailureReportingAdapter', () => {
     ]);
   });
 
+  it('reports a failure BullMQ hands over with no job, as one attempt', async () => {
+    const { reporter, worker } = await boot();
+    worker.emit('failed', undefined, new Error('stalled'), 'active');
+    expect(reporter.reports.map((report) => report.context?.tags)).toEqual([
+      { 'queue.name': 'automation-runs', 'queue.job': 'unknown', 'queue.attempts': 1 },
+    ]);
+  });
+
   // What breaks this: reporting the worker's own error object. The error
   // tracker's wrapper around `process()` captured it already (that capture is
   // dropped), and the tracker skips an object it saw, so the job's one report

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DETAIL_MAX_CHARS } from './free-text.js';
 
 /**
  * What a runner logs while it starts a session, and what the console reads back
@@ -68,7 +69,7 @@ export type SessionStepPayload = z.infer<typeof sessionStepPayloadSchema>;
 /** What the runner says when a start fails. Both fields are optional: a reason may have neither. */
 export const sessionFailedPayloadSchema = z.object({
   /** The host's own words, truncated to 500 characters. */
-  detail: z.string().max(500).optional(),
+  detail: z.string().max(DETAIL_MAX_CHARS).optional(),
   /** The problem code, when the failure had one (`SESS_004`, `TMUX_001`, …). */
   code: z.string().max(64).optional(),
 });

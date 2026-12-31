@@ -3,9 +3,9 @@ import { loggedStack } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import { missingSystemRole } from '../../roles/application/missing-system-role.factory';
-import type { RoleRepositoryPort } from '../../roles/database/role.repository.port';
+import type { RoleByNameReader } from '../../roles/database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
-import { ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
+import { ROLE_BY_NAME_READER, USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
 import type { OrganizationAccessRepositoryPort } from '../database/organization-access.repository.port';
 import { applicationRoleFor } from '../domain/application-role.policy';
 import { ORGANIZATION_ACCESS } from '../organizations.di-tokens';
@@ -30,8 +30,8 @@ export class MembershipAccessPolicy {
   private readonly logger = new Logger(MembershipAccessPolicy.name);
 
   constructor(
-    @Inject(ROLE_REPOSITORY)
-    private readonly roles: RoleRepositoryPort,
+    @Inject(ROLE_BY_NAME_READER)
+    private readonly roles: RoleByNameReader,
     @Inject(USER_ROLE_REPOSITORY)
     private readonly userRoles: UserRoleRepositoryPort,
     @Inject(ORGANIZATION_ACCESS)
