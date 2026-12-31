@@ -55,8 +55,7 @@ import {
   setLoopWithin,
   stageLoopRunWithin,
 } from './bot-loop.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { ensureConsoleWithin, insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository, ensureConsoleWithin } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
 import type {
@@ -159,7 +158,7 @@ export class BotTurnRepository
     protected readonly repository: Repository<BotTurnOrmEntity>,
     private readonly outbox: OutboxService,
     private readonly mapper: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
     @Inject(BOT_CONVERSATION_REPOSITORY)
     private readonly conversations: BotConversationRepositoryPort,
     private readonly goals: BotGoalMapper,
@@ -317,7 +316,7 @@ export class BotTurnRepository
       if (!(await claimContinuationWithin(manager, this.goals, goal, Boolean(resumed)))) {
         return 'lost';
       }
-      if (resumed) await insertMessageWithin(manager, this.messages, resumed);
+      if (resumed) await this.messages.insertWithin(manager, resumed);
       return enqueueLocked(
         manager,
         this.outbox,
@@ -798,7 +797,7 @@ export async function enqueueWithin(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
@@ -842,7 +841,7 @@ export async function enqueueLocked(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
@@ -855,7 +854,7 @@ export async function enqueueLocked(
   );
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));
-  await insertMessageWithin(manager, messages, message);
+  await messages.insertWithin(manager, message);
   await outbox.stageEvents(manager, turn.domainEvents);
   turn.clearEvents();
   if (active > 0) return 'waiting';

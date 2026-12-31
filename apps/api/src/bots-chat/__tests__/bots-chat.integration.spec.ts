@@ -54,7 +54,6 @@ import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotAttachmentMapper } from '../database/bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from '../database/bot-attachment.orm-entity';
 import { BotAttachmentRepository } from '../database/bot-attachment.repository';
-import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotConversationSummaryMapper } from '../database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
@@ -70,11 +69,7 @@ import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
 import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import {
-  BotMessageRepository,
-  insertMessageWithin,
-  isDataException,
-} from '../database/bot-message.repository';
+import { BotMessageRepository, isDataException } from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
 import { BotQuestionMapper } from '../database/bot-question.mapper';
@@ -128,10 +123,14 @@ import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
 import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
+  botConversationRepository,
   botTurnRepository,
+  chatState,
   insertBot,
   insertUser,
   insertOrganization as insertWorkspace,
+  memoryClears,
+  messageWrites,
   sentTurn,
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
@@ -244,6 +243,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
@@ -259,13 +259,15 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotMessageOrmEntity),
       dataSource,
       new BotMessageMapper(),
+      messageWrites,
+      chatState,
     );
     approvals = new BotApprovalRepository(
       dataSource.getRepository(BotApprovalOrmEntity),
       new BotApprovalMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
       new BotToolPermissionMapper(),
     );
     questions = new BotQuestionRepository(
@@ -273,14 +275,14 @@ describe('bots chat (integration)', () => {
       new BotQuestionMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     forms = new BotFormRepository(
       dataSource.getRepository(BotFormOrmEntity),
       new BotFormMapper(),
       new OutboxService(dataSource),
       new BotTurnMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     summaries = new BotConversationSummaryRepository(
       dataSource.getRepository(BotConversationSummaryOrmEntity),
@@ -299,14 +301,14 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotGoalOrmEntity),
       dataSource,
       new BotGoalMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
     usage = new BotUsageRepository(dataSource.getRepository(BotModelCallOrmEntity));
     loops = new BotLoopRepository(
       dataSource.getRepository(BotLoopOrmEntity),
       new OutboxService(dataSource),
       new BotLoopMapper(),
-      new BotMessageMapper(),
+      messageWrites,
     );
   }, 180000);
 
@@ -823,9 +825,7 @@ describe('bots chat (integration)', () => {
       position: 1,
     });
     const statements = await sentStatements(() =>
-      dataSource.transaction((manager) =>
-        insertMessageWithin(manager, new BotMessageMapper(), line),
-      ),
+      dataSource.transaction((manager) => messageWrites.insertWithin(manager, line)),
     );
     expect(statements.filter(({ sql }) => /bot_conversation/.test(sql))).toEqual([]);
     const stored: { same: boolean }[] = await dataSource.query(
@@ -931,7 +931,7 @@ describe('bots chat (integration)', () => {
   // channel's conversation behind.
   it('keeps a Telegram chat’s conversations apart from the console chat, split by /new in message order', async () => {
     const bot = await create('Telegram Bot');
-    const conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+    const conversations = botConversationRepository(dataSource);
     const chat = {
       kind: 'telegram' as const,
       organizationId,
@@ -1052,7 +1052,7 @@ describe('bots chat (integration)', () => {
       const access = new BotModelAccessResolver(bots, turnCredentialsFake());
       wakeOn = new WakeOnTelegramCommandHandler(
         new BotChannelWakeResolver(
-          new BotConversationRepository(dataSource, new BotConversationMapper()),
+          botConversationRepository(dataSource),
           turns,
           access,
           systemClock,
@@ -1208,7 +1208,7 @@ describe('bots chat (integration)', () => {
       await wake('60');
       const [queued] = await telegramTurns();
       const conversationId = queued?.conversationId ?? '';
-      const conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+      const conversations = botConversationRepository(dataSource);
       const channel = new BotTurnChannelPolicy(conversations);
       const onTelegram = (await turns.findForRun(queued?.id ?? '')).unwrap();
       expect(await channel.answerable(onTelegram)).toBe(true);
@@ -1296,7 +1296,7 @@ describe('bots chat (integration)', () => {
     beforeEach(async () => {
       bot = await create('Shop');
       whatsappAccountId = await insertWhatsappAccount();
-      conversations = new BotConversationRepository(dataSource, new BotConversationMapper());
+      conversations = botConversationRepository(dataSource);
     });
 
     /** The turn the owner's message queues there (wave 2's `whatsappTurn`). */
@@ -1920,9 +1920,7 @@ describe('bots chat (integration)', () => {
       owners,
       hosts,
       turns,
-      new BotTurnChannelPolicy(
-        new BotConversationRepository(dataSource, new BotConversationMapper()),
-      ),
+      new BotTurnChannelPolicy(botConversationRepository(dataSource)),
       botToolboxOver(),
       botApprovalRequestFactoryFake(),
       botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),

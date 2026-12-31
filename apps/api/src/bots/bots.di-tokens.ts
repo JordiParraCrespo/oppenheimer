@@ -4,6 +4,10 @@ export const BOT_DOCUMENT_REPOSITORY = Symbol('BOT_DOCUMENT_REPOSITORY');
 export const BOT_MEMORY_FACT_REPOSITORY = Symbol('BOT_MEMORY_FACT_REPOSITORY');
 /** What a person wrote about themselves for their bots (`PersonMemoryRepositoryPort`). */
 export const PERSON_MEMORY_REPOSITORY = Symbol('PERSON_MEMORY_REPOSITORY');
+/** What the chat keeps on a bot's own row, written on its transaction (`BotChatStateRepositoryPort`). */
+export const BOT_CHAT_STATE_REPOSITORY = Symbol('BOT_CHAT_STATE_REPOSITORY');
+/** A bot's facts rewritten by its dream, on the dream's transaction (`BotMemoryRewriteRepositoryPort`). */
+export const BOT_MEMORY_REWRITE_REPOSITORY = Symbol('BOT_MEMORY_REWRITE_REPOSITORY');
 export const BOT_SKILL_REPOSITORY = Symbol('BOT_SKILL_REPOSITORY');
 export const MODEL_PROVIDER_CREDENTIAL_REPOSITORY = Symbol('MODEL_PROVIDER_CREDENTIAL_REPOSITORY');
 export const PROVIDER_KEY_SEALER = Symbol('PROVIDER_KEY_SEALER');

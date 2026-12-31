@@ -4,6 +4,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
 import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
@@ -126,6 +127,7 @@ describe('bots (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),

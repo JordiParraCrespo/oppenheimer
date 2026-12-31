@@ -6,7 +6,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
-import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { botSubscriptionRepositoryFake } from '../../__tests__/work-ports.spec-support';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
@@ -33,7 +32,6 @@ function setup(subscribe: BotSubscriptionRepositoryPort['subscribe']) {
         homeHostId: null,
         timeZone: 'UTC',
         permission: 'auto',
-        permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
         clock: CALL_CLOCK,
         credentialScopes: null,

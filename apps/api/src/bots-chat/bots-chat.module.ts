@@ -220,9 +220,11 @@ import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamMapper } from './database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from './database/bot-memory-dream.repository';
+import { BotMemoryDreamClearRepository } from './database/bot-memory-dream-clear.repository';
 import { BotMessageMapper } from './database/bot-message.mapper';
 import { BotMessageOrmEntity } from './database/bot-message.orm-entity';
 import { BotMessageRepository } from './database/bot-message.repository';
+import { BotMessageWriteRepository } from './database/bot-message-write.repository';
 import { BotModelCallOrmEntity } from './database/bot-model-call.orm-entity';
 import { BotPermissionCopyRepository } from './database/bot-permission-copy.repository';
 import { BotPermissionRuleMapper } from './database/bot-permission-rule.mapper';
@@ -484,9 +486,12 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     // The duplicate of a bot asks where its source asks.
     ...BotsModule.contributeCopy([BotPermissionCopyRepository]),
+    // A cleared memory takes its last dream with it.
+    ...BotsModule.contributeMemoryClear([BotMemoryDreamClearRepository]),
     BotTurnMapper,
     BotTurnResponseMapper,
     BotMessageMapper,
+    BotMessageWriteRepository,
     BotMessageResponseMapper,
     BotApprovalMapper,
     BotApprovalResponseMapper,
