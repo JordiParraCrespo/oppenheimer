@@ -30,8 +30,7 @@ const TICK_BUDGET_MS = 45_000;
  * another replica or the next tick cannot send it twice, and none is retried
  * on its own. One is recorded as failed only when nothing went out
  * (`provesUnsent`). One Gmail never confirmed, and one whose outcome cannot be
- * saved, stay `sending`: they may have gone, so nobody is told to send them
- * again. The claim takes the account's daily cap under the same lock as an
+ * saved, stay `sending`, so nobody is told to send them again. The claim takes the account's daily cap under the same lock as an
  * immediate send; one past it is recorded as failed. One send failing does not
  * stop the others.
  */
@@ -73,25 +72,27 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       const sent = await this.deliver(send);
       send.sent(sent.messageId, sent.threadId, this.clock.now().toDate());
     } catch (error) {
-      const code = error instanceof AppError ? error.code : undefined;
-      if (!provesUnsent(code)) {
-        this.logger.warn(mailUnconfirmedLog({ sendId: send.id, failure: error }));
-        return 0;
-      }
-      send.failed(this.clock.now().toDate());
-      this.logger.warn(
-        scheduledMailFailedLog({
-          sendId: send.id,
-          code,
-          error: loggedError(error),
-        }),
-      );
+      this.settle(send, error);
     }
     await this.record(send);
     return send.status === 'sent' ? 1 : 0;
   }
 
-  /** Saves what became of a send; one that cannot be saved stops neither the rest nor the tick. */
+  /** What a send that threw came to: failed when nothing went out, else never confirmed. */
+  private settle(send: MailSendEntity, error: unknown): void {
+    const code = error instanceof AppError ? error.code : undefined;
+    const at = this.clock.now().toDate();
+    if (!provesUnsent(code)) {
+      send.unconfirmed(at);
+      this.logger.warn(mailUnconfirmedLog({ sendId: send.id, failure: error }));
+      return;
+    }
+    send.failed(at);
+    this.logger.warn(scheduledMailFailedLog({ sendId: send.id, code, error: loggedError(error) }));
+  }
+
+  /** One that cannot be saved stops neither the rest nor the tick. Its row keeps the
+   * message too: the write that would drop it is the one that failed. */
   private async record(send: MailSendEntity): Promise<void> {
     try {
       await this.sends.saveOutcome(send);

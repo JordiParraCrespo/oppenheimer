@@ -14,6 +14,7 @@ import type { MailSendRepositoryPort } from '../../../database/mail-send.reposit
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailErrors } from '../../../domain/mail.errors';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
+import { GmailSendUnconfirmedError } from '../../../infrastructure/gmail-provider.port';
 import { SendDueMailCommand } from '../send-due-mail.command';
 import { SendDueMailCommandHandler } from '../send-due-mail.command-handler';
 
@@ -180,26 +181,30 @@ describe('SendDueMailCommandHandler', () => {
     ]);
   });
 
-  // What breaks it: a mail whose answer was lost recorded as failed, which the person then sends again.
-  it('leaves a send Gmail never confirmed as sending, and sends the rest', async () => {
+  // What breaks it: a mail whose answer was lost recorded as failed, which the person
+  // then sends again, or its recipients and body kept in the row for good.
+  it('leaves a send Gmail never confirmed as sending without its message, and sends the rest', async () => {
     const { warn } = spyOnLogs();
     const [first, second] = [scheduled('First'), scheduled('Second')];
     const { tick, sends, deliver } = setup([first, second]);
     deliver.mockRejectedValueOnce(
-      new AppError(MailErrors.SEND_UNCONFIRMED, { cause: new Error('Gmail answered 503') }),
+      new AppError(MailErrors.SEND_UNCONFIRMED, {
+        cause: new GmailSendUnconfirmedError('Gmail answered 503', { status: 503 }),
+      }),
     );
 
     await expect(tick()).resolves.toBe(1);
 
-    // The first row is never written again: it is left as its claim wrote it.
-    expect(sends.saveOutcome).toHaveBeenCalledTimes(1);
-    expect(sends.saveOutcome).toHaveBeenCalledWith(second);
+    expect(sends.saveOutcome.mock.calls).toEqual([[first], [second]]);
+    expect(first).toMatchObject({ status: 'sending', plan: null, updatedAt: NOW });
+    expect(second.status).toBe('sent');
     expect(warn.mock.calls).toStrictEqual([
       [
         {
           message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
           sendId: first.id,
           error: 'Gmail answered 503',
+          reason: null,
         },
       ],
     ]);

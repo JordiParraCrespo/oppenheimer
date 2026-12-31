@@ -462,4 +462,30 @@ describe('mail (integration)', () => {
       expect.objectContaining({ id: due.id }),
     );
   });
+
+  // What breaks it: the message of a mail nobody confirmed kept for good, or that mail
+  // left out of the day, so an account goes past its limit.
+  it('drops the message of a due send Gmail never confirmed, and still counts it in the day', async () => {
+    const account = connection(ana);
+    await connections.insert(account, GMAIL_ACCOUNTS_MAX);
+    const since = systemClock.now().subtract(Duration.days(1)).toDate();
+    const { approvalId, ...claim } = claimOf(account.id).getProps();
+    const due = MailSendEntity.schedule(
+      { ...claim, approvalId },
+      PLAN(account.id),
+      systemClock.now().subtract(Duration.minutes(1)).toDate(),
+    );
+    await sends.claim(due);
+    await sends.claimDueUnderCap(due, since, 50);
+    const claimed = (await sends.findByApproval(approvalId)).unwrap();
+    expect(claimed).toMatchObject({ status: 'sending', plan: { subject: 'Invoice 42' } });
+
+    // The send the job holds, read before the claim, as it saves it.
+    due.unconfirmed(new Date());
+    await sends.saveOutcome(due);
+
+    const stored = (await sends.findByApproval(approvalId)).unwrap();
+    expect(stored).toMatchObject({ status: 'sending', plan: null });
+    await expect(sentInWindow(account.id, since)).resolves.toBe(1);
+  });
 });

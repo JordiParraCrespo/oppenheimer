@@ -569,7 +569,10 @@ export class GmailGateway implements GmailProviderPort {
           if (!(error instanceof GmailProviderError) || !sendAnswerLeavesOpen(error.status)) {
             throw error;
           }
-          throw new GmailSendUnconfirmedError(error.message, { cause: error.cause });
+          throw new GmailSendUnconfirmedError(error.message, {
+            status: error.status,
+            cause: error.cause,
+          });
         }
       },
     };

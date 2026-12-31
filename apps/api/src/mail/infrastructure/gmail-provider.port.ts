@@ -166,10 +166,10 @@ export interface GmailSearchRequest {
 /** Why a call failed, in the words the handlers act on. */
 export class GmailGrantRevokedError extends Error {}
 export class GmailProviderError extends Error {
-  /** The status Gmail answered with; null when no answer came. */
+  /** The status Gmail answered with; null when none is known. */
   readonly status: number | null;
 
-  constructor(message: string, options: ErrorOptions & { status?: number } = {}) {
+  constructor(message: string, options: ErrorOptions & { status?: number | null } = {}) {
     super(message, options);
     this.status = options.status ?? null;
   }
