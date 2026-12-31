@@ -97,12 +97,21 @@ export type ProfileResponseDto = {
     email: string;
     firstName: string;
     lastName: string;
+    /**
+     * Null when none is set.
+     */
     phone: string | null;
+    /**
+     * Null when none is set.
+     */
     jobTitle: string | null;
     /**
-     * The handle session logs and commit trailers carry; unique across accounts.
+     * The handle session logs and commit trailers carry; unique across accounts. Null until one is chosen.
      */
     username: string | null;
+    /**
+     * Where the picture is; null when there is none.
+     */
     avatarUrl: string | null;
     role: string;
     emailVerified: boolean;
@@ -116,7 +125,13 @@ export type ProfileResponseDto = {
 
 export type UserSessionResponseDto = {
     id: string;
+    /**
+     * The address the sign-in came from; null when none was recorded.
+     */
     ipAddress: string | null;
+    /**
+     * The browser or app that signed in; null when none was recorded.
+     */
     userAgent: string | null;
     /**
      * True for the session this request was made with.
@@ -224,7 +239,13 @@ export type DeviceAccountResponseDto = {
     userId: string;
     name: string;
     email: string;
+    /**
+     * The account’s picture; null when it has none.
+     */
     image: string | null;
+    /**
+     * The workspace its session is in; null when it is in none.
+     */
     workspace: DeviceAccountWorkspaceResponseDto | null;
     /**
      * The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).
@@ -305,6 +326,9 @@ export type AccessGrantResponseDto = {
      */
     resourceId?: string | null;
     grantedBy: string;
+    /**
+     * When it stops counting; null for a grant that never expires.
+     */
     expiresAt?: string | null;
     createdAt: string;
 };
@@ -348,6 +372,9 @@ export type CurrentCredentialResponseDto = {
      * Organizations the credential is restricted to, or null when unrestricted.
      */
     organizationIds: Array<string> | null;
+    /**
+     * When the credential stops working; null for a browser session, and for a token that never expires.
+     */
     expiresAt: string | null;
 };
 
@@ -367,11 +394,20 @@ export type ApiTokenResponseDto = {
      */
     organizationIds: Array<string> | null;
     /**
-     * Source addresses or CIDR blocks the token may be used from.
+     * Source addresses or CIDR blocks the token may be used from. Null for any address.
      */
     ipAllowlist: Array<string> | null;
+    /**
+     * When it stops working; null for a token that never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it last made a request, to the minute; null until it makes one.
+     */
     lastUsedAt: string | null;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt: string | null;
     createdAt: string;
 };
@@ -447,11 +483,20 @@ export type CreatedApiTokenResponseDto = {
      */
     organizationIds: Array<string> | null;
     /**
-     * Source addresses or CIDR blocks the token may be used from.
+     * Source addresses or CIDR blocks the token may be used from. Null for any address.
      */
     ipAllowlist: Array<string> | null;
+    /**
+     * When it stops working; null for a token that never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it last made a request, to the minute; null until it makes one.
+     */
     lastUsedAt: string | null;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt: string | null;
     createdAt: string;
     /**
@@ -463,6 +508,9 @@ export type CreatedApiTokenResponseDto = {
 export type RoleResponseDto = {
     id: string;
     name: string;
+    /**
+     * What the role is for; null when nobody wrote it.
+     */
     description: string | null;
     /**
      * System roles cannot be deleted or renamed.
@@ -555,9 +603,12 @@ export type OrganizationResponseDto = {
     id: string;
     name: string;
     slug: string;
+    /**
+     * Null when none is set.
+     */
     logo: string | null;
     /**
-     * Free-form JSON metadata.
+     * Free-form JSON metadata. Null when there is none.
      */
     metadata: {
         [key: string]: unknown;
@@ -609,6 +660,9 @@ export type MemberResponseDto = {
      */
     role: string;
     createdAt: string;
+    /**
+     * The account behind the membership; null when it was not found.
+     */
     user: MemberUserResponseDto | null;
 };
 
@@ -616,6 +670,9 @@ export type MemberUserResponseDto = {
     id: string;
     name: string;
     email: string;
+    /**
+     * The account’s picture; null when it has none.
+     */
     image: string | null;
     firstName: string;
     lastName: string;
@@ -627,11 +684,17 @@ export type InvitationResponseDto = {
     id: string;
     organizationId: string;
     email: string;
+    /**
+     * The role an acceptance gives; null when the invitation names none.
+     */
     role: string | null;
     /**
      * pending | accepted | rejected | canceled.
      */
     status: string;
+    /**
+     * The workspace it also invites to; null when it names none.
+     */
     teamId: string | null;
     inviterId: string;
     expiresAt: string;
@@ -642,9 +705,12 @@ export type FullOrganizationResponseDto = {
     id: string;
     name: string;
     slug: string;
+    /**
+     * Null when none is set.
+     */
     logo: string | null;
     /**
-     * Free-form JSON metadata.
+     * Free-form JSON metadata. Null when there is none.
      */
     metadata: {
         [key: string]: unknown;
@@ -692,6 +758,9 @@ export type WorkspaceResponseDto = {
     name: string;
     organizationId: string;
     createdAt: string;
+    /**
+     * When it last changed; null when no change was recorded.
+     */
     updatedAt: string | null;
 };
 
@@ -956,23 +1025,53 @@ export type RenameGithubTokenRequest = {
 export type HostStatus = 'running' | 'idle' | 'offline' | 'unpaired';
 
 export type HostMachineResponseDto = {
+    /**
+     * Null when the runner did not report it.
+     */
     osName?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     kernelVersion?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     cpuModel?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     cpuCount?: number | null;
+    /**
+     * Null when the runner did not report it.
+     */
     memoryTotalBytes?: number | null;
+    /**
+     * Null when the runner did not report it.
+     */
     diskTotalBytes?: number | null;
     /**
-     * `none`, `vm` or `container`, as the runner read it from local files.
+     * `none`, `vm` or `container`, as the runner read it from local files. Null when it did not report it.
      */
     virtualization?: string | null;
     /**
-     * The vendor the firmware names; never the answer of a metadata call.
+     * The vendor the firmware names; never the answer of a metadata call. Null when it names none.
      */
     cloudProvider?: string | null;
+    /**
+     * Null when the runner did not report it.
+     */
     timezone?: string | null;
+    /**
+     * When the machine started; null when the runner did not report it.
+     */
     bootedAt?: string | null;
+    /**
+     * The release channel the runner follows; null until a heartbeat has said it.
+     */
     channel?: string | null;
+    /**
+     * What keeps the runner running; null when the runner did not report it.
+     */
     serviceManager?: string | null;
     /**
      * When the machine last changed, not when it last reported.
@@ -982,27 +1081,48 @@ export type HostMachineResponseDto = {
 
 export type HostVitalsResponseDto = {
     /**
-     * When the current (or last) link opened.
+     * When the current (or last) link opened. Null when none was recorded.
      */
     connectedAt?: string | null;
     /**
-     * The link’s last ping/pong.
+     * The link’s last ping/pong. Null until one has been measured.
      */
     roundTripMillis?: number | null;
     /**
-     * One-minute load average.
+     * One-minute load average. Null until the runner has reported it.
      */
     loadAverage?: number | null;
+    /**
+     * Null until the runner has reported it.
+     */
     memoryAvailableBytes?: number | null;
+    /**
+     * Null until the runner has reported it.
+     */
     diskFreeBytes?: number | null;
 };
 
 export type HostNetworkResponseDto = {
     ip: string;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     countryCode?: string | null;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     region?: string | null;
+    /**
+     * Null when nothing is known of where the address is, as for a private one.
+     */
     city?: string | null;
+    /**
+     * The network the address belongs to; null when it is not known, as for a private one.
+     */
     asn?: number | null;
+    /**
+     * Who runs that network; null when it is not known, as for a private address.
+     */
     asnOrg?: string | null;
     firstSeenAt: string;
     lastSeenAt: string;
@@ -1015,12 +1135,24 @@ export type HostResponseDto = {
      */
     ownerUserId: string;
     name: string;
+    /**
+     * Null until the runner has reported it.
+     */
     hostname?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     os?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     arch?: string | null;
+    /**
+     * Null until the runner has reported it.
+     */
     runnerVersion?: string | null;
     /**
-     * What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed.
+     * What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed. Null until it has reported.
      */
     capabilities?: {
         [key: string]: unknown;
@@ -1054,6 +1186,9 @@ export type HostResponseDto = {
      * The claude.ai account (email) the host’s `claude` is signed in as: the account a Claude Code cloud session started there runs on. Null when it is not signed in, or its runner does not report it.
      */
     claudeAccount?: string | null;
+    /**
+     * Its last heartbeat; null until the first.
+     */
     lastSeenAt?: string | null;
     /**
      * What the machine is. Null until the runner has reported its facts.
@@ -1068,7 +1203,7 @@ export type HostResponseDto = {
      */
     network?: HostNetworkResponseDto | null;
     /**
-     * When the host was unpaired. The row is kept so its history survives.
+     * When the host was unpaired. The row is kept so its history survives. Null while it is paired.
      */
     unpairedAt?: string | null;
     createdAt: string;
@@ -1091,18 +1226,24 @@ export type PairingTokenResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1124,18 +1265,24 @@ export type PairingTokenStatusResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1161,18 +1308,24 @@ export type MintedPairingTokenResponseDto = {
      */
     prefix: string;
     /**
-     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.
+     * Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.
      */
     createdFromIp?: string | null;
     /**
-     * Where it was spent from — a different fact from where it was minted.
+     * Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.
      */
     redeemedFromIp?: string | null;
     expiresAt: string;
+    /**
+     * When it was revoked; null while it is not.
+     */
     revokedAt?: string | null;
+    /**
+     * When it was spent; null until it is.
+     */
     redeemedAt?: string | null;
     /**
-     * The host this token created.
+     * The host this token created. Null until it is spent.
      */
     redeemedHostId?: string | null;
     createdAt: string;
@@ -1324,12 +1477,18 @@ export type AdminUserResponseDto = {
     email: string;
     name: string;
     /**
-     * Global role name(s).
+     * Global role name(s). Null for an account with none.
      */
     role: string | null;
     emailVerified: boolean;
     banned: boolean;
+    /**
+     * Why the account is banned; null when it is not.
+     */
     banReason: string | null;
+    /**
+     * When the ban ends; null when the account is not banned, and for a ban with no end.
+     */
     banExpires: string | null;
     createdAt: string;
 };
@@ -1337,7 +1496,13 @@ export type AdminUserResponseDto = {
 export type AdminUserListResponseDto = {
     users: Array<AdminUserResponseDto>;
     total: number;
+    /**
+     * The `limit` asked for; null when none was.
+     */
     limit: number | null;
+    /**
+     * The `offset` asked for; null when none was, or it was 0.
+     */
     offset: number | null;
 };
 
@@ -1376,7 +1541,13 @@ export type AdminSessionResponseDto = {
     id: string;
     userId: string;
     expiresAt: string;
+    /**
+     * The address the sign-in came from; null when none was recorded.
+     */
     ipAddress: string | null;
+    /**
+     * The browser or app that signed in; null when none was recorded.
+     */
     userAgent: string | null;
     createdAt: string;
 };
@@ -1408,14 +1579,23 @@ export type FlagChangeResponseDto = {
     subjectType: 'flag' | 'segment';
     subjectKey: string;
     action: 'targeting_updated' | 'toggled' | 'segment_created' | 'segment_updated' | 'segment_deleted';
+    /**
+     * The account that made the change; null when none was recorded.
+     */
     actorId: string | null;
     /**
-     * Why, in the author’s words.
+     * Why, in the author’s words. Null when none was given.
      */
     comment: string | null;
+    /**
+     * What it held before; null for a segment just created.
+     */
     before: {
         [key: string]: unknown;
     } | null;
+    /**
+     * What it held after; null for a segment just deleted.
+     */
     after: {
         [key: string]: unknown;
     } | null;
@@ -1443,6 +1623,9 @@ export type FlagConditionDto = {
 export type FlagSegmentResponseDto = {
     key: string;
     name: string;
+    /**
+     * What the segment is for; null when nobody wrote it.
+     */
     description: string | null;
     /**
      * ANDed.
@@ -1452,6 +1635,9 @@ export type FlagSegmentResponseDto = {
      * Flags whose rules target this segment.
      */
     usedBy: Array<string>;
+    /**
+     * The account that last changed it; null when none was recorded.
+     */
     updatedBy: string | null;
     updatedAt: string;
 };
@@ -1497,6 +1683,9 @@ export type FeatureFlagConfigResponseDto = {
      * Served when enabled and no rule matched.
      */
     fallthrough: FlagServeDto;
+    /**
+     * The account that last changed it; null until somebody has.
+     */
     updatedBy: string | null;
     updatedAt: string;
 };
@@ -1621,11 +1810,11 @@ export type ProjectResponseDto = {
     slug: string;
     repositories: Array<ProjectRepositoryResponseDto>;
     /**
-     * The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it.
+     * The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it. Null when none is set.
      */
     defaultHostId?: string | null;
     /**
-     * The agent a new session is offered, from the coding-agent catalog.
+     * The agent a new session is offered, from the coding-agent catalog. Null when none is set.
      */
     defaultAgent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | null;
     /**
@@ -2788,6 +2977,9 @@ export type BotDocumentResponseDto = {
      */
     revision: number;
     updatedBy: 'user' | 'bot';
+    /**
+     * The person who last wrote it; null when the bot did, and once that account is deleted.
+     */
     updatedByUserId: string | null;
     updatedAt: string;
 };
@@ -2807,6 +2999,9 @@ export type BotDocumentRevisionResponseDto = {
     revision: number;
     content: string;
     author: 'user' | 'bot';
+    /**
+     * The person who wrote it; null when the bot did, and once that account is deleted.
+     */
     authorUserId: string | null;
     /**
      * What the writer said about the change; may be empty.
@@ -2994,7 +3189,13 @@ export type BotComputerJobDto = {
     command: string;
     state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
     startedAt: string;
+    /**
+     * When it ended; null while it runs.
+     */
     endedAt: string | null;
+    /**
+     * The exit code; null while it runs, and when its host has none, as for a lost job.
+     */
     exitCode: number | null;
     /**
      * Why it ended the way it did, when the host said; else empty.
@@ -3008,7 +3209,7 @@ export type BotComputerResponseDto = {
      */
     state: 'listed' | 'not_on_host' | 'not_laid_out' | 'host_offline' | 'not_supported';
     /**
-     * The home host.
+     * The home host. Null when the bot has none.
      */
     hostId: string | null;
     entries: Array<BotComputerEntryDto>;
@@ -3101,13 +3302,16 @@ export type ModelProviderCredentialResponseDto = {
      */
     configured: boolean;
     /**
-     * The first key's last four characters, so a person can tell which one is stored.
+     * The first key's last four characters, so a person can tell which one is stored. Null when no key is stored.
      */
     keyHint: string | null;
     /**
      * Every key stored for the provider, in the order a call tries them while none is spent. A sign-in is one.
      */
     keys: Array<ModelProviderKeyResponseDto>;
+    /**
+     * When the credential last changed; null when none is stored.
+     */
     updatedAt: string | null;
     /**
      * Whether a new bot starts on this provider: the one the workspace marked, else the key it stored first, else Anthropic. Exactly one row is.
@@ -3116,7 +3320,13 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
+    /**
+     * The provider the short calls use, or `off` for none; null for automatic: the server’s own model, when it has one.
+     */
     provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default, and when no provider is chosen.
+     */
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
@@ -3184,17 +3394,20 @@ export type CloudAgentProviderStatusDto = {
      */
     connected: boolean;
     /**
-     * The name the key has at the vendor.
+     * The name the key has at the vendor. Null while none is connected.
      */
     keyName: string | null;
     /**
-     * The key’s last four characters.
+     * The key’s last four characters. Null while none is connected.
      */
     keyHint: string | null;
     /**
-     * The vendor account it is.
+     * The vendor account it is. Null while none is connected, and when the vendor gives no address.
      */
     accountEmail: string | null;
+    /**
+     * When the key was last stored; null while none is connected.
+     */
     connectedAt: string | null;
 };
 
@@ -3496,7 +3709,13 @@ export type AutomationResponseDto = {
      * `running` while any run is live, else `active` or `paused`.
      */
     status: 'active' | 'paused' | 'running';
+    /**
+     * When it was paused; null while it is not.
+     */
     pausedAt?: string | null;
+    /**
+     * Why it is paused; null while it is not.
+     */
     pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
     /**
      * The earliest next slot of its schedule triggers. Null when paused or event-only.
@@ -3504,7 +3723,13 @@ export type AutomationResponseDto = {
     nextRunAt?: string | null;
     revision: AutomationRevisionResponseDto;
     triggers: Array<AutomationTriggerResponseDto>;
+    /**
+     * What it does when a run is still going; null for the workspace’s setting.
+     */
     overlap?: 'skip' | 'queue' | null;
+    /**
+     * The most runs it may start in an hour; null for the workspace’s setting.
+     */
     maxRunsPerHour?: number | null;
     /**
      * Send it back on a save; a stale one is refused (`AUTOMATIONS_003`).
@@ -3537,8 +3762,14 @@ export type AutomationRevisionResponseDto = {
      */
     hostId: string | null;
     agent: string;
+    /**
+     * The model a run uses; null for the agent’s default.
+     */
     model?: string | null;
     permission: 'auto' | 'full';
+    /**
+     * The effort a run uses; null for the agent’s default.
+     */
     effort?: string | null;
     /**
      * The instructions every run is given.
@@ -3605,7 +3836,7 @@ export type AutomationTriggerResponseDto = {
      */
     threadReplies?: boolean;
     /**
-     * Schedule: the next slot, UTC.
+     * Schedule: the next slot, UTC. Null for any other source, while the automation is paused, and when no slot is left.
      */
     nextFireAt?: string | null;
 };
@@ -3728,6 +3959,9 @@ export type BotRoutineResponseDto = {
      * `running` while a run is queued or its turn runs, else `active` or `paused`.
      */
     status: 'active' | 'paused' | 'running';
+    /**
+     * Why it is paused; null while it is not.
+     */
     pausedReason?: 'user' | 'project_archived' | 'host_unpaired' | 'owner_lost_access' | 'bot_provider_missing' | 'cloud_key_missing' | 'slack_access_lost' | null;
     /**
      * The earliest next slot of its schedules. Null when paused or event-only.
@@ -3753,6 +3987,9 @@ export type BotRoutineResponseDto = {
 export type BotRoutineRunResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
+    /**
+     * Why it was skipped; null when it was not.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
     cause: 'schedule' | 'event' | 'manual';
     /**
@@ -3779,6 +4016,9 @@ export type RoutineWebhookResponseDto = {
      * When the current URL was issued.
      */
     issuedAt: string;
+    /**
+     * When a request last reached the current URL; null until one has.
+     */
     lastReceivedAt?: string | null;
 };
 
@@ -3959,19 +4199,25 @@ export type RunCauseResponseDto = {
 
 export type RunTurnResponseDto = {
     state: 'queued' | 'in_progress' | 'requires_action' | 'completed' | 'failed' | 'cancelled' | 'expired';
+    /**
+     * The agent’s exit code; null until its end is reported with one, which a turn typed into the terminal never is.
+     */
     exitCode?: number | null;
     /**
-     * The agent’s final message.
+     * The agent’s final message. Null when none was reported.
      */
     result?: string | null;
+    /**
+     * What went wrong in the session; null when nothing did, or no detail was reported.
+     */
     failureDetail?: string | null;
     /**
-     * The agent’s own estimate.
+     * The agent’s own estimate. Null when it reported none.
      */
     costUsd?: number | null;
     permissionDenials: number;
     /**
-     * The prompt the agent was given.
+     * The prompt the agent was given. Null when it was not recorded.
      */
     prompt?: string | null;
 };
@@ -3996,13 +4242,19 @@ export type AutomationRunResponseDto = {
      * What became of the firing before a session.
      */
     outcome: 'pending' | 'skipped' | 'expired' | 'dispatched';
+    /**
+     * Why it was skipped; null when it was not.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
     cause: 'schedule' | 'event' | 'manual';
     causeSummary: RunCauseResponseDto;
     title: string;
+    /**
+     * The session it started; null while queued, when it started none, and for a bot routine’s run.
+     */
     sessionId?: string | null;
     /**
-     * The session’s working branch.
+     * The session’s working branch. Null while it has no checkout, and for a run with no session.
      */
     branch?: string | null;
     revisionNumber: number;
@@ -4010,20 +4262,38 @@ export type AutomationRunResponseDto = {
      * Null for a bot routine’s run: the bot’s own provider runs it.
      */
     agent: string | null;
+    /**
+     * The model its revision names; null for the agent’s default, and for a bot routine’s run.
+     */
     model?: string | null;
     /**
      * Null for a bot routine’s run, which starts no session.
      */
     hostId: string | null;
     createdAt: string;
+    /**
+     * The slot it was due at; null when no schedule fired it.
+     */
     scheduledFor?: string | null;
+    /**
+     * When it started its session or its bot’s turn; null while it has not.
+     */
     dispatchedAt?: string | null;
+    /**
+     * When the agent began; null until it has, and for a run with no session.
+     */
     startedAt?: string | null;
+    /**
+     * When the agent finished; null until it has, and for a run with no session.
+     */
     endedAt?: string | null;
     /**
      * Milliseconds, once ended.
      */
     durationMs?: number | null;
+    /**
+     * What the agent made of the prompt; null until its session has a turn, and for a run with no session.
+     */
     turn?: RunTurnResponseDto | null;
 };
 
@@ -4117,6 +4387,9 @@ export type IssuedRoutineWebhookResponseDto = {
      * When the current URL was issued.
      */
     issuedAt: string;
+    /**
+     * When a request last reached the current URL; null until one has.
+     */
     lastReceivedAt?: string | null;
     url: string;
     /**
@@ -4131,6 +4404,9 @@ export type RoutineWebhookReceivedResponseDto = {
      * `queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.
      */
     status: 'queued' | 'skipped' | 'duplicate';
+    /**
+     * Why it was skipped; null when `status` is not `skipped`.
+     */
     skipReason?: 'paused' | 'deleted' | 'own_event' | 'own_session_event' | 'automation_rate_limited' | 'workspace_rate_limited' | 'overlapping' | 'missed' | 'not_launchable' | 'agent_unavailable' | 'unattended' | 'idle' | 'slack_access' | null;
 };
 
@@ -4140,6 +4416,9 @@ export type TaskResponseDto = {
      * Always set: a task with no project is filed under the Unassigned one.
      */
     projectId: string;
+    /**
+     * Null when it is in none.
+     */
     milestoneId?: string | null;
     status: 'todo' | 'doing' | 'review' | 'done';
     /**
@@ -4152,12 +4431,15 @@ export type TaskResponseDto = {
      */
     notes: string;
     /**
-     * A calendar day, read in the viewer’s timezone.
+     * A calendar day, read in the viewer’s timezone. Null when none is set.
      */
     dueDate?: string | null;
+    /**
+     * The time of day it is due, `HH:MM`; null when none is set.
+     */
     dueTime?: string | null;
     /**
-     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.
+     * The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done. Null when it has none.
      */
     focusDate?: string | null;
     /**
@@ -4168,11 +4450,17 @@ export type TaskResponseDto = {
      * How much it matters, most first: urgent, high, medium or low; null when it has none. It never changes the order of a column.
      */
     priority?: 'urgent' | 'high' | 'medium' | 'low' | null;
+    /**
+     * When it was completed; null while it is not Done.
+     */
     completedAt?: string | null;
     /**
      * Why the task waits on a person; null when it does not. Done clears it.
      */
     blockedReason?: string | null;
+    /**
+     * When it was blocked; null while it is not.
+     */
     blockedAt?: string | null;
     /**
      * Goes up on every write. Send it back as `expectedVersion` to write only if nobody else has.
@@ -4321,11 +4609,11 @@ export type MilestoneResponseDto = {
     projectId: string;
     name: string;
     /**
-     * The day it starts; on or before `targetDate` when both are set.
+     * The day it starts; on or before `targetDate` when both are set. Null when none is set.
      */
     startDate?: string | null;
     /**
-     * The day it ends.
+     * The day it ends. Null when none is set.
      */
     targetDate?: string | null;
     /**
@@ -4395,7 +4683,13 @@ export type PlanStatsPeriodDto = {
     pullRequestsMerged?: number | null;
     completedByWeek: Array<number>;
     createdByWeek: Array<number>;
+    /**
+     * The model with most tokens first; null when no turn reported usage.
+     */
     tokensByModel?: Array<PlanStatsModelTokensDto> | null;
+    /**
+     * US dollars per week, in the order of `weeks`; null when no turn reported usage.
+     */
     costByWeek?: Array<number> | null;
 };
 
@@ -4434,8 +4728,17 @@ export type PlanStatsTotalsDto = {
 export type PlanStatsProjectDto = {
     projectId: string;
     tasksCompleted: number;
+    /**
+     * Input plus output tokens; null when no turn in the period reported usage, whatever its project.
+     */
     tokens?: number | null;
+    /**
+     * In US dollars; null when no turn in the period reported usage, whatever its project.
+     */
     costUsd?: number | null;
+    /**
+     * Null while pull requests are not counted on Plan.
+     */
     pullRequestsMerged?: number | null;
 };
 
@@ -4452,7 +4755,13 @@ export type PlanStatsResponseDto = {
      * The period of the same length just before `from`; null without `compare`.
      */
     previous?: PlanStatsTotalsDto | null;
+    /**
+     * The first day of the period before; null without `compare`.
+     */
     previousFrom?: string | null;
+    /**
+     * The last day of the period before; null without `compare`.
+     */
     previousTo?: string | null;
     /**
      * Projects with any activity in the period, the most tasks completed first, then by id.
@@ -4485,7 +4794,13 @@ export type WorkTilesDto = {
 };
 
 export type WorkDurationDto = {
+    /**
+     * Null when nothing was measured.
+     */
     medianHours?: number | null;
+    /**
+     * Null when nothing was measured.
+     */
     p75Hours?: number | null;
     /**
      * How many durations the figures are of.
@@ -4506,11 +4821,11 @@ export type WorkOnTimeDto = {
 
 export type WorkCostPerCompletedDto = {
     /**
-     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed.
+     * The range’s cost at API prices of the sessions on the tasks it completed, per task completed. Null when `reason` says why there is no figure.
      */
     costUsd?: number | null;
     /**
-     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
+     * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price. Null when there is one.
      */
     reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
 };
@@ -4521,10 +4836,16 @@ export type WorkStageWeekDto = {
      */
     weekStart: string;
     /**
-     * Median hours in To do of the tasks that left it that week.
+     * Median hours in To do of the tasks that left it that week. Null when none did.
      */
     todo?: number | null;
+    /**
+     * The same for Doing; null when none left it.
+     */
     doing?: number | null;
+    /**
+     * The same for Review; null when none left it.
+     */
     review?: number | null;
     /**
      * How many moves out of a column the week’s medians are of.
@@ -4539,7 +4860,7 @@ export type WorkTodoDayDto = {
      */
     planned?: number | null;
     /**
-     * Of those, done that day.
+     * Of those, done that day. Null when `planned` is.
      */
     done?: number | null;
 };
@@ -4576,6 +4897,9 @@ export type WorkRowDto = {
      * Its sessions’ cost at API prices; null when no tokens had a price.
      */
     costUsd?: number | null;
+    /**
+     * That cost per task completed; null when nothing was completed or there is no cost.
+     */
     costPerCompletedUsd?: number | null;
 };
 
@@ -4583,6 +4907,9 @@ export type WorkAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, oldest first.
@@ -4622,6 +4949,9 @@ export type WorkMilestoneDto = {
     projectId: string;
     done: number;
     total: number;
+    /**
+     * The day it should end; null when none is set.
+     */
     targetDate?: string | null;
     /**
      * When it reaches 100% at the last four weeks’ pace; null with no pace.
@@ -4938,6 +5268,9 @@ export type AnalyticsModelSourceDto = {
      * Input plus output.
      */
     tokens: number;
+    /**
+     * At API list prices; null when none of its tokens has a price.
+     */
     costUsd?: number | null;
     /**
      * Model responses for sessions; assistant messages for bots.
@@ -4955,7 +5288,7 @@ export type AnalyticsToolDto = {
      */
     tool: string;
     /**
-     * The MCP server of an MCP tool.
+     * The MCP server of an MCP tool. Null for an agent’s own tools and every bot’s.
      */
     server?: string | null;
     calls: number;
@@ -4973,6 +5306,9 @@ export type AnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
@@ -5014,7 +5350,13 @@ export type AnalyticsResponseDto = {
      * The range before; null without `compare=true`.
      */
     previous?: AnalyticsTotalsDto | null;
+    /**
+     * The first day of the range before; null without `compare=true`.
+     */
     previousFrom?: string | null;
+    /**
+     * The last day of the range before; null without `compare=true`.
+     */
     previousTo?: string | null;
 };
 
@@ -5090,11 +5432,11 @@ export type SessionAnalyticsTotalsDto = {
      */
     workingSeconds?: number | null;
     /**
-     * Seconds the agents were blocked on you: a question or a permission.
+     * Seconds the agents were blocked on you: a question or a permission. Null when no agent reported a state.
      */
     blockedSeconds?: number | null;
     /**
-     * Seconds the agents sat at their prompt, idle or done.
+     * Seconds the agents sat at their prompt, idle or done. Null when no agent reported a state.
      */
     idleSeconds?: number | null;
     /**
@@ -5102,11 +5444,11 @@ export type SessionAnalyticsTotalsDto = {
      */
     answers: number;
     /**
-     * Median seconds from an agent becoming blocked to it working again.
+     * Median seconds from an agent becoming blocked to it working again. Null when no wait was answered.
      */
     answerMedianSeconds?: number | null;
     /**
-     * The 75th percentile of the same.
+     * The 75th percentile of the same. Null when no wait was answered.
      */
     answerP75Seconds?: number | null;
     /**
@@ -5124,7 +5466,13 @@ export type SessionAnalyticsTotalsDto = {
 };
 
 export type SessionWaitingDayDto = {
+    /**
+     * Median seconds the day’s waits took to be answered; null on a day with none.
+     */
     medianSeconds?: number | null;
+    /**
+     * The 75th percentile of the same; null on a day with none.
+     */
     p75Seconds?: number | null;
     /**
      * Answered waits that began that day.
@@ -5176,6 +5524,9 @@ export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
@@ -5290,6 +5641,9 @@ export type ToolCallsDto = {
 
 export type ToolCallsByDayDto = {
     sessions: Array<number>;
+    /**
+     * The bots’ calls; null when a project is picked, since a bot has none.
+     */
     bots?: Array<number> | null;
 };
 
@@ -5347,6 +5701,9 @@ export type ToolAnalyticsResponseDto = {
     from: string;
     to: string;
     timeZone: string;
+    /**
+     * The project the read was narrowed to; null for every project.
+     */
     projectId?: string | null;
     /**
      * The range before starts here.
@@ -5416,32 +5773,35 @@ export type LimitPaceDto = {
     agent: string;
     status: 'runsOut' | 'doesNotRunOut' | 'ranOut' | 'notMeasured';
     /**
-     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
+     * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, under an hour into it, or a last reading so old that the pace would have used it all up by now. Null unless `status` is `notMeasured`.
      */
     gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale' | null;
+    /**
+     * Percent of the window used at the last reading; null with no reading.
+     */
     usedPercent?: number | null;
     /**
-     * Epoch milliseconds.
+     * When it was last read, epoch milliseconds; null with no reading.
      */
     observedAt?: number | null;
     /**
-     * Epoch milliseconds.
+     * Epoch milliseconds; null with no reading, with no reset time from the agent, and once the window has ended.
      */
     windowStartsAt?: number | null;
     /**
-     * Epoch milliseconds.
+     * Epoch milliseconds; null with no reading, and with no reset time from the agent.
      */
     resetsAt?: number | null;
     /**
-     * Percentage points a day.
+     * Percentage points a day; null when there is no pace, and once the window is used up.
      */
     perDay?: number | null;
     /**
-     * The use at the reset at this pace.
+     * The use at the reset at this pace; null when there is no pace, and once the window is used up.
      */
     projectedPercent?: number | null;
     /**
-     * When it reaches 100% at this pace, or when it did; epoch milliseconds.
+     * When it reaches 100% at this pace, or when it did; epoch milliseconds. Null when there is no pace, and when it lasts until the reset.
      */
     runsOutAt?: number | null;
 };
@@ -5520,7 +5880,7 @@ export type BotAnalyticsTotalsDto = {
      */
     decideMedianMs?: number | null;
     /**
-     * The 75th percentile.
+     * The 75th percentile. Null when none was decided.
      */
     decideP75Ms?: number | null;
     /**
@@ -5550,12 +5910,18 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
+    /**
+     * Why the turns failed; null for any status but `failed`.
+     */
     failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'host_blocked' | 'other' | null;
     turns: number;
 };
 
 export type BotAnalyticsWaitingDto = {
     botId: string;
+    /**
+     * Null for a bot the workspace no longer has.
+     */
     botName?: string | null;
     kind: 'approval' | 'question' | 'form';
     /**
@@ -5565,7 +5931,13 @@ export type BotAnalyticsWaitingDto = {
     asked: number;
     approved: number;
     decided: number;
+    /**
+     * Median milliseconds from a card asked to your answer; null when none was decided.
+     */
     medianDecideMs?: number | null;
+    /**
+     * The 75th percentile of the same; null when none was decided.
+     */
     p75DecideMs?: number | null;
     /**
      * A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).
@@ -5583,6 +5955,9 @@ export type BotAnalyticsAutomationDto = {
     automationId: string;
     name: string;
     target: 'bot' | 'session';
+    /**
+     * The bot it wakes; null for an automation that starts sessions.
+     */
     botId?: string | null;
     deleted: boolean;
     dispatched: number;
@@ -5607,8 +5982,14 @@ export type BotAnalyticsRowDto = {
     name?: string | null;
     turns: number;
     completed: number;
+    /**
+     * Completed turns over every turn that ended, 0 to 1; null when none ended.
+     */
     endedWell?: number | null;
     tokens: number;
+    /**
+     * At API prices; null when none of its tokens has a price.
+     */
     costUsd?: number | null;
     unpricedTokens: number;
     toolCalls: number;
@@ -5620,6 +6001,9 @@ export type BotAnalyticsRowDto = {
      * Median milliseconds its turns ran; null when none ran.
      */
     turnMedianMs?: number | null;
+    /**
+     * The 75th percentile of the same; null when none ran.
+     */
     turnP75Ms?: number | null;
 };
 
@@ -7002,6 +7386,9 @@ export type ArtifactSummaryResponseDto = {
      * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
      */
     shareSlug: string | null;
+    /**
+     * When its link was made public; null while it is not shared.
+     */
     sharedAt: string | null;
     createdAt: string;
     /**
@@ -7026,6 +7413,9 @@ export type ArtifactResponseDto = {
      * The public link’s address: the page opens to anyone at `/a/<shareSlug>` on the console. Null while it is not shared.
      */
     shareSlug: string | null;
+    /**
+     * When its link was made public; null while it is not shared.
+     */
     sharedAt: string | null;
     createdAt: string;
     /**
@@ -7072,7 +7462,13 @@ export type CalendarEventResponseDto = {
     notes: string;
     date: string;
     allDay: boolean;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     startTime?: string | null;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     endTime?: string | null;
     /**
      * Busy, or free time drawn muted.
@@ -7160,7 +7556,13 @@ export type GoogleCalendarEventResponseDto = {
     notes: string;
     date: string;
     allDay: boolean;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     startTime?: string | null;
+    /**
+     * Local time, `HH:MM`; null for an all-day event.
+     */
     endTime?: string | null;
     /**
      * Busy, or free time drawn muted.
@@ -7208,11 +7610,20 @@ export type GmailWatchResponseDto = {
      * `ok`, `unchecked` before any read, `disconnected` when Google dropped the grant, `failing` when the latest read failed, `history_reset` when Gmail no longer kept the history the poll stood on in the last day.
      */
     state: 'ok' | 'unchecked' | 'disconnected' | 'failing' | 'history_reset';
+    /**
+     * The last read of the mailbox that worked; null until one has.
+     */
     checkedAt?: string | null;
+    /**
+     * The last read that failed, kept after a later one works; null until one has failed.
+     */
     failedAt?: string | null;
+    /**
+     * Why that read failed; null until one has failed.
+     */
     failure?: 'disconnected' | 'rate_limited' | 'unavailable' | null;
     /**
-     * The last time the poll had to start again from now; mail from the gap woke nothing.
+     * The last time the poll had to start again from now; mail from the gap woke nothing. Null when it never had to.
      */
     historyResetAt?: string | null;
 };
@@ -7320,16 +7731,19 @@ export type WhatsappAccountResponseDto = {
      */
     phone: string | null;
     /**
-     * The paired account’s own WhatsApp name.
+     * The paired account’s own WhatsApp name. Null until its host has reported it.
      */
     displayName: string | null;
     /**
      * While pairing, the QR code’s text, to draw and scan from the phone’s Linked devices.
      */
     qr: string | null;
+    /**
+     * When the QR code stops working; null while there is none to scan, and when the host gave no time.
+     */
     qrExpiresAt: string | null;
     /**
-     * Why the device is logged out or unlinked, in the host’s words.
+     * Why the device is logged out or unlinked, in the host’s words. Null when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -7345,11 +7759,11 @@ export type WhatsappAccountResponseDto = {
      */
     ownerNumber: string | null;
     /**
-     * The number a code was sent to, waiting for the code to be entered.
+     * The number a code was sent to, waiting for the code to be entered. Null while no code is waiting.
      */
     ownerPendingNumber: string | null;
     /**
-     * When the waiting code stops working.
+     * When the waiting code stops working. Null while no code is waiting.
      */
     ownerCodeExpiresAt: string | null;
     /**
@@ -7391,7 +7805,7 @@ export type WhatsappChatGrantResponseDto = {
     chatId: string;
     chatKind: 'direct' | 'group';
     /**
-     * The group’s or person’s name as the number last saw it.
+     * The group’s or person’s name as the number last saw it. Null when it has seen none.
      */
     chatName: string | null;
     /**
@@ -7412,7 +7826,7 @@ export type WhatsappChatRouteResponseDto = {
     chatId: string;
     chatKind: 'direct' | 'group';
     /**
-     * The group’s or person’s name as the number last saw it.
+     * The group’s or person’s name as the number last saw it. Null when it has seen none.
      */
     chatName: string | null;
     /**
@@ -7537,15 +7951,15 @@ export type TelegramAccountResponseDto = {
      */
     botId: string | null;
     /**
-     * The Telegram bot’s `@username`, without the `@`.
+     * The Telegram bot’s `@username`, without the `@`. Null until its host has reported it.
      */
     username: string | null;
     /**
-     * The Telegram bot’s name, as @BotFather has it.
+     * The Telegram bot’s name, as @BotFather has it. Null until its host has reported it.
      */
     displayName: string | null;
     /**
-     * Why the bot is revoked or unlinked, in the host’s words.
+     * Why the bot is revoked or unlinked, in the host’s words. Null when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -7594,7 +8008,7 @@ export type SlackAccountResponseDto = {
      */
     status: 'connected' | 'revoked';
     /**
-     * Why it is revoked, in Slack’s words.
+     * Why it is revoked, in Slack’s words. Null while it is connected.
      */
     statusReason: string | null;
     /**
@@ -7783,6 +8197,9 @@ export type PullRequestQueueResponseDto = {
      */
     readyToMerge: number;
     withConflicts: number;
+    /**
+     * Seconds since the oldest open pull request in the scope asked for was opened; null when it has none.
+     */
     oldestWaitingSeconds?: number | null;
     /**
      * The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name.
@@ -7808,7 +8225,13 @@ export type AnalyticsFigureDto = {
 };
 
 export type AnalyticsMedianDto = {
+    /**
+     * Null when nothing was measured in the period.
+     */
     value?: number | null;
+    /**
+     * The same for the period before; null when nothing was measured in it.
+     */
     previous?: number | null;
 };
 
@@ -7831,7 +8254,7 @@ export type AnalyticsWaitingDto = {
      */
     value: number;
     /**
-     * Median hours they have been open.
+     * Median hours they have been open. Null if nothing is held by it, and such a reason is not listed.
      */
     medianHours?: number | null;
 };
@@ -7944,11 +8367,11 @@ export type AnalyticsReviewSessionsDto = {
      */
     open: number;
     /**
-     * In hours.
+     * In hours. Null when none finished.
      */
     medianHours?: number | null;
     /**
-     * In hours.
+     * In hours. Null when none finished.
      */
     p75Hours?: number | null;
     /**
@@ -8159,12 +8582,33 @@ export type VoiceSettingsAvailableDto = {
 };
 
 export type VoiceSettingsResponseDto = {
+    /**
+     * Who turns speech into text; null for automatic: the first one available.
+     */
     transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     transcriptionModel: string | null;
+    /**
+     * Who speaks; null for automatic: the first one available.
+     */
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     synthesisModel: string | null;
+    /**
+     * The chosen provider’s voice; null for that provider’s default.
+     */
     synthesisVoice: string | null;
+    /**
+     * Who cleans up a transcript, or `off` for nobody; null for automatic: the sign-in that heard the clip, else the deployment’s own model.
+     */
     polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    /**
+     * The chosen provider’s model; null for that provider’s default.
+     */
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -8227,7 +8671,7 @@ export type InboxReportResponseDto = {
      */
     source: string;
     /**
-     * Where the problem can be seen.
+     * Where the problem can be seen. Null when the report gave none.
      */
     link: string | null;
     images: Array<InboxReportImageResponseDto>;
@@ -8236,6 +8680,9 @@ export type InboxReportResponseDto = {
      * What the person answered; null while the report is open.
      */
     answer: string | null;
+    /**
+     * When it was answered; null while it is open.
+     */
     answeredAt: string | null;
     createdAt: string;
 };
