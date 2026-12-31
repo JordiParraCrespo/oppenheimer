@@ -826,7 +826,7 @@ export interface BotApprovalEvent {
   tool: string;
   /** The card's line: what the call does, in words. */
   summary: string;
-  /** The session the approved call started, for the chat to link to; null when it started none. */
+  /** The session the approved call started, wrote to or answered, for the chat to link to; null when it reached none, and until it has run. */
   sessionId: string | null;
   /**
    * The card it decided, so a chat that drew the decision early (from the

@@ -29,6 +29,20 @@ export const terminalRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, out
  */
 const MAYBE_TYPED = promptText('sessions/tools-terminal.maybe-typed');
 
+/** Whether text may have reached the terminal: it answered, or it failed in a way that can come after the typing. */
+export function mayHaveTyped(outcome: SessionTerminalOutcome): boolean {
+  switch (outcome.kind) {
+    case 'screen':
+    case 'timed_out':
+      return true;
+    case 'failed':
+      return terminalRefusal(outcome) === undefined;
+    case 'host_offline':
+    case 'not_supported':
+      return false;
+  }
+}
+
 /** The Needs input card's line: "Type `ssh build-02` then Enter in terminal …". */
 export function terminalTypeSummary(
   sessionId: string,

@@ -192,6 +192,24 @@ describe('BotEventLine', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
+  // What breaks this: a second way in beside the line over the bot's next words.
+  it('offers no link for an approved prompt to a session, which the next words name', () => {
+    const sent = botMessage({
+      id: 'e9',
+      role: 'event',
+      event: {
+        kind: 'approval',
+        outcome: 'approved',
+        tool: 'send_to_session',
+        summary: 'Send it',
+        sessionId: 's-1',
+      },
+    });
+    render(<BotEventLine message={sent} />);
+    expect(screen.getByText(/Send it/)).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('offers no link when the call started no session', () => {
     render(<BotEventLine message={event('approved')} />);
     expect(screen.queryByRole('link')).toBeNull();

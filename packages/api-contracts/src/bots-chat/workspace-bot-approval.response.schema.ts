@@ -10,7 +10,7 @@ export const workspaceBotApprovalResponseSchema = botApprovalResponseSchema
     botName: z.string().meta({ description: "The bot's name, as the console shows it." }),
     sessionId: uuidSchema.nullable().meta({
       description:
-        'The session the call started when it ran on a yes; null before, and when it started none.',
+        'The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.',
     }),
   })
   .meta({ id: 'WorkspaceBotApprovalResponseDto' });

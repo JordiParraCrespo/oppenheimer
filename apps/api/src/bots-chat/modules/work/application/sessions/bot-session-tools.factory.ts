@@ -396,11 +396,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           }),
         );
         const watched = await this.watches.follow(context, input.session_id, { turn }, input.watch);
-        return promptText('sessions/tools.send-to-session-sent-prompt-session', {
+        return {
+          content: promptText('sessions/tools.send-to-session-sent-prompt-session', {
+            sessionId: input.session_id,
+            watched,
+            readAfterHint: readAfterHint(sent.seq),
+          }),
           sessionId: input.session_id,
-          watched,
-          readAfterHint: readAfterHint(sent.seq),
-        });
+        };
       },
     });
   }
@@ -489,11 +492,14 @@ export class BotSessionToolsFactory implements BotToolArea {
           task ? { answered: task.seq } : 'now',
           input.watch,
         );
-        return promptText('sessions/tools.answer-session-answered-session-agent', {
+        return {
+          content: promptText('sessions/tools.answer-session-answered-session-agent', {
+            sessionId: input.session_id,
+            watched,
+            readAfterHint: readAfterHint(answered.seq),
+          }),
           sessionId: input.session_id,
-          watched,
-          readAfterHint: readAfterHint(answered.seq),
-        });
+        };
       },
     });
   }
