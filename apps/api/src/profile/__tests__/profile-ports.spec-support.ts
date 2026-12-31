@@ -1,8 +1,9 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
-import { type SessionReaderPort } from '../database/session.repository.port';
+import type { ClaudeRemoteControlLookupPort } from '../application/claude-remote-control-lookup.port';
+import type { SessionReaderPort } from '../database/session.repository.port';
 import type { UserSettingsRepositoryPort } from '../database/user-settings.repository.port';
-import { type ProfileAuthPort } from '../infrastructure/profile-auth.port';
+import type { ProfileAuthPort } from '../infrastructure/profile-auth.port';
 
 /**
  * The profile module's ports as typed fakes: fresh per call, every method listed,
@@ -20,6 +21,19 @@ export function userSettingsRepositoryFake(
     edit: vi.fn(answers.edit ?? fake.unexpected('edit')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+  });
+}
+
+export type ClaudeRemoteControlLookupFake = PortFake<ClaudeRemoteControlLookupPort>;
+
+export function claudeRemoteControlLookupFake(
+  answers: Partial<ClaudeRemoteControlLookupPort> = {},
+): ClaudeRemoteControlLookupFake {
+  const fake = fakeOf<ClaudeRemoteControlLookupPort>('ClaudeRemoteControlLookupPort');
+  return fake.track({
+    findClaudeRemoteControl: vi.fn(
+      answers.findClaudeRemoteControl ?? fake.unexpected('findClaudeRemoteControl'),
+    ),
   });
 }
 

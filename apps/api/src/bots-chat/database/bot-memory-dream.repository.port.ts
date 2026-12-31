@@ -19,6 +19,9 @@ export interface DreamWrite {
   note: string | null;
 }
 
+/** How writing a dream went; only `applied` wrote anything. */
+export type DreamApplyOutcome = 'applied' | 'changed' | 'missing';
+
 export interface BotMemoryDreamRepositoryPort {
   /** The bot's latest dream, in its workspace, and whether one its owner asked for is under way. */
   findState(organizationId: string, botId: string): Promise<DreamState>;
@@ -32,7 +35,7 @@ export interface BotMemoryDreamRepositoryPort {
    * edit or a forget came first): nothing is written, and the next dream
    * reads them again. `missing` when the bot is gone.
    */
-  apply(dream: DreamWrite, max: number): Promise<'applied' | 'changed' | 'missing'>;
+  apply(dream: DreamWrite, max: number): Promise<DreamApplyOutcome>;
   /**
    * Puts back the facts the bot's latest dream replaced, and deletes those it
    * wrote that the owner has not edited since; what was saved since stays,

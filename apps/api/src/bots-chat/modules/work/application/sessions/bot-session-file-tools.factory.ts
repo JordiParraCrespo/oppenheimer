@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { BotAttachment } from '@oppenheimer/shared';
+import { type BotAttachment, SHARED_FILE_ID_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import {
   FindSessionSharedPreviewQuery,
@@ -20,10 +20,11 @@ import { isShowableSharedFile } from '../../../../domain/messages/bot-shared-fil
 import {
   IMAGES_SPENT,
   SHOWN_IMAGES_PER_TURN,
+  sharedFileImageName,
 } from '../../../../domain/messages/bot-shown-image.policy';
 import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
+import { RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
 
 /**
  * A file a session's agent shared, shown to the person under the bot's reply:
@@ -59,7 +60,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
           file_id: z
             .string()
             .min(1)
-            .max(64)
+            .max(SHARED_FILE_ID_MAX)
             .describe(promptText('sessions/tools-file.show-session-file-file-id')),
         }),
         run: async (input, context) => {
@@ -109,7 +110,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
       bytes,
       mimeType: 'image/jpeg',
       extension: 'jpg',
-      name: cut(name, 200),
+      name: sharedFileImageName(name),
     });
   }
 }

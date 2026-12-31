@@ -7,10 +7,16 @@ export const flagSegmentResponseSchema = z
   .object({
     key: z.string(),
     name: z.string(),
-    description: z.string().nullable(),
+    description: z
+      .string()
+      .nullable()
+      .meta({ description: 'What the segment is for; null when nobody wrote it.' }),
     conditions: z.array(flagConditionSchema).meta({ description: 'ANDed.' }),
     usedBy: z.array(z.string()).meta({ description: 'Flags whose rules target this segment.' }),
-    updatedBy: z.string().nullable(),
+    updatedBy: z
+      .string()
+      .nullable()
+      .meta({ description: 'The account that last changed it; null when none was recorded.' }),
     updatedAt: instantSchema,
   })
   .meta({ id: 'FlagSegmentResponseDto' });

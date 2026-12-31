@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
-import type { MailPlan } from '@oppenheimer/shared';
+import type { MailPlan, MailPlanKind } from '@oppenheimer/shared';
 
 /**
  * `scheduled` waits for its time; `sending` was claimed and Gmail asked;
  * `sent` and `failed` are how it ended; `cancelled` was stopped while it
  * waited.
  */
-export type MailSendStatus = 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled';
+export const MAIL_SEND_STATUSES = ['scheduled', 'sending', 'sent', 'failed', 'cancelled'] as const;
+export type MailSendStatus = (typeof MAIL_SEND_STATUSES)[number];
 
 export interface MailSendProps {
   organizationId: string;
@@ -17,7 +18,7 @@ export interface MailSendProps {
   botId: string | null;
   /** The approval it carries out: one send per approval, whatever retries. */
   approvalId: string;
-  kind: 'new' | 'reply' | 'reply_all' | 'forward' | 'draft';
+  kind: MailPlanKind;
   accountEmail: string;
   recipients: string[];
   subject: string;

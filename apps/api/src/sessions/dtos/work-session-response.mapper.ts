@@ -4,7 +4,12 @@ import type { SessionDecision } from '@oppenheimer/shared';
 import type { SessionListPage } from '../database/work-session.repository.port';
 import { encodeSessionListCursor } from '../domain/session-list-cursor.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
-import { SessionPageMetaDto, SessionResponseDto } from './session.response.dto';
+import {
+  type PaginatedSessionsResponseDto,
+  type SentSessionPromptResponseDto,
+  SessionPageMetaDto,
+  SessionResponseDto,
+} from './session.response.dto';
 import { SessionCheckoutResponseMapper } from './session-checkout-response.mapper';
 import { SessionCloudRunResponseMapper } from './session-cloud-run-response.mapper';
 import type { SessionDecisionResponseDto } from './session-decision.response.dto';
@@ -17,7 +22,15 @@ import type { SessionDecisionResponseDto } from './session-decision.response.dto
 @Injectable()
 // Not `ResponseMapper`: `SessionResponseFactory` adds the unattended threshold.
 export class WorkSessionResponseMapper {
-  toPageMeta(page: SessionListPage): SessionPageMetaDto {
+  toPageResponse(data: SessionResponseDto[], page: SessionListPage): PaginatedSessionsResponseDto {
+    return { data, meta: this.toPageMeta(page) };
+  }
+
+  toSentPrompt(session: SessionResponseDto, seq: number): SentSessionPromptResponseDto {
+    return { seq, session };
+  }
+
+  private toPageMeta(page: SessionListPage): SessionPageMetaDto {
     const meta = new SessionPageMetaDto();
     meta.limit = page.limit;
     meta.nextCursor = page.nextCursor ? encodeSessionListCursor(page.nextCursor) : null;

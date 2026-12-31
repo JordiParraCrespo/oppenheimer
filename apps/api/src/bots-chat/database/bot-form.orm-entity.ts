@@ -1,5 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_APPROVAL_NOTE_MAX, BOT_FORM_TITLE_MAX } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_APPROVAL_NOTE_MAX, BOT_FORM_STATUSES, BOT_FORM_TITLE_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,7 +18,7 @@ import {
 @Index('IDX_bot_form_decided_by', ['decidedByUserId'], {
   where: '"decidedByUserId" IS NOT NULL',
 })
-@Check('CHK_bot_form_status', `"status" IN ('pending', 'submitted', 'dismissed', 'expired')`)
+@Check('CHK_bot_form_status', `"status" IN (${sqlList(BOT_FORM_STATUSES)})`)
 @Check('CHK_bot_form_spec', `jsonb_typeof("spec") = 'object'`)
 @Check('CHK_bot_form_summary', `char_length("summary") > 0`)
 @Check('CHK_bot_form_values', `("status" = 'submitted') = ("values" IS NOT NULL)`)

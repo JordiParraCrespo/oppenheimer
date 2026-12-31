@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { ResponseMapper } from '@oppenheimer/backend-ddd';
+import type { StartedGoogleConnection } from '../commands/start-google-calendar-connection/start-google-calendar-connection.command-handler';
 import type { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
-import { GoogleCalendarConnectionResponseDto } from './google-calendar-connection.response.dto';
+import {
+  GoogleCalendarConnectionResponseDto,
+  GoogleCalendarConnectStartResponseDto,
+} from './google-calendar-connection.response.dto';
 
 @Injectable()
 export class CalendarConnectionResponseMapper
@@ -15,6 +19,14 @@ export class CalendarConnectionResponseMapper
     dto.status = entity.status;
     dto.colorIndex = entity.colorIndex;
     dto.connectedAt = entity.createdAt.toISOString();
+    return dto;
+  }
+
+  /** Where the person consents, and until when its state can be used. */
+  toStartResponse(started: StartedGoogleConnection): GoogleCalendarConnectStartResponseDto {
+    const dto = new GoogleCalendarConnectStartResponseDto();
+    dto.url = started.url;
+    dto.expiresAt = started.expiresAt.toISOString();
     return dto;
   }
 }

@@ -1,3 +1,5 @@
+import type { TimelinePage } from '../database/host-metadata.repository.port';
+import { encodeTimelineCursor } from '../domain/host-timeline-cursor.policy';
 import type {
   HostNetwork,
   HostVitals,
@@ -8,6 +10,7 @@ import type {
   HostMachineResponseDto,
   HostNetworkResponseDto,
   HostTimelineEntryResponseDto,
+  HostTimelinePageResponseDto,
   HostVitalsResponseDto,
 } from './host-metadata.response.dto';
 
@@ -60,6 +63,14 @@ export class HostMetadataResponseMapper {
       kind: entry.kind,
       payload: entry.payload,
       occurredAt: entry.occurredAt.toISOString(),
+    };
+  }
+
+  /** A page of a host's timeline, newest first, with the cursor of the older one. */
+  static toTimelinePageResponse(page: TimelinePage): HostTimelinePageResponseDto {
+    return {
+      entries: page.entries.map((entry) => HostMetadataResponseMapper.toTimelineResponse(entry)),
+      next: encodeTimelineCursor(page.next),
     };
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../domain/work-session-event.entity';
+import { WorkSessionEventResponseMapper } from '../dtos/work-session-event-response.mapper';
 
 const HAPPENED = new Date('2026-12-07T09:00:00Z');
 const TAKEN = new Date('2026-12-07T09:00:05Z');
@@ -34,9 +35,18 @@ describe('a session log entry', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    work.recordEvent(interacted(TAKEN));
+    work.recordEvents([interacted(TAKEN)]);
     expect(work.updatedAt).toEqual(TAKEN);
-    work.recordEvent({ seq: 2, kind: 'session.interacted', payload: {}, occurredAt: HAPPENED });
+    work.recordEvents([{ seq: 2, kind: 'session.interacted', payload: {}, occurredAt: HAPPENED }]);
     expect(work.updatedAt).toEqual(TAKEN);
+  });
+});
+
+describe('a page of the log', () => {
+  it('is its entries in order, and the seq to ask after next', () => {
+    const event = interacted(TAKEN);
+    expect(
+      WorkSessionEventResponseMapper.toPageResponse({ events: [event], nextSeq: 2 }),
+    ).toStrictEqual({ data: [WorkSessionEventResponseMapper.toResponse(event)], nextSeq: 2 });
   });
 });

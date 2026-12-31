@@ -172,15 +172,17 @@ describe('RelayDispatchAdapter', () => {
   describe('a session that continues a cloud session', () => {
     const teleported = () => {
       const entity = session('claude-code');
-      entity.recordEvent({
-        seq: 1,
-        kind: 'session.requested',
-        payload: {
-          agent: 'claude-code',
-          launch: { permission: 'auto', teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM' },
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: {
+            agent: 'claude-code',
+            launch: { permission: 'auto', teleport: 'session_01KpKLr7hb6j4zoBFARRi2ZM' },
+          },
+          occurredAt: new Date(),
         },
-        occurredAt: new Date(),
-      });
+      ]);
       return entity;
     };
     const spec = { ...NAMES, branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k' };
@@ -216,12 +218,14 @@ describe('RelayDispatchAdapter', () => {
         agent: 'codex',
         place: 'cloud',
       });
-      entity.recordEvent({
-        seq: 1,
-        kind: 'session.requested',
-        payload: { agent: 'codex', place: 'cloud', launch: { environment } },
-        occurredAt: new Date(),
-      });
+      entity.recordEvents([
+        {
+          seq: 1,
+          kind: 'session.requested',
+          payload: { agent: 'codex', place: 'cloud', launch: { environment } },
+          occurredAt: new Date(),
+        },
+      ]);
       (entity.checkouts as SessionCheckoutEntity[]).push(
         SessionCheckoutEntity.createNew({
           organizationId: ORG,

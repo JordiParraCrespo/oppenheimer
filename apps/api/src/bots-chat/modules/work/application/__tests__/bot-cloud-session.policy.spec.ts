@@ -30,12 +30,14 @@ const base = {
 function hostStarted(agent: 'claude-code' | 'codex', id: string | null): WorkSessionEntity {
   const session = WorkSessionEntity.request({ ...base, hostId: 'host-1', agent, place: 'cloud' });
   if (id) {
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: id, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: id, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
   }
   return session;
 }
@@ -97,12 +99,14 @@ describe('the cloud half of a session', () => {
   // claude.ai, which stopped there with other hosts online.
   it('points a failed host-started cloud at another signed-in host', () => {
     const session = hostStarted('claude-code', null);
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.FAILED,
-      payload: { reason: 'agent_failed' },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.FAILED,
+        payload: { reason: 'agent_failed' },
+        occurredAt: new Date(),
+      },
+    ]);
     const plan = { kind: 'host', agent: 'claude-code', hostId: 'host-1' } as CloudSessionPlan;
     const answer = cloudStartAnswer(plan, 'session-1', session);
     expect(answer).toContain('could not start its Claude Code cloud session');

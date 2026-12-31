@@ -8,7 +8,12 @@ import {
   VoiceSynthesisUnavailableError,
 } from '../../application/voice-errors.factory';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
-import { SPEECH_MAX_SECONDS, SPEECH_TEXT_MAX_CHARS } from '../../domain/voice-synthesis.policy';
+import {
+  isSpeakableText,
+  runsTooLong,
+  SPEECH_MAX_SECONDS,
+  SPEECH_TEXT_MAX_CHARS,
+} from '../../domain/voice-synthesis.policy';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
 import { type SpokenAudio, SynthesizeSpeechCommand } from './synthesize-speech.command';
 
@@ -36,7 +41,7 @@ export class SynthesizeSpeechCommandHandler
   async execute(command: SynthesizeSpeechCommand): Promise<SpokenAudio> {
     requireOrganization(command.organizationId);
     const text = command.text.trim();
-    if (!text || text.length > SPEECH_TEXT_MAX_CHARS) {
+    if (!isSpeakableText(text)) {
       throw new VoiceSynthesisTextInvalidError({
         detail: `Speak 1 to ${SPEECH_TEXT_MAX_CHARS} characters; this is ${text.length}.`,
       });
@@ -53,7 +58,7 @@ export class SynthesizeSpeechCommandHandler
         voice: settings.synthesisVoice,
       },
     );
-    if (seconds > SPEECH_MAX_SECONDS) {
+    if (runsTooLong(seconds)) {
       throw new VoiceSynthesisUnavailableError({
         detail: `The speech runs ${seconds} seconds; a voice note runs ${SPEECH_MAX_SECONDS} at most.`,
       });

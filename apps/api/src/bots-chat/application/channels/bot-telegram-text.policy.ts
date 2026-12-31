@@ -6,6 +6,7 @@ import type {
 } from '../../../telegram/domain/telegram-message.types';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
+import type { BotContactChat } from '../../domain/turns/bot-turn.entity';
 
 /**
  * How a bot's Telegram tools write a
@@ -87,7 +88,7 @@ export function plannedTelegramSend(
   accountId: string;
   accountLabel: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: BotContactChat;
   chatName: string | null;
 } {
   return {

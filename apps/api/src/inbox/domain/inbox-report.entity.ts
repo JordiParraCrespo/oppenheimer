@@ -8,8 +8,6 @@ import {
 import {
   INBOX_REPORT_ANSWER_MAX,
   INBOX_REPORT_BODY_MAX,
-  INBOX_REPORT_IMAGE_MAX_BYTES,
-  INBOX_REPORT_IMAGES_MAX,
   INBOX_REPORT_LINK_MAX,
   INBOX_REPORT_SOURCE_MAX,
   INBOX_REPORT_STATUSES,
@@ -18,7 +16,12 @@ import {
   type InboxReportStatus,
 } from '@oppenheimer/shared';
 import { InboxReportChangedDomainEvent } from './events/inbox-report-changed.domain-event';
-import { inboxReportImageName, isInboxReportImageMimeType } from './inbox-report.policy';
+import {
+  exceedsInboxReportImageBytes,
+  exceedsInboxReportImages,
+  inboxReportImageName,
+  isInboxReportImageMimeType,
+} from './inbox-report.policy';
 
 /** A report's picture as it is kept: what is shown of it, and where its bytes are. */
 export interface StoredInboxReportImage extends InboxReportImage {
@@ -129,6 +132,10 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
   get status(): InboxReportStatus {
     return this.props.status;
   }
+  /** Whether the person gave their one answer. */
+  get isAnswered(): boolean {
+    return this.props.status === 'answered';
+  }
   get answer(): string | null {
     return this.props.answer;
   }
@@ -141,7 +148,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
 
   /** The person's one answer. A report already answered keeps the answer it has. */
   answerWith(text: string, userId: string, now: Date): void {
-    if (this.props.status === 'answered') {
+    if (this.isAnswered) {
       throw new ArgumentInvalidException('A report is answered once');
     }
     this.props.status = 'answered';
@@ -187,7 +194,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
       throw new ArgumentInvalidException(`${props.status} is not a report status`);
     }
     this.validateImages();
-    const answered = props.status === 'answered';
+    const answered = this.isAnswered;
     if (answered !== (props.answer !== null) || answered !== (props.answeredAt !== null)) {
       throw new ArgumentInvalidException('An answered report has its answer and when it was given');
     }
@@ -198,7 +205,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
 
   private validateImages(): void {
     const { images } = this.props;
-    if (images.length > INBOX_REPORT_IMAGES_MAX) {
+    if (exceedsInboxReportImages(images.length)) {
       throw new ArgumentInvalidException(
         'A report carries at most INBOX_REPORT_IMAGES_MAX pictures',
       );
@@ -213,7 +220,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
       if (
         !Number.isInteger(image.sizeBytes) ||
         image.sizeBytes <= 0 ||
-        image.sizeBytes > INBOX_REPORT_IMAGE_MAX_BYTES
+        exceedsInboxReportImageBytes(image.sizeBytes)
       ) {
         throw new ArgumentInvalidException(
           'A picture has bytes, at most INBOX_REPORT_IMAGE_MAX_BYTES',

@@ -88,6 +88,6 @@ export class StartTaskSessionHttpController {
     const task = await this.queryBus.execute<FindTaskQuery, TaskEntity>(
       new FindTaskQuery({ scope, taskId: id }),
     );
-    return { task: this.mapper.toResponse(task), sessionId, hints };
+    return this.mapper.toStartedResponse(task, { sessionId, hints });
   }
 }

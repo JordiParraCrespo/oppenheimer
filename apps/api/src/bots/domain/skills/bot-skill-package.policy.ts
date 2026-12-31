@@ -172,11 +172,7 @@ export function readSkillPackage(
   };
 }
 
-/** `sha256:<hex>` of the files in path order, each its path and its bytes. */
-export function skillContentHash(files: readonly { path: string; bytes: Uint8Array }[]): string {
-  return hashOf([...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
-}
-
+/** `sha256:<hex>` of the files, which come in path order, each its path and its bytes. */
 function hashOf(files: readonly { path: string; bytes: Uint8Array }[]): string {
   const hash = createHash('sha256');
   for (const file of files) {

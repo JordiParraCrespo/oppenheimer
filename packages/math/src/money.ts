@@ -6,6 +6,7 @@ import {
   divideDecimal,
   fromDecimal,
   multiplyDecimal,
+  QUOTED_VALUE_MAX_CHARS,
   type RoundingMode,
   roundDecimal,
   toDecimal,
@@ -60,7 +61,7 @@ export class Money {
     if (minor.includes('.')) {
       throw new MathError(
         'fractional_minor_units',
-        `Minor units must be an integer string: ${JSON.stringify(minor.slice(0, 64))}`,
+        `Minor units must be an integer string: ${JSON.stringify(minor.slice(0, QUOTED_VALUE_MAX_CHARS))}`,
       );
     }
     return new Money(multiplyDecimal(value, toDecimal(tenToThe(-scale))), currency, scale);

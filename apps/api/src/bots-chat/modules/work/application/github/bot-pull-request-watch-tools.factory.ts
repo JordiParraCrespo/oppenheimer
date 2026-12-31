@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { GITHUB_REPOSITORY_NAME_PATTERN } from '../../../../../github/domain/github-pull-event.policy';
 import {
   type BotToolArea,
   type BotToolDefinition,
@@ -18,7 +19,7 @@ const repository = z
   .union([
     z
       .string()
-      .regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/)
+      .regex(GITHUB_REPOSITORY_NAME_PATTERN)
       .describe(promptText('github/tools-pull-request-watch.repository-owner-name')),
     z
       .number()

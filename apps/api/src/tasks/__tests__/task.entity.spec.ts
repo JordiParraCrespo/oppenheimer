@@ -316,3 +316,18 @@ describe('TaskEntity: each change is dated by the instant it is told', () => {
     expect(reopened.log).toEqual([{ kind: 'reopened', payload: { to: 'todo' }, occurredAt: AT }]);
   });
 });
+
+describe('TaskEntity: a session attached to it', () => {
+  it.each([
+    ['todo', 'todo', true],
+    // Dragged after the click, either way: the drag wins.
+    ['doing', 'todo', false],
+    ['todo', 'doing', false],
+    // Already under way, or over: attaching moves nothing.
+    ['doing', 'doing', false],
+    ['review', 'review', false],
+    ['done', 'done', false],
+  ] as const)('in %s, seen in %s, starts its work: %s', (status, seen, starts) => {
+    expect(newTask(status).startsWorkOnAttach(seen)).toBe(starts);
+  });
+});

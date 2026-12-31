@@ -80,9 +80,8 @@ describe('ArchiveProjectCommandHandler', () => {
   const command = () => new ArchiveProjectCommand({ scope: SCOPE, projectId: 'project-1' });
 
   it('retires a project nothing is still working in', async () => {
-    const archived = await handler.execute(command());
+    await expect(handler.execute(command())).resolves.toBeUndefined();
 
-    expect(archived.archivedAt).toEqual(NOW);
     expect(hasUnresolvedSessions).toHaveBeenCalledWith(SCOPE, 'project-1');
     expect(projects.archiveIfUnused).toHaveBeenCalledWith(
       SCOPE,

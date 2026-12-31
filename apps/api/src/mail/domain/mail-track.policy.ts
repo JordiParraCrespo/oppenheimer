@@ -1,4 +1,4 @@
-import type { GmailTrackDto } from '@oppenheimer/shared';
+import { escapeRegExp, type GmailTrackDto } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import type { MailWatchState, TrackedChange, TrackedItem } from './mail-track.types';
 
@@ -166,7 +166,7 @@ function stateSaid(text: string, states: readonly string[]): string | null {
 const boundary = '(?<![\\p{L}\\p{N}])';
 
 function escapeLiteral(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return escapeRegExp(text).replace(/\s+/g, '\\s+');
 }
 
 function firstDefined<T>(values: readonly (T | null)[]): T | null {

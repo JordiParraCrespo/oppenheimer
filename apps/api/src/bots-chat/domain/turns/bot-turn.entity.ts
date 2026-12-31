@@ -9,6 +9,7 @@ import {
   BOT_TURN_LANES,
   BOT_TURN_STATUSES,
   type BotProvider,
+  type BotTurnEndedStatus,
   type BotTurnFailure,
   type BotTurnLane,
   type BotTurnOrigin,
@@ -187,7 +188,14 @@ export function isTurnLimitFailure(failure: BotTurnFailure | null): failure is T
 }
 
 /** The statuses a turn ends in. */
-export const ENDED_TURN_STATUSES: readonly BotTurnStatus[] = ['completed', 'cancelled', 'failed'];
+export const ENDED_TURN_STATUSES: readonly BotTurnStatus[] = [
+  'completed',
+  'cancelled',
+  'failed',
+] satisfies BotTurnEndedStatus[];
+
+/** How an engine says its run ended: as a turn ends, or stopped at the steps it was given. */
+export type EngineEndReason = BotTurnEndedStatus | 'max_steps';
 
 /**
  * One message of yours and the bot's answer to it: queued
@@ -484,7 +492,7 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
 
   /** How it ended. Only a turn that has not ended ends. */
   end(
-    status: 'completed' | 'cancelled' | 'failed',
+    status: BotTurnEndedStatus,
     now: Date,
     outcome: {
       error?: string | null;

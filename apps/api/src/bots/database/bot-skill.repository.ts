@@ -9,7 +9,11 @@ import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
-import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
+import type {
+  BotSkillInsertOutcome,
+  BotSkillRepositoryPort,
+  BotSkillSaveOutcome,
+} from './bot-skill.repository.port';
 
 const NAME_CONSTRAINT = 'UQ_bot_skill_name';
 
@@ -69,10 +73,7 @@ export class BotSkillRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(
-    skill: BotSkillEntity,
-    max: number,
-  ): Promise<'inserted' | 'full' | 'taken' | 'missing'> {
+  async insert(skill: BotSkillEntity, max: number): Promise<BotSkillInsertOutcome> {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const locked: unknown[] = await manager.query(
@@ -98,7 +99,7 @@ export class BotSkillRepository
   async save(
     skill: BotSkillEntity,
     expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
-  ): Promise<'saved' | 'taken' | 'missing' | 'changed'> {
+  ): Promise<BotSkillSaveOutcome> {
     try {
       // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
       const changes = Object.fromEntries(

@@ -21,13 +21,14 @@ import type {
   CloudAgentRepositoryListing,
   CloudAgentRunState,
 } from '../application/cloud-agent-provider.port';
-import type {
-  CursorAccess,
-  CursorAgentRun,
-  CursorCloudAgentsPort,
-  CursorKeyOwner,
-  CursorLaunch,
-  CursorModel,
+import {
+  CURSOR_REPOSITORIES_TTL_MINUTES,
+  type CursorAccess,
+  type CursorAgentRun,
+  type CursorCloudAgentsPort,
+  type CursorKeyOwner,
+  type CursorLaunch,
+  type CursorModel,
 } from './cursor-cloud-agents.port';
 import { cursorRunState, errorOf } from './cursor-cloud-agents.util';
 
@@ -40,9 +41,10 @@ const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
  * waiting answers `CLOUD_AGENTS_007` rather than hanging the console.
  */
 const LIMITS = { maxInFlight: 8, maxQueued: 40, maxWaitMs: 5_000 };
+/** How much of its first prompt names an agent that Cursor gave no name. */
+const PROMPT_AS_NAME_MAX_CHARS = 80;
 const MODELS_TTL_SECONDS = Duration.hours(1).toSeconds();
-/** Cursor allows one repository listing a minute and thirty an hour per person. */
-const REPOSITORIES_TTL_SECONDS = Duration.minutes(10).toSeconds();
+const REPOSITORIES_TTL_SECONDS = Duration.minutes(CURSOR_REPOSITORIES_TTL_MINUTES).toSeconds();
 
 /**
  * Cursor's Cloud Agents API, v1 (`https://cursor.com/docs/cloud-agent/api/endpoints`),
@@ -108,7 +110,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       }
       throw error;
     });
-    return agentRunOf(body, launch.prompt.slice(0, 80));
+    return agentRunOf(body, launch.prompt.slice(0, PROMPT_AS_NAME_MAX_CHARS));
   }
 
   async find(access: CursorAccess, launchId: string): Promise<CursorAgentRun | null> {

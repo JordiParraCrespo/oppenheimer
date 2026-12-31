@@ -20,9 +20,10 @@ export const repositoryResponseSchema = z
     archived: z
       .boolean()
       .meta({ description: 'Archived on GitHub: readable, but pushes are refused.' }),
-    pushedAt: instantSchema
-      .nullable()
-      .meta({ description: 'When GitHub last saw a push, for ordering the picker.' }),
+    pushedAt: instantSchema.nullable().meta({
+      description:
+        'When GitHub last saw a push, for ordering the picker; null when GitHub names none, as for a repository nobody has pushed to.',
+    }),
   })
   .meta({ id: 'RepositoryResponseDto' });
 

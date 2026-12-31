@@ -60,6 +60,7 @@ export { MetricsModule, type MetricsModuleOptions } from './metrics/metrics.modu
 export { RequestContextMiddleware } from './middleware/request-context.middleware';
 export { SanitizePipe } from './pipes/sanitize.pipe';
 export { ifMatchVersion } from './requests/if-match-version';
+export { unmappedIpAddress } from './requests/ip-address';
 export { requestMemo } from './requests/request-memo';
 export { isUploadTooLarge } from './requests/upload-too-large';
 export { NDJSON_CONTENT_TYPE, ndjsonLines } from './responses/ndjson';

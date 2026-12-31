@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
 import { absoluteUrlSchema } from '@oppenheimer/shared';
+import { ICE_SERVERS_MAX } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -29,7 +30,9 @@ const schema = z.object({
     .refine((value) => entries(value).every((entry) => ICE_SERVER.test(entry)), {
       message: 'each ICE server is a stun:, turn: or turns: URL',
     })
-    .refine((value) => entries(value).length <= 8, { message: 'at most 8 ICE servers' })
+    .refine((value) => entries(value).length <= ICE_SERVERS_MAX, {
+      message: `at most ${ICE_SERVERS_MAX} ICE servers`,
+    })
     .transform(entries),
   /**
    * Where sessions' previews live:

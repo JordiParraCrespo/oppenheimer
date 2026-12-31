@@ -9,6 +9,7 @@
  *    so the fallback is derived from the row itself.
  */
 
+// allow(repeated-pattern): a workspace's slug ends in a random suffix and may take another alphabet; a project's never changes once given
 export const PROJECT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Long enough for any name worth reading. */

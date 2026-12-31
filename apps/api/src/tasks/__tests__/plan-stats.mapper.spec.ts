@@ -58,3 +58,25 @@ describe('PlanStatsResponseMapper, order', () => {
     expect(listed([...counts].reverse())).toEqual(['d', 'c', 'a', 'b']);
   });
 });
+
+describe('PlanStatsResponseMapper, what was measured', () => {
+  // Said as measured with nothing read, the page draws zero tokens as a fact.
+  it('says tokens were measured only when some week has them', () => {
+    expect(toResponse([week('2026-12-07', 'a', '1')]).tokensMeasured).toBe('headless');
+    expect(toResponse([]).tokensMeasured).toBe('none');
+    expect(toResponse(null).tokensMeasured).toBe('none');
+  });
+
+  it('gives a project its tokens, and none rather than zero when nothing was measured', () => {
+    const counts = [
+      { weekStart: '2026-12-07', projectId: 'a', kind: 'completed' as const, count: 1 },
+    ];
+    const read = toResponse([week('2026-12-07', 'a', '1')], counts);
+    expect([read.current.tokens, read.projects[0]?.tokens]).toEqual([1, 1]);
+    for (const nothing of [[], null]) {
+      const { current, projects } = toResponse(nothing, counts);
+      expect(current).toMatchObject({ tokens: null, tokensByModel: null });
+      expect(projects).toMatchObject([{ projectId: 'a', tokens: null, costUsd: null }]);
+    }
+  });
+});

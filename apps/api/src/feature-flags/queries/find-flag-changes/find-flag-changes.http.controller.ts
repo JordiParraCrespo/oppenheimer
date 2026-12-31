@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -43,9 +43,6 @@ export class FindFlagChangesHttpController {
     const result = await this.queryBus.execute<FindFlagChangesQuery, Paginated<FlagChangeRecord>>(
       new FindFlagChangesQuery(query),
     );
-    return {
-      data: result.data.map((change) => this.mapper.toChangeResponse(change)),
-      meta: toPageMeta(result),
-    };
+    return this.mapper.toChangePageResponse(result);
   }
 }

@@ -6,6 +6,7 @@
  * is `@oppenheimer/agents-sdk/adapter`.
  */
 export {
+  BOT_ENGINE_END_REASONS,
   BOT_ENGINE_FAILURES,
   type BotAccount,
   type BotAccountHost,

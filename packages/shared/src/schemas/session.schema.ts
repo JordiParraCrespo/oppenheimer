@@ -15,7 +15,7 @@ import {
   type SessionFileMediaType,
 } from '../protocol/session-file.js';
 import { CLOUD_AGENT_IDS, cloudAgentProviderSchema } from './cloud-agent.schema.js';
-import { paginationSchema } from './pagination.schema.js';
+import { paginationSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   CLOUD_SESSION_ID_PATTERN,
   codexEnvironmentSchema,
@@ -25,6 +25,7 @@ import {
   gitRefSchema,
   hostPathSchema,
   installationIdSchema,
+  MODEL_ID_MAX,
   promptSchema,
   windowIndexSchema,
 } from './primitives.js';
@@ -66,7 +67,7 @@ export type SessionEffortDto = z.infer<typeof sessionEffortSchema>;
  */
 export const sessionLaunchSchema = z.object({
   /** An id or alias the agent's own CLI takes; absent runs that agent's default. */
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(MODEL_ID_MAX).optional(),
   /** Absent is `ask` for an agent with approvals, and nothing for one without. */
   permission: sessionPermissionSchema.optional(),
   /**
@@ -300,7 +301,7 @@ export const startCloudSessionSchema = z.object({
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
   prompt: promptSchema,
-  model: z.string().trim().min(1).max(128).optional(),
+  model: z.string().trim().min(1).max(MODEL_ID_MAX).optional(),
   /** Start it hidden from the console's sidebar, as `POST /sessions`'s `hidden`. */
   hidden: z.boolean().optional(),
 });
@@ -500,6 +501,9 @@ export const issueAttachTicketSchema = z.object({
 
 export type IssueAttachTicketDto = z.infer<typeof issueAttachTicketSchema>;
 
+/** The longest path in the app that a preview opens on, in characters. */
+export const SESSION_PREVIEW_PATH_MAX = 2048;
+
 /**
  * `POST /sessions/{id}/previews` — open one of the session's ports in the
  * console's Browser tab.
@@ -508,7 +512,7 @@ export const issueSessionPreviewSchema = z.object({
   /** A port the session's own processes listen on; never a system one. */
   port: z.number().int().min(1024).max(65535),
   /** The path in the app to open on; the app's root when absent. */
-  path: z.string().max(2048).optional(),
+  path: z.string().max(SESSION_PREVIEW_PATH_MAX).optional(),
   /** Whether the console frames the preview (the Browser tab) or opens it in a tab of its own. */
   embed: z.boolean().optional(),
 });
@@ -626,7 +630,7 @@ export const listSessionsQuerySchema = paginationSchema.extend({
   githubRepoId: z.coerce.number<number>().int().positive().optional(),
   agent: codingAgentSchema.optional(),
   sort: sessionSortSchema.optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   /**
    * `false` leaves resolved sessions out, `true` keeps only them; absent, both.
    * The two literals, parsed as themselves: `z.coerce.boolean()` would read

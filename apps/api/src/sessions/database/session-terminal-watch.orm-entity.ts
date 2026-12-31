@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { TERMINAL_WATCH_PATTERN_MAX } from '@oppenheimer/shared/protocol';
 import {
   Check,
   Column,
@@ -28,7 +29,7 @@ export class SessionTerminalWatchOrmEntity {
   @Column({ type: 'uuid' })
   sessionId!: string;
 
-  @Column({ type: 'varchar', length: 200 })
+  @Column({ type: 'varchar', length: TERMINAL_WATCH_PATTERN_MAX })
   pattern!: string;
 
   /** The newest count of matching lines the runner reported; 0 before any. */

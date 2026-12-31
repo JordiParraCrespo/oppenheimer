@@ -1,3 +1,4 @@
+import { SESSION_PREVIEW_PATH_MAX } from '@oppenheimer/shared';
 import { isSameOriginPath } from '@oppenheimer/shared/urls';
 
 /**
@@ -101,9 +102,9 @@ export function previewEnterUrl(
 /**
  * A path inside the app, never a way off it: one `isSameOriginPath` refuses
  * (`//evil.example`, `https:…`, `\\evil`, `/\t/evil.example`), or one past
- * 2048 characters, is the app's root.
+ * `SESSION_PREVIEW_PATH_MAX`, is the app's root.
  */
 export function safePreviewPath(path: string | undefined | null): string {
   if (!path || !isSameOriginPath(path)) return '/';
-  return path.length > 2048 ? '/' : path;
+  return path.length > SESSION_PREVIEW_PATH_MAX ? '/' : path;
 }

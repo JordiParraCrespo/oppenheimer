@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { AutomationSkipReason } from '../automations/catalog.js';
-import type { BotDecisionKind, BotTurnFailure, BotTurnOrigin } from './bot.schema.js';
+import type {
+  BotDecisionKind,
+  BotTurnEndedStatus,
+  BotTurnFailure,
+  BotTurnOrigin,
+} from './bot.schema.js';
 import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
 
 /**
@@ -67,7 +72,7 @@ export interface BotAnalyticsTotals {
 }
 
 export interface BotAnalyticsEnding {
-  status: 'completed' | 'cancelled' | 'failed';
+  status: BotTurnEndedStatus;
   failure: BotTurnFailure | null;
   turns: number;
 }

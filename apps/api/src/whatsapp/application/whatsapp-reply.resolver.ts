@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { splitReplyText } from '@oppenheimer/shared';
+import { splitReplyText, type WhatsappChatKind } from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -17,7 +17,7 @@ type BotSend = Parameters<typeof sentDraftOf>[0];
 export interface WhatsappReplyTarget {
   chatId: string;
   /** The chat's kind and name, kept with the reply; the owner's own chat when left out. */
-  chat?: { chatKind: 'direct' | 'group'; chatName: string | null };
+  chat?: { chatKind: WhatsappChatKind; chatName: string | null };
   /** The owner's message it answers, quoted above the first part; null to quote nothing. */
   quote: WhatsappQuote | null;
 }

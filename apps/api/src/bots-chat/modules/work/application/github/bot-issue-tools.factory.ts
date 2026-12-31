@@ -8,6 +8,7 @@ import {
   CreateIssueCommand,
 } from '../../../../../github/commands/create-issue/create-issue.command';
 import type { GithubListRead } from '../../../../../github/infrastructure/github-app.port';
+import { GITHUB_ISSUE_STATE_FILTERS } from '../../../../../github/infrastructure/github-issues.port';
 import { FindIssueQuery } from '../../../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../../../github/queries/find-issues/find-issues.query';
@@ -23,7 +24,7 @@ import { NOT_ON_A_GITHUB_ASK } from '../../../../domain/channels/bot-github-answ
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolList } from '../../../../domain/tools/bot-tool-text.policy';
 import { postGithubComment } from './bot-github-comment.policy';
-import { describeTarget, UNTRUSTED_NOTE } from './bot-github-text.policy';
+import { describeTarget, UNTRUSTED_NOTE, WRITTEN_ON_CARD_MAX } from './bot-github-text.policy';
 import {
   describeIssue,
   describeIssueComments,
@@ -102,7 +103,7 @@ export class BotIssueToolsFactory implements BotToolArea {
       input: z.object({
         ...repository,
         state: z
-          .enum(['open', 'closed', 'all'])
+          .enum(GITHUB_ISSUE_STATE_FILTERS)
           .default('open')
           .describe(promptText('github/tools-issue.list-issues-state')),
         labels: z
@@ -248,7 +249,7 @@ export class BotIssueToolsFactory implements BotToolArea {
           input.assignees.length ? `assigned to ${input.assignees.join(', ')}` : '',
         ].filter(Boolean);
         const tail = extras.length ? ` (${extras.join('; ')})` : '';
-        return `Open an issue in ${await this.repositoryName(context, input)}: "${cut(input.title, 120)}"${tail}`;
+        return `Open an issue in ${await this.repositoryName(context, input)}: "${cut(input.title, WRITTEN_ON_CARD_MAX)}"${tail}`;
       },
       run: async (input, context) => {
         const created = await this.commandBus.execute<CreateIssueCommand, CreatedIssue>(
@@ -299,7 +300,7 @@ export class BotIssueToolsFactory implements BotToolArea {
         const target = read
           ? describeTarget(read.repository.fullName, read.issue.number, read.issue.title)
           : `issue #${input.number} (repo ${input.github_repo_id})`;
-        return `Comment on ${target}: "${cut(input.body, 120)}"`;
+        return `Comment on ${target}: "${cut(input.body, WRITTEN_ON_CARD_MAX)}"`;
       },
       run: async (input, context) => {
         // Under Full access too: GitHub would take a pull request's number here.

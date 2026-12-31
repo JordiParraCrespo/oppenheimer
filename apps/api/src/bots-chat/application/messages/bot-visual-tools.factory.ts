@@ -4,6 +4,8 @@ import {
   parseVisual,
   VISUAL_BLOCKS_MAX,
   VISUAL_SERIES_MAX,
+  VISUAL_SUBTITLE_MAX,
+  VISUAL_TITLE_MAX,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
@@ -25,10 +27,13 @@ import {
  * is answered with the path of each fault so the model can fix it.
  */
 const showVisualInput = z.object({
-  title: z.string().max(120).describe(promptText('core/tools-visual.show-visual-title')),
+  title: z
+    .string()
+    .max(VISUAL_TITLE_MAX)
+    .describe(promptText('core/tools-visual.show-visual-title')),
   subtitle: z
     .string()
-    .max(240)
+    .max(VISUAL_SUBTITLE_MAX)
     .optional()
     .describe(promptText('core/tools-visual.show-visual-subtitle')),
   blocks: z

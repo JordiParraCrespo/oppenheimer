@@ -33,12 +33,14 @@ function startedCloudSession(cloudId = CLOUD_ID): WorkSessionEntity {
     agent: 'claude-code',
     place: 'cloud',
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.STARTED,
-    payload: { agentSessionId: cloudId, checkouts: [] },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STARTED,
+      payload: { agentSessionId: cloudId, checkouts: [] },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 
@@ -57,12 +59,14 @@ describe('RecordCloudStatusCommandHandler', () => {
       appendEventsIf: async (target, events, holds) => {
         if (!holds(target.fold, target.latestTurn)) return null;
         for (const [index, event] of events.entries()) {
-          target.recordEvent({
-            seq: 10 + index,
-            kind: event.kind,
-            payload: event.payload,
-            occurredAt: new Date(),
-          });
+          target.recordEvents([
+            {
+              seq: 10 + index,
+              kind: event.kind,
+              payload: event.payload,
+              occurredAt: new Date(),
+            },
+          ]);
         }
         return { accepted: [], rejected: [], appended: [] };
       },
@@ -140,7 +144,7 @@ describe('RecordCloudStatusCommandHandler', () => {
     ['repeat', SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'working' }],
   ])('writes nothing when the row under the lock says %s', async (reason, kind, payload) => {
     meanwhile(session, () => {
-      session.recordEvent({ seq: 5, kind, payload, occurredAt: new Date() });
+      session.recordEvents([{ seq: 5, kind, payload, occurredAt: new Date() }]);
       return undefined;
     });
     await expect(report('running')).resolves.toEqual({ matched: 1 });

@@ -7,6 +7,10 @@ import {
   isLiveTurn,
   type SessionTurnFold,
   sameTurn,
+  storedSessionOriginOf,
+  storedTurnDriveOf,
+  storedTurnOriginOf,
+  storedTurnStateOf,
   TURN_EVENT_KINDS,
 } from '../domain/transcript/session-turn.policy';
 
@@ -259,4 +263,22 @@ describe('the turn fold (headless)', () => {
     );
     expect(next).toMatchObject({ seq: 2, origin: 'follow_up', state: 'queued', drive: 'headless' });
   });
+});
+
+// A row a newer release wrote: read as the safest member, so one odd word
+// never fails a fold, nor shows a turn as ended that is not.
+describe('the stored words of a turn', () => {
+  it.each([
+    ['a session’s origin', storedSessionOriginOf, 'automation', 'person'],
+    ['a turn’s origin', storedTurnOriginOf, 'automation', 'person'],
+    ['how a turn is driven', storedTurnDriveOf, 'headless', 'interactive'],
+    ['a turn’s state', storedTurnStateOf, 'failed', 'queued'],
+  ] as const)(
+    'read %s as itself, and one this build does not know as the safest',
+    (_what, read, known, safest) => {
+      expect(read(known)).toBe(known);
+      expect(read('from-the-future')).toBe(safest);
+      expect(read(safest)).toBe(safest);
+    },
+  );
 });

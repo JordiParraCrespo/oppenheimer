@@ -4,8 +4,9 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { accessGrantPrincipalTypes } from '@oppenheimer/shared';
 
-export type AccessGrantPrincipalType = 'user' | 'team' | 'role';
+export type AccessGrantPrincipalType = (typeof accessGrantPrincipalTypes)[number];
 
 export interface AccessGrantProps {
   organizationId: string;

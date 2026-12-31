@@ -13,6 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { BotComputerFileResponse } from '@oppenheimer/shared';
+import { BOT_COMPUTER_FILE_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -38,7 +39,7 @@ export class FindBotJobLogHttpController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Read a bot job’s log',
-    description: 'Its last 64000 characters, read off the bot’s host now.',
+    description: `Its last ${BOT_COMPUTER_FILE_MAX_CHARS} characters, read off the bot’s host now.`,
   })
   @ApiResponse({ status: 200, type: BotComputerFileResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

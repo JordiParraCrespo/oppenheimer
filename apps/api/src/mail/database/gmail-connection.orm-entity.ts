@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { GMAIL_LABEL_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -39,7 +40,7 @@ export class GmailConnectionOrmEntity {
   @Column({ type: 'varchar', length: 320 })
   accountEmail!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: GMAIL_LABEL_MAX })
   label!: string;
 
   @Column({ type: 'bytea' })

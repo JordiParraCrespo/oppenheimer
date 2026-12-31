@@ -16,6 +16,7 @@ import type { SessionTranscriptPort } from '../application/transcript/session-tr
 import type { SessionAnalyticsReader } from '../database/session-analytics.repository.port';
 import type { SessionCloudChatRepositoryPort } from '../database/session-cloud-chat.repository.port';
 import { type SessionMeterRepositoryPort } from '../database/session-meter.repository.port';
+import type { SessionMuteRepositoryPort } from '../database/session-mute.repository.port';
 
 /**
  * The sessions module's ports as typed fakes: fresh per call, every method listed,
@@ -230,5 +231,17 @@ export function sessionIdleChecksFake(
   return fake.track({
     schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
     announce: vi.fn(answers.announce ?? fake.unexpected('announce')),
+  });
+}
+
+export type SessionMuteRepositoryFake = PortFake<SessionMuteRepositoryPort>;
+
+export function sessionMuteRepositoryFake(
+  answers: Partial<SessionMuteRepositoryPort> = {},
+): SessionMuteRepositoryFake {
+  const fake = fakeOf<SessionMuteRepositoryPort>('SessionMuteRepositoryPort');
+  return fake.track({
+    set: vi.fn(answers.set ?? fake.unexpected('set')),
+    mutedAmong: vi.fn(answers.mutedAmong ?? fake.unexpected('mutedAmong')),
   });
 }

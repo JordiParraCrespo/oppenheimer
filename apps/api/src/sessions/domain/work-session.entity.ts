@@ -114,7 +114,7 @@ export interface WorkSessionProps extends SessionFold {
   childOptions: SessionChildOptions | null;
   /**
    * The session's latest turn, as the repository last read it under the row
-   * lock. Null before the first prompt. Folded by `recordEvent` like every other
+   * lock. Null before the first prompt. Folded by `recordEvents` like every other
    * projection; the changed turns are written back by the repository.
    */
   latestTurn: SessionTurnFold | null;
@@ -191,7 +191,7 @@ export interface CreateCloudSessionProps {
  * (Cursor's), whose log the API writes from what the vendor says about its
  * run.
  *
- * **`recordEvent` is the only mutator.** There are no setters:
+ * **`recordEvents` is the only mutator.** There are no setters:
  * every `work_session` column, launch checkout and sidebar inputs included,
  * is a projection of the append-only log, and a direct write would be a
  * second truth a replay disagrees with.
@@ -690,14 +690,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.watchedPulls = fold.watchedPulls;
     this.props.sharedFiles = fold.sharedFiles;
     this.props.hidden = fold.hidden;
-  }
-
-  /**
-   * Apply one log entry: delegates to {@link recordEvents} so single-entry and
-   * batch appends share the exact same domain event emission rules.
-   */
-  recordEvent(entry: RecordedLogEntry): void {
-    this.recordEvents([entry]);
   }
 
   /**

@@ -188,7 +188,7 @@ export function decisionsFor(reaches: readonly BotApprovalReach[]): BotApprovalD
 export function reachesFor(
   tool: BotToolTraits,
   subject: BotToolSubject | null,
-): ('once' | 'tool' | 'subject')[] {
+): BotApprovalReach[] {
   if (tool.perCallOnly) return ['once'];
   return subject ? ['once', 'subject', 'tool'] : ['once', 'tool'];
 }

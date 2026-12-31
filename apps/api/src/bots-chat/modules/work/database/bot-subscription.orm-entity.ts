@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_SESSION_WAKE_STATES, TIME_ZONE_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -8,6 +9,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  BOT_SUBSCRIPTION_KINDS,
+  BOT_SUBSCRIPTION_PURPOSE_MAX,
+  BOT_SUBSCRIPTION_UNTIL,
+} from '../domain/subscriptions/bot-subscription.policy';
 
 /**
  * A bot following work it delegated (`1791003300000-AddBotSubscriptions`), a
@@ -36,13 +42,13 @@ import {
 })
 @Check(
   'CHK_bot_subscription_resource_kind',
-  `"resourceKind" IN ('session', 'pull_request', 'project', 'milestone')`,
+  `"resourceKind" IN (${sqlList(BOT_SUBSCRIPTION_KINDS)})`,
 )
 @Check(
   'CHK_bot_subscription_subject',
   `("resourceKind" = 'session' AND "resourceId" IS NOT NULL AND num_nonnulls("githubRepoId", "pullNumber", "repositoryFullName", "taskEvents") = 0) OR ("resourceKind" = 'pull_request' AND "resourceId" IS NULL AND "githubRepoId" IS NOT NULL AND "githubRepoId" > 0 AND "pullNumber" IS NOT NULL AND "pullNumber" >= 1 AND "repositoryFullName" IS NOT NULL AND char_length("repositoryFullName") > 0 AND "taskEvents" IS NULL AND "until" = 'closed' AND "terminalWatchId" IS NULL) OR ("resourceKind" IN ('project', 'milestone') AND "resourceId" IS NOT NULL AND num_nonnulls("githubRepoId", "pullNumber", "repositoryFullName") = 0 AND "taskEvents" IS NOT NULL AND jsonb_typeof("taskEvents") = 'array' AND jsonb_array_length("taskEvents") > 0 AND "until" = 'closed' AND "terminalWatchId" IS NULL)`,
 )
-@Check('CHK_bot_subscription_until', `"until" IN ('task', 'closed')`)
+@Check('CHK_bot_subscription_until', `"until" IN (${sqlList(BOT_SUBSCRIPTION_UNTIL)})`)
 @Check(
   'CHK_bot_subscription_watched_turn',
   `("until" = 'task') = ("watchedTurn" IS NOT NULL) AND ("watchedTurn" IS NULL OR "watchedTurn" >= 1)`,
@@ -54,7 +60,7 @@ import {
 )
 @Check(
   'CHK_bot_subscription_last',
-  `num_nonnulls("lastTurn", "lastState") <> 1 AND ("lastState" IS NULL OR "lastState" IN ('requires_action', 'completed', 'failed', 'cancelled', 'expired'))`,
+  `num_nonnulls("lastTurn", "lastState") <> 1 AND ("lastState" IS NULL OR "lastState" IN (${sqlList(BOT_SESSION_WAKE_STATES)}))`,
 )
 @Check('CHK_bot_subscription_wakes', `wakes >= 0`)
 @Check('CHK_bot_subscription_pattern', `("terminalWatchId" IS NULL) = ("pattern" IS NULL)`)
@@ -98,7 +104,7 @@ export class BotSubscriptionOrmEntity {
   @Column({ type: 'uuid', nullable: true })
   originTurnId!: string | null;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'varchar', length: BOT_SUBSCRIPTION_PURPOSE_MAX, nullable: true })
   purpose!: string | null;
 
   @Column({ type: 'varchar', length: 16, default: 'task' })
@@ -113,7 +119,7 @@ export class BotSubscriptionOrmEntity {
   credentialScopes!: string[] | null;
 
   /** The subscribing turn's IANA zone; null means UTC. */
-  @Column({ type: 'varchar', length: 64, nullable: true })
+  @Column({ type: 'varchar', length: TIME_ZONE_MAX, nullable: true })
   timeZone!: string | null;
 
   /** The newest wake recorded: its task and state, both or neither. */

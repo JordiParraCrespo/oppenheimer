@@ -1,6 +1,9 @@
 import { isLateChannelMessage } from '@oppenheimer/shared';
 import type { TelegramMessageDraft } from './telegram-message.types';
 
+/** What the owner's message asks of the bot: a turn, a fresh conversation, or the running turn to stop. */
+export type TelegramOwnerCommand = 'message' | 'new' | 'stop';
+
 /**
  * What a message to a Telegram bot comes to:
  *
@@ -21,7 +24,7 @@ import type { TelegramMessageDraft } from './telegram-message.types';
  */
 export type TelegramInboundAction =
   | { kind: 'link'; code: string }
-  | { kind: 'owner'; command: 'message' | 'new' | 'stop'; text: string }
+  | { kind: 'owner'; command: TelegramOwnerCommand; text: string }
   | { kind: 'reply'; text: string }
   | { kind: 'late' }
   | { kind: 'stranger' }

@@ -1,4 +1,4 @@
-import type { SessionSharedFile } from '@oppenheimer/shared';
+import { SESSION_SHARED_FILE_NAME_MAX, type SessionSharedFile } from '@oppenheimer/shared';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
 
@@ -30,7 +30,7 @@ export function sharedFileLine(file: SessionSharedFile): string {
     ? promptText('sessions/tools.shared-file-can-be-shown')
     : '';
   const caption = file.caption ? `: ${cut(file.caption, CAPTION_MAX)}` : '';
-  return `- id ${file.id} "${cut(file.name, 255)}" [${file.mediaType}; ${sharedFileSize(file.size)}${showable}]${caption}`;
+  return `- id ${file.id} "${cut(file.name, SESSION_SHARED_FILE_NAME_MAX)}" [${file.mediaType}; ${sharedFileSize(file.size)}${showable}]${caption}`;
 }
 
 /**

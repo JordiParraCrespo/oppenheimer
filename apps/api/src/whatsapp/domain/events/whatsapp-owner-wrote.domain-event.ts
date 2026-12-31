@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { WhatsappWakingCommand } from '../whatsapp-inbound.policy';
 
 /**
  * The confirmed owner of a linked number wrote to it from their own number, and
@@ -30,7 +31,7 @@ export class WhatsappOwnerWroteDomainEvent extends DomainEvent {
   readonly conversationStartsAt: string;
   /** Whether the conversation starts at this very message (a `/new`, or a switch with words). */
   readonly startsHere: boolean;
-  readonly command: 'message' | 'new' | 'stop';
+  readonly command: WhatsappWakingCommand;
   /** What they wrote, without a switch's "Name:" prefix; empty for a command. */
   readonly text: string;
   /**

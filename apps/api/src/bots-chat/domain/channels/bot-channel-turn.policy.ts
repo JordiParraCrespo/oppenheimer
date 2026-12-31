@@ -6,6 +6,8 @@ import {
   isChannelOrigin,
   parseBotSlashCommand,
 } from '@oppenheimer/shared';
+import type { TelegramOwnerCommand } from '../../../telegram/domain/telegram-inbound.policy';
+import type { WhatsappWakingCommand } from '../../../whatsapp/domain/whatsapp-inbound.policy';
 import { BotMessageEntity, type BotPendingMedia } from '../messages/bot-message.entity';
 import { maySteer } from '../turns/bot-steer.policy';
 import { type BotContactChat, BotTurnEntity } from '../turns/bot-turn.entity';
@@ -13,6 +15,9 @@ import { peelReplyMarks } from './bot-reply-mark.policy';
 
 /** The kinds of conversation held outside every channel: the console's own chat with a bot. */
 export const OFF_CHANNEL_CONVERSATION_KINDS = ['console'] as const;
+
+/** What the owner's message asks of the chat's bot, on any channel; WhatsApp answers its `help` itself. */
+export type BotChannelCommand = WhatsappWakingCommand | TelegramOwnerCommand;
 
 /** What a channel turn takes from the bot it wakes: everything but where it runs. */
 export type ChannelTurnProps = Omit<

@@ -1,5 +1,15 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { TaskOrigin, TaskPriority, TaskStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  IDEMPOTENCY_KEY_MAX,
+  TASK_BLOCKED_REASON_MAX,
+  TASK_ORIGINS,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  TASK_TITLE_MAX,
+  type TaskOrigin,
+  type TaskPriority,
+  type TaskStatus,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -37,14 +47,14 @@ import {
   where: `"triagedAt" IS NULL AND status <> 'done'`,
 })
 @Index('IDX_task_created_by', ['createdByUserId'], { where: '"createdByUserId" IS NOT NULL' })
-@Check('CHK_task_status', `"status" IN ('todo', 'doing', 'review', 'done')`)
+@Check('CHK_task_status', `"status" IN (${sqlList(TASK_STATUSES)})`)
 @Check('CHK_task_due_time', `"dueTime" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)
 @Check('CHK_task_due_time_has_date', `"dueTime" IS NULL OR "dueDate" IS NOT NULL`)
 @Check('CHK_task_version', `"version" >= 1`)
 @Check('CHK_task_blocked', `("blockedReason" IS NULL) = ("blockedAt" IS NULL)`)
-@Check('CHK_task_origin', `"origin" IN ('person', 'agent')`)
+@Check('CHK_task_origin', `"origin" IN (${sqlList(TASK_ORIGINS)})`)
 @Check('CHK_task_triage', `"origin" = 'agent' OR "triagedAt" IS NOT NULL`)
-@Check('CHK_task_priority', `"priority" IN ('urgent', 'high', 'medium', 'low')`)
+@Check('CHK_task_priority', `"priority" IN (${sqlList(TASK_PRIORITIES)})`)
 @Index('UQ_task_idempotency_key', ['organizationId', 'idempotencyKey'], {
   unique: true,
   where: '"idempotencyKey" IS NOT NULL',
@@ -68,7 +78,7 @@ export class TaskOrmEntity {
   @Column({ type: 'varchar', length: 128, collation: 'C' })
   rank!: string;
 
-  @Column({ type: 'varchar', length: 500 })
+  @Column({ type: 'varchar', length: TASK_TITLE_MAX })
   title!: string;
 
   @Column({ type: 'text', default: '' })
@@ -101,14 +111,14 @@ export class TaskOrmEntity {
   version!: number;
 
   /** Why the task waits on a person; set with {@link blockedAt}. */
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'varchar', length: TASK_BLOCKED_REASON_MAX, nullable: true })
   blockedReason!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   blockedAt!: Date | null;
 
   /** The client's `Idempotency-Key` on the create that made it. */
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: IDEMPOTENCY_KEY_MAX, nullable: true })
   idempotencyKey!: string | null;
 
   @Column({ type: 'uuid', nullable: true })

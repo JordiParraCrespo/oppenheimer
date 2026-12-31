@@ -1,3 +1,4 @@
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappMediaKind } from '@oppenheimer/shared/protocol';
 
 /**
@@ -12,7 +13,7 @@ export interface WhatsappMessage {
   /** WhatsApp's id, unique within its chat. */
   externalId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   senderId: string;
   senderName: string | null;
@@ -73,7 +74,7 @@ export type WhatsappStoredMessage = WhatsappMessageDraft & {
 export interface WhatsappChat {
   accountId: string;
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   messageCount: number;
   last: WhatsappMessage;
@@ -82,14 +83,14 @@ export interface WhatsappChat {
 /** A chat the number's device says it can be reached in, before any message there. */
 export interface WhatsappKnownChat {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
 }
 
 /** Where a message goes: a chat the number has, or a new direct chat with a phone number. */
 export interface WhatsappChatTarget {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   /** The number has no message in this chat yet. */
   isNew: boolean;

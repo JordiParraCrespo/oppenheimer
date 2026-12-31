@@ -1,6 +1,10 @@
 import type { Option } from 'oxide.ts';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 
+/** What an insert came to: stored, the session's places taken, or no such session. */
+// allow(repeated-set): a bot's permission rule is capped the same way, by its own port; each may answer something more alone
+export type TerminalWatchInsert = 'inserted' | 'full' | 'missing';
+
 /**
  * A session's terminal watches. Unscoped by design, as the share's is: the
  * command loads the session through the scoped loader first and passes its
@@ -9,7 +13,7 @@ import type { SessionTerminalWatchEntity } from '../domain/terminal/session-term
  */
 export interface SessionTerminalWatchRepositoryPort {
   /** The watch, unless the session already holds `max`: counted under a lock on the session row. */
-  insert(watch: SessionTerminalWatchEntity, max: number): Promise<'inserted' | 'full' | 'missing'>;
+  insert(watch: SessionTerminalWatchEntity, max: number): Promise<TerminalWatchInsert>;
   /** The watches of these sessions, oldest first. */
   findForSessions(
     organizationId: string,

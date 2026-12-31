@@ -34,12 +34,14 @@ describe('CollectCloudReplyCommandHandler', () => {
       agent: 'claude-code',
       idempotencyKey: null,
     });
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'session_01', checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'session_01', checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     const chat = sessionCloudChatRepositoryFake({ collectReply: async () => null });
     const sessions = workSessionRepositoryFake({
       findCloudByCloudIds: async () => (found ? [session] : []),

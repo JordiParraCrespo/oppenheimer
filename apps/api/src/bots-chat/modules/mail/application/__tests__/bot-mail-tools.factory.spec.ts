@@ -243,4 +243,39 @@ describe('BotMailToolsFactory', () => {
     expect(content).not.toContain('The image is too large to show');
     expect(attachments.insert).toHaveBeenCalledTimes(shown);
   });
+
+  // The regression: a name cut between the halves of an emoji, which `jsonb`
+  // refuses, so the turn that showed the image failed.
+  it('keeps an image under a long name cut before the emoji its limit falls in', async () => {
+    const { tool, attachments } = setup(() => ({
+      filename: `${'a'.repeat(199)}📷.png`,
+      mimeType: 'image/png',
+      sizeBytes: 3,
+      reading: { kind: 'image', mimeType: 'image/png' },
+      bytes: Buffer.from('png'),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const result = await tool('read_mail_attachment').run(input, { signal });
+    expect(result.isError).toBeFalsy();
+    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'a'.repeat(199) }),
+    );
+  });
+
+  // The regression: an attachment kept under no name, when the mail gives none.
+  it('keeps an image with no name as `image`', async () => {
+    const { tool, attachments } = setup(() => ({
+      filename: '',
+      mimeType: 'image/png',
+      sizeBytes: 3,
+      reading: { kind: 'image', mimeType: 'image/png' },
+      bytes: Buffer.from('png'),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const result = await tool('read_mail_attachment').run(input, { signal });
+    expect(result.isError).toBeFalsy();
+    expect(attachments.insert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'image' }),
+    );
+  });
 });

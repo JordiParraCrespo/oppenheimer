@@ -18,7 +18,10 @@ import {
  * refused Ogg/Opus).
  */
 
-/** The rate the console records at: speech models resample to it anyway. */
+/**
+ * The rate a clip is handed to a speech model at, which resamples to it anyway:
+ * what the console records at, and what a channel's voice note is decoded to.
+ */
 export const VOICE_SAMPLE_RATE = 16_000;
 
 /** The longest clip the console records before it stops on its own. */

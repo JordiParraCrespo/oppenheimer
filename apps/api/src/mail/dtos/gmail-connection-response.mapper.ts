@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { StartedGmailConnection } from '../commands/start-gmail-connection/start-gmail-connection.command-handler';
 import type { GmailConnectionView } from '../queries/find-gmail-connection/find-gmail-connection.query';
-import { GmailConnectionResponseDto, GmailWatchResponseDto } from './gmail-connection.response.dto';
+import {
+  GmailConnectionResponseDto,
+  GmailConnectStartResponseDto,
+  GmailWatchResponseDto,
+} from './gmail-connection.response.dto';
 
 @Injectable()
 export class GmailConnectionResponseMapper {
@@ -21,6 +26,14 @@ export class GmailConnectionResponseMapper {
       failure: check?.failure ?? null,
       historyResetAt: check?.historyResetAt?.toISOString() ?? null,
     });
+    return dto;
+  }
+
+  /** Where the person consents, and until when its state can be used. */
+  toStartResponse(started: StartedGmailConnection): GmailConnectStartResponseDto {
+    const dto = new GmailConnectStartResponseDto();
+    dto.url = started.url;
+    dto.expiresAt = started.expiresAt.toISOString();
     return dto;
   }
 }

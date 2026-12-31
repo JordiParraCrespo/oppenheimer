@@ -7,6 +7,7 @@ import {
 } from '../messages/bot-history.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { neutraliseTags } from '../tools/bot-tool-text.policy';
+import { fencedAnswer } from '../turns/bot-job-answer.policy';
 
 /**
  * Whether a goal's condition holds, asked after each turn of it
@@ -119,7 +120,7 @@ export function goalVerdict(answer: string): BotGoalVerdict | null {
 /** The texts an answer's JSON may be: the whole, a fenced block, then each balanced object. */
 function verdictCandidates(answer: string): string[] {
   const whole = answer.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(whole)?.[1];
+  const fenced = fencedAnswer(whole);
   return [whole, ...(fenced ? [fenced] : []), ...balancedObjects(whole)];
 }
 

@@ -57,6 +57,18 @@ describe('PutCloudAgentCredentialCommandHandler', () => {
     expect(stored.userId).toBe('user-1');
   });
 
+  // The vendor names the key as long as it likes; the column holds 100, and refuses more.
+  it('keeps the first 100 characters of a longer key name', async () => {
+    const keyName = `${'a'.repeat(100)}b`;
+    const { handler, credentials } = setup(
+      vi.fn().mockResolvedValue({ keyName, email: 'ana@example.com', accountId: '184' }),
+    );
+
+    await handler.execute(command());
+
+    expect(vi.mocked(credentials.put).mock.calls[0][0].keyName).toBe('a'.repeat(100));
+  });
+
   it('stores nothing when the vendor refuses the key', async () => {
     const { handler, credentials } = setup(
       vi.fn().mockRejectedValue(new AppError(CloudAgentErrors.KEY_REFUSED)),

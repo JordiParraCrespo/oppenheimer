@@ -192,12 +192,14 @@ describe('SendSessionPromptCommandHandler', () => {
     await handler.execute(prompt(session));
     const holds = vi.mocked(sessions.appendEventsIf).mock.calls[0][2];
     const prompted = sessionAt('idle');
-    prompted.recordEvent({
-      seq: 3,
-      kind: SESSION_EVENT_KINDS.PROMPT_SENT,
-      payload: { text: 'Now run the tests' },
-      occurredAt: new Date(),
-    });
+    prompted.recordEvents([
+      {
+        seq: 3,
+        kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+        payload: { text: 'Now run the tests' },
+        occurredAt: new Date(),
+      },
+    ]);
     const justSent = prompted.latestTurn;
     expect(justSent).toMatchObject({ origin: 'follow_up', state: 'queued' });
     expect(holds({ ...session.fold, lastEventAt: new Date() }, null)).toBe(true);

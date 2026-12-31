@@ -8,6 +8,7 @@ import {
   BOT_PROVIDER_CATALOG,
   BOT_TURN_IDLE_LIMIT_MS,
   type BotAttachment,
+  type BotTurnEndedStatus,
   type BotTurnFailure,
 } from '@oppenheimer/shared';
 import { BotErrors } from '../../../bots/domain/bots.errors';
@@ -46,6 +47,7 @@ import {
   type BotTurnContext,
   type BotTurnEntity,
   type BotTurnPlanLimits,
+  type EngineEndReason,
 } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamNudge } from '../../infrastructure/bot-stream.port';
 import type { TurnInterruption } from './turn-cancel-watch.factory';
@@ -68,7 +70,7 @@ export type TranscriptWrite =
 
 /** How the engine said the turn ended, and what it cost. */
 export interface TranscriptOutcome {
-  reason: 'completed' | 'cancelled' | 'max_steps' | 'failed';
+  reason: EngineEndReason;
   error: string | null;
   /** What kind of failure the engine said it was; null unless it failed. */
   failure: BotEngineFailure | null;
@@ -386,7 +388,7 @@ const INTERRUPTION_ERRORS: Readonly<Record<Exclude<TurnInterruption, 'stop'>, st
 
 /** How a turn ends: its status, and for a failure its words and kind. */
 export interface TurnEnding {
-  status: 'completed' | 'cancelled' | 'failed';
+  status: BotTurnEndedStatus;
   error: string | null;
   failure: BotTurnFailure | null;
 }
@@ -451,10 +453,13 @@ export function failUnstoredCall(line: BotMessageEntity, callId: string, cause: 
   return true;
 }
 
+/** How much of an engine's own error the chat shows, in characters. */
+const ENGINE_FAILURE_MAX = 500;
+
 /** A turn's failure in words a person can act on: the catalog's for ours, the engine's otherwise. */
 export function failureReasonOf(error: unknown): string {
   if (error instanceof AppError) return error.message;
-  return error instanceof Error ? error.message.slice(0, 500) : 'The turn failed';
+  return error instanceof Error ? error.message.slice(0, ENGINE_FAILURE_MAX) : 'The turn failed';
 }
 
 /** How a turn that threw ended: its failure in words, and the kind it was. */

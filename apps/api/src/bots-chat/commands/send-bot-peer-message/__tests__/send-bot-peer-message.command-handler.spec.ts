@@ -5,7 +5,6 @@ import { None, Some } from 'oxide.ts';
 import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-access/model-provider-credential.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
@@ -76,15 +75,10 @@ function setup(
   const lookup: BotLookupPort = {
     bot: vi.fn(async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace)),
   };
-  const stored = ModelProviderCredentialEntity.createNew({
-    organizationId,
-    provider: grace.provider,
-    sealedKey: Buffer.from('sealed'),
-    keyHint: 'k3y4',
-    updatedByUserId: owner.userId,
-  });
   const credentials = modelProviderCredentialRepositoryFake({
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
+    hasKey: vi.fn(async (_scope: AccessScope, provider: string) => {
+      return provider === grace.provider && (options.key ?? true);
+    }),
   });
   let verdict: BotChainVerdict | undefined;
   const enqueueFromBot = vi.fn(

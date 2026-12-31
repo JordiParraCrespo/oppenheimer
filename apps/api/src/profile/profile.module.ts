@@ -34,6 +34,7 @@ import { AvatarStorageAdapter } from './infrastructure/avatar-storage.adapter';
 import { ProfileAuthGateway } from './infrastructure/profile-auth.gateway';
 import {
   AVATAR_STORAGE,
+  CLAUDE_REMOTE_CONTROL_LOOKUP,
   LOCALE_RESOLVER,
   PROFILE_AUTH,
   SESSION_READER,
@@ -90,6 +91,7 @@ const queryHandlers: Provider[] = [
 
 const repositories: Provider[] = [
   { provide: USER_SETTINGS_REPOSITORY, useClass: UserSettingsRepository },
+  { provide: CLAUDE_REMOTE_CONTROL_LOOKUP, useExisting: USER_SETTINGS_REPOSITORY },
   { provide: SESSION_READER, useClass: SessionRepository },
 ];
 
@@ -125,6 +127,6 @@ const adapters: Provider[] = [
   // `LOCALE_RESOLVER` is what the email worker reads a recipient's language
   // through — the settings row is this module's aggregate. Tokens are exported,
   // never the classes behind them.
-  exports: [USER_SETTINGS_REPOSITORY, LOCALE_RESOLVER, TypeOrmModule],
+  exports: [USER_SETTINGS_REPOSITORY, CLAUDE_REMOTE_CONTROL_LOOKUP, LOCALE_RESOLVER, TypeOrmModule],
 })
 export class ProfileModule {}

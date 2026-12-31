@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { SessionChangesResponse } from '@oppenheimer/shared';
+import { SESSION_CHANGES_SCOPES } from '@oppenheimer/shared/protocol';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -48,7 +49,7 @@ export class FindSessionChangesHttpController {
   @ApiQuery({
     name: 'scope',
     required: false,
-    enum: ['base', 'uncommitted'],
+    enum: SESSION_CHANGES_SCOPES,
     description: 'What to compare with; `base` when absent',
   })
   @ApiResponse({ status: 200, type: SessionChangesResponseDto })

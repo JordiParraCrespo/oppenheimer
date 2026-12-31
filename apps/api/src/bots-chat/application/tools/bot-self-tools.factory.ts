@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   BOT_DESCRIPTION_MAX,
   BOT_DOCUMENT_MAX,
+  BOT_DOCUMENT_NAMES,
   BOT_MEMORY_FACT_MAX,
   BOT_MEMORY_FACTS_MAX,
   BOT_MEMORY_TIERS,
@@ -144,7 +145,7 @@ export class BotSelfToolsFactory implements BotToolArea {
       }),
       input: z.strictObject({
         document: z
-          .enum(['soul', 'instructions'])
+          .enum(BOT_DOCUMENT_NAMES)
           .optional()
           .describe(promptText('core/tools-self.get-self-document')),
       }),

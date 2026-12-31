@@ -11554,7 +11554,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found",
+            "description": "PROJECTS_001 — The workspace was erased before this answered\n\nHOSTS_001 — Host not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19486,7 +19486,7 @@
     },
     "/api/v1/cloud-agents/providers/{provider}/repositories": {
       "get": {
-        "description": "Asked of the vendor on the caller’s key and kept for ten minutes: Cursor allows one listing a minute. GitHub repositories only.",
+        "description": "Asked of the vendor on the caller’s key and kept for 10 minutes: Cursor allows one listing a minute. GitHub repositories only.",
         "operationId": "findCloudAgentRepositories",
         "parameters": [
           {
@@ -19609,7 +19609,7 @@
     },
     "/api/v1/cloud-agents/providers/{provider}/repositories/page": {
       "get": {
-        "description": "By URL. Asked of the vendor on the caller’s key and kept whole for ten minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.",
+        "description": "By URL. Asked of the vendor on the caller’s key and kept whole for 10 minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.",
         "operationId": "findCloudAgentRepositoriesPage",
         "parameters": [
           {
@@ -21894,7 +21894,7 @@
     },
     "/api/v1/automation-runs": {
       "get": {
-        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
+        "description": "The Runs tab, and one automation’s runs: newest first, a page of 10 by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
         "operationId": "findAutomationRuns",
         "parameters": [
           {
@@ -21956,7 +21956,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Last day, included; at most 90 days after `from`",
+            "description": "Last day, included; `from` to `to` is 90 days at most",
             "schema": {
               "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
               "type": "string"
@@ -22943,7 +22943,7 @@
     },
     "/api/v1/routine-webhooks/{token}": {
       "post": {
-        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within five minutes of now.",
+        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16384 characters of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within 5 minutes of now.",
         "operationId": "receiveRoutineWebhook",
         "parameters": [
           {
@@ -31096,7 +31096,7 @@
     },
     "/api/v1/whatsapp/accounts/{id}/owner": {
       "post": {
-        "description": "The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within ten minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.",
+        "description": "The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within 10 minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.",
         "operationId": "requestWhatsappOwner",
         "parameters": [
           {
@@ -31215,7 +31215,7 @@
     },
     "/api/v1/whatsapp/accounts/{id}/owner/confirm": {
       "post": {
-        "description": "Enters the six-digit code the linked number sent to the caller’s own number. The right code, within ten minutes, makes that number the owner: the only one this number answers, in its own chat. Five wrong codes lock it until a new one is asked for.",
+        "description": "Enters the six-digit code the linked number sent to the caller’s own number. The right code, within 10 minutes, makes that number the owner: the only one this number answers, in its own chat. 5 wrong codes lock it until a new one is asked for.",
         "operationId": "confirmWhatsappOwner",
         "parameters": [
           {
@@ -32121,7 +32121,7 @@
     },
     "/api/v1/telegram/accounts/{id}/owner-link": {
       "post": {
-        "description": "Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within ten minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.",
+        "description": "Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within 10 minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.",
         "operationId": "openTelegramOwnerLink",
         "parameters": [
           {
@@ -32688,7 +32688,7 @@
     },
     "/api/v1/slack/accounts/{id}/owner-link": {
       "post": {
-        "description": "Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ten minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.",
+        "description": "Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within 10 minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.",
         "operationId": "openSlackOwnerLink",
         "parameters": [
           {
@@ -35362,19 +35362,22 @@
             "type": "string"
           },
           "phone": {
+            "description": "Null when none is set.",
             "type": "string",
             "nullable": true
           },
           "jobTitle": {
+            "description": "Null when none is set.",
             "type": "string",
             "nullable": true
           },
           "username": {
-            "description": "The handle session logs and commit trailers carry; unique across accounts.",
+            "description": "The handle session logs and commit trailers carry; unique across accounts. Null until one is chosen.",
             "type": "string",
             "nullable": true
           },
           "avatarUrl": {
+            "description": "Where the picture is; null when there is none.",
             "type": "string",
             "nullable": true
           },
@@ -35422,10 +35425,12 @@
             "type": "string"
           },
           "ipAddress": {
+            "description": "The address the sign-in came from; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
           "userAgent": {
+            "description": "The browser or app that signed in; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
@@ -35731,6 +35736,7 @@
             "type": "string"
           },
           "image": {
+            "description": "The account’s picture; null when it has none.",
             "type": "string",
             "nullable": true
           },
@@ -35740,7 +35746,8 @@
                 "$ref": "#/components/schemas/DeviceAccountWorkspaceResponseDto"
               }
             ],
-            "nullable": true
+            "nullable": true,
+            "description": "The workspace its session is in; null when it is in none."
           },
           "isDefault": {
             "type": "boolean",
@@ -35971,6 +35978,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it stops counting; null for a grant that never expires.",
             "nullable": true
           },
           "createdAt": {
@@ -36239,6 +36247,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the credential stops working; null for a browser session, and for a token that never expires.",
             "nullable": true
           }
         },
@@ -36352,25 +36361,28 @@
             "items": {
               "type": "string"
             },
-            "description": "Source addresses or CIDR blocks the token may be used from.",
+            "description": "Source addresses or CIDR blocks the token may be used from. Null for any address.",
             "nullable": true
           },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it stops working; null for a token that never expires.",
             "nullable": true
           },
           "lastUsedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it last made a request, to the minute; null until it makes one.",
             "nullable": true
           },
           "revokedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was revoked; null while it is not.",
             "nullable": true
           },
           "createdAt": {
@@ -36892,25 +36904,28 @@
             "items": {
               "type": "string"
             },
-            "description": "Source addresses or CIDR blocks the token may be used from.",
+            "description": "Source addresses or CIDR blocks the token may be used from. Null for any address.",
             "nullable": true
           },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it stops working; null for a token that never expires.",
             "nullable": true
           },
           "lastUsedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it last made a request, to the minute; null until it makes one.",
             "nullable": true
           },
           "revokedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was revoked; null while it is not.",
             "nullable": true
           },
           "createdAt": {
@@ -36948,6 +36963,7 @@
             "type": "string"
           },
           "description": {
+            "description": "What the role is for; null when nobody wrote it.",
             "type": "string",
             "nullable": true
           },
@@ -37247,13 +37263,14 @@
             "type": "string"
           },
           "logo": {
+            "description": "Null when none is set.",
             "type": "string",
             "nullable": true
           },
           "metadata": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Free-form JSON metadata.",
+            "description": "Free-form JSON metadata. Null when there is none.",
             "nullable": true
           },
           "createdAt": {
@@ -37379,7 +37396,8 @@
                 "$ref": "#/components/schemas/MemberUserResponseDto"
               }
             ],
-            "nullable": true
+            "nullable": true,
+            "description": "The account behind the membership; null when it was not found."
           }
         },
         "required": [
@@ -37404,6 +37422,7 @@
             "type": "string"
           },
           "image": {
+            "description": "The account’s picture; null when it has none.",
             "type": "string",
             "nullable": true
           },
@@ -37444,6 +37463,7 @@
             "type": "string"
           },
           "role": {
+            "description": "The role an acceptance gives; null when the invitation names none.",
             "type": "string",
             "nullable": true
           },
@@ -37452,6 +37472,7 @@
             "description": "pending | accepted | rejected | canceled."
           },
           "teamId": {
+            "description": "The workspace it also invites to; null when it names none.",
             "type": "string",
             "nullable": true
           },
@@ -37494,13 +37515,14 @@
             "type": "string"
           },
           "logo": {
+            "description": "Null when none is set.",
             "type": "string",
             "nullable": true
           },
           "metadata": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Free-form JSON metadata.",
+            "description": "Free-form JSON metadata. Null when there is none.",
             "nullable": true
           },
           "createdAt": {
@@ -37671,6 +37693,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it last changed; null when no change was recorded.",
             "nullable": true
           }
         },
@@ -37945,7 +37968,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When GitHub last saw a push, for ordering the picker.",
+            "description": "When GitHub last saw a push, for ordering the picker; null when GitHub names none, as for a repository nobody has pushed to.",
             "nullable": true
           }
         },
@@ -38345,48 +38368,55 @@
         "type": "object",
         "properties": {
           "osName": {
+            "description": "Null when the runner did not report it.",
             "example": "Ubuntu 24.04.1 LTS",
             "type": "string",
             "nullable": true
           },
           "kernelVersion": {
+            "description": "Null when the runner did not report it.",
             "example": "6.8.0-45-generic",
             "type": "string",
             "nullable": true
           },
           "cpuModel": {
+            "description": "Null when the runner did not report it.",
             "example": "AMD EPYC 7B13",
             "type": "string",
             "nullable": true
           },
           "cpuCount": {
+            "description": "Null when the runner did not report it.",
             "example": 32,
             "type": "number",
             "nullable": true
           },
           "memoryTotalBytes": {
+            "description": "Null when the runner did not report it.",
             "example": 68719476736,
             "type": "number",
             "nullable": true
           },
           "diskTotalBytes": {
+            "description": "Null when the runner did not report it.",
             "example": 1000000000000,
             "type": "number",
             "nullable": true
           },
           "virtualization": {
-            "description": "`none`, `vm` or `container`, as the runner read it from local files.",
+            "description": "`none`, `vm` or `container`, as the runner read it from local files. Null when it did not report it.",
             "example": "vm",
             "type": "string",
             "nullable": true
           },
           "cloudProvider": {
-            "description": "The vendor the firmware names; never the answer of a metadata call.",
+            "description": "The vendor the firmware names; never the answer of a metadata call. Null when it names none.",
             "example": "hetzner",
             "type": "string",
             "nullable": true
           },
           "timezone": {
+            "description": "Null when the runner did not report it.",
             "example": "Europe/Madrid",
             "type": "string",
             "nullable": true
@@ -38395,14 +38425,17 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the machine started; null when the runner did not report it.",
             "nullable": true
           },
           "channel": {
+            "description": "The release channel the runner follows; null until a heartbeat has said it.",
             "example": "stable",
             "type": "string",
             "nullable": true
           },
           "serviceManager": {
+            "description": "What keeps the runner running; null when the runner did not report it.",
             "example": "systemd",
             "type": "string",
             "nullable": true
@@ -38425,26 +38458,28 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the current (or last) link opened.",
+            "description": "When the current (or last) link opened. Null when none was recorded.",
             "nullable": true
           },
           "roundTripMillis": {
-            "description": "The link’s last ping/pong.",
+            "description": "The link’s last ping/pong. Null until one has been measured.",
             "example": 41,
             "type": "number",
             "nullable": true
           },
           "loadAverage": {
-            "description": "One-minute load average.",
+            "description": "One-minute load average. Null until the runner has reported it.",
             "example": 1.25,
             "type": "number",
             "nullable": true
           },
           "memoryAvailableBytes": {
+            "description": "Null until the runner has reported it.",
             "type": "number",
             "nullable": true
           },
           "diskFreeBytes": {
+            "description": "Null until the runner has reported it.",
             "type": "number",
             "nullable": true
           }
@@ -38458,26 +38493,31 @@
             "example": "203.0.113.7"
           },
           "countryCode": {
+            "description": "Null when nothing is known of where the address is, as for a private one.",
             "example": "ES",
             "type": "string",
             "nullable": true
           },
           "region": {
+            "description": "Null when nothing is known of where the address is, as for a private one.",
             "example": "Catalonia",
             "type": "string",
             "nullable": true
           },
           "city": {
+            "description": "Null when nothing is known of where the address is, as for a private one.",
             "example": "Barcelona",
             "type": "string",
             "nullable": true
           },
           "asn": {
+            "description": "The network the address belongs to; null when it is not known, as for a private one.",
             "example": 24940,
             "type": "number",
             "nullable": true
           },
           "asnOrg": {
+            "description": "Who runs that network; null when it is not known, as for a private address.",
             "example": "Hetzner Online GmbH",
             "type": "string",
             "nullable": true
@@ -38518,21 +38558,25 @@
             "example": "Dev box"
           },
           "hostname": {
+            "description": "Null until the runner has reported it.",
             "example": "jordis-macbook.local",
             "type": "string",
             "nullable": true
           },
           "os": {
+            "description": "Null until the runner has reported it.",
             "example": "macos",
             "type": "string",
             "nullable": true
           },
           "arch": {
+            "description": "Null until the runner has reported it.",
             "example": "arm64",
             "type": "string",
             "nullable": true
           },
           "runnerVersion": {
+            "description": "Null until the runner has reported it.",
             "example": "0.3.1",
             "type": "string",
             "nullable": true
@@ -38540,7 +38584,7 @@
           "capabilities": {
             "type": "object",
             "additionalProperties": {},
-            "description": "What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed.",
+            "description": "What the runner last reported: the tools it found and their versions, the agents on PATH, free disk. A hint for the UI, never a gate — a session opens on a machine without the agent installed. Null until it has reported.",
             "nullable": true
           },
           "publicKeyFingerprint": {
@@ -38584,6 +38628,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Its last heartbeat; null until the first.",
             "nullable": true
           },
           "machine": {
@@ -38617,7 +38662,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the host was unpaired. The row is kept so its history survives.",
+            "description": "When the host was unpaired. The row is kept so its history survives. Null while it is paired.",
             "nullable": true
           },
           "createdAt": {
@@ -38680,12 +38725,12 @@
             "example": "opr_reg_a1b2c3"
           },
           "createdFromIp": {
-            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.",
+            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.",
             "type": "string",
             "nullable": true
           },
           "redeemedFromIp": {
-            "description": "Where it was spent from — a different fact from where it was minted.",
+            "description": "Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.",
             "type": "string",
             "nullable": true
           },
@@ -38698,19 +38743,21 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was revoked; null while it is not.",
             "nullable": true
           },
           "redeemedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was spent; null until it is.",
             "nullable": true
           },
           "redeemedHostId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The host this token created.",
+            "description": "The host this token created. Null until it is spent.",
             "nullable": true
           },
           "createdAt": {
@@ -38764,12 +38811,12 @@
             "example": "opr_reg_a1b2c3"
           },
           "createdFromIp": {
-            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.",
+            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.",
             "type": "string",
             "nullable": true
           },
           "redeemedFromIp": {
-            "description": "Where it was spent from — a different fact from where it was minted.",
+            "description": "Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.",
             "type": "string",
             "nullable": true
           },
@@ -38782,19 +38829,21 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was revoked; null while it is not.",
             "nullable": true
           },
           "redeemedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was spent; null until it is.",
             "nullable": true
           },
           "redeemedHostId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The host this token created.",
+            "description": "The host this token created. Null until it is spent.",
             "nullable": true
           },
           "createdAt": {
@@ -38857,12 +38906,12 @@
             "example": "opr_reg_a1b2c3"
           },
           "createdFromIp": {
-            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count.",
+            "description": "Where the token was minted from. Behind a proxy this is the real client only once TRUST_PROXY names the hop count. Null when the address was not known.",
             "type": "string",
             "nullable": true
           },
           "redeemedFromIp": {
-            "description": "Where it was spent from — a different fact from where it was minted.",
+            "description": "Where it was spent from — a different fact from where it was minted. Null until it is spent, and when the address was not known.",
             "type": "string",
             "nullable": true
           },
@@ -38875,19 +38924,21 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was revoked; null while it is not.",
             "nullable": true
           },
           "redeemedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was spent; null until it is.",
             "nullable": true
           },
           "redeemedHostId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The host this token created.",
+            "description": "The host this token created. Null until it is spent.",
             "nullable": true
           },
           "createdAt": {
@@ -39283,7 +39334,7 @@
             "type": "string"
           },
           "role": {
-            "description": "Global role name(s).",
+            "description": "Global role name(s). Null for an account with none.",
             "type": "string",
             "nullable": true
           },
@@ -39294,6 +39345,7 @@
             "type": "boolean"
           },
           "banReason": {
+            "description": "Why the account is banned; null when it is not.",
             "type": "string",
             "nullable": true
           },
@@ -39301,6 +39353,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the ban ends; null when the account is not banned, and for a ban with no end.",
             "nullable": true
           },
           "createdAt": {
@@ -39334,10 +39387,12 @@
             "type": "number"
           },
           "limit": {
+            "description": "The `limit` asked for; null when none was.",
             "type": "number",
             "nullable": true
           },
           "offset": {
+            "description": "The `offset` asked for; null when none was, or it was 0.",
             "type": "number",
             "nullable": true
           }
@@ -39501,10 +39556,12 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "ipAddress": {
+            "description": "The address the sign-in came from; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
           "userAgent": {
+            "description": "The browser or app that signed in; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
@@ -39607,22 +39664,25 @@
             ]
           },
           "actorId": {
+            "description": "The account that made the change; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
           "comment": {
-            "description": "Why, in the author’s words.",
+            "description": "Why, in the author’s words. Null when none was given.",
             "type": "string",
             "nullable": true
           },
           "before": {
             "type": "object",
             "additionalProperties": {},
+            "description": "What it held before; null for a segment just created.",
             "nullable": true
           },
           "after": {
             "type": "object",
             "additionalProperties": {},
+            "description": "What it held after; null for a segment just deleted.",
             "nullable": true
           },
           "createdAt": {
@@ -39732,6 +39792,7 @@
             "type": "string"
           },
           "description": {
+            "description": "What the segment is for; null when nobody wrote it.",
             "type": "string",
             "nullable": true
           },
@@ -39750,6 +39811,7 @@
             "description": "Flags whose rules target this segment."
           },
           "updatedBy": {
+            "description": "The account that last changed it; null when none was recorded.",
             "type": "string",
             "nullable": true
           },
@@ -39952,6 +40014,7 @@
             ]
           },
           "updatedBy": {
+            "description": "The account that last changed it; null until somebody has.",
             "type": "string",
             "nullable": true
           },
@@ -40434,7 +40497,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it.",
+            "description": "The host a new session is offered. A suggestion, never a grant: a session on it still needs the caller to be able to use it. Null when none is set.",
             "nullable": true
           },
           "defaultAgent": {
@@ -40455,7 +40518,7 @@
               "shell",
               null
             ],
-            "description": "The agent a new session is offered, from the coding-agent catalog.",
+            "description": "The agent a new session is offered, from the coding-agent catalog. Null when none is set.",
             "example": "claude-code",
             "nullable": true
           },
@@ -43540,6 +43603,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The person who last wrote it; null when the bot did, and once that account is deleted.",
             "nullable": true
           },
           "updatedAt": {
@@ -43613,6 +43677,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The person who wrote it; null when the bot did, and once that account is deleted.",
             "nullable": true
           },
           "note": {
@@ -44144,9 +44209,11 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it ended; null while it runs.",
             "nullable": true
           },
           "exitCode": {
+            "description": "The exit code; null while it runs, and when its host has none, as for a lost job.",
             "type": "number",
             "nullable": true
           },
@@ -44184,7 +44251,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The home host.",
+            "description": "The home host. Null when the bot has none.",
             "nullable": true
           },
           "entries": {
@@ -44440,7 +44507,7 @@
             "description": "Whether the workspace has a key for this provider."
           },
           "keyHint": {
-            "description": "The first key's last four characters, so a person can tell which one is stored.",
+            "description": "The first key's last four characters, so a person can tell which one is stored. Null when no key is stored.",
             "type": "string",
             "nullable": true
           },
@@ -44455,6 +44522,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the credential last changed; null when none is stored.",
             "nullable": true
           },
           "isDefault": {
@@ -44487,9 +44555,11 @@
               "off",
               null
             ],
+            "description": "The provider the short calls use, or `off` for none; null for automatic: the server’s own model, when it has one.",
             "nullable": true
           },
           "model": {
+            "description": "The chosen provider’s model; null for that provider’s default, and when no provider is chosen.",
             "type": "string",
             "nullable": true
           },
@@ -44670,17 +44740,17 @@
             "description": "Whether the caller stored a key for it."
           },
           "keyName": {
-            "description": "The name the key has at the vendor.",
+            "description": "The name the key has at the vendor. Null while none is connected.",
             "type": "string",
             "nullable": true
           },
           "keyHint": {
-            "description": "The key’s last four characters.",
+            "description": "The key’s last four characters. Null while none is connected.",
             "type": "string",
             "nullable": true
           },
           "accountEmail": {
-            "description": "The vendor account it is.",
+            "description": "The vendor account it is. Null while none is connected, and when the vendor gives no address.",
             "type": "string",
             "nullable": true
           },
@@ -44688,6 +44758,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the key was last stored; null while none is connected.",
             "nullable": true
           }
         },
@@ -45456,6 +45527,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was paused; null while it is not.",
             "nullable": true
           },
           "pausedReason": {
@@ -45470,6 +45542,7 @@
               "slack_access_lost",
               null
             ],
+            "description": "Why it is paused; null while it is not.",
             "nullable": true
           },
           "nextRunAt": {
@@ -45495,9 +45568,11 @@
               "queue",
               null
             ],
+            "description": "What it does when a run is still going; null for the workspace’s setting.",
             "nullable": true
           },
           "maxRunsPerHour": {
+            "description": "The most runs it may start in an hour; null for the workspace’s setting.",
             "type": "number",
             "nullable": true
           },
@@ -45577,6 +45652,7 @@
             "example": "claude-code"
           },
           "model": {
+            "description": "The model a run uses; null for the agent’s default.",
             "type": "string",
             "nullable": true
           },
@@ -45588,6 +45664,7 @@
             ]
           },
           "effort": {
+            "description": "The effort a run uses; null for the agent’s default.",
             "type": "string",
             "nullable": true
           },
@@ -45743,7 +45820,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "Schedule: the next slot, UTC.",
+            "description": "Schedule: the next slot, UTC. Null for any other source, while the automation is paused, and when no slot is left.",
             "nullable": true
           }
         },
@@ -46052,6 +46129,7 @@
               "slack_access_lost",
               null
             ],
+            "description": "Why it is paused; null while it is not.",
             "nullable": true
           },
           "nextRunAt": {
@@ -46153,6 +46231,7 @@
               "slack_access",
               null
             ],
+            "description": "Why it was skipped; null when it was not.",
             "nullable": true
           },
           "cause": {
@@ -46218,6 +46297,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When a request last reached the current URL; null until one has.",
             "nullable": true
           }
         },
@@ -47319,20 +47399,22 @@
             ]
           },
           "exitCode": {
+            "description": "The agent’s exit code; null until its end is reported with one, which a turn typed into the terminal never is.",
             "type": "number",
             "nullable": true
           },
           "result": {
-            "description": "The agent’s final message.",
+            "description": "The agent’s final message. Null when none was reported.",
             "type": "string",
             "nullable": true
           },
           "failureDetail": {
+            "description": "What went wrong in the session; null when nothing did, or no detail was reported.",
             "type": "string",
             "nullable": true
           },
           "costUsd": {
-            "description": "The agent’s own estimate.",
+            "description": "The agent’s own estimate. Null when it reported none.",
             "type": "number",
             "nullable": true
           },
@@ -47340,7 +47422,7 @@
             "type": "number"
           },
           "prompt": {
-            "description": "The prompt the agent was given.",
+            "description": "The prompt the agent was given. Null when it was not recorded.",
             "type": "string",
             "nullable": true
           }
@@ -47418,6 +47500,7 @@
               "slack_access",
               null
             ],
+            "description": "Why it was skipped; null when it was not.",
             "nullable": true
           },
           "cause": {
@@ -47439,10 +47522,11 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session it started; null while queued, when it started none, and for a bot routine’s run.",
             "nullable": true
           },
           "branch": {
-            "description": "The session’s working branch.",
+            "description": "The session’s working branch. Null while it has no checkout, and for a run with no session.",
             "type": "string",
             "nullable": true
           },
@@ -47455,6 +47539,7 @@
             "nullable": true
           },
           "model": {
+            "description": "The model its revision names; null for the agent’s default, and for a bot routine’s run.",
             "type": "string",
             "nullable": true
           },
@@ -47474,24 +47559,28 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "The slot it was due at; null when no schedule fired it.",
             "nullable": true
           },
           "dispatchedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it started its session or its bot’s turn; null while it has not.",
             "nullable": true
           },
           "startedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the agent began; null until it has, and for a run with no session.",
             "nullable": true
           },
           "endedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the agent finished; null until it has, and for a run with no session.",
             "nullable": true
           },
           "durationMs": {
@@ -47505,7 +47594,8 @@
                 "$ref": "#/components/schemas/RunTurnResponseDto"
               }
             ],
-            "nullable": true
+            "nullable": true,
+            "description": "What the agent made of the prompt; null until its session has a turn, and for a run with no session."
           }
         },
         "required": [
@@ -47785,6 +47875,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When a request last reached the current URL; null until one has.",
             "nullable": true
           },
           "url": {
@@ -47839,6 +47930,7 @@
               "slack_access",
               null
             ],
+            "description": "Why it was skipped; null when `status` is not `skipped`.",
             "nullable": true
           }
         },
@@ -47865,6 +47957,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "Null when it is in none.",
             "nullable": true
           },
           "status": {
@@ -47893,11 +47986,12 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
-            "description": "A calendar day, read in the viewer’s timezone.",
+            "description": "A calendar day, read in the viewer’s timezone. Null when none is set.",
             "example": "2026-10-07",
             "nullable": true
           },
           "dueTime": {
+            "description": "The time of day it is due, `HH:MM`; null when none is set.",
             "example": "09:00",
             "type": "string",
             "nullable": true
@@ -47906,7 +48000,7 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
-            "description": "The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done.",
+            "description": "The day the person means to work on it, apart from when it is due. To do lists it that day and every later one until it is done. Null when it has none.",
             "example": "2026-10-06",
             "nullable": true
           },
@@ -47931,6 +48025,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was completed; null while it is not Done.",
             "nullable": true
           },
           "blockedReason": {
@@ -47943,6 +48038,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was blocked; null while it is not.",
             "nullable": true
           },
           "version": {
@@ -48544,7 +48640,7 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
-            "description": "The day it starts; on or before `targetDate` when both are set.",
+            "description": "The day it starts; on or before `targetDate` when both are set. Null when none is set.",
             "example": "2026-10-01",
             "nullable": true
           },
@@ -48552,7 +48648,7 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
-            "description": "The day it ends.",
+            "description": "The day it ends. Null when none is set.",
             "example": "2026-11-01",
             "nullable": true
           },
@@ -48735,6 +48831,7 @@
             "items": {
               "$ref": "#/components/schemas/PlanStatsModelTokensDto"
             },
+            "description": "The model with most tokens first; null when no turn reported usage.",
             "nullable": true
           },
           "costByWeek": {
@@ -48742,6 +48839,7 @@
             "items": {
               "type": "number"
             },
+            "description": "US dollars per week, in the order of `weeks`; null when no turn reported usage.",
             "nullable": true
           }
         },
@@ -48820,14 +48918,17 @@
             "type": "number"
           },
           "tokens": {
+            "description": "Input plus output tokens; null when no turn in the period reported usage, whatever its project.",
             "type": "number",
             "nullable": true
           },
           "costUsd": {
+            "description": "In US dollars; null when no turn in the period reported usage, whatever its project.",
             "type": "number",
             "nullable": true
           },
           "pullRequestsMerged": {
+            "description": "Null while pull requests are not counted on Plan.",
             "type": "number",
             "nullable": true
           }
@@ -48871,18 +48972,20 @@
               }
             ],
             "nullable": true,
-            "description": "The period of the same length just before `from`; null without `compare`."
+            "description": "The period of the same length just before `from`; null with `compare=false`."
           },
           "previousFrom": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
+            "description": "The first day of the period before; null with `compare=false`.",
             "nullable": true
           },
           "previousTo": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
+            "description": "The last day of the period before; null with `compare=false`.",
             "nullable": true
           },
           "projects": {
@@ -48961,10 +49064,12 @@
         "type": "object",
         "properties": {
           "medianHours": {
+            "description": "Null when nothing was measured.",
             "type": "number",
             "nullable": true
           },
           "p75Hours": {
+            "description": "Null when nothing was measured.",
             "type": "number",
             "nullable": true
           },
@@ -48998,7 +49103,7 @@
         "type": "object",
         "properties": {
           "costUsd": {
-            "description": "The range’s cost at API prices of the sessions on the tasks it completed, per task completed.",
+            "description": "The range’s cost at API prices of the sessions on the tasks it completed, per task completed. Null when `reason` says why there is no figure.",
             "type": "number",
             "nullable": true
           },
@@ -49010,7 +49115,7 @@
               "no_price",
               null
             ],
-            "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.",
+            "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price. Null when there is one.",
             "nullable": true
           }
         }
@@ -49023,15 +49128,17 @@
             "description": "The Monday the week starts on, `YYYY-MM-DD`."
           },
           "todo": {
-            "description": "Median hours in To do of the tasks that left it that week.",
+            "description": "Median hours in To do of the tasks that left it that week. Null when none did.",
             "type": "number",
             "nullable": true
           },
           "doing": {
+            "description": "The same for Doing; null when none left it.",
             "type": "number",
             "nullable": true
           },
           "review": {
+            "description": "The same for Review; null when none left it.",
             "type": "number",
             "nullable": true
           },
@@ -49059,7 +49166,7 @@
             "nullable": true
           },
           "done": {
-            "description": "Of those, done that day.",
+            "description": "Of those, done that day. Null when `planned` is.",
             "type": "number",
             "nullable": true
           }
@@ -49116,6 +49223,7 @@
             "nullable": true
           },
           "costPerCompletedUsd": {
+            "description": "That cost per task completed; null when nothing was completed or there is no cost.",
             "type": "number",
             "nullable": true
           }
@@ -49151,6 +49259,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The project the read was narrowed to; null for every project.",
             "nullable": true
           },
           "days": {
@@ -49269,6 +49378,7 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
+            "description": "The day it should end; null when none is set.",
             "nullable": true
           },
           "projectedDate": {
@@ -49879,6 +49989,7 @@
             "description": "Input plus output."
           },
           "costUsd": {
+            "description": "At API list prices; null when none of its tokens has a price.",
             "type": "number",
             "nullable": true
           },
@@ -49909,7 +50020,7 @@
             "example": "Bash"
           },
           "server": {
-            "description": "The MCP server of an MCP tool.",
+            "description": "The MCP server of an MCP tool. Null for an agent’s own tools and every bot’s.",
             "type": "string",
             "nullable": true
           },
@@ -49953,6 +50064,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The project the read was narrowed to; null for every project.",
             "nullable": true
           },
           "days": {
@@ -50043,12 +50155,14 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
+            "description": "The first day of the range before; null without `compare=true`.",
             "nullable": true
           },
           "previousTo": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
+            "description": "The last day of the range before; null without `compare=true`.",
             "nullable": true
           }
         },
@@ -50181,12 +50295,12 @@
             "nullable": true
           },
           "blockedSeconds": {
-            "description": "Seconds the agents were blocked on you: a question or a permission.",
+            "description": "Seconds the agents were blocked on you: a question or a permission. Null when no agent reported a state.",
             "type": "number",
             "nullable": true
           },
           "idleSeconds": {
-            "description": "Seconds the agents sat at their prompt, idle or done.",
+            "description": "Seconds the agents sat at their prompt, idle or done. Null when no agent reported a state.",
             "type": "number",
             "nullable": true
           },
@@ -50195,12 +50309,12 @@
             "description": "Waits that began in the range and ended with the agent working again."
           },
           "answerMedianSeconds": {
-            "description": "Median seconds from an agent becoming blocked to it working again.",
+            "description": "Median seconds from an agent becoming blocked to it working again. Null when no wait was answered.",
             "type": "number",
             "nullable": true
           },
           "answerP75Seconds": {
-            "description": "The 75th percentile of the same.",
+            "description": "The 75th percentile of the same. Null when no wait was answered.",
             "type": "number",
             "nullable": true
           },
@@ -50233,10 +50347,12 @@
         "type": "object",
         "properties": {
           "medianSeconds": {
+            "description": "Median seconds the day’s waits took to be answered; null on a day with none.",
             "type": "number",
             "nullable": true
           },
           "p75Seconds": {
+            "description": "The 75th percentile of the same; null on a day with none.",
             "type": "number",
             "nullable": true
           },
@@ -50396,6 +50512,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The project the read was narrowed to; null for every project.",
             "nullable": true
           },
           "days": {
@@ -50638,6 +50755,7 @@
             "items": {
               "type": "number"
             },
+            "description": "The bots’ calls; null when a project is picked, since a bot has none.",
             "nullable": true
           }
         },
@@ -50753,6 +50871,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The project the read was narrowed to; null for every project.",
             "nullable": true
           },
           "previousFrom": {
@@ -50921,40 +51040,41 @@
               "stale",
               null
             ],
-            "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.",
+            "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, under an hour into it, or a last reading so old that the pace would have used it all up by now. Null unless `status` is `notMeasured`.",
             "nullable": true
           },
           "usedPercent": {
+            "description": "Percent of the window used at the last reading; null with no reading.",
             "type": "number",
             "nullable": true
           },
           "observedAt": {
-            "description": "Epoch milliseconds.",
+            "description": "When it was last read, epoch milliseconds; null with no reading.",
             "type": "number",
             "nullable": true
           },
           "windowStartsAt": {
-            "description": "Epoch milliseconds.",
+            "description": "Epoch milliseconds; null with no reading, with no reset time from the agent, and once the window has ended.",
             "type": "number",
             "nullable": true
           },
           "resetsAt": {
-            "description": "Epoch milliseconds.",
+            "description": "Epoch milliseconds; null with no reading, and with no reset time from the agent.",
             "type": "number",
             "nullable": true
           },
           "perDay": {
-            "description": "Percentage points a day.",
+            "description": "Percentage points a day; null when there is no pace, and once the window is used up.",
             "type": "number",
             "nullable": true
           },
           "projectedPercent": {
-            "description": "The use at the reset at this pace.",
+            "description": "The use at the reset at this pace; null when there is no pace, and once the window is used up.",
             "type": "number",
             "nullable": true
           },
           "runsOutAt": {
-            "description": "When it reaches 100% at this pace, or when it did; epoch milliseconds.",
+            "description": "When it reaches 100% at this pace, or when it did; epoch milliseconds. Null when there is no pace, and when it lasts until the reset.",
             "type": "number",
             "nullable": true
           }
@@ -51093,7 +51213,7 @@
             "nullable": true
           },
           "decideP75Ms": {
-            "description": "The 75th percentile.",
+            "description": "The 75th percentile. Null when none was decided.",
             "type": "number",
             "nullable": true
           },
@@ -51205,6 +51325,7 @@
               "other",
               null
             ],
+            "description": "Why the turns failed; null for any status but `failed`.",
             "nullable": true
           },
           "turns": {
@@ -51225,6 +51346,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "botName": {
+            "description": "Null for a bot the workspace no longer has.",
             "type": "string",
             "nullable": true
           },
@@ -51250,10 +51372,12 @@
             "type": "number"
           },
           "medianDecideMs": {
+            "description": "Median milliseconds from a card asked to your answer; null when none was decided.",
             "type": "number",
             "nullable": true
           },
           "p75DecideMs": {
+            "description": "The 75th percentile of the same; null when none was decided.",
             "type": "number",
             "nullable": true
           },
@@ -51322,6 +51446,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The bot it wakes; null for an automation that starts sessions.",
             "nullable": true
           },
           "deleted": {
@@ -51406,6 +51531,7 @@
             "type": "number"
           },
           "endedWell": {
+            "description": "Completed turns over every turn that ended, 0 to 1; null when none ended.",
             "type": "number",
             "nullable": true
           },
@@ -51413,6 +51539,7 @@
             "type": "number"
           },
           "costUsd": {
+            "description": "At API prices; null when none of its tokens has a price.",
             "type": "number",
             "nullable": true
           },
@@ -51432,6 +51559,7 @@
             "nullable": true
           },
           "turnP75Ms": {
+            "description": "The 75th percentile of the same; null when none ran.",
             "type": "number",
             "nullable": true
           }
@@ -54978,6 +55106,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When its link was made public; null while it is not shared.",
             "nullable": true
           },
           "createdAt": {
@@ -55044,6 +55173,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When its link was made public; null while it is not shared.",
             "nullable": true
           },
           "createdAt": {
@@ -55154,11 +55284,13 @@
             "type": "boolean"
           },
           "startTime": {
+            "description": "Local time, `HH:MM`; null for an all-day event.",
             "example": "09:30",
             "type": "string",
             "nullable": true
           },
           "endTime": {
+            "description": "Local time, `HH:MM`; null for an all-day event.",
             "example": "10:00",
             "type": "string",
             "nullable": true
@@ -55401,11 +55533,13 @@
             "type": "boolean"
           },
           "startTime": {
+            "description": "Local time, `HH:MM`; null for an all-day event.",
             "example": "09:30",
             "type": "string",
             "nullable": true
           },
           "endTime": {
+            "description": "Local time, `HH:MM`; null for an all-day event.",
             "example": "10:00",
             "type": "string",
             "nullable": true
@@ -55511,12 +55645,14 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "The last read of the mailbox that worked; null until one has.",
             "nullable": true
           },
           "failedAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "The last read that failed, kept after a later one works; null until one has failed.",
             "nullable": true
           },
           "failure": {
@@ -55527,13 +55663,14 @@
               "unavailable",
               null
             ],
+            "description": "Why that read failed; null until one has failed.",
             "nullable": true
           },
           "historyResetAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "The last time the poll had to start again from now; mail from the gap woke nothing.",
+            "description": "The last time the poll had to start again from now; mail from the gap woke nothing. Null when it never had to.",
             "nullable": true
           }
         },
@@ -55775,7 +55912,7 @@
             "nullable": true
           },
           "displayName": {
-            "description": "The paired account’s own WhatsApp name.",
+            "description": "The paired account’s own WhatsApp name. Null until its host has reported it.",
             "type": "string",
             "nullable": true
           },
@@ -55788,10 +55925,11 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the QR code stops working; null while there is none to scan, and when the host gave no time.",
             "nullable": true
           },
           "statusReason": {
-            "description": "Why the device is logged out or unlinked, in the host’s words.",
+            "description": "Why the device is logged out or unlinked, in the host’s words. Null while it pairs, connects or is connected, and when the host gave no reason.",
             "type": "string",
             "nullable": true
           },
@@ -55816,7 +55954,7 @@
             "nullable": true
           },
           "ownerPendingNumber": {
-            "description": "The number a code was sent to, waiting for the code to be entered.",
+            "description": "The number a code was sent to, waiting for the code to be entered. Null while no code is waiting.",
             "example": "+34600111222",
             "type": "string",
             "nullable": true
@@ -55825,7 +55963,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the waiting code stops working.",
+            "description": "When the waiting code stops working. Null while no code is waiting.",
             "nullable": true
           },
           "ownerMovedAt": {
@@ -55944,7 +56082,7 @@
             ]
           },
           "chatName": {
-            "description": "The group’s or person’s name as the number last saw it.",
+            "description": "The group’s or person’s name as the number last saw it. Null when it has seen none.",
             "type": "string",
             "nullable": true
           },
@@ -55995,7 +56133,7 @@
             ]
           },
           "chatName": {
-            "description": "The group’s or person’s name as the number last saw it.",
+            "description": "The group’s or person’s name as the number last saw it. Null when it has seen none.",
             "type": "string",
             "nullable": true
           },
@@ -56300,18 +56438,18 @@
             "nullable": true
           },
           "username": {
-            "description": "The Telegram bot’s `@username`, without the `@`.",
+            "description": "The Telegram bot’s `@username`, without the `@`. Null until its host has reported it.",
             "example": "shop_helper_bot",
             "type": "string",
             "nullable": true
           },
           "displayName": {
-            "description": "The Telegram bot’s name, as @BotFather has it.",
+            "description": "The Telegram bot’s name, as @BotFather has it. Null until its host has reported it.",
             "type": "string",
             "nullable": true
           },
           "statusReason": {
-            "description": "Why the bot is revoked or unlinked, in the host’s words.",
+            "description": "Why the bot is revoked or unlinked, or why a bot that stays connected did not take its new token. Null while it connects, while nothing is wrong, and when the host gave no reason.",
             "type": "string",
             "nullable": true
           },
@@ -56384,7 +56522,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the link stops working: ten minutes after it was made."
+            "description": "When the link stops working: 10 minutes after it was made."
           }
         },
         "required": [
@@ -56429,7 +56567,7 @@
             "description": "`connected` answers; `revoked` is a token Slack refused (the app was uninstalled, or the token rotated), until it is connected again."
           },
           "statusReason": {
-            "description": "Why it is revoked, in Slack’s words.",
+            "description": "Why it is revoked, in Slack’s words. Null while it is connected.",
             "type": "string",
             "nullable": true
           },
@@ -56566,7 +56704,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the code stops working: ten minutes after it was made."
+            "description": "When the code stops working: 10 minutes after it was made."
           }
         },
         "required": [
@@ -56901,6 +57039,7 @@
             "type": "number"
           },
           "oldestWaitingSeconds": {
+            "description": "Seconds since the oldest open pull request in the scope asked for was opened; null when it has none.",
             "type": "number",
             "nullable": true
           },
@@ -56959,10 +57098,12 @@
         "type": "object",
         "properties": {
           "value": {
+            "description": "Null when nothing was measured in the period.",
             "type": "number",
             "nullable": true
           },
           "previous": {
+            "description": "The same for the period before; null when nothing was measured in it.",
             "type": "number",
             "nullable": true
           }
@@ -57035,7 +57176,7 @@
             "description": "Open pull requests held by it now."
           },
           "medianHours": {
-            "description": "Median hours they have been open.",
+            "description": "Median hours they have been open. Null if nothing is held by it, and such a reason is not listed.",
             "type": "number",
             "nullable": true
           }
@@ -57261,12 +57402,12 @@
             "description": "Still open: counted, never measured."
           },
           "medianHours": {
-            "description": "In hours.",
+            "description": "In hours. Null when none finished.",
             "type": "number",
             "nullable": true
           },
           "p75Hours": {
-            "description": "In hours.",
+            "description": "In hours. Null when none finished.",
             "type": "number",
             "nullable": true
           },
@@ -57818,9 +57959,11 @@
               "speech_key",
               null
             ],
+            "description": "Who turns speech into text; null for automatic: the first one available.",
             "nullable": true
           },
           "transcriptionModel": {
+            "description": "The chosen provider’s model; null for that provider’s default.",
             "type": "string",
             "nullable": true
           },
@@ -57832,13 +57975,16 @@
               "speech_key",
               null
             ],
+            "description": "Who speaks; null for automatic: the first one available.",
             "nullable": true
           },
           "synthesisModel": {
+            "description": "The chosen provider’s model; null for that provider’s default.",
             "type": "string",
             "nullable": true
           },
           "synthesisVoice": {
+            "description": "The chosen provider’s voice; null for that provider’s default.",
             "type": "string",
             "nullable": true
           },
@@ -57855,9 +58001,11 @@
               "off",
               null
             ],
+            "description": "Who cleans up a transcript, or `off` for nobody; null for automatic: the sign-in that heard the clip, else the deployment’s own model.",
             "nullable": true
           },
           "polishModel": {
+            "description": "The chosen provider’s model; null for that provider’s default.",
             "type": "string",
             "nullable": true
           },
@@ -58095,7 +58243,7 @@
           "link": {
             "type": "string",
             "format": "uri",
-            "description": "Where the problem can be seen.",
+            "description": "Where the problem can be seen. Null when the report gave none.",
             "nullable": true
           },
           "images": {
@@ -58120,6 +58268,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was answered; null while it is open.",
             "nullable": true
           },
           "createdAt": {

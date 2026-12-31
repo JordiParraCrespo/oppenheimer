@@ -9,6 +9,7 @@ import { Duration } from '@oppenheimer/shared/time';
 import { type BotStepCause, causeOf, causeOfRecord } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
+import type { EngineEndReason } from './bot-turn.entity';
 
 /**
  * A bot's subagents (`delegate`): children the turn runs
@@ -54,7 +55,7 @@ export function composeSubagentTask(task: string, context: string | undefined): 
  * is `timed_out`, and running out of steps still answered.
  */
 export function subagentStatusOf(
-  reason: 'completed' | 'cancelled' | 'max_steps' | 'failed',
+  reason: EngineEndReason,
   stopped: 'turn' | 'time_limit' | null,
 ): BotSubagentStatus {
   if (stopped === 'turn') return 'cancelled';
@@ -113,6 +114,9 @@ function ownEnd(
  */
 const REPORT_FRAME_MAX = 2_000;
 
+/** How much of a child's task, and of the names of the tools it called, the report shows, in characters. */
+const REPORT_LINE_MAX = 200;
+
 /**
  * What the bot reads back from a `delegate` call: one block per child, its
  * status and tools on a line, its answer fenced as data, and a closing line
@@ -124,9 +128,9 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
   const share = Math.floor((BOT_TOOL_OUTPUT_MAX - REPORT_FRAME_MAX) / Math.max(1, runs.length));
   const failed = runs.filter((run) => run.status !== 'completed').length;
   const blocks = runs.map((run, index) => {
-    const tools = run.toolCalls.length ? cut(run.toolCalls.join(', '), 200) : 'none';
+    const tools = run.toolCalls.length ? cut(run.toolCalls.join(', '), REPORT_LINE_MAX) : 'none';
     return [
-      `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
+      `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, REPORT_LINE_MAX)}`,
       `Tools called: ${tools}.`,
       fenceUntrusted('subagent_result', cut(run.result, share) || '(it said nothing)'),
     ].join('\n');

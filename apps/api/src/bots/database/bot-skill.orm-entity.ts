@@ -1,4 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  BOT_AUTHORS,
+  BOT_SKILL_BODY_MAX,
+  BOT_SKILL_DESCRIPTION_MAX,
+  BOT_SKILL_NAME_MAX,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -18,8 +24,11 @@ import {
 @Index('UQ_bot_skill_name', ['organizationId', 'botId', 'name'], { unique: true })
 @Check('CHK_bot_skill_name', `"name" ~ '^[a-z0-9][a-z0-9-]{0,31}$'`)
 @Check('CHK_bot_skill_description', `char_length(btrim("description")) > 0`)
-@Check('CHK_bot_skill_body', `char_length(btrim("body")) > 0 AND char_length("body") <= 10000`)
-@Check('CHK_bot_skill_source', `"source" IN ('user', 'bot')`)
+@Check(
+  'CHK_bot_skill_body',
+  `char_length(btrim("body")) > 0 AND char_length("body") <= ${BOT_SKILL_BODY_MAX}`,
+)
+@Check('CHK_bot_skill_source', `"source" IN (${sqlList(BOT_AUTHORS)})`)
 @Check('CHK_bot_skill_pinned_not_archived', `NOT ("pinned" AND "archivedAt" IS NOT NULL)`)
 export class BotSkillOrmEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -31,10 +40,10 @@ export class BotSkillOrmEntity {
   @Column({ type: 'uuid' })
   botId!: string;
 
-  @Column({ type: 'varchar', length: 32 })
+  @Column({ type: 'varchar', length: BOT_SKILL_NAME_MAX })
   name!: string;
 
-  @Column({ type: 'varchar', length: 280 })
+  @Column({ type: 'varchar', length: BOT_SKILL_DESCRIPTION_MAX })
   description!: string;
 
   @Column({ type: 'text' })

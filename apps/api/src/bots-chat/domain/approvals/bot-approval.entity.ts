@@ -150,6 +150,10 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   get status(): BotApprovalStatus {
     return this.props.status;
   }
+  /** Whether it still waits for its answer: one already decided, or put away, takes none. */
+  get isPending(): boolean {
+    return this.props.status === 'pending';
+  }
   get statusAtLoad(): BotApprovalStatus {
     return this.loadedStatus;
   }
@@ -332,7 +336,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   }
 
   private requirePending(): void {
-    if (this.props.status !== 'pending') {
+    if (!this.isPending) {
       throw new ArgumentInvalidException(`The approval is already ${this.props.status}`);
     }
   }

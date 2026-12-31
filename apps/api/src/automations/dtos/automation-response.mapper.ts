@@ -1,21 +1,36 @@
 import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated } from '@oppenheimer/backend-ddd';
 import type { AutomationPermission } from '@oppenheimer/shared/automations';
 import { botTargetOf } from '../application/routines/bot-target.policy';
 import { sessionTargetOf } from '../application/session-target.policy';
 import type { RoutineWebhookView } from '../database/automation-webhook.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { SessionRevisionProps } from '../domain/automation.types';
-import type { AutomationRunDigest } from '../domain/automation-read.types';
+import type {
+  AutomationListing,
+  AutomationPage,
+  AutomationRunDigest,
+  BotRoutineListing,
+} from '../domain/automation-read.types';
 import { automationStatusOf } from '../domain/automation-status.policy';
 import {
   AutomationRepositoryResponseDto,
   AutomationResponseDto,
   AutomationRevisionResponseDto,
 } from './automation.response.dto';
+import type {
+  AutomationPageResponseDto,
+  BotRoutinePageResponseDto,
+  RoutinePageResponseDto,
+} from './automation-page.response.dto';
 import { AutomationRunResponseMapper } from './automation-run-response.mapper';
 import { AutomationTriggerResponseMapper } from './automation-trigger-response.mapper';
 import { BotRoutineResponseDto } from './bot-routine.response.dto';
 import { RoutineWebhookResponseMapper } from './routine-webhook-response.mapper';
+
+/** The page of a list that was asked for. */
+type PageAsked = Pick<Paginated<unknown>, 'page' | 'limit'>;
 
 /** An automation as the console reads it, and a bot's routine as its Routines tab does. */
 @Injectable()
@@ -77,6 +92,56 @@ export class AutomationResponseMapper {
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
+  }
+
+  /** A page of the automations list, each as its viewer reads it, with the pills' counts and the facets. */
+  toPageResponse(
+    listing: AutomationPage,
+    viewerId: string,
+    { page, limit }: PageAsked,
+  ): AutomationPageResponseDto {
+    return {
+      data: listing.automations.map((automation) =>
+        this.toResponse(automation, viewerId, listing.digests.get(automation.id)),
+      ),
+      meta: toPageMeta({ count: listing.total, page, limit }),
+      counts: listing.counts,
+      facets: listing.facets,
+    };
+  }
+
+  /** A page of every bot's routines, with the pills' counts and the facets. */
+  toRoutinePageResponse(
+    listing: AutomationPage,
+    { page, limit }: PageAsked,
+  ): RoutinePageResponseDto {
+    return {
+      data: this.routinesOf(listing),
+      meta: toPageMeta({ count: listing.total, page, limit }),
+      counts: listing.counts,
+      facets: listing.facets,
+    };
+  }
+
+  /** A page of one bot's routines. */
+  toBotRoutinePageResponse(
+    listing: BotRoutineListing,
+    { page, limit }: PageAsked,
+  ): BotRoutinePageResponseDto {
+    return {
+      data: this.routinesOf(listing),
+      meta: toPageMeta({ count: listing.total, page, limit }),
+    };
+  }
+
+  private routinesOf(listing: AutomationListing): BotRoutineResponseDto[] {
+    return listing.automations.map((routine) =>
+      this.toRoutineResponse(
+        routine,
+        listing.digests.get(routine.id),
+        listing.webhooks?.get(routine.id) ?? null,
+      ),
+    );
   }
 
   private revisionToResponse(revision: SessionRevisionProps): AutomationRevisionResponseDto {

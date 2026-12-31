@@ -78,13 +78,12 @@ describe('UpdateProjectCommandHandler', () => {
   const command = (changes: UpdateProjectCommand['changes'] = { name: 'XRP Mobile' }) =>
     new UpdateProjectCommand({ scope, projectId: project.id, changes });
 
-  it('renames the project and returns the stored aggregate', async () => {
-    const renamed = await handler.execute(command());
+  it('renames the project and saves it through the caller’s scope', async () => {
+    await handler.execute(command());
 
-    expect(renamed.id).toBe(project.id);
-    expect(renamed.name).toBe('XRP Mobile');
-    expect(renamed.updatedAt).toEqual(NOW);
     expect(projects.saveSettingsIfActive).toHaveBeenCalledWith(scope, project);
+    expect(project.name).toBe('XRP Mobile');
+    expect(project.updatedAt).toEqual(NOW);
   });
 
   it('refuses a rename to the Unassigned project’s name, and saves nothing', async () => {
@@ -130,16 +129,17 @@ describe('UpdateProjectCommandHandler', () => {
   it('leaves absent fields as they are and clears a default given null', async () => {
     project.configure({ defaultAgent: 'codex', defaultHostId: 'host-1' }, NOW);
 
-    const saved = await handler.execute(command({ defaultAgent: null }));
+    await handler.execute(command({ defaultAgent: null }));
 
-    expect(saved.defaultAgent).toBeNull();
-    expect(saved.defaultHostId).toBe('host-1');
-    expect(saved.repositories).toEqual([XRP]);
+    expect(projects.saveSettingsIfActive).toHaveBeenCalledWith(scope, project);
+    expect(project.defaultAgent).toBeNull();
+    expect(project.defaultHostId).toBe('host-1');
+    expect(project.repositories).toEqual([XRP]);
     expect(settings.repositories).not.toHaveBeenCalled();
   });
 
   it('replaces the repositories as a set, resolved live, in the order given', async () => {
-    const saved = await handler.execute(
+    await handler.execute(
       command({
         repositories: [
           {
@@ -159,8 +159,8 @@ describe('UpdateProjectCommandHandler', () => {
     );
 
     expect(settings.repositories).toHaveBeenCalledTimes(1);
-    expect(saved.repositories.map((repository) => repository.githubRepoId)).toEqual(['7', '42']);
-    expect(saved.repositories[0].repositoryFullName).toBe('acme/repo-7');
+    expect(project.repositories.map((repository) => repository.githubRepoId)).toEqual(['7', '42']);
+    expect(project.repositories[0].repositoryFullName).toBe('acme/repo-7');
   });
 
   it('checks a default host the caller names', async () => {

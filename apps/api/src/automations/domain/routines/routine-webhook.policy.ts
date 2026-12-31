@@ -119,6 +119,9 @@ export function signatureReplayParts(
   return [automationId, timestamp, createHash('sha256').update(rawBody).digest('hex')];
 }
 
+/** How much of a posted body's content type is kept with its run, in characters. */
+const CONTENT_TYPE_KEPT_CHARS = 100;
+
 /**
  * What a run keeps of a posted body: its text, cut to `WEBHOOK_BODY_KEPT_CHARS`
  * and marked when cut, and the content type without its parameters. Bytes that
@@ -132,8 +135,12 @@ export function webhookPayloadOf(
   const text = rawBody.toString('utf8').replaceAll('\u0000', '\uFFFD');
   const truncated = text.length > WEBHOOK_BODY_KEPT_CHARS;
   const type =
-    contentType?.split(';', 1)[0]?.trim().toLowerCase().replaceAll('\u0000', '').slice(0, 100) ||
-    null;
+    contentType
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase()
+      .replaceAll('\u0000', '')
+      .slice(0, CONTENT_TYPE_KEPT_CHARS) || null;
   return {
     contentType: type,
     body: truncated ? `${keptPrefix(text, WEBHOOK_BODY_KEPT_CHARS)}…` : text,

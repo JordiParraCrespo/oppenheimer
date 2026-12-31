@@ -1,3 +1,4 @@
+import { TELEGRAM_OWNER_LINK_TTL_MINUTES } from '@oppenheimer/shared';
 import { absoluteUrlSchema, instantSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 
@@ -9,7 +10,7 @@ export const telegramOwnerLinkResponseSchema = z
       example: 'https://t.me/shop_helper_bot?start=Q2xhdWRlIHdhcyBoZXJl',
     }),
     expiresAt: instantSchema.meta({
-      description: 'When the link stops working: ten minutes after it was made.',
+      description: `When the link stops working: ${TELEGRAM_OWNER_LINK_TTL_MINUTES} minutes after it was made.`,
     }),
   })
   .meta({ id: 'TelegramOwnerLinkResponseDto' });

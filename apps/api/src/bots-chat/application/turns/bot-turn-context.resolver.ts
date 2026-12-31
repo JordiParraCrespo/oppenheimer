@@ -14,16 +14,17 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import { CLAUDE_LEVELS } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
-  BOT_DOCUMENT_REPOSITORY,
-  BOT_MEMORY_FACT_REPOSITORY,
+  BOT_DOCUMENT_READER,
+  BOT_MEMORY_FACT_READER,
   BOT_SKILL_REPOSITORY,
   PERSON_MEMORY_REPOSITORY,
 } from '../../../bots/bots.di-tokens';
-import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
+import type { BotDocumentReader } from '../../../bots/database/bot-document.repository.port';
+import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
 import { botHomeName } from '../../../bots/domain/home/bot-home.policy';
@@ -85,7 +86,8 @@ import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
 import { turnTimeZone } from './bot-turn-time-zone.policy';
 
-const ENGINE_EFFORTS: readonly BotEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+/** An engine takes Claude's levels, whatever model it runs. */
+const ENGINE_EFFORTS: readonly BotEffort[] = CLAUDE_LEVELS;
 
 /** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
 export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;
@@ -113,8 +115,8 @@ export type ResolvedBotTurn = BotTurnShape<BotTurnContext> & { credential: TurnC
 export class BotTurnContextResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
-    @Inject(BOT_DOCUMENT_REPOSITORY) private readonly documents: BotDocumentRepositoryPort,
-    @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
+    @Inject(BOT_DOCUMENT_READER) private readonly documents: BotDocumentReader,
+    @Inject(BOT_MEMORY_FACT_READER) private readonly memory: BotMemoryFactReader,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
     @Inject(PERSON_MEMORY_REPOSITORY) private readonly people: PersonMemoryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,

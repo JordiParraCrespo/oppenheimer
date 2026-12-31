@@ -252,12 +252,14 @@ describe('FindSessionTranscriptQueryHandler', () => {
           agent: 'claude-code',
           place: 'cloud',
         });
-        session.recordEvent({
-          seq: 2,
-          kind: SESSION_EVENT_KINDS.STARTED,
-          payload: { agentSessionId: 'session_01Abc' },
-          occurredAt: new Date(),
-        });
+        session.recordEvents([
+          {
+            seq: 2,
+            kind: SESSION_EVENT_KINDS.STARTED,
+            payload: { agentSessionId: 'session_01Abc' },
+            occurredAt: new Date(),
+          },
+        ]);
         return session;
       },
       'https://claude.ai/code/session_01Abc',

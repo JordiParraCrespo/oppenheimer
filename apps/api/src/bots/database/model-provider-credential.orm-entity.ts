@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { MODEL_PROVIDERS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -24,10 +25,7 @@ import { KEY_HINT_LENGTH } from '../domain/model-access/model-provider-credentia
   unique: true,
   where: '"markedDefault"',
 })
-@Check(
-  'CHK_model_provider_credential_provider',
-  `"provider" IN ('anthropic', 'glm', 'openai', 'chatgpt', 'xai', 'gemini', 'deepseek', 'groq', 'elevenlabs', 'google_places')`,
-)
+@Check('CHK_model_provider_credential_provider', `"provider" IN (${sqlList(MODEL_PROVIDERS)})`)
 export class ModelProviderCredentialOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

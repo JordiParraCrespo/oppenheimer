@@ -27,7 +27,10 @@ function build(answers: Answer[]) {
       headers: answer.headers,
     });
   });
-  const http = new GithubHttp(new ConfigService({}), impl);
+  const http = new GithubHttp(
+    new ConfigService({ 'githubApp.apiBaseUrl': 'https://api.github.com' }),
+    impl,
+  );
   return { adapter: new GithubTokensAdapter(http), pulls: new GithubPullsAdapter(http), calls };
 }
 

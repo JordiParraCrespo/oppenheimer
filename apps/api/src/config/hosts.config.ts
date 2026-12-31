@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
 import { Duration } from '@oppenheimer/backend-core';
 import { absoluteUrlSchema } from '@oppenheimer/shared';
+import { HOST_RELEASE_CHANNELS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -55,7 +56,7 @@ const schema = z
      */
     signingKey: z.string().optional(),
     releaseBaseUrl: absoluteUrlSchema.optional(),
-    releaseChannel: z.enum(['stable', 'beta']).default('stable'),
+    releaseChannel: z.enum(HOST_RELEASE_CHANNELS).default('stable'),
     installUrl: absoluteUrlSchema.optional(),
     /**
      * SHA-256 of the installer at `installUrl`, hex, as `scripts/runner/release.sh`

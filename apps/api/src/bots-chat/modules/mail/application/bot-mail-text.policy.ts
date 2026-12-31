@@ -128,6 +128,9 @@ function recipientsLine(plan: MailPlan): string {
   return all.length > 3 ? `${shown} and ${all.length - 3} more` : shown;
 }
 
+/** How long a send card's line may be, in characters. */
+const SEND_SUMMARY_MAX = 480;
+
 /**
  * A send card's line: the account, who it goes to, the subject. The card
  * draws the whole message from the stored plan; this is its headline.
@@ -144,7 +147,7 @@ export function sendSummary(plan: MailPlan): string {
   const files = plan.attachments.length ? `, with ${plan.attachments.length} file(s)` : '';
   return cut(
     `${what} from ${plan.from.email} to ${recipientsLine(plan)}: "${plan.subject}"${files}`,
-    480,
+    SEND_SUMMARY_MAX,
   );
 }
 

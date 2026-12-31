@@ -84,6 +84,8 @@ export type PinGithubTokenDto = z.infer<typeof pinGithubTokenSchema>;
 export const INSTALLATION_REPOSITORIES_PAGE_SIZE = 50;
 /** A page of a repository's branches when the reader asks for no other size. */
 export const BRANCHES_PAGE_SIZE = 100;
+/** The furthest page of GitHub's own listings that a reader may ask for. */
+export const GITHUB_LISTING_PAGE_MAX = 10_000;
 /** The longest `q` the repository and branch listings take: a full name is at most this long. */
 export const INSTALLATION_REPOSITORIES_QUERY_MAX = 200;
 /** The most repositories `ids` names in one read: the ones a picker already holds. */
@@ -109,7 +111,7 @@ export const listInstallationRepositoriesQuerySchema = z.object({
       z.array(z.coerce.number<number>().int().positive()).min(1).max(REPOSITORY_IDS_MAX),
     )
     .optional(),
-  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
+  page: z.coerce.number<number>().int().min(1).max(GITHUB_LISTING_PAGE_MAX).default(1),
   limit: z.coerce
     .number<number>()
     .int()
@@ -129,7 +131,7 @@ export type ListInstallationRepositoriesQueryDto = z.infer<
  */
 export const listRepositoryBranchesQuerySchema = z.object({
   q: listingQ,
-  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
+  page: z.coerce.number<number>().int().min(1).max(GITHUB_LISTING_PAGE_MAX).default(1),
   limit: z.coerce
     .number<number>()
     .int()

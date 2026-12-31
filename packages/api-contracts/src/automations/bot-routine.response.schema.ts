@@ -24,7 +24,11 @@ export const botRoutineRunResponseSchema = z
   .object({
     id: uuidSchema,
     status: z.enum(AUTOMATION_RUN_STATUSES),
-    skipReason: z.enum(AUTOMATION_SKIP_REASONS).nullable().optional(),
+    skipReason: z
+      .enum(AUTOMATION_SKIP_REASONS)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why it was skipped; null when it was not.' }),
     cause: z.enum(AUTOMATION_RUN_CAUSES),
     report: z.enum(ROUTINE_RUN_REPORTS).nullable().optional().meta({
       description:
@@ -52,7 +56,11 @@ export const botRoutineResponseSchema = z
     status: z.enum(AUTOMATION_STATUSES).meta({
       description: '`running` while a run is queued or its turn runs, else `active` or `paused`.',
     }),
-    pausedReason: z.enum(AUTOMATION_PAUSED_REASONS).nullable().optional(),
+    pausedReason: z
+      .enum(AUTOMATION_PAUSED_REASONS)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why it is paused; null while it is not.' }),
     nextRunAt: instantSchema.nullable().optional().meta({
       description: 'The earliest next slot of its schedules. Null when paused or event-only.',
     }),

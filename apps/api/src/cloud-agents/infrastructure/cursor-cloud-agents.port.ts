@@ -3,6 +3,9 @@ import type {
   CloudAgentRunState,
 } from '../application/cloud-agent-provider.port';
 
+/** How long an account's repositories are cached: Cursor allows one listing a minute and thirty an hour per person. */
+export const CURSOR_REPOSITORIES_TTL_MINUTES = 10;
+
 /** A Cursor key, and what its calls count against (`CursorCloudAgentsGateway`). */
 export interface CursorAccess {
   apiKey: string;
@@ -59,6 +62,6 @@ export interface CursorCloudAgentsPort {
   followUp(access: CursorAccess, agentId: string, prompt: string): Promise<CloudAgentRunState>;
   /** Cached per account for an hour: the list changes with Cursor's releases. */
   models(access: CursorAccess): Promise<CursorModel[]>;
-  /** Cached per account for ten minutes: Cursor allows one call a minute. */
+  /** Cached per account for `CURSOR_REPOSITORIES_TTL_MINUTES`: Cursor allows one call a minute. */
   repositories(access: CursorAccess): Promise<CloudAgentRepositoryListing>;
 }

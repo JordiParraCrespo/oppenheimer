@@ -93,6 +93,6 @@ export class CreateApiTokenHttpController {
       new FindApiTokenByIdQuery({ tokenId, userId: user.id }),
     );
 
-    return { ...this.mapper.toResponse(token), token: secret };
+    return this.mapper.toCreatedResponse(token, secret);
   }
 }

@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { FIELD_BOUNDS, fitsPromptBound } from '@oppenheimer/shared';
+import {
+  FIELD_BOUNDS,
+  fitsPromptBound,
+  MODEL_ID_MAX,
+  SESSION_DECISION_LIMITS,
+} from '@oppenheimer/shared';
 import { SESSION_EFFORTS, SESSION_PERMISSIONS } from '@oppenheimer/shared/agents';
 import { z } from 'zod';
 import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
@@ -99,7 +104,7 @@ function cloudSessionFields() {
       .string()
       .trim()
       .min(1)
-      .max(128)
+      .max(MODEL_ID_MAX)
       .optional()
       .describe(
         promptText('sessions/tools.sessions-start-model', {
@@ -255,7 +260,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           .string()
           .trim()
           .min(1)
-          .max(128)
+          .max(MODEL_ID_MAX)
           .optional()
           .describe(
             promptText('sessions/tools.sessions-start-model', {
@@ -430,7 +435,7 @@ export class BotSessionToolsFactory implements BotToolArea {
         decision_id: z
           .string()
           .min(1)
-          .max(128)
+          .max(SESSION_DECISION_LIMITS.id)
           .describe(promptText('sessions/tools.answer-session-decision-id')),
         answers: z
           .array(

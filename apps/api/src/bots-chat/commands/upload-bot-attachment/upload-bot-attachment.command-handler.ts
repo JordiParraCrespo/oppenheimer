@@ -10,7 +10,7 @@ import {
   BotsChatModelTakesNoImagesError,
 } from '../../application/bots-chat-errors.factory';
 import { BotAttachmentStorePolicy } from '../../application/messages/bot-attachment-store.policy';
-import { isBotImageMimeType } from '../../domain/messages/bot-attachment.entity';
+import { isBotImageMimeType, isImageTooLarge } from '../../domain/messages/bot-attachment.entity';
 import { UploadBotAttachmentCommand } from './upload-bot-attachment.command';
 
 /**
@@ -38,7 +38,7 @@ export class UploadBotAttachmentCommandHandler
         extensions: { provider: bot.provider },
       });
     }
-    if (file.length > BOT_IMAGE_MAX_BYTES) {
+    if (isImageTooLarge(file.length)) {
       throw new BotsChatAttachmentTooLargeError({
         detail: `That image is ${file.length} bytes; the limit is ${BOT_IMAGE_MAX_BYTES}.`,
         extensions: { maxBytes: BOT_IMAGE_MAX_BYTES },

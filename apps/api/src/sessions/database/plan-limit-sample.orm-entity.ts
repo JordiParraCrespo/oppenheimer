@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { PLAN_LIMIT_WINDOWS } from '@oppenheimer/shared/protocol';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -7,7 +8,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
  */
 @Entity('plan_limit_sample')
 @Index('IDX_plan_limit_sample_organization', ['organizationId', 'observedAt'])
-@Check('CHK_plan_limit_sample_window', `"window" IN ('five_hour', 'seven_day')`)
+@Check('CHK_plan_limit_sample_window', `"window" IN (${sqlList(PLAN_LIMIT_WINDOWS)})`)
 @Check('CHK_plan_limit_sample_percent', `"usedPercent" >= 0 AND "usedPercent" <= 100`)
 export class PlanLimitSampleOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_plan_limit_sample' })

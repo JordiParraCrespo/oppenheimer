@@ -10,7 +10,7 @@ import {
   type SessionAgent,
   type SessionFold,
 } from '../domain/session-state.policy';
-import { SESSION_ORIGINS } from '../domain/transcript/session-turn.policy';
+import { storedSessionOriginOf } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { SessionCheckoutMapper } from './session-checkout.mapper';
 import type { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
@@ -102,9 +102,7 @@ export class WorkSessionMapper
         idempotencyKey: record.idempotencyKey,
         checkouts: [],
         cloudRun: cloudRun ? SessionCloudRunMapper.toDomain(cloudRun) : null,
-        origin: (SESSION_ORIGINS as readonly string[]).includes(record.origin)
-          ? record.origin
-          : 'person',
+        origin: storedSessionOriginOf(record.origin),
         botId: record.botId,
         parentSessionId: record.parentSessionId,
         childOptions: record.childOptions,

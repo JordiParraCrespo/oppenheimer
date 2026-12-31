@@ -12,7 +12,10 @@ export const routineWebhookResponseSchema = z
       .meta({ description: 'The start of the URL’s token.', example: 'owh_ab12cd' }),
     signed: z.boolean().meta({ description: 'Whether a request must carry a signature.' }),
     issuedAt: instantSchema.meta({ description: 'When the current URL was issued.' }),
-    lastReceivedAt: instantSchema.nullable().optional(),
+    lastReceivedAt: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'When a request last reached the current URL; null until one has.' }),
   })
   .meta({ id: 'RoutineWebhookResponseDto' });
 
@@ -36,6 +39,10 @@ export const routineWebhookReceivedResponseSchema = z
       description:
         '`queued`: the bot will run. `skipped`: an hourly cap turned it away, recorded on the run. `duplicate`: an earlier POST with this `Idempotency-Key` made the run.',
     }),
-    skipReason: z.enum(AUTOMATION_SKIP_REASONS).nullable().optional(),
+    skipReason: z
+      .enum(AUTOMATION_SKIP_REASONS)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why it was skipped; null when `status` is not `skipped`.' }),
   })
   .meta({ id: 'RoutineWebhookReceivedResponseDto' });

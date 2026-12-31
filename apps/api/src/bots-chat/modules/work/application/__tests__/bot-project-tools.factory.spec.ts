@@ -8,6 +8,7 @@ import { ArchiveProjectCommand } from '../../../../../projects/commands/archive-
 import { CreateProjectCommand } from '../../../../../projects/commands/create-project/create-project.command';
 import { RestoreProjectCommand } from '../../../../../projects/commands/restore-project/restore-project.command';
 import { UpdateProjectCommand } from '../../../../../projects/commands/update-project/update-project.command';
+import type { ProjectEntity } from '../../../../../projects/domain/project.entity';
 import { ProjectErrors } from '../../../../../projects/domain/projects.errors';
 import { FindProjectQuery } from '../../../../../projects/queries/find-project/find-project.query';
 import { FindProjectsQuery } from '../../../../../projects/queries/find-projects/find-projects.query';
@@ -84,12 +85,29 @@ const session = (
     state: props.state ?? 'open',
   });
 
+/** The one project `query` names, in the owner's scope, or the projects module's own refusal. */
+function findProject(projects: readonly ProjectEntity[], query: FindProjectQuery): ProjectEntity {
+  const found = projects.find((project) => project.id === query.projectId);
+  if (!found || query.scope !== owner) {
+    throw new AppError(ProjectErrors.NOT_FOUND, { detail: 'No project' });
+  }
+  return found;
+}
+
 function setup(
-  answers: { query?: (query: unknown) => unknown; command?: (command: unknown) => unknown } = {},
+  answers: {
+    query?: (query: unknown) => unknown;
+    command?: (command: unknown) => unknown;
+    /** The project as it reads once the command has run. */
+    stored?: ProjectEntity;
+  } = {},
   permission: BotToolContext['permission'] = 'auto',
 ) {
   const queryBus = {
     execute: vi.fn(async (query: unknown) => {
+      if (answers.stored && query instanceof FindProjectQuery) {
+        return findProject([answers.stored], query);
+      }
       if (answers.query) return answers.query(query);
       if (query instanceof FindProjectsQuery) return projectPageOf(WORKSPACE, query);
       return undefined;
@@ -120,7 +138,10 @@ function setup(
 describe('BotProjectToolsFactory', () => {
   describe('create_project', () => {
     it('creates "local SEO" in the owner’s workspace and answers its id', async () => {
-      const { commandBus, call } = setup({ command: () => projectOf(SEO_ID, 'local SEO') });
+      const { commandBus, call } = setup({
+        command: () => SEO_ID,
+        stored: projectOf(SEO_ID, 'local SEO'),
+      });
 
       const result = await call('create_project', {
         name: 'local SEO',
@@ -155,7 +176,7 @@ describe('BotProjectToolsFactory', () => {
     // The regression: a bot created a project, then called sessions_start for
     // its repository without project_id and was refused with no way forward.
     it('tells the bot to carry the new id into sessions_start as project_id', async () => {
-      const { call } = setup({ command: () => projectOf(SEO_ID, 'local SEO') });
+      const { call } = setup({ command: () => SEO_ID, stored: projectOf(SEO_ID, 'local SEO') });
       const result = await call('create_project', { name: 'local SEO' });
       expect(result.content).toContain(`pass project_id ${SEO_ID} to sessions_start`);
     });
@@ -199,7 +220,10 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('makes a second project with the name only when the bot passes allow_same_name', async () => {
-      const { commandBus, call } = setup({ command: () => projectOf(SEO_ID, 'Website') });
+      const { commandBus, call } = setup({
+        command: () => SEO_ID,
+        stored: projectOf(SEO_ID, 'Website'),
+      });
 
       const result = await call('create_project', { name: 'Website', allow_same_name: true });
 
@@ -245,7 +269,7 @@ describe('BotProjectToolsFactory', () => {
   describe('update_project', () => {
     it('renames a project and clears a default, leaving the fields it was not given alone', async () => {
       const { commandBus, call } = setup({
-        command: () => projectOf(WEBSITE_ID, 'Marketing site'),
+        stored: projectOf(WEBSITE_ID, 'Marketing site'),
       });
 
       const result = await call('update_project', {
@@ -263,7 +287,7 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('refuses a rename onto another project’s name, but not a change of the project’s own case', async () => {
-      const { commandBus, call } = setup({ command: () => projectOf(WEBSITE_ID, 'WEBSITE') });
+      const { commandBus, call } = setup({ stored: projectOf(WEBSITE_ID, 'WEBSITE') });
 
       const clash = await call('update_project', { project_id: SEO_ID, name: 'website' });
       expect(clash.isError).toBe(true);
@@ -304,13 +328,16 @@ describe('BotProjectToolsFactory', () => {
   describe('archive_project', () => {
     const answers = (open: WorkSessionEntity[]) => ({
       query: (query: unknown) => {
-        if (query instanceof FindProjectQuery) return WORKSPACE[0];
-        if (query instanceof FindSessionsQuery) {
-          return { data: open.filter((one) => one.state === query.state) };
+        if (query instanceof FindProjectQuery) return findProject(WORKSPACE, query);
+        if (query instanceof FindSessionsQuery && query.scope === owner) {
+          return {
+            data: open.filter(
+              (one) => one.state === query.state && one.projectId === query.projectId,
+            ),
+          };
         }
-        return WORKSPACE;
+        throw new Error('unexpected query');
       },
-      command: () => projectOf(WEBSITE_ID, 'Website', { archivedAt: new Date() }),
     });
 
     it.each(['ask', 'auto'] as const)(
@@ -358,6 +385,9 @@ describe('BotProjectToolsFactory', () => {
       expect(command).toBeInstanceOf(ArchiveProjectCommand);
       expect(command.scope).toBe(owner);
       expect(command.projectId).toBe(WEBSITE_ID);
+      expect(result.content).toBe(
+        `Archived project ${WEBSITE_ID} "Website". Its tasks and past sessions stay listed under it; list_projects shows it only with include_archived.`,
+      );
     });
 
     it('names the sessions the archive would refuse over, each state asked of the sessions’ own filter, and raises no card', async () => {
@@ -376,7 +406,7 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('refuses the Unassigned project before asking anyone', async () => {
-      const { context, call } = setup({ query: () => WORKSPACE[1] });
+      const { context, call } = setup(answers([]));
 
       const result = await call('archive_project', { project_id: UNASSIGNED_ID });
 
@@ -389,7 +419,8 @@ describe('BotProjectToolsFactory', () => {
   describe('restore_project', () => {
     it('restores an archived project through the projects’ own command, without asking', async () => {
       const { commandBus, context, call } = setup({
-        command: () => ({ project: projectOf(ARCHIVED_ID, 'Old site'), restored: true }),
+        command: () => ({ restored: true }),
+        stored: projectOf(ARCHIVED_ID, 'Old site'),
       });
 
       const result = await call('restore_project', { project_id: ARCHIVED_ID });
@@ -406,7 +437,8 @@ describe('BotProjectToolsFactory', () => {
 
     it('says an active project is not archived, as the command found it', async () => {
       const { call } = setup({
-        command: () => ({ project: WORKSPACE[0], restored: false }),
+        command: () => ({ restored: false }),
+        stored: WORKSPACE[0],
       });
 
       const result = await call('restore_project', { project_id: WEBSITE_ID });

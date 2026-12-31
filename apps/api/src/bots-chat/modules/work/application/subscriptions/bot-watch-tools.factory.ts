@@ -17,6 +17,7 @@ import {
 } from '../../domain/sessions/bot-session-wait.policy';
 import {
   BOT_SUBSCRIPTION_PURPOSE_MAX,
+  BOT_SUBSCRIPTION_UNTIL,
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   BOT_SUBSCRIPTIONS_PER_BOT,
   checkInAnswer,
@@ -61,7 +62,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       input: z.object({
         session_id: z.uuid().describe(promptText('sessions/tools-watch.watch-session-session-id')),
         until: z
-          .enum(['task', 'closed'])
+          .enum(BOT_SUBSCRIPTION_UNTIL)
           .optional()
           .describe(promptText('sessions/tools-watch.watch-session-until')),
         purpose: z

@@ -138,7 +138,7 @@ export class AutomationRunMapper {
       sessionName: textOf(row.sessionName),
       sessionNamed: row.sessionNameSource !== null && row.sessionNameSource !== undefined,
       branch: textOf(row.branch),
-      revisionNumber: Number(row.revisionNumber ?? 1),
+      revisionNumber: Number(row.revisionNumber),
       agent: textOf(row.agent),
       model: textOf(row.model),
       hostId: textOf(row.hostId),

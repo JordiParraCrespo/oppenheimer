@@ -1,5 +1,6 @@
 import {
   compareSemver,
+  type FlagBucketUnit,
   type FlagCondition,
   type FlagDefinition,
   type FlagServe,
@@ -34,6 +35,22 @@ export function targetingProblems(
   problems.push(...serveProblems(definition, targeting.fallthrough, 'fallthrough'));
 
   return problems;
+}
+
+/** What a split buckets by: the organization, for a flag that names no unit. */
+export function bucketUnitNameOf(definition: FlagDefinition): FlagBucketUnit {
+  return definition.bucketBy ?? 'organization';
+}
+
+/**
+ * Whether a flag has outlived its catalog entry: from the UTC day its expiry
+ * names. An `ops` flag never does, and neither does one with no expiry.
+ */
+export function isFlagExpired(definition: FlagDefinition, at: Date): boolean {
+  const today = at.toISOString().slice(0, 10);
+  return (
+    definition.kind !== 'ops' && definition.expiresAt !== undefined && definition.expiresAt <= today
+  );
 }
 
 /** The same meaning checks for a segment's own conditions. */

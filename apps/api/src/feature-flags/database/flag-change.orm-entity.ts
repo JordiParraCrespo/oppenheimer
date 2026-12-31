@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { FLAG_KEY_MAX } from '@oppenheimer/shared/feature-flags';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -23,7 +24,7 @@ export class FlagChangeOrmEntity {
   @Column({ type: 'varchar', length: 16 })
   subjectType!: 'flag' | 'segment';
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: FLAG_KEY_MAX })
   subjectKey!: string;
 
   @Column({ type: 'varchar', length: 32 })

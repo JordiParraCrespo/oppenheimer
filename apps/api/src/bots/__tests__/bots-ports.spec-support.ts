@@ -35,6 +35,7 @@ export function botRepositoryFake(answers: Partial<BotRepositoryPort> = {}): Bot
     findOneByIdempotencyKey: vi.fn(
       answers.findOneByIdempotencyKey ?? fake.unexpected('findOneByIdempotencyKey'),
     ),
+    namesById: vi.fn(answers.namesById ?? fake.unexpected('namesById')),
     namesIn: vi.fn(answers.namesIn ?? fake.unexpected('namesIn')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
@@ -144,7 +145,7 @@ export function modelProviderCredentialRepositoryFake(
   );
   return fake.track({
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
-    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    hasKey: vi.fn(answers.hasKey ?? fake.unexpected('hasKey')),
     findForRun: vi.fn(answers.findForRun ?? fake.unexpected('findForRun')),
     findAllForRun: vi.fn(answers.findAllForRun ?? fake.unexpected('findAllForRun')),
     put: vi.fn(answers.put ?? fake.unexpected('put')),
