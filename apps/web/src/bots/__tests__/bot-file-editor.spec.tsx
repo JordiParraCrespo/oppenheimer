@@ -47,6 +47,7 @@ const revisionOf = (content: string, revision: number) =>
 
 let documents: BotDocumentEntity[];
 let readFails: boolean;
+let readWaitsFor: Promise<void> | null;
 let revertFails: boolean;
 let saveDocument: (content: string, baseRevision: number) => Promise<BotDocumentEntity>;
 const saved = vi.fn();
@@ -61,6 +62,7 @@ const PAGES = [
 const bots = {
   findDocuments: async () => {
     if (readFails) throw Object.assign(new Error('down'), { status: 500 });
+    await readWaitsFor;
     return documents;
   },
   saveDocument: (
@@ -142,6 +144,7 @@ beforeEach(() => {
     for (const file of BOT_DOCUMENT_NAMES) fileDrafts.write(fileDraftId(id, file), '');
   documents = [soul('You are Juno.', 3), rules];
   readFails = false;
+  readWaitsFor = null;
   revertFails = false;
   saveDocument = async (content, base) => {
     documents = [soul(content, base + 1), rules];
@@ -262,6 +265,34 @@ describe('BotFileEditor', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'bots.settings.instructions.conflict',
     );
+    press('bots.settings.instructions.reload');
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Ada.'));
+  });
+
+  // What breaks this: Reload taking words typed after it was pressed, with no undo left to bring them back.
+  it('keeps what is typed while the file is read again, and still says it was refused', async () => {
+    saveDocument = async () => {
+      documents = [soul('You are Ada.', 5), rules];
+      throw Object.assign(new Error('conflict'), {
+        code: 'BOTS_006',
+        status: 409,
+        problem: { revision: 5 },
+      });
+    };
+    await open();
+    type(' Hi.');
+    press(SAVE);
+    await screen.findByRole('alert');
+    let answer = () => {};
+    readWaitsFor = new Promise((resolve) => {
+      answer = resolve;
+    });
+    press('bots.settings.instructions.reload');
+    type(' More.');
+    await act(async () => answer());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(editor().state.sliceDoc()).toBe('You are Juno. Hi. More.');
+    expect(screen.getByRole('alert').textContent).toContain('bots.settings.instructions.conflict');
     press('bots.settings.instructions.reload');
     await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Ada.'));
   });

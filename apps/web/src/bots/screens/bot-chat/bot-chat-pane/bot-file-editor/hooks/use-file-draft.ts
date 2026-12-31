@@ -112,14 +112,20 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
     /** After a conflict: the file as it is now, in place of what was typed, once it is here. */
     reload: async () => {
       const settle = fileDrafts.setter(id);
+      const given = fileDrafts.read(id);
       try {
         await reload(botId, { throwOnError: true });
       } catch {
         // The list says that it could not be read; what was typed stays.
         return;
       }
-      settle('');
-      save.reset();
+      // What was typed since the press was not given up: it stays, and so does the refusal.
+      let typedSince = false;
+      settle((kept) => {
+        typedSince = kept !== given;
+        return typedSince ? kept : '';
+      });
+      if (!typedSince) save.reset();
     },
   };
 }
