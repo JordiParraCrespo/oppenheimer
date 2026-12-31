@@ -194,10 +194,58 @@ function styledIn(state: EditorState, span: Span, name: string): SyntaxNode[] {
   return found;
 }
 
-/** Bold or italic on the picked words, or on the one the caret is in; off where all of them have it. */
+/** Where the signs right before `at` begin; `at` itself where there are none. */
+function beforeSigns(state: EditorState, at: number): number {
+  let start = at;
+  for (const range of [...state.field(formattedMarkdown).hidden].reverse())
+    if (range.kind === 'inline' && range.to === start) start = range.from;
+  return start;
+}
+
+/**
+ * Where what is typed next is out of the style, for a caret at the end of a
+ * styled stretch: past its signs. Null anywhere else, the middle of a word
+ * whose end alone is plain included.
+ */
+function pastStyle(state: EditorState, name: string): number | null {
+  const { head } = state.selection.main;
+  const end = beforeSigns(state, head);
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(end, -1);
+  while (node && node.name !== name) node = node.parent;
+  if (!node || node.to < end || !onlySigns(state, end, node.to)) return null;
+  const goesOn = (state.wordAt(node.to)?.to ?? node.to) > node.to;
+  return goesOn ? null : Math.max(head, node.to);
+}
+
+/**
+ * Bold or italic on the picked words, or on the one the caret is in; off where
+ * all of them have it. At the end of a styled stretch, or in one with nothing
+ * in it yet, it ends the style: what is typed next is plain.
+ */
 export function toggleInline(style: InlineStyle): StateCommand {
   return ({ state, dispatch }) => {
     const { main } = state.selection;
+    const sign = INLINE_SIGN[style];
+    if (main.empty) {
+      const past = pastStyle(state, INLINE_NODE[style]);
+      if (past !== null) {
+        dispatch(state.update({ selection: EditorSelection.cursor(past), scrollIntoView: true }));
+        return true;
+      }
+      const around = /(\**)\|(\**)/.exec(
+        `${state.sliceDoc(Math.max(0, main.head - 3), main.head)}|${state.sliceDoc(main.head, main.head + 3)}`,
+      );
+      if (around?.[1] === sign && around[2] === sign) {
+        const from = main.head - sign.length;
+        dispatch(
+          state.update({
+            changes: { from, to: main.head + sign.length },
+            userEvent: 'input.format',
+          }),
+        );
+        return true;
+      }
+    }
     const spans = pickedWords(state)
       .filter((span) => !inTypedBlock(state, span.from))
       .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
@@ -205,7 +253,6 @@ export function toggleInline(style: InlineStyle): StateCommand {
     const off = spans.every(({ span, styled }) =>
       styled.some((node) => node.from <= span.from && node.to >= span.to),
     );
-    const sign = INLINE_SIGN[style];
     const changes: ChangeSpec[] = spans.flatMap(({ span, styled }) => {
       // Signs inside the new ones would close them early.
       const old = styled.flatMap((node) =>
@@ -219,8 +266,10 @@ export function toggleInline(style: InlineStyle): StateCommand {
     const set = state.changes(changes);
     const first = spans[0]?.span.from ?? main.from;
     const last = spans.at(-1)?.span.to ?? main.to;
-    const caret =
-      first === last ? main.head + sign.length : set.mapPos(main.head, main.head === last ? -1 : 1);
+    const started = first === last && !off;
+    const caret = started
+      ? main.head + sign.length
+      : set.mapPos(main.head, main.head === last ? -1 : 1);
     dispatch(
       state.update({
         changes: set,
@@ -306,7 +355,6 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   if (!main.empty || inTypedBlock(state, main.head)) return false;
   const line = state.doc.lineAt(main.head);
   if (line.length > 0 && typedLine(state, line)) return false;
-  const { hidden } = state.field(formattedMarkdown);
   const { indent, sign } = openingOf(line);
   if (sign && main.head === line.from + indent.length + sign.length) {
     dispatch(clearOpening(state, line));
@@ -334,9 +382,7 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
       return true;
     }
   }
-  let at = main.head;
-  for (const range of [...hidden].reverse())
-    if (range.kind === 'inline' && range.to === at) at = range.from;
+  const at = beforeSigns(state, main.head);
   if (at === main.head || at <= line.from) return false;
   const start = line.from + findClusterBreak(line.text, at - line.from, false);
   dispatch(

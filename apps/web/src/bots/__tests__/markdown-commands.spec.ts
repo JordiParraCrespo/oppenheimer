@@ -367,6 +367,23 @@ describe('the text styles', () => {
     expect(run('a **wo|rd** b', toggleInline('bold'))).toBe('a wo|rd b');
   });
 
+  // What breaks this: bold pressed again to go on in plain text, which threw at the end of a file.
+  it('ends a style at the end of its words, on either side of its signs', () => {
+    expect(run('one **two**|', toggleInline('bold'))).toBe('one **two**|');
+    expect(run('one **two|**', toggleInline('bold'))).toBe('one **two**|');
+    expect(run('one *two|*\n\nnext', toggleInline('italic'))).toBe('one *two*|\n\nnext');
+    expect(run('one ***two***|', toggleInline('bold'))).toBe('one ***two***|');
+    expect(run('one ***two***|', toggleInline('italic'))).toBe('one ***two***|');
+    expect(run('one **two**| and more', toggleInline('bold'))).toBe('one **two**| and more');
+  });
+
+  it('takes a style off from the start of its words, and one with no words yet', () => {
+    expect(run('one |**two** and', toggleInline('bold'))).toBe('one |two and');
+    expect(run('a **|**', toggleInline('bold'))).toBe('a |');
+    expect(run('a *|*', toggleInline('italic'))).toBe('a |');
+    expect(run('a **|**', toggleInline('italic'))).toBe('a ***|***');
+  });
+
   it('keeps the signs off the spaces round a selection, where they would show', () => {
     expect(run('a⟦ word ⟧b', toggleInline('italic'))).toBe('a *⟦word⟧* b');
   });
