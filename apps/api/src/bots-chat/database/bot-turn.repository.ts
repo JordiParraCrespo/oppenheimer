@@ -628,17 +628,17 @@ export class BotTurnRepository
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
       await stageNext(this.outbox, manager, turn, correlationId);
-      for (const delivery of turnEndDeliveries(turn)) {
-        const job = TURN_END_JOBS[delivery];
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        turnEndDeliveries(turn).map((delivery) => ({
           queue: QUEUE_NAMES.BOT_TURNS,
-          jobName: job.name,
+          jobName: TURN_END_JOBS[delivery].name,
           payload: { turnId: turn.id },
-          reason: `bot ${turn.botId}: turn ${turn.id} ${job.reason(turn)}`,
+          reason: `bot ${turn.botId}: turn ${turn.id} ${TURN_END_JOBS[delivery].reason(turn)}`,
           aggregateId: turn.id,
           correlationId,
-        });
-      }
+        })),
+      );
       // A loop's own run owes it a decision too: whether it ends.
       if (await owesLoopWithin(manager, turn)) {
         await this.outbox.stageJob(manager, {

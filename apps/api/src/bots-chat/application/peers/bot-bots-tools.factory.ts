@@ -342,28 +342,44 @@ export class BotPeerToolsFactory implements BotToolArea {
         // fails (deleted since the plan) is named beside the ones changed,
         // never hidden behind a bare error.
         const failed: BotUpdateFailure[] = [];
-        const changed: string[] = [];
+        const changed: BotEntity[] = [];
         for (const step of plan.steps) {
           try {
             await this.commandBus.execute(
               new UpdateBotCommand({ scope: context.owner, botId: step.bot.id, input: step.body }),
             );
-            changed.push(step.bot.id);
+            changed.push(step.bot);
           } catch (error) {
             failed.push({ bot: step.bot, reason: reasonOf(error) });
           }
         }
-        if (changed.length === 0) throw new BotToolRefusal(botsUpdatedAnswer([], failed));
-        const updated = await Promise.all(
-          changed.map((botId) =>
-            this.queryBus.execute<FindBotQuery, BotEntity>(
-              new FindBotQuery({ scope: context.owner, botId }),
-            ),
-          ),
-        );
+        const now = await this.botsNow(context, changed);
+        const updated: BotEntity[] = [];
+        for (const bot of changed) {
+          const standing = now.get(bot.id);
+          if (standing) updated.push(standing);
+          else failed.push({ bot, reason: `No bot with id ${bot.id}` });
+        }
+        if (updated.length === 0) throw new BotToolRefusal(botsUpdatedAnswer([], failed));
         return botsUpdatedAnswer(updated, failed);
       },
     });
+  }
+
+  /** `bots` as they stand now, by id; one deleted since is not there. */
+  private async botsNow(
+    context: BotToolCallContext,
+    bots: readonly BotEntity[],
+  ): Promise<ReadonlyMap<string, BotEntity>> {
+    if (bots.length === 0) return new Map();
+    const { items } = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: context.owner,
+        filter: { ids: bots.map((bot) => bot.id) },
+        limit: bots.length,
+      }),
+    );
+    return new Map(items.map((bot) => [bot.id, bot]));
   }
 
   /** The change to each bot, read as the owner: the caller, the bots, the keyed providers, the groups. */
