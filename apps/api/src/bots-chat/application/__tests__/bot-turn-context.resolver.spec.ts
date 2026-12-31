@@ -12,7 +12,10 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
+import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
+import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
@@ -131,6 +134,10 @@ function setup(
     lastTimeZone?: string;
     /** The loop `bot_engine` names for the workspace; the agent SDK by default. */
     engine?: 'sdk' | 'own';
+    /** The bot as it is read; there by default. */
+    findBot?: BotRepositoryPort['findForTurn'];
+    /** The provider's credential as it is read; a key by default. */
+    credentialOf?: TurnCredentialsPort['forTurn'];
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -163,11 +170,12 @@ function setup(
     }),
   );
   const access = new BotModelAccessResolver(
-    botRepositoryFake({ findForTurn: async () => Some(bot) }),
-    turnCredentialsFake({
-      forTurn: async () => ({ apiKey: 'key' }),
-      has: async () => true,
-    }),
+    botRepositoryFake({ findForTurn: conversation.findBot ?? (async () => Some(bot)) }),
+    {
+      ...turnCredentialsFake({ has: async () => true }),
+      // Not a mock, which would take the rejection that nobody waits on yet.
+      forTurn: conversation.credentialOf ?? (async () => ({ apiKey: 'key' })),
+    },
   );
   const turns = watched(
     botTurnRepositoryFake({
@@ -726,6 +734,41 @@ describe('BotTurnContextResolver', () => {
     });
     await expect(resolve()).rejects.toThrow('broken');
   });
+
+  // What breaks this: a turn of a deleted bot failed as one with no provider
+  // key, which sends its owner to Settings for nothing.
+  it('fails for the bot that is gone before the key that is missing, both read at once', async () => {
+    let finishBot = (): void => undefined;
+    const botRead = new Promise<void>((resolve) => {
+      finishBot = resolve;
+    });
+    let credentialReads = 0;
+    const credentialOf: TurnCredentialsPort['forTurn'] = async () => {
+      credentialReads += 1;
+      throw new AppError(BotErrors.PROVIDER_KEY_MISSING);
+    };
+    const { resolve } = setup(async () => [], {
+      findBot: async () => {
+        await botRead;
+        return None;
+      },
+      credentialOf,
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    onTestFinished(() => void process.off('unhandledRejection', unhandled));
+    const failed = expect(resolve()).rejects.toMatchObject({ code: 'BOTS_001' });
+    await vi.waitFor(() => expect(credentialReads).toBe(1));
+    // The key is refused while the bot is still being read: nobody waits on it yet.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(unhandled).not.toHaveBeenCalled();
+    finishBot();
+    await failed;
+
+    const { resolve: keyless } = setup(async () => [], { credentialOf });
+    await expect(keyless()).rejects.toMatchObject({ code: 'BOTS_013' });
+  });
+
   it('sends the summary first, then the messages after its cutoff, read from there', async () => {
     const summary = BotConversationSummaryEntity.first({
       organizationId: 'org-1',

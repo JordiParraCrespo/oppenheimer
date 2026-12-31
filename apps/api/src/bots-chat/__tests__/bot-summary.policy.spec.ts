@@ -182,6 +182,13 @@ describe('summaryRetryAt', () => {
     expect(summaryRetryAt(null, now)).toEqual(minute);
     expect(summaryRetryAt(new Date('2026-10-15T08:00:00Z'), now)).toEqual(minute);
   });
+
+  it('waits a minute for a reset less than a second away, and until one a second away', () => {
+    const minute = new Date('2026-10-15T09:01:00Z');
+    expect(summaryRetryAt(new Date('2026-10-15T09:00:00.999Z'), now)).toEqual(minute);
+    const second = new Date('2026-10-15T09:00:01Z');
+    expect(summaryRetryAt(second, now)).toBe(second);
+  });
 });
 
 // What breaks this: Sentry OPPENHEIMER-API-7, a spent credit retried eight

@@ -93,7 +93,7 @@ function setup(
     commandBusFake(bus.execute),
   );
   const deliver = () => handler.execute(new DeliverGithubAnswerCommand({ turnId: turn.id }));
-  return { bus, deliver };
+  return { bus, deliver, messages, owners };
 }
 
 describe('DeliverGithubAnswerCommandHandler', () => {
@@ -101,8 +101,11 @@ describe('DeliverGithubAnswerCommandHandler', () => {
   // (which would wake their routines), or carries the turn's earlier words.
   it('posts the turn’s last words as the App on the issue or pull request it was asked on', async () => {
     const built = asked();
-    const { bus, deliver } = setup(ended(built.turn), built.opening);
+    const { bus, deliver, messages, owners } = setup(ended(built.turn), built.opening);
     await deliver();
+
+    expect(messages.findOpening).toHaveBeenCalledWith(organizationId, built.turn.id);
+    expect(owners.resolve).toHaveBeenCalledWith(organizationId, ownerUserId);
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
     const [sent] = bus.execute.mock.calls[0];

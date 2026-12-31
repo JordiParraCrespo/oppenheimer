@@ -7,7 +7,7 @@ import {
   HostTurnTransport,
   type ToolAnswer,
 } from '@oppenheimer/backend-agents';
-import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import { Duration } from '@oppenheimer/backend-core';
 import {
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
@@ -25,6 +25,10 @@ import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from './bot-turn-link.mapper
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;
+
+/** How long a turn on a host is waited for, on the monotonic clock. */
+const TURN_WAIT_MS =
+  Duration.seconds(BOT_HOST_TURN_SECONDS).toMilliseconds() + BOT_HOST_TURN_GRACE_MS;
 
 /** The runner's code for a host whose exec mode is not `full`, which a bot's turn needs (`protocol/bot-turn.ts`). */
 const SHELL_BLOCKED = 'BOTTURN_001';
@@ -52,7 +56,6 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     private readonly links: LinkRegistryPort,
     @Inject(LINK_STREAMS)
     private readonly streams: LinkStreamsPort,
-    private readonly clock: Clock,
   ) {
     super();
   }
@@ -102,12 +105,9 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (!link.send(message)) throw new HostTurnRefusedError('The bot’s home host went offline.');
       sent = true;
       signal.addEventListener('abort', stop, { once: true });
-      const deadline = this.clock
-        .now()
-        .add(Duration.seconds(BOT_HOST_TURN_SECONDS))
-        .add(Duration.milliseconds(BOT_HOST_TURN_GRACE_MS));
+      const sentAt = performance.now();
       for (;;) {
-        const frame = await this.nextFrame(stream, link, deadline);
+        const frame = await this.nextFrame(stream, link, sentAt);
         if (frame.type === 'command.failed') {
           settled = true;
           const why = frame.detail ?? `The host refused the turn (${frame.code}).`;
@@ -158,7 +158,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
   private async nextFrame(
     stream: LinkStream,
     link: RunnerLink,
-    deadline: Time,
+    sentAt: number,
   ): Promise<LinkStreamFrame> {
     const next = stream.next();
     for (;;) {
@@ -175,7 +175,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (this.links.find(link.hostId) !== link) {
         throw new HostTurnRefusedError('The link to the bot’s home host dropped during the turn.');
       }
-      if (this.clock.now().isAfter(deadline))
+      if (performance.now() - sentAt > TURN_WAIT_MS)
         throw new HostTurnRefusedError('The host never said the turn ended.');
     }
   }

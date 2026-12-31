@@ -94,16 +94,14 @@ export class BotHeldReplyResolver {
 
   /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet; empty after a reaction alone. */
   async replyOf(turn: BotTurnEntity): Promise<OwnerChannelReply> {
-    const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
+    const [lines, opening, notice] = await Promise.all([
+      this.messages.findTurnLines(turn.organizationId, turn.id),
+      this.messages.findOpening(turn.organizationId, turn.id),
+      this.notice(turn),
+    ]);
     const texts = unsentTexts(lines, sendsAsItGoes(turn));
-    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
     const reacted = opening.isSome() && opening.unwrap().botReaction !== null;
-    const reply = channelReplyOf(
-      turn,
-      texts.map(withoutHeldMark),
-      await this.notice(turn),
-      reacted,
-    );
+    const reply = channelReplyOf(turn, texts.map(withoutHeldMark), notice, reacted);
     const written = lines.filter((line) => line.role === 'assistant').map((line) => line.content);
     return { text: reply, replaces: replacesHeld(written) };
   }

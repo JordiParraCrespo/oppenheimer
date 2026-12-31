@@ -123,7 +123,19 @@ describe('RevertBotDocumentCommandHandler', () => {
   it('refuses a revision the document never had with BOTS_007 and writes nothing', async () => {
     const { documents, revert } = setup();
     documents.findRevision.mockResolvedValueOnce(None);
-    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_007' });
+    await expect(revert(9)).rejects.toMatchObject({
+      code: 'BOTS_007',
+      detail: 'soul has no revision 9',
+    });
+    expect(documents.findRevision).toHaveBeenCalledWith(scope, expect.any(String), 'soul', 9);
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('says the document is not found, not its revision, when neither is there', async () => {
+    const { documents, revert } = setup();
+    documents.findOne.mockResolvedValueOnce(None);
+    documents.findRevision.mockResolvedValueOnce(None);
+    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_005' });
     expect(documents.save).not.toHaveBeenCalled();
   });
 });

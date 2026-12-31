@@ -35,15 +35,14 @@ export class RevertBotDocumentCommandHandler
   async execute({ scope, botId, name, revision }: RevertBotDocumentCommand): Promise<AggregateID> {
     const documentName = this.lookup.documentName(name);
     const bot = await this.lookup.bot(scope, botId);
-    const document = requireFound(
-      await this.documents.findOne(scope, bot.id, documentName),
-      BotDocumentNotFoundError,
-    );
-    const target = requireFound(
-      await this.documents.findRevision(scope, bot.id, documentName, revision),
-      BotRevisionNotFoundError,
-      { detail: `${documentName} has no revision ${revision}` },
-    );
+    const [found, earlier] = await Promise.all([
+      this.documents.findOne(scope, bot.id, documentName),
+      this.documents.findRevision(scope, bot.id, documentName, revision),
+    ]);
+    const document = requireFound(found, BotDocumentNotFoundError);
+    const target = requireFound(earlier, BotRevisionNotFoundError, {
+      detail: `${documentName} has no revision ${revision}`,
+    });
     const base = document.content;
     const revisionShown = document.revision;
     const now = this.clock.now().toDate();

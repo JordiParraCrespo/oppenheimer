@@ -40,7 +40,7 @@ function resolverWhoseReadsFail(): BotSessionStartResolver {
     queries,
     commandBusFake(),
     botSessionWatchResolverFake({}),
-    new BotSessionWaitResolver(queries, CALL_CLOCK),
+    new BotSessionWaitResolver(queries),
     new BotSessionLinkResolver(new ConfigService({})),
   );
 }

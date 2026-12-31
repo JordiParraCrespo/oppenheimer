@@ -126,13 +126,16 @@ export function planSummary(uncovered: readonly SummarizableMessage[]): SummaryP
 /** How long a summary waits after a rate limit that named no reset. */
 export const BOT_SUMMARY_RATE_LIMIT_WAIT_MS = 60_000;
 
+/** The nearest reset worth waiting for: one sooner is as good as past by the time the job runs. */
+const SOONEST_RESET = Duration.seconds(1);
+
 /**
  * When a summary the provider refused for rate may be tried again: the reset
- * it named, or `BOT_SUMMARY_RATE_LIMIT_WAIT_MS` from now when it named none
- * or one already past.
+ * it named, or `BOT_SUMMARY_RATE_LIMIT_WAIT_MS` from now when it named none,
+ * one already past, or one less than `SOONEST_RESET` away.
  */
 export function summaryRetryAt(resetAt: Date | null, now: Date): Date {
-  const soonest = Time.fromDate(now).add(Duration.seconds(1)).toDate();
+  const soonest = Time.fromDate(now).add(SOONEST_RESET).toDate();
   if (resetAt && resetAt >= soonest) return resetAt;
   return Time.fromDate(now).add(Duration.milliseconds(BOT_SUMMARY_RATE_LIMIT_WAIT_MS)).toDate();
 }
