@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { CreateSessionDto } from '@oppenheimer/shared';
+import type { CreateSessionDto, SessionId, UserId } from '@oppenheimer/shared';
 import { SESSION_IMAGE_MEDIA_TYPES } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import type { ParkedFilePort } from '../../../links/application/parked-file.port';
@@ -30,8 +30,8 @@ export class SessionAttachmentsResolver {
 
   async claim(
     scope: AccessScope,
-    userId: string,
-    sessionId: string,
+    userId: UserId,
+    sessionId: SessionId,
     { hostId, attachmentIds: ids }: Pick<CreateSessionDto, 'hostId' | 'attachmentIds'>,
   ): Promise<SessionLaunchFile[]> {
     if (!ids?.length || !scope.organizationId) return [];

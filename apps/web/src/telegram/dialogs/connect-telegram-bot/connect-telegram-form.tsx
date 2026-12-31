@@ -10,7 +10,11 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import { useZodResolver } from '@oppenheimer/frontend-web';
-import { type LinkTelegramDto, linkTelegramSchema } from '@oppenheimer/shared/schemas/telegram';
+import {
+  type LinkTelegramDto,
+  type LinkTelegramInput,
+  linkTelegramSchema,
+} from '@oppenheimer/shared/schemas/telegram';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -42,7 +46,7 @@ export function ConnectTelegramForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LinkTelegramDto>({
+  } = useForm<LinkTelegramInput, unknown, LinkTelegramDto>({
     resolver: useZodResolver(linkTelegramSchema),
     defaultValues: {
       hostId: fixedHostId ?? hosts.find((host) => host.online)?.id ?? '',

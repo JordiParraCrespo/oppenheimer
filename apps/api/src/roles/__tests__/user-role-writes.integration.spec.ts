@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { AuthzVersionRepository } from '../database/authz-version.repository';
@@ -17,7 +19,7 @@ describe('writes to a person’s roles (integration)', () => {
   const DELETED = /DELETE FROM "user_role"/;
 
   let writes: InterleavedWrites;
-  let ids: Record<'user' | 'other' | 'here' | 'elsewhere', string>;
+  let ids: { user: UserId; other: UserId; here: OrganizationId; elsewhere: OrganizationId };
   let roles: Record<'a' | 'b' | 'owner' | 'member', string>;
 
   beforeAll(async () => {
@@ -29,7 +31,7 @@ describe('writes to a person’s roles (integration)', () => {
   });
 
   beforeEach(async () => {
-    ids = { user: randomUUID(), other: randomUUID(), here: randomUUID(), elsewhere: randomUUID() };
+    ids = { user: newId(), other: newId(), here: newId(), elsewhere: newId() };
     for (const id of [ids.user, ids.other]) {
       await writes.rival.query(
         `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
@@ -77,7 +79,10 @@ describe('writes to a person’s roles (integration)', () => {
   const subject = () => repositoryOn(writes.subject);
   const rival = () => repositoryOn(writes.rival);
 
-  const held = async (organizationId: string | null, userId = ids.user): Promise<string[]> => {
+  const held = async (
+    organizationId: OrganizationId | null,
+    userId = ids.user,
+  ): Promise<string[]> => {
     const rows: { roleId: string }[] = await writes.rival.query(
       `SELECT "roleId" FROM "user_role"
         WHERE "userId" = $1 AND "organizationId" IS NOT DISTINCT FROM $2`,
@@ -85,7 +90,7 @@ describe('writes to a person’s roles (integration)', () => {
     );
     return rows.map((row) => row.roleId).sort();
   };
-  const versions = (organizationId: string | null) =>
+  const versions = (organizationId: OrganizationId | null) =>
     new AuthzVersionRepository(writes.rival).read(ids.user, organizationId);
 
   describe.each([
@@ -165,7 +170,9 @@ describe('writes to a person’s roles (integration)', () => {
     await rival().setRolesForUser(ids.user, [roles.b], ids.elsewhere);
 
     const found = await subject().findRolesForUser(ids.user, ids.here);
-    const page = await subject().findRolesPageForUser(ids.user, ids.here, { limit: 10 });
+    const page = await subject().findRolesPageForUser(ids.user, ids.here, {
+      limit: 10,
+    });
 
     expect(found.map((role) => role.id).sort()).toEqual([roles.a, roles.member].sort());
     expect(page.items.map((role) => role.id).sort()).toEqual([roles.a, roles.member].sort());

@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type {
@@ -24,8 +26,8 @@ import { FindSessionTranscriptQueryHandler } from '../find-session-transcript.qu
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -33,10 +35,10 @@ const SCOPE = {
 
 function hostSession(): WorkSessionEntity {
   return WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
   });
@@ -86,7 +88,7 @@ describe('FindSessionTranscriptQueryHandler', () => {
     handler.execute(
       new FindSessionTranscriptQuery({
         scope: SCOPE,
-        sessionId: found?.id ?? '00000000-0000-4000-8000-000000000000',
+        sessionId: found?.id ?? testId('00000000-0000-4000-8000-000000000000'),
         limit: props.limit ?? 50,
         cursor: props.cursor,
         from: props.from,
@@ -244,10 +246,10 @@ describe('FindSessionTranscriptQueryHandler', () => {
       'a Claude Code cloud session its host started',
       () => {
         const session = WorkSessionEntity.request({
-          organizationId: 'org-acme',
-          projectId: 'project-1',
-          createdByUserId: 'user-1',
-          hostId: 'host-1',
+          organizationId: testId('org-acme'),
+          projectId: testId('project-1'),
+          createdByUserId: testId('user-1'),
+          hostId: testId('host-1'),
           slug: 'calm-heron-1a2b3c',
           agent: 'claude-code',
           place: 'cloud',
@@ -268,16 +270,16 @@ describe('FindSessionTranscriptQueryHandler', () => {
       'a Cursor session launched at its vendor',
       () =>
         WorkSessionEntity.requestCloud({
-          id: '7f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40',
-          organizationId: 'org-acme',
-          projectId: 'project-1',
-          createdByUserId: 'user-1',
+          id: testId('7f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40'),
+          organizationId: testId('org-acme'),
+          projectId: testId('project-1'),
+          createdByUserId: testId('user-1'),
           slug: 'calm-heron-1a2b3c',
           agent: 'cursor',
           cloudRun: SessionCloudRunEntity.launched(
             {
-              organizationId: 'org-acme',
-              sessionId: '7f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40',
+              organizationId: testId('org-acme'),
+              sessionId: testId('7f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40'),
               provider: 'cursor',
               externalId: 'bc-7f0d',
               url: 'https://cursor.com/agents/bc-7f0d',

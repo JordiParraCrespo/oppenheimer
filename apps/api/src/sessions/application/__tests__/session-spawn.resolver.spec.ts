@@ -1,3 +1,5 @@
+import type { HostId, ProjectId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../../__tests__/platform-fakes.spec-support';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
@@ -13,18 +15,18 @@ import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.e
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionSpawnResolver } from '../launch/session-spawn.resolver';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const OTHER_HOST = 'a1b2c3d4-3041-4c5d-8e6f-70819203b4c5';
-const PROJECT = '9c8b7a6d-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const OTHER_HOST = testId<HostId>('a1b2c3d4-3041-4c5d-8e6f-70819203b4c5');
+const PROJECT = testId<ProjectId>('9c8b7a6d-1b2d-4e5f-8a9b-0c1d2e3f4a5b');
 const REQUEST = '6f0e3c4a-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
 const INSTALLATION = '2a3b4c5d-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
 
 /** A running session on HOST, the child of `parent` when one is named; in a folder unless `worktree`. */
 function running(parent?: WorkSessionEntity, worktree = false): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
-    organizationId: 'org',
+    organizationId: testId('org'),
     projectId: PROJECT,
-    createdByUserId: 'owner',
+    createdByUserId: testId('owner'),
     hostId: HOST,
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
@@ -51,7 +53,7 @@ function ask(overrides: Partial<SessionSpawnMessage> = {}): SessionSpawnMessage 
   return {
     type: 'session.spawn',
     requestId: REQUEST,
-    parentSessionId: overrides.parentSessionId ?? '',
+    parentSessionId: overrides.parentSessionId ?? testId(''),
     agent: 'claude-code',
     prompt: 'Review parse.go; report what you find.',
     folder: '/home/jordi/app',
@@ -66,13 +68,13 @@ function harness(rows: WorkSessionEntity[], runningChildren = 0, isMember = true
   const byId = new Map(rows.map((row) => [row.id, row]));
   const sessions = workSessionRepositoryFake({
     findOneByIdForMachine: async (id) => {
-      const row = byId.get(id);
+      const row = byId.get(testId(id));
       return row ? Some(row) : None;
     },
     countRunningChildrenForMachine: async () => runningChildren,
   });
   const scopes = scopeResolverFake({
-    resolve: async () => emptyScope('owner', 'org'),
+    resolve: async () => emptyScope(testId('owner'), testId('org')),
   });
   const workspaces = workspaceLookupFake({ isMember: vi.fn(async () => isMember) });
   const execute = vi.fn(async (_command: CreateSessionCommand) => ({
@@ -206,7 +208,7 @@ describe('SessionSpawnResolver', () => {
     const parent = running(undefined, true);
     parent.attachCheckout(
       SessionCheckoutEntity.createNew({
-        organizationId: 'org',
+        organizationId: testId('org'),
         sessionId: parent.id,
         installationId: INSTALLATION,
         githubRepoId: '42',

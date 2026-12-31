@@ -1,6 +1,8 @@
 import { Duration } from '@oppenheimer/backend-core';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake } from '../../../__tests__/store-fakes.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
@@ -16,7 +18,11 @@ describe('OutboxBotSkillReviewsAdapter', () => {
       outboxServiceFake({ transaction: (work) => work(manager), stageJob }),
       CALL_CLOCK,
     );
-    const review = { organizationId: 'org-1', botId: 'bot-1', turnId: 'turn-1' };
+    const review = {
+      organizationId: testId<OrganizationId>('org-1'),
+      botId: testId<BotId>('bot-1'),
+      turnId: 'turn-1',
+    };
 
     await reviews.stage(review, 'c-1');
 

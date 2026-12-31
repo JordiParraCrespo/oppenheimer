@@ -10,10 +10,12 @@ import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
@@ -78,10 +80,10 @@ const remoteControl: HostRemoteControlPort = {
  * launch argv is observable and the pane interactive.
  */
 const RUNNER_DIR = resolve(__dirname, '..', '..', '..', '..', 'runner');
-const HOST = 'a1b2c3d4-0000-4000-8000-000000000001';
-const ORG = 'a1b2c3d4-0000-4000-8000-000000000002';
-const USER = 'a1b2c3d4-0000-4000-8000-000000000003';
-const SESSION = 'a1b2c3d4-0000-4000-8000-000000000004';
+const HOST = testId<HostId>('a1b2c3d4-0000-4000-8000-000000000001');
+const ORG = testId<OrganizationId>('a1b2c3d4-0000-4000-8000-000000000002');
+const USER = testId<UserId>('a1b2c3d4-0000-4000-8000-000000000003');
+const SESSION = testId<SessionId>('a1b2c3d4-0000-4000-8000-000000000004');
 const CHECKOUT = 'a1b2c3d4-0000-4000-8000-000000000005';
 const CP_FINGERPRINT = 'c'.repeat(64);
 

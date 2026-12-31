@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { PauseDefaultBotHeartbeats1794775608906 } from '../automations/database/migrations/1794775608906-PauseDefaultBotHeartbeats';
 import { createTestDatabase } from './integration-services';
@@ -37,15 +39,15 @@ describe('migration PauseDefaultBotHeartbeats (integration)', () => {
   });
 
   /** The minute `heartbeatMinute` gave a bot's default heartbeat. */
-  const defaultMinute = (botId: string) =>
+  const defaultMinute = (botId: BotId) =>
     createHash('sha256').update(botId).digest().readUInt32BE(0) % 60;
 
   async function routine(
     name: string,
     triggers: { frequency: string; hour: number; minute?: number }[],
     paused = false,
-    botId = randomUUID(),
-  ): Promise<{ id: string; botId: string }> {
+    botId = newId<BotId>(),
+  ): Promise<{ id: string; botId: BotId }> {
     const id = randomUUID();
     await runner.query(
       `INSERT INTO automation (id, "organizationId", "ownerUserId", name, "currentRevisionId",
@@ -81,7 +83,7 @@ describe('migration PauseDefaultBotHeartbeats (integration)', () => {
 
   /** A heartbeat on the one trigger it was given: hourly, in UTC, at its bot's minute. */
   const defaultHeartbeat = (paused = false) => {
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     return routine(
       'Heartbeat',
       [{ frequency: 'hourly', hour: 0, minute: defaultMinute(botId) }],
@@ -90,7 +92,7 @@ describe('migration PauseDefaultBotHeartbeats (integration)', () => {
     );
   };
 
-  async function turn(botId: string, props: { lane: string; timeZone: string; at: string }) {
+  async function turn(botId: BotId, props: { lane: string; timeZone: string; at: string }) {
     await runner.query(
       `INSERT INTO bot_turn ("organizationId", "botId", "conversationId", "requestedByUserId",
          origin, lane, provider, model, "timeZone", "createdAt")
@@ -120,7 +122,7 @@ describe('migration PauseDefaultBotHeartbeats (integration)', () => {
     await turn(madrid.botId, { lane: 'bots', timeZone: 'Asia/Tokyo', at: '2026-11-15T10:00Z' });
     const nobodyWrote = await defaultHeartbeat();
     const chosen = await routine('Heartbeat', [{ frequency: 'daily', hour: 7 }]);
-    const sameBot = randomUUID();
+    const sameBot = newId<BotId>();
     const minuteMoved = await routine(
       'Heartbeat',
       [{ frequency: 'hourly', hour: 0, minute: (defaultMinute(sameBot) + 1) % 60 }],

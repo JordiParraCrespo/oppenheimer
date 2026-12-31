@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { INBOX_ITEM_KEY_MAX, INBOX_MARKS } from '@oppenheimer/shared';
 import {
   Check,
@@ -25,10 +26,10 @@ export class InboxMarkOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: INBOX_ITEM_KEY_MAX })
   itemKey!: string;

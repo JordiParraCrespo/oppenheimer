@@ -1,3 +1,6 @@
+import type { SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+
 /**
  * The tools a bot follows sessions with: a watch stored for the turn that
  * asked, with its scopes and zone, as the owner may read the session; none of
@@ -38,8 +41,8 @@ import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
 import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
 import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
 
-const owner = emptyScope('owner-1', 'org-1');
-const SESSION = '33333333-3333-4333-8333-333333333333';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const SESSION = testId<SessionId>('33333333-3333-4333-8333-333333333333');
 
 function liveSession(state: TurnState, seq = 1, isResolved = false) {
   return sessionOf({
@@ -118,8 +121,8 @@ function setup(
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

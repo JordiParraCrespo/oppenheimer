@@ -3,7 +3,9 @@ import {
   BOT_LEDGER_ORIGINS,
   BOT_PROVIDERS,
   BOT_TURN_FAILURES,
+  type BotId,
   MODEL_ID_MAX,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import {
   Check,
@@ -42,10 +44,10 @@ const PK = 'PK_bot_usage';
 )
 export class BotUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  botId!: string;
+  botId!: BotId;
 
   @PrimaryColumn({ type: TIMESTAMP_COLUMN_TYPE, primaryKeyConstraintName: PK })
   hourStart!: Date;

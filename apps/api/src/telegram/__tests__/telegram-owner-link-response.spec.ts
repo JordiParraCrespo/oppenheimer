@@ -12,6 +12,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AllExceptionsFilter, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -35,9 +36,9 @@ const MISSING = '44444444-4444-4444-8444-444444444444';
 
 function linked(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'ana',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    userId: testId('ana'),
+    hostId: testId('host-1'),
     label: 'Shop',
   });
 }
@@ -75,7 +76,10 @@ describe('POST /telegram/accounts/:id/owner-link', () => {
       .overrideInterceptor(AccessScopeInterceptor)
       .useValue({
         intercept: (context: ExecutionContext, next: CallHandler) => {
-          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope('ana', 'org-1');
+          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope(
+            testId('ana'),
+            testId('org-1'),
+          );
           return next.handle();
         },
       })

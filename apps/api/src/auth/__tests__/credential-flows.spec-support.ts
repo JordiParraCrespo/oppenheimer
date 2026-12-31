@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { EmailService } from '@oppenheimer/backend-email';
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
@@ -134,7 +135,7 @@ export function credentialFlows(api: () => CredentialApi) {
     expect(sessionToken).toBeTruthy();
 
     const payload = (await response.json()) as {
-      user: { id: string; email: string };
+      user: { id: UserId; email: string };
     };
     if (verified) {
       await dataSource.query('UPDATE "user" SET "emailVerified" = true WHERE "id" = $1', [
@@ -229,7 +230,7 @@ export function credentialFlows(api: () => CredentialApi) {
     return exchangeCode(await authorizeOAuthCode(sessionToken, clientId));
   }
 
-  async function oauthGrantCount(userId: string): Promise<number> {
+  async function oauthGrantCount(userId: UserId): Promise<number> {
     const rows: { n: number }[] = await api().dataSource.query(
       'SELECT count(*)::int AS n FROM "oauthAccessToken" WHERE "userId" = $1',
       [userId],

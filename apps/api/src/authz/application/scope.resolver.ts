@@ -6,6 +6,7 @@ import {
   ResourceRegistry,
   type ScopeResolverPort,
 } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
 import { USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
 import { ACCESS_GRANT_REPOSITORY, PRINCIPAL_REPOSITORY } from '../authz.di-tokens';
@@ -81,10 +82,10 @@ export class ScopeResolver implements ScopeResolverPort {
    * swallow the named grants beside it.
    */
   private async grantsFor(
-    userId: string,
+    userId: UserId,
     teamIds: readonly string[],
     roleIds: readonly string[],
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<Map<string, Set<string> | 'all'>> {
     const rows = await this.grants.findActiveForPrincipals(organizationId, [
       { principalType: 'user', principalId: userId },

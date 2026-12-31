@@ -2,6 +2,7 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
@@ -12,9 +13,9 @@ const NOW = new Date('2026-12-01T10:00:00Z');
 
 function host(unpairedAt: Date | null = null) {
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: null,
       os: null,
@@ -45,7 +46,7 @@ describe('UninstallHostCommandHandler', () => {
     );
   });
 
-  const command = () => new UninstallHostCommand({ hostId: 'host-1' });
+  const command = () => new UninstallHostCommand({ hostId: testId('host-1') });
 
   it('unpairs the calling host', async () => {
     await handler.execute(command());

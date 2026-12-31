@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { ProjectId } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
 import { COUNTED_TASK_EVENT_KINDS } from '../domain/task-activity.policy';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
@@ -24,7 +25,7 @@ export class PlanEventRepository implements PlanEventRepositoryPort {
   async weeklyTaskCounts(input: PlanEventRangeInput): Promise<PlanEventWeeklyCount[]> {
     const rows: {
       weekStart: string;
-      projectId: string;
+      projectId: ProjectId;
       kind: (typeof COUNTED_TASK_EVENT_KINDS)[number];
       count: string;
     }[] = await this.repository.query(

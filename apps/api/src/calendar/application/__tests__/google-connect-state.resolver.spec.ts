@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   calendarRejectionOf,
   expectCalendarError,
@@ -21,14 +22,14 @@ describe('GoogleConnectStateResolver', () => {
   it('mints a state it stored, and redeems it for the person and workspace that started it', async () => {
     const minted = await new GoogleConnectStateResolver(
       new ScriptedStateCache({ stored: true }),
-    ).mint('user-1', 'org-acme');
+    ).mint(testId('user-1'), testId('org-acme'));
     expect(minted.state).toMatch(/^[\w-]{43}$/);
 
     await expect(
       new GoogleConnectStateResolver(new ScriptedStateCache({ claim: mine })).redeem(
         minted.state,
-        'user-1',
-        'org-acme',
+        testId('user-1'),
+        testId('org-acme'),
       ),
     ).resolves.toBeUndefined();
   });
@@ -36,7 +37,7 @@ describe('GoogleConnectStateResolver', () => {
   it('refuses a mint whose state could not be stored with CALENDAR_005', async () => {
     const states = new GoogleConnectStateResolver(new ScriptedStateCache({ stored: false }));
 
-    const error = await calendarRejectionOf(states.mint('user-1', 'org-acme'));
+    const error = await calendarRejectionOf(states.mint(testId('user-1'), testId('org-acme')));
 
     expect(error).toMatchObject({ code: 'CALENDAR_005' });
     expectCalendarError(
@@ -53,7 +54,9 @@ describe('GoogleConnectStateResolver', () => {
   ])('refuses a state that is %s with CALENDAR_005', async (_case, claim) => {
     const states = new GoogleConnectStateResolver(new ScriptedStateCache({ claim }));
 
-    const error = await calendarRejectionOf(states.redeem('state-1', 'user-1', 'org-acme'));
+    const error = await calendarRejectionOf(
+      states.redeem('state-1', testId('user-1'), testId('org-acme')),
+    );
 
     expect(error).toMatchObject({ code: 'CALENDAR_005' });
     expectCalendarError(

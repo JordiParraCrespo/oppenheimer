@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -66,7 +67,7 @@ export class CreateApiTokenHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async create(
     @Req() request: ScopedRequest,
-    @CurrentUser() user: { id: string; role?: string },
+    @CurrentUser() user: { id: UserId; role?: string },
     @Body() body: CreateApiTokenRequest,
   ): Promise<CreatedApiTokenResponseDto> {
     const { tokenId, secret } = await this.commandBus.execute<

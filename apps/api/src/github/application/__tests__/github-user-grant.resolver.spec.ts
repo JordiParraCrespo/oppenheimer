@@ -1,6 +1,7 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Option, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   githubAppFake,
   githubUserGrantRepositoryFake,
@@ -27,7 +28,7 @@ const sealer: UserTokenSealerPort = {
 };
 
 const grant = (access: string, refresh: string, expiresInMs: number): GithubUserGrantRecord => ({
-  userId: 'ana',
+  userId: testId('ana'),
   githubUserId: 1,
   login: 'ana-dev',
   accessTokenSealed: Buffer.from(access),
@@ -60,15 +61,15 @@ function setup(...reads: GithubUserGrantRecord[]) {
 describe('GithubUserGrantResolver.loginOf', () => {
   it('is the connected account’s login, and null for a person who connected none', async () => {
     const stored = grant('access', 'refresh', HOUR);
-    await expect(setup(stored).resolver.loginOf('ana')).resolves.toBe(stored.login);
-    await expect(setup().resolver.loginOf('ana')).resolves.toBeNull();
+    await expect(setup(stored).resolver.loginOf(testId('ana'))).resolves.toBe(stored.login);
+    await expect(setup().resolver.loginOf(testId('ana'))).resolves.toBeNull();
   });
 });
 
 describe('GithubUserGrantResolver.actorFor', () => {
   it('is nobody for a person who connected no account, and asks GitHub nothing', async () => {
     const { resolver, github, cache } = setup();
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
     expect(github.refreshUserToken).not.toHaveBeenCalled();
   });
@@ -78,7 +79,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
   it('refreshes a lapsing token under the person’s lock, stores it and frees the lock', async () => {
     const { resolver, grants, github, cache } = setup(lapsing());
 
-    await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
+    await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({ token: 'new-access' });
 
     expect(github.refreshUserToken).toHaveBeenCalledWith('old-refresh');
     expect(grants.replace).toHaveBeenCalledTimes(1);
@@ -89,11 +90,15 @@ describe('GithubUserGrantResolver.actorFor', () => {
 
   it('refreshes at five minutes before the expiry, and not a millisecond sooner', async () => {
     const fresh = setup(grant('access', 'refresh', Duration.minutes(5).toMilliseconds() + 1));
-    await expect(fresh.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'access' });
+    await expect(fresh.resolver.actorFor(testId('ana'))).resolves.toMatchObject({
+      token: 'access',
+    });
     expect(fresh.cache.setIfAbsent).not.toHaveBeenCalled();
 
     const due = setup(grant('access', 'refresh', Duration.minutes(5).toMilliseconds()));
-    await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
+    await expect(due.resolver.actorFor(testId('ana'))).resolves.toMatchObject({
+      token: 'new-access',
+    });
     // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
     expect(due.cache.setIfAbsent.mock.calls).toEqual([
       ['github:user-grant:refresh:ana', expect.any(String), 30],
@@ -106,7 +111,9 @@ describe('GithubUserGrantResolver.actorFor', () => {
       grant('their-access', 'their-refresh', 8 * HOUR),
     );
 
-    await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'their-access' });
+    await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({
+      token: 'their-access',
+    });
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
@@ -124,7 +131,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
       return false;
     });
 
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
@@ -137,7 +144,9 @@ describe('GithubUserGrantResolver.actorFor', () => {
     );
     cache.setIfAbsent.mockResolvedValue(false);
 
-    await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'their-access' });
+    await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({
+      token: 'their-access',
+    });
     expect(github.refreshUserToken).not.toHaveBeenCalled();
   });
 
@@ -149,7 +158,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     grants.findByUserId.mockResolvedValueOnce(Some(lapsing()));
     if (!locked) cache.setIfAbsent.mockResolvedValue(false);
 
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
     expect(github.refreshUserToken).not.toHaveBeenCalled();
   });
 
@@ -157,7 +166,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     const { resolver, grants, github, cache } = setup(lapsing());
     cache.setIfAbsent.mockRejectedValue(new Error("Stream isn't writeable"));
 
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
     expect(grants.drop).not.toHaveBeenCalled();
@@ -167,7 +176,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     const { resolver, grants, cache } = setup(lapsing());
     cache.delIfEqual.mockRejectedValue(new Error('Command timed out'));
 
-    await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
+    await expect(resolver.actorFor(testId('ana'))).resolves.toMatchObject({ token: 'new-access' });
 
     expect(grants.drop).not.toHaveBeenCalled();
   });
@@ -176,7 +185,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     const lapsed = { ...lapsing(), refreshExpiresAt: NOW.toDate() };
     const { resolver, grants, github, cache } = setup(lapsed);
 
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
 
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
     expect(github.refreshUserToken).not.toHaveBeenCalled();
@@ -187,7 +196,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     const { resolver, grants, github, cache } = setup(lapsing());
     github.refreshUserToken.mockRejectedValue(new Error('bad_refresh_token'));
 
-    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    await expect(resolver.actorFor(testId('ana'))).resolves.toBeNull();
 
     expect(grants.drop).toHaveBeenCalledWith(expect.objectContaining({ userId: 'ana' }));
     expect(cache.delIfEqual).toHaveBeenCalledTimes(1);

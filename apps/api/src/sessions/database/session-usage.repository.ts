@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { SessionTurnOrmEntity } from './session-turn.orm-entity';
-import { SessionUsageMapper } from './session-usage.mapper';
+import { SessionUsageMapper, type SessionUsageRow } from './session-usage.mapper';
 import type {
   SessionUsageReader,
   SessionUsageWeek,
@@ -29,7 +29,7 @@ export class SessionUsageRepository implements SessionUsageReader {
 
   async weeklyUsage(input: WeeklySessionUsageInput): Promise<SessionUsageWeek[]> {
     if (input.from > input.to) return [];
-    const rows: unknown[] = await this.turns.query(
+    const rows: SessionUsageRow[] = await this.turns.query(
       `SELECT to_char(date_trunc('week', t."endedAt" AT TIME ZONE $2), 'YYYY-MM-DD') AS "weekStart",
               s."projectId" AS "projectId",
               t."model" AS "model",

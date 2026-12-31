@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { UsageReportedPayload } from '@oppenheimer/shared/protocol';
 
 /**
@@ -11,5 +12,9 @@ export interface SessionMeterRepositoryPort {
    * greatest of each running total. False, writing nothing, when the session
    * is not this host's.
    */
-  recordForHost(hostId: string, sessionId: string, report: UsageReportedPayload): Promise<boolean>;
+  recordForHost(
+    hostId: HostId,
+    sessionId: SessionId,
+    report: UsageReportedPayload,
+  ): Promise<boolean>;
 }

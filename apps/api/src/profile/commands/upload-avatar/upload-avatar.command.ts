@@ -1,7 +1,8 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 export class UploadAvatarCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly buffer: Buffer;
   readonly mimeType: string;
   readonly size: number;

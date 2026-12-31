@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import type { SessionShareViewer } from '../domain/session-share.entity';
 import { SESSION_SHARE_REPOSITORY } from '../sharing.di-tokens';
@@ -15,8 +16,8 @@ export class SessionShareAdmissionResolver implements SessionShareAdmissionPort 
 
   async shareAdmits(
     shareId: string,
-    sessionId: string,
-    sharedByUserId: string,
+    sessionId: SessionId,
+    sharedByUserId: UserId,
     viewer: SessionShareViewer,
     readOnly: boolean,
   ): Promise<boolean> {

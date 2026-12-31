@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_MEMORY_DREAM_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -14,14 +14,14 @@ import { RequestBotMemoryDreamCommand } from './request-bot-memory-dream.command
  */
 @CommandHandler(RequestBotMemoryDreamCommand)
 export class RequestBotMemoryDreamCommandHandler
-  implements ICommandHandler<RequestBotMemoryDreamCommand, AggregateID>
+  implements ICommandHandler<RequestBotMemoryDreamCommand, BotId>
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
   ) {}
 
-  async execute({ scope, botId, metadata }: RequestBotMemoryDreamCommand): Promise<AggregateID> {
+  async execute({ scope, botId, metadata }: RequestBotMemoryDreamCommand): Promise<BotId> {
     const bot = await this.lookup.bot(scope, botId);
     await this.dreams.requestDream(bot.organizationId, bot.id, metadata.correlationId);
     return bot.id;

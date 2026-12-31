@@ -1,17 +1,18 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import { botMemoryFactRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import { BotMemoryFactEntity } from '../../../domain/memory/bot-memory-fact.entity';
 import { UpdateBotMemoryFactCommand } from '../update-bot-memory-fact.command';
 import { UpdateBotMemoryFactCommandHandler } from '../update-bot-memory-fact.command-handler';
 
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 
 const likesCsv = () =>
   BotMemoryFactEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     content: 'Likes CSV',
     actor: { kind: 'bot' },
   });
@@ -26,7 +27,7 @@ function setup(stored: BotMemoryFactEntity | null, outcome: 'saved' | 'missing' 
     handler.execute(
       new UpdateBotMemoryFactCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         factId: 'fact-1',
         change: { content },
       }),

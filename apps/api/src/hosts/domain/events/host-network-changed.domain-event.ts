@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { HostId, UserId } from '@oppenheimer/shared';
 
 /** What the notice says about a network: never its row id. */
 export interface NetworkSummary {
@@ -15,8 +16,8 @@ export interface NetworkSummary {
  * a pairing is: they are the only one who can tell their own move from a key
  * used somewhere else.
  */
-export class HostNetworkChangedDomainEvent extends DomainEvent {
-  readonly ownerUserId: string;
+export class HostNetworkChangedDomainEvent extends DomainEvent<HostId> {
+  readonly ownerUserId: UserId;
   readonly hostName: string;
   readonly from: NetworkSummary;
   readonly to: NetworkSummary;

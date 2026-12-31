@@ -7,6 +7,7 @@ import {
   type SendClaim,
   type SendClaimStore,
 } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
@@ -153,7 +154,7 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
 
   async findSwitchedBot(account: WhatsappAccountRef, chatId: string): Promise<Option<string>> {
     // IDX_whatsapp_message_switch, walked backward from the chat's last row.
-    const [latest]: { switchesToBotId: string }[] = await this.repository.query(
+    const [latest]: { switchesToBotId: BotId }[] = await this.repository.query(
       `SELECT "switchesToBotId" FROM whatsapp_message
         WHERE "organizationId" = $1 AND "accountId" = $2 AND "chatId" = $3
           AND "switchesToBotId" IS NOT NULL
@@ -365,7 +366,7 @@ async function placesWithin(
   // Only the owner's direct chat is placed, and every message there that is
   // not the number's own is the owner's, whichever form WhatsApp wrote their
   // number in (Brazil, Mexico), so the /new is found by its chat alone.
-  const rows: { id: string; switchBotId: string | null; startsAt: string }[] = await manager.query(
+  const rows: { id: string; switchBotId: BotId | null; startsAt: string }[] = await manager.query(
     `SELECT m.id,
               sw."switchesToBotId" AS "switchBotId",
               GREATEST(CASE

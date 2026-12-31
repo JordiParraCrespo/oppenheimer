@@ -11,7 +11,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { IDEMPOTENCY_KEY_MAX } from '@oppenheimer/shared';
+import { IDEMPOTENCY_KEY_MAX, type TaskId, type UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -74,12 +74,12 @@ export class CreateTaskHttpController {
   })
   async create(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @PlanCaller() caller: PlanCallerOf,
     @Body() body: CreateTaskRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<TaskResponseDto> {
-    const taskId = await this.commandBus.execute<CreateTaskCommand, string>(
+    const taskId = await this.commandBus.execute<CreateTaskCommand, TaskId>(
       new CreateTaskCommand({
         scope,
         ...caller,

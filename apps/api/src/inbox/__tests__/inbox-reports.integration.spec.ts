@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { InboxReportMapper } from '../database/inbox-report.mapper';
@@ -18,8 +18,8 @@ import { InboxReportEntity, type PostInboxReportProps } from '../domain/inbox-re
 describe('inbox reports (integration)', () => {
   let dataSource: DataSource;
   let reports: InboxReportRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -46,8 +46,8 @@ describe('inbox reports (integration)', () => {
     userId = await insertUser();
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -55,8 +55,8 @@ describe('inbox reports (integration)', () => {
     return id;
   }
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,

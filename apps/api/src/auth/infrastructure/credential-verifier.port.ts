@@ -1,8 +1,9 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { UserId } from '@oppenheimer/shared';
 import type { AccountStanding } from '../domain/account-access.policy';
 
 export interface VerifiedOAuthGrant {
-  userId: string;
+  userId: UserId;
   /** The raw access token, for deriving a stable credential id by digest. */
   accessToken: string;
   /** Space-delimited scope string as granted at consent. */
@@ -18,6 +19,7 @@ export interface VerifiedOAuthGrant {
  * are set from on the session path.
  */
 export interface VerifiedSession {
+  // allow(raw-id): Better Auth’s own row; the adapter hands the owner on as a `UserId`.
   session: { id: string; userId: string; [field: string]: unknown };
   user: { id: string; [field: string]: unknown } & AccountStanding;
 }

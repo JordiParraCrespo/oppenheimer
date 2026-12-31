@@ -1,3 +1,6 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
+
 /**
  * `set_host_settings`: a bot turns a host's switches on when the person asks,
  * instead of telling them to type `runner browser on`. Proves what the card
@@ -21,14 +24,14 @@ import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 function setup(permission: BotToolContext['permission'], outcome?: unknown) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'BOT-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('BOT-1'),
     conversationId: 'BOT-1',
     turnId: 'turn-1',
     homeHostId: HOST,
@@ -41,7 +44,7 @@ function setup(permission: BotToolContext['permission'], outcome?: unknown) {
     approvals: { request },
   };
   const queryBus = {
-    execute: vi.fn(async (query: { hostId?: string }) => {
+    execute: vi.fn(async (query: { hostId?: HostId }) => {
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'pop-os' } };
     }),

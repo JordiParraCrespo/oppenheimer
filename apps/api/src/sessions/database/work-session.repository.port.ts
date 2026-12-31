@@ -1,5 +1,13 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { SessionSortDto, SessionState } from '@oppenheimer/shared';
+import type {
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+  SessionSortDto,
+  SessionState,
+  UserId,
+} from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { RecentFoldersPort } from '../application/recent-folders.port';
 import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
@@ -47,8 +55,8 @@ export interface SessionFilters {
   limit: number;
   /** Cursor mode: the rows after this one, in the same sort, with no count. */
   cursor?: SessionListCursor;
-  projectId?: string;
-  hostId?: string;
+  projectId?: ProjectId;
+  hostId?: HostId;
   /** The stored lifecycle. The derived group is computed on read and cannot be filtered. */
   state?: SessionState;
   /** Sessions with a live checkout of this repository. */
@@ -99,8 +107,8 @@ export interface HostSessionRow {
 /** What an attachment is checked against: where the session runs, and whether it still does. */
 export interface SessionAttachRow {
   id: string;
-  organizationId: string;
-  hostId: string | null;
+  organizationId: OrganizationId;
+  hostId: HostId | null;
   state: SessionState;
   stoppedAt: Date | null;
 }
@@ -109,8 +117,8 @@ export interface SessionAttachRow {
 export interface SessionSearchCriteria {
   /** Web-search syntax: `"exact phrase"`, `-excluded`, `OR`. */
   query: string;
-  hostId?: string;
-  projectId?: string;
+  hostId?: HostId;
+  projectId?: ProjectId;
   /** Only entries that happened at or after this; a name, the session's last activity. */
   since?: Date;
   /** The most sessions answered. */
@@ -156,7 +164,7 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * a session read later than that can have started since, which would look like
    * one the host lost. What bounds it is what one machine keeps unresolved.
    */
-  findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]>;
+  findUnresolvedForHostForMachine(hostId: HostId): Promise<HostSessionRow[]>;
 
   /**
    * The host's unresolved sessions with a stop still owed (`stopOwedSince`),
@@ -164,8 +172,8 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * the same reason. Read on every heartbeat, and nearly always empty.
    */
   findStoppedToSettleForMachine(
-    hostId: string,
-    heldSessionIds: readonly string[],
+    hostId: HostId,
+    heldSessionIds: readonly SessionId[],
   ): Promise<WorkSessionEntity[]>;
 
   /**
@@ -174,14 +182,14 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * person: removing a machine stops whatever runs on it, whichever workspace
    * started it. In batches, oldest first: nothing caps how many a host holds.
    */
-  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
+  findRunningOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * Every session on a host not yet resolved, running or stopped, unscoped for
    * the same reason, and in batches too: a removal that cleans the machine up
    * closes them all.
    */
-  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
+  findUnresolvedOnHostForSystem(hostId: HostId): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * The open sessions in a workspace whose agent asked to be woken by this pull
@@ -189,7 +197,7 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * No person scopes a webhook; the workspace is the event's.
    */
   findWatchingPullForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: string,
     number: number,
   ): AsyncIterable<WorkSessionEntity[]>;
@@ -203,7 +211,7 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * webhook.
    */
   findBotsOnBranchForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     repository: { githubRepoId: string; repositoryFullName: string; branch: string },
   ): Promise<string[]>;
 
@@ -212,25 +220,25 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * The hosts were read under the caller's scope before they got here, and the
    * answer is a count, never a row. A host with none is absent from the map.
    */
-  countRunningByHost(hostIds: readonly string[]): Promise<Map<string, number>>;
+  countRunningByHost(hostIds: readonly HostId[]): Promise<Map<string, number>>;
 
   /**
    * How many of a session's children are running, by the same rule, for the
    * cap on a spawn. Unscoped: the host that asks proved the parent is its own.
    */
-  countRunningChildrenForMachine(parentSessionId: string): Promise<number>;
+  countRunningChildrenForMachine(parentSessionId: SessionId): Promise<number>;
   /**
    * Delete every session of a workspace with its checkouts and log, in one
    * transaction. Only deleting the account that owns the workspace asks it:
    * a session is otherwise never hard-deleted.
    */
-  eraseWorkspace(organizationId: string): Promise<void>;
+  eraseWorkspace(organizationId: OrganizationId): Promise<void>;
 
   /**
    * Whether a session names `userId` as who started it, or ran on a host of
    * theirs, whoever started it, in any workspace but `organizationIds`. Unscoped: it is asked for deleting the account.
    */
-  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
+  namesUserOutside(userId: UserId, organizationIds: readonly OrganizationId[]): Promise<boolean>;
 
   /**
    * Insert the session, its checkouts and its first log entries in one transaction,
@@ -319,8 +327,8 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * cannot probe for ids; nothing was written.
    */
   appendEventsForHost(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     events: NewSessionEvent[],
   ): Promise<Option<{ session: WorkSessionEntity; outcome: SessionAppendOutcome }>>;
 
@@ -333,7 +341,7 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    */
   appendMove(
     session: WorkSessionEntity,
-    targetProjectId: string,
+    targetProjectId: ProjectId,
     events: NewSessionEvent[],
   ): Promise<'moved' | 'project-archived'>;
 
@@ -433,5 +441,5 @@ export interface WorkSessionRepositoryPort extends RecentFoldersPort {
    * The one question archiving a project has to ask (`SessionProjectUsage`): a
    * placeholder answering "none" would be fail-open on a destructive path.
    */
-  countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number>;
+  countUnresolvedForProject(scope: AccessScope, projectId: ProjectId): Promise<number>;
 }

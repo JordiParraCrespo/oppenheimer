@@ -56,6 +56,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
         input: z.object({
           session_id: z
             .uuid()
+            .brand<'SessionId'>()
             .describe(promptText('sessions/tools-file.show-session-file-session-id')),
           file_id: z
             .string()

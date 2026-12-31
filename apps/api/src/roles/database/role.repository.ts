@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type AggregateID, OutboxService, Paginated } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
 import { RoleNameTakenError } from '../application/role-errors.factory';
@@ -81,21 +82,27 @@ export class RoleRepository implements RoleRepositoryPort {
     });
   }
 
-  async findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
+  async findOneById(
+    id: string,
+    organizationId?: OrganizationId | null,
+  ): Promise<Option<RoleEntity>> {
     const record = await this.repository.findOne({
       where: scopedWhere({ id }, organizationId),
     });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOneByName(name: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
+  async findOneByName(
+    name: string,
+    organizationId?: OrganizationId | null,
+  ): Promise<Option<RoleEntity>> {
     const record = await this.repository.findOne({
       where: scopedWhere({ name }, organizationId),
     });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findByIds(ids: string[], organizationId?: string | null): Promise<RoleEntity[]> {
+  async findByIds(ids: string[], organizationId?: OrganizationId | null): Promise<RoleEntity[]> {
     if (ids.length === 0) return [];
     const records = await this.repository.find({
       where: scopedWhere({ id: In(ids) }, organizationId),
@@ -167,7 +174,7 @@ function versioned(role: RoleEntity): RoleKey {
 
 function scopedWhere(
   where: FindOptionsWhere<RoleOrmEntity>,
-  organizationId?: string | null,
+  organizationId?: OrganizationId | null,
 ): FindOptionsWhere<RoleOrmEntity> | FindOptionsWhere<RoleOrmEntity>[] {
   if (organizationId === undefined) return where;
   if (organizationId === null) return { ...where, organizationId: IsNull() };
@@ -189,7 +196,7 @@ function scopedWhere(
  */
 function searchWhere(
   search: string | undefined,
-  organizationId?: string | null,
+  organizationId?: OrganizationId | null,
 ): FindOptionsWhere<RoleOrmEntity> | FindOptionsWhere<RoleOrmEntity>[] {
   if (!search) return scopedWhere({}, organizationId);
 

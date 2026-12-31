@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { In, type Repository } from 'typeorm';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
@@ -38,8 +39,8 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
   }
 
   async findForSessions(
-    organizationId: string,
-    sessionIds: readonly string[],
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
   ): Promise<SessionTerminalWatchEntity[]> {
     if (sessionIds.length === 0) return [];
     const records = await this.repository.find({
@@ -50,15 +51,19 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
   }
 
   async findOne(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     watchId: string,
   ): Promise<Option<SessionTerminalWatchEntity>> {
     const record = await this.repository.findOneBy({ organizationId, sessionId, id: watchId });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async recordMatches(organizationId: string, watchId: string, count: number): Promise<void> {
+  async recordMatches(
+    organizationId: OrganizationId,
+    watchId: string,
+    count: number,
+  ): Promise<void> {
     // PK_session_terminal_watch; GREATEST so a late report never lowers it.
     await this.repository
       .createQueryBuilder()
@@ -69,7 +74,11 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
       .execute();
   }
 
-  async delete(organizationId: string, sessionId: string, watchId: string): Promise<boolean> {
+  async delete(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    watchId: string,
+  ): Promise<boolean> {
     const result = await this.repository.delete({ organizationId, sessionId, id: watchId });
     return (result.affected ?? 0) > 0;
   }

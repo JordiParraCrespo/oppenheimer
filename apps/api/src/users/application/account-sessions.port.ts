@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * What an account owes when it may no longer act: every way it is signed in
  * right now, revoked. Its browser sessions live with the identity provider and
@@ -8,5 +10,5 @@
  * about the "Active sessions" list telling the truth.
  */
 export interface AccountSessionsPort {
-  revokeAll(userId: string): Promise<void>;
+  revokeAll(userId: UserId): Promise<void>;
 }

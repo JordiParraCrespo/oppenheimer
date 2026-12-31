@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, Clock, loggedStack } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { InstallationPullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 import type { PullRequestWritePort } from '../../../github/application/pull-requests/pull-request-write.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -63,7 +64,7 @@ export class SubmitPullRequestReviewCommandHandler
   }
 
   private async follow(
-    organizationId: string,
+    organizationId: OrganizationId,
     app: InstallationPullRequestAddress,
     merged: boolean,
   ): Promise<void> {

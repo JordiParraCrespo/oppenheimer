@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
 import {
   BOT_AVATAR_COLORS,
   type BotProvider,
   botDefaultModel,
   botSoulFor,
+  type HostId,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
@@ -35,8 +39,8 @@ import { CreateBotCommandHandler } from '../create-bot.command-handler';
  * and creates once per key. The write itself, and two racing creations, are the
  * integration spec's.
  */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
   userId,
   organizationId,
@@ -198,7 +202,7 @@ describe('CreateBotCommandHandler', () => {
 
   it('asks the hosts module whether the caller may use the home host, and writes nothing when not', async () => {
     const { handler, bots, hosts } = setup();
-    const hostId = randomUUID();
+    const hostId = newId<HostId>();
     hosts.assertUsable.mockRejectedValueOnce(Object.assign(new Error(), { code: 'HOSTS_001' }));
     await expect(
       handler.execute(new CreateBotCommand({ scope: scope(), input: { homeHostId: hostId } })),

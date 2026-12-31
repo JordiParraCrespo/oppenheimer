@@ -1,12 +1,12 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { InviteMemberDto } from '@oppenheimer/shared';
+import type { InviteMemberDto, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Invitation } from '../domain/invitation.types';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
 
 /** An accepted invitation, and the account whose membership it created. */
 export interface AcceptedInvitation {
   invitation: Invitation;
-  userId: string;
+  userId: UserId;
 }
 
 /**
@@ -21,7 +21,7 @@ export interface AcceptedInvitation {
 export interface InvitationAuthPort {
   invite(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     input: InviteMemberDto,
   ): Promise<InvitationResponseDto>;
   accept(headers: IncomingHttpHeaders, invitationId: string): Promise<AcceptedInvitation>;
@@ -30,7 +30,7 @@ export interface InvitationAuthPort {
   get(headers: IncomingHttpHeaders, invitationId: string): Promise<InvitationResponseDto>;
   listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<InvitationResponseDto[]>;
   listForCaller(headers: IncomingHttpHeaders): Promise<InvitationResponseDto[]>;
 }

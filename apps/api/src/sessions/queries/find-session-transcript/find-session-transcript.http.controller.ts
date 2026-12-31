@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { SESSION_TRANSCRIPT_FROM, type SessionTranscriptPage } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -70,7 +71,7 @@ export class FindSessionTranscriptHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Query() query: FindSessionTranscriptRequest,
   ): Promise<SessionTranscriptPageResponseDto> {
     return this.queryBus.execute<FindSessionTranscriptQuery, SessionTranscriptPage>(

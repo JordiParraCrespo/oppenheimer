@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { whatsappContactAction, whatsappInboundAction } from '../domain/whatsapp-inbound.policy';
 import type {
@@ -12,9 +13,9 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 const account = () =>
   WhatsappAccountEntity.link({
-    organizationId: 'org',
-    userId: 'user',
-    hostId: 'host',
+    organizationId: testId('org'),
+    userId: testId('user'),
+    hostId: testId('host'),
     label: '  ',
   });
 

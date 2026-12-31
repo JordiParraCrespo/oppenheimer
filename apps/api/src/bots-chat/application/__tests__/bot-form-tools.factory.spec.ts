@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `ask_form`. What breaks this: a form stored as an approval, which a yes
  * would try to run; a second card raised while one waits, of any kind,
@@ -36,9 +37,9 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const factory = new BotFormToolsFactory(botFormRepositoryFake(forms), stream);
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

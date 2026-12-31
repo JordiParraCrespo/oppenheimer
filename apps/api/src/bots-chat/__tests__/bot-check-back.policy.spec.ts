@@ -1,3 +1,6 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
+
 /**
  * `check_back`'s looks as rules: the backoff, what a look's turn is keyed on
  * and opens with, and what it is asked. When a follow-up's looks are due is
@@ -53,9 +56,9 @@ describe('checkBackTurn', () => {
   it('queues a background turn keyed by the chain and step, opening with the look', () => {
     const { turn, opening } = checkBackTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude-sonnet-5-5',
         effort: null,
@@ -83,9 +86,9 @@ describe('checkBackTurn', () => {
   });
 
   const PROPS = {
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
+    requestedByUserId: testId<UserId>('owner-1'),
     provider: 'anthropic' as const,
     model: 'claude-sonnet-5-5',
     effort: null,

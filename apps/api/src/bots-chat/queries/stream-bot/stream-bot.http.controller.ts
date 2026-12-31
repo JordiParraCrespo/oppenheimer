@@ -12,7 +12,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_STREAM_EVENT, BOT_STREAM_READY } from '@oppenheimer/shared';
+import { BOT_STREAM_EVENT, BOT_STREAM_READY, type BotId } from '@oppenheimer/shared';
 import { map, type Observable } from 'rxjs';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -54,7 +54,7 @@ export class StreamBotHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async stream(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
   ): Promise<Observable<MessageEvent>> {
     const frames = await this.queryBus.execute<StreamBotQuery, Observable<BotStreamFrame>>(
       new StreamBotQuery(scope, botId),

@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * Keeps the cached copies of a person's sessions true to the database.
  *
@@ -15,7 +17,7 @@ export interface SessionCachePort {
    * written. A session with no cached copy is left alone: it already answers
    * from the database.
    */
-  refreshUser(userId: string): Promise<void>;
+  refreshUser(userId: UserId): Promise<void>;
 
   /**
    * Drop the cached copies of every session this user holds, leaving the rows:
@@ -23,11 +25,11 @@ export interface SessionCachePort {
    * removes the rows without Better Auth — deleting the account cascades them —
    * which would otherwise leave the copies behind.
    */
-  evictUser(userId: string): Promise<void>;
+  evictUser(userId: UserId): Promise<void>;
 
   /**
    * Revoke every session of this user except `keepSessionId`, rows and cached
    * copies alike.
    */
-  revokeOtherSessions(userId: string, keepSessionId: string): Promise<void>;
+  revokeOtherSessions(userId: UserId, keepSessionId: string): Promise<void>;
 }

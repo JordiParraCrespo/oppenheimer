@@ -7,10 +7,13 @@ import {
 } from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_TASK_WAKE_EVENTS,
+  type BotId,
   type BotPlanWatchScope,
   type BotSessionWakeState,
+  type OrganizationId,
   type PlanTaskEventKind,
   type Scope,
+  type SessionId,
 } from '@oppenheimer/shared';
 import {
   BOT_SUBSCRIPTION_PURPOSE_MAX,
@@ -32,8 +35,8 @@ export interface PullRequestRef {
 }
 
 export interface BotSubscriptionProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   resourceKind: BotSubscriptionKind;
   /**
    * The session, project or milestone followed; null for a pull request,
@@ -93,9 +96,9 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
    * nothing.
    */
   static subscribe(props: {
-    organizationId: string;
-    botId: string;
-    sessionId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
+    sessionId: SessionId;
     originTurnId: string | null;
     purpose: string | null;
     until: BotSubscriptionUntil;
@@ -136,8 +139,8 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
    * the bot until it is merged, the bot unwatches it, or the wake limit.
    */
   static subscribeToPullRequest(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     pullRequest: PullRequestRef;
     originTurnId: string | null;
     purpose: string | null;
@@ -177,8 +180,8 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
    * owner can no longer read it. No task, no terminal, no wake limit.
    */
   static subscribeToPlan(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     scope: BotPlanWatchScope;
     /** The project's or the milestone's id. */
     resourceId: string;
@@ -215,10 +218,10 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
     return subscription;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get resourceKind(): BotSubscriptionKind {
@@ -226,6 +229,11 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
   }
   get resourceId(): string | null {
     return this.props.resourceId;
+  }
+  /** The session followed; null when it follows anything else. */
+  get sessionId(): SessionId | null {
+    const { resourceKind, resourceId } = this.props;
+    return isSessionId(resourceKind, resourceId) ? resourceId : null;
   }
   get pullRequest(): PullRequestRef | null {
     return this.props.pullRequest;
@@ -407,4 +415,9 @@ export class BotSubscriptionEntity extends AggregateRoot<BotSubscriptionProps> {
       );
     }
   }
+}
+
+/** The kind of a subscription says what its `resourceId` names. */
+function isSessionId(kind: BotSubscriptionKind, id: string | null): id is SessionId {
+  return kind === 'session' && id !== null;
 }

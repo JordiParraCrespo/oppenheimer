@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { GOOGLE_CALENDAR_ACCOUNTS_MAX, type OrganizationId } from '@oppenheimer/shared';
 import * as Calendar from '../../application/calendar-errors.factory';
 import { GoogleConnectStateResolver } from '../../application/google-connect-state.resolver';
 import {
@@ -78,7 +78,7 @@ export class ConnectGoogleCalendarCommandHandler
 
   private async keep(
     scope: ConnectGoogleCalendarCommand['scope'],
-    organizationId: string,
+    organizationId: OrganizationId,
     grant: CalendarGrantProps,
   ): Promise<AggregateID> {
     const held = await this.connections.findAllOwn(scope);

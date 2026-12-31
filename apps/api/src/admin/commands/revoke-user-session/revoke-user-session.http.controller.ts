@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,7 +50,7 @@ export class RevokeUserSessionHttpController {
   })
   revokeSession(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: RevokeSessionRequest,
   ): Promise<AdminSuccessResponseDto> {
     return this.commandBus.execute<RevokeUserSessionCommand, AdminSuccessResponseDto>(

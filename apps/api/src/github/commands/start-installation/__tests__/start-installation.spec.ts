@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { installStateResolverFake } from '../../../__tests__/github-collaborators.spec-support';
 import { githubAppFake } from '../../../__tests__/github-ports.spec-support';
 import { StartInstallationCommand } from '../start-installation.command';
@@ -20,7 +21,8 @@ function build({ configured = true, slug = 'oppenheimer-dev' as string | undefin
   return { handler, installState };
 }
 
-const command = () => new StartInstallationCommand({ organizationId: 'org-acme', userId: 'ana' });
+const command = () =>
+  new StartInstallationCommand({ organizationId: testId('org-acme'), userId: testId('ana') });
 
 describe('starting a GitHub App install', () => {
   it('mints a state for the caller and puts it on the App’s install URL', async () => {

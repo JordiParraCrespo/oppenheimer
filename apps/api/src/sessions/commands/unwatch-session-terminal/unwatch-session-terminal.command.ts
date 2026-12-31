@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 
 /**
  * Stop a terminal watch. By the workspace rather than a caller's scope: the
@@ -6,8 +7,8 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * may be after its owner lost the session.
  */
 export class UnwatchSessionTerminalCommand extends CommandBase {
-  readonly organizationId: string;
-  readonly sessionId: string;
+  readonly organizationId: OrganizationId;
+  readonly sessionId: SessionId;
   readonly watchId: string;
 
   constructor(props: CommandProps<UnwatchSessionTerminalCommand>) {

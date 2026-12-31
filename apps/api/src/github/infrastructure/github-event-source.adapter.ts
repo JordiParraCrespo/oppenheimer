@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ExternalEventSourcePort } from '../../inbound-events/application/external-event-source.port';
 import type {
   ExternalEvent,
@@ -36,7 +37,7 @@ export class GithubEventSource implements ExternalEventSourcePort {
    * run that needs one will say so, which is more honest than an event that
    * silently never arrived.
    */
-  async resolveTenants(delivery: InboundDelivery): Promise<string[]> {
+  async resolveTenants(delivery: InboundDelivery): Promise<OrganizationId[]> {
     const installation = delivery.payload.installation as { id?: unknown } | undefined;
     const id = Number(installation?.id);
     if (!Number.isInteger(id) || id <= 0) return [];

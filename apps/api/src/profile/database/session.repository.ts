@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { MoreThan, type Repository } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
@@ -35,7 +36,7 @@ export class SessionRepository implements SessionReaderPort {
     private readonly clock: Clock,
   ) {}
 
-  async findActiveByUserId(userId: string): Promise<OwnedSession[]> {
+  async findActiveByUserId(userId: UserId): Promise<OwnedSession[]> {
     const records = await this.repository.find({
       where: { userId, delegated: false, expiresAt: MoreThan(this.clock.now().toDate()) },
       order: { updatedAt: 'DESC' },
@@ -43,7 +44,7 @@ export class SessionRepository implements SessionReaderPort {
     return records.map(toOwnedSession);
   }
 
-  findActivePage(userId: string, page: ListPageRequest): Promise<ListPage<OwnedSession>> {
+  findActivePage(userId: UserId, page: ListPageRequest): Promise<ListPage<OwnedSession>> {
     // IDX_session_userId.
     const query = this.repository
       .createQueryBuilder('session')

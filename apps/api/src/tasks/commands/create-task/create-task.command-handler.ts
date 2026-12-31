@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { TaskId } from '@oppenheimer/shared';
 import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
@@ -16,7 +16,7 @@ import { CreateTaskCommand } from './create-task.command';
  * again, so the task follows it to its project or is refused.
  */
 @CommandHandler(CreateTaskCommand)
-export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskCommand, AggregateID> {
+export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskCommand, TaskId> {
   constructor(
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
@@ -24,7 +24,7 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: CreateTaskCommand): Promise<AggregateID> {
+  async execute(command: CreateTaskCommand): Promise<TaskId> {
     const { id } = await followMilestone(() => this.create(command));
     return id;
   }
@@ -36,7 +36,7 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
     origin,
     idempotencyKey,
     input,
-  }: CreateTaskCommand): Promise<{ id: AggregateID } | 'milestone-changed'> {
+  }: CreateTaskCommand): Promise<{ id: TaskId } | 'milestone-changed'> {
     requireTenant(scope);
     const filed = await this.filing.resolve(scope, {
       projectId: input.projectId,

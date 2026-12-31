@@ -2,6 +2,7 @@ import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
   HOST_FACT_MAX_CHARS,
   HOST_PLATFORMS,
+  type HostId,
   type HostPlatform,
   type HostToolDto,
 } from '@oppenheimer/shared';
@@ -24,7 +25,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 @Check('CHK_host_inventory_tools_array', `jsonb_typeof("tools") = 'array'`)
 export class HostInventoryOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_host_inventory' })
-  hostId!: string;
+  hostId!: HostId;
 
   /** SHA-256, hex, of the canonical static facts — live numbers excluded. */
   @Column({ type: 'varchar', length: 64 })

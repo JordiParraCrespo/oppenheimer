@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import { GITHUB_ISSUES } from '../../github.di-tokens';
 import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type {
@@ -64,7 +65,7 @@ export class IssueAccessResolver implements IssueAccessPort {
 
   async createIssue(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationAddress,
     issue: GithubIssueInput,
   ): Promise<GithubIssue> {
@@ -75,7 +76,7 @@ export class IssueAccessResolver implements IssueAccessPort {
 
   async addComment(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationAddress & { number: number },
     body: string,
   ): Promise<{ htmlUrl: string }> {

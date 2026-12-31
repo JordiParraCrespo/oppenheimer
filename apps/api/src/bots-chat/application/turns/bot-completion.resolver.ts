@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotCompletionRequest, BotEngine } from '@oppenheimer/backend-agents';
 import { loggedStack } from '@oppenheimer/backend-core';
-import type { BotModelCallPurpose } from '@oppenheimer/shared';
+import type { BotId, BotModelCallPurpose, OrganizationId } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_USAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotUsageRepositoryPort } from '../../database/bot-usage.repository.port';
 
 /** Whose call it is and why: what its spend is recorded against (`/usage`). */
 export interface BotCompletionFor {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   purpose: BotModelCallPurpose;
 }
 

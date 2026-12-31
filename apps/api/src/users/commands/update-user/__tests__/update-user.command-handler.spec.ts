@@ -1,6 +1,7 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import {
   accountChangePolicyFake,
@@ -18,7 +19,7 @@ const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'test@example.com' }),
       firstName: 'Test',
@@ -69,7 +70,7 @@ describe('UpdateUserCommandHandler', () => {
       order.push('refresh');
     });
 
-    await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
+    await service.execute(new UpdateUserCommand({ userId: testId('user-uuid'), isActive: false }));
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
     expect(order).toEqual(['edit', 'refresh']);
@@ -78,7 +79,7 @@ describe('UpdateUserCommandHandler', () => {
   it('applies the profile update through the aggregate and persists it', async () => {
     const id = await service.execute(
       new UpdateUserCommand({
-        userId: 'user-uuid',
+        userId: testId('user-uuid'),
         firstName: 'Updated',
         isActive: false,
       }),
@@ -94,7 +95,7 @@ describe('UpdateUserCommandHandler', () => {
   });
 
   it('stages one UserDeactivatedDomainEvent when an active account is deactivated', async () => {
-    await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
+    await service.execute(new UpdateUserCommand({ userId: testId('user-uuid'), isActive: false }));
 
     // The repository stages `domainEvents` on the outbox in the edit's transaction.
     const events = user.domainEvents.filter((e) => e instanceof UserDeactivatedDomainEvent);
@@ -106,13 +107,15 @@ describe('UpdateUserCommandHandler', () => {
     user.updateProfile({ isActive: false }, NOW);
     user.clearEvents();
 
-    await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
+    await service.execute(new UpdateUserCommand({ userId: testId('user-uuid'), isActive: false }));
 
     expect(user.domainEvents).toHaveLength(0);
   });
 
   it('raises nothing for a profile update that leaves the account active', async () => {
-    await service.execute(new UpdateUserCommand({ userId: 'user-uuid', firstName: 'Updated' }));
+    await service.execute(
+      new UpdateUserCommand({ userId: testId('user-uuid'), firstName: 'Updated' }),
+    );
 
     expect(user.domainEvents).toHaveLength(0);
   });
@@ -121,7 +124,7 @@ describe('UpdateUserCommandHandler', () => {
     vi.mocked(repo.edit).mockResolvedValue(None);
 
     await expect(
-      service.execute(new UpdateUserCommand({ userId: 'bad-uuid', firstName: 'X' })),
+      service.execute(new UpdateUserCommand({ userId: testId('bad-uuid'), firstName: 'X' })),
     ).rejects.toMatchObject({ code: UserErrors.NOT_FOUND.code });
   });
 });

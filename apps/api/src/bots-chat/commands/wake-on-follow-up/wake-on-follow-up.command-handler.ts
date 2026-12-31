@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
@@ -77,7 +78,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     action: Exclude<ReturnType<typeof followUpJobAction>, 'skip'>,
     job: WakeOnFollowUpCommand['job'],
     bot: WakeBot,
-    ownerUserId: string,
+    ownerUserId: UserId,
     metadata: WakeOnFollowUpCommand['metadata'],
   ): Promise<boolean> {
     if (action === 'expire') {

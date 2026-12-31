@@ -2,7 +2,7 @@ import { Controller, Param, ParseUUIDPipe, Post, Req, UseGuards, Version } from 
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -41,9 +41,9 @@ export class SetActiveOrganizationHttpController {
   @ApiResponse({ status: 201, type: OrganizationResponseDto })
   async setActive(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: OrganizationId,
   ): Promise<OrganizationResponseDto | null> {
-    await this.commandBus.execute<SetActiveOrganizationCommand, AggregateID>(
+    await this.commandBus.execute<SetActiveOrganizationCommand, OrganizationId>(
       new SetActiveOrganizationCommand({ headers: req.headers, organizationId: id }),
     );
     return this.queryBus.execute<FindOrganizationQuery, OrganizationResponseDto>(

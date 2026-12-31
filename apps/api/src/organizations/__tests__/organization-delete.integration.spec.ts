@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   type CredentialApi,
   credentialFlows,
@@ -40,10 +41,10 @@ describe('Deleting an organization (integration)', () => {
       token: owner.sessionToken,
     });
     expect(selected.status, JSON.stringify(selected.body)).toBeLessThan(300);
-    return { ...owner, organizationId: organizationId as string };
+    return { ...owner, organizationId: organizationId as OrganizationId };
   }
 
-  async function startSession(userId: string, organizationId: string) {
+  async function startSession(userId: UserId, organizationId: OrganizationId) {
     await api.dataSource.query(
       `WITH "h" AS (
          INSERT INTO "host" ("ownerUserId", "name", "publicKey", "publicKeyFingerprint")
@@ -58,7 +59,7 @@ describe('Deleting an organization (integration)', () => {
     );
   }
 
-  const stateOf = async (organizationId: string, userId: string) => {
+  const stateOf = async (organizationId: OrganizationId, userId: UserId) => {
     const [state] = await api.dataSource.query(
       `SELECT (SELECT count(*)::int FROM "organization" WHERE "id" = $1) AS "organizations",
               (SELECT count(*)::int FROM "member" WHERE "organizationId" = $1) AS "members",
@@ -70,7 +71,7 @@ describe('Deleting an organization (integration)', () => {
     return state;
   };
 
-  const remove = (organizationId: string, token: string) =>
+  const remove = (organizationId: OrganizationId, token: string) =>
     call(`/api/v1/organizations/${organizationId}`, { method: 'DELETE', token });
 
   it('is refused while it holds a session, and changes nothing', async () => {
@@ -111,7 +112,7 @@ describe('Deleting an organization (integration)', () => {
   // and counted against its owner's limit.
   it('revokes the tokens pinned to it, and leaves the others', async () => {
     const owner = await ownerOf('pins-a-token@example.com');
-    const mint = async (name: string, organizationIds?: string[]) => {
+    const mint = async (name: string, organizationIds?: OrganizationId[]) => {
       const minted = await call('/api/v1/tokens', {
         method: 'POST',
         token: owner.sessionToken,

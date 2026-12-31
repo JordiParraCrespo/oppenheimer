@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { ArtifactFormat } from '@oppenheimer/shared';
+import type { ArtifactFormat, BotId, OrganizationId } from '@oppenheimer/shared';
 
 /** What a publish answers: the artifact, whether it revised one the bot had, and whether that closed its public link. */
 export interface PublishedArtifact {
@@ -13,8 +13,8 @@ export interface PublishedArtifact {
  * `artifactId`, revises one it published. Bots alone send it: no route does.
  */
 export class PublishArtifactCommand extends CommandBase {
-  readonly organizationId: string;
-  readonly botId: string;
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   /** One of this bot's artifacts to revise; null for a new one. */
   readonly artifactId: string | null;
   readonly title: string;

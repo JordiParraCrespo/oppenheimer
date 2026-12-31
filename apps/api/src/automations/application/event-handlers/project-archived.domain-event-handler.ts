@@ -2,11 +2,15 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
+import { userIdSchema } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
+
+/** Every member of a workspace sees its projects, so the scope names no account: this id is none's. */
+const NOBODY = userIdSchema.parse('00000000-0000-0000-0000-000000000000');
 
 /**
  * Retiring a project pauses the automations set up for it: nothing new is
@@ -34,8 +38,7 @@ export class ProjectArchivedPausesAutomationsDomainEventHandler {
   async handle(
     event: Pick<ProjectArchivedDomainEvent, 'aggregateId' | 'organizationId'>,
   ): Promise<void> {
-    // Every member of a workspace sees its projects, so no person has to be named.
-    const scope = emptyScope('', event.organizationId);
+    const scope = emptyScope(NOBODY, event.organizationId);
     if ((await this.projects.findOneById(scope, event.aggregateId)).isSome()) return;
     const now = this.clock.now().toDate();
     const affected = await this.automations.findLiveInProjectForSystem(

@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { systemClock } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import type { UpdateMilestoneDto, UpdateTaskDto } from '@oppenheimer/shared';
-import { createTaskSchema } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  createTaskSchema,
+  type OrganizationId,
+  type ProjectId,
+  type SessionId,
+  type TaskId,
+  type UpdateMilestoneDto,
+  type UpdateTaskDto,
+  type UserId,
+} from '@oppenheimer/shared';
 import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { Some } from 'oxide.ts';
 import { DataSource, type Logger } from 'typeorm';
@@ -45,10 +53,10 @@ describe('tasks: the board (integration)', () => {
   let milestones: MilestoneRepository;
   let planEvents: PlanEventRepository;
   let taskSessions: TaskSessionRepository;
-  let organizationId: string;
-  let userId: string;
-  let projectId: string;
-  let otherProjectId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
+  let projectId: ProjectId;
+  let otherProjectId: ProjectId;
   /** The SQL statements sent while set; see `statementsOf`. */
   let recording: string[] | null = null;
 
@@ -109,8 +117,8 @@ describe('tasks: the board (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -124,7 +132,7 @@ describe('tasks: the board (integration)', () => {
     otherProjectId = await insertProject('atlas');
   });
 
-  async function insertProject(slug: string): Promise<string> {
+  async function insertProject(slug: string): Promise<ProjectId> {
     const [row] = await dataSource.query(
       `INSERT INTO "project" ("organizationId", "name", "slug") VALUES ($1, $2, $2) RETURNING "id"`,
       [organizationId, slug],
@@ -132,7 +140,7 @@ describe('tasks: the board (integration)', () => {
     return row.id;
   }
 
-  async function insertSession(): Promise<string> {
+  async function insertSession(): Promise<SessionId> {
     const hostId = randomUUID();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
@@ -181,7 +189,7 @@ describe('tasks: the board (integration)', () => {
       {
         kind: string;
         actorType: string;
-        actorUserId: string | null;
+        actorUserId: UserId | null;
         actorAgentId: string | null;
         payload: Record<string, unknown>;
       }[]
@@ -303,7 +311,7 @@ describe('tasks: the board (integration)', () => {
       total: 3,
     });
     expect(await titles({ milestoneId: milestone.id })).toEqual({ titles: ['launch'], total: 1 });
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect(await tasks.findColumnPage(foreign, 'todo', {}, 50)).toEqual({
       items: [],
       total: 0,
@@ -366,7 +374,7 @@ describe('tasks: the board (integration)', () => {
       columns += (await tasks.findColumnPage(scope(), status, mine, 1)).total;
     }
     expect(columns).toBe(counts.open + counts.done);
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect(await tasks.findCounts(foreign, {}, '2026-12-19')).toEqual({
       open: 0,
       doing: 0,
@@ -685,7 +693,7 @@ describe('tasks: the board (integration)', () => {
     }
     expect(walked).toEqual(made.map((milestone) => milestone.id));
 
-    const named = async (filter: { q?: string; projectId?: string; projectIds?: string[] }) =>
+    const named = async (filter: { q?: string; projectId?: ProjectId; projectIds?: ProjectId[] }) =>
       (await milestones.findPage(scope(), filter, 50)).items.map(({ milestone }) => milestone.name);
     // `%` and `_` are letters, not wildcards.
     expect(await named({ q: '50%' })).toEqual(['50% off']);
@@ -764,7 +772,7 @@ describe('tasks: the board (integration)', () => {
 
   it('refuses a session of another workspace, and finds the tasks a session is on', async () => {
     const task = await add('t');
-    const outsider = randomUUID();
+    const outsider = newId<SessionId>();
     expect(
       await tasks.attach(
         task,
@@ -786,7 +794,7 @@ describe('tasks: the board (integration)', () => {
 
   it('shows another workspace nothing', async () => {
     const task = await add('t');
-    const foreign = { ...scope(), organizationId: randomUUID() };
+    const foreign = { ...scope(), organizationId: newId<OrganizationId>() };
     expect((await tasks.findOneById(foreign, task.id)).isNone()).toBe(true);
     expect(await listed({}, foreign)).toEqual([]);
     expect(await tasks.findBreakdown(foreign)).toEqual({ total: 0, projects: [], milestones: [] });
@@ -928,14 +936,14 @@ describe('tasks: the board (integration)', () => {
     await tasks.attach(loose, link, 'todo');
 
     const reader = new WorkAnalyticsRepository(dataSource.getRepository(PlanEventOrmEntity));
-    expect(await reader.tasksOfSessions(organizationId, [sessionId, randomUUID()])).toEqual(
+    expect(await reader.tasksOfSessions(organizationId, [sessionId, newId()])).toEqual(
       expect.arrayContaining([
         { taskId: onMilestone.id, sessionId, milestoneId: milestone.id },
         { taskId: loose.id, sessionId, milestoneId: null },
       ]),
     );
     expect(await reader.tasksOfSessions(organizationId, [sessionId])).toHaveLength(2);
-    expect(await reader.tasksOfSessions(randomUUID(), [sessionId])).toEqual([]);
+    expect(await reader.tasksOfSessions(newId(), [sessionId])).toEqual([]);
   });
 
   // Reading only up to the range's end left a field changed after it to today's row: a completion due on the 6th read as on time once moved to the 8th.
@@ -1150,7 +1158,7 @@ describe('tasks: the board (integration)', () => {
         read,
       );
     const editTask = (
-      taskId: string,
+      taskId: TaskId,
       changes: UpdateTaskDto,
       repository = tasks,
       readMilestones = milestones,
@@ -1482,10 +1490,11 @@ describe('tasks: the board (integration)', () => {
     changed.block('waiting', new Date());
     await tasks.saveFields(changed);
     await tasks.delete(await reload(a.id));
-    const rows: { payload: { organizationId: string; change: string } }[] = await dataSource.query(
-      `SELECT payload FROM outbox_message WHERE "eventName" = 'TaskChangedDomainEvent' AND "aggregateId" = $1 ORDER BY "createdAt"`,
-      [a.id],
-    );
+    const rows: { payload: { organizationId: OrganizationId; change: string } }[] =
+      await dataSource.query(
+        `SELECT payload FROM outbox_message WHERE "eventName" = 'TaskChangedDomainEvent' AND "aggregateId" = $1 ORDER BY "createdAt"`,
+        [a.id],
+      );
     expect(rows.map((row) => row.payload.change)).toEqual(['created', 'updated', 'deleted']);
     expect(rows.every((row) => row.payload.organizationId === organizationId)).toBe(true);
   });
@@ -1497,7 +1506,7 @@ describe('tasks: the board (integration)', () => {
     const second = await add('second');
     const shared = await insertSession();
     const alone = await insertSession();
-    const link = (sessionId: string) => ({
+    const link = (sessionId: SessionId) => ({
       sessionId,
       origin: 'started' as const,
       linkedByUserId: userId,
@@ -1514,14 +1523,14 @@ describe('tasks: the board (integration)', () => {
       ]),
     );
     expect(held).toHaveLength(2);
-    await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
+    await expect(taskSessions.tasksOfSessions(newId(), [shared])).resolves.toEqual([]);
   });
 
   // The links are read by ("organizationId", "taskId"), grouped per workspace:
   // a group keyed to the wrong workspace, or a read across workspaces that
   // kept only one group, drops a task's sessions here.
   it('reads each task’s own sessions on the list, the column and the detail, in one workspace and across workspaces', async () => {
-    const link = (sessionId: string) => ({
+    const link = (sessionId: SessionId) => ({
       sessionId,
       origin: 'started' as const,
       linkedByUserId: userId,
@@ -1536,7 +1545,7 @@ describe('tasks: the board (integration)', () => {
     const home = { organizationId, projectId, scope: scope() };
 
     // A second workspace with a linked task of its own.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
       [organizationId, `globex-${organizationId.slice(0, 8)}`],
@@ -1619,14 +1628,14 @@ describe('tasks: the board (integration)', () => {
     const home = { organizationId, scope: scope() };
 
     // Another workspace's task, which no read of this one may count.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
       [organizationId, `globex-${organizationId.slice(0, 8)}`],
     );
     projectId = await insertProject('beacon');
     await add('theirs');
-    const empty: AccessScope = { ...home.scope, organizationId: randomUUID() };
+    const empty: AccessScope = { ...home.scope, organizationId: newId() };
 
     const asSummary = (read: TaskEntity[]) =>
       read.map(({ id, projectId, milestoneId, status, title, dueDate, blockedReason }) => ({

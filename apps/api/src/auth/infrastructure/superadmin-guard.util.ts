@@ -1,6 +1,8 @@
+import type { UserId } from '@oppenheimer/shared';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import type { Pool } from 'pg';
 import { mayChangeAccount, type PlatformAccount } from '../domain/superadmin-protection.policy';
+import { isUserId } from './better-auth.util';
 
 /** The refusal's code; `admin-error.util.ts` maps it to `ADMIN_010`. */
 export const SUPERADMIN_PROTECTED = 'SUPERADMIN_PROTECTED';
@@ -69,8 +71,8 @@ export function protectSuperadmins<T extends AdminPlugin>(plugin: T, deps: Guard
   return plugin;
 }
 
-function callerOf(context: unknown): string | null {
-  const { session } = context as { session?: { user?: { id?: string } } | null };
+function callerOf(context: unknown): UserId | null {
+  const { session } = context as { session?: { user?: { id?: UserId } } | null };
   return session?.user?.id ?? null;
 }
 
@@ -80,13 +82,13 @@ function choosesAccountId(body: unknown): boolean {
   return typeof data === 'object' && data !== null && 'id' in data;
 }
 
-type Target = { userId: string } | { sessionToken: string };
+type Target = { userId: UserId } | { sessionToken: string };
 
 function targetOf(body: unknown): Target | null {
   if (typeof body !== 'object' || body === null) return null;
   const { userId, sessionToken } = body as { userId?: unknown; sessionToken?: unknown };
   // The plugin has already coerced both to strings.
-  if (typeof userId === 'string') return { userId };
+  if (isUserId(userId)) return { userId };
   if (typeof sessionToken === 'string') return { sessionToken };
   return null;
 }
@@ -94,7 +96,7 @@ function targetOf(body: unknown): Target | null {
 /** Read from the row, not the session: a role taken away counts at once. */
 async function accountById(
   pool: GuardDeps['pool'],
-  userId: string,
+  userId: UserId,
 ): Promise<PlatformAccount | undefined> {
   const found = await pool.query<PlatformAccount>(
     `SELECT "id", "role" FROM "user" WHERE "id" = $1`,

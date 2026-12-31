@@ -10,6 +10,7 @@ import {
   OutboxService,
   uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import { ProjectChangedDomainEvent } from '../domain/events/project-changed.domain-event';
@@ -141,7 +142,7 @@ export class ProjectRepository
    */
   archiveIfUnused(
     scope: AccessScope,
-    projectId: string,
+    projectId: ProjectId,
     now: Date,
     stillInUse: () => Promise<boolean>,
   ): Promise<ArchiveOutcome> {
@@ -157,7 +158,7 @@ export class ProjectRepository
     });
   }
 
-  restoreIfArchived(scope: AccessScope, projectId: string, now: Date): Promise<RestoreOutcome> {
+  restoreIfArchived(scope: AccessScope, projectId: ProjectId, now: Date): Promise<RestoreOutcome> {
     return this.withLockedProject(scope, projectId, async (project, manager) => {
       if (!project.isArchived) return { result: 'active' as const, project };
 
@@ -175,7 +176,7 @@ export class ProjectRepository
    */
   private async withLockedProject<Outcome>(
     scope: AccessScope,
-    projectId: string,
+    projectId: ProjectId,
     decide: (project: ProjectEntity, manager: EntityManager) => Promise<Outcome>,
   ): Promise<Outcome | { result: 'not-found' }> {
     const [reachable, parameters] = this.scopedQuery(scope)
@@ -293,7 +294,7 @@ export class ProjectRepository
     return this.withRepositories(record);
   }
 
-  async eraseWorkspace(organizationId: string): Promise<void> {
+  async eraseWorkspace(organizationId: OrganizationId): Promise<void> {
     await this.repository.delete({ organizationId });
   }
 
@@ -305,10 +306,10 @@ export class ProjectRepository
    * workspace ends with exactly one Unassigned project. A workspace deleted since
    * it was asked for gets none. The change the console hears of commits with the row.
    */
-  async provisionUnassigned(organizationId: string): Promise<void> {
+  async provisionUnassigned(organizationId: OrganizationId): Promise<void> {
     const table = this.repository.metadata.tableName;
     await this.outbox.transaction(async (manager) => {
-      const written: { id: string }[] = await manager.query(
+      const written: { id: ProjectId }[] = await manager.query(
         `INSERT INTO "${table}" ("id", "organizationId", "name", "slug", "isUnassigned")
        SELECT id, $1, $2,
               CASE WHEN EXISTS (
@@ -348,7 +349,7 @@ export class ProjectRepository
    * declares no resource and carries no scoping of its own.
    */
   private async repositoriesOf(
-    projectIds: readonly string[],
+    projectIds: readonly ProjectId[],
     manager: EntityManager = this.repository.manager,
   ): Promise<Map<string, ProjectRepositoryOrmEntity[]>> {
     const byProject = new Map<string, ProjectRepositoryOrmEntity[]>();

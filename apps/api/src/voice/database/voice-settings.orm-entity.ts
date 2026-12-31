@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { POLISH_CHOICES, SYNTHESIS_PROVIDERS, VOICE_PROVIDERS } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  POLISH_CHOICES,
+  SYNTHESIS_PROVIDERS,
+  VOICE_PROVIDERS,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -18,7 +23,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 @Check('CHK_voice_settings_polish_provider', `"polishProvider" IN (${sqlList(POLISH_CHOICES)})`)
 export class VoiceSettingsOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16, nullable: true })
   transcriptionProvider!: string | null;

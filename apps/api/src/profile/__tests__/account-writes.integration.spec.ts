@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
@@ -33,7 +34,7 @@ describe('writes to an account (integration)', () => {
   const READ = /FROM "user"/;
 
   let writes: InterleavedWrites;
-  let userId: string;
+  let userId: UserId;
   let removed: (string | null)[];
   let uploads: number;
 
@@ -48,7 +49,7 @@ describe('writes to an account (integration)', () => {
   beforeEach(async () => {
     removed = [];
     uploads = 0;
-    userId = randomUUID();
+    userId = newId();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName", "phone", "image", "role", "isActive", "emailVerified")
        VALUES ($1, 'Ada Lovelace', $2, 'Ada', 'Lovelace', '+34 600', 'avatars/old.png', 'admin', true, false)`,

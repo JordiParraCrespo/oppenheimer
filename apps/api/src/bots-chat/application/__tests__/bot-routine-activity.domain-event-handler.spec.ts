@@ -1,4 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { AutomationId, BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The one writer of routine activity in a bot's chat: a routine's change and
  * a run that failed to start each become one line, written once however
@@ -42,9 +44,9 @@ const metadata = { timestamp: RAISED, correlationId: 'c-1' };
 const changed = {
   id: 'event-1',
   metadata,
-  aggregateId: 'automation-1',
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  aggregateId: testId<AutomationId>('automation-1'),
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
   name: 'Morning PR digest',
   activity: 'paused' as const,
   pausedReason: 'user',
@@ -83,12 +85,12 @@ describe('BotRoutineActivityDomainEventHandler', () => {
       id: 'event-2',
       metadata,
       aggregateId: 'run-1',
-      automationId: 'automation-1',
+      automationId: testId('automation-1'),
       outcome: 'skipped',
       skipReason: 'agent_unavailable',
     });
     expect(execute).toHaveBeenCalledWith(
-      new FindBotRoutineRefQuery({ automationId: 'automation-1' }),
+      new FindBotRoutineRefQuery({ automationId: testId('automation-1') }),
     );
     expect(insertOnce.mock.calls[0][0]).toMatchObject({
       id: 'event-2',
@@ -116,7 +118,7 @@ describe('BotRoutineActivityDomainEventHandler', () => {
             .toEpochMilliseconds(),
         },
         aggregateId: `run-${index}`,
-        automationId: 'automation-1',
+        automationId: testId('automation-1'),
         outcome: 'skipped',
         skipReason: 'automation_rate_limited',
       });
@@ -135,7 +137,7 @@ describe('BotRoutineActivityDomainEventHandler', () => {
       id: 'event-3',
       metadata,
       aggregateId: 'run-1',
-      automationId: 'automation-1',
+      automationId: testId('automation-1'),
       outcome: 'skipped',
       skipReason: 'paused',
     });
@@ -146,7 +148,7 @@ describe('BotRoutineActivityDomainEventHandler', () => {
       id: 'event-4',
       metadata,
       aggregateId: 'run-2',
-      automationId: 'automation-2',
+      automationId: testId('automation-2'),
       outcome: 'expired',
       skipReason: null,
     });

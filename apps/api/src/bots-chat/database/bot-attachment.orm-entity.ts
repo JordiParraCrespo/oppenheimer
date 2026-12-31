@@ -3,6 +3,9 @@ import {
   BOT_ATTACHMENT_NAME_MAX,
   BOT_IMAGE_MAX_BYTES,
   BOT_IMAGE_MIME_TYPES,
+  type BotId,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import {
   Check,
@@ -26,14 +29,14 @@ export class BotAttachmentOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** Who may send it; null once that account is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  uploadedByUserId!: string | null;
+  uploadedByUserId!: UserId | null;
 
   /** The message that carries it; null until it is sent, and again once that message is gone. */
   @Column({ type: 'uuid', nullable: true })

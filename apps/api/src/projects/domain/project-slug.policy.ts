@@ -1,3 +1,5 @@
+import type { ProjectId } from '@oppenheimer/shared';
+
 /**
  * A project's slug: its stable handle, derived from the name once, at creation. A
  * project is metadata and nothing on a host is named after it. The slug is lower-case
@@ -37,7 +39,7 @@ export function projectSlugFromName(name: string): string {
 }
 
 /** The slugs to try for a new project, in order, each derived from the project itself. */
-export function projectSlugCandidates(name: string, projectId: string): string[] {
+export function projectSlugCandidates(name: string, projectId: ProjectId): string[] {
   const base = projectSlugFromName(name);
   const suffix = projectId.replace(/-/g, '').slice(0, 8).toLowerCase() || '0';
   const room = PROJECT_SLUG_MAX_LENGTH - suffix.length - 1;

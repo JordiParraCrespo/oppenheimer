@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type {
   CountedPullRequest,
@@ -78,7 +78,8 @@ export class KeptAnalyticsResolver {
     window: AnalyticsWindow,
     repositories: readonly WorkspaceRepository[],
   ) {
-    const organizationId = scope.organizationId as string;
+    requireTenant(scope);
+    const { organizationId } = scope;
     const span = {
       from: window.from,
       to: window.to,
@@ -109,7 +110,8 @@ export class KeptAnalyticsResolver {
     scope: AccessScope,
     span: { from: Date; to: Date; githubRepoIds: readonly string[] },
   ) {
-    const organizationId = scope.organizationId as string;
+    requireTenant(scope);
+    const { organizationId } = scope;
     const reviews: ReviewSessionStart[] = [];
     const endings: SessionEnding[] = [];
     let after: KeysetCursor | null = null;

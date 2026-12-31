@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   cloudAgentCredentialRepositoryFake,
   cloudAgentProviderFake,
@@ -20,7 +21,7 @@ import { PutCloudAgentCredentialCommandHandler } from '../put-cloud-agent-creden
  * vendor's answer beside it and only its last four characters in the clear.
  */
 
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 
 function setup(identify: CloudAgentProvider['identify'], configured = true) {
   const resolver = new CloudAgentResolver(

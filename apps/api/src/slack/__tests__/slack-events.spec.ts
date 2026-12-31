@@ -1,3 +1,5 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
@@ -49,9 +51,9 @@ const clock = new FakeClock(JUST_AFTER);
  * request wake it.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const BOT = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const BOT = testId<BotId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const SECRET = 'a'.repeat(32);
 const OWNER = 'U0OWNER';
 const APP_USER = 'U0JUNO';
@@ -128,7 +130,7 @@ function fakeSlack(overrides: Partial<SlackWebApiPort> = {}): SlackWebApiPort {
       botName: 'juno',
     })),
     post: vi.fn(async (_access, message) => ({ channel: message.channel, ts: '1.000001' })),
-    userName: vi.fn(async (_access, userId: string) => (userId === 'U0MAYA' ? 'Maya' : null)),
+    userName: vi.fn(async (_access, userId: UserId) => (userId === 'U0MAYA' ? 'Maya' : null)),
     react: vi.fn(async () => {}),
     download: vi.fn(async () => Buffer.from('image')),
     channel: vi.fn(async () => null),
@@ -793,7 +795,7 @@ describe('a bot’s turn starting on a Slack message', () => {
       new SlackBotAppResolver(fakeAccounts([account]).repository),
       new SlackLineResolver(sealer, slack),
     );
-    await handler.execute(mark(account.id, '0b3e2a1c-9999-4c5d-8e6f-70819203b4c5'));
+    await handler.execute(mark(account.id, testId('0b3e2a1c-9999-4c5d-8e6f-70819203b4c5')));
     await handler.execute(mark(account.id));
     expect(slack.react).toHaveBeenCalledTimes(1);
     expect(slack.react).toHaveBeenCalledWith(
@@ -995,7 +997,7 @@ describe('the images the owner shared, fetched for the bot’s turn', () => {
     );
     vi.mocked(slack.download).mockClear();
     await expect(
-      handler.execute(query(account.id, '0b3e2a1c-9999-4c5d-8e6f-70819203b4c5')),
+      handler.execute(query(account.id, testId('0b3e2a1c-9999-4c5d-8e6f-70819203b4c5'))),
     ).resolves.toEqual([]);
     expect(slack.download).not.toHaveBeenCalled();
   });

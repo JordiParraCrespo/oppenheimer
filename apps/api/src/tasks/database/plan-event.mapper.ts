@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { PlanChange } from '../domain/plan-change.types';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 
@@ -6,7 +7,7 @@ import { PlanEventOrmEntity } from './plan-event.orm-entity';
 @Injectable()
 export class PlanEventMapper {
   toRecord(
-    subject: { organizationId: string; type: 'task' | 'milestone'; id: string },
+    subject: { organizationId: OrganizationId; type: 'task' | 'milestone'; id: string },
     change: PlanChange,
   ): PlanEventOrmEntity {
     const record = new PlanEventOrmEntity();

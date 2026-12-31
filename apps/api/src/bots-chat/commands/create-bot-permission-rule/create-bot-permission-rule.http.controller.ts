@@ -12,7 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_PERMISSION_RULES_MAX } from '@oppenheimer/shared';
+import { BOT_PERMISSION_RULES_MAX, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -58,7 +58,7 @@ export class CreateBotPermissionRuleHttpController {
   })
   async create(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: CreateBotPermissionRuleRequest,
   ): Promise<BotPermissionsResponseDto> {
     await this.commandBus.execute<CreateBotPermissionRuleCommand, string>(

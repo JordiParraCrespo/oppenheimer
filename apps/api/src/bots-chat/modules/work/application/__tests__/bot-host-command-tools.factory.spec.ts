@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import type {
   HostExecOutcome,
@@ -18,7 +20,7 @@ import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 const RAN = {
   exitCode: 0,
@@ -35,9 +37,9 @@ function setup(
 ) {
   const request = vi.fn().mockResolvedValue({ status: 'requested', approvalId: 'a-1' });
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'BOT-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('BOT-1'),
     conversationId: 'BOT-1',
     turnId: 'turn-1',
     homeHostId: HOST,
@@ -51,7 +53,7 @@ function setup(
   };
   // Only HOST is the owner's: any other id is not found, as FindHostQuery answers it.
   const queryBus = {
-    execute: vi.fn(async (query: { hostId?: string }) => {
+    execute: vi.fn(async (query: { hostId?: HostId }) => {
       if (query.hostId !== HOST) throw new Error('not found');
       return { host: { name: 'build-02' } };
     }),

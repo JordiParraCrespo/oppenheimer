@@ -1,5 +1,6 @@
 import { TOOL_RANKED_ROWS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { breakdownPage } from '../domain/analytics-breakdown.policy';
 import {
   failingTools,
@@ -16,7 +17,14 @@ const used = (
   calls: number,
   errors: number | null,
   over: Partial<SessionToolDayRow> = {},
-): SessionToolDayRow => ({ projectId: 'web', day: '2026-12-04', tool, calls, errors, ...over });
+): SessionToolDayRow => ({
+  projectId: testId('web'),
+  day: '2026-12-04',
+  tool,
+  calls,
+  errors,
+  ...over,
+});
 
 describe('toolReport', () => {
   // "Appeared" is a tool with no calls in the range before; one that grew
@@ -95,10 +103,13 @@ describe('toolReport', () => {
   // the bots are out with a null source, not a zero one.
   it("counts only the picked project's sessions and leaves the bots out", () => {
     const report = toolReport(
-      { sessions: [used('Bash', 5, 0), used('Bash', 9, 0, { projectId: 'mobile' })], bots: null },
+      {
+        sessions: [used('Bash', 5, 0), used('Bash', 9, 0, { projectId: testId('mobile') })],
+        bots: null,
+      },
       { sessions: [], bots: null },
       DAYS,
-      'web',
+      testId('web'),
     );
     expect(report.totals.calls).toBe(5);
     expect(report.bySource.bots).toBeNull();

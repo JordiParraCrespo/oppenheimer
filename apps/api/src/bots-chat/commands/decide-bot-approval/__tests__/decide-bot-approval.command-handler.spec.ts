@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type {
+  BotApprovalDecision,
+  BotStreamEvent,
+  OrganizationId,
+  Scope,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
@@ -28,8 +33,8 @@ import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-
  * announces nothing. The race is the integration suite's.
  */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -47,7 +52,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

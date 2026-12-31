@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { monotonicClock } from '../../__tests__/monotonic-clock.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
@@ -41,7 +42,7 @@ function harness() {
         release.push(() => resolve(command.messages.map((m) => m.key))),
       ),
   );
-  const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
+  const link = runnerLinkFake({ hostId: testId('host-1'), send: vi.fn().mockReturnValue(true) });
   const clock = monotonicClock();
   const processor = new WhatsappLinkProcessor(commandBusFake(execute));
   return { clock, execute, link, processor, release };
@@ -86,7 +87,7 @@ describe('WhatsappLinkProcessor', () => {
       order.push('messages');
       return Promise.resolve((command.messages ?? []).map((m) => m.key));
     });
-    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
+    const link = runnerLinkFake({ hostId: testId('host-1'), send: () => true });
     const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const moved = processor.onIdentities(link, {
       type: 'whatsapp.identities',
@@ -137,7 +138,7 @@ describe('WhatsappLinkProcessor', () => {
   // database write without bound, or a list is never taken again after a burst.
   it('records a chat list frame by frame, up to the minute’s allowance', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
-    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
+    const link = runnerLinkFake({ hostId: testId('host-1'), send: () => true });
     const clock = monotonicClock();
     const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const list = {
@@ -162,7 +163,7 @@ describe('WhatsappLinkProcessor', () => {
   // database write without bound, or a move is never recorded again after a burst.
   it('records an identity list up to the minute’s allowance, apart from the chat lists', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
-    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
+    const link = runnerLinkFake({ hostId: testId('host-1'), send: () => true });
     const clock = monotonicClock();
     const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const list = {

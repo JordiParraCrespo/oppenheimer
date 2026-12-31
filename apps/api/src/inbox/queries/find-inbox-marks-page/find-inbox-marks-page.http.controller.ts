@@ -2,6 +2,7 @@ import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common'
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -45,7 +46,7 @@ export class FindInboxMarksPageHttpController {
   })
   async find(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Query() query: ListPageRequestDto,
   ): Promise<InboxMarkPageResponseDto> {
     const page = await this.queryBus.execute<FindInboxMarksPageQuery, ListPage<InboxMarkEntity>>(

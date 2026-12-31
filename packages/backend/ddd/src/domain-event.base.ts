@@ -28,19 +28,20 @@ export type DomainEventProps<T> = Omit<T, 'id' | 'metadata'> & {
 /**
  * Base class for domain events. Domain events are raised by aggregates to
  * signal that something significant happened in the domain, decoupling the
- * producer from any number of consumers.
+ * producer from any number of consumers. `Id` is the type of the id of the
+ * aggregate that raised it.
  */
-export abstract class DomainEvent {
+export abstract class DomainEvent<Id extends string = string> {
   public readonly id: string;
 
-  public readonly aggregateId: string;
+  public readonly aggregateId: Id;
 
   /** Why this event's side effects are owed, in words: its outbox row's `reason`. */
   public readonly reason?: string;
 
   public readonly metadata: DomainEventMetadata;
 
-  constructor(props: DomainEventProps<unknown>) {
+  constructor(props: DomainEventProps<unknown> & { aggregateId: Id }) {
     if (Guard.isEmpty(props)) {
       throw new ArgumentNotProvidedException('DomainEvent props should not be empty');
     }

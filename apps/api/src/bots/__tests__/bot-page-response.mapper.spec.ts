@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotEntity } from '../domain/bot.entity';
 import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import { BotGroupResponseMapper } from '../dtos/bot-group-response.mapper';
 import { BotResponseMapper } from '../dtos/bot-response.mapper';
 
 const BOT = BotEntity.create({
-  id: 'bot-1',
+  id: testId('bot-1'),
   props: {
-    organizationId: 'org-1',
-    createdByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    createdByUserId: testId('owner-1'),
     name: 'Ada',
     description: '',
     avatarColor: 'mint',
@@ -23,7 +24,7 @@ const BOT = BotEntity.create({
     urgentNoticesTo: null,
   },
 });
-const GROUP = BotGroupEntity.createNew({ organizationId: 'org-1', name: 'Engineering' });
+const GROUP = BotGroupEntity.createNew({ organizationId: testId('org-1'), name: 'Engineering' });
 
 describe('a page of bots or of their groups', () => {
   // What breaks this: a client that pages is told there is one page, and never sees the later rows.

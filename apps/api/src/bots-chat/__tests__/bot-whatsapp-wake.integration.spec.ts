@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -61,8 +62,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
   let bots: BotRepository;
   let turns: BotTurnRepository;
   let events: BotWhatsappWakeDomainEventHandler;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   let accountId: string;
   let juno: BotEntity;
   const chatId = '34600111222@s.whatsapp.net';
@@ -121,7 +122,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -141,8 +142,8 @@ describe('waking a bot on WhatsApp (integration)', () => {
     juno = await create('Juno');
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,

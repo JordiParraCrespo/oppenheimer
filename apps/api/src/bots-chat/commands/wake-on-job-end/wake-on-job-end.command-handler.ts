@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { botIdSchema } from '@oppenheimer/shared';
 import { BOT_HOME_READER } from '../../../bots/bots.di-tokens';
 import type { BotHomeReader } from '../../../bots/database/bot.repository.port';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
@@ -38,7 +39,9 @@ export class WakeOnJobEndCommandHandler implements ICommandHandler<WakeOnJobEndC
         botId: ended.bot,
         jobId: ended.job.id,
       });
-    const found = await this.bots.findForHomeHost(hostId, ended.bot);
+    const botId = botIdSchema.safeParse(ended.bot);
+    if (!botId.success) return skip('not_home_host');
+    const found = await this.bots.findForHomeHost(hostId, botId.data);
     if (found.isNone()) return skip('not_home_host');
     const bot = found.unwrap();
     if (!ended.turn) return skip('no_turn');

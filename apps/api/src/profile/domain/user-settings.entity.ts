@@ -12,6 +12,7 @@ import {
   type TableDensity,
   THEMES,
   type Theme,
+  type UserId,
 } from '@oppenheimer/shared';
 import { ClaudeRemoteControlChangedDomainEvent } from './events/claude-remote-control-changed.domain-event';
 
@@ -46,8 +47,8 @@ export type ReplaceableUserSettings = Omit<
  * aggregate is the only thing standing between a hand-edited row and a client
  * that branches on the value.
  */
-export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
-  static create(create: CreateEntityProps<UserSettingsProps>): UserSettingsEntity {
+export class UserSettingsEntity extends AggregateRoot<UserSettingsProps, UserId> {
+  static create(create: CreateEntityProps<UserSettingsProps, UserId>): UserSettingsEntity {
     return new UserSettingsEntity(create);
   }
 
@@ -56,7 +57,7 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
    * side when no row exists, so an account that has never opened the settings
    * pane answers exactly like one that saved the defaults.
    */
-  static createDefault(userId: string): UserSettingsEntity {
+  static createDefault(userId: UserId): UserSettingsEntity {
     return new UserSettingsEntity({
       id: userId,
       props: {
@@ -67,7 +68,7 @@ export class UserSettingsEntity extends AggregateRoot<UserSettingsProps> {
     });
   }
 
-  get userId(): string {
+  get userId(): UserId {
     return this.id;
   }
 

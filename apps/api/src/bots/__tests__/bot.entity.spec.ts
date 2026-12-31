@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import { BotEntity } from '../domain/bot.entity';
 import { NOW } from './bot-clock.spec-support';
 
@@ -11,8 +12,8 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
  */
 const newBot = (overrides: Partial<Parameters<typeof BotEntity.createNew>[0]> = {}) =>
   BotEntity.createNew({
-    organizationId: randomUUID(),
-    createdByUserId: randomUUID(),
+    organizationId: newId(),
+    createdByUserId: newId(),
     name: 'New Bot',
     description: '',
     avatarColor: 'mint',
@@ -35,7 +36,7 @@ describe('BotEntity', () => {
   });
 
   it('remembers which columns an edit set, so a write stores those alone', () => {
-    const bot = BotEntity.create({ id: randomUUID(), props: { ...newBot().getProps() } });
+    const bot = BotEntity.create({ id: newId(), props: { ...newBot().getProps() } });
     expect([...bot.editedFields]).toEqual([]);
     bot.edit({ avatarColor: 'coral' }, NOW);
     expect([...bot.editedFields]).toEqual(['avatarColor']);
@@ -56,7 +57,7 @@ describe('BotEntity', () => {
   it('shows in no section until named, and keeps a set of them in catalog order', () => {
     expect(newBot().sections).toEqual([]);
     expect(newBot({ sections: ['plan', 'sessions'] }).sections).toEqual(['sessions', 'plan']);
-    const bot = BotEntity.create({ id: randomUUID(), props: { ...newBot().getProps() } });
+    const bot = BotEntity.create({ id: newId(), props: { ...newBot().getProps() } });
     bot.edit({ sections: ['plan', 'automations', 'plan'] }, NOW);
     expect(bot.sections).toEqual(['automations', 'plan']);
     expect([...bot.editedFields]).toEqual(['sections']);

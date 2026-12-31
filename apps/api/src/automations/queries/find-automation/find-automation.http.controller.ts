@@ -11,6 +11,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -47,7 +48,7 @@ export class FindAutomationHttpController {
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) automationId: string,
+    @Param('id', new ParseUUIDPipe()) automationId: AutomationId,
   ): Promise<AutomationResponseDto> {
     const detail = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(
       new FindAutomationQuery({ scope, automationId }),

@@ -9,16 +9,19 @@ import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_QUESTION_STATUSES,
   BOT_QUESTIONS_MAX,
+  type BotId,
   type BotQuestion,
   type BotQuestionAnswer,
   type BotQuestionOutcome,
   type BotQuestionStatus,
+  type OrganizationId,
   type Scope,
+  type UserId,
 } from '@oppenheimer/shared';
 
 export interface BotQuestionProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The turn whose `ask_user` call asked. */
   turnId: string;
   questions: BotQuestion[];
@@ -29,7 +32,7 @@ export interface BotQuestionProps {
   answers: BotQuestionAnswer[] | null;
   /** The person's note with a dismissal. */
   note: string | null;
-  decidedByUserId: string | null;
+  decidedByUserId: UserId | null;
   /** The deciding credential's scopes; null for a browser session (or while pending). */
   decidedWithScopes: readonly Scope[] | null;
   decidedAt: Date | null;
@@ -55,8 +58,8 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   static ask(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
     questions: BotQuestion[];
     summary: string;
@@ -77,10 +80,10 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
     return question;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get turnId(): string {
@@ -108,7 +111,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   get note(): string | null {
     return this.props.note;
   }
-  get decidedByUserId(): string | null {
+  get decidedByUserId(): UserId | null {
     return this.props.decidedByUserId;
   }
   get decidedWithScopes(): readonly Scope[] | null {
@@ -144,7 +147,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
 
   /** The owner answered, through a credential with these scopes (null for a browser session). */
   answer(
-    userId: string,
+    userId: UserId,
     now: Date,
     answers: readonly BotQuestionAnswer[],
     scopes: readonly Scope[] | null = null,
@@ -160,7 +163,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
 
   /** The owner declined to answer, with what they added. */
   dismiss(
-    userId: string,
+    userId: UserId,
     now: Date,
     note?: string | null,
     scopes: readonly Scope[] | null = null,
@@ -184,7 +187,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
 
   private decide(
     status: BotQuestionOutcome,
-    userId: string,
+    userId: UserId,
     now: Date,
     scopes: readonly Scope[] | null,
   ): void {

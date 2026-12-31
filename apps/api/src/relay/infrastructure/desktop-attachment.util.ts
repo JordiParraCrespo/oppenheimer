@@ -1,5 +1,6 @@
 import type { Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   type AttachServerMessage,
@@ -14,7 +15,7 @@ type AttachClosedReason = Extract<AttachServerMessage, { type: 'closed' }>['reas
 
 /** The judgement the ticket passed, as the gateway asks it again. */
 export type DesktopVerdict =
-  | { allowed: true; hostId: string }
+  | { allowed: true; hostId: HostId }
   | { allowed: false; reason: AttachClosedReason; code: number };
 
 /**

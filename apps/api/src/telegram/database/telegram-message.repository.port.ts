@@ -1,4 +1,5 @@
 import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type {
   TelegramChat,
@@ -8,7 +9,7 @@ import type {
 
 /** Which account's messages: the account and its workspace, always together. */
 export interface TelegramAccountRef {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
 }
 

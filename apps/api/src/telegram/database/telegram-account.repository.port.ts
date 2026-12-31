@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
@@ -14,9 +15,12 @@ export interface TelegramAccountRepositoryPort {
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<TelegramAccountEntity>>;
   /** The Telegram bot on a host, whoever's: for the host's own reports and messages. */
-  findByHostForSystem(hostId: string): Promise<Option<TelegramAccountEntity>>;
+  findByHostForSystem(hostId: HostId): Promise<Option<TelegramAccountEntity>>;
   /** A Telegram bot by its id, whoever's: for a reply its owner's bot owes them. */
-  findByIdForSystem(organizationId: string, id: string): Promise<Option<TelegramAccountEntity>>;
+  findByIdForSystem(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<Option<TelegramAccountEntity>>;
   /**
    * Adds one while the person holds fewer than `limit` in the workspace, on a
    * host that holds none. A person's are added one at a time, so two at once

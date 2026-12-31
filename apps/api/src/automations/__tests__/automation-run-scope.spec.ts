@@ -1,5 +1,6 @@
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
@@ -10,7 +11,7 @@ import { AutomationRunRepository, runTenantPredicate } from '../database/automat
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    ...emptyScope('user-1', 'org-1'),
+    ...emptyScope(testId('user-1'), testId('org-1')),
     ...overrides,
   };
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import Redis from 'ioredis';
 import pg from 'pg';
 import type { StartedTestContainer } from 'testcontainers';
@@ -61,7 +62,7 @@ describe('Session cache (integration)', () => {
   const PASSWORD = 'Integration-test-password-1';
 
   interface Account {
-    id: string;
+    id: UserId;
     email: string;
     /** The session as a bearer token: the signed cookie value. */
     sessionToken: string;
@@ -97,7 +98,7 @@ describe('Session cache (integration)', () => {
       }),
     });
     expect(response.ok).toBe(true);
-    const payload = (await response.json()) as { user: { id: string } };
+    const payload = (await response.json()) as { user: { id: UserId } };
     const sessionToken = response.headers.get('set-auth-token') as string;
     return {
       id: payload.user.id,
@@ -115,7 +116,7 @@ describe('Session cache (integration)', () => {
       body: JSON.stringify({ email, password: PASSWORD }),
     });
     expect(response.ok).toBe(true);
-    const payload = (await response.json()) as { user: { id: string } };
+    const payload = (await response.json()) as { user: { id: UserId } };
     const sessionToken = response.headers.get('set-auth-token') as string;
     return {
       id: payload.user.id,
@@ -417,7 +418,7 @@ describe('Session cache (integration)', () => {
       (await (
         await fetch(`${baseUrl}/api/auth/get-session`, { headers: { cookie: account.cookie } })
       ).json()) as {
-        session: { activeOrganizationId: string | null };
+        session: { activeOrganizationId: OrganizationId | null };
         user: { firstName: string };
       };
 

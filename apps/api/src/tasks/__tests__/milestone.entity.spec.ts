@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { MilestoneEntity } from '../domain/milestone.entity';
 import { userActor } from '../domain/plan-change.types';
 
@@ -7,13 +8,13 @@ const LATER = new Date('2026-12-07T09:00:00Z');
 
 const create = () =>
   MilestoneEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     name: 'Beta',
     startDate: null,
     targetDate: '2026-12-20',
-    createdByUserId: 'user-1',
-    actor: userActor('user-1'),
+    createdByUserId: testId('user-1'),
+    actor: userActor(testId('user-1')),
     now: CREATED,
   });
 
@@ -33,7 +34,10 @@ describe('MilestoneEntity', () => {
 
   it('logs each part an edit changed, at the time of the edit, and no part it left as it was', () => {
     const edited = milestone();
-    edited.edit({ name: ' Launch ', targetDate: '2027-01-10', projectId: 'project-1' }, LATER);
+    edited.edit(
+      { name: ' Launch ', targetDate: '2027-01-10', projectId: testId('project-1') },
+      LATER,
+    );
     expect(edited.updatedAt).toEqual(LATER);
     expect(
       edited.changesToLog.map(({ kind, payload, occurredAt }) => ({ kind, payload, occurredAt })),
@@ -49,7 +53,7 @@ describe('MilestoneEntity', () => {
 
   it('logs a move to another project', () => {
     const moved = milestone();
-    moved.edit({ projectId: 'project-2' }, LATER);
+    moved.edit({ projectId: testId('project-2') }, LATER);
     expect(moved.changesToLog.map((change) => [change.kind, change.payload])).toEqual([
       ['milestone_moved', { from: 'project-1', to: 'project-2' }],
     ]);

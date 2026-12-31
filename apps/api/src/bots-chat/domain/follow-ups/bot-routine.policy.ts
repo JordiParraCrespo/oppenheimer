@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BotRoutineActivity } from '@oppenheimer/shared';
+import type { AutomationId, BotId, BotRoutineActivity, OrganizationId } from '@oppenheimer/shared';
 import type { AutomationRunOutcome, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../messages/bot-message.entity';
@@ -16,7 +16,7 @@ export const WORTH_SAYING = promptText('core/wake-worth-saying');
 
 /** What fired, as a routine's turn opens with it. */
 export interface RoutineFiring {
-  automationId: string;
+  automationId: AutomationId;
   runId: string;
   name: string;
   /**
@@ -31,7 +31,7 @@ export interface RoutineFiring {
  * the turn the first dispatch queued. It names the routine first, so the
  * routine's live turns are found by prefix.
  */
-export function routineSourceKey(automationId: string, runId: string): string {
+export function routineSourceKey(automationId: AutomationId, runId: string): string {
   return `${routinePrefix(automationId)}${runId}`;
 }
 
@@ -75,7 +75,7 @@ export function scheduleSetPrompt(request: string): string {
 export const ROUTINE_QUIET = promptText('routines/wake.quiet');
 
 /** Every turn of one routine's runs begins with this. */
-export function routinePrefix(automationId: string): string {
+export function routinePrefix(automationId: AutomationId): string {
   return `automation-run:${automationId}:`;
 }
 
@@ -135,9 +135,9 @@ export function routineTurn(
 export interface RoutineActivity {
   /** The domain event's id, so a delivery made twice is one line. */
   id: string;
-  organizationId: string;
-  botId: string;
-  automationId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
+  automationId: AutomationId;
   runId: string | null;
   name: string;
   activity: Exclude<BotRoutineActivity, 'ran'>;
@@ -187,7 +187,7 @@ const RATE_LIMITED_SKIPS: readonly string[] = ['automation_rate_limited', 'works
  */
 export function routineFailureLineId(
   eventId: string,
-  automationId: string,
+  automationId: AutomationId,
   reason: string,
   at: Date,
 ): string {

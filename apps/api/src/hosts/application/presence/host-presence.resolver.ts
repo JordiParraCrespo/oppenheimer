@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -45,7 +46,7 @@ export class HostPresenceResolver implements HostPresencePort {
   private readonly recordedInventory = new Map<string, RecordedInventory>();
 
   /** Each host's owner, and when this process last found they may act. */
-  private readonly ownerChecks = new Map<string, { ownerUserId: string; checkedAt: number }>();
+  private readonly ownerChecks = new Map<string, { ownerUserId: UserId; checkedAt: number }>();
 
   constructor(
     @Inject(HOST_REPOSITORY)
@@ -59,7 +60,7 @@ export class HostPresenceResolver implements HostPresencePort {
     private readonly clock: Clock,
   ) {}
 
-  async observe(hostId: string, report: PresenceReport): Promise<PresenceOutcome> {
+  async observe(hostId: HostId, report: PresenceReport): Promise<PresenceOutcome> {
     const now = this.clock.now().toDate();
     const hello = report.connectedAt !== undefined;
     const standing = await this.ownerStanding(hostId, now, hello);
@@ -108,7 +109,7 @@ export class HostPresenceResolver implements HostPresencePort {
    * statement it is; the owner id is remembered, because a host never changes
    * owner.
    */
-  private async ownerStanding(hostId: string, now: Date, hello: boolean): Promise<PresenceOutcome> {
+  private async ownerStanding(hostId: HostId, now: Date, hello: boolean): Promise<PresenceOutcome> {
     const memo = this.ownerChecks.get(hostId);
     if (
       !hello &&
@@ -137,7 +138,7 @@ export class HostPresenceResolver implements HostPresencePort {
     return 'recorded';
   }
 
-  async connectedFrom(hostId: string, address: string, at: Date): Promise<void> {
+  async connectedFrom(hostId: HostId, address: string, at: Date): Promise<void> {
     const found = await this.hosts.findOneByIdForMachine(hostId);
     if (found.isNone() || found.unwrap().isUnpaired) return;
     const host = found.unwrap();
@@ -158,7 +159,7 @@ export class HostPresenceResolver implements HostPresencePort {
     );
   }
 
-  private rememberInventory(hostId: string, recorded: RecordedInventory): void {
+  private rememberInventory(hostId: HostId, recorded: RecordedInventory): void {
     // Re-inserted so the map's order is least recently recorded first.
     this.recordedInventory.delete(hostId);
     this.recordedInventory.set(hostId, recorded);

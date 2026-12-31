@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import type { HostId } from '@oppenheimer/shared';
 import {
   BROWSER_REF_PATTERN,
   BROWSER_SNAPSHOT_PATTERN,
@@ -142,7 +143,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
               maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
             }),
           ),
-        host_id: z.uuid().optional().describe(promptText('browser/tools.use-browser-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('browser/tools.use-browser-host-id')),
       }),
       normalize: async (input, context) => {
         this.refuseUnusable(input, context, true);
@@ -214,7 +219,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
           .max(BROWSER_SUBMIT_DETAILS_MAX)
           .describe(promptText('browser/tools.submit-in-browser-details')),
         confirm: text.describe(promptText('browser/tools.submit-in-browser-confirm')),
-        host_id: z.uuid().optional().describe(promptText('browser/tools.use-browser-host-id')),
+        host_id: z
+          .uuid()
+          .brand<'HostId'>()
+          .optional()
+          .describe(promptText('browser/tools.use-browser-host-id')),
       }),
       normalize: async (input, context) => ({
         ...input,
@@ -246,7 +255,7 @@ export class BotBrowserToolsFactory implements BotToolArea {
   private act(
     call: BrowserCall,
     context: BotToolCallContext & { approvalId?: string },
-    hostId: string,
+    hostId: HostId,
     picture: boolean,
   ): Promise<HostBrowserOutcome> {
     return this.commandBus.execute<UseHostBrowserCommand, HostBrowserOutcome>(

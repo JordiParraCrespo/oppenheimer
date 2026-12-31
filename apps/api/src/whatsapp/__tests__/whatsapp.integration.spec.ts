@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_ACCOUNTS_MAX, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_ACCOUNTS_MAX,
+  WHATSAPP_CHAT_GRANTS_MAX,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { answerAfterUncommitted } from '../../__tests__/uncommitted-write.spec-support';
@@ -51,12 +59,12 @@ describe('whatsapp (integration)', () => {
   let messages: WhatsappMessageRepository;
   let grants: WhatsappChatGrantRepository;
   let known: WhatsappKnownChatRepository;
-  let organizationId: string;
-  let ana: string;
-  let ben: string;
-  let hostId: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
+  let ben: UserId;
+  let hostId: HostId;
 
-  const scopeOf = (user: string, bypass = false): AccessScope => ({
+  const scopeOf = (user: UserId, bypass = false): AccessScope => ({
     userId: user,
     organizationId,
     teamIds: [],
@@ -104,8 +112,8 @@ describe('whatsapp (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -113,8 +121,8 @@ describe('whatsapp (integration)', () => {
     return id;
   }
 
-  async function insertHost(owner: string): Promise<string> {
-    const id = randomUUID();
+  async function insertHost(owner: string): Promise<HostId> {
+    const id = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -124,7 +132,7 @@ describe('whatsapp (integration)', () => {
   }
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -134,7 +142,7 @@ describe('whatsapp (integration)', () => {
     hostId = await insertHost(ana);
   });
 
-  const number = (userId: string, host = hostId) =>
+  const number = (userId: UserId, host = hostId) =>
     WhatsappAccountEntity.link({ organizationId, userId, hostId: host, label: 'Spare' });
 
   function message(
@@ -199,8 +207,8 @@ describe('whatsapp (integration)', () => {
     expect(await grants.findAll(of)).toEqual([]);
   });
 
-  async function insertBot(): Promise<string> {
-    const [{ id }]: { id: string }[] = await dataSource.query(
+  async function insertBot(): Promise<BotId> {
+    const [{ id }]: { id: BotId }[] = await dataSource.query(
       `INSERT INTO bot ("organizationId", "name") VALUES ($1, 'Juno') RETURNING id`,
       [organizationId],
     );
@@ -208,8 +216,8 @@ describe('whatsapp (integration)', () => {
   }
 
   describe('a change of who answers a set of chats', () => {
-    let of: { organizationId: string; accountId: string };
-    const allowed = (chatId: string, botId: string | null = null) =>
+    let of: { organizationId: OrganizationId; accountId: string };
+    const allowed = (chatId: string, botId: BotId | null = null) =>
       WhatsappChatGrantEntity.allow({
         ...of,
         chatId,
@@ -234,15 +242,13 @@ describe('whatsapp (integration)', () => {
       for (const grant of [gone, moved]) await grants.insert(grant, WHATSAPP_CHAT_GRANTS_MAX);
       const bot = await insertBot();
       moved.answerAs(bot, new Date());
-      const changes = (botId: string) => ({
+      const changes = (botId: BotId) => ({
         delete: [gone],
         save: [moved],
         insert: [allowed('3@s.whatsapp.net', bot), allowed('4@s.whatsapp.net', botId)],
       });
 
-      await expect(
-        grants.route(of, changes(randomUUID()), WHATSAPP_CHAT_GRANTS_MAX),
-      ).rejects.toThrow();
+      await expect(grants.route(of, changes(newId()), WHATSAPP_CHAT_GRANTS_MAX)).rejects.toThrow();
       let now = await standing();
       expect([...now.keys()].sort()).toEqual(['1@s.whatsapp.net', '2@s.whatsapp.net']);
       expect(now.get('2@s.whatsapp.net')?.botId).toBeNull();
@@ -387,7 +393,7 @@ describe('whatsapp (integration)', () => {
         await Promise.all([
           grants.route(
             of,
-            { delete: [], save: [], insert: chats.map((c) => allowed(c, one)) },
+            { delete: [], save: [], insert: chats.map((c) => allowed(c, testId(one))) },
             WHATSAPP_CHAT_GRANTS_MAX,
           ),
           grants.route(
@@ -395,7 +401,7 @@ describe('whatsapp (integration)', () => {
             {
               delete: [],
               save: [],
-              insert: [...chats].reverse().map((c) => allowed(c, two)),
+              insert: [...chats].reverse().map((c) => allowed(c, testId(two))),
             },
             WHATSAPP_CHAT_GRANTS_MAX,
           ),
@@ -482,7 +488,7 @@ describe('whatsapp (integration)', () => {
     // A full person takes no room from anyone else.
     expect(await accounts.insert(number(ben), 2)).toBe('inserted');
     // Nor do those of one workspace take room in another.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
       [organizationId, `other-${organizationId.slice(0, 8)}`],
@@ -580,7 +586,7 @@ describe('whatsapp (integration)', () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
@@ -617,7 +623,7 @@ describe('whatsapp (integration)', () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
@@ -689,7 +695,7 @@ describe('whatsapp (integration)', () => {
   // transcript written onto another number's row, or a NUL in one failing the turn.
   it('keeps a voice note’s first transcript, on that number’s row alone', async () => {
     const mine = number(ana);
-    const theirs = number(ana, randomUUID());
+    const theirs = number(ana, newId());
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
     const [note] = await messages.insertMany([
@@ -852,7 +858,10 @@ describe('whatsapp (integration)', () => {
       }
 
       /** The same number, asked for from a workspace that does not hold it. */
-      const elsewhere = (ref: { accountId: string }) => ({ ...ref, organizationId: randomUUID() });
+      const elsewhere = (ref: { accountId: string }) => ({
+        ...ref,
+        organizationId: newId<OrganizationId>(),
+      });
 
       it('keeps the highest ids past the cap, a batch at a time, in that account alone', async () => {
         const { mine, other, ref } = await twoAccounts();
@@ -953,11 +962,11 @@ describe('whatsapp (integration)', () => {
   describe('the owner’s chat', () => {
     const OWNER = '34600999888@s.whatsapp.net';
     let mine: WhatsappAccountEntity;
-    let defaultBot: string;
-    let shop: string;
+    let defaultBot: BotId;
+    let shop: BotId;
 
-    async function insertBot(name: string): Promise<string> {
-      const id = randomUUID();
+    async function insertBot(name: string): Promise<BotId> {
+      const id = newId<BotId>();
       await dataSource.query(
         `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, $3)`,
         [id, organizationId, name],
@@ -988,7 +997,7 @@ describe('whatsapp (integration)', () => {
           chatId: stored.chatId,
           messageRowId: stored.id,
           seq: stored.seq,
-          botId: place.botId ?? '',
+          botId: place.botId ?? testId(''),
           conversationStartsAt: place.startsAt,
           startsHere: place.startsAt === stored.seq,
           command: 'message',

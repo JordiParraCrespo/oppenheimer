@@ -1,3 +1,5 @@
+import type { SessionId } from '@oppenheimer/shared';
+
 /// <reference types="multer" />
 
 import {
@@ -86,7 +88,7 @@ export class PasteSessionImageHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async paste(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: PasteSessionImageRequest,
   ): Promise<void> {

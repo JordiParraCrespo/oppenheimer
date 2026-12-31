@@ -13,6 +13,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { NoPolicy } from '@oppenheimer/backend-authz';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import type { Response } from 'express';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import { CurrentHost } from '../../../hosts/decorators/current-host.decorator';
@@ -58,8 +59,8 @@ export class FindBotHomeHttpController {
     code: 'BOTS_001',
   })
   async find(
-    @CurrentHost() hostId: string,
-    @Param('botId', ParseUUIDPipe) botId: string,
+    @CurrentHost() hostId: HostId,
+    @Param('botId', ParseUUIDPipe) botId: BotId,
     @Headers('if-none-match') ifNoneMatch: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile | undefined> {

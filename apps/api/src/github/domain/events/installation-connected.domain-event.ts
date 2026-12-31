@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Raised when a workspace claims a GitHub App installation.
@@ -8,7 +9,7 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * scope of its own to do it.
  */
 export class InstallationConnectedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly githubInstallationId: number;
   readonly accountLogin: string;
 

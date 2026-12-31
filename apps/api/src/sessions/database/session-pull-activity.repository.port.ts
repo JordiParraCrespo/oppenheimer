@@ -1,6 +1,8 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
+
 /** A workspace's sessions over a span of time, on some repositories. */
 export interface SessionPullWindow {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The span's first instant, included. */
   from: Date;
   /** Its last instant, included. */
@@ -18,14 +20,14 @@ export interface FollowedPull {
 
 /** One time a session stopped or was closed, as its log has it. */
 export interface SessionEnding {
-  sessionId: string;
+  sessionId: SessionId;
   kind: 'session.stopped' | 'session.closed';
   occurredAt: Date;
 }
 
 /** When a session was created: the start a review's duration is timed from. */
 export interface SessionStart {
-  sessionId: string;
+  sessionId: SessionId;
   createdAt: Date;
 }
 
@@ -48,7 +50,10 @@ export interface SessionPullActivityReader {
    * Every stop and close the logs of these sessions hold, oldest first;
    * sessions of another workspace, and unknown ids, have none.
    */
-  endings(organizationId: string, sessionIds: readonly string[]): Promise<SessionEnding[]>;
+  endings(
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
+  ): Promise<SessionEnding[]>;
   /** When each of these sessions was created; another workspace's, and unknown ids, are left out. */
-  starts(organizationId: string, sessionIds: readonly string[]): Promise<SessionStart[]>;
+  starts(organizationId: OrganizationId, sessionIds: readonly SessionId[]): Promise<SessionStart[]>;
 }

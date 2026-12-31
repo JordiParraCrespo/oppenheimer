@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { I18nService } from '@oppenheimer/backend-i18n';
+import type { UserId } from '@oppenheimer/shared';
 import type { UserRepositoryPort } from '../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../users/user.di-tokens';
 import type { UserSettingsRepositoryPort } from '../database/user-settings.repository.port';
@@ -29,7 +30,7 @@ export class LocaleResolver {
     private readonly users: UserRepositoryPort,
   ) {}
 
-  async resolveForRecipient(userId: string): Promise<ResolvedLocale> {
+  async resolveForRecipient(userId: UserId): Promise<ResolvedLocale> {
     const found = await this.settings.findOneById(userId);
     return this.resolved(found.isSome() ? found.unwrap().locale : null);
   }

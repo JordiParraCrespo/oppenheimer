@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The bot's goal tools. What breaks this: a continuation
  * offered `set_goal`, which would let a goal renew itself forever; a goal
@@ -25,8 +26,8 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function open(objective = 'Triage the bugs'): BotGoalEntity {
   return BotGoalEntity.set({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     originTurnId: 'turn-0',
     objective,
     tokenBudget: null,
@@ -74,9 +75,9 @@ function setup(
     CALL_CLOCK,
   );
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

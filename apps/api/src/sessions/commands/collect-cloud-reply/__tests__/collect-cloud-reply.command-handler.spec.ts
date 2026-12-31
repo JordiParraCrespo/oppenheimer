@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { CloudChatReply } from '../../../database/session-cloud-chat.repository.port';
@@ -25,11 +26,11 @@ describe('CollectCloudReplyCommandHandler', () => {
 
   function setup(found = true) {
     const session = WorkSessionEntity.requestCloud({
-      id: 'session-1',
+      id: testId('session-1'),
       cloudRun: null,
-      organizationId: 'org-1',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
+      organizationId: testId('org-1'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
       slug: 'calm-heron-3f9a7k',
       agent: 'claude-code',
       idempotencyKey: null,
@@ -50,7 +51,7 @@ describe('CollectCloudReplyCommandHandler', () => {
     const ask = (waitSeconds: number) =>
       handler.execute(
         new CollectCloudReplyCommand({
-          scope: emptyScope('user-1', 'org-1'),
+          scope: emptyScope(testId('user-1'), testId('org-1')),
           cloudSessionId: 'session_01',
           waitSeconds,
         }),

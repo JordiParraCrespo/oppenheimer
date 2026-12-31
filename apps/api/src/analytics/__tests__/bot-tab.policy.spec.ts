@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type BotTabDecisionFigures,
   type BotTabRuns,
@@ -12,7 +13,7 @@ import {
 const DAYS = ['2026-12-05', '2026-12-06', '2026-12-07'];
 
 const usage = (over: Partial<BotTabUsage> = {}): BotTabUsage => ({
-  botId: 'b1',
+  botId: testId('b1'),
   day: '2026-12-06',
   origin: 'message',
   status: 'completed',
@@ -27,7 +28,7 @@ const usage = (over: Partial<BotTabUsage> = {}): BotTabUsage => ({
 });
 
 const card = (over: Partial<BotTabToolDecisions> = {}): BotTabToolDecisions => ({
-  botId: 'b1',
+  botId: testId('b1'),
   kind: 'approval',
   tool: 'run_command',
   asked: 3,
@@ -49,10 +50,10 @@ const range = (over: Partial<BotTabDecisionFigures> = {}): BotTabDecisionFigures
 
 const run = (over: Partial<BotTabRuns> = {}): BotTabRuns => ({
   day: '2026-12-06',
-  automationId: 'a1',
+  automationId: testId('a1'),
   automationName: 'Morning brief',
   runTarget: 'bot',
-  botId: 'b1',
+  botId: testId('b1'),
   deleted: false,
   status: 'completed',
   skipReason: null,
@@ -211,7 +212,7 @@ describe('the Bots tab', () => {
         run({ status: 'skipped', skipReason: 'overlapping', runs: 1 }),
         run({ status: 'expired', runs: 1 }),
         run({
-          automationId: 'a2',
+          automationId: testId('a2'),
           automationName: 'Nightly tests',
           runTarget: 'session',
           botId: null,
@@ -243,7 +244,7 @@ describe('the Bots tab', () => {
   });
 
   it('keeps a row for a bot the workspace no longer has, with no name', () => {
-    const { rows } = tab({ usage: [usage({ botId: 'gone' })] });
+    const { rows } = tab({ usage: [usage({ botId: testId('gone') })] });
     expect(rows).toMatchObject([{ botId: 'gone', name: null, turns: 1, endedWell: 1 }]);
   });
 });

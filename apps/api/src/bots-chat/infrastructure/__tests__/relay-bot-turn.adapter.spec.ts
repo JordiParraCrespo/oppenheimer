@@ -1,4 +1,6 @@
 import { Duration } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import type {
@@ -38,7 +40,7 @@ import {
  * `internal/host/adapters/linkhandler/bot_turn_test.go`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const START: HostTurnStart = {
   hostId: HOST,
   home: 'bot-1',

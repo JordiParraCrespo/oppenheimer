@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SessionTranscriptEntry } from '@oppenheimer/shared';
+import type { HostId, SessionId, SessionTranscriptEntry } from '@oppenheimer/shared';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import {
@@ -71,8 +71,8 @@ export class SessionConversationResolver {
   }
 
   private async readHost(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     due: ConversationDue,
   ): Promise<ConversationRead | null> {
     const end = await this.transcripts.read(hostId, sessionId, { limit: HOST_TAIL_ENTRIES });

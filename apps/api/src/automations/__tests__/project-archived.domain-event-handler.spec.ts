@@ -1,6 +1,8 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../projects/domain/project.entity';
 import { ProjectArchivedPausesAutomationsDomainEventHandler } from '../application/event-handlers/project-archived.domain-event-handler';
@@ -15,14 +17,17 @@ const NOW = new Date('2026-12-30T10:00:00Z');
  * can be minutes late, and a project can be restored: what breaks this is a late
  * delivery pausing again what the owner restored and resumed. Synthetic data.
  */
-const EVENT = { aggregateId: 'project-1', organizationId: 'org-1' };
+const EVENT = {
+  aggregateId: testId<ProjectId>('project-1'),
+  organizationId: testId<OrganizationId>('org-1'),
+};
 
 function setup(
   found: AutomationEntity[],
   { restored = false, refuses }: { restored?: boolean; refuses?: string } = {},
 ) {
   const project = ProjectEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     name: 'Apollo',
     slug: 'apollo',
     repositories: [],
@@ -75,7 +80,7 @@ describe('ProjectArchivedPausesAutomationsDomainEventHandler', () => {
 
   it('pauses the rest when one cannot be saved, and fails so the event is delivered again', async () => {
     const { handler, automations } = setup(
-      [sessionAutomation({}, 'a1'), sessionAutomation({}, 'a2')],
+      [sessionAutomation({}, testId('a1')), sessionAutomation({}, testId('a2'))],
       { refuses: 'a1' },
     );
 

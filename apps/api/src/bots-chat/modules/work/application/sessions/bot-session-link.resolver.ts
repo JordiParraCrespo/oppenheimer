@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { SessionId } from '@oppenheimer/shared';
 import { type BotToolCallContext, inChannel } from '../../../../application/tools/bot-tool.factory';
 import { sessionLink } from '../../domain/sessions/bot-session-link.policy';
 
@@ -13,12 +14,12 @@ export class BotSessionLinkResolver {
   constructor(private readonly config: ConfigService) {}
 
   /** The session's console page. */
-  link(sessionId: string): string {
+  link(sessionId: SessionId): string {
     return sessionLink(this.config.getOrThrow<string>('app.frontendUrl'), sessionId);
   }
 
   /** The link the bot must write itself, on a channel turn; null where the console draws its button. */
-  forTurn(context: BotToolCallContext, sessionId: string): string | null {
+  forTurn(context: BotToolCallContext, sessionId: SessionId): string | null {
     return inChannel(context) ? this.link(sessionId) : null;
   }
 }

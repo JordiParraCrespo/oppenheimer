@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { AuthModule } from '../../auth/auth.module';
 import { isHostCredential } from '../../auth/domain/scope-context.types';
@@ -22,7 +23,7 @@ const assertions: HostAssertionPort = {
   recognises: (bearer) => bearer.split('.').length === 3,
   verify: async (assertion) => {
     if (assertion !== ASSERTION) throw new Error('the double refuses anything else');
-    return { hostId: 'host-1', expiresAt: EXPIRES_AT, unpaired: false };
+    return { hostId: testId('host-1'), expiresAt: EXPIRES_AT, unpaired: false };
   },
 };
 

@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { artifactRepositoryFake } from '../../../../artifacts/__tests__/artifacts-ports.spec-support';
 import { automationRunRepositoryFake } from '../../../../automations/__tests__/automations-ports.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
@@ -11,8 +13,8 @@ import { FindBotAnalyticsQuery } from '../find-bot-analytics.query';
 import { FindBotAnalyticsQueryHandler } from '../find-bot-analytics.query-handler';
 
 const SCOPE = {
-  organizationId: 'org-1',
-  userId: 'user-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  userId: testId<UserId>('user-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -26,7 +28,7 @@ const NO_CARDS = {
   p75DecideMs: null,
 };
 
-const turnsOf = (botId: string, turns: number): BotUsageHour => ({
+const turnsOf = (botId: BotId, turns: number): BotUsageHour => ({
   botId,
   hourStart: Date.parse('2026-12-05T09:00:00Z'),
   day: '2026-12-05',
@@ -47,8 +49,8 @@ const turnsOf = (botId: string, turns: number): BotUsageHour => ({
 describe('FindBotAnalyticsQueryHandler', () => {
   it('answers the range, its days, and each bot by the name the workspace gives it', async () => {
     const usageByHour = vi.fn<BotLedgerReader['usageByHour']>(async () => [
-      turnsOf('ada', 2),
-      turnsOf('deleted', 1),
+      turnsOf(testId('ada'), 2),
+      turnsOf(testId('deleted'), 1),
     ]);
     const ledger: BotLedgerReader = {
       usageByHour,

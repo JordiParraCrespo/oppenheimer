@@ -1,5 +1,11 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { SessionShareViewer } from '../domain/session-share.entity';
+
+/** The guard put the account there, so its id is a string of ours when it has one. */
+function isUserId(value: unknown): value is UserId {
+  return typeof value === 'string';
+}
 
 /**
  * Who is opening a shared session: the signed-in account
@@ -12,7 +18,7 @@ export const CurrentShareViewer = createParamDecorator(
     const user = ctx.switchToHttp().getRequest<{ user?: unknown }>().user;
     if (!user || typeof user !== 'object') return null;
     const { id, email, emailVerified } = user as Record<string, unknown>;
-    if (typeof id !== 'string' || typeof email !== 'string') return null;
+    if (!isUserId(id) || typeof email !== 'string') return null;
     return { userId: id, email, emailVerified: emailVerified === true };
   },
 );

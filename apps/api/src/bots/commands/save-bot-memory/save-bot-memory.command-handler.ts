@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
+import { BOT_MEMORY_FACTS_MAX, type BotId } from '@oppenheimer/shared';
 import {
   BotMemoryConflictError,
   BotMemoryFullError,
@@ -20,9 +19,7 @@ import { SaveBotMemoryCommand } from './save-bot-memory.command';
  * touched, or none. What the bot learned meanwhile in other lines stays.
  */
 @CommandHandler(SaveBotMemoryCommand)
-export class SaveBotMemoryCommandHandler
-  implements ICommandHandler<SaveBotMemoryCommand, AggregateID>
-{
+export class SaveBotMemoryCommandHandler implements ICommandHandler<SaveBotMemoryCommand, BotId> {
   constructor(
     private readonly lookup: BotLookupResolver,
     @Inject(BOT_MEMORY_FACT_REPOSITORY)
@@ -30,7 +27,7 @@ export class SaveBotMemoryCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute({ scope, botId, save }: SaveBotMemoryCommand): Promise<AggregateID> {
+  async execute({ scope, botId, save }: SaveBotMemoryCommand): Promise<BotId> {
     const bot = await this.lookup.bot(scope, botId);
     const by = {
       organizationId: bot.organizationId,

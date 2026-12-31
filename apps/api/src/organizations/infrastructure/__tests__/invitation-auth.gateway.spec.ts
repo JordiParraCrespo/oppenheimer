@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 
 const api = vi.hoisted(() => ({
   createInvitation: vi.fn(),
@@ -42,7 +43,7 @@ describe('InvitationAuthGateway', () => {
 
   it('invites a member forwarding email, role and teamId', async () => {
     api.createInvitation.mockResolvedValue(invitation);
-    const result = await gateway.invite(headers, 'org1', {
+    const result = await gateway.invite(headers, testId('org1'), {
       email: 'invitee@x.com',
       role: 'member',
       teamId: 'team1',
@@ -82,7 +83,7 @@ describe('InvitationAuthGateway', () => {
 
   it("lists an organization's pending invitations", async () => {
     api.listInvitations.mockResolvedValue([invitation, { ...invitation, status: 'canceled' }]);
-    const result = await gateway.listForOrganization(headers, 'org1');
+    const result = await gateway.listForOrganization(headers, testId('org1'));
     expect(result).toHaveLength(1);
     expect(api.listInvitations).toHaveBeenCalledWith(
       expect.objectContaining({ query: { organizationId: 'org1' } }),

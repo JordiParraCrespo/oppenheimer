@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type OrganizationId,
   SYNTHESIS_MODELS,
   type SynthesisProvider,
   synthesisVoiceFor,
@@ -50,7 +51,7 @@ export class VoiceSynthesisResolver {
   ) {}
 
   async speak(
-    organizationId: string,
+    organizationId: OrganizationId,
     text: string,
     now: Date,
     settings: SynthesisSettings,

@@ -2,6 +2,7 @@ import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { EmailJobMapper } from '../infrastructure/email-job.mapper';
 
 const i18n = new I18nService({
@@ -137,7 +138,7 @@ describe('EmailJobMapper', () => {
     const params = mapper.toHostPaired(
       {
         to: 'jordi@example.com',
-        userId: 'u1',
+        userId: testId('u1'),
         hostId: 'host-1',
         hostName: 'Dev box',
         hostname: 'devbox.local',
@@ -181,7 +182,7 @@ describe('EmailJobMapper', () => {
     const params = mapper.toHostNetworkChanged(
       {
         to: 'jordi@example.com',
-        userId: 'u1',
+        userId: testId('u1'),
         hostId: 'host-1',
         hostName: 'optimus',
         fromNetwork: {

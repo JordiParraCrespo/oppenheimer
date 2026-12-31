@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 /**
  * An organization as the app reads it: Better Auth's `organization` row. A
  * read model — Better Auth writes the row, so there is no aggregate behind it
@@ -16,7 +18,7 @@ export interface Organization {
 export interface Workspace {
   id: string;
   name: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   createdAt: Date;
   updatedAt: Date | null;
 }
@@ -25,6 +27,6 @@ export interface Workspace {
 export interface WorkspaceMember {
   id: string;
   teamId: string;
-  userId: string;
+  userId: UserId;
   createdAt: Date;
 }

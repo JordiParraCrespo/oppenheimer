@@ -5,6 +5,7 @@ import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { LlmError, LlmService } from '@oppenheimer/backend-llm';
 import { Option } from 'oxide.ts';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import type {
   UtilityLlm,
   UtilityLlmPort,
@@ -38,11 +39,11 @@ import type {
 type NameSource = WorkSessionProps['nameSource'];
 
 const session = (nameSource: NameSource = null) =>
-  storedSession('session-1', { name: 'Fix the bug', nameSource });
+  storedSession(testId('session-1'), { name: 'Fix the bug', nameSource });
 
 /** A Claude Code cloud session whose chat its hook sends here. */
 const cloudSession = (nameSource: NameSource = 'model') =>
-  storedSession('session-1', {
+  storedSession(testId('session-1'), {
     name: 'Fix the bug',
     nameSource,
     hostId: null,
@@ -134,7 +135,7 @@ function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
 const agentObserved = (state: string) =>
   WorkSessionEventEntity.createNew({
     occurredAt: new Date(),
-    sessionId: 'session-1',
+    sessionId: testId('session-1'),
     seq: 1,
     idempotencyKey: 'run-1:1',
     source: 'runner',

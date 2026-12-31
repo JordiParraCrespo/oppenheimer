@@ -1,12 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { DelegatedSessionAdapter } from '../infrastructure/delegated-session.adapter';
 
 interface SessionRow {
   token: string;
-  userId: string;
+  userId: UserId;
   userAgent: string;
   createdAt: Date;
   expiresAt: Date;
@@ -48,7 +50,7 @@ function fakeAdapter() {
   let minted = 0;
   createSession.mockImplementation(
     async (
-      userId: string,
+      userId: UserId,
       dontRememberMe?: boolean,
       override?: Record<string, unknown>,
       overrideAll?: boolean,
@@ -73,7 +75,7 @@ function fakeAdapter() {
   );
 
   listSessions.mockImplementation(
-    async (userId: string, options?: { onlyActiveSessions?: boolean }) =>
+    async (userId: UserId, options?: { onlyActiveSessions?: boolean }) =>
       rows.filter(
         (row) =>
           row.userId === userId &&
@@ -88,7 +90,7 @@ function fakeAdapter() {
 
 const OPTIONS = {
   credentialId: 'cred-1',
-  userId: 'user-1',
+  userId: testId<UserId>('user-1'),
   label: 'oppenheimer-api-token/abc',
 };
 
@@ -199,7 +201,7 @@ describe('DelegatedSessionAdapter', () => {
     // someone out of their laptop every nine minutes.
     rows.push({
       token: 'browser-session',
-      userId: 'user-1',
+      userId: testId('user-1'),
       userAgent: 'Mozilla/5.0',
       createdAt: START.toDate(),
       expiresAt: START.add(Duration.days(7)).toDate(),
@@ -237,7 +239,7 @@ describe('DelegatedSessionAdapter', () => {
     await service.resolveSessionToken({ ...OPTIONS, credentialId: 'cred-2' });
     expect(createSession).toHaveBeenCalledTimes(2);
 
-    await service.invalidateForUser('user-1');
+    await service.invalidateForUser(testId('user-1'));
 
     expect(await service.resolveSessionToken(OPTIONS)).toBe('session-token-3');
     expect(await service.resolveSessionToken({ ...OPTIONS, credentialId: 'cred-2' })).toBe(
@@ -247,10 +249,10 @@ describe('DelegatedSessionAdapter', () => {
   });
 
   it('leaves another user’s cached sessions alone', async () => {
-    const other = { ...OPTIONS, credentialId: 'cred-9', userId: 'user-2' };
+    const other = { ...OPTIONS, credentialId: 'cred-9', userId: testId<UserId>('user-2') };
     await service.resolveSessionToken(other);
 
-    await service.invalidateForUser('user-1');
+    await service.invalidateForUser(testId('user-1'));
 
     expect(await service.resolveSessionToken(other)).toBe('session-token-1');
     expect(createSession).toHaveBeenCalledTimes(1);

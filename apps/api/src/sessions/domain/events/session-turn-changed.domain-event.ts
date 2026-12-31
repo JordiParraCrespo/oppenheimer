@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { TurnOrigin, TurnState } from '../transcript/session-turn.policy';
 
 /**
@@ -7,8 +8,8 @@ import type { TurnOrigin, TurnState } from '../transcript/session-turn.policy';
  * a Slack thread) is to hear that the work finished, without reading this
  * module's tables; nothing subscribes yet.
  */
-export class SessionTurnChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionTurnChangedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   readonly turn: number;
   readonly origin: TurnOrigin;
   readonly from: TurnState | null;

@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 
 export class AcknowledgeBotCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
 
   constructor(props: CommandProps<AcknowledgeBotCommand>) {
     super(props);

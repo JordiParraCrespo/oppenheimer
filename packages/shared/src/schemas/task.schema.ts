@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
 import { timeZoneSchema } from './automation.schema.js';
+import { projectIdSchema, sessionIdSchema, taskIdSchema } from './ids.js';
 import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
@@ -89,7 +90,7 @@ export const createTaskSchema = z
     title: taskTitleSchema,
     notes: taskNotesSchema.optional(),
     status: taskStatusSchema.default('todo'),
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     milestoneId: uuidSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     dueTime: timeOfDaySchema.nullable().optional(),
@@ -112,7 +113,7 @@ export const updateTaskSchema = z
   .object({
     title: taskTitleSchema.optional(),
     notes: taskNotesSchema.optional(),
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     milestoneId: uuidSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     dueTime: timeOfDaySchema.nullable().optional(),
@@ -145,7 +146,7 @@ export type UpdateTaskDto = z.infer<typeof updateTaskSchema>;
 export const moveTaskSchema = z
   .object({
     status: taskStatusSchema,
-    afterTaskId: uuidSchema.nullable().optional(),
+    afterTaskId: taskIdSchema.nullable().optional(),
     position: z.literal('end').optional(),
     expectedVersion: expectedVersionSchema.optional(),
   })
@@ -232,9 +233,9 @@ const ianaTimeZoneSchema = timeZoneSchema.refine(
  */
 export const listTasksQuerySchema = z
   .object({
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     milestoneId: uuidSchema.optional(),
-    sessionId: uuidSchema.optional(),
+    sessionId: sessionIdSchema.optional(),
     dueFrom: calendarDateSchema.optional(),
     dueTo: calendarDateSchema.optional(),
     status: z
@@ -285,7 +286,7 @@ export const findTaskColumnQuerySchema = z.object({
   projectIds: z
     .preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
-      z.array(uuidSchema).min(1).max(TASK_COLUMN_PROJECTS_MAX),
+      z.array(projectIdSchema).min(1).max(TASK_COLUMN_PROJECTS_MAX),
     )
     .optional(),
   milestoneId: uuidSchema.optional(),
@@ -324,7 +325,7 @@ function milestoneDatesInOrder(value: { startDate?: string | null; targetDate?: 
 export const createMilestoneSchema = z
   .object({
     name: milestoneNameSchema,
-    projectId: uuidSchema,
+    projectId: projectIdSchema,
     startDate: calendarDateSchema.nullable().optional(),
     targetDate: calendarDateSchema.nullable().optional(),
   })
@@ -339,7 +340,7 @@ export type CreateMilestoneDto = z.infer<typeof createMilestoneSchema>;
 export const updateMilestoneSchema = z
   .object({
     name: milestoneNameSchema.optional(),
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     startDate: calendarDateSchema.nullable().optional(),
     targetDate: calendarDateSchema.nullable().optional(),
     expectedVersion: expectedVersionSchema.optional(),
@@ -363,12 +364,12 @@ export const MILESTONES_QUERY_MAX = 200;
  * case-insensitive and literally (`%` and `_` are letters, not wildcards).
  */
 export const listMilestonesQuerySchema = z.object({
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
   // The board's Project facet, picked one by one: a comma-separated list.
   projectIds: z
     .preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
-      z.array(uuidSchema).min(1).max(TASK_COLUMN_PROJECTS_MAX),
+      z.array(projectIdSchema).min(1).max(TASK_COLUMN_PROJECTS_MAX),
     )
     .optional(),
   // A NUL can come in a query string and Postgres refuses it in a text parameter.

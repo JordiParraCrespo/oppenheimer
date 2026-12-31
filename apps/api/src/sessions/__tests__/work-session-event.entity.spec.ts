@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../domain/work-session-event.entity';
 import { WorkSessionEventResponseMapper } from '../dtos/work-session-event-response.mapper';
@@ -8,7 +9,7 @@ const TAKEN = new Date('2026-12-07T09:00:05Z');
 
 const interacted = (recordedAt?: Date) =>
   WorkSessionEventEntity.createNew({
-    sessionId: 'session-1',
+    sessionId: testId('session-1'),
     seq: 1,
     idempotencyKey: 'key-1',
     source: 'api',
@@ -28,10 +29,10 @@ describe('a session log entry', () => {
   // What breaks this: the session's last change read off the runner's clock, or not moved at all.
   it('changes its session when it was taken, not when it happened', () => {
     const work = WorkSessionEntity.request({
-      organizationId: 'org-1',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });

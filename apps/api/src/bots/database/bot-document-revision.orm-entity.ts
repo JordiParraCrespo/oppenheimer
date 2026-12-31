@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { BOT_AUTHORS, BOT_DOCUMENT_MAX, BOT_REVISION_NOTE_MAX } from '@oppenheimer/shared';
 import {
   Check,
@@ -29,10 +30,10 @@ export class BotDocumentRevisionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   name!: string;
@@ -47,7 +48,7 @@ export class BotDocumentRevisionOrmEntity {
   author!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  authorUserId!: string | null;
+  authorUserId!: UserId | null;
 
   @Column({ type: 'varchar', length: BOT_REVISION_NOTE_MAX, default: '' })
   note!: string;

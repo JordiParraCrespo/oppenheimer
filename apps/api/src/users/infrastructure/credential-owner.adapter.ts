@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { AuthErrors } from '../../auth/domain/auth.errors';
 import type { CredentialOwner } from '../../auth/domain/scope-context.types';
@@ -22,7 +23,7 @@ export class UserCredentialOwnerAdapter implements CredentialOwnerPort {
     private readonly clock: Clock,
   ) {}
 
-  async findActiveOwner(userId: string): Promise<CredentialOwner | null> {
+  async findActiveOwner(userId: UserId): Promise<CredentialOwner | null> {
     const found = await this.users.findOneById(userId);
     if (found.isNone()) return null;
 
@@ -32,7 +33,7 @@ export class UserCredentialOwnerAdapter implements CredentialOwnerPort {
     return CredentialOwnerMapper.toCredentialOwner(owner);
   }
 
-  async requireActiveOwner(userId: string): Promise<CredentialOwner> {
+  async requireActiveOwner(userId: UserId): Promise<CredentialOwner> {
     const owner = await this.findActiveOwner(userId);
     if (!owner) throw new AppError(AuthErrors.INVALID_CREDENTIAL);
     return owner;

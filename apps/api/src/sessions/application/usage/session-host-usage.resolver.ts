@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { HostUsagePort } from '../../../hosts/application/overview/host-usage.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
@@ -18,7 +19,7 @@ export class SessionHostUsage implements HostUsagePort {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  countRunningSessions(hostIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  countRunningSessions(hostIds: readonly HostId[]): Promise<ReadonlyMap<string, number>> {
     return this.sessions.countRunningByHost(hostIds);
   }
 }

@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A follow-up's due job against the row as it is: a look claims its count
  * and stages the next job before its turn is queued, a job delivered twice
@@ -65,7 +66,7 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnFollowUpCommandHandler(
@@ -83,8 +84,8 @@ function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   ): Promise<FollowUpJob> {
     const now = CALL_AT;
     const followUp = BotFollowUpEntity.start({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-1',
       conversationId: 'bot-1',
       target: 'staging.example.com/health',

@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { BotAuthor, BotMemoryScope, BotMemoryTier } from '@oppenheimer/shared';
+import type { BotAuthor, BotId, BotMemoryScope, BotMemoryTier } from '@oppenheimer/shared';
 
 export class CreateBotMemoryFactCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly content: string;
   readonly tier?: BotMemoryTier;
   /** Who it is for; called `memoryScope` beside the caller's access `scope`. */

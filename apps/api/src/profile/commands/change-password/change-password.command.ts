@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * Carries the request headers because Better Auth resolves *which* session is
@@ -7,7 +8,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  */
 export class ChangePasswordCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly userId: string;
+  readonly userId: UserId;
   readonly currentPassword: string;
   readonly newPassword: string;
   readonly revokeOtherSessions: boolean;

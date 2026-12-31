@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration } from '@oppenheimer/backend-core';
-import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  botDefaultModel,
+  botFormSpecSchema,
+  type OrganizationId,
+  type Scope,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupResolverFake } from '../../../../bots/__tests__/bots-collaborators.spec-support';
 import {
   modelProviderCredentialRepositoryFake,
@@ -51,8 +59,8 @@ import { SendBotMessageCommandHandler } from '../send-bot-message.command-handle
  * refused before anything is written.
  */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -72,7 +80,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',
@@ -211,7 +219,7 @@ function setup(
 
 const send = (
   handler: SendBotMessageCommandHandler,
-  botId: string,
+  botId: BotId,
   timeZone: string | null = null,
   credentialScopes: Scope[] | null = null,
   attachmentIds: string[] = [],
@@ -396,8 +404,8 @@ describe('SendBotMessageCommandHandler', () => {
 
   it('cancels the continuation the goal a /goal replaced left waiting', async () => {
     const replaced = BotGoalEntity.set({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Triage the bugs',
       tokenBudget: null,
@@ -436,8 +444,8 @@ describe('SendBotMessageCommandHandler', () => {
   it('cancels the run the loop a /loop replaced left waiting', async () => {
     const replacedLoop = BotLoopEntity.set(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         originTurnId: 'turn-0',
         prompt: 'watch PR 42',
         intervalMinutes: null,

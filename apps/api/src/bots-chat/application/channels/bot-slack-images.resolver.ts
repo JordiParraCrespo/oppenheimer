@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { BOT_IMAGE_MAX_BYTES, type BotAttachment } from '@oppenheimer/shared';
+import {
+  BOT_IMAGE_MAX_BYTES,
+  type BotAttachment,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
 import type { SlackImage } from '../../../slack/domain/slack-inbound.policy';
 import {
@@ -15,10 +21,10 @@ import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.polic
 
 /** Where the images came from and who shared them: the owner, through the bot's Slack app. */
 export interface BotSlackImagesSource {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   slackAccountId: string;
-  ownerUserId: string;
+  ownerUserId: UserId;
   images: readonly SlackImage[];
 }
 

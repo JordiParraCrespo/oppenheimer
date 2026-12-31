@@ -1,3 +1,5 @@
+import type { HostId, UserId } from '@oppenheimer/shared';
+
 /**
  * Which hosts share a claude.ai account, read off each host's last inventory
  * (`claudeAccount`, the account its `claude` is signed in as). A Claude Code
@@ -10,5 +12,5 @@ export interface HostClaudeAccountsPort {
    * itself first, then those `ownerUserId` owns. Empty when `hostId` is gone,
    * unpaired, or signed in to no account.
    */
-  signedInLike(hostId: string, ownerUserId: string): Promise<string[]>;
+  signedInLike(hostId: HostId, ownerUserId: UserId): Promise<HostId[]>;
 }

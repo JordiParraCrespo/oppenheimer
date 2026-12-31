@@ -3,6 +3,7 @@ import {
   type CiFindingFlake,
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
+  type SessionId,
 } from '@oppenheimer/shared';
 import { addCalendarDays, calendarDayIn, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
@@ -378,7 +379,7 @@ export function agentFunnelOf(
 
 /** One stop or close in a session's log. */
 export interface SessionEndingFact {
-  sessionId: string;
+  sessionId: SessionId;
   occurredAt: Date;
 }
 
@@ -410,7 +411,7 @@ export interface ReviewSessionSummary {
 
 /** The period's review sessions, with each one's time to its first stop or close. */
 export function reviewSessionSummaryOf(
-  reviews: readonly { sessionId: string; startedAt: Date }[],
+  reviews: readonly { sessionId: SessionId; startedAt: Date }[],
   endings: readonly SessionEndingFact[],
 ): { summary: ReviewSessionSummary; hours: Map<string, number | null> } {
   const bySession = new Map<string, SessionEndingFact[]>();

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { SessionId } from '@oppenheimer/shared';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 import type {
@@ -14,7 +15,7 @@ export class SessionLookupResolver implements SessionLookupPort {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  async findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null> {
+  async findAttachTarget(sessionId: SessionId): Promise<SessionAttachTarget | null> {
     // Asked again every minute for each open terminal, so not the whole aggregate.
     const found = await this.sessions.findAttachTargetForMachine(sessionId);
     if (found.isNone()) return null;
@@ -31,7 +32,7 @@ export class SessionLookupResolver implements SessionLookupPort {
   }
 
   async findCredentialTarget(
-    sessionId: string,
+    sessionId: SessionId,
     checkoutId: string,
   ): Promise<SessionCredentialTarget | null> {
     const found = await this.sessions.findOneByIdForMachine(sessionId);

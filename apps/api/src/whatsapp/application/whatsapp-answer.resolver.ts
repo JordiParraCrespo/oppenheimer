@@ -5,7 +5,7 @@ import {
   SCOPE_RESOLVER,
   type ScopeResolverPort,
 } from '@oppenheimer/backend-authz';
-import { isLateChannelMessage } from '@oppenheimer/shared';
+import { type BotId, isLateChannelMessage } from '@oppenheimer/shared';
 import type { BotListPage, SoleBotsByName } from '../../bots/database/bot.repository.port';
 import { comparableBotName } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
@@ -53,7 +53,7 @@ export type WhatsappDecidedAction =
       command: WhatsappOwnerCommand;
       text: string;
       /** The bot a "Name: …" switched to; null when it named none, or several. */
-      switchedTo: { id: string; name: string } | null;
+      switchedTo: { id: BotId; name: string } | null;
       /** A voice note with no caption, heard when the bot is woken. */
       voiceNote: boolean;
       /**
@@ -66,7 +66,7 @@ export type WhatsappDecidedAction =
       repliesTo: string | null;
     }
   /** Someone else, in a chat the number allows, spoke to it: `botId` answers. */
-  | { kind: 'contact'; text: string; botId: string }
+  | { kind: 'contact'; text: string; botId: BotId }
   /** A person asked the number to stop writing to them: answered with `WHATSAPP_STOPPED_LINE`. */
   | { kind: 'stop' }
   /** The owner wrote from a number that moved to another phone: held. */
@@ -332,7 +332,7 @@ export class WhatsappAnswerResolver {
     drafts: readonly WhatsappMessageDraft[],
     raw: readonly { kind: string }[],
   ): Promise<{
-    answerFor: ReadonlyMap<string, string>;
+    answerFor: ReadonlyMap<string, BotId>;
     grants: ReadonlyMap<string, WhatsappChatGrantEntity>;
   }> {
     const others = drafts.some(
@@ -377,8 +377,8 @@ export class WhatsappAnswerResolver {
   /** The names of the owner's bots of these ids, read by id: the lines that name a chat's bot. */
   private async botNames(
     account: WhatsappAccountEntity,
-    ids: readonly string[],
-  ): Promise<ReadonlyMap<string, string>> {
+    ids: readonly BotId[],
+  ): Promise<ReadonlyMap<BotId, string>> {
     const wanted = [...new Set(ids)];
     if (wanted.length === 0) return new Map();
     const page = await this.queryBus.execute<FindBotsQuery, BotListPage>(
@@ -410,7 +410,7 @@ export class WhatsappAnswerResolver {
 function contactActionOf(
   account: WhatsappAccountEntity,
   draft: WhatsappMessageDraft,
-  answerFor: ReadonlyMap<string, string>,
+  answerFor: ReadonlyMap<string, BotId>,
   allowed: boolean,
 ): WhatsappDecidedAction {
   const botId = answerFor.get(draft.chatId);
@@ -469,7 +469,7 @@ function eventOf(
   account: WhatsappAccountEntity,
   message: WhatsappStoredMessage,
   place: WhatsappChatPlace,
-  botId: string,
+  botId: BotId,
   command: WhatsappWakingCommand,
   text: string,
   voiceNote: boolean,

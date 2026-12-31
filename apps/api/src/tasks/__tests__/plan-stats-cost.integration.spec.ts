@@ -1,5 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
 import { SessionTurnOrmEntity } from '../../sessions/database/session-turn.orm-entity';
@@ -19,9 +21,15 @@ import { FindPlanStatsQueryHandler } from '../queries/find-plan-stats/find-plan-
  * as a reported 0. How the range is cut is `session-usage.integration.spec.ts`.
  */
 describe('tasks: Stats over stored costs (integration)', () => {
-  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const [organizationId, userId, hostId] = [id(1), id(2), id(3)];
-  const projects = { cents: id(11), tiny: id(12), missing: id(13), large: id(14) };
+  const id = <Id extends string>(n: number) =>
+    testId<Id>(`00000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+  const [organizationId, userId, hostId] = [id<OrganizationId>(1), id<UserId>(2), id<HostId>(3)];
+  const projects = {
+    cents: id<ProjectId>(11),
+    tiny: id<ProjectId>(12),
+    missing: id<ProjectId>(13),
+    large: id<ProjectId>(14),
+  };
   let dataSource: DataSource;
   let handler: FindPlanStatsQueryHandler;
 
@@ -35,7 +43,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
 
   /** `count` ended turns of one session of `projectId`, each with these figures. */
   async function turns(
-    projectId: string,
+    projectId: ProjectId,
     turn: {
       endedAt: string;
       costUsd: string | null;
@@ -69,7 +77,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
     );
   }
 
-  const stats = async (projectId?: string, from = '2026-12-07', to = '2026-12-20') =>
+  const stats = async (projectId?: ProjectId, from = '2026-12-07', to = '2026-12-20') =>
     wireLines(
       await handler.execute(
         new FindPlanStatsQuery({

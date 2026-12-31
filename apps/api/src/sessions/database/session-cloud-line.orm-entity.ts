@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -16,7 +17,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 })
 export class SessionCloudLineOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /**
    * Its place in the transcript, from 0: the order the hook sent it in, or for
@@ -27,7 +28,7 @@ export class SessionCloudLineOrmEntity {
   seq!: number;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /**
    * The id claude.ai gives the event this line is, for a line the browser

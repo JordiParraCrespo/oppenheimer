@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { SessionOrigin } from '../transcript/session-turn.policy';
 
 /**
@@ -11,8 +12,8 @@ import type { SessionOrigin } from '../transcript/session-turn.policy';
  * owns a session's reason (an automation's run) whether this one is its own,
  * without reading this module's tables.
  */
-export class SessionUpdatedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionUpdatedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   readonly origin: SessionOrigin;
 
   constructor(props: DomainEventProps<SessionUpdatedDomainEvent>) {

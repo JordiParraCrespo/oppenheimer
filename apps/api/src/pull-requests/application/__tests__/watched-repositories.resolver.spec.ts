@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { pullRequestDirectoryFake } from '../../../github/__tests__/github-ports.spec-support';
 import type { WorkspaceRepository } from '../../../github/application/pull-requests/pull-request-access.port';
 import { watchedRepositoryRepositoryFake } from '../../__tests__/pull-requests-ports.spec-support';
@@ -7,8 +8,8 @@ import type { RepositoryWatch } from '../../database/watched-repository.reposito
 import { WatchedRepositoriesResolver } from '../watched-repositories.resolver';
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,

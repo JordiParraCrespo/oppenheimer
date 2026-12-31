@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -14,13 +15,13 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 't
 @Index('IDX_pull_request_review_session_installation', ['installationId'])
 export class ReviewSessionOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'uuid' })
   installationId!: string;

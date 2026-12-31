@@ -8,6 +8,7 @@ import {
   type ToolAnswer,
 } from '@oppenheimer/backend-agents';
 import { Duration } from '@oppenheimer/backend-core';
+import { hostIdSchema } from '@oppenheimer/shared';
 import {
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
@@ -61,8 +62,9 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
   }
 
   async *start(start: HostTurnStart, signal: AbortSignal): AsyncGenerator<HostTurnChunk> {
-    const link = this.links.find(start.hostId);
-    if (!link) throw new HostTurnRefusedError('The bot’s home host is offline.');
+    const host = hostIdSchema.safeParse(start.hostId);
+    const link = host.success ? this.links.find(host.data) : undefined;
+    if (!host.success || !link) throw new HostTurnRefusedError('The bot’s home host is offline.');
     if (!link.capabilities.includes('bot.turn')) {
       throw new HostTurnRefusedError(
         'The bot’s home host runs a runner too old to run its turns: update it.',
@@ -94,7 +96,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     if (!message)
       throw new HostTurnRefusedError('The bot’s instructions are too long to send to its host.');
     // Open before sending, so a frame faster than this line cannot be missed.
-    const stream = this.streams.open(start.hostId, message.commandId);
+    const stream = this.streams.open(host.data, message.commandId);
     const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
     // Tool calls answer on their own; the stream's end, however it ends, stops them.
     const calls = new AbortController();

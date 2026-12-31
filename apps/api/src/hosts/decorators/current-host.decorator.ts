@@ -1,4 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import { HostAssertionRejectedError } from '../application/host-errors.factory';
 
 /**
@@ -13,7 +14,7 @@ export const HOST_PRINCIPAL = Symbol('oppenheimer.hostPrincipal');
 
 /** A request the guard has admitted, carrying the host that signed it. */
 export interface HostPrincipalRequest {
-  [HOST_PRINCIPAL]?: { hostId: string };
+  [HOST_PRINCIPAL]?: { hostId: HostId };
 }
 
 /**

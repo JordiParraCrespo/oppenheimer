@@ -5,14 +5,15 @@ import {
   cacheKey,
   issueSingleUseTicket,
 } from '@oppenheimer/backend-cache';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { CalendarGoogleStateRejectedError } from './calendar-errors.factory';
 
 /** Long enough to read Google's consent screen; single use is the real control. */
 const STATE_TTL_SECONDS = 900;
 
 interface ConnectState {
-  userId: string;
-  organizationId: string;
+  userId: UserId;
+  organizationId: OrganizationId;
 }
 
 function stateKey(state: string): CacheKey<ConnectState> {
@@ -29,7 +30,10 @@ function stateKey(state: string): CacheKey<ConnectState> {
 export class GoogleConnectStateResolver {
   constructor(private readonly cache: CacheService) {}
 
-  async mint(userId: string, organizationId: string): Promise<{ state: string; expiresAt: Date }> {
+  async mint(
+    userId: UserId,
+    organizationId: OrganizationId,
+  ): Promise<{ state: string; expiresAt: Date }> {
     const issued = await issueSingleUseTicket(
       this.cache,
       stateKey,
@@ -40,7 +44,7 @@ export class GoogleConnectStateResolver {
     return { state: issued.ticket, expiresAt: issued.expiresAt };
   }
 
-  async redeem(state: string, userId: string, organizationId: string): Promise<void> {
+  async redeem(state: string, userId: UserId, organizationId: OrganizationId): Promise<void> {
     const claim = await this.cache.take(stateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
       throw new CalendarGoogleStateRejectedError();

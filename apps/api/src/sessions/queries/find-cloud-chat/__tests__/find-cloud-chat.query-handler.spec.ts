@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
@@ -8,7 +9,7 @@ import { SessionLoaderResolver } from '../../../application/session-loader.resol
 import { FindCloudChatQuery } from '../find-cloud-chat.query';
 import { FindCloudChatQueryHandler } from '../find-cloud-chat.query-handler';
 
-const session = storedSession('cloud-1', {
+const session = storedSession(testId('cloud-1'), {
   hostId: null,
   place: 'cloud',
   agentSessionId: 'session_01ABCDEFGHJKMNPQRSTVWXYZ',
@@ -30,7 +31,7 @@ function setup() {
   const read = (from: number | undefined) =>
     handler.execute(
       new FindCloudChatQuery({
-        scope: emptyScope('user-1', 'org-1'),
+        scope: emptyScope(testId('user-1'), testId('org-1')),
         sessionId: session.id,
         from,
         limit: 50,

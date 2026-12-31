@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { FlagRule, FlagServe } from '@oppenheimer/shared/feature-flags';
 
 export class UpdateFeatureFlagCommand extends CommandBase {
@@ -7,7 +8,7 @@ export class UpdateFeatureFlagCommand extends CommandBase {
   readonly rules: FlagRule[];
   readonly fallthrough: FlagServe;
   readonly comment?: string;
-  readonly actorId: string | null;
+  readonly actorId: UserId | null;
 
   constructor(props: CommandProps<UpdateFeatureFlagCommand>) {
     super(props);

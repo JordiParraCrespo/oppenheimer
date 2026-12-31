@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botSessionRefusal } from '../domain/sessions/bot-session-ownership.policy';
 
 /**
@@ -8,7 +9,9 @@ import { botSessionRefusal } from '../domain/sessions/bot-session-ownership.poli
  */
 describe('botSessionRefusal', () => {
   it('lets a bot close a session it started', () => {
-    expect(botSessionRefusal({ id: 's-1', origin: 'bot', botId: 'bot-1' }, 'bot-1')).toBeNull();
+    expect(
+      botSessionRefusal({ id: 's-1', origin: 'bot', botId: testId('bot-1') }, testId('bot-1')),
+    ).toBeNull();
   });
 
   // What breaks this: the refusal once read "it is a automation session".
@@ -17,7 +20,7 @@ describe('botSessionRefusal', () => {
     ['automation', 'an automation session'],
     ['review', 'a review session'],
   ])('refuses a %s session, saying whose it is', (origin, words) => {
-    expect(botSessionRefusal({ id: 's-1', origin, botId: null }, 'bot-1')).toContain(
+    expect(botSessionRefusal({ id: 's-1', origin, botId: null }, testId('bot-1'))).toContain(
       `(it is ${words})`,
     );
   });

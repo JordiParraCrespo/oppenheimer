@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `show_visual`. What breaks this: a spec that is not a visual reaching the
  * chat (where the console would have to guess), a refusal that does not name
@@ -21,9 +22,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup() {
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

@@ -1,4 +1,9 @@
-import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
+import {
+  type PlanTaskEventKind,
+  type ProjectId,
+  TASK_STATUSES,
+  type TaskStatus,
+} from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
 import type { PlanChange } from './plan-change.types';
 
@@ -16,7 +21,7 @@ export interface TaskActivity {
   kind: TaskActivityKind;
   from: TaskStatus | null;
   to: TaskStatus | null;
-  previous: { projectId: string; milestoneId: string | null } | null;
+  previous: { projectId: ProjectId; milestoneId: string | null } | null;
 }
 
 /**
@@ -51,9 +56,14 @@ export function taskStatusOf(value: unknown): TaskStatus | null {
   return oneOf(TASK_STATUSES, value);
 }
 
+/** The log is ours: a project it names is the id the change wrote. */
+function isProjectId(value: unknown): value is ProjectId {
+  return typeof value === 'string';
+}
+
 function placeOf(value: unknown): TaskActivity['previous'] {
   if (typeof value !== 'object' || value === null) return null;
   const { projectId, milestoneId } = value as Record<string, unknown>;
-  if (typeof projectId !== 'string') return null;
+  if (!isProjectId(projectId)) return null;
   return { projectId, milestoneId: typeof milestoneId === 'string' ? milestoneId : null };
 }

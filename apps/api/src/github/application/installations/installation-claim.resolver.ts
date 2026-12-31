@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import {
   organizationClaimRefusal,
   personalClaimRefusal,
@@ -32,7 +33,7 @@ export class InstallationClaimResolver {
 
   /** The claimed installation as GitHub reports it, once the claim is proven. */
   async prove(
-    userId: string,
+    userId: UserId,
     code: string,
     githubInstallationId: number,
   ): Promise<GithubInstallationClaim> {

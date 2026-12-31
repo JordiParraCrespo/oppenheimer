@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { SessionId } from '@oppenheimer/shared';
 
 /**
  * A page of one session's log, by `seq`.
@@ -10,13 +11,13 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  */
 export class FindSessionEventsQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
+  readonly sessionId: SessionId;
   readonly afterSeq?: number;
   readonly limit: number;
 
   constructor(props: {
     scope: AccessScope;
-    sessionId: string;
+    sessionId: SessionId;
     afterSeq?: number;
     limit: number;
   }) {

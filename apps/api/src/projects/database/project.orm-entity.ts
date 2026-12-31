@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -28,10 +29,10 @@ import {
 @Unique('UQ_project_organization_slug', ['organizationId', 'slug'])
 export class ProjectOrmEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: ProjectId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar' })
   name!: string;
@@ -48,10 +49,10 @@ export class ProjectOrmEntity {
   archivedAt!: Date | null;
 
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @Column({ type: 'uuid', nullable: true })
-  defaultHostId!: string | null;
+  defaultHostId!: HostId | null;
 
   @Column({ type: 'varchar', nullable: true })
   defaultAgent!: string | null;

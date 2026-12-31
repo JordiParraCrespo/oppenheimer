@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * An account's password was reset ("Forgot password", or an administrator's
@@ -8,7 +9,7 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * payload) that a reset takes back. `aggregateId` is the user.
  */
 export class PasswordResetDomainEvent extends DomainEvent {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly resetAt: string;
 
   constructor(props: DomainEventProps<PasswordResetDomainEvent>) {

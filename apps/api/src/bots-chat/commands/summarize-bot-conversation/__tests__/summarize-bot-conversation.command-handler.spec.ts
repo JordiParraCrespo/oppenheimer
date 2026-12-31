@@ -2,6 +2,7 @@ import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents'
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botMessageRepositoryFake,
   botUsageRepositoryFake,
@@ -104,7 +105,10 @@ function setup(
   );
   const run = () =>
     handler.execute(
-      new SummarizeBotConversationCommand({ organizationId: 'org-1', botId: 'bot-1' }),
+      new SummarizeBotConversationCommand({
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+      }),
     );
   return { run, summaries, messages, requests, complete, access };
 }
@@ -138,8 +142,8 @@ describe('SummarizeBotConversationCommandHandler', () => {
     const summary = BotConversationSummaryEntity.create({
       id: 'bot-1',
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         content: 'Staging is devbox.',
         coversThroughMessageId: 'm-0',
         coversThroughCreatedAt: new Date('2026-10-01T00:00:00Z'),

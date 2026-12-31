@@ -4,6 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { UserId } from '@oppenheimer/shared';
 import type { FlagConfig, FlagRule, FlagServe, FlagValue } from '@oppenheimer/shared/feature-flags';
 import { FlagConfigurationChangedDomainEvent } from './events/flag-configuration-changed.domain-event';
 
@@ -27,7 +28,7 @@ export interface FlagTargeting {
 
 /** Who changed something and why — recorded on the audit trail with the diff. */
 export interface FlagChange {
-  actorId: string | null;
+  actorId: UserId | null;
   comment?: string | null;
 }
 

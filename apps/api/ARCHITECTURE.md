@@ -289,7 +289,7 @@ stays with the adapter, after the call returns.
 
 ```typescript
 export class UpdateUserCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   // ...
   constructor(props: CommandProps<UpdateUserCommand>) {
     super(props); /* assign */

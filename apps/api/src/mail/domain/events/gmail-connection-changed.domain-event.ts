@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * Raised when Google drops an account's grant and when the account is
@@ -6,7 +7,7 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * (`gmailConnection.changed`), whose Inbox lists the dropped ones.
  */
 export class GmailConnectionChangedDomainEvent extends DomainEvent {
-  readonly userId: string;
+  readonly userId: UserId;
 
   constructor(props: DomainEventProps<GmailConnectionChangedDomainEvent>) {
     super(props);

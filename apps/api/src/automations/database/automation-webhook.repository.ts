@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { AutomationId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { In, Repository } from 'typeorm';
 import { AutomationWebhookOrmEntity } from './automation-webhook.orm-entity';
@@ -46,12 +47,12 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
     return viewOf(row);
   }
 
-  async revoke(organizationId: string, automationId: string): Promise<void> {
+  async revoke(organizationId: OrganizationId, automationId: AutomationId): Promise<void> {
     await this.repository.delete({ organizationId, automationId });
   }
 
   async revokeIssuedUnverified(
-    organizationIds: readonly string[],
+    organizationIds: readonly OrganizationId[],
     issuedUpTo: Date,
   ): Promise<number> {
     if (organizationIds.length === 0) return 0;
@@ -74,8 +75,8 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
   }
 
   async findViews(
-    organizationId: string,
-    automationIds: readonly string[],
+    organizationId: OrganizationId,
+    automationIds: readonly AutomationId[],
   ): Promise<Map<string, RoutineWebhookView>> {
     if (automationIds.length === 0) return new Map();
     const rows = await this.repository.findBy({
@@ -85,7 +86,11 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
     return new Map(rows.map((row) => [row.automationId, viewOf(row)]));
   }
 
-  async markReceived(organizationId: string, automationId: string, at: Date): Promise<void> {
+  async markReceived(
+    organizationId: OrganizationId,
+    automationId: AutomationId,
+    at: Date,
+  ): Promise<void> {
     await this.repository.update({ organizationId, automationId }, { lastReceivedAt: at });
   }
 }

@@ -14,6 +14,8 @@ import {
   INBOX_REPORT_TITLE_MAX,
   type InboxReportImage,
   type InboxReportStatus,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { InboxReportChangedDomainEvent } from './events/inbox-report-changed.domain-event';
 import {
@@ -29,9 +31,9 @@ export interface StoredInboxReportImage extends InboxReportImage {
 }
 
 export interface InboxReportProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose credential sent it; null once that account is gone. */
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   title: string;
   body: string;
   /** Who sent it, in the sender's own words. */
@@ -41,7 +43,7 @@ export interface InboxReportProps {
   images: StoredInboxReportImage[];
   status: InboxReportStatus;
   answer: string | null;
-  answeredByUserId: string | null;
+  answeredByUserId: UserId | null;
   answeredAt: Date | null;
 }
 
@@ -56,8 +58,8 @@ export interface PostedInboxReportImage {
 }
 
 export interface PostInboxReportProps {
-  organizationId: string;
-  createdByUserId: string;
+  organizationId: OrganizationId;
+  createdByUserId: UserId;
   title: string;
   body: string;
   source: string;
@@ -108,10 +110,10 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
     return report;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
   get title(): string {
@@ -139,7 +141,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
   get answer(): string | null {
     return this.props.answer;
   }
-  get answeredByUserId(): string | null {
+  get answeredByUserId(): UserId | null {
     return this.props.answeredByUserId;
   }
   get answeredAt(): Date | null {
@@ -147,7 +149,7 @@ export class InboxReportEntity extends AggregateRoot<InboxReportProps> {
   }
 
   /** The person's one answer. A report already answered keeps the answer it has. */
-  answerWith(text: string, userId: string, now: Date): void {
+  answerWith(text: string, userId: UserId, now: Date): void {
     if (this.isAnswered) {
       throw new ArgumentInvalidException('A report is answered once');
     }

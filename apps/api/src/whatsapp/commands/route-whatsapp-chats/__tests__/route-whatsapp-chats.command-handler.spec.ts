@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { type BotId, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -30,8 +31,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
 const OWNER = '34600999888@s.whatsapp.net';
 const FAMILY = '120363000000000001@g.us';
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -39,9 +40,9 @@ const scope: AccessScope = {
 
 function confirmedNumber(): WhatsappAccountEntity {
   const account = WhatsappAccountEntity.link({
-    organizationId: scope.organizationId ?? '',
+    organizationId: scope.organizationId ?? testId(''),
     userId: scope.userId,
-    hostId: randomUUID(),
+    hostId: newId(),
     label: 'Spare',
   });
   account.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, NOW);
@@ -92,7 +93,7 @@ function build(
     queryBusFake(async () => null),
     clock,
   );
-  const allow = (botId: string | null = null) =>
+  const allow = (botId: BotId | null = null) =>
     handler.execute(
       new RouteWhatsappChatsCommand({
         scope,
@@ -120,7 +121,7 @@ describe('RouteWhatsappChatsCommandHandler', () => {
 
   it('hands the write the bot that was named', async () => {
     const { grants, allow } = build('routed');
-    const botId = randomUUID();
+    const botId = newId<BotId>();
 
     await allow(botId);
 
@@ -133,7 +134,7 @@ describe('RouteWhatsappChatsCommandHandler', () => {
 
   it('dates a chat handed to another bot now', async () => {
     const { grants, allow } = build('routed', { isAllowed: true });
-    const botId = randomUUID();
+    const botId = newId<BotId>();
 
     await allow(botId);
 

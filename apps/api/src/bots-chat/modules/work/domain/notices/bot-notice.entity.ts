@@ -5,12 +5,12 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
+import { BOT_NOTICE_TEXT_MAX, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { BotNoticeChangedDomainEvent } from '../events/bot-notice-changed.domain-event';
 
 export interface BotNoticeProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The line, trimmed: what the Inbox shows. */
   text: string;
 }
@@ -43,10 +43,10 @@ export class BotNoticeEntity extends AggregateRoot<BotNoticeProps> {
     return notice;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get text(): string {

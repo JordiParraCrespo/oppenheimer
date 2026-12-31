@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { listed } from '../../../../../github/__tests__/github-ports.spec-support';
 import { FindInstallationsQuery } from '../../../../../github/queries/find-installations/find-installations.query';
@@ -22,11 +23,11 @@ import { BotGithubToolsFactory } from '../github/bot-github-tools.factory';
  * Settings), and fences everything a stranger can write on GitHub inside
  * `<github_content>` as data. The queries themselves are their modules' specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,

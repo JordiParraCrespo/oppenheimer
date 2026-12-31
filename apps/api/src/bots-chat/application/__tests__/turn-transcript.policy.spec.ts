@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
@@ -29,9 +30,9 @@ import {
  */
 const turn = () =>
   BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,

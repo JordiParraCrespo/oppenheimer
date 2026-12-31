@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CREDENTIAL_OWNER } from '../auth.di-tokens';
 import { mayIssueCredential } from '../domain/credential-issuance.policy';
 import { AuthEmailVerificationRequiredError } from './auth-errors.factory';
@@ -18,7 +19,7 @@ export class CredentialIssuanceResolver implements CredentialIssuancePort {
     private readonly capabilities: CapabilitiesService,
   ) {}
 
-  async assertMayIssue(userId: string): Promise<CredentialIssuance> {
+  async assertMayIssue(userId: UserId): Promise<CredentialIssuance> {
     const owner = await this.owners.requireActiveOwner(userId);
     if (!mayIssueCredential(owner, { emailDelivery: this.emailDelivery })) {
       throw new AuthEmailVerificationRequiredError();

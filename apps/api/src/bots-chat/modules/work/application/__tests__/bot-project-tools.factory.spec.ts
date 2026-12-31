@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { PAGINATION } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { PAGINATION, type ProjectId, type SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { ArchiveProjectCommand } from '../../../../../projects/commands/archive-project/archive-project.command';
@@ -40,12 +41,12 @@ const watch = watchUnexpectedCalls();
  * session's project when it moves one. The commands' own rules (scoping,
  * the archive's lock, the move's log entry) are their modules' specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 
 const contextOf = (permission: BotToolContext['permission']): BotToolContext => ({
   owner,
-  organizationId: 'org-1',
-  botId: '99999999-9999-4999-8999-999999999999',
+  organizationId: testId('org-1'),
+  botId: testId('99999999-9999-4999-8999-999999999999'),
   conversationId: '99999999-9999-4999-8999-999999999999',
   turnId: 'turn-1',
   homeHostId: null,
@@ -60,13 +61,13 @@ const contextOf = (permission: BotToolContext['permission']): BotToolContext => 
   },
 });
 
-const SEO_ID = '11111111-1111-4111-8111-111111111111';
-const WEBSITE_ID = '22222222-2222-4222-8222-222222222222';
-const UNASSIGNED_ID = '33333333-3333-4333-8333-333333333333';
-const ARCHIVED_ID = '44444444-4444-4444-8444-444444444444';
+const SEO_ID = testId<ProjectId>('11111111-1111-4111-8111-111111111111');
+const WEBSITE_ID = testId<ProjectId>('22222222-2222-4222-8222-222222222222');
+const UNASSIGNED_ID = testId<ProjectId>('33333333-3333-4333-8333-333333333333');
+const ARCHIVED_ID = testId<ProjectId>('44444444-4444-4444-8444-444444444444');
 const OTHER_WORKSPACE_PROJECT_ID = '55555555-5555-4555-8555-555555555555';
-const SESSION_ID = '66666666-6666-4666-8666-666666666666';
-const OTHER_SESSION_ID = '88888888-8888-4888-8888-888888888888';
+const SESSION_ID = testId<SessionId>('66666666-6666-4666-8666-666666666666');
+const OTHER_SESSION_ID = testId<SessionId>('88888888-8888-4888-8888-888888888888');
 const INSTALLATION_ID = '77777777-7777-4777-8777-777777777777';
 
 const WORKSPACE = [
@@ -76,7 +77,7 @@ const WORKSPACE = [
 ];
 
 const session = (
-  props: { projectId?: string; state?: WorkSessionEntity['state']; id?: string } = {},
+  props: { projectId?: ProjectId; state?: WorkSessionEntity['state']; id?: SessionId } = {},
 ) =>
   sessionOf({
     id: props.id ?? SESSION_ID,
@@ -197,7 +198,7 @@ describe('BotProjectToolsFactory', () => {
     it('finds a namesake past any walk of the projects, and creates nothing', async () => {
       const drafts = Array.from(
         { length: PROJECT_WALK_PAGES_MAX * PAGINATION.MAX_LIMIT },
-        (_, at) => projectOf(randomUUID(), `Website draft ${at}`),
+        (_, at) => projectOf(newId(), `Website draft ${at}`),
       );
       const { commandBus, call } = setup({
         query: (query) => projectPageOf([...drafts, ...WORKSPACE], query as FindProjectsQuery),

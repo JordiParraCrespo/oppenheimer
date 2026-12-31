@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { MailWatchState, PendingDelivery, TrackedItem } from '../domain/mail-track.types';
 import type { TrackedItemRecord } from './mail-watch-state.orm-entity';
 
@@ -26,7 +27,7 @@ function pendingOf(input: unknown): PendingDelivery | null {
 export class MailWatchStateMapper {
   toDomain(record: {
     triggerId: string;
-    organizationId: string;
+    organizationId: OrganizationId;
     historyId: string | null;
     items: unknown;
     pending: unknown;

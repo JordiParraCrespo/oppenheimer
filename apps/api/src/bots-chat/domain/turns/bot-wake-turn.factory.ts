@@ -1,4 +1,4 @@
-import { botDefaultModel } from '@oppenheimer/shared';
+import { botDefaultModel, type UserId } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import type { BotFollowUpEntity } from '../follow-ups/bot-follow-up.entity';
 import type { BotTurnEntity } from './bot-turn.entity';
@@ -19,7 +19,7 @@ export type WakeBot = Pick<BotEntity, 'id' | 'provider' | 'model' | 'effort'>;
  * The turn a wake queues: the bot's owner, on the bot's engine as it is now,
  * with the scopes and zone of the turn that asked to be woken.
  */
-export function wakeTurnOf(reach: WakeReach, bot: WakeBot, ownerUserId: string): WakeTurnProps {
+export function wakeTurnOf(reach: WakeReach, bot: WakeBot, ownerUserId: UserId): WakeTurnProps {
   return {
     organizationId: reach.organizationId,
     botId: bot.id,
@@ -36,7 +36,7 @@ export function wakeTurnOf(reach: WakeReach, bot: WakeBot, ownerUserId: string):
 export function jobWakeTurnOf(
   startedBy: WakeReach & Pick<BotTurnEntity, 'conversationId'>,
   bot: WakeBot,
-  ownerUserId: string,
+  ownerUserId: UserId,
 ): WakeTurnProps {
   return {
     ...wakeTurnOf(startedBy, bot, ownerUserId),

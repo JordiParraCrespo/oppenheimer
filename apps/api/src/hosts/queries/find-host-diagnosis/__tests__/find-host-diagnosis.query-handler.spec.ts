@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostAccessFake, hostDiagnosisFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostDiagnosisOutcome } from '../../../application/diagnosis/host-diagnosis.port';
 import { HostNotFoundError } from '../../../application/host-errors.factory';
@@ -12,8 +14,8 @@ import { FindHostDiagnosisQueryHandler } from '../find-host-diagnosis.query-hand
  * The question and its answer on the wire are `relay-host-diagnosis.adapter.spec.ts`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SCOPE = emptyScope('jordi');
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SCOPE = emptyScope(testId('jordi'));
 
 const asking = (outcome: HostDiagnosisOutcome) =>
   new FindHostDiagnosisQueryHandler(

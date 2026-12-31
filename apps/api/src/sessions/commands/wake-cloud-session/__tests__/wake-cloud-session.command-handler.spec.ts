@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
+import { CLOUD_REPLY_PREAMBLE, type HostId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import type { HostClaudeAccountsPort } from '../../../../hosts/application/claude-accounts/host-claude-accounts.port';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
@@ -30,10 +31,10 @@ const CLOUD_ID = 'session_014a8EH8DJs95X1iK8ZH9Y82';
 
 function cloudSession(overrides: Partial<Parameters<typeof WorkSessionEntity.request>[0]> = {}) {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     place: 'cloud',
@@ -91,7 +92,7 @@ function harness(
   );
   const run = () =>
     handler.execute(
-      new WakeCloudSessionCommand({ wake: { sessionId: 's-1', replyId: 'reply-1' } }),
+      new WakeCloudSessionCommand({ wake: { sessionId: testId('s-1'), replyId: 'reply-1' } }),
     );
   return { run, chat, accounts, replies };
 }
@@ -136,7 +137,12 @@ describe('waking a cloud session with a reply', () => {
 
   it.each([
     { kind: 'no_host' } as const,
-    { kind: 'refused', hostId: 'host-1', code: 'SESS_020', detail: 'Session not found' } as const,
+    {
+      kind: 'refused',
+      hostId: testId<HostId>('host-1'),
+      code: 'SESS_020',
+      detail: 'Session not found',
+    } as const,
   ])('hands the reply back to the hook when it certainly did not go ($kind)', async (outcome) => {
     const { run, chat } = harness(cloudSession(), { outcome });
     await expect(run()).resolves.toBe(outcome.kind);
@@ -145,7 +151,7 @@ describe('waking a cloud session with a reply', () => {
 
   it('keeps the claim on a send that may have gone, so the hook never delivers it again', async () => {
     const { run, chat } = harness(cloudSession(), {
-      outcome: { kind: 'unconfirmed', hostId: 'host-1', code: 'SESS_021' },
+      outcome: { kind: 'unconfirmed', hostId: testId('host-1'), code: 'SESS_021' },
     });
     await expect(run()).resolves.toBe('unconfirmed');
     expect(chat.releaseHostClaim).not.toHaveBeenCalled();
@@ -165,7 +171,7 @@ describe('waking a cloud session with a reply', () => {
     const { run } = harness(cloudSession(), {
       outcome: {
         kind: 'refused',
-        hostId: 'host-1',
+        hostId: testId('host-1'),
         code: 'SESS_020',
         detail: `could not send "${reply.text}"`,
       },

@@ -1,3 +1,6 @@
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 /**
  * Proves that walking `findRoles` page by page reads every role exactly once,
  * when two roles share a name. Names are unique only within one scope
@@ -20,10 +23,10 @@ import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
 import { RoleMapper } from '../roles.mapper';
 
-const ORG_A = '00000000-0000-4000-8000-00000000000a';
-const ORG_B = '00000000-0000-4000-8000-00000000000b';
+const ORG_A = testId<OrganizationId>('00000000-0000-4000-8000-00000000000a');
+const ORG_B = testId<OrganizationId>('00000000-0000-4000-8000-00000000000b');
 
-function row(id: string, name: string, organizationId: string | null): RoleOrmEntity {
+function row(id: string, name: string, organizationId: OrganizationId | null): RoleOrmEntity {
   return {
     id,
     name,
@@ -109,7 +112,7 @@ function repositoryOver(table: RoleOrmEntity[]) {
 
 async function walk(
   repository: RoleRepository,
-  params: { limit: number; search?: string; organizationId?: string | null },
+  params: { limit: number; search?: string; organizationId?: OrganizationId | null },
 ) {
   const pages = [];
   for (let page = 1; ; page += 1) {

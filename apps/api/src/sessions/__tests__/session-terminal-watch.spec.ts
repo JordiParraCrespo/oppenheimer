@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { SessionStateChangedDomainEvent } from '../domain/events/session-state-changed.domain-event';
 import { SessionTerminalMatchedDomainEvent } from '../domain/events/session-terminal-matched.domain-event';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
@@ -15,7 +16,11 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 /** What the entity says of a pattern: null when it takes it, else why not. */
 function refusal(pattern: string): string | null {
   try {
-    SessionTerminalWatchEntity.watch({ organizationId: 'o', sessionId: 's', pattern });
+    SessionTerminalWatchEntity.watch({
+      organizationId: testId('o'),
+      sessionId: testId('s'),
+      pattern,
+    });
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -53,10 +58,10 @@ describe('a watched pattern', () => {
 describe('a terminal.matched log entry', () => {
   const open = () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org',
-      projectId: 'project',
-      createdByUserId: 'user',
-      hostId: 'host',
+      organizationId: testId('org'),
+      projectId: testId('project'),
+      createdByUserId: testId('user'),
+      hostId: testId('host'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });

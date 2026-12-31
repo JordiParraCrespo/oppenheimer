@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
 import { ProjectChangedDomainEvent } from '../../../projects/domain/events/project-changed.domain-event';
 import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
@@ -27,7 +28,7 @@ export class ProjectChangesDomainEventHandler {
     await this.announce(event);
   }
 
-  private async announce(event: { aggregateId: string; organizationId: string }) {
+  private async announce(event: { aggregateId: string; organizationId: OrganizationId }) {
     await this.bus.publish(
       { organizationId: event.organizationId },
       { type: 'project.changed', id: event.aggregateId },

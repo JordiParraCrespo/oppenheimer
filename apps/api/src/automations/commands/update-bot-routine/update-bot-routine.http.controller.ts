@@ -13,6 +13,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId, BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -76,11 +77,11 @@ export class UpdateBotRoutineHttpController {
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentScope() credential: ScopeContext | null,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('routineId', new ParseUUIDPipe()) routineId: string,
     @Body() body: UpdateBotRoutineRequest,
   ): Promise<void> {
-    await this.commandBus.execute<SaveBotRoutineCommand, string>(
+    await this.commandBus.execute<SaveBotRoutineCommand, AutomationId>(
       new SaveBotRoutineCommand({
         scope,
         botId,

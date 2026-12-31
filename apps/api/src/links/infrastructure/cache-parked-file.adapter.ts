@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Duration } from '@oppenheimer/backend-core';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type {
   ClaimedFile,
@@ -41,8 +42,8 @@ export const STAGED_FILE_TTL_SECONDS = Duration.minutes(10).toSeconds();
 export const STAGED_FILES_PER_OWNER = 10;
 
 interface Parked {
-  hostId: string;
-  sessionId: string;
+  hostId: HostId;
+  sessionId: SessionId;
   mediaType: SessionFileMediaType;
   data: string;
 }
@@ -100,7 +101,7 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
   async claim(
     ids: readonly string[],
     owner: StagedFileOwner,
-    target: { hostId: string; sessionId: string },
+    target: { hostId: HostId; sessionId: SessionId },
   ): Promise<ClaimedFile[] | undefined> {
     const staged = await this.read(ids, owner);
     if (!staged) return undefined;
@@ -127,7 +128,7 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
     return staged?.map((file) => ({ ...file, data: Buffer.from(file.data, 'base64') }));
   }
 
-  async collect(imageId: string, hostId: string): Promise<ParkedFile | undefined> {
+  async collect(imageId: string, hostId: HostId): Promise<ParkedFile | undefined> {
     const key = parkedKey(imageId);
     const peeked = await this.cache.get(key);
     if (!peeked || peeked.hostId !== hostId) return undefined;

@@ -2,6 +2,7 @@ import {
   BOT_SESSION_WAKE_STATES,
   type BotSessionEvent,
   type BotSessionWakeState,
+  type SessionId,
   type SessionPlace,
 } from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
@@ -416,7 +417,7 @@ export function noticeWakeFor(
 /** What a wake tells the bot, as the subscription and the session are now. */
 export interface SessionWake {
   subscriptionId: string;
-  sessionId: string;
+  sessionId: SessionId;
   sessionName: string;
   purpose: string | null;
   /** Whether this is the subscription's last wake. */
@@ -437,7 +438,7 @@ export interface SessionWake {
  */
 export function noticeWakeOf(
   subscription: { id: string; purpose: string | null },
-  session: { id: string; name: string; latestTurn: { seq: number } | null },
+  session: { id: SessionId; name: string; latestTurn: { seq: number } | null },
   notice: { id: string; text: string },
   ends: boolean,
 ): SessionWake {

@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BOT_PROVIDER_CATALOG, POLISH_OFF, type VoiceSettings } from '@oppenheimer/shared';
+import {
+  BOT_PROVIDER_CATALOG,
+  type OrganizationId,
+  POLISH_OFF,
+  type VoiceSettings,
+} from '@oppenheimer/shared';
 import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import type { PolishModel } from '../transcription/speech-provider.port';
@@ -21,7 +26,7 @@ export class PolishModelResolver {
   constructor(@Inject(TURN_CREDENTIALS) private readonly credentials: TurnCredentialsPort) {}
 
   async targetFor(
-    organizationId: string,
+    organizationId: OrganizationId,
     settings: Pick<VoiceSettings, 'polishProvider' | 'polishModel'>,
     broughtBySpeech: PolishModel | null,
     now: Date,

@@ -1,8 +1,9 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 
 export class CheckSessionIdleCommand extends CommandBase {
-  readonly sessionId: string;
-  readonly organizationId: string;
+  readonly sessionId: SessionId;
+  readonly organizationId: OrganizationId;
   readonly activitySeq: number;
 
   constructor(props: CommandProps<CheckSessionIdleCommand>) {

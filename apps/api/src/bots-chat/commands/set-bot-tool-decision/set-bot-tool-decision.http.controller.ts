@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -59,11 +60,11 @@ export class SetBotToolDecisionHttpController {
   })
   async set(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('tool') tool: string,
     @Body() body: SetBotToolDecisionRequest,
   ): Promise<BotPermissionsResponseDto> {
-    await this.commandBus.execute<SetBotToolDecisionCommand, string>(
+    await this.commandBus.execute<SetBotToolDecisionCommand, BotId>(
       new SetBotToolDecisionCommand({ scope, botId, tool, decision: body.decision }),
     );
     const view = await this.queryBus.execute<FindBotPermissionsQuery, BotPermissionsView>(

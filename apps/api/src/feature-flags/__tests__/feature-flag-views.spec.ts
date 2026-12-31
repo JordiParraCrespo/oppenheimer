@@ -1,8 +1,10 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Paginated } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { FEATURE_FLAG_KEYS, type FlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
 import { FeatureFlagResponseMapper } from '../dtos/feature-flag-response.mapper';
 import { FindFeatureFlagQuery } from '../queries/find-feature-flag/find-feature-flag.query';
@@ -101,7 +103,7 @@ describe('FeatureFlagResponseMapper.toChangePageResponse', () => {
       subjectType: 'flag',
       subjectKey: 'api_token_creation',
       action: 'toggled',
-      actorId: 'user-1',
+      actorId: testId<UserId>('user-1'),
       comment: 'Tokens leak',
       before: { enabled: true },
       after: { enabled: false },

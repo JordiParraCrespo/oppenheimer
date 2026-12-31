@@ -3,7 +3,9 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type {
   StartTaskCloudSessionDto,
   StartTaskSessionDto,
+  TaskId,
   TaskOrigin,
+  UserId,
 } from '@oppenheimer/shared';
 import type { PlanActor } from '../../domain/plan-change.types';
 
@@ -13,8 +15,8 @@ export class StartTaskSessionCommand extends CommandBase {
   readonly actor: PlanActor;
   /** Whether the person made the request or an agent did: only the person's takes up an agent's task. */
   readonly origin: TaskOrigin;
-  readonly userId: string;
-  readonly taskId: string;
+  readonly userId: UserId;
+  readonly taskId: TaskId;
   /** A session a host runs or starts (`session`), or one a vendor runs with no host (`cloud`). */
   readonly input: StartTaskSessionDto | StartTaskCloudSessionDto;
   /** The caller's `Idempotency-Key`, so a retry returns the session already started. */

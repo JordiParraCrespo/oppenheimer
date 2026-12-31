@@ -1,3 +1,5 @@
+import type { BotId, ProjectId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotEntity, type BotProps } from '../../bots/domain/bot.entity';
 import { ProjectEntity, type ProjectProps } from '../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../projects/domain/project-repositories.policy';
@@ -17,16 +19,16 @@ import {
  */
 
 export function botOf({
-  id = 'bot-1',
+  id = testId('bot-1'),
   createdAt,
   ...props
-}: Partial<BotProps> & { id?: string; createdAt?: Date } = {}): BotEntity {
+}: Partial<BotProps> & { id?: BotId; createdAt?: Date } = {}): BotEntity {
   return BotEntity.create({
     id,
     createdAt,
     props: {
-      organizationId: 'org-1',
-      createdByUserId: 'owner-1',
+      organizationId: testId('org-1'),
+      createdByUserId: testId('owner-1'),
       name: 'Ada',
       description: '',
       avatarColor: 'mint',
@@ -45,18 +47,18 @@ export function botOf({
 }
 
 export function projectOf(
-  id: string,
+  id: ProjectId,
   name: string,
   props: Partial<ProjectProps> = {},
 ): ProjectEntity {
   return ProjectEntity.create({
     id,
     props: {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       name,
       slug: name.toLowerCase().replace(/\s+/g, '-'),
       archivedAt: null,
-      createdByUserId: 'owner-1',
+      createdByUserId: testId('owner-1'),
       repositories: [],
       defaultHostId: null,
       defaultAgent: null,
@@ -78,14 +80,14 @@ export function projectRepositoriesOf(...fullNames: string[]): ProjectRepository
 }
 
 export function sessionOf({
-  id = 'session-1',
+  id = testId('session-1'),
   ...props
-}: Partial<WorkSessionProps> & { id?: string } = {}): WorkSessionEntity {
+}: Partial<WorkSessionProps> & { id?: SessionId } = {}): WorkSessionEntity {
   const requested = WorkSessionEntity.request({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    createdByUserId: 'owner-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('owner-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
   });
@@ -123,8 +125,8 @@ export function subscriptionOf(props: Partial<BotSubscriptionProps> = {}): BotSu
     id: 'sub-1',
     createdAt: new Date('2026-10-22T10:00:00Z'),
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'session',
       resourceId: 'session-1',
       pullRequest: null,

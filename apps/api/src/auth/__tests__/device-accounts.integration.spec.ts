@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { systemClock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 
@@ -135,7 +136,7 @@ describe('Several accounts on one device (integration)', () => {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   }
 
-  type Listed = { userId: string; isDefault: boolean; sessionExpired: boolean };
+  type Listed = { userId: UserId; isDefault: boolean; sessionExpired: boolean };
   async function listed(jar: CookieJar, account?: string): Promise<Listed[]> {
     const response = await call(jar, '/api/v1/auth/device-accounts', { account });
     expect(response.status).toBe(200);

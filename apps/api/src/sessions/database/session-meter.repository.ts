@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { HostId, OrganizationId, SessionId } from '@oppenheimer/shared';
 import { PLAN_LIMIT_WINDOWS, type UsageReportedPayload } from '@oppenheimer/shared/protocol';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { SessionMeterRepositoryPort } from './session-meter.repository.port';
@@ -15,8 +16,8 @@ interface EmptiedBuckets {
   table: 'session_token_usage' | 'session_tool_usage';
   /** The key's last column: what `name` is matched on. */
   nameColumn: 'model' | 'tool';
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   counting: number;
   emptied: { source: string; hour: number; name: string }[];
 }
@@ -25,9 +26,13 @@ interface EmptiedBuckets {
 export class SessionMeterRepository implements SessionMeterRepositoryPort {
   constructor(private readonly dataSource: DataSource) {}
 
-  recordForHost(hostId: string, sessionId: string, report: UsageReportedPayload): Promise<boolean> {
+  recordForHost(
+    hostId: HostId,
+    sessionId: SessionId,
+    report: UsageReportedPayload,
+  ): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
-      const [session]: { organizationId: string; agent: string }[] = await manager.query(
+      const [session]: { organizationId: OrganizationId; agent: string }[] = await manager.query(
         `SELECT "organizationId", "agent" FROM "work_session" WHERE "id" = $1 AND "hostId" = $2 FOR KEY SHARE`,
         [sessionId, hostId],
       );
@@ -45,8 +50,8 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
    */
   private async writeTokens(
     manager: EntityManager,
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     { counting, tokens: buckets }: UsageReportedPayload,
   ): Promise<void> {
     await this.removeEmptied(manager, {
@@ -102,8 +107,8 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
    */
   private async writeTools(
     manager: EntityManager,
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     { counting, tools: buckets }: UsageReportedPayload,
   ): Promise<void> {
     await this.removeEmptied(manager, {
@@ -177,8 +182,8 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
    */
   private async writeLimits(
     manager: EntityManager,
-    hostId: string,
-    session: { organizationId: string; agent: string },
+    hostId: HostId,
+    session: { organizationId: OrganizationId; agent: string },
     limits: UsageReportedPayload['limits'],
   ): Promise<void> {
     if (limits.length === 0) return;

@@ -1,9 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 export class RevokeUserSessionCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly userId: string;
+  readonly userId: UserId;
   readonly sessionId: string;
 
   constructor(props: CommandProps<RevokeUserSessionCommand>) {

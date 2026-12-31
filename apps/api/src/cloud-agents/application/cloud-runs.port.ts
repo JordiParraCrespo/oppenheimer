@@ -1,4 +1,4 @@
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type {
   CloudAgentLaunch,
   CloudAgentRunState,
@@ -13,8 +13,8 @@ export type { CloudAgentLaunch, CloudAgentRunState, LaunchedCloudAgent };
  * its launcher's account at the vendor.
  */
 export interface CloudRunOwner {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
 }
 
 /**

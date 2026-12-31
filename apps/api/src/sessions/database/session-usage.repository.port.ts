@@ -1,8 +1,10 @@
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
+
 /** One organization's agent usage for a period, as Plan's Stats asks for it. */
 export interface WeeklySessionUsageInput {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Only turns of this project's sessions; absent for every project. */
-  projectId?: string;
+  projectId?: ProjectId;
   /** The first day of the period, `YYYY-MM-DD`, in `timeZone`. */
   from: string;
   /** The last day of the period, inclusive, `YYYY-MM-DD`, in `timeZone`. */
@@ -25,7 +27,7 @@ export interface WeeklySessionUsageInput {
 export interface SessionUsageWeek {
   /** The Monday that starts the week, `YYYY-MM-DD`, in the input's zone. */
   weekStart: string;
-  projectId: string;
+  projectId: ProjectId;
   /** The model the agent reported, or `null` for turns that reported none. */
   model: string | null;
   inputTokens: number;

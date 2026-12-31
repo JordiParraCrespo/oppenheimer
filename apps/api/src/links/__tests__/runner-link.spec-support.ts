@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { RunnerLink } from '../application/link-registry.port';
 
@@ -21,7 +22,7 @@ export type RunnerLinkFake = PortFake<RunnerLink, LinkFact>;
 export function runnerLinkFake(answers: Partial<RunnerLink> = {}): RunnerLinkFake {
   const fake = fakeOf<RunnerLink>('RunnerLink');
   return fake.track({
-    hostId: answers.hostId ?? 'host-1',
+    hostId: answers.hostId ?? testId('host-1'),
     runId: answers.runId ?? 'run-1',
     epoch: answers.epoch ?? 1,
     capabilities: answers.capabilities ?? [],

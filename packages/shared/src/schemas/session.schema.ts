@@ -15,6 +15,7 @@ import {
   type SessionFileMediaType,
 } from '../protocol/session-file.js';
 import { CLOUD_AGENT_IDS, cloudAgentProviderSchema } from './cloud-agent.schema.js';
+import { hostIdSchema, projectIdSchema } from './ids.js';
 import { paginationSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   CLOUD_SESSION_ID_PATTERN,
@@ -143,13 +144,13 @@ export const SESSION_CHILD_MAX_RUNNING = 8;
 export const cloudSessionIdSchema = z.string().regex(CLOUD_SESSION_ID_PATTERN);
 
 const createSessionFields = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   agent: codingAgentSchema,
   /**
    * The project the session is listed under. Absent lists it in the workspace's
    * Unassigned project; a project is never derived from a repository.
    */
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
   name: displayNameSchema.optional(),
   /**
    * A worktree session's repositories, each a worktree of its own in the session's
@@ -296,7 +297,7 @@ export type CreateSessionDto = z.infer<typeof createSessionSchema>;
 export const startCloudSessionSchema = z.object({
   provider: cloudAgentProviderSchema,
   /** Absent lists it in the workspace's Unassigned project, as a host session. */
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
   name: displayNameSchema.optional(),
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
@@ -365,7 +366,7 @@ export const addCheckoutSchema = sessionCheckoutInputSchema;
  * repository are picked. Nothing is recorded.
  */
 export const prepareSessionSchema = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   checkouts: z.array(sessionCheckoutInputSchema).min(1).max(MAX_SESSION_CHECKOUTS),
 });
 
@@ -578,7 +579,7 @@ export type CloseSessionDto = z.infer<typeof closeSessionSchema>;
  * never name it.
  */
 export const moveSessionSchema = z.object({
-  projectId: uuidSchema,
+  projectId: projectIdSchema,
 });
 
 export type MoveSessionDto = z.infer<typeof moveSessionSchema>;
@@ -624,8 +625,8 @@ export type SessionSortDto = z.infer<typeof sessionSortSchema>;
  * sidebar's search, asked of the API for the closed sessions it does not hold.
  */
 export const listSessionsQuerySchema = paginationSchema.extend({
-  projectId: uuidSchema.optional(),
-  hostId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
+  hostId: hostIdSchema.optional(),
   state: sessionStateSchema.optional(),
   githubRepoId: z.coerce.number<number>().int().positive().optional(),
   agent: codingAgentSchema.optional(),

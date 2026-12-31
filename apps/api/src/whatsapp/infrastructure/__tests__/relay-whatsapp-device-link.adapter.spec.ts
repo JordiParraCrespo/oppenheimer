@@ -1,3 +1,6 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 /**
  * Asking a host's runner for a voice note or an image over its link: the
  * frame goes only to a runner that names `whatsapp.voice` (an image, only to
@@ -19,7 +22,7 @@ import type { LinkRegistryPort } from '../../../links/application/link-registry.
 import type { LinkRepliesPort, LinkReply } from '../../../links/application/link-replies.port';
 import { RelayWhatsappDeviceAdapter } from '../relay-whatsapp-device.adapter';
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 const CHAT = '34600999888@s.whatsapp.net';
 
 function setup(opts: {

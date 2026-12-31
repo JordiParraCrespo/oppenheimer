@@ -1,4 +1,5 @@
 import type { LlmService } from '@oppenheimer/backend-llm';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /** The model one of a workspace's utility calls runs on. */
 export interface UtilityLlm {
@@ -23,5 +24,5 @@ export interface UtilityLlm {
  * none (the prompt's words).
  */
 export interface UtilityLlmPort {
-  for(organizationId: string, now: Date): Promise<UtilityLlm | null>;
+  for(organizationId: OrganizationId, now: Date): Promise<UtilityLlm | null>;
 }

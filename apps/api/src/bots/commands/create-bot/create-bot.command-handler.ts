@@ -2,8 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
-import type { BotPermission } from '@oppenheimer/shared';
+import type { BotId, BotPermission } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { BotGroupNotFoundError, BotNotFoundError } from '../../application/bot-errors.factory';
@@ -32,7 +31,7 @@ import { CreateBotCommand, firstDocumentsOf } from './create-bot.command';
  * its row until the write commits.
  */
 @CommandHandler(CreateBotCommand)
-export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand, AggregateID> {
+export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand, BotId> {
   constructor(
     @Inject(BOT_REPOSITORY)
     private readonly bots: BotRepositoryPort,
@@ -44,7 +43,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: CreateBotCommand): Promise<AggregateID> {
+  async execute(command: CreateBotCommand): Promise<BotId> {
     const { scope, input } = command;
     requireTenant(scope);
     // A retry of a creation that landed: the bot it made, checking nothing again.
@@ -92,7 +91,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
   }
 
   /** The bot a creation with `key` already made; undefined when there is no key, or none did. */
-  private async madeWith(scope: AccessScope, key: string | undefined): Promise<string | undefined> {
+  private async madeWith(scope: AccessScope, key: string | undefined): Promise<BotId | undefined> {
     if (!key) return undefined;
     const made = await this.bots.findOneByIdempotencyKey(scope, key);
     return made.isSome() ? made.unwrap().id : undefined;
@@ -104,7 +103,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
    */
   private async creatorAllowing(
     scope: AccessScope,
-    creatorBotId: string,
+    creatorBotId: BotId,
     permission: BotPermission | undefined,
   ): Promise<BotCreatorCheck> {
     const creator = requireFound(

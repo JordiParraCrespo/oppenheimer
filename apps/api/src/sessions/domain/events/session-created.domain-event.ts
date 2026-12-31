@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { HostId, OrganizationId, ProjectId, SessionId } from '@oppenheimer/shared';
 
 /**
  * Raised when a session row exists and its first log entry is written.
@@ -6,10 +7,10 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * Carries the host and the project so a consumer need not re-read the aggregate
  * for them. Nothing subscribes yet: the create handler dispatches the job itself.
  */
-export class SessionCreatedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
-  readonly projectId: string;
-  readonly hostId: string;
+export class SessionCreatedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
+  readonly projectId: ProjectId;
+  readonly hostId: HostId;
   readonly slug: string;
   readonly agent: string;
 

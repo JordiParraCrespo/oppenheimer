@@ -1,3 +1,5 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+
 /**
  * What asking a session's host for the preview of a file its agent shared came
  * back with: the JPEG, base64; the reason nothing was asked (no link, or a
@@ -19,5 +21,9 @@ export type SessionSharedPreviewOutcome =
  * and nothing is cached.
  */
 export interface SessionSharedFilesPort {
-  preview(hostId: string, sessionId: string, fileId: string): Promise<SessionSharedPreviewOutcome>;
+  preview(
+    hostId: HostId,
+    sessionId: SessionId,
+    fileId: string,
+  ): Promise<SessionSharedPreviewOutcome>;
 }

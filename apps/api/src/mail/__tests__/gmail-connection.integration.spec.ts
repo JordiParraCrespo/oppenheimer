@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionMapper } from '../database/gmail-connection.mapper';
@@ -21,8 +22,8 @@ import { GmailWatchCheckOrmEntity } from '../database/gmail-watch-check.orm-enti
 describe('Gmail connection history marks (integration)', () => {
   let dataSource: DataSource;
   let connections: GmailConnectionRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -44,8 +45,8 @@ describe('Gmail connection history marks (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],

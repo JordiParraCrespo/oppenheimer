@@ -1,3 +1,5 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
@@ -23,8 +25,8 @@ import {
  * `apps/runner/internal/daemon/link_shells_test.go`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SESSION = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session.windows.list']) {
   const link = runnerLinkFake({

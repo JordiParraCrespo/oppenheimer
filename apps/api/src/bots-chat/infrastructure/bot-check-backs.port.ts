@@ -1,4 +1,4 @@
-import type { Scope } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, Scope } from '@oppenheimer/shared';
 
 /**
  * A look staged before follow-ups were rows, as its job carries it: the
@@ -8,8 +8,8 @@ import type { Scope } from '@oppenheimer/shared';
  * wakes the bot for those already queued.
  */
 export interface CheckBack {
-  botId: string;
-  organizationId: string;
+  botId: BotId;
+  organizationId: OrganizationId;
   /** The turn whose `check_back` call set this look. */
   originTurnId: string;
   chainId: string;

@@ -8,7 +8,11 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import { useZodResolver } from '@oppenheimer/frontend-web';
-import { type LinkWhatsappDto, linkWhatsappSchema } from '@oppenheimer/shared/schemas/whatsapp';
+import {
+  type LinkWhatsappDto,
+  type LinkWhatsappInput,
+  linkWhatsappSchema,
+} from '@oppenheimer/shared/schemas/whatsapp';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -33,7 +37,7 @@ export function LinkWhatsappForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LinkWhatsappDto>({
+  } = useForm<LinkWhatsappInput, unknown, LinkWhatsappDto>({
     resolver: useZodResolver(linkWhatsappSchema),
     defaultValues: { hostId: hosts.find((host) => host.online)?.id ?? '', label: '' },
   });

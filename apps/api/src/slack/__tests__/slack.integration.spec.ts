@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SlackAccountMapper } from '../database/slack-account.mapper';
@@ -19,12 +20,12 @@ import { hashSlackOwnerCode, SlackAccountEntity } from '../domain/slack-account.
 describe('slack (integration)', () => {
   let dataSource: DataSource;
   let accounts: SlackAccountRepository;
-  let organizationId: string;
-  let ana: string;
-  let ben: string;
-  let botId: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
+  let ben: UserId;
+  let botId: BotId;
 
-  const scopeOf = (user: string, organization = organizationId, bypass = false): AccessScope => ({
+  const scopeOf = (user: UserId, organization = organizationId, bypass = false): AccessScope => ({
     userId: user,
     organizationId: organization,
     teamIds: [],
@@ -52,8 +53,8 @@ describe('slack (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -61,8 +62,8 @@ describe('slack (integration)', () => {
     return id;
   }
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -70,8 +71,8 @@ describe('slack (integration)', () => {
     return id;
   }
 
-  async function insertBot(): Promise<string> {
-    const [{ id }]: { id: string }[] = await dataSource.query(
+  async function insertBot(): Promise<BotId> {
+    const [{ id }]: { id: BotId }[] = await dataSource.query(
       `INSERT INTO bot ("organizationId", "name") VALUES ($1, 'Juno') RETURNING id`,
       [organizationId],
     );
@@ -180,7 +181,7 @@ describe('slack (integration)', () => {
 
     // What breaks this: a caught unique violation read as "taken" whatever it names.
     it('throws any other refused write as it is', async () => {
-      await expect(accounts.put(connect('first', slackApp(), randomUUID()))).rejects.toThrow(
+      await expect(accounts.put(connect('first', slackApp(), newId()))).rejects.toThrow(
         /foreign key/,
       );
     });

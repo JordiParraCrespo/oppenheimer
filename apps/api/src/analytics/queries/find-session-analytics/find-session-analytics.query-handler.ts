@@ -26,7 +26,7 @@ export class FindSessionAnalyticsQueryHandler
     const projectId = range.projectId ?? null;
     const { days, report, rows } = await this.sources.read(
       {
-        organizationId: scope.organizationId as string,
+        organizationId: scope.organizationId,
         userId: scope.userId,
         from: range.from,
         to: range.to,

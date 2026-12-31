@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
@@ -26,7 +27,7 @@ describe('revoking an API token (integration)', () => {
   const REVOKED = Time.fromDate(new Date('2026-11-03T10:00:00.000Z'));
 
   let writes: InterleavedWrites;
-  let ownerId: string;
+  let ownerId: UserId;
   let tokenId: string;
   let clock: FakeClock;
 
@@ -49,8 +50,8 @@ describe('revoking an API token (integration)', () => {
     );
   });
 
-  async function seedUser(): Promise<string> {
-    const id = randomUUID();
+  async function seedUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ada', $2, 'Ada', 'L')`,
@@ -66,7 +67,7 @@ describe('revoking an API token (integration)', () => {
       new OutboxService(on),
     );
 
-  const revokeOn = (on: DataSource, props: { userId?: string; tokenId?: string } = {}) =>
+  const revokeOn = (on: DataSource, props: { userId?: UserId; tokenId?: string } = {}) =>
     new RevokeApiTokenCommandHandler(repositoryOn(on), clock).execute(
       new RevokeApiTokenCommand({ userId: ownerId, tokenId, ...props }),
     );
@@ -161,9 +162,9 @@ describe('revoking an API token (integration)', () => {
   // Breaks when the pin is not in the query (every token goes), when it is
   // compared whole (a token pinned to two stays), or when the owner narrows it.
   it('ends every account’s tokens pinned to a deleted organization, and no other', async () => {
-    const [deleted, other] = [randomUUID(), randomUUID()];
+    const [deleted, other] = [newId<OrganizationId>(), newId<OrganizationId>()];
     const stranger = await seedUser();
-    const pinned = async (userId: string, organizationIds: string[] | null) => {
+    const pinned = async (userId: UserId, organizationIds: OrganizationId[] | null) => {
       const id = randomUUID();
       await writes.rival.query(
         `INSERT INTO "api_token"
@@ -192,7 +193,7 @@ describe('revoking an API token (integration)', () => {
 
   it('checks a mint against the organizations of its own account only', async () => {
     const stranger = await seedUser();
-    const join = async (userId: string) => {
+    const join = async (userId: UserId) => {
       const organizationId = randomUUID();
       await writes.rival.query(
         `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,

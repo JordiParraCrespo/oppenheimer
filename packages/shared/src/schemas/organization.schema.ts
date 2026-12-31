@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ORGANIZATION_ROLES } from '../constants/index.js';
+import { organizationIdSchema, userIdSchema } from './ids.js';
 import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -88,7 +89,7 @@ export const inviteMemberSchema = z.object({
 
 /** Directly add an existing user as a member (server-side add, no invitation). */
 export const addMemberSchema = z.object({
-  userId: uuidSchema,
+  userId: userIdSchema,
   role: organizationRole.default(ORGANIZATION_ROLES.MEMBER),
   teamId: uuidSchema.optional(),
 });
@@ -101,7 +102,7 @@ export const updateMemberRoleSchema = z.object({
 /** Create a workspace (Better Auth team) inside an organization. */
 export const createWorkspaceSchema = z.object({
   name: workspaceNameSchema,
-  organizationId: uuidSchema.optional(),
+  organizationId: organizationIdSchema.optional(),
 });
 
 export const updateWorkspaceSchema = z.object({
@@ -110,7 +111,7 @@ export const updateWorkspaceSchema = z.object({
 
 /** Add a user to a workspace (user id in the body, team id in the path). */
 export const addWorkspaceMemberSchema = z.object({
-  userId: uuidSchema,
+  userId: userIdSchema,
 });
 
 export type CreateOrganizationDto = z.infer<typeof createOrganizationSchema>;

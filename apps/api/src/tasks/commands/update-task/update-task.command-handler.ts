@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { TaskId } from '@oppenheimer/shared';
 import { editOverRivals } from '../../application/edit-over-rivals.policy';
 import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskNotFoundError } from '../../application/task-errors.factory';
@@ -16,7 +16,7 @@ import { UpdateTaskCommand } from './update-task.command';
  * creating it. The person giving a TODO day to a task an agent made takes it up.
  */
 @CommandHandler(UpdateTaskCommand)
-export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskCommand, AggregateID> {
+export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskCommand, TaskId> {
   constructor(
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
@@ -24,7 +24,7 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateTaskCommand): Promise<AggregateID> {
+  async execute(command: UpdateTaskCommand): Promise<TaskId> {
     const { taskId, changes } = command;
     await editOverRivals(`Task ${taskId}`, changes.expectedVersion, () =>
       followMilestone(() => this.edit(command)),

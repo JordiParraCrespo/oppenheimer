@@ -8,6 +8,8 @@ import {
   type CloudAgentProviderId,
   type CloudAgentStatus,
   cloudAgentIsActive,
+  type OrganizationId,
+  type SessionId,
 } from '@oppenheimer/shared';
 
 /** What a vendor says about a cloud session's latest run. */
@@ -22,7 +24,7 @@ export interface CloudRunReport {
 }
 
 export interface SessionCloudRunProps extends Omit<CloudRunReport, 'runId'> {
-  organizationId: string;
+  organizationId: OrganizationId;
   provider: CloudAgentProviderId;
   /** The vendor's id for the agent (Cursor's `bc-<sessionId>`). */
   externalId: string;
@@ -36,8 +38,8 @@ export interface SessionCloudRunProps extends Omit<CloudRunReport, 'runId'> {
 
 /** A launch the vendor accepted: its agent, its page and its first run. */
 export interface LaunchedCloudRun {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   provider: CloudAgentProviderId;
   externalId: string;
   url: string | null;
@@ -51,8 +53,8 @@ export interface LaunchedCloudRun {
  * fold of its log; this is what the vendor last said, kept so the next read
  * knows what to ask about and the row can show the branch and pull request.
  */
-export class SessionCloudRunEntity extends Entity<SessionCloudRunProps> {
-  static create(create: CreateEntityProps<SessionCloudRunProps>): SessionCloudRunEntity {
+export class SessionCloudRunEntity extends Entity<SessionCloudRunProps, SessionId> {
+  static create(create: CreateEntityProps<SessionCloudRunProps, SessionId>): SessionCloudRunEntity {
     return new SessionCloudRunEntity(create);
   }
 
@@ -73,10 +75,10 @@ export class SessionCloudRunEntity extends Entity<SessionCloudRunProps> {
     });
   }
 
-  get sessionId(): string {
+  get sessionId(): SessionId {
     return this.id;
   }
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
   get provider(): CloudAgentProviderId {

@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SessionUsageRepository } from '../database/session-usage.repository';
@@ -18,11 +21,11 @@ describe('sessions: weekly turn usage (integration)', () => {
   let dataSource: DataSource;
   let reader: SessionUsageRepository;
 
-  const organizationId = randomUUID();
+  const organizationId = newId<OrganizationId>();
   const otherOrganizationId = randomUUID();
   // Fixed order, so the expected rows can be written in the reader's order.
   const [firstProjectId, secondProjectId] = [randomUUID(), randomUUID()].sort();
-  const otherProjectId = randomUUID();
+  const otherProjectId = newId<ProjectId>();
   const userId = randomUUID();
   const hostId = randomUUID();
 
@@ -33,7 +36,7 @@ describe('sessions: weekly turn usage (integration)', () => {
     costUsd?: number;
   }
 
-  async function seedSession(orgId: string, projectId: string, turns: Turn[]): Promise<void> {
+  async function seedSession(orgId: string, projectId: ProjectId, turns: Turn[]): Promise<void> {
     const sessionId = randomUUID();
     await dataSource.query(
       `INSERT INTO "work_session"
@@ -104,7 +107,7 @@ describe('sessions: weekly turn usage (integration)', () => {
     }
 
     // Madrid is UTC+2 until 03:00 on Sunday 2026-10-25, UTC+1 after.
-    await seedSession(organizationId, firstProjectId, [
+    await seedSession(organizationId, testId(firstProjectId), [
       // Mon 19 Oct 00:30 CEST: the first minute of the range in Madrid, still Sunday in UTC.
       {
         endedAt: '2026-10-18T22:30:00Z',
@@ -143,7 +146,7 @@ describe('sessions: weekly turn usage (integration)', () => {
         costUsd: 0.05,
       },
     ]);
-    await seedSession(organizationId, secondProjectId, [
+    await seedSession(organizationId, testId(secondProjectId), [
       {
         endedAt: '2026-10-21T10:00:00Z',
         model: 'claude-opus-4-1',
@@ -240,7 +243,7 @@ describe('sessions: weekly turn usage (integration)', () => {
   it('reads one project through its sessions', async () => {
     const rows = await reader.weeklyUsage({
       organizationId,
-      projectId: secondProjectId,
+      projectId: testId(secondProjectId),
       from: '2026-10-19',
       to: '2026-11-01',
       timeZone,

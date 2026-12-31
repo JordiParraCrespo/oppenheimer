@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -37,7 +38,7 @@ export class GetMeHttpController {
     description: 'The account no longer exists',
     code: 'USER_001',
   })
-  async me(@CurrentUser('id') userId: string): Promise<UserResponseDto> {
+  async me(@CurrentUser('id') userId: UserId): Promise<UserResponseDto> {
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(
       new FindUserByIdQuery(userId),
     );

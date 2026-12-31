@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import {
   type BotStepOutcome,
@@ -8,7 +9,7 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 /** What a stop or a close asked, and whether it is already done or waits on the host. */
 export interface SessionActionOutcome {
   verb: SessionActionVerb;
-  sessionId: string;
+  sessionId: SessionId;
   hints: readonly string[];
   /** Done here, with no host to wait for (a cloud session's close). */
   doneHere: boolean;

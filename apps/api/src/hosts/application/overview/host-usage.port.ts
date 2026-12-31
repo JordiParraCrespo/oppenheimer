@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+
 /**
  * What is running on a host, answered by whoever owns the thing that runs: the
  * Settings list's "Running · 2 sessions" and what the remove dialog says it stops.
@@ -16,5 +18,5 @@ export interface HostUsagePort {
    *
    * A host with nothing running may be absent from the map.
    */
-  countRunningSessions(hostIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  countRunningSessions(hostIds: readonly HostId[]): Promise<ReadonlyMap<string, number>>;
 }

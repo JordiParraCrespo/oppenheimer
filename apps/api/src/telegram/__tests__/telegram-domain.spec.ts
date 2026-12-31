@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramChat, TelegramMessage } from '../domain/telegram-message.types';
 import { pickTelegramChat } from '../domain/telegram-send.policy';
@@ -7,9 +8,9 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 const account = () =>
   TelegramAccountEntity.link({
-    organizationId: 'org',
-    userId: 'user',
-    hostId: 'host',
+    organizationId: testId('org'),
+    userId: testId('user'),
+    hostId: testId('host'),
     label: '  ',
   });
 

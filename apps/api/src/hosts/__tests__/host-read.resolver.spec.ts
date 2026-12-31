@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
@@ -21,8 +22,8 @@ describe('HostReadResolver', () => {
     };
 
     const reads = await new HostReadResolver(usage, linkRegistryFake(links)).read([
-      presenceOf('a'),
-      presenceOf('b'),
+      presenceOf(testId('a')),
+      presenceOf(testId('b')),
     ]);
 
     expect(

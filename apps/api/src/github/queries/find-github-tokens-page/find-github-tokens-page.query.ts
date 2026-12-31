@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { ListPageParams } from '../../../config/list-page';
 import type { GithubTokenRecord } from '../../database/github-token.repository.port';
 
@@ -9,10 +10,10 @@ export interface ListedGithubToken {
 }
 
 export class FindGithubTokensPageQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly page: ListPageParams;
 
-  constructor(props: { userId: string; page: ListPageParams }) {
+  constructor(props: { userId: UserId; page: ListPageParams }) {
     super();
     this.userId = props.userId;
     this.page = props.page;

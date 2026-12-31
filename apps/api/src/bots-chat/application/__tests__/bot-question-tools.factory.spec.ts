@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `ask_user`. What breaks this: questions stored as an
  * approval, which a yes would try to run; a second card raised while one
@@ -39,9 +40,9 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const factory = new BotQuestionToolsFactory(botQuestionRepositoryFake(questions), stream);
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

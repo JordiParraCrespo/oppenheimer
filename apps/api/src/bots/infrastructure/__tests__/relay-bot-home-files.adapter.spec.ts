@@ -1,3 +1,6 @@
+import type { BotId, HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 /**
  * The link half of a Settings write into a bot's home, and of the Computer
  * tab's look and read: which runner is sent them, and what each answer means
@@ -17,10 +20,10 @@ import type { LinkRegistryPort } from '../../../links/application/link-registry.
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import { RelayBotHomeFilesAdapter } from '../relay-bot-home-files.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const WRITE = {
   home: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6',
-  bot: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6',
+  bot: testId<BotId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c6'),
   file: 'INSTRUCTIONS.md' as const,
   content: 'Mondays.',
   base: '',

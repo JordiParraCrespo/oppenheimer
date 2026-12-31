@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
@@ -17,8 +18,8 @@ import { ClearBotConversationCommandHandler } from '../clear-bot-conversation.co
  * is the integration suite's.
  */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -26,7 +27,7 @@ const scope: AccessScope = {
 
 function setup(outcome: 'cleared' | 'busy' | 'missing', options: { visible?: boolean } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

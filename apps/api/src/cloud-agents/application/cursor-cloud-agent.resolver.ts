@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   CLOUD_AGENT_CREDENTIAL_REPOSITORY,
   CURSOR_CLOUD_AGENTS,
@@ -38,7 +39,7 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
     @Inject(CURSOR_CLOUD_AGENTS) private readonly cursor: CursorCloudAgentsPort,
   ) {}
 
-  async availableFor(organizationId: string, userId: string): Promise<boolean> {
+  async availableFor(organizationId: OrganizationId, userId: UserId): Promise<boolean> {
     if (!this.sealer.isConfigured()) return false;
     return (await this.credentials.findFor(organizationId, userId, this.id)).isSome();
   }
@@ -48,7 +49,7 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
     return { keyName: owner.keyName, email: owner.email, accountId: owner.userId };
   }
 
-  async grantFor(organizationId: string, userId: string): Promise<CursorAccess> {
+  async grantFor(organizationId: OrganizationId, userId: UserId): Promise<CursorAccess> {
     const stored = await this.credentials.findFor(organizationId, userId, this.id);
     if (stored.isNone() || !this.sealer.isConfigured()) {
       throw new CloudAgentNotConnectedError({ detail: 'No Cursor key is stored' });

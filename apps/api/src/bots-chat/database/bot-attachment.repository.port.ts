@@ -1,4 +1,5 @@
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotAttachmentEntity } from '../domain/messages/bot-attachment.entity';
 
@@ -6,14 +7,14 @@ export interface BotAttachmentRepositoryPort {
   insert(attachment: BotAttachmentEntity): Promise<void>;
   /** One image of a bot, sent or not. */
   findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     id: string,
   ): Promise<Option<BotAttachmentEntity>>;
   /** The images of a bot among `ids`, in no order; an id that names none is left out. */
   findManyForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     ids: readonly string[],
   ): Promise<BotAttachmentEntity[]>;
   /**
@@ -22,13 +23,13 @@ export interface BotAttachmentRepositoryPort {
    * conversation of the bot (a contact's), is none.
    */
   findInConversation(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     conversationId: string,
     id: string,
   ): Promise<Option<BotAttachmentEntity>>;
   /** The images a message carries, in no order. */
-  findForMessage(organizationId: string, messageId: string): Promise<BotAttachmentEntity[]>;
+  findForMessage(organizationId: OrganizationId, messageId: string): Promise<BotAttachmentEntity[]>;
   /**
    * The oldest `limit` images no message carries that were uploaded before
    * `cutoff`: never sent, or their message is gone. Every workspace's, in

@@ -2,6 +2,7 @@ import { Controller, Delete, Param, ParseUUIDPipe, Req, UseGuards, Version } fro
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -41,7 +42,7 @@ export class DeleteOrganizationHttpController {
   })
   remove(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: OrganizationId,
   ): Promise<OrganizationResponseDto> {
     return this.commandBus.execute<DeleteOrganizationCommand, OrganizationResponseDto>(
       new DeleteOrganizationCommand({ headers: req.headers, organizationId: id }),

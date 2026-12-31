@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { Duration } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../../sessions/queries/find-session/find-session.query';
 import type { BotToolCallContext } from '../../../../application/tools/bot-tool.factory';
@@ -28,7 +29,7 @@ export class BotSessionWaitResolver {
 
   async wait(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     seconds: number,
     signal: AbortSignal,
   ): Promise<string> {
@@ -56,7 +57,7 @@ export class BotSessionWaitResolver {
    */
   async cloudStart(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     seconds: number,
     signal: AbortSignal,
   ): Promise<WorkSessionEntity> {

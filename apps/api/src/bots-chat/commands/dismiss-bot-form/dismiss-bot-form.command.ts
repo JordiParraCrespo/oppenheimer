@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { Scope } from '@oppenheimer/shared';
+import type { BotId, Scope } from '@oppenheimer/shared';
 
 export class DismissBotFormCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly formId: string;
   /** What the person added: why not, or what to do instead. */
   readonly note: string | null;

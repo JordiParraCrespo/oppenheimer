@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type {
   GithubIssue,
@@ -42,14 +43,14 @@ export interface IssueAccessPort {
   /** Opens an issue in the caller's own name. */
   createIssue(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     repository: InstallationAddress,
     issue: GithubIssueInput,
   ): Promise<GithubIssue>;
   /** A comment on an issue's or a pull request's conversation, in the caller's own name. */
   addComment(
     scope: AccessScope,
-    userId: string,
+    userId: UserId,
     address: InstallationAddress & { number: number },
     body: string,
   ): Promise<{ htmlUrl: string }>;

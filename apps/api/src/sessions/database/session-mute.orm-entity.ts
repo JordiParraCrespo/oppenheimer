@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -9,13 +10,13 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm'
 @Index('IDX_session_mute_session', ['organizationId', 'sessionId'])
 export class SessionMuteOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_mute' })
-  userId!: string;
+  userId!: UserId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_mute' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** When it was muted. */
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })

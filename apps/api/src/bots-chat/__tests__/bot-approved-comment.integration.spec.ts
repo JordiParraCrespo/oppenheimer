@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -79,8 +80,8 @@ describe('an approved GitHub comment (integration)', () => {
   let bots: BotRepository;
   let turns: BotTurnRepository;
   let approvals: BotApprovalRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   let bot: BotEntity;
   let github: Server;
   let config: ConfigService;

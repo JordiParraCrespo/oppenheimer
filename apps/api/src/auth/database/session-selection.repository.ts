@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { type EntityManager, IsNull } from 'typeorm';
 import { Session } from './session.orm-entity';
 import type { SessionSelectionRepositoryPort } from './session-selection.repository.port';
@@ -6,8 +7,8 @@ import type { SessionSelectionRepositoryPort } from './session-selection.reposit
 @Injectable()
 export class SessionSelectionRepository implements SessionSelectionRepositoryPort {
   async selectWhereNone(
-    userId: string,
-    organizationId: string,
+    userId: UserId,
+    organizationId: OrganizationId,
     manager: EntityManager,
   ): Promise<void> {
     // allow(account-skips-session-cache): the caller's transaction is still open; it refreshes the cache after the commit, as the port says
@@ -19,9 +20,9 @@ export class SessionSelectionRepository implements SessionSelectionRepositoryPor
   }
 
   async moveFrom(
-    userId: string,
-    from: string,
-    to: string | null,
+    userId: UserId,
+    from: OrganizationId,
+    to: OrganizationId | null,
     manager: EntityManager,
   ): Promise<void> {
     // allow(account-skips-session-cache): the caller's transaction is still open; it refreshes the cache after the commit, as the port says

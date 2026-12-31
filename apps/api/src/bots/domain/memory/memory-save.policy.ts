@@ -1,4 +1,4 @@
-import type { SaveBotMemoryDto } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, SaveBotMemoryDto } from '@oppenheimer/shared';
 import type { MemoryPlacement } from '@oppenheimer/shared/bots';
 import type { BotActor } from '../bot.types';
 import { BotMemoryFactEntity } from './bot-memory-fact.entity';
@@ -29,7 +29,7 @@ export function factsNamedBy(save: SaveBotMemoryDto): string[] {
 export function memoryWritesOf(
   save: SaveBotMemoryDto,
   kept: readonly BotMemoryFactEntity[],
-  by: { organizationId: string; botId: string; actor: BotActor; now: Date },
+  by: { organizationId: OrganizationId; botId: BotId; actor: BotActor; now: Date },
 ): MemoryWrites | { conflicts: string[] } {
   const factOf = new Map(kept.map((fact) => [fact.id, fact]));
   const conflicts: string[] = [];

@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { unattendedOccurrenceKey } from '@oppenheimer/shared/sessions';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import type { SessionFold } from '../session-state.policy';
@@ -71,7 +72,7 @@ export function sessionQuietPeriod(fold: SessionFold): SessionQuietPeriod | null
  * mobile, extension, CLI) agrees with zero client-side guesswork.
  */
 export function sessionUnattended(
-  sessionId: string,
+  sessionId: SessionId,
   fold: SessionFold,
   afterMinutes: number,
   now: Date,

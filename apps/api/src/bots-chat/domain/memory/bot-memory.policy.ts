@@ -1,6 +1,7 @@
 import {
   BOT_MEMORY_FACT_MAX,
   BOT_MEMORY_FACTS_MAX,
+  type BotId,
   type BotMemoryScope,
   type BotMemoryTier,
 } from '@oppenheimer/shared';
@@ -145,8 +146,8 @@ export function memoryScopeOf(
  * of their bots saved it.
  */
 export function describeKept(
-  fact: { tier: BotMemoryTier; scope: BotMemoryScope; botId: string },
-  botId?: string,
+  fact: { tier: BotMemoryTier; scope: BotMemoryScope; botId: BotId },
+  botId?: BotId,
 ): string {
   const tier = fact.tier === 'profile' ? 'in mind' : 'in the log';
   if (fact.scope === 'bot') return `your memory, ${tier}`;

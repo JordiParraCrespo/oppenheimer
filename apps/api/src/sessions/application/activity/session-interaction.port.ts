@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import type { SessionInteractionSource } from '../../domain/session-log-entry.factory';
 
 /**
@@ -12,7 +13,7 @@ export interface SessionInteractionPort {
    * prompt resets an unattended reminder promptly while multi-line pastes stay
    * coalesced.
    */
-  recordTerminalInput(sessionId: string, submitted: boolean): Promise<void>;
+  recordTerminalInput(sessionId: SessionId, submitted: boolean): Promise<void>;
 
   /**
    * Notes cloud chat activity (from an outbox-staged `SessionCloudActivityDomainEvent`).
@@ -20,7 +21,7 @@ export interface SessionInteractionPort {
    * on that id; otherwise throttles to once per minute.
    */
   recordCloudActivity(
-    sessionId: string,
+    sessionId: SessionId,
     source: Exclude<SessionInteractionSource, 'terminal'>,
     activityId: string | null,
   ): Promise<void>;

@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
@@ -7,8 +9,8 @@ import {
 import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 
 const image = {
-  organizationId: '11111111-1111-4111-8111-111111111111',
-  botId: '22222222-2222-4222-8222-222222222222',
+  organizationId: testId<OrganizationId>('11111111-1111-4111-8111-111111111111'),
+  botId: testId<BotId>('22222222-2222-4222-8222-222222222222'),
   uploadedByUserId: null,
   mimeType: 'image/png',
   name: 'shot.png',

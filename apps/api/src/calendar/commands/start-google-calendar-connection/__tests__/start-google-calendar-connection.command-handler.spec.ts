@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   calendarRejectionOf,
   expectCalendarError,
@@ -31,8 +32,8 @@ import { StartGoogleCalendarConnectionCommandHandler } from '../start-google-cal
  */
 
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -40,8 +41,8 @@ const scope: AccessScope = {
 
 const held = (colorIndex: number) =>
   CalendarConnectionEntity.connect({
-    organizationId: 'org-acme',
-    userId: 'user-1',
+    organizationId: testId('org-acme'),
+    userId: testId('user-1'),
     accountEmail: `ana+${colorIndex}@example.com`,
     accountSubject: `sub-${colorIndex}`,
     colorIndex,

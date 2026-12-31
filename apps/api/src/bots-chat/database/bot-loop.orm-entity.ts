@@ -3,6 +3,8 @@ import {
   BOT_LOOP_INTERVAL_MAX_MINUTES,
   BOT_LOOP_INTERVAL_MIN_MINUTES,
   BOT_LOOP_PROMPT_MAX,
+  type BotId,
+  type OrganizationId,
   TIME_ZONE_MAX,
 } from '@oppenheimer/shared';
 import {
@@ -38,10 +40,10 @@ export class BotLoopOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** The bot's turn that set it: its first run. */
   @Column({ type: 'uuid' })

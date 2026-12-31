@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   whatsappAccountRepositoryFake,
   whatsappDeviceFake,
@@ -29,8 +31,8 @@ import {
  * itself is proven against Postgres in `whatsapp.integration.spec.ts`.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
 const SPARE = '34600111222@s.whatsapp.net';
 const MINE = '34600999888@s.whatsapp.net';
 const NOW = new Date('2026-11-09T10:00:00Z');
@@ -48,7 +50,7 @@ function connected(): WhatsappAccountEntity {
   const account = WhatsappAccountEntity.link({
     organizationId: ORG,
     userId: USER,
-    hostId: 'host',
+    hostId: testId('host'),
     label: 'Spare',
   });
   account.report({ state: 'connected', phone: SPARE }, NOW);

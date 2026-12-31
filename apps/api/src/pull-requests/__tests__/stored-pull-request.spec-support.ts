@@ -1,3 +1,5 @@
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type {
   PullRequestSnapshot,
   WorkspaceRepository,
@@ -6,7 +8,7 @@ import type { GithubPullRequestDetail } from '../../github/infrastructure/github
 import type { StoredPullRequest } from '../database/pull-request.repository.port';
 
 /** The workspace and repository the stored queue's specs read and write. */
-export const ORG = '00000000-0000-4000-8000-0000000000aa';
+export const ORG = testId<OrganizationId>('00000000-0000-4000-8000-0000000000aa');
 export const INSTALLATION = '00000000-0000-4000-8000-0000000000bb';
 export const REPO = 42;
 

@@ -1,5 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { limitBucketMs, planLimits } from '../domain/plan-limits.policy';
 import type { PlanSample } from '../domain/plan-share.policy';
 
@@ -17,7 +18,7 @@ const sample = (
   usedPercent: number,
   resetsAt: number | null,
 ): PlanSample => ({
-  hostId: 'host-a',
+  hostId: testId('host-a'),
   agent: 'claude-code',
   window,
   observedAt,

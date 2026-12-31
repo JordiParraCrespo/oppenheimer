@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * Every end, pause and continuation of a goal. What breaks this: an end or a
  * pause that leaves the goal's continuation waiting, so the bot carries on with
@@ -27,8 +28,8 @@ import { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
 
 function open(): BotGoalEntity {
   return BotGoalEntity.set({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     originTurnId: 'turn-0',
     objective: 'Triage the bugs',
     tokenBudget: null,
@@ -39,9 +40,9 @@ function open(): BotGoalEntity {
 
 function setup(options: { ended?: boolean; owner?: boolean } = {}) {
   const waiting = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: null,
@@ -68,7 +69,8 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     botStreamFake(stream),
     botModelAccessResolverFake({ findBot: async () => botOf({ provider: 'glm' }) }),
     botOwnerScopeResolverFake({
-      resolve: async () => (options.owner === false ? null : emptyScope('owner-1', 'org-1')),
+      resolve: async () =>
+        options.owner === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     }),
     CALL_CLOCK,
   );

@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import {
   type CredentialApi,
   credentialFlows,
@@ -37,7 +38,7 @@ describe('OAuth grants and the credential cutoff (integration)', () => {
   // Pre-account squatting: someone registers the victim's address first and
   // issues a credential that would outlive the real owner's password reset.
   describe('an account whose email is not verified', () => {
-    let squatter: { id: string; email: string; sessionToken: string };
+    let squatter: { id: UserId; email: string; sessionToken: string };
 
     beforeAll(async () => {
       squatter = await signUp('squatter@example.com', { verified: false });

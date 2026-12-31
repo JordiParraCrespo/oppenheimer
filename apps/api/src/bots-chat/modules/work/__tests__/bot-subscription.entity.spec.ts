@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A bot's subscription as an aggregate: what
  * a new one may hold, and what recording a wake changes. When it wakes is
@@ -12,9 +13,9 @@ type SubscribeProps = Parameters<typeof BotSubscriptionEntity.subscribe>[0];
 
 function subscribe(overrides: Partial<SubscribeProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribe({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    sessionId: 'session-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    sessionId: testId('session-1'),
     originTurnId: 'turn-1',
     purpose: null,
     until: 'task',

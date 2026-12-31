@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import type { BotProvider } from '@oppenheimer/shared';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { defaultBotProvider } from '../domain/model-access/model-provider-default.policy';
@@ -14,7 +15,7 @@ const key = (provider: BotProvider, storedAt: string, markedDefault = false) =>
     createdAt: new Date(storedAt),
     updatedAt: new Date(storedAt),
     props: {
-      organizationId: randomUUID(),
+      organizationId: newId(),
       provider,
       sealedKey: Buffer.from('sealed'),
       keyHint: 'abcd',

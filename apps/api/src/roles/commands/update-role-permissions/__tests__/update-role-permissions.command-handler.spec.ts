@@ -1,6 +1,7 @@
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
@@ -66,9 +67,9 @@ describe('UpdateRolePermissionsCommandHandler', () => {
       new UpdateRolePermissionsCommand({
         roleId: 'role-1',
         permissions: [MANAGE_ALL],
-        actorId: 'actor-1',
+        actorId: testId('actor-1'),
         actorRole: 'admin',
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
       }),
     );
   }

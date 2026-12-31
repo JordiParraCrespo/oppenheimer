@@ -1,4 +1,5 @@
 import { type BotFormSpec, botFormSpecSchema } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 import { formStatusOf } from '../domain/questions/bot-form.policy';
 import { formSpecProblem } from '../domain/questions/bot-form-values.policy';
@@ -31,13 +32,18 @@ const SPEC: BotFormSpec = botFormSpecSchema.parse({
 });
 
 const ask = (spec: BotFormSpec = SPEC) =>
-  BotFormEntity.ask({ organizationId: 'org-1', botId: 'bot-1', turnId: 'turn-1', spec });
+  BotFormEntity.ask({
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    turnId: 'turn-1',
+    spec,
+  });
 const NOW = new Date('2026-11-24T10:00:00Z');
 
 describe('BotFormEntity', () => {
   it('stores a value per field: words trimmed, numbers read from words, blanks as null', () => {
     const form = ask();
-    form.submit('owner-1', NOW, {
+    form.submit(testId('owner-1'), NOW, {
       version: '  v2.4.0 ',
       replicas: '3',
       channel: 'beta',
@@ -69,21 +75,21 @@ describe('BotFormEntity', () => {
   ])('names what does not fit %j', (values, problem) => {
     const form = ask();
     expect(form.valuesProblem(values)).toBe(problem);
-    expect(() => form.submit('owner-1', NOW, values)).toThrow(problem);
+    expect(() => form.submit(testId('owner-1'), NOW, values)).toThrow(problem);
     expect(form.status).toBe('pending');
   });
 
   it('is decided once: a dismissed or retired form takes no submission', () => {
     const dismissed = ask();
-    dismissed.dismiss('owner-1', NOW, '  not now  ');
+    dismissed.dismiss(testId('owner-1'), NOW, '  not now  ');
     expect(dismissed).toMatchObject({ status: 'dismissed', note: 'not now', values: null });
-    expect(() => dismissed.submit('owner-1', NOW, { version: 'v1', channel: 'beta' })).toThrow(
-      'already dismissed',
-    );
+    expect(() =>
+      dismissed.submit(testId('owner-1'), NOW, { version: 'v1', channel: 'beta' }),
+    ).toThrow('already dismissed');
     const expired = ask();
     expired.expire(NOW);
     expect(expired).toMatchObject({ status: 'expired', decidedByUserId: null });
-    expect(() => expired.dismiss('owner-1', NOW)).toThrow('already expired');
+    expect(() => expired.dismiss(testId('owner-1'), NOW)).toThrow('already expired');
   });
 
   it('refuses a form that does not hold together: shared ids, bounds reversed, a default it does not take', () => {
@@ -117,7 +123,7 @@ describe('a stored form', () => {
   it('waits only while pending, and a status this build does not know is expired', () => {
     const form = ask();
     expect(form.isPending).toBe(true);
-    form.dismiss('owner-1', NOW, null);
+    form.dismiss(testId('owner-1'), NOW, null);
     expect(form.isPending).toBe(false);
     expect(formStatusOf('pending')).toBe('pending');
     expect(formStatusOf('paused')).toBe('expired');

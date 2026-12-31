@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import type {
@@ -60,9 +61,12 @@ export class SessionPullActivityRepository implements SessionPullActivityReader 
     }));
   }
 
-  async endings(organizationId: string, sessionIds: readonly string[]): Promise<SessionEnding[]> {
+  async endings(
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
+  ): Promise<SessionEnding[]> {
     if (sessionIds.length === 0) return [];
-    const rows: { sessionId: string; kind: SessionEnding['kind']; occurredAt: Date | string }[] =
+    const rows: { sessionId: SessionId; kind: SessionEnding['kind']; occurredAt: Date | string }[] =
       await this.events.query(
         `SELECT e."sessionId" AS "sessionId", e."kind" AS "kind", e."occurredAt" AS "occurredAt"
            FROM "work_session_event" e
@@ -74,22 +78,25 @@ export class SessionPullActivityRepository implements SessionPullActivityReader 
         [[...sessionIds], organizationId, ENDING_KINDS],
       );
     return rows.map((row) => ({
-      sessionId: String(row.sessionId),
+      sessionId: row.sessionId,
       kind: row.kind,
       occurredAt: new Date(row.occurredAt),
     }));
   }
 
-  async starts(organizationId: string, sessionIds: readonly string[]): Promise<SessionStart[]> {
+  async starts(
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
+  ): Promise<SessionStart[]> {
     if (sessionIds.length === 0) return [];
-    const rows: { sessionId: string; createdAt: Date | string }[] = await this.events.query(
+    const rows: { sessionId: SessionId; createdAt: Date | string }[] = await this.events.query(
       `SELECT s."id" AS "sessionId", s."createdAt" AS "createdAt"
          FROM "work_session" s
         WHERE s."id" = ANY($1::uuid[]) AND s."organizationId" = $2`,
       [[...sessionIds], organizationId],
     );
     return rows.map((row) => ({
-      sessionId: String(row.sessionId),
+      sessionId: row.sessionId,
       createdAt: new Date(row.createdAt),
     }));
   }

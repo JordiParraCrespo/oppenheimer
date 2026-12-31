@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * What a skill review writes. What breaks this: the reviewer's answer
  * written over a skill the person changed while the model was answering, or
@@ -19,15 +20,19 @@ import type { SkillReviewPlan } from '../../../domain/skills/bot-skill-review.po
 import { ReviewBotSkillsCommand } from '../review-bot-skills.command';
 import { ReviewBotSkillsCommandHandler } from '../review-bot-skills.command-handler';
 
-const owner = emptyScope('u1', 'o1');
-const command = new ReviewBotSkillsCommand({ organizationId: 'o1', botId: 'b1', turnId: 't1' });
+const owner = emptyScope(testId('u1'), testId('o1'));
+const command = new ReviewBotSkillsCommand({
+  organizationId: testId('o1'),
+  botId: testId('b1'),
+  turnId: 't1',
+});
 
 function skill(source: 'bot' | 'user'): BotSkillEntity {
   return BotSkillEntity.create({
     id: 's1',
     props: {
-      organizationId: 'o1',
-      botId: 'b1',
+      organizationId: testId('o1'),
+      botId: testId('b1'),
       name: 'deploy-staging',
       description: 'Deploy to staging.',
       body: '1. Pull.\n2. Build.',

@@ -1,8 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
+import { type ProjectId, SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UpdateHostRunnerCommand } from '../../../../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
@@ -48,14 +49,14 @@ import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
  * catalog error come back as error results the model can act on, never as
  * a thrown turn. The queries themselves are their modules' specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
-  homeHostId: '11111111-1111-4111-8111-111111111111',
+  homeHostId: testId('11111111-1111-4111-8111-111111111111'),
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
@@ -65,7 +66,7 @@ const context: BotToolContext = {
   approvals: { request: vi.fn() },
 };
 
-const PROJECT_ID = '44444444-4444-4444-8444-444444444444';
+const PROJECT_ID = testId<ProjectId>('44444444-4444-4444-8444-444444444444');
 
 /** Session links over the console's address, `app.frontendUrl`. */
 const links = new BotSessionLinkResolver(
@@ -141,10 +142,10 @@ const entry = (kind: string, payload: unknown, minute = 0) => ({
 /** A session in the owner's project, its log folded from `entries`. */
 function session(entries: ReturnType<typeof entry>[]): WorkSessionEntity {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT_ID,
-    createdByUserId: 'owner-1',
-    hostId: '11111111-1111-4111-8111-111111111111',
+    createdByUserId: testId('owner-1'),
+    hostId: testId('11111111-1111-4111-8111-111111111111'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -508,10 +509,10 @@ describe('BotHostToolsFactory', () => {
 
   describe('sessions_read', () => {
     const work = WorkSessionEntity.request({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       projectId: PROJECT_ID,
-      createdByUserId: 'owner-1',
-      hostId: '11111111-1111-4111-8111-111111111111',
+      createdByUserId: testId('owner-1'),
+      hostId: testId('11111111-1111-4111-8111-111111111111'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });

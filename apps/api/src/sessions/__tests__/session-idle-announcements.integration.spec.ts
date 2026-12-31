@@ -1,5 +1,6 @@
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionUnattendedDomainEvent } from '../domain/events/session-unattended.domain-event';
 import { OutboxSessionIdleChecksAdapter } from '../infrastructure/outbox-session-idle-checks.adapter';
@@ -29,8 +30,8 @@ describe('an unattended session (integration)', () => {
   it('is announced on the outbox, to its workspace', async () => {
     await new OutboxSessionIdleChecksAdapter(new OutboxService(dataSource)).announce(
       new SessionUnattendedDomainEvent({
-        aggregateId: 'session-1',
-        organizationId: 'org-1',
+        aggregateId: testId('session-1'),
+        organizationId: testId('org-1'),
         key: 'unattended:session-1:act:2',
         since: '2026-12-30T10:00:00.000Z',
         reason: 'quiet',

@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } fro
 import { CommandBus } from '@nestjs/cqrs';
 import { loggedStack } from '@oppenheimer/backend-core';
 import type { CommandBase } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 const logger = new Logger('AuthHooks');
 
@@ -18,7 +19,7 @@ let commandBus: CommandBus | undefined;
 /** What a failed dispatch is logged with: the account by its id, never its address. */
 interface AuthHookDispatch {
   description: string;
-  userId: string;
+  userId: UserId;
 }
 
 /**

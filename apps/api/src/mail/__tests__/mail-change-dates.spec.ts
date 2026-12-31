@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { GmailCallResolver } from '../application/gmail-call.resolver';
@@ -27,8 +28,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
 
 const account = () =>
   GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -46,7 +47,7 @@ describe('the date of a Gmail account’s change', () => {
 
     await new UpdateGmailConnectionCommandHandler(connections, clock).execute(
       new UpdateGmailConnectionCommand({
-        scope: emptyScope('owner-1', 'org-1'),
+        scope: emptyScope(testId('owner-1'), testId('org-1')),
         connectionId: held.id,
         input: { label: 'Work' },
       }),

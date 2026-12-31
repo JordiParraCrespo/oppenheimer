@@ -2,6 +2,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import type { CredentialCutoffRepositoryPort } from '../../database/credential-cutoff.repository.port';
 import { AuthErrors } from '../../domain/auth.errors';
 import type {
@@ -20,7 +21,7 @@ import { CredentialResolverRegistry } from '../credential-resolver.registry';
 import { CredentialScopeResolver } from '../credential-scope.resolver';
 
 const owner: CredentialOwner = {
-  id: 'user-1',
+  id: testId('user-1'),
   email: 'owner@example.com',
   firstName: 'Owner',
   lastName: 'Example',
@@ -346,7 +347,7 @@ describe('CredentialScopeResolver', () => {
           async (): Promise<ScopeContext> => ({
             kind: 'host',
             credentialId: 'host:host-1',
-            hostId: 'host-1',
+            hostId: testId('host-1'),
             scopes: [],
             resourceScope: toResourceScope(null),
             expiresAt: null,

@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type BotFormValues, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotFormValues,
+  botFormSpecSchema,
+  type OrganizationId,
+  type Scope,
+} from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
@@ -30,8 +35,8 @@ import { BotFormDecisionResolver } from '../questions/bot-form-decision.resolver
  * message, is `BOTS_048` and announces nothing.
  */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -39,7 +44,7 @@ const scope: AccessScope = {
 
 function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[] | null } = {}) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

@@ -1,4 +1,4 @@
-import type { BotGoalEnding } from '@oppenheimer/shared';
+import type { BotGoalEnding, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import type { GoalCaller } from '../domain/follow-ups/bot-goal.policy';
@@ -6,7 +6,7 @@ import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 export interface BotGoalRepositoryPort {
   /** The bot's goal, if it has one. */
-  findForBot(organizationId: string, botId: string): Promise<Option<BotGoalEntity>>;
+  findForBot(organizationId: OrganizationId, botId: BotId): Promise<Option<BotGoalEntity>>;
   /** The turn that calls a tool about `goal`, with when each was asked; `None` when either is gone. */
   findCaller(goal: BotGoalEntity, turnId: string): Promise<Option<GoalCaller>>;
   /**

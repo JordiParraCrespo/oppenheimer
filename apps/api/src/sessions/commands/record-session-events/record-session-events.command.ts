@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { RunnerSessionEvent } from '../../application/runner-events/record-session-events.port';
 
 /**
@@ -11,8 +12,8 @@ import type { RunnerSessionEvent } from '../../application/runner-events/record-
  */
 export class RecordSessionEventsCommand extends CommandBase {
   readonly batchId: string;
-  readonly sessionId: string;
-  readonly hostId: string;
+  readonly sessionId: SessionId;
+  readonly hostId: HostId;
   readonly events: RunnerSessionEvent[];
 
   constructor(props: CommandProps<RecordSessionEventsCommand>) {

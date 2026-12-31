@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { UserId } from '@oppenheimer/shared';
 import { mayChangeAccount } from '../../auth/domain/superadmin-protection.policy';
 import { USER_LOOKUP } from '../user.di-tokens';
 import type { AccountChangePort } from './account-change.port';
@@ -15,7 +16,7 @@ export class AccountChangePolicy implements AccountChangePort {
     private readonly config: ConfigService,
   ) {}
 
-  async assertMayChange(actorId: string | undefined, targetId: string): Promise<void> {
+  async assertMayChange(actorId: UserId | undefined, targetId: UserId): Promise<void> {
     if (!actorId) return;
     const [actor, target] = await Promise.all([
       this.users.findOneById(actorId),

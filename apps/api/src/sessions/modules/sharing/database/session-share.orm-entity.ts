@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import {
   SESSION_SHARE_ACCESS,
   SESSION_SHARE_AUDIENCES,
@@ -41,13 +42,13 @@ export class SessionShareOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'uuid' })
-  sharedByUserId!: string;
+  sharedByUserId!: UserId;
 
   @Index('UQ_session_share_slug', { unique: true })
   @Column({ type: 'varchar', length: 22 })

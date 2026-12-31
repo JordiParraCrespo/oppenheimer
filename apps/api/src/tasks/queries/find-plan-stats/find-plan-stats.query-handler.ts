@@ -37,7 +37,7 @@ export class FindPlanStatsQueryHandler
   async execute({ scope, period }: FindPlanStatsQuery): Promise<PlanStatsResponseDto> {
     requireTenant(scope);
     const range = (from: string, to: string): PlanEventRangeInput => ({
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       projectId: period.projectId,
       from,
       to,

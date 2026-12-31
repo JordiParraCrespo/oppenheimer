@@ -1,8 +1,9 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /** Gives one of the caller's tokens another label. */
 export class RenameGithubTokenCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly tokenId: string;
   readonly label: string;
 

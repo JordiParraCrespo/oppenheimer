@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /** A picture as it arrived: its bytes, and the name it was sent under. */
 export interface PostedInboxReportFile {
@@ -8,8 +9,8 @@ export interface PostedInboxReportFile {
 
 export class PostInboxReportCommand extends CommandBase {
   /** The request's workspace; null when it acts in none. */
-  readonly organizationId: string | null;
-  readonly userId: string;
+  readonly organizationId: OrganizationId | null;
+  readonly userId: UserId;
   readonly title: string;
   readonly body: string;
   readonly source: string;

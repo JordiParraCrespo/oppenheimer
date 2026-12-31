@@ -1,4 +1,4 @@
-import { isLateChannelMessage } from '@oppenheimer/shared';
+import { type BotId, isLateChannelMessage } from '@oppenheimer/shared';
 import type { TelegramMessageDraft } from './telegram-message.types';
 
 /** What the owner's message asks of the bot: a turn, a fresh conversation, or the running turn to stop. */
@@ -33,7 +33,7 @@ export type TelegramInboundAction =
 /** What the account knows of who may talk: its owner and the bot that answers them. */
 export interface TelegramInboundAccount {
   ownerTelegramId: string | null;
-  answeringBotId: string | null;
+  answeringBotId: BotId | null;
 }
 
 /** Sent to a stranger, at most once a day; never anything a model wrote. */

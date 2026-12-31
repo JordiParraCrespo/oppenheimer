@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /**
  * An organization is gone, and with it every membership of it: its owner
@@ -7,7 +8,7 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * by whoever listens (the api-tokens module revokes the tokens pinned to it).
  * Delivered at least once, and never undone: listeners are idempotent.
  */
-export class OrganizationDeletedDomainEvent extends DomainEvent {
+export class OrganizationDeletedDomainEvent extends DomainEvent<OrganizationId> {
   constructor(props: Omit<DomainEventProps<OrganizationDeletedDomainEvent>, 'reason'>) {
     super({
       ...props,

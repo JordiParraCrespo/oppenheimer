@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 
 export class UpdateHostRunnerCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly hostId: string;
+  readonly hostId: HostId;
 
   constructor(props: CommandProps<UpdateHostRunnerCommand>) {
     super(props);

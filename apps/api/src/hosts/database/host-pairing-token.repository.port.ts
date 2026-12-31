@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
@@ -53,5 +54,5 @@ export interface HostPairingTokenRepositoryPort {
    * first (and its host is then found by `findPairedIssuedUnverifiedBySystem`)
    * or finds it revoked. Answers how many it revoked.
    */
-  revokeUnspentIssuedUnverified(ownerUserId: string, mintedUpTo: Date, now: Date): Promise<number>;
+  revokeUnspentIssuedUnverified(ownerUserId: UserId, mintedUpTo: Date, now: Date): Promise<number>;
 }

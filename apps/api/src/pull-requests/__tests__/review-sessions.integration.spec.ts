@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { ReviewSessionOrmEntity } from '../database/review-session.orm-entity';
@@ -14,9 +16,9 @@ describe('review sessions over a period (integration)', () => {
   let dataSource: DataSource;
   let reviews: ReviewSessionRepository;
 
-  const organizationId = randomUUID();
+  const organizationId = newId<OrganizationId>();
   const otherOrganizationId = randomUUID();
-  const userId = randomUUID();
+  const userId = newId<UserId>();
   const otherUserId = randomUUID();
   const hostId = randomUUID();
   const installations = new Map<string, string>();

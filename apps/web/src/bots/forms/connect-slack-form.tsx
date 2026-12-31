@@ -7,7 +7,11 @@ import {
   PasswordInput,
 } from '@oppenheimer/design-system-web';
 import { useZodResolver } from '@oppenheimer/frontend-web';
-import { type ConnectSlackDto, connectSlackSchema } from '@oppenheimer/shared/schemas/slack';
+import {
+  type ConnectSlackDto,
+  type ConnectSlackInput,
+  connectSlackSchema,
+} from '@oppenheimer/shared/schemas/slack';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -34,7 +38,7 @@ export function ConnectSlackForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<ConnectSlackDto>({
+  } = useForm<ConnectSlackInput, unknown, ConnectSlackDto>({
     resolver: useZodResolver(connectSlackSchema),
     defaultValues: { botId, botToken: '', signingSecret: '' },
   });

@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_TURN_FAILURES, BOT_TURN_ORIGINS } from '@oppenheimer/shared';
+import {
+  BOT_TURN_FAILURES,
+  BOT_TURN_ORIGINS,
+  type BotId,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -28,10 +33,10 @@ export class BotTurnTimeOrmEntity {
   turnId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** The routine run that queued the turn; null for a turn no automation ran. No FK: runs are purged first. */
   @Column({ type: 'uuid', nullable: true })

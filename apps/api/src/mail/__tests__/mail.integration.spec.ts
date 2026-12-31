@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { GMAIL_ACCOUNTS_MAX, type MailPlan } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  GMAIL_ACCOUNTS_MAX,
+  type MailPlan,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionMapper } from '../database/gmail-connection.mapper';
@@ -28,11 +33,11 @@ describe('mail (integration)', () => {
   let dataSource: DataSource;
   let connections: GmailConnectionRepository;
   let sends: MailSendRepository;
-  let organizationId: string;
-  let ana: string;
-  let ben: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
+  let ben: UserId;
 
-  const scopeOf = (user: string, bypass = false): AccessScope => ({
+  const scopeOf = (user: UserId, bypass = false): AccessScope => ({
     userId: user,
     organizationId,
     teamIds: [],
@@ -69,8 +74,8 @@ describe('mail (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -79,7 +84,7 @@ describe('mail (integration)', () => {
   }
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -88,7 +93,7 @@ describe('mail (integration)', () => {
     ben = await insertUser();
   });
 
-  const connection = (userId: string, googleSubject = 'sub-1') =>
+  const connection = (userId: UserId, googleSubject = 'sub-1') =>
     GmailConnectionEntity.connect({
       organizationId,
       userId,
@@ -115,7 +120,7 @@ describe('mail (integration)', () => {
     await expect(connections.findAllOwn(scopeOf(ana))).resolves.toHaveLength(1);
     await expect(connections.insert(connection(ben), GMAIL_ACCOUNTS_MAX)).resolves.toBe('inserted');
     // Nor does the account she holds in one workspace take its place in another.
-    const elsewhere = randomUUID();
+    const elsewhere = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
       [elsewhere, `other-${elsewhere.slice(0, 8)}`],
@@ -354,7 +359,7 @@ describe('mail (integration)', () => {
   it('walks the caller’s waiting sends past one page, soonest first, each once', async () => {
     const account = connection(ana);
     await connections.insert(account, GMAIL_ACCOUNTS_MAX);
-    const schedule = async (userId: string, at: string, cancel = false) => {
+    const schedule = async (userId: UserId, at: string, cancel = false) => {
       const send = MailSendEntity.schedule(
         {
           organizationId,

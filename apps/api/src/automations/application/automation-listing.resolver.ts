@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Clock, Duration } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { type AutomationRunStatus, RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
 import {
   AUTOMATION_REPOSITORY,
@@ -71,7 +72,7 @@ export class AutomationListingResolver {
 
   private async webhookViews(
     scope: AccessScope,
-    ids: string[],
+    ids: AutomationId[],
   ): Promise<NonNullable<AutomationListing['webhooks']>> {
     return scope.organizationId ? this.webhooks.findViews(scope.organizationId, ids) : new Map();
   }

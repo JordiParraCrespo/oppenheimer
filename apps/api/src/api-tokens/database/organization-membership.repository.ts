@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import type { OrganizationMembershipReaderPort } from './organization-membership.repository.port';
@@ -12,7 +13,7 @@ export class OrganizationMembershipRepository implements OrganizationMembershipR
     private readonly repository: Repository<MemberOrmEntity>,
   ) {}
 
-  async findOrganizationIdsForUser(userId: string): Promise<string[]> {
+  async findOrganizationIdsForUser(userId: UserId): Promise<OrganizationId[]> {
     const records = await this.repository.find({
       where: { userId },
       select: { organizationId: true },

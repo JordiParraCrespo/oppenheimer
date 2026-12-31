@@ -9,7 +9,7 @@ import {
   keysetPage,
 } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { type BotMemoryOrder } from '@oppenheimer/shared';
+import { type BotId, type BotMemoryOrder, type OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
@@ -85,13 +85,13 @@ export class BotMemoryFactRepository
     super();
   }
 
-  async findAll(scope: AccessScope, botId: string): Promise<BotMemoryFactEntity[]> {
+  async findAll(scope: AccessScope, botId: BotId): Promise<BotMemoryFactEntity[]> {
     return this.newestFirst(this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId }));
   }
 
   findPageForBot(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     order: BotMemoryOrder,
     page: ListPageRequest,
   ): Promise<ListPage<BotMemoryFactEntity>> {
@@ -132,7 +132,10 @@ export class BotMemoryFactRepository
     return this.scopedQuery(scope).andWhere(ABOUT_CALLER, { userId: scope.userId }).getCount();
   }
 
-  async findAllForTurn(organizationId: string, botId: string): Promise<BotMemoryFactEntity[]> {
+  async findAllForTurn(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<BotMemoryFactEntity[]> {
     return this.newestFirst(
       this.repository
         .createQueryBuilder('fact')
@@ -154,7 +157,7 @@ export class BotMemoryFactRepository
 
   async findOneById(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     factId: string,
   ): Promise<Option<BotMemoryFactEntity>> {
     const record = await this.scopedQuery(scope)
@@ -208,7 +211,7 @@ export class BotMemoryFactRepository
   }
 
   async saveTogether(
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: string },
     ids: readonly string[],
     max: number,
     decide: (kept: BotMemoryFactEntity[]) => MemoryWrites | { conflicts: string[] },
@@ -250,7 +253,7 @@ export class BotMemoryFactRepository
   /** A statement for each kind of write, however many facts it holds. */
   private async write(
     manager: EntityManager,
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: string },
     { added, edited, removed, places }: MemoryWrites,
   ): Promise<void> {
     const columnsOf = (facts: readonly BotMemoryFactEntity[]) => {
@@ -304,7 +307,7 @@ export class BotMemoryFactRepository
    */
   private async place(
     manager: EntityManager,
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: string },
     places: MemoryWrites['places'],
   ): Promise<void> {
     const lines = await manager
@@ -344,7 +347,7 @@ export class BotMemoryFactRepository
   /** Whether the bot is there, its row locked: what an insert, a save of the document, a clear, a dream and its undo take in turn. */
   private async lockBot(
     manager: EntityManager,
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: string },
   ): Promise<boolean> {
     const locked: unknown[] = await manager.query(
       `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
@@ -355,7 +358,7 @@ export class BotMemoryFactRepository
 
   private async countOwn(
     manager: EntityManager,
-    bot: { organizationId: string; id: string },
+    bot: { organizationId: OrganizationId; id: string },
   ): Promise<number> {
     const [{ count }]: { count: number }[] = await manager.query(
       `SELECT count(*)::int AS count FROM bot_memory_fact
@@ -373,7 +376,7 @@ export class BotMemoryFactRepository
     });
   }
 
-  async clear(bot: { organizationId: string; id: string }): Promise<void> {
+  async clear(bot: { organizationId: OrganizationId; id: BotId }): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The lock a dream and its undo take, so neither writes between these deletes.
       await this.lockBot(manager, bot);

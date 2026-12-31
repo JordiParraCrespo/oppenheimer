@@ -1,7 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { Scope } from '@oppenheimer/shared';
+import type { Scope, SessionId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { z } from 'zod';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
@@ -44,10 +45,10 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  * retried after the result landed does nothing. The session the call says
  * it started is kept as data, beside words that never name it.
  */
-const OWNER = 'owner-1';
+const OWNER = testId<UserId>('owner-1');
 const SCREEN_OFF = causeOf('hostRefused', { host: 'build-02', because: causeOf('COMPUTER_001') });
 const TOKEN: readonly Scope[] = ['sessions:write', 'bots:write'];
-const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
+const SESSION = testId<SessionId>('0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c');
 
 const watched = watchUnexpectedCalls();
 
@@ -71,7 +72,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     createdByUserId: OWNER,
     name: 'Glm Bot',
     description: '',
@@ -151,7 +152,7 @@ function setup(
     request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'a-2' })),
   });
   const owners = botOwnerScopeResolverFake({
-    resolve: vi.fn(async () => (options.ownerGone ? null : emptyScope(OWNER, 'org-1'))),
+    resolve: vi.fn(async () => (options.ownerGone ? null : emptyScope(OWNER, testId('org-1')))),
   });
 
   const approvals = watched(

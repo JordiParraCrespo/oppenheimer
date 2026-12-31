@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
@@ -39,10 +39,10 @@ export class WhatsappAnsweringBotResolver {
   ) {}
 
   async answering(where: {
-    organizationId: string;
+    organizationId: OrganizationId;
     accountId: string;
     chatId: string;
-    botId: string;
+    botId: BotId;
   }): Promise<WhatsappAnsweredChat | null> {
     const found = await this.accounts.findByIdForSystem(where.organizationId, where.accountId);
     if (found.isNone()) return null;

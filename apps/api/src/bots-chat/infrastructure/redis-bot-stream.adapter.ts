@@ -1,18 +1,18 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Duration, loggedError } from '@oppenheimer/backend-core';
-import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
+import type { BotId, BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import type { RedisPubSubPort } from '../../redis/infrastructure/redis-pub-sub.port';
 import { REDIS_CLIENT, REDIS_PUB_SUB } from '../../redis/redis.di-tokens';
 import type { BotStreamNudge, BotStreamPort } from './bot-stream.port';
 
 /** The Redis channel a bot's chat events are published on. */
-export function botChannelOf(botId: string): string {
+export function botChannelOf(botId: BotId): string {
   return `bots:stream:${botId}`;
 }
 
 /** The turns of a bot that have text kept: a set of turn ids. */
-function turnsKeyOf(botId: string): string {
+function turnsKeyOf(botId: BotId): string {
   return `bots:live:${botId}:turns`;
 }
 
@@ -99,11 +99,11 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
-  async publish(botId: string, event: BotStreamNudge): Promise<void> {
+  async publish(botId: BotId, event: BotStreamNudge): Promise<void> {
     await this.publishEvent(botId, event);
   }
 
-  async write(botId: string, turnId: string, block: number, text: string): Promise<void> {
+  async write(botId: BotId, turnId: string, block: number, text: string): Promise<void> {
     let seq: number;
     try {
       seq = Number(
@@ -126,7 +126,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     await this.publishEvent(botId, { type: 'text', turnId, block, seq, text });
   }
 
-  async settle(botId: string, turnId: string): Promise<void> {
+  async settle(botId: BotId, turnId: string): Promise<void> {
     try {
       await this.redis.del(textKeyOf(turnId));
     } catch (error) {
@@ -134,7 +134,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     }
   }
 
-  async forget(botId: string, turnId: string): Promise<void> {
+  async forget(botId: BotId, turnId: string): Promise<void> {
     try {
       await this.redis
         .multi()
@@ -146,7 +146,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     }
   }
 
-  async inFlight(botId: string): Promise<BotStreamSnapshot[]> {
+  async inFlight(botId: BotId): Promise<BotStreamSnapshot[]> {
     let flat: (string | null)[];
     try {
       flat = (await this.redis.eval(
@@ -174,7 +174,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
   }
 
   subscribe(
-    botId: string,
+    botId: BotId,
     listener: (event: BotStreamEvent) => void,
     onLost: () => void,
   ): Promise<() => void> {
@@ -186,7 +186,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     );
   }
 
-  private async publishEvent(botId: string, event: BotStreamEvent): Promise<void> {
+  private async publishEvent(botId: BotId, event: BotStreamEvent): Promise<void> {
     try {
       await this.pubSub.publish(botChannelOf(botId), event);
     } catch (error) {
@@ -194,7 +194,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     }
   }
 
-  private warn(message: string, botId: string, error: unknown): void {
+  private warn(message: string, botId: BotId, error: unknown): void {
     this.logger.warn({
       message,
       botId,

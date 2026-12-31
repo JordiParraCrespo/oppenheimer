@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 
 /**
@@ -6,7 +7,7 @@ import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
  * they are in borrows (`hosts.resource.ts`), so a host's change goes to that
  * person's streams.
  */
-export type WorkspaceEventAudience = { organizationId: string } | { userId: string };
+export type WorkspaceEventAudience = { organizationId: OrganizationId } | { userId: UserId };
 
 /**
  * The channel between the replica that saw a change commit and the replicas

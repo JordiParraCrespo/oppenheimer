@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, Clock } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -91,10 +92,11 @@ export class HostAssertionResolver implements HostAssertionPort {
    * its own credential, and a token where they differ is describing some other
    * relationship than "this host is calling".
    */
-  private subjectOf(decoded: DecodedHostAssertion): string {
+  private subjectOf(decoded: DecodedHostAssertion): HostId {
     const subject = stringClaim(decoded.claims.sub);
     const issuer = stringClaim(decoded.claims.iss);
-    if (!subject || subject !== issuer) throw this.rejected('issuer and subject disagree');
+    if (!isHostId(subject) || subject !== issuer)
+      throw this.rejected('issuer and subject disagree');
     return subject;
   }
 
@@ -135,7 +137,7 @@ export class HostAssertionResolver implements HostAssertionPort {
    * in the five and a half minutes before that deploy could otherwise be used
    * once more after it. See `LegacyReplayMarkerPort`.
    */
-  private async burn(hostId: string, jti: string, expiresAt: Date, now: Date): Promise<void> {
+  private async burn(hostId: HostId, jti: string, expiresAt: Date, now: Date): Promise<void> {
     if (await this.legacyMarkers.isBurned(hostId, jti)) throw this.rejected('already used');
     const claimed = await this.cache.setIfAbsent(
       cacheKey<string>('host-assertion:jti', hostId, jti),
@@ -157,6 +159,11 @@ export class HostAssertionResolver implements HostAssertionPort {
 
 function stringClaim(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
+}
+
+/** Only that a claim names one: whether there is such a host is the lookup's to say. */
+function isHostId(claim: string | null): claim is HostId {
+  return claim !== null;
 }
 
 /**

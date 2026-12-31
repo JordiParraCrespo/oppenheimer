@@ -1,11 +1,13 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { organizationAuthFake } from '../../../__tests__/organizations-ports.spec-support';
 import { ListOrganizationsQuery } from '../list-organizations.query';
 import { ListOrganizationsQueryHandler } from '../list-organizations.query-handler';
 
 const headers = { cookie: 'session=abc' };
 const org = (id: string) => ({
-  id,
+  id: testId<OrganizationId>(id),
   name: id,
   slug: id,
   logo: null,
@@ -29,7 +31,11 @@ describe('ListOrganizationsQueryHandler', () => {
 
   it('puts the session active organization first for organization-aware screens', async () => {
     const result = await handlerListing(['org1', 'org2']).execute(
-      new ListOrganizationsQuery({ headers, activeOrganizationId: 'org2', resourceScope: null }),
+      new ListOrganizationsQuery({
+        headers,
+        activeOrganizationId: testId('org2'),
+        resourceScope: null,
+      }),
     );
     expect(result.map((o) => o.id)).toEqual(['org2', 'org1']);
   });
@@ -39,7 +45,7 @@ describe('ListOrganizationsQueryHandler', () => {
       new ListOrganizationsQuery({
         headers,
         activeOrganizationId: null,
-        resourceScope: { organizationIds: ['org2'] },
+        resourceScope: { organizationIds: [testId('org2')] },
       }),
     );
     expect(result.map((o) => o.id)).toEqual(['org2']);

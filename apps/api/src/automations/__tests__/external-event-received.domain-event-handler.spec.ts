@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 /**
  * The hub's event reaches the automations as a command that carries the
  * event's correlation id, so the run it fires, and the dispatch job staged
@@ -17,7 +18,7 @@ describe('ExternalEventReceivedDomainEventHandler', () => {
     const handler = new ExternalEventReceivedDomainEventHandler(commandBusFake(execute));
     const event = new ExternalEventReceivedDomainEvent({
       aggregateId: 'event-1',
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       source: 'github',
       eventType: 'pr_opened',
       subjectKind: 'repository',

@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, Clock } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import {
   HostNotConfiguredError,
   HostPairingTokenRejectedError,
@@ -22,7 +23,7 @@ const REJECTION_DETAIL =
 
 /** What the machine is told, and what it pins from then on. */
 export interface RegisterHostResult {
-  hostId: string;
+  hostId: HostId;
   /**
    * The account the host is now paired with, its owner. The runner keeps it
    * and names the top level of its work folder by it, so no command
@@ -60,7 +61,6 @@ export class RegisterHostCommandHandler
     if (!fingerprint) throw new ArgumentInvalidException('publicKey must be a 32-byte Ed25519 key');
 
     const tokenHash = hashPairingTokenSecret(command.token);
-
     const registered = await this.hosts.redeemAndRegister({
       tokenHash,
       redeemedFromIp: command.redeemedFromIp,

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { followedPullEvent } from '../../../github/domain/github-pull-event.policy';
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -62,7 +63,7 @@ export class GithubPullWakesDomainEventHandler {
     // nothing else reads their accounts, and each owner's are read once.
     const spoken = actor !== null && (type === 'comment' || type === 'review');
     const accounts = new Map<string, Promise<readonly string[]>>();
-    const ownerIds = (userId: string) => {
+    const ownerIds = (userId: UserId) => {
       if (!spoken) return Promise.resolve([]);
       const read = accounts.get(userId) ?? this.owners.idsOf(userId);
       accounts.set(userId, read);

@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import {
@@ -15,17 +16,17 @@ import { UpdateTaskCommand } from '../update-task.command';
 import { UpdateTaskCommandHandler } from '../update-task.command-handler';
 
 const NOW = Time.fromDate(new Date('2026-12-07T09:00:00Z'));
-const actor = userActor('user-1');
+const actor = userActor(testId('user-1'));
 
 function setup() {
   const task = TaskEntity.createNew({
     now: new Date('2026-12-01T09:00:00Z'),
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     milestoneId: 'milestone-1',
     status: 'todo',
     title: 'Biometric unlock',
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     actor,
     origin: 'person',
   });
@@ -35,7 +36,7 @@ function setup() {
     saveFields: async () => 'saved',
   });
   const target = ProjectEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     name: 'Payments',
     slug: 'payments',
     repositories: [],
@@ -49,7 +50,7 @@ function setup() {
   const update = (changes: UpdateTaskCommand['changes']) =>
     handler.execute(
       new UpdateTaskCommand({
-        scope: emptyScope('user-1', 'org-1'),
+        scope: emptyScope(testId('user-1'), testId('org-1')),
         actor,
         origin: 'person',
         taskId: task.id,

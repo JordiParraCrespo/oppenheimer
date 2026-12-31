@@ -1,3 +1,11 @@
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
+
 /**
  * A bot's dream against real Postgres: the
  * write that swaps the facts it read for the ones it wrote, and its undo.
@@ -11,8 +19,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -43,8 +49,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
   let bots: BotRepository;
   let memory: BotMemoryFactRepository;
   let dreams: BotMemoryDreamRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
   const bot: BotActor = { kind: 'bot' };
 
   beforeAll(async () => {
@@ -92,8 +98,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    userId = randomUUID();
+    organizationId = newId();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -376,7 +382,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const rewrites = new BotMemoryRewriteRepository();
     for (const other of [
       { organizationId, botId: ada.id },
-      { organizationId: randomUUID(), botId: grace.id },
+      { organizationId: newId<OrganizationId>(), botId: grace.id },
     ]) {
       await new BotMemoryDreamClearRepository().clearWithin(dataSource.manager, other);
       await rewrites.takeBackWithin(dataSource.manager, other, [kept.id]);
@@ -444,7 +450,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
 
   it('answers missing for a bot that is gone; a Tidy now is pending until its job settles', async () => {
     const ada = await createBot();
-    const gone = { ...dreamOf(ada, []), botId: randomUUID() };
+    const gone = { ...dreamOf(ada, []), botId: newId<BotId>() };
     expect(await dreams.apply(gone, BOT_MEMORY_FACTS_MAX)).toBe('missing');
 
     await dreams.requestDream(organizationId, ada.id, null);
@@ -516,7 +522,7 @@ describe('BotMemoryDreamRepository (integration)', () => {
 
     // Asking claims nothing; the staging does, and the answer follows it.
     expect([await due(), await due()]).toEqual([true, true]);
-    expect(await dreams.isCurationDue(randomUUID(), ada.id, day)).toBe(false);
+    expect(await dreams.isCurationDue(newId(), ada.id, day)).toBe(false);
     expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(true);
     expect([await due(), await due(0)]).toEqual([false, true]);
     // Another bot's day is its own.
@@ -534,6 +540,6 @@ describe('BotMemoryDreamRepository (integration)', () => {
     // The dream's day and its count of memory writes are untouched.
     expect((await dreams.weigh(organizationId, ada.id)).lastDreamAt).toBeNull();
     expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
-    expect(await dreams.stageCuration(organizationId, randomUUID(), timing, null)).toBe(false);
+    expect(await dreams.stageCuration(organizationId, newId(), timing, null)).toBe(false);
   });
 });

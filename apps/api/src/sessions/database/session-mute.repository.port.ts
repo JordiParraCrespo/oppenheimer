@@ -1,10 +1,11 @@
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 
 /** Which session a person mutes, in which workspace. */
 export interface SessionMuteKey {
-  userId: string;
-  organizationId: string;
-  sessionId: string;
+  userId: UserId;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
 }
 
 /**
@@ -19,5 +20,5 @@ export interface SessionMuteRepositoryPort {
    */
   set(key: SessionMuteKey, muted: boolean, changed: DomainEvent): Promise<boolean>;
   /** The ids among `sessionIds` this person muted. */
-  mutedAmong(userId: string, sessionIds: readonly string[]): Promise<ReadonlySet<string>>;
+  mutedAmong(userId: UserId, sessionIds: readonly SessionId[]): Promise<ReadonlySet<string>>;
 }

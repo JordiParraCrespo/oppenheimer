@@ -1,5 +1,7 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
@@ -8,7 +10,7 @@ import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
 import { RoleMapper } from '../roles.mapper';
 
-function roleIn(organizationId: string | null): RoleEntity {
+function roleIn(organizationId: OrganizationId | null): RoleEntity {
   return RoleEntity.create({
     id: 'role-1',
     props: {
@@ -95,9 +97,9 @@ describe('RoleRepository: version bumps', () => {
   });
 
   it('an edit of an organization’s role bumps that organization and its holders elsewhere', async () => {
-    const { repository, log, manager } = repositoryWith(roleIn('org-1'));
+    const { repository, log, manager } = repositoryWith(roleIn(testId('org-1')));
 
-    await repository.edit({ id: 'role-1', organizationId: 'org-1' }, () => undefined);
+    await repository.edit({ id: 'role-1', organizationId: testId('org-1') }, () => undefined);
 
     expect(log).toEqual(['save', ORG_BUMP, 'bump:users']);
     expect(manager.query).toHaveBeenCalledWith(ORG_BUMP, [['org-1']]);
@@ -113,7 +115,12 @@ describe('RoleRepository: version bumps', () => {
     const { repository, manager, log, outbox } = repositoryWith();
     vi.spyOn(outbox, 'stageEvents');
 
-    await repository.insert([roleIn('org-1'), roleIn('org-2'), roleIn('org-1'), roleIn(null)]);
+    await repository.insert([
+      roleIn(testId('org-1')),
+      roleIn(testId('org-2')),
+      roleIn(testId('org-1')),
+      roleIn(null),
+    ]);
 
     expect(log).toEqual(['insert', CATALOG_BUMP, ORG_BUMP]);
     expect(manager.query).toHaveBeenCalledWith(ORG_BUMP, [['org-1', 'org-2']]);
@@ -130,19 +137,19 @@ describe('RoleRepository: version bumps', () => {
     });
 
     it('of an organization’s role bumps its holders while their assignments still exist', async () => {
-      const { repository, log } = repositoryWith(roleIn('org-1'));
+      const { repository, log } = repositoryWith(roleIn(testId('org-1')));
 
-      await repository.delete(roleIn('org-1'));
+      await repository.delete(roleIn(testId('org-1')));
 
       expect(log).toEqual([ORG_BUMP, 'bump:users', 'delete']);
     });
 
     it('fails, so its transaction rolls the bump back, when the locked role is not removed', async () => {
-      const { repository, outbox, removes } = repositoryWith(roleIn('org-1'));
+      const { repository, outbox, removes } = repositoryWith(roleIn(testId('org-1')));
       vi.spyOn(outbox, 'stageEvents');
       removes(0);
 
-      await expect(repository.delete(roleIn('org-1'))).rejects.toThrow('removed 0 rows');
+      await expect(repository.delete(roleIn(testId('org-1')))).rejects.toThrow('removed 0 rows');
 
       expect(outbox.stageEvents).not.toHaveBeenCalled();
     });

@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * `play_effect`. What breaks this: an effect the console cannot play
  * reaching the chat (the step would land and nothing would show), or a turn
@@ -18,9 +19,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup() {
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

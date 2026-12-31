@@ -1,7 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-support';
 import {
   hostPairingTokenRepositoryFake,
@@ -18,17 +20,23 @@ import { FindPairingTokenQuery } from '../find-pairing-token.query';
 import { FindPairingTokenQueryHandler } from '../find-pairing-token.query-handler';
 
 const TOKEN_ID = '7b0a3f6c-7d1e-4c52-9a3b-5e2f1d0c9b8a';
-const HOST_ID = 'c3e1a2b4-5d6f-4a7b-8c9d-0e1f2a3b4c5d';
+const HOST_ID = testId<HostId>('c3e1a2b4-5d6f-4a7b-8c9d-0e1f2a3b4c5d');
 
 function scope(): AccessScope {
-  return { userId: 'jordi', organizationId: null, teamIds: [], grants: new Map(), bypass: false };
+  return {
+    userId: testId('jordi'),
+    organizationId: null,
+    teamIds: [],
+    grants: new Map(),
+    bypass: false,
+  };
 }
 
-function token(redeemedHostId: string | null) {
+function token(redeemedHostId: HostId | null) {
   return HostPairingTokenEntity.create({
     id: TOKEN_ID,
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       intendedName: 'build-02',
       prefix: 'opr_reg_a1b2c3',
       tokenHash: 'h'.repeat(64),
@@ -47,7 +55,7 @@ function host() {
   return HostEntity.create({
     id: HOST_ID,
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'build-02',
       hostname: 'build-02',
       os: 'ubuntu 24.04',

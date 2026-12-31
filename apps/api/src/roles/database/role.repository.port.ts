@@ -1,4 +1,5 @@
 import type { Paginated, RepositoryPort } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { RoleEntity } from '../domain/role.entity';
 
@@ -6,13 +7,13 @@ export interface FindRolesParams {
   page: number;
   limit: number;
   search?: string;
-  organizationId?: string | null;
+  organizationId?: OrganizationId | null;
 }
 
 /** A role and where it lives: `organizationId` is null for a global one, and never changes. */
 export interface RoleKey {
   id: string;
-  organizationId: string | null;
+  organizationId: OrganizationId | null;
 }
 
 /**
@@ -29,9 +30,9 @@ export interface RoleRepositoryPort extends Omit<RepositoryPort<RoleEntity>, 'sa
    * role up in its scope and asked who may modify it, and hands that role.
    */
   edit(role: RoleKey, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>>;
-  findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>>;
-  findOneByName(name: string, organizationId?: string | null): Promise<Option<RoleEntity>>;
-  findByIds(ids: string[], organizationId?: string | null): Promise<RoleEntity[]>;
+  findOneById(id: string, organizationId?: OrganizationId | null): Promise<Option<RoleEntity>>;
+  findOneByName(name: string, organizationId?: OrganizationId | null): Promise<Option<RoleEntity>>;
+  findByIds(ids: string[], organizationId?: OrganizationId | null): Promise<RoleEntity[]>;
   /** Every global role (`organizationId IS NULL`): the platform and system roles. */
   findGlobal(): Promise<RoleEntity[]>;
   findRoles(params: FindRolesParams): Promise<Paginated<RoleEntity>>;

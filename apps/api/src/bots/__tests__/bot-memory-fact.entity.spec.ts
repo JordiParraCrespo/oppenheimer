@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { userActor } from '../domain/bot.types';
 import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import { NOW } from './bot-clock.spec-support';
@@ -9,8 +10,8 @@ import { NOW } from './bot-clock.spec-support';
  */
 function fact(): BotMemoryFactEntity {
   return BotMemoryFactEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     content: 'Likes CSV',
     actor: { kind: 'bot' },
   });
@@ -19,14 +20,14 @@ function fact(): BotMemoryFactEntity {
 describe('BotMemoryFactEntity', () => {
   it('takes new words as whoever wrote them, dated when they did', () => {
     const edited = fact();
-    edited.edit({ content: ' Likes TSV ' }, userActor('user-1'), NOW);
+    edited.edit({ content: ' Likes TSV ' }, userActor(testId('user-1')), NOW);
     expect(edited).toMatchObject({ content: 'Likes TSV', source: 'user', updatedAt: NOW });
     expect([...edited.editedFields].sort()).toEqual(['content', 'source']);
   });
 
   it('moves between tiers and scopes without changing who wrote it', () => {
     const moved = fact();
-    moved.edit({ tier: 'log', scope: 'person' }, userActor('user-1'), NOW);
+    moved.edit({ tier: 'log', scope: 'person' }, userActor(testId('user-1')), NOW);
     expect(moved).toMatchObject({ tier: 'log', scope: 'person', source: 'bot' });
     expect([...moved.editedFields].sort()).toEqual(['scope', 'tier']);
   });

@@ -7,9 +7,11 @@ import {
   BOT_MEMORY_FACTS_MAX,
   type BotAuthor,
   type BotDreamActivity,
+  type BotId,
   type BotMemoryScope,
   type BotMemoryTier,
   type BotMessageRole,
+  type OrganizationId,
   oneLine,
 } from '@oppenheimer/shared';
 import { calendarDayIn, Duration, Time } from '@oppenheimer/shared/time';
@@ -30,7 +32,7 @@ import {
 export interface DreamFact {
   id: string;
   /** The bot that keeps it: the dreaming bot, or another bot of its owner for a shared `person` fact. */
-  botId: string;
+  botId: BotId;
   content: string;
   tier: BotMemoryTier;
   scope: BotMemoryScope;
@@ -101,7 +103,7 @@ export function shouldDream(trigger: DreamTrigger, now: Date): boolean {
  * fact another bot shares is that bot's to change; the dream reads both, so
  * it neither repeats nor contradicts them.
  */
-export function rewritableFacts(facts: readonly DreamFact[], botId: string): DreamFact[] {
+export function rewritableFacts(facts: readonly DreamFact[], botId: BotId): DreamFact[] {
   return facts.filter((fact) => fact.botId === botId && fact.source === 'bot');
 }
 
@@ -304,8 +306,8 @@ function parseAnswer(answer: string): { notes?: unknown; summary?: unknown } | n
 /** What the bot reads, and the chat draws, when a dream rewrote its memory or was undone. */
 export function dreamLine(dream: {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   activity: BotDreamActivity;
   factsBefore: number;
   factsAfter: number;
@@ -367,8 +369,8 @@ function dreamText(dream: {
 /** A bot's latest dream as stored. */
 export interface StoredDream {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   factsBefore: number;
   factsAfter: number;
   note: string | null;

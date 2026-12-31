@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 
 /**
@@ -7,5 +8,5 @@ import type { Option } from 'oxide.ts';
  */
 export interface ClaudeRemoteControlLookupPort {
   /** The switch as saved now; `None` for an account that never saved its settings. */
-  findClaudeRemoteControl(userId: string): Promise<Option<boolean>>;
+  findClaudeRemoteControl(userId: UserId): Promise<Option<boolean>>;
 }

@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { type HostId, type OrganizationId, WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
@@ -60,8 +60,8 @@ export class LinkWhatsappCommandHandler
 
   private async accountFor(
     scope: AccessScope,
-    organizationId: string,
-    hostId: string,
+    organizationId: OrganizationId,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<WhatsappAccountEntity> {
     const held = await this.heldBy(scope, hostId, label);
@@ -88,7 +88,7 @@ export class LinkWhatsappCommandHandler
   /** The caller's number already on the host, asked to pair again when it can; null for a free host. */
   private async heldBy(
     scope: AccessScope,
-    hostId: string,
+    hostId: HostId,
     label: string | undefined,
   ): Promise<WhatsappAccountEntity | null> {
     const found = await this.accounts.findByHostForSystem(hostId);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { botIdSchema, hostIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
 import { uuidSchema } from './scalars.js';
 
@@ -42,18 +43,20 @@ export type WhatsappAccountStatus = (typeof WHATSAPP_ACCOUNT_STATUSES)[number];
  * pair the one already there again (after a logout, or a QR left unscanned).
  */
 export const linkWhatsappSchema = z.object({
-  hostId: uuidSchema,
+  hostId: hostIdSchema,
   label: z.string().trim().max(WHATSAPP_LABEL_MAX).optional(),
 });
 
 export type LinkWhatsappDto = z.infer<typeof linkWhatsappSchema>;
+/** What a form holds before the schema has read it. */
+export type LinkWhatsappInput = z.input<typeof linkWhatsappSchema>;
 
 /**
  * `PATCH /whatsapp/accounts/:id`: which of the caller's Oppenheimer bots
  * answers them on this number by default; null for none.
  */
 export const updateWhatsappAccountSchema = z.object({
-  answeringBotId: uuidSchema.nullable(),
+  answeringBotId: botIdSchema.nullable(),
 });
 
 export type UpdateWhatsappAccountDto = z.infer<typeof updateWhatsappAccountSchema>;
@@ -138,7 +141,7 @@ export const routeWhatsappChatsSchema = z
   .object({
     chatIds: z.array(z.string().min(3).max(WHATSAPP_JID_MAX)).min(1).max(WHATSAPP_ROUTE_CHATS_MAX),
     route: z.enum(WHATSAPP_CHAT_ROUTES),
-    botId: uuidSchema.optional(),
+    botId: botIdSchema.optional(),
   })
   .refine((body) => (body.route === 'bot') === (body.botId !== undefined), {
     message: 'A bot is named with the bot route, and only with it',
@@ -218,14 +221,14 @@ export type WhatsappChatKind = (typeof WHATSAPP_CHAT_KINDS)[number];
  */
 export const allowWhatsappChatSchema = z.object({
   chat: z.string().trim().min(1).max(200),
-  botId: uuidSchema.nullable().optional(),
+  botId: botIdSchema.nullable().optional(),
 });
 
 export type AllowWhatsappChatDto = z.infer<typeof allowWhatsappChatSchema>;
 
 /** `PATCH /whatsapp/accounts/:id/grants/:grantId`: which bot answers in the chat; null for the default. */
 export const updateWhatsappChatGrantSchema = z.object({
-  botId: uuidSchema.nullable(),
+  botId: botIdSchema.nullable(),
 });
 
 export type UpdateWhatsappChatGrantDto = z.infer<typeof updateWhatsappChatGrantSchema>;

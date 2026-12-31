@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { SlackImage } from '../slack-inbound.policy';
 
 /**
@@ -8,11 +9,11 @@ import type { SlackImage } from '../slack-inbound.policy';
  * thread's running turn to stop (`stop`). The aggregate is the Slack app.
  */
 export class SlackOwnerWroteDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The bot's maker, whose Slack user asked: the turn is theirs. */
-  readonly userId: string;
+  readonly userId: UserId;
   /** The Oppenheimer bot the app is. */
-  readonly botId: string;
+  readonly botId: BotId;
   /** The channel it was asked in. */
   readonly channel: string;
   /** The thread the answer goes in, as the conversation's chat: `<channel>:<thread ts>`. */

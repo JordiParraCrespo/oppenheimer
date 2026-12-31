@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { TaskStatus } from '@oppenheimer/shared';
+import type { OrganizationId, ProjectId, TaskId, TaskStatus } from '@oppenheimer/shared';
 import type { PlanActor } from '../plan-change.types';
 import type { TaskActivityKind } from '../task-activity.policy';
 
@@ -9,14 +9,14 @@ import type { TaskActivityKind } from '../task-activity.policy';
  * (bots). It carries what a follower is told
  * and nothing of the task's notes.
  */
-export class TaskActivityLoggedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class TaskActivityLoggedDomainEvent extends DomainEvent<TaskId> {
+  readonly organizationId: OrganizationId;
   readonly kind: TaskActivityKind;
   /** Where the task is filed after the change. */
-  readonly projectId: string;
+  readonly projectId: ProjectId;
   readonly milestoneId: string | null;
   /** Where it was filed before, for a `reassigned`; null otherwise. */
-  readonly previous: { projectId: string; milestoneId: string | null } | null;
+  readonly previous: { projectId: ProjectId; milestoneId: string | null } | null;
   readonly title: string;
   readonly from: TaskStatus | null;
   readonly to: TaskStatus | null;

@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botMemoryDreamRepositoryFake,
   botMessageRepositoryFake,
@@ -15,8 +16,8 @@ import { DreamBotMemoryCommandHandler } from '../dream-bot-memory.command-handle
  */
 const DREAM: DreamWrite = {
   id: '5f0c6f0e-6f0b-4c0e-9a55-0d8f5a4f2f11',
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   read: [],
   facts: [],
   note: 'Tidied.',
@@ -34,7 +35,11 @@ function setup(outcome: 'applied' | 'changed') {
   );
   const run = () =>
     handler.execute(
-      new DreamBotMemoryCommand({ organizationId: 'org-1', botId: 'bot-1', force: false }),
+      new DreamBotMemoryCommand({
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        force: false,
+      }),
     );
   return { messages, stream, run };
 }

@@ -4,6 +4,7 @@
  * handed the cap it counts against.
  */
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
@@ -24,9 +25,9 @@ function setup(subscribe: BotSubscriptionRepositoryPort['subscribe']) {
   const watch = () =>
     resolver.watch(
       {
-        owner: emptyScope('owner-1', 'org-1'),
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        owner: emptyScope(testId('owner-1'), testId('org-1')),
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ApiTokenEntity } from '../domain/api-token.entity';
 import { ApiTokenResponseMapper } from '../dtos/api-tokens-response.mapper';
 
@@ -6,7 +7,7 @@ import { ApiTokenResponseMapper } from '../dtos/api-tokens-response.mapper';
 describe('ApiTokenResponseMapper', () => {
   it('shows the secret of a token just minted, and in no other answer', () => {
     const { token, secret } = ApiTokenEntity.issue({
-      userId: 'user-1',
+      userId: testId('user-1'),
       name: 'CI deploy',
       scopes: ['users:read'],
       now: new Date('2026-01-01T00:00:00Z'),

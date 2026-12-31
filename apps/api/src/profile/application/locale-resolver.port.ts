@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /** The language and timezone to write something in. */
 export interface ResolvedLocale {
   locale: string;
@@ -13,7 +15,7 @@ export interface ResolvedLocale {
  * business.
  */
 export interface LocaleResolverPort {
-  resolveForRecipient(userId: string): Promise<ResolvedLocale>;
+  resolveForRecipient(userId: UserId): Promise<ResolvedLocale>;
 
   /**
    * Resolve for an email address: an invitee may already be a user with a

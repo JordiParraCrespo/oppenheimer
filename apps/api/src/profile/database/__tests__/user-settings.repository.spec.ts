@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserSettingsEntity } from '../../domain/user-settings.entity';
@@ -37,7 +38,9 @@ describe('UserSettingsRepository', () => {
   it('deletes by its userId key', async () => {
     const { repository, orm } = harness();
 
-    await expect(repository.delete(UserSettingsEntity.createDefault('user-1'))).resolves.toBe(true);
+    await expect(
+      repository.delete(UserSettingsEntity.createDefault(testId('user-1'))),
+    ).resolves.toBe(true);
     expect(orm.delete).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 });

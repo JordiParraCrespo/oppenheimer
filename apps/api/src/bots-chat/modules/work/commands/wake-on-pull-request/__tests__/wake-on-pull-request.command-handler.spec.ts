@@ -1,3 +1,4 @@
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * An event on a pull request a bot follows wakes it. What breaks this: an event
  * delivered twice queuing two turns or counting twice against the wake limit; a
@@ -31,15 +32,15 @@ import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-s
 import { WakeOnPullRequestCommand } from '../wake-on-pull-request.command';
 import { WakeOnPullRequestCommandHandler } from '../wake-on-pull-request.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'pull_request',
       resourceId: null,
       pullRequest: { githubRepoId: '821374923', repository: 'acme-labs/app', number: 128 },

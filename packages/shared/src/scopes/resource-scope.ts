@@ -1,3 +1,5 @@
+import type { OrganizationId } from '../schemas/ids.js';
+
 /**
  * Resource scoping narrows a credential to specific organizations, on top of
  * the permissions it carries. `null` means "every organization the owner
@@ -5,7 +7,7 @@
  * they join or leave organizations, rather than pinning a list at mint time.
  */
 export interface ResourceScope {
-  organizationIds: string[] | null;
+  organizationIds: OrganizationId[] | null;
 }
 
 export const UNRESTRICTED_RESOURCE_SCOPE: ResourceScope = {
@@ -22,7 +24,7 @@ export const UNRESTRICTED_RESOURCE_SCOPE: ResourceScope = {
  */
 export function isOrganizationAllowed(
   scope: ResourceScope | null | undefined,
-  organizationId: string | null | undefined,
+  organizationId: OrganizationId | null | undefined,
 ): boolean {
   const allowed = scope?.organizationIds;
   if (!allowed) return true;
@@ -32,7 +34,7 @@ export function isOrganizationAllowed(
 
 /** An empty or absent organization list is unrestricted. */
 export function toResourceScope(
-  organizationIds: readonly string[] | null | undefined,
+  organizationIds: readonly OrganizationId[] | null | undefined,
 ): ResourceScope {
   if (!organizationIds || organizationIds.length === 0) return UNRESTRICTED_RESOURCE_SCOPE;
   return { organizationIds: [...new Set(organizationIds)].sort() };

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { lastFourOf } from '@oppenheimer/shared';
+import { lastFourOf, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import {
   CHATGPT_AUTH,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -59,7 +59,11 @@ export class ChatgptCredentialResolver {
   ) {}
 
   /** Stores a finished sign-in for the workspace, replacing whatever ChatGPT credential was there. */
-  async connect(organizationId: string, userId: string, tokens: ChatgptTokens): Promise<string> {
+  async connect(
+    organizationId: OrganizationId,
+    userId: UserId,
+    tokens: ChatgptTokens,
+  ): Promise<string> {
     const credential = ModelProviderCredentialEntity.createNew({
       organizationId,
       provider: 'chatgpt',
@@ -72,7 +76,7 @@ export class ChatgptCredentialResolver {
   }
 
   /** What a turn of a bot in `organizationId` runs on, refreshed first when it is about to lapse. */
-  async turnCredential(organizationId: string, now: Date): Promise<TurnCredential> {
+  async turnCredential(organizationId: OrganizationId, now: Date): Promise<TurnCredential> {
     const tokens = this.tokensOf(await this.read(organizationId));
     if (isChatgptTokenFresh(tokens.expiresAt, now)) return credentialOf(tokens);
 
@@ -86,7 +90,7 @@ export class ChatgptCredentialResolver {
   }
 
   /** The one refresh across replicas, or the token another replica's refresh already stored. */
-  private async refreshOnce(organizationId: string, now: Date): Promise<TurnCredential> {
+  private async refreshOnce(organizationId: OrganizationId, now: Date): Promise<TurnCredential> {
     const lock = await acquireLock(
       this.cache,
       cacheKey('bots:chatgpt:refresh', organizationId),
@@ -135,7 +139,7 @@ export class ChatgptCredentialResolver {
     return credentialOf(stored ? next : this.tokensOf(await this.read(credential.organizationId)));
   }
 
-  private async read(organizationId: string): Promise<ModelProviderCredentialEntity> {
+  private async read(organizationId: OrganizationId): Promise<ModelProviderCredentialEntity> {
     const stored = await this.credentials.findForRun(organizationId, 'chatgpt');
     if (stored.isNone() || !this.sealer.isConfigured()) {
       throw new BotProviderKeyMissingError();

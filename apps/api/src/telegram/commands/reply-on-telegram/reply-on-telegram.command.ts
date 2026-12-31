@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Send an Oppenheimer bot's answer in a chat of the Telegram bot it answers on:
@@ -6,14 +7,14 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * and counts against no daily limit.
  */
 export class ReplyOnTelegramCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   readonly chatId: string;
   /** The message it answers; null to send it on its own. */
   readonly replyToId: string | null;
   readonly text: string;
   /** The Oppenheimer bot that wrote it: it must still be the one that answers here. */
-  readonly botId: string;
+  readonly botId: BotId;
 
   constructor(props: CommandProps<ReplyOnTelegramCommand>) {
     super(props);

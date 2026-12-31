@@ -1,4 +1,4 @@
-import type { AppAbility, PermissionDefinition } from '@oppenheimer/shared';
+import type { AppAbility, OrganizationId, PermissionDefinition } from '@oppenheimer/shared';
 import type { TenantRequest } from '../domain/request-tenant.types';
 
 export interface AbilityRequest extends TenantRequest {
@@ -34,6 +34,6 @@ export interface AbilityPort {
    */
   permissionsForUser(
     user: { id?: string; role?: string },
-    scope?: { organizationId?: string | null },
+    scope?: { organizationId?: OrganizationId | null },
   ): Promise<PermissionDefinition[]>;
 }

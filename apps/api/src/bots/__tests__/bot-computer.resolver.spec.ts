@@ -1,3 +1,5 @@
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { NOW } from './bot-clock.spec-support';
 /**
  * The Computer tab's reads of a bot's home: which bots are asked of a host at
@@ -7,7 +9,6 @@ import { NOW } from './bot-clock.spec-support';
  * `bot_computer_test.go`.
  */
 
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
@@ -19,9 +20,9 @@ import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
 import { botRepositoryFake } from './bots-ports.spec-support';
 
-const userId = randomUUID();
-const organizationId = randomUUID();
-const HOST = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
+const HOST = newId<HostId>();
 const scope: AccessScope = {
   userId,
   organizationId,

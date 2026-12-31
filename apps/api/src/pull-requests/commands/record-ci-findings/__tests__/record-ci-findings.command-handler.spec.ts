@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
 import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
@@ -14,8 +15,8 @@ import { RecordCiFindingsCommandHandler } from '../record-ci-findings.command-ha
  * replaces a second look is the integration suite's.
  */
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -56,7 +57,7 @@ function setup(checks: { value: unknown; refusal: string | null }) {
         scope: SCOPE,
         address: ADDRESS,
         findings: checksFound.map(finding),
-        botId: 'bot-1',
+        botId: testId('bot-1'),
       }),
     );
   return { access, findings, run };

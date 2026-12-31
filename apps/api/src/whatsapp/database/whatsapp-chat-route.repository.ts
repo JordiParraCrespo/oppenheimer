@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { escapeLike } from '@oppenheimer/backend-core';
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import type { BotId, WhatsappChatKind } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import type { WhatsappChatFacets } from '../domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
@@ -147,8 +147,8 @@ interface ChatRow {
   grantId: string | null;
   grantKind: WhatsappChatKind | null;
   grantName: string | null;
-  botId: string | null;
-  grantedByBotId: string | null;
+  botId: BotId | null;
+  grantedByBotId: BotId | null;
   stoppedAt: Date | null;
   grantedAt: Date | null;
   grantUpdatedAt: Date | null;
@@ -163,7 +163,7 @@ interface FacetRow {
   answered: number;
   none: number;
   default: number;
-  bots: { botId: string; count: number }[];
+  bots: { botId: BotId; count: number }[];
 }
 
 @Injectable()

@@ -63,6 +63,6 @@ export class BotTaskWakeDomainEventHandler {
   }
 }
 
-function unique(values: readonly string[]): string[] {
+function unique<Id extends string>(values: readonly Id[]): Id[] {
   return [...new Set(values)];
 }

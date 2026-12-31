@@ -12,7 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { namedBotApprovalDecision } from '@oppenheimer/shared';
+import { type BotId, namedBotApprovalDecision } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -69,7 +69,7 @@ export class DecideBotApprovalHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('name') name: string | undefined,
     @CurrentScope() credential: ScopeContext | null,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('approvalId', new ParseUUIDPipe()) approvalId: string,
     @Body() body: DecideBotApprovalRequest,
   ): Promise<BotApprovalResponseDto> {

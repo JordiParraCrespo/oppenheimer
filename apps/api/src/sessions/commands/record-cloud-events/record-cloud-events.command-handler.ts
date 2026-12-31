@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
 import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
 import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
@@ -19,7 +20,7 @@ import { RecordCloudEventsCommand } from './record-cloud-events.command';
 
 export interface RecordCloudEventsResult {
   /** The console's session the events are kept under; null for one closed here. */
-  sessionId: string | null;
+  sessionId: SessionId | null;
   /** How many of the events were new. */
   accepted: number;
 }
@@ -80,11 +81,11 @@ export class RecordCloudEventsCommandHandler
   /** The adopted session, or null when the person already closed it here. */
   private async adopt(
     command: RecordCloudEventsCommand,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<WorkSessionEntity | null> {
     const project = await this.plan.resolveProject(command.scope, {});
     const session = WorkSessionEntity.requestCloud({
-      id: randomUUID(),
+      id: newId(),
       cloudRun: null,
       organizationId,
       projectId: project.id,

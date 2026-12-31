@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   PULL_REQUEST_CHECK_STATES,
   PULL_REQUEST_LANES,
@@ -43,7 +44,7 @@ export class PullRequestOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** Null for a repository read through a person's own tokens. */
   @Column({ type: 'uuid', nullable: true })

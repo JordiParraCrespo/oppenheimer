@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -29,10 +30,10 @@ export class ProjectRepositoryOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  projectId!: string;
+  projectId!: ProjectId;
 
   /** Our `github_installation` row, not GitHub's number. */
   @Column({ type: 'uuid' })

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserOrmEntity } from '../../../users/database/user.orm-entity';
 import { MemberOrmEntity } from '../member.orm-entity';
@@ -49,7 +50,7 @@ describe('MemberRepository.findMembership', () => {
     const { builder, calls } = builderAnswering(row);
     const { repository, members } = repositoryOver(builder);
 
-    const found = await repository.findMembership('org-b', 'u1');
+    const found = await repository.findMembership(testId('org-b'), testId('u1'));
 
     expect(members.createQueryBuilder).toHaveBeenCalledTimes(1);
     expect(calls).toContainEqual({
@@ -83,6 +84,6 @@ describe('MemberRepository.findMembership', () => {
     const { builder } = builderAnswering(undefined);
     const { repository } = repositoryOver(builder);
 
-    expect((await repository.findMembership('org-b', 'u1')).isNone()).toBe(true);
+    expect((await repository.findMembership(testId('org-b'), testId('u1'))).isNone()).toBe(true);
   });
 });

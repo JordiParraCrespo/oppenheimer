@@ -1,6 +1,7 @@
 import { systemClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import {
   sessionDispatchFake,
@@ -26,10 +27,10 @@ import {
 
 function sessionAt(observed: string | null, stopped = false) {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -93,7 +94,7 @@ function harness(
 }
 
 const wake = (overrides: Partial<SessionWake> = {}): SessionWake => ({
-  sessionId: 's-1',
+  sessionId: testId('s-1'),
   wakeId: 'gh-evt-1',
   source: 'github',
   text: '<oppenheimer from="github">Pull request #12: checks passed.</oppenheimer>',

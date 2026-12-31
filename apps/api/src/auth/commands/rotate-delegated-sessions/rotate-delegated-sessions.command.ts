@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * An account's standing changed outside the application: banned or unbanned
@@ -9,7 +10,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * rotate them themselves; the after-hook raises this for both paths.
  */
 export class RotateDelegatedSessionsCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
 
   constructor(props: CommandProps<RotateDelegatedSessionsCommand>) {
     super(props);

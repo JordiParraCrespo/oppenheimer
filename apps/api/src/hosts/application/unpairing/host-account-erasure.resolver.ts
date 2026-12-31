@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
 import { retryOnVersionConflict } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { AccountErasurePort } from '../../../users/application/account-erasure.port';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
@@ -22,7 +23,7 @@ export class HostAccountErasure implements AccountErasurePort {
     private readonly clock: Clock,
   ) {}
 
-  async eraseFor(userId: string): Promise<void> {
+  async eraseFor(userId: UserId): Promise<void> {
     for (const listed of await this.hosts.findOwnedBySystem(userId)) {
       if (listed.isUnpaired) continue;
       // Each try reads the host afresh, so one that another writer changed

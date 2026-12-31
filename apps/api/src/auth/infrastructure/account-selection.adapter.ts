@@ -6,6 +6,7 @@ import {
   ACCOUNT_QUERY_PARAM,
   accountIdSchema,
   PROBLEM_JSON_CONTENT_TYPE,
+  type UserId,
 } from '@oppenheimer/shared';
 import {
   AuthAccountInvalidError,
@@ -123,28 +124,30 @@ async function select(
   const path = pathOf(request);
   const named = namedAccount(request, path);
   if (named === undefined) return null;
-  if (named === null || !accountIdSchema.safeParse(named).success) {
+  const account = accountIdSchema.safeParse(named);
+  if (!account.success) {
     return new AuthAccountInvalidError({
       detail: 'Name one account, by its user id, in the header or the stream’s query.',
     });
   }
+  const accountId = account.data;
   if (ACCOUNTLESS_ROUTES.some((route) => route.test(path))) return null;
 
   const sessions = await options.sessions();
 
   if (presentedCredential(request.headers) !== null) {
     if (!path.startsWith(BETTER_AUTH_PREFIX)) {
-      stamp(request, 'requestedAccount', named);
+      stamp(request, 'requestedAccount', accountId);
       return null;
     }
     const owner = await sessions.bearerOwnerOf(request.headers);
-    return actorMatchesNamed(named, owner) ? null : new AuthAccountMismatchError();
+    return actorMatchesNamed(accountId, owner) ? null : new AuthAccountMismatchError();
   }
 
-  const found = await findSession(sessions, request.headers.cookie, named);
+  const found = await findSession(sessions, request.headers.cookie, accountId);
   if (!found) return new AuthAccountNotSignedInError();
 
-  const acting: ActingAccount = Object.freeze({ userId: named, sessionToken: found.token });
+  const acting: ActingAccount = Object.freeze({ userId: accountId, sessionToken: found.token });
   stamp(request, 'actingAccount', acting);
   if (!found.isMain) {
     presentAsMain(request, sessions.cookie, found.pair);
@@ -187,7 +190,7 @@ interface FoundSession {
 async function findSession(
   sessions: DeviceSessions,
   cookieHeader: string | undefined,
-  userId: string,
+  userId: UserId,
 ): Promise<FoundSession | null> {
   const { main, multis } = signedDeviceCookies(cookieHeader, sessions.cookie);
   const candidates = [

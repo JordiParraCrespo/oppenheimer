@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   PullRequestSnapshot,
   ReadGap,
@@ -14,7 +15,7 @@ import { blockerOf } from './merge-facts.factory';
  * and a pull request's own screen never sort one differently.
  */
 export function storedPullRequestOf(
-  organizationId: string,
+  organizationId: OrganizationId,
   snapshot: PullRequestSnapshot,
   syncedAt: Date,
 ): StoredPullRequest {

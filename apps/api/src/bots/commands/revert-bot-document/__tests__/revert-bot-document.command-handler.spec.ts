@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
@@ -17,8 +20,8 @@ import { RevertBotDocumentCommand } from '../revert-bot-document.command';
 import { RevertBotDocumentCommandHandler } from '../revert-bot-document.command-handler';
 
 /** Revert from the revisions list: the old content as a new revision, or a 404 for none. */
-const userId = randomUUID();
-const organizationId = randomUUID();
+const userId = newId<UserId>();
+const organizationId = newId<OrganizationId>();
 const scope: AccessScope = {
   userId,
   organizationId,
@@ -35,7 +38,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: onHost ? 'host-1' : null,
+    homeHostId: onHost ? testId('host-1') : null,
     provider: 'anthropic',
   });
   if (onHost) bot.edit({ runtime: 'host' }, NOW);

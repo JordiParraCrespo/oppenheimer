@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import type { BotGoalEnding } from '@oppenheimer/shared';
+import type { BotGoalEnding, BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
@@ -38,7 +38,7 @@ export class BotGoalRepository
     super();
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<Option<BotGoalEntity>> {
+  async findForBot(organizationId: OrganizationId, botId: BotId): Promise<Option<BotGoalEntity>> {
     // UQ_bot_goal_bot.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
@@ -268,7 +268,7 @@ export async function claimContinuationWithin(
 export async function holdGoalWithin(
   manager: EntityManager,
   mapper: BotGoalMapper,
-  turn: { organizationId: string; botId: string; id: string; sourceKey: string | null },
+  turn: { organizationId: OrganizationId; botId: BotId; id: string; sourceKey: string | null },
   limit: BotRateLimit,
 ): Promise<void> {
   const record = await manager.findOne(BotGoalOrmEntity, {
@@ -293,7 +293,7 @@ export async function holdGoalWithin(
  */
 export async function owesGoalWithin(
   manager: EntityManager,
-  turn: { organizationId: string; botId: string; id: string; sourceKey: string | null },
+  turn: { organizationId: OrganizationId; botId: BotId; id: string; sourceKey: string | null },
 ): Promise<boolean> {
   if (turn.sourceKey?.startsWith(GOAL_KEY_PREFIX)) return true;
   const set: unknown[] = await manager.query(

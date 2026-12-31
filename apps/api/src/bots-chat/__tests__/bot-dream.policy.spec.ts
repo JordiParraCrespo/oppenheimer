@@ -1,4 +1,12 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import {
+  BOT_DREAM_FACTS_MIN,
+  BOT_DREAM_INTERVAL_MS,
+  BOT_DREAM_WRITES_MIN,
+  BOT_MEMORY_FACTS_MAX,
+  type BotId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 /**
  * When a bot dreams, what the dreamer is sent, and how its answer is read. What
  * breaks this: a quiet bot paying for a dream, or one with "Learn
@@ -8,12 +16,6 @@ import { Duration, Time } from '@oppenheimer/backend-core';
  * being used; a merged log fact losing its day. The write itself, and its race
  * with a save, are the integration suite's.
  */
-import {
-  BOT_DREAM_FACTS_MIN,
-  BOT_DREAM_INTERVAL_MS,
-  BOT_DREAM_WRITES_MIN,
-  BOT_MEMORY_FACTS_MAX,
-} from '@oppenheimer/shared';
 import {
   BOT_DREAM_NEW_MAX,
   composeDreamRequest,
@@ -28,8 +30,8 @@ import {
 } from '../domain/memory/bot-dream.policy';
 
 const now = new Date('2026-11-07T12:00:00Z');
-const BOT = '00000000-0000-4000-8000-0000000000b1';
-const OTHER_BOT = '00000000-0000-4000-8000-0000000000b2';
+const BOT = testId<BotId>('00000000-0000-4000-8000-0000000000b1');
+const OTHER_BOT = testId<BotId>('00000000-0000-4000-8000-0000000000b2');
 
 function fact(id: string, overrides: Partial<DreamFact> = {}): DreamFact {
   return {
@@ -219,7 +221,7 @@ describe('dreamLine', () => {
   it("tells the bot what changed, outside any turn, and an undo's line has an id of its own", () => {
     const line = dreamLine({
       id: '00000000-0000-4000-8000-00000000d001',
-      organizationId: '00000000-0000-4000-8000-00000000a001',
+      organizationId: testId('00000000-0000-4000-8000-00000000a001'),
       botId: BOT,
       activity: 'dreamed',
       factsBefore: 40,

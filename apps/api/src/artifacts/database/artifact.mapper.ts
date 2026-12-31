@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import type { ArtifactFormat } from '@oppenheimer/shared';
+import type { ArtifactFormat, BotId } from '@oppenheimer/shared';
 import { ArtifactEntity, type ArtifactSummary } from '../domain/artifact.entity';
 import { ArtifactOrmEntity } from './artifact.orm-entity';
+
+/** A raw row's `botId` is the `uuid` column or null: any text there is an id. */
+function isBotId(value: unknown): value is BotId {
+  return typeof value === 'string';
+}
 
 @Injectable()
 export class ArtifactMapper implements PersistenceMapper<ArtifactEntity, ArtifactOrmEntity> {
@@ -44,7 +49,7 @@ export class ArtifactMapper implements PersistenceMapper<ArtifactEntity, Artifac
     const row = (input ?? {}) as Record<string, unknown>;
     return {
       id: String(row.id),
-      botId: typeof row.botId === 'string' ? row.botId : null,
+      botId: isBotId(row.botId) ? row.botId : null,
       title: String(row.title),
       format: String(row.format) as ArtifactFormat,
       length: Number(row.length),

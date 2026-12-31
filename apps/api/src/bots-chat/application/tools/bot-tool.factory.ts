@@ -4,13 +4,17 @@ import { AppError, type Clock, upstreamRateLimitOf } from '@oppenheimer/backend-
 import { ExceptionBase } from '@oppenheimer/backend-ddd';
 import type {
   BotAttachment,
+  BotId,
   BotMailDraft,
   BotPermission,
   BotSubagentRun,
   BotToolGroup,
   BotTurnLane,
   BotTurnOrigin,
+  HostId,
+  OrganizationId,
   Scope,
+  SessionId,
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
@@ -75,12 +79,12 @@ import { causeOfError } from './bot-error-cause.policy';
 export interface BotToolCallContext {
   /** The bot's owner's scope, resolved for this turn (`BotOwnerScopeResolver`). */
   owner: AccessScope;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The conversation the turn runs in: the bot's id for its console chat. */
   conversationId: string;
   turnId: string;
-  homeHostId: string | null;
+  homeHostId: HostId | null;
   /** The sender's IANA zone; times a tool writes are in it. */
   timeZone: string;
   /**
@@ -225,7 +229,7 @@ export type BotToolRunContext = BotToolCallContext &
 export interface BotToolAnswer {
   content: string;
   /** The session it started, showed, wrote to, answered or waited on. One it only read about is not reached. */
-  sessionId?: string;
+  sessionId?: SessionId;
   /** The children a `delegate` call ran, for the chat to show under its line. */
   subagents?: readonly BotSubagentRun[];
   /** The images a `show_image` call stored, for the chat to show the person. */
@@ -273,7 +277,7 @@ export const CARD_WAITING = causeOf('cardWaiting');
 export interface BotToolResult {
   content: string;
   isError: boolean;
-  sessionId?: string;
+  sessionId?: SessionId;
   subagents?: readonly BotSubagentRun[];
   images?: readonly BotAttachment[];
   mailDraft?: BotMailDraft;

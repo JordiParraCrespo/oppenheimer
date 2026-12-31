@@ -1,11 +1,11 @@
-import type { BotComputerFileResponse, BotComputerResponse } from '@oppenheimer/shared';
+import type { BotComputerFileResponse, BotComputerResponse, HostId } from '@oppenheimer/shared';
 import type { BotComputerFileMessage, BotComputerViewMessage } from '@oppenheimer/shared/protocol';
 
 type View = Omit<BotComputerViewMessage, 'type' | 'commandId'>;
 
 type File = Omit<BotComputerFileMessage, 'type' | 'commandId'>;
 
-export function computerViewOf(hostId: string, view: View): BotComputerResponse {
+export function computerViewOf(hostId: HostId, view: View): BotComputerResponse {
   if (!view.laidOut) return emptyComputerView('not_laid_out', hostId);
   return {
     state: 'listed',
@@ -18,7 +18,7 @@ export function computerViewOf(hostId: string, view: View): BotComputerResponse 
 
 export function emptyComputerView(
   state: Exclude<BotComputerResponse['state'], 'listed'>,
-  hostId: string | null,
+  hostId: HostId | null,
 ) {
   return { state, hostId, entries: [], truncated: false, jobs: [] } satisfies BotComputerResponse;
 }

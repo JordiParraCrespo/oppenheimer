@@ -2,7 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
-import type { AutomationRepositoryInputDto, TriggerInputDto } from '@oppenheimer/shared';
+import type {
+  AutomationRepositoryInputDto,
+  BotId,
+  HostId,
+  ProjectId,
+  TriggerInputDto,
+} from '@oppenheimer/shared';
 import { type AutomationPlace, automationPlaceFits } from '@oppenheimer/shared/automations';
 import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
@@ -54,7 +60,7 @@ export class AutomationPlanFactory {
     private readonly queryBus: QueryBus,
   ) {}
 
-  async assertProject(scope: AccessScope, projectId: string): Promise<void> {
+  async assertProject(scope: AccessScope, projectId: ProjectId): Promise<void> {
     const found = await this.projects.findOneById(scope, projectId);
     const project = requireFound(found, AutomationProjectUnavailableError);
     if (project.isArchived || project.isUnassigned) {
@@ -92,7 +98,7 @@ export class AutomationPlanFactory {
    */
   async assertWhere(
     scope: AccessScope,
-    where: { place: AutomationPlace; agent: string; hostId: string | null },
+    where: { place: AutomationPlace; agent: string; hostId: HostId | null },
   ): Promise<void> {
     if (!automationPlaceFits(where)) {
       throw new AutomationAgentUnsupportedError({
@@ -143,7 +149,7 @@ export class AutomationPlanFactory {
    */
   async assertSlackChannels(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     inputs: readonly TriggerInputDto[],
   ): Promise<string | null> {
     const channels = [
@@ -176,7 +182,7 @@ export class AutomationPlanFactory {
 
   private async readableSlackApp(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     channels: readonly string[],
   ): Promise<string> {
     requireTenant(scope);

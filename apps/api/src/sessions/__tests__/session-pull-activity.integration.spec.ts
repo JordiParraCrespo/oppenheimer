@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionPullActivityRepository } from '../database/session-pull-activity.repository';
@@ -16,16 +18,16 @@ describe('sessions: pull activity reads (integration)', () => {
   let dataSource: DataSource;
   let reader: SessionPullActivityRepository;
 
-  const organizationId = randomUUID();
+  const organizationId = newId<OrganizationId>();
   const otherOrganizationId = randomUUID();
   const userId = randomUUID();
   const hostId = randomUUID();
-  const first = randomUUID();
-  const second = randomUUID();
-  const others = randomUUID();
+  const first = newId<SessionId>();
+  const second = newId<SessionId>();
+  const others = newId<SessionId>();
   let seq = 0;
 
-  const event = (sessionId: string, kind: string, payload: object, occurredAt: string) => {
+  const event = (sessionId: SessionId, kind: string, payload: object, occurredAt: string) => {
     seq += 1;
     return dataSource.query(
       `INSERT INTO "work_session_event"
@@ -34,8 +36,13 @@ describe('sessions: pull activity reads (integration)', () => {
       [sessionId, seq, `run:${seq}`, kind, JSON.stringify(payload), occurredAt],
     );
   };
-  const watch = (sessionId: string, githubRepoId: string, number: number, at: string, on = true) =>
-    event(sessionId, 'pull.watched', { githubRepoId, number, watch: on }, at);
+  const watch = (
+    sessionId: SessionId,
+    githubRepoId: string,
+    number: number,
+    at: string,
+    on = true,
+  ) => event(sessionId, 'pull.watched', { githubRepoId, number, watch: on }, at);
 
   beforeAll(async () => {
     const db = await useTestDatabase();

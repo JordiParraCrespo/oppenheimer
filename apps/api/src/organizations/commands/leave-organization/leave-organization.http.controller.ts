@@ -2,6 +2,7 @@ import { Controller, Param, ParseUUIDPipe, Post, Req, UseGuards, Version } from 
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -36,7 +37,7 @@ export class LeaveOrganizationHttpController {
   @ApiResponse({ status: 201, type: MemberResponseDto })
   leave(
     @Req() req: Request,
-    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,
   ): Promise<MemberResponseDto> {
     return this.commandBus.execute<LeaveOrganizationCommand, MemberResponseDto>(
       new LeaveOrganizationCommand({ headers: req.headers, organizationId: orgId }),

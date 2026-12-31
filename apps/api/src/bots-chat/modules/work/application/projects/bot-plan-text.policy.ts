@@ -5,8 +5,10 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   TASK_TITLE_MAX,
+  type TaskId,
   type TaskStatus,
   TIME_OF_DAY_PATTERN,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
 import { z } from 'zod';
@@ -250,7 +252,7 @@ export function toTaskWake(
   subscription: BotSubscriptionEntity,
   watch: PlanWatch,
   change: TaskActivityFields,
-  read: { followedName: string | null; ownerUserId: string },
+  read: { followedName: string | null; ownerUserId: UserId },
 ): TaskWake {
   return {
     ...change,
@@ -268,7 +270,7 @@ export interface TaskActivityPayload extends Omit<TaskActivityFields, 'eventId' 
   /** The event's own id. */
   id: string;
   /** The task's id. */
-  aggregateId: string;
+  aggregateId: TaskId;
 }
 
 /** The change a wake reads, from the event that logged it. */

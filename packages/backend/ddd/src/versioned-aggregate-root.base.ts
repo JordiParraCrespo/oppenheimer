@@ -1,8 +1,9 @@
 import { AggregateRoot } from './aggregate-root.base';
-import type { CreateEntityProps } from './entity.base';
+import type { AggregateID, CreateEntityProps } from './entity.base';
 
 /** What a versioned aggregate is rehydrated from: the row's props and the version it holds. */
-export interface CreateVersionedEntityProps<T> extends CreateEntityProps<T> {
+export interface CreateVersionedEntityProps<T, Id extends AggregateID = AggregateID>
+  extends CreateEntityProps<T, Id> {
   /** The row's `version` column. A new aggregate starts at 1, the column's default. */
   version?: number;
 }
@@ -18,10 +19,13 @@ export interface CreateVersionedEntityProps<T> extends CreateEntityProps<T> {
  * commits, so a second write on the same instance is conditioned on what
  * the first one stored.
  */
-export abstract class VersionedAggregateRoot<EntityProps> extends AggregateRoot<EntityProps> {
+export abstract class VersionedAggregateRoot<
+  EntityProps,
+  Id extends AggregateID = AggregateID,
+> extends AggregateRoot<EntityProps, Id> {
   private _version: number;
 
-  constructor(create: CreateVersionedEntityProps<EntityProps>) {
+  constructor(create: CreateVersionedEntityProps<EntityProps, Id>) {
     super(create);
     this._version = create.version ?? 1;
   }

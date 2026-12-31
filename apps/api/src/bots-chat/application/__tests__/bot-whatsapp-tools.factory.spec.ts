@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
@@ -39,9 +41,9 @@ const watch = watchUnexpectedCalls();
  * the module's, reached through the bus; their rules are its specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -55,9 +57,9 @@ const context = (): BotToolContext => ({
 });
 
 const SPARE = WhatsappAccountEntity.link({
-  organizationId: 'org-1',
-  userId: 'owner-1',
-  hostId: 'host-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
+  hostId: testId('host-1'),
   label: 'Spare',
 });
 SPARE.report(
@@ -68,7 +70,7 @@ SPARE.report(
 const HOSTILE: WhatsappMessage = {
   id: 'm1',
   accountId: SPARE.id,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   externalId: '3EB0',
   chatId: '34600333444@s.whatsapp.net',
   chatKind: 'direct',
@@ -104,19 +106,19 @@ const UNHEARD: WhatsappMessage = {
 };
 
 const OWN_BOTS = [
-  botOf({ id: 'bot-1', name: 'Juno' }),
-  botOf({ id: 'bot-2', name: 'Shop' }),
-  botOf({ id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' }),
+  botOf({ id: testId('bot-1'), name: 'Juno' }),
+  botOf({ id: testId('bot-2'), name: 'Shop' }),
+  botOf({ id: testId('bot-3'), name: 'Shop', createdByUserId: testId('someone-else') }),
 ];
 
 const FAMILY = WhatsappChatGrantEntity.allow({
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   accountId: SPARE.id,
   chatId: '120363000000000001@g.us',
   chatKind: 'group',
   chatName: 'Family',
-  botId: 'bot-2',
-  grantedByBotId: 'bot-1',
+  botId: testId('bot-2'),
+  grantedByBotId: testId('bot-1'),
 });
 
 /** What the text-to-speech server hands back, as the voice module judged it. */
@@ -260,14 +262,14 @@ describe('BotWhatsappToolsFactory', () => {
   // owner's bots, so one past them is "not found", and a name two bots share
   // across that line grants the chat to the one the list happened to hold.
   it('finds the owner’s bot by id or name past any list, and refuses a name two bots share', async () => {
-    const late = '0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11';
+    const late = testId<BotId>('0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11');
     const bots = [
       OWN_BOTS[0],
       ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
-        botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+        botOf({ id: testId(`filler-${at}`), name: `Filler ${at}` }),
       ),
       botOf({ id: late, name: 'Late' }),
-      botOf({ id: 'bot-9', name: 'juno' }),
+      botOf({ id: testId('bot-9'), name: 'juno' }),
     ];
     const { command, tool } = setup({ bots });
 

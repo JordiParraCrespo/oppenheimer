@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, TaskId } from '@oppenheimer/shared';
 import type { PlanWriteKind } from '../plan-change.types';
 
 /**
@@ -6,8 +7,8 @@ import type { PlanWriteKind } from '../plan-change.types';
  * agent. It carries its workspace, so a delete is still routed once the row is
  * gone; the console re-reads the board on it.
  */
-export class TaskChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class TaskChangedDomainEvent extends DomainEvent<TaskId> {
+  readonly organizationId: OrganizationId;
   readonly change: PlanWriteKind;
 
   constructor(props: DomainEventProps<TaskChangedDomainEvent>) {

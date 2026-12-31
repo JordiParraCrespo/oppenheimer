@@ -13,7 +13,7 @@ const optional = required.nullable().catch(null);
 const recipient = z.object({
   to: required,
   /** The recipient's user id, when the producer knows it: resolves their saved locale. */
-  userId: optional,
+  userId: required.brand<'UserId'>().nullable().catch(null),
 });
 
 export const linkEmailJobSchema = recipient.extend({ url: required });

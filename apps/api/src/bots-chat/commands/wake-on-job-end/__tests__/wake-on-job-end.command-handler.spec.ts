@@ -1,3 +1,6 @@
+import type { BotId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+
 /**
  * The wake of a job a bot started on its host: one background turn, keyed by
  * the job, in the conversation and with the scopes and zone of the turn that
@@ -25,7 +28,7 @@ const watched = watchUnexpectedCalls();
 
 const ENDED: BotJobEndedMessage = {
   type: 'bot.job.ended',
-  bot: '11111111-1111-4111-8111-111111111111',
+  bot: testId('11111111-1111-4111-8111-111111111111'),
   turn: '22222222-2222-4222-8222-222222222222',
   job: {
     id: 'j0123456789ab',
@@ -41,12 +44,12 @@ const ENDED: BotJobEndedMessage = {
 };
 
 /** The turn that started the job, of `botId`. */
-function startedBy(botId: string): BotTurnEntity {
+function startedBy(botId: BotId): BotTurnEntity {
   return BotTurnEntity.queue({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     botId,
     conversationId: 'conv-7',
-    requestedByUserId: 'owner-1',
+    requestedByUserId: testId('owner-1'),
     provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: null,
@@ -57,7 +60,7 @@ function startedBy(botId: string): BotTurnEntity {
 
 function setup(options: {
   home?: boolean;
-  startedBy?: { botId: string } | null;
+  startedBy?: { botId: BotId } | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
   ended?: BotJobEndedMessage;
@@ -77,7 +80,7 @@ function setup(options: {
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnJobEndCommandHandler(
@@ -87,7 +90,9 @@ function setup(options: {
     botOwnerScopeResolverFake(owners),
   );
   const run = () =>
-    handler.execute(new WakeOnJobEndCommand({ hostId: 'host-1', ended: options.ended ?? ENDED }));
+    handler.execute(
+      new WakeOnJobEndCommand({ hostId: testId('host-1'), ended: options.ended ?? ENDED }),
+    );
   return { bots, turns, stream, run };
 }
 
@@ -140,7 +145,7 @@ describe('WakeOnJobEndCommandHandler', () => {
     for (const options of [
       { home: false },
       { startedBy: null },
-      { startedBy: { botId: 'other-bot' } },
+      { startedBy: { botId: testId<BotId>('other-bot') } },
       { ended: { ...ENDED, turn: null } },
       { member: false },
     ]) {

@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import type { SlackImage } from '../../../slack/domain/slack-inbound.policy';
 
 /**
@@ -7,10 +8,10 @@ import type { SlackImage } from '../../../slack/domain/slack-inbound.policy';
  * (`stop`). Dispatched once per message Slack delivered.
  */
 export class WakeOnSlackCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The bot's maker, whose Slack user asked; the bot answers only them. */
-  readonly userId: string;
-  readonly botId: string;
+  readonly userId: UserId;
+  readonly botId: BotId;
   readonly slackAccountId: string;
   readonly channel: string;
   /** The thread the answer goes in: `<channel>:<thread ts>`. */

@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   type SessionCacheFake,
   sessionCacheFake,
@@ -19,7 +20,7 @@ import { DeleteUserCommandHandler } from '../delete-user.command-handler';
 
 function makeUser(): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'test@example.com' }),
       firstName: 'Test',
@@ -84,7 +85,7 @@ describe('DeleteUserCommandHandler', () => {
   });
 
   it('erases what the account holds in step order, then the user', async () => {
-    await service.execute(new DeleteUserCommand({ userId: 'user-uuid' }));
+    await service.execute(new DeleteUserCommand({ userId: testId('user-uuid') }));
 
     // The cascade removes the session rows but not Better Auth's cached copies,
     // which would keep the deleted account's cookie working: evict before and after.
@@ -95,14 +96,14 @@ describe('DeleteUserCommandHandler', () => {
   it('deletes nothing when the cached sessions cannot be evicted', async () => {
     sessionCache.evictUser.mockRejectedValueOnce(new Error('redis down'));
 
-    await expect(service.execute(new DeleteUserCommand({ userId: 'user-uuid' }))).rejects.toThrow(
-      'redis down',
-    );
+    await expect(
+      service.execute(new DeleteUserCommand({ userId: testId('user-uuid') })),
+    ).rejects.toThrow('redis down');
     expect(repo.delete).not.toHaveBeenCalled();
   });
 
   it('deletes the user and raises the deletion event on the aggregate', async () => {
-    await service.execute(new DeleteUserCommand({ userId: 'user-uuid' }));
+    await service.execute(new DeleteUserCommand({ userId: testId('user-uuid') }));
 
     const deleted = vi.mocked(repo.delete).mock.calls[0][0] as UserEntity;
     expect(deleted.domainEvents).toHaveLength(1);
@@ -111,7 +112,7 @@ describe('DeleteUserCommandHandler', () => {
 
   it('accepts the account’s own email as confirmation, in any case', async () => {
     await service.execute(
-      new DeleteUserCommand({ userId: 'user-uuid', confirmation: ' TEST@example.com ' }),
+      new DeleteUserCommand({ userId: testId('user-uuid'), confirmation: ' TEST@example.com ' }),
     );
 
     expect(repo.delete).toHaveBeenCalled();
@@ -119,7 +120,7 @@ describe('DeleteUserCommandHandler', () => {
 
   it('refuses any other confirmation, and erases nothing', async () => {
     await expect(
-      service.execute(new DeleteUserCommand({ userId: 'user-uuid', confirmation: 'nope' })),
+      service.execute(new DeleteUserCommand({ userId: testId('user-uuid'), confirmation: 'nope' })),
     ).rejects.toMatchObject({ code: UserErrors.DELETE_CONFIRMATION_MISMATCH.code });
     expect(calls).toEqual([]);
   });
@@ -128,7 +129,7 @@ describe('DeleteUserCommandHandler', () => {
     held = true;
 
     await expect(
-      service.execute(new DeleteUserCommand({ userId: 'user-uuid' })),
+      service.execute(new DeleteUserCommand({ userId: testId('user-uuid') })),
     ).rejects.toMatchObject({ code: UserErrors.HELD_ELSEWHERE.code });
     expect(calls).toEqual([]);
   });
@@ -137,7 +138,7 @@ describe('DeleteUserCommandHandler', () => {
     vi.mocked(repo.findOneById).mockResolvedValue(None);
 
     await expect(
-      service.execute(new DeleteUserCommand({ userId: 'bad-uuid' })),
+      service.execute(new DeleteUserCommand({ userId: testId('bad-uuid') })),
     ).rejects.toMatchObject({ code: UserErrors.NOT_FOUND.code });
   });
 });

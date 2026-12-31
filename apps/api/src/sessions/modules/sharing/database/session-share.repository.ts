@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import type { SessionShareEntity } from '../domain/session-share.entity';
@@ -55,8 +56,8 @@ export class SessionShareRepository implements SessionShareRepositoryPort {
   }
 
   async findOneBySession(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
   ): Promise<Option<SessionShareEntity>> {
     return this.one(await this.repository.findOneBy({ organizationId, sessionId }));
   }

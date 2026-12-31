@@ -2,6 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
@@ -38,7 +39,7 @@ export class ListOrganizationsHttpController {
   list(
     @Req() req: Request,
     @CurrentScope() scope: ScopeContext | null,
-    @CurrentSession('activeOrganizationId') activeOrganizationId: string | null | undefined,
+    @CurrentSession('activeOrganizationId') activeOrganizationId: OrganizationId | null | undefined,
   ): Promise<OrganizationResponseDto[]> {
     return this.queryBus.execute<ListOrganizationsQuery, OrganizationResponseDto[]>(
       new ListOrganizationsQuery({

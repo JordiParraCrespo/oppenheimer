@@ -1,5 +1,6 @@
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AccessGrantEntity } from '../domain/access-grant.entity';
 import { AccessGrantResponseMapper } from '../dtos/authz-response.mapper';
 
@@ -8,7 +9,7 @@ const grant = AccessGrantEntity.create({
   createdAt: new Date('2026-12-01T10:00:00.000Z'),
   updatedAt: new Date('2026-12-01T10:00:00.000Z'),
   props: {
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     principalType: 'user',
     principalId: 'user-2',
     resourceType: 'Project',

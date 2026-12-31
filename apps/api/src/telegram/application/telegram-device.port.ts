@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { LinkReach } from '../../links/application/link-registry.port';
 
 /** What a send came to on the host. */
@@ -36,13 +37,13 @@ export interface TelegramLinkAttempt {
  */
 export interface TelegramDevicePort {
   /** Whether the host can be asked anything about its Telegram bot now. */
-  reach(hostId: string): LinkReach;
+  reach(hostId: HostId): LinkReach;
   /** Hand the host a bot's token to check, keep and poll. The token is never kept here. */
-  link(hostId: string, token: string): TelegramLinkAttempt;
+  link(hostId: HostId, token: string): TelegramLinkAttempt;
   /** Ask the host to forget its bot's token and outbox; false when nothing reached it. */
-  unlink(hostId: string): boolean;
+  unlink(hostId: HostId): boolean;
   send(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     text: string,
     replyToId?: string,

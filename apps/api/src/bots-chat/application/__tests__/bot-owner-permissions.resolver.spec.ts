@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { abilityFactoryFake } from '../../../roles/__tests__/roles-collaborators.spec-support';
 import { BotOwnerPermissionsResolver } from '../approvals/bot-owner-permissions.resolver';
 
@@ -24,7 +25,7 @@ describe('BotOwnerPermissionsResolver', () => {
       }),
     );
 
-    const held = await resolver.heldScopes(emptyScope('owner-1', 'org-1'));
+    const held = await resolver.heldScopes(emptyScope(testId('owner-1'), testId('org-1')));
 
     expect(held.has('pulls:read')).toBe(true);
     expect(held.has('pulls:write')).toBe(false);

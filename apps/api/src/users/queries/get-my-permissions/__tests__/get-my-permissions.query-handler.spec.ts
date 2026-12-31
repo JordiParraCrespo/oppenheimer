@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { abilityFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { GetMyPermissionsQuery } from '../get-my-permissions.query';
 import { GetMyPermissionsQueryHandler } from '../get-my-permissions.query-handler';
@@ -17,7 +18,11 @@ describe('GetMyPermissionsQueryHandler', () => {
 
   it('asks for the caller in their active organization', async () => {
     const { granted, abilities, handler } = setup();
-    const query = new GetMyPermissionsQuery({ userId: 'u1', role: 'user', organizationId: 'o1' });
+    const query = new GetMyPermissionsQuery({
+      userId: testId('u1'),
+      role: 'user',
+      organizationId: testId('o1'),
+    });
     await expect(handler.execute(query)).resolves.toEqual(granted);
     expect(abilities.permissionsForUser).toHaveBeenCalledWith(
       { id: 'u1', role: 'user' },
@@ -27,7 +32,7 @@ describe('GetMyPermissionsQueryHandler', () => {
 
   it('asks for the global roles alone without an organization', async () => {
     const { abilities, handler } = setup();
-    await handler.execute(new GetMyPermissionsQuery({ userId: 'u1' }));
+    await handler.execute(new GetMyPermissionsQuery({ userId: testId('u1') }));
     expect(abilities.permissionsForUser).toHaveBeenCalledWith(
       { id: 'u1', role: undefined },
       { organizationId: null },

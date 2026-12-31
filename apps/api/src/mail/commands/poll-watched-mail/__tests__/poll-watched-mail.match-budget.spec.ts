@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
@@ -120,8 +121,8 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
   const gmail = new GmailDouble();
   vi.stubGlobal('fetch', gmail.fetch);
   const connection = GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: 'sub-1',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -184,7 +185,7 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
   });
   const subjects = watchedSubjectsFake({
     findWatchedSubjects: async () => [
-      { organizationId: 'org-1', subjectRef: connection.id, ...subject },
+      { organizationId: testId('org-1'), subjectRef: connection.id, ...subject },
     ],
   });
   const handler = new PollWatchedMailCommandHandler(
@@ -254,7 +255,7 @@ describe('a watched query whose match is past the page budget', () => {
     // The watch read once already at 100, so this poll reads what arrived, not a catch-up.
     ledger.set(TRACKED.triggerId, {
       triggerId: TRACKED.triggerId,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       historyId: '100',
       items: [],
       pending: null,
@@ -277,7 +278,7 @@ describe('a watched query whose match is past the page budget', () => {
     gmail.sameSecond = 600;
     const before: MailWatchState = {
       triggerId: TRACKED.triggerId,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       historyId: '100',
       items: [],
       pending: null,

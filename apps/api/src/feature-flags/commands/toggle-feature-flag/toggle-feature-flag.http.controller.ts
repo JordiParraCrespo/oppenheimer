@@ -2,6 +2,7 @@ import { Body, Controller, Param, Patch, UseGuards, Version } from '@nestjs/comm
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { getFlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -41,7 +42,7 @@ export class ToggleFeatureFlagHttpController {
   async toggleFeatureFlag(
     @Param('key') key: string,
     @Body() body: ToggleFeatureFlagRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FeatureFlagResponseDto> {
     await this.commandBus.execute(
       new ToggleFeatureFlagCommand({ key, ...body, actorId: actor.id }),

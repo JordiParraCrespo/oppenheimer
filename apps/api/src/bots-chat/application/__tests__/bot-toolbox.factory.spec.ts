@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedCause } from '../../__tests__/coded-reason.spec-support';
@@ -55,9 +56,9 @@ const area: BotToolArea = {
 const toolbox = botToolboxOver(area);
 
 const context: BotToolContext = {
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,

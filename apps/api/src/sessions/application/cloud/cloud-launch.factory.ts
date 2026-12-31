@@ -1,4 +1,4 @@
-import type { StartCloudSessionDto } from '@oppenheimer/shared';
+import type { OrganizationId, SessionId, StartCloudSessionDto } from '@oppenheimer/shared';
 import type { CloudAgentLaunch } from '../../../cloud-agents/application/cloud-runs.port';
 import {
   type CloudRunReport,
@@ -7,7 +7,7 @@ import {
 
 /** What a cloud session asks its vendor to start, under the session's own id. */
 export function cloudLaunchOf(
-  sessionId: string,
+  sessionId: SessionId,
   input: StartCloudSessionDto,
   source: { repositoryUrl: string; startingRef: string },
 ): CloudAgentLaunch {
@@ -22,7 +22,7 @@ export function cloudLaunchOf(
 
 /** The run the vendor started, as the session's vendor half keeps it. */
 export function launchedRunOf(
-  session: { id: string; organizationId: string },
+  session: { id: SessionId; organizationId: OrganizationId },
   input: StartCloudSessionDto,
   launched: { externalId: string; url: string | null; run: CloudRunReport },
   repositoryUrl: string,

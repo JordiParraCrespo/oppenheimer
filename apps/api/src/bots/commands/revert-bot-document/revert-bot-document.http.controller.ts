@@ -13,7 +13,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
+import { BOT_DOCUMENT_NAMES, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -61,11 +61,11 @@ export class RevertBotDocumentHttpController {
   })
   async revert(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('name') name: string,
     @Param('revision', ParseIntPipe) revision: number,
   ): Promise<BotDocumentResponseDto> {
-    await this.commandBus.execute<RevertBotDocumentCommand, string>(
+    await this.commandBus.execute<RevertBotDocumentCommand, BotId>(
       new RevertBotDocumentCommand({ scope, botId, name, revision }),
     );
     const document = await this.queryBus.execute<FindBotDocumentQuery, BotDocumentEntity>(

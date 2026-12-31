@@ -1,5 +1,7 @@
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { PutSessionShareHttpController } from '../commands/put-session-share/put-session-share.http.controller';
 import { SetSessionSharePeopleHttpController } from '../commands/set-session-share-people/set-session-share-people.http.controller';
 import { SessionShareResponseMapper } from '../dtos/session-share-response.mapper';
@@ -11,8 +13,8 @@ import { SessionShareResponseMapper } from '../dtos/session-share-response.mappe
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -28,7 +30,11 @@ describe('a share stopped between the write and the answer', () => {
       new SessionShareResponseMapper(),
     );
     await expect(
-      controller.put(SCOPE, 'user-1', 's1', { audience: 'link', access: 'read', lifetime: null }),
+      controller.put(SCOPE, testId('user-1'), testId('s1'), {
+        audience: 'link',
+        access: 'read',
+        lifetime: null,
+      }),
     ).rejects.toMatchObject({ code: 'SESSIONS_021' });
   });
 
@@ -38,7 +44,9 @@ describe('a share stopped between the write and the answer', () => {
       queries,
       new SessionShareResponseMapper(),
     );
-    await expect(controller.setPeople(SCOPE, 's1', { people: ['a@x.dev'] })).rejects.toMatchObject({
+    await expect(
+      controller.setPeople(SCOPE, testId('s1'), { people: ['a@x.dev'] }),
+    ).rejects.toMatchObject({
       code: 'SESSIONS_021',
     });
   });

@@ -1,5 +1,7 @@
 import { type DomainEvent, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, type Logger as TypeOrmLogger } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { InboundDeliveryOrmEntity } from '../database/inbound-delivery.orm-entity';
 import { InboundEventMapper } from '../database/inbound-event.mapper';
@@ -37,14 +39,14 @@ describe('inbound events recordProcessed (integration)', () => {
   const statements: string[] = [];
 
   const ORGS = [
-    '51111111-1111-4111-8111-111111111111',
-    '52222222-2222-4222-8222-222222222222',
-    '53333333-3333-4333-8333-333333333333',
-    '54444444-4444-4444-8444-444444444444',
-    '55555555-5555-4555-8555-555555555555',
+    testId<OrganizationId>('51111111-1111-4111-8111-111111111111'),
+    testId<OrganizationId>('52222222-2222-4222-8222-222222222222'),
+    testId<OrganizationId>('53333333-3333-4333-8333-333333333333'),
+    testId<OrganizationId>('54444444-4444-4444-8444-444444444444'),
+    testId<OrganizationId>('55555555-5555-4555-8555-555555555555'),
   ];
   /** A workspace that does not exist: its rows fail the organization foreign key. */
-  const MISSING_ORG = '5fffffff-ffff-4fff-8fff-ffffffffffff';
+  const MISSING_ORG = testId<OrganizationId>('5fffffff-ffff-4fff-8fff-ffffffffffff');
 
   const recorder: TypeOrmLogger = {
     logQuery: (query) => {
@@ -173,7 +175,7 @@ describe('inbound events recordProcessed (integration)', () => {
     // Already stored for the second workspace by an earlier delivery: skipped,
     // and not notified again.
     const earlier = await newDelivery('measure-0');
-    await store.recordProcessed(earlier, [orgs[1]], [events[10], events[150]]);
+    await store.recordProcessed(earlier, [testId(orgs[1])], [events[10], events[150]]);
     // The same event twice in one delivery, the second with another type:
     // the first one is what is stored and notified, as the loop did.
     const withRepeat = [...events, event('measure:42', 42, 'issue_closed')];
@@ -188,7 +190,7 @@ describe('inbound events recordProcessed (integration)', () => {
     expect(run.inserts).toBe(Math.ceil((3 * events.length) / INBOUND_EVENT_INSERT_BATCH));
     expect(run.statements).toHaveLength(run.inserts + 4);
 
-    const expected: { organizationId: string; externalId: string }[] = [];
+    const expected: { organizationId: OrganizationId; externalId: string }[] = [];
     for (const organizationId of orgs) {
       for (const [index, each] of events.entries()) {
         if (organizationId === orgs[1] && (index === 10 || index === 150)) continue;
@@ -201,7 +203,7 @@ describe('inbound events recordProcessed (integration)', () => {
         externalId: payload.externalId,
       })),
     ).toEqual(expected);
-    const stored: { id: string; organizationId: string; externalId: string }[] =
+    const stored: { id: string; organizationId: OrganizationId; externalId: string }[] =
       await dataSource.query(
         `SELECT "id", "organizationId", "externalId" FROM "inbound_event"
           WHERE "inboundDeliveryId" = $1`,

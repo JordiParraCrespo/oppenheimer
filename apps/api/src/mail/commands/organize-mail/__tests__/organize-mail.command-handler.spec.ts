@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import { gmailProviderFake } from '../../../__tests__/mail-ports.spec-support';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -20,8 +21,8 @@ const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
 });
 
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'user-1',
+  organizationId: testId('org-1'),
+  userId: testId('user-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -37,7 +38,7 @@ function setup(provider: Pick<GmailProviderPort, 'modifyThreads' | 'modifyMessag
   });
   const handler = new OrganizeMailCommandHandler(gmail);
   const command = new OrganizeMailCommand({
-    scope: emptyScope('user-1', 'org-1'),
+    scope: emptyScope(testId('user-1'), testId('org-1')),
     connectionId: 'c-1',
     threadIds: ['t1', 't2'],
     messageIds: ['m1'],

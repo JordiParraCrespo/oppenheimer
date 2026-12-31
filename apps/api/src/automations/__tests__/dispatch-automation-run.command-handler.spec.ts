@@ -3,8 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { AutomationId, SessionId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -27,7 +29,7 @@ import {
   automationSettingsRepositoryFake,
 } from './automations-ports.spec-support';
 
-const ownerScope = emptyScope('user-1', 'org-1');
+const ownerScope = emptyScope(testId('user-1'), testId('org-1'));
 const NOW = Time.fromDate(new Date('2026-12-30T10:00:00Z'));
 const LAUNCH_TAKES = Duration.minutes(2);
 
@@ -41,20 +43,20 @@ const LAUNCH_TAKES = Duration.minutes(2);
  */
 function automation(active = true) {
   return AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name: 'Nightly audit',
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: null,
       permission: 'auto',
       effort: null,
       prompt: 'Audit the manifests.',
       repositories: [{ installationId: 'inst-1', githubRepoId: '101', fullName: 'acme/atlas' }],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers: [
       triggerFromInput(
@@ -68,13 +70,13 @@ function automation(active = true) {
 }
 
 function pendingRun(
-  automationId: string,
+  automationId: AutomationId,
   cause: 'manual' | 'schedule' = 'schedule',
   firedAt = NOW,
 ) {
   return AutomationRunEntity.fire(
     {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       automationId,
       revisionId: 'r-1',
       triggerId: null,
@@ -83,7 +85,7 @@ function pendingRun(
       causeSummary: { label: 'Nightly', text: '', eventType: cause },
       inboundEventId: null,
       scheduledFor: null,
-      requestedByUserId: 'user-1',
+      requestedByUserId: testId('user-1'),
     },
     firedAt.toDate(),
   );
@@ -101,7 +103,10 @@ function stubTarget(
         revisionId: automation.revision.id,
       }),
     ),
-    launch: vi.fn(async () => ({ kind: 'session' as const, sessionId: 'session-1' })),
+    launch: vi.fn(async () => ({
+      kind: 'session' as const,
+      sessionId: testId<SessionId>('session-1'),
+    })),
     refusalOf: (error: unknown) => runRefusalOf(error instanceof AppError ? error.code : undefined),
     ...overrides,
   };
@@ -176,7 +181,7 @@ describe('dispatching a run through its target', () => {
     const launching = setup(started, run);
     vi.mocked(launching.target.launch).mockImplementation(async () => {
       launching.clock.advance(LAUNCH_TAKES);
-      return { kind: 'session', sessionId: 'session-1' };
+      return { kind: 'session', sessionId: testId<SessionId>('session-1') };
     });
     await launching.dispatch();
     expect(run).toMatchObject({ dispatchedAt: answered, updatedAt: answered });
@@ -229,7 +234,7 @@ describe('dispatching a run through its target', () => {
       run,
       stubTarget({
         findLaunched: vi.fn(async () => ({
-          ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+          ref: { kind: 'session' as const, sessionId: testId<SessionId>('session-earlier') },
           revisionId: 'r-earlier',
         })),
       }),
@@ -268,7 +273,7 @@ describe('dispatching a run through its target', () => {
       'records what it finds',
       {
         kind: 'launched' as const,
-        ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+        ref: { kind: 'session' as const, sessionId: testId<SessionId>('session-earlier') },
         revisionId: 'r-earlier',
       },
       { outcome: 'dispatched', sessionId: 'session-earlier', revisionId: 'r-earlier' },

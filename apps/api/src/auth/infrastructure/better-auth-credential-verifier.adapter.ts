@@ -5,7 +5,7 @@ import { recordOf } from '@oppenheimer/shared/json';
 import { APIError } from 'better-auth/api';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
-import { betterAuthHeaders, isoTimeOf } from './better-auth.util';
+import { betterAuthHeaders, isoTimeOf, userIdOf } from './better-auth.util';
 import type {
   CredentialVerifierPort,
   VerifiedOAuthGrant,
@@ -37,7 +37,7 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
     if (!session?.userId) return null;
 
     return {
-      userId: session.userId,
+      userId: userIdOf(session.userId),
       accessToken: session.accessToken,
       scopes: session.scopes,
       accessTokenExpiresAt: session.accessTokenExpiresAt,

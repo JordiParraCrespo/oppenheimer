@@ -1,18 +1,19 @@
 import type { Logger } from '@nestjs/common';
 import { AppError, loggedError } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { chosenFirst } from '../domain/voice-preference.policy';
 import { voiceErrorOf } from './voice-errors.factory';
 
 /** What the walk needs of a provider: its id and the cheap question it asks first. */
 interface Walked {
   readonly id: string;
-  availableFor(organizationId: string): Promise<boolean>;
+  availableFor(organizationId: OrganizationId): Promise<boolean>;
 }
 
 /** One capability's walk: whose providers, which codes, what a log line says. */
 export interface ProviderWalk<P extends Walked, R> {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Every provider, in the registry's order. */
   providers: readonly P[];
   /** The one the workspace chose, tried first; null is automatic. */

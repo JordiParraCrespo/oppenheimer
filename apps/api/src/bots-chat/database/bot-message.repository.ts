@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
@@ -81,7 +82,7 @@ export class BotMessageRepository
 
   async findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     messageId: string,
   ): Promise<Option<BotMessageEntity>> {
     const record = await this.scopedQuery(scope)
@@ -145,7 +146,7 @@ export class BotMessageRepository
   }
 
   async placeSteer(
-    turn: { organizationId: string; id: string },
+    turn: { organizationId: OrganizationId; id: string },
     steer: { messageId: string; position: number },
     at: Date,
   ): Promise<void> {
@@ -163,7 +164,7 @@ export class BotMessageRepository
   }
 
   async removeTurnWords(
-    turn: { organizationId: string; id: string; botId: string },
+    turn: { organizationId: OrganizationId; id: string; botId: BotId },
     messageIds: readonly string[],
   ): Promise<void> {
     if (messageIds.length === 0) return;
@@ -287,7 +288,10 @@ export class BotMessageRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findOpening(organizationId: string, turnId: string): Promise<Option<BotMessageEntity>> {
+  async findOpening(
+    organizationId: OrganizationId,
+    turnId: string,
+  ): Promise<Option<BotMessageEntity>> {
     // IDX_bot_message_turn.
     const record = await this.repository.findOne({
       where: { organizationId, turnId, role: In(['user', 'event']) },
@@ -296,7 +300,7 @@ export class BotMessageRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findTurnTexts(organizationId: string, turnId: string): Promise<string[]> {
+  async findTurnTexts(organizationId: OrganizationId, turnId: string): Promise<string[]> {
     // IDX_bot_message_turn.
     const records = await this.repository.find({
       where: { organizationId, turnId, role: 'assistant' },
@@ -306,7 +310,7 @@ export class BotMessageRepository
     return records.map((record) => record.content);
   }
 
-  async findTurnLines(organizationId: string, turnId: string): Promise<ChannelTurnLine[]> {
+  async findTurnLines(organizationId: OrganizationId, turnId: string): Promise<ChannelTurnLine[]> {
     // IDX_bot_message_turn.
     const records = await this.repository.find({
       where: { organizationId, turnId, role: In(['assistant', 'activity']) },
@@ -316,7 +320,7 @@ export class BotMessageRepository
     return records.map((record) => this.mapper.toChannelTurnLine(record));
   }
 
-  async turnCalledTools(organizationId: string, turnId: string): Promise<boolean> {
+  async turnCalledTools(organizationId: OrganizationId, turnId: string): Promise<boolean> {
     // IDX_bot_message_turn.
     const rows: unknown[] = await this.repository.query(
       `SELECT 1 FROM bot_message
@@ -328,7 +332,7 @@ export class BotMessageRepository
   }
 
   async findHistory(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
     turnId: string,
     afterMessageId: string | null,
@@ -363,8 +367,8 @@ export class BotMessageRepository
   }
 
   async findRecent(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotMessageEntity[]> {
     // IDX_bot_message_bot, scanned backwards.
@@ -388,8 +392,8 @@ export class BotMessageRepository
   }
 
   async findUncovered(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     afterMessageId: string | null,
     limit: number,
   ): Promise<SummarizableMessage[]> {

@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { BrowserCloudReply } from '../../../database/session-cloud-chat.repository.port';
 import { ClaimCloudRepliesCommand } from '../claim-cloud-replies.command';
@@ -23,11 +25,11 @@ describe('ClaimCloudRepliesCommandHandler', () => {
   function setup() {
     const chat = sessionCloudChatRepositoryFake({ claimRepliesForBrowser: async () => [] });
     const handler = new ClaimCloudRepliesCommandHandler(chat);
-    const ask = (waitSeconds: number, organizationId: string | null = 'org-1') =>
+    const ask = (waitSeconds: number, organizationId: OrganizationId | null = testId('org-1')) =>
       handler.execute(
         new ClaimCloudRepliesCommand({
-          scope: emptyScope('user-1', organizationId),
-          userId: 'user-1',
+          scope: emptyScope(testId('user-1'), organizationId),
+          userId: testId('user-1'),
           waitSeconds,
         }),
       );

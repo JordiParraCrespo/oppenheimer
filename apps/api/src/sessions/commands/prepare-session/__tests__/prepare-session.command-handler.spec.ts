@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repositories/repository-access.port';
 import { hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
@@ -17,9 +18,9 @@ import { PrepareSessionCommandHandler } from '../prepare-session.command-handler
  * the host's owner, not the caller, who may be using a host shared with them.
  */
 
-const SCOPE = {
-  userId: 'caller-1',
-  organizationId: 'org-acme',
+const SCOPE: AccessScope = {
+  userId: testId('caller-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -57,7 +58,7 @@ const command = (scope: AccessScope = SCOPE) =>
   new PrepareSessionCommand({
     scope,
     input: {
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       checkouts: [{ installationId: 'installation-1', githubRepoId: 42 }],
     },
   });

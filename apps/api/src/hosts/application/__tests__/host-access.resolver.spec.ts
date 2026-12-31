@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { hostRepositoryFake } from '../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HostEntity } from '../../domain/host.entity';
@@ -10,8 +11,8 @@ const FINGERPRINT = 'f'.repeat(64);
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    userId: 'jordi',
-    organizationId: 'org-1',
+    userId: testId('jordi'),
+    organizationId: testId('org-1'),
     teamIds: [],
     grants: new Map(),
     bypass: false,
@@ -24,9 +25,9 @@ function host(
   capabilities: Record<string, unknown> | null = null,
 ): HostEntity {
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: null,
       os: null,
@@ -63,13 +64,15 @@ describe('HostAccessResolver', () => {
       ),
     );
 
-    await expect(resolver.assertUsable(scope(), 'host-1')).resolves.toEqual({
+    await expect(resolver.assertUsable(scope(), testId('host-1'))).resolves.toEqual({
       probedTools: ['git', 'grok'],
     });
   });
 
   it('admits a host the caller can reach', async () => {
-    await expect(resolver.assertUsable(scope(), 'host-1')).resolves.toEqual({ probedTools: null });
+    await expect(resolver.assertUsable(scope(), testId('host-1'))).resolves.toEqual({
+      probedTools: null,
+    });
     expect(hosts.findOneById).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'jordi' }),
       'host-1',
@@ -79,7 +82,7 @@ describe('HostAccessResolver', () => {
   it('refuses a host outside the caller’s scope as missing', async () => {
     vi.mocked(hosts.findOneById).mockResolvedValue(None);
 
-    await expect(resolver.assertUsable(scope(), 'host-1')).rejects.toMatchObject({
+    await expect(resolver.assertUsable(scope(), testId('host-1'))).rejects.toMatchObject({
       code: 'HOSTS_001',
     });
   });
@@ -87,7 +90,7 @@ describe('HostAccessResolver', () => {
   it('refuses an unpaired host, and says no more than "missing"', async () => {
     vi.mocked(hosts.findOneById).mockResolvedValue(Some(host(new Date())));
 
-    await expect(resolver.assertUsable(scope(), 'host-1')).rejects.toMatchObject({
+    await expect(resolver.assertUsable(scope(), testId('host-1'))).rejects.toMatchObject({
       code: 'HOSTS_001',
     });
   });

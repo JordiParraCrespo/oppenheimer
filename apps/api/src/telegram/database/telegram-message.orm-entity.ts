@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { TELEGRAM_CHAT_KINDS, type TelegramChatKind } from '@oppenheimer/shared';
 import type { TelegramMediaKind } from '@oppenheimer/shared/protocol';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
@@ -26,7 +27,7 @@ export class TelegramMessageOrmEntity {
   accountId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 21 })
   externalId!: string;
@@ -65,7 +66,7 @@ export class TelegramMessageOrmEntity {
   sentAt!: Date;
 
   @Column({ type: 'uuid', nullable: true })
-  sentByBotId!: string | null;
+  sentByBotId!: BotId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

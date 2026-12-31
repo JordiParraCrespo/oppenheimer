@@ -1,4 +1,5 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { testId } from '../../../__tests__/ids.spec-support';
 /**
  * The follow-up tools over their ports: `check_back` keeps a follow-up and
  * stages its first check only once it is stored, reuses one of the same
@@ -37,8 +38,8 @@ const CONDITION = 'answers 200 with status ok';
 
 function lookOpening(followUpId: string, turnId: string): BotMessageEntity {
   return BotMessageEntity.createNew({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId,
     role: 'event',
     content: 'Checking back.',
@@ -86,9 +87,9 @@ function setup() {
     const turnId = `turn-${Math.random().toString(36).slice(2)}`;
     if (options.checks) openings.set(turnId, lookOpening(options.checks, turnId));
     const context: BotToolContext = {
-      owner: emptyScope('owner-1', 'org-1'),
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      owner: emptyScope(testId('owner-1'), testId('org-1')),
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       conversationId: 'bot-1',
       turnId,
       homeHostId: null,
@@ -436,7 +437,7 @@ describe('BotCheckBackToolsFactory', () => {
       const id = await promise();
       const row = store.rows.get(id);
       if (!row) throw new Error('Not stored');
-      store.rows.set(id, { ...row, botId: 'bot-2' });
+      store.rows.set(id, { ...row, botId: testId('bot-2') });
       const theirs = await turn()('cancel_follow_up', { follow_up_id: id });
       const none = await turn()('cancel_follow_up', { follow_up_id: randomUUID() });
       expect(theirs.isError).toBe(true);

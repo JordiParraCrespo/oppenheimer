@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { OpenSessionWindowBody } from '@oppenheimer/shared';
+import type { HostId, OpenSessionWindowBody, SessionId } from '@oppenheimer/shared';
 import type {
   SessionWindowCloseMessage,
   SessionWindowOpenMessage,
@@ -44,13 +44,13 @@ export class RelaySessionWindowsAdapter implements SessionWindowsPort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  list(hostId: string, sessionId: string): Promise<SessionWindowsOutcome> {
+  list(hostId: HostId, sessionId: SessionId): Promise<SessionWindowsOutcome> {
     return this.ask(hostId, { type: 'session.windows.list', commandId: randomUUID(), sessionId });
   }
 
   open(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     window: OpenSessionWindowBody = {},
   ): Promise<SessionWindowOpenOutcome> {
     const { agent } = window;
@@ -73,7 +73,7 @@ export class RelaySessionWindowsAdapter implements SessionWindowsPort {
     });
   }
 
-  close(hostId: string, sessionId: string, window: number): Promise<SessionWindowsOutcome> {
+  close(hostId: HostId, sessionId: SessionId, window: number): Promise<SessionWindowsOutcome> {
     return this.ask(hostId, {
       type: 'session.window.close',
       commandId: randomUUID(),
@@ -82,7 +82,7 @@ export class RelaySessionWindowsAdapter implements SessionWindowsPort {
     });
   }
 
-  private async ask(hostId: string, message: WindowCommand): Promise<SessionWindowsOutcome> {
+  private async ask(hostId: HostId, message: WindowCommand): Promise<SessionWindowsOutcome> {
     const link = this.links.find(hostId);
     if (!link) return { kind: 'host_offline' };
     if (!link.capabilities.includes('session.windows.list')) return { kind: 'not_supported' };

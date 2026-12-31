@@ -4,7 +4,7 @@ import {
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
 } from '@oppenheimer/backend-ddd/domain';
-import type { HostFactsDto } from '@oppenheimer/shared';
+import type { HostFactsDto, HostId, UserId } from '@oppenheimer/shared';
 import { HostRegisteredDomainEvent } from './events/host-registered.domain-event';
 import { HostRenamedDomainEvent } from './events/host-renamed.domain-event';
 import { HostUnpairedDomainEvent } from './events/host-unpaired.domain-event';
@@ -15,7 +15,7 @@ export type HostCapabilities = Record<string, unknown>;
 
 export interface HostProps {
   /** The person who paired it. A host never changes owner. */
-  ownerUserId: string;
+  ownerUserId: UserId;
   name: string;
   hostname: string | null;
   os: string | null;
@@ -50,8 +50,8 @@ export interface HostProps {
 
 export interface RegisterHostProps {
   /** The id the redemption statement recorded (see `RedeemedPairingToken.redeemedHostId`). */
-  id: string;
-  ownerUserId: string;
+  id: HostId;
+  ownerUserId: UserId;
   name: string;
   publicKey: string;
   publicKeyFingerprint: string;
@@ -97,9 +97,9 @@ const FINGERPRINT = /^[0-9a-f]{64}$/;
  * (uninstall) write the same row: a write made on a copy someone has since
  * changed is refused rather than allowed to put the old `unpairedAt` back.
  */
-export class HostEntity extends VersionedAggregateRoot<HostProps> {
+export class HostEntity extends VersionedAggregateRoot<HostProps, HostId> {
   /** Rehydrate an existing host (used by the mapper). */
-  static create(create: CreateVersionedEntityProps<HostProps>): HostEntity {
+  static create(create: CreateVersionedEntityProps<HostProps, HostId>): HostEntity {
     return new HostEntity(create);
   }
 
@@ -139,7 +139,7 @@ export class HostEntity extends VersionedAggregateRoot<HostProps> {
     return host;
   }
 
-  get ownerUserId(): string {
+  get ownerUserId(): UserId {
     return this.props.ownerUserId;
   }
 

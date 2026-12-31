@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import { In, type Repository } from 'typeorm';
 import { SessionMuteOrmEntity } from './session-mute.orm-entity';
 import type { SessionMuteKey, SessionMuteRepositoryPort } from './session-mute.repository.port';
@@ -38,7 +39,7 @@ export class SessionMuteRepository implements SessionMuteRepositoryPort {
     });
   }
 
-  async mutedAmong(userId: string, sessionIds: readonly string[]): Promise<ReadonlySet<string>> {
+  async mutedAmong(userId: UserId, sessionIds: readonly SessionId[]): Promise<ReadonlySet<string>> {
     if (sessionIds.length === 0) return new Set();
     // Q1 on PK_session_mute.
     const rows = await this.repository.find({

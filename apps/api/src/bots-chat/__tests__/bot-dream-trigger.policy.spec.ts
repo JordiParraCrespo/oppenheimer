@@ -5,6 +5,7 @@ import {
   BOT_DREAM_WRITES_MIN,
 } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   botRepositoryFake,
   botSkillRepositoryFake,
@@ -22,7 +23,7 @@ import { CALL_AT, CALL_CLOCK } from './call-clock.spec-support';
  * already claimed; or a due curation no longer asked about.
  */
 describe('BotDreamTriggerPolicy', () => {
-  const { turn } = sentTurn(botOf(), 'user-1', 'Remember that I deploy on Fridays');
+  const { turn } = sentTurn(botOf(), testId('user-1'), 'Remember that I deploy on Fridays');
 
   function afterTurn(due: boolean, weight: Partial<DreamWeight> = {}) {
     const skills = botSkillRepositoryFake({ findAllForTurn: async () => [] });

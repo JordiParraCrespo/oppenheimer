@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { BotTurnOrigin, Scope } from '@oppenheimer/shared';
+import type { BotTurnOrigin, HostId, Scope, SessionId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { botToolboxOver } from '../../../../__tests__/bot-toolbox.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
@@ -28,7 +29,7 @@ import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory'
  * the switch on in front of the owner, through the real toolbox and the real
  * host tools: the owner is asked whether or not the model thinks to.
  */
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
 /** The host's standing yes for its screen and programs, so the call itself runs. */
@@ -61,9 +62,9 @@ function setup(
   );
   const granted = options.granted ?? null;
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: options.conversationId ?? 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST,
@@ -83,7 +84,7 @@ function setup(
   );
   const hosts = new BotHostTargetResolver(
     queryBusFake(
-      vi.fn(async (query: { hostId?: string; sessionId?: string }) => {
+      vi.fn(async (query: { hostId?: HostId; sessionId?: SessionId }) => {
         if (query.sessionId === SESSION) return { hostId: HOST };
         if (query.hostId === HOST) return { host: { name: 'pop-os' } };
         throw new Error('not found');

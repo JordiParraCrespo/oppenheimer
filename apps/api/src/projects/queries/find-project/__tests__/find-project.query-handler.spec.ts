@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
 import { ProjectNotFoundError } from '../../../application/project-errors.factory';
@@ -16,8 +17,8 @@ import { FindProjectQueryHandler } from '../find-project.query-handler';
  */
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -26,7 +27,7 @@ const SCOPE: AccessScope = {
 describe('FindProjectQueryHandler', () => {
   it('answers the project the scope can see', async () => {
     const atlas = ProjectEntity.createNew({
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       name: 'Atlas',
       slug: 'atlas',
       repositories: [],
@@ -46,7 +47,7 @@ describe('FindProjectQueryHandler', () => {
 
     const error = await rejectionOf(
       new FindProjectQueryHandler(projects).execute(
-        new FindProjectQuery({ scope: SCOPE, projectId: 'project-9' }),
+        new FindProjectQuery({ scope: SCOPE, projectId: testId('project-9') }),
       ),
     );
 

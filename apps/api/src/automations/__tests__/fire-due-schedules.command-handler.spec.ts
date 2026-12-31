@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
 import { FireDueSchedulesCommandHandler } from '../commands/fire-due-schedules/fire-due-schedules.command-handler';
@@ -22,20 +23,20 @@ const now = new Date('2026-09-27T10:00:00Z');
 
 function scheduled(name: string): TriggerCandidate {
   const automation = AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name,
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: 'claude-sonnet-5',
       permission: 'auto',
       effort: null,
       prompt: 'Audit the manifests.',
       repositories: [{ installationId: 'inst-1', githubRepoId: '101', fullName: 'acme/atlas' }],
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers: [
       triggerFromInput(

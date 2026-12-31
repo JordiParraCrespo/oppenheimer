@@ -216,6 +216,7 @@ const TAKES_AN_EXCUSE = [
   'picture-without-its-size',
   'plain-error',
   'press-inside-a-press',
+  'raw-id',
   'raw-time',
   'read-per-row',
   'recurring-work',

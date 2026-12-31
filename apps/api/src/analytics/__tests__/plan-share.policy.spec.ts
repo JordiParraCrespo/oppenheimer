@@ -1,11 +1,13 @@
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { type HourlyWork, type PlanSample, planShares } from '../domain/plan-share.policy';
 
 const at = (iso: string) => Date.parse(iso);
 const RANGE = [at('2026-12-04T00:00:00Z'), at('2026-12-05T00:00:00Z')] as const;
 
 const sample = (iso: string, usedPercent: number, over: Partial<PlanSample> = {}): PlanSample => ({
-  hostId: 'host-a',
+  hostId: testId('host-a'),
   agent: 'claude',
   window: 'seven_day',
   observedAt: at(iso),
@@ -15,13 +17,13 @@ const sample = (iso: string, usedPercent: number, over: Partial<PlanSample> = {}
 });
 
 const work = (
-  sessionId: string,
+  sessionId: SessionId,
   hourIso: string,
   costWeight: number | null,
   over: Partial<HourlyWork> = {},
 ): HourlyWork => ({
   sessionId,
-  hostId: 'host-a',
+  hostId: testId('host-a'),
   agent: 'claude',
   hourStart: at(hourIso),
   costWeight,
@@ -43,7 +45,7 @@ describe('planShares', () => {
         sample('2026-12-04T10:25:00Z', 55, week),
         sample('2026-12-04T10:35:00Z', 61, week),
       ],
-      [work('a', '2026-12-04T10:00:00Z', 1), work('b', '2026-12-04T10:00:00Z', 1)],
+      [work(testId('a'), '2026-12-04T10:00:00Z', 1), work(testId('b'), '2026-12-04T10:00:00Z', 1)],
       ...RANGE,
     );
     expect(shares.get('a')?.sevenDay).toBeCloseTo(0.5);
@@ -58,7 +60,7 @@ describe('planShares', () => {
         sample('2026-12-04T10:05:00Z', 90, { resetsAt: at('2026-12-04T10:30:00Z') }),
         sample('2026-12-04T10:45:00Z', 3, { resetsAt: at('2026-12-11T10:30:00Z') }),
       ],
-      [work('a', '2026-12-04T10:00:00Z', 1)],
+      [work(testId('a'), '2026-12-04T10:00:00Z', 1)],
       ...RANGE,
     );
     expect(shares.get('a')?.sevenDay).toBeCloseTo(3);
@@ -70,7 +72,10 @@ describe('planShares', () => {
   it('splits a rise among the sessions that worked in its hour, by cost', () => {
     const shares = planShares(
       [sample('2026-12-04T09:50:00Z', 10), sample('2026-12-04T10:20:00Z', 14)],
-      [work('s1', '2026-12-04T10:00:00Z', 3), work('s2', '2026-12-04T10:00:00Z', 1)],
+      [
+        work(testId('s1'), '2026-12-04T10:00:00Z', 3),
+        work(testId('s2'), '2026-12-04T10:00:00Z', 1),
+      ],
       ...RANGE,
     );
     expect(shares.get('s1')?.sevenDay).toBeCloseTo(3);
@@ -82,7 +87,7 @@ describe('planShares', () => {
   it('reads a drop as a reset and counts the later reading as spent since', () => {
     const shares = planShares(
       [sample('2026-12-04T10:10:00Z', 90), sample('2026-12-04T10:40:00Z', 2)],
-      [work('s1', '2026-12-04T10:00:00Z', 1)],
+      [work(testId('s1'), '2026-12-04T10:00:00Z', 1)],
       ...RANGE,
     );
     expect(shares.get('s1')?.sevenDay).toBeCloseTo(2);
@@ -93,10 +98,10 @@ describe('planShares', () => {
   it('charges a rise only to sessions on the same host and agent', () => {
     const shares = planShares(
       [
-        sample('2026-12-04T10:10:00Z', 5, { hostId: 'host-b' }),
-        sample('2026-12-04T10:40:00Z', 9, { hostId: 'host-b' }),
+        sample('2026-12-04T10:10:00Z', 5, { hostId: testId('host-b') }),
+        sample('2026-12-04T10:40:00Z', 9, { hostId: testId('host-b') }),
       ],
-      [work('s1', '2026-12-04T10:00:00Z', 1)],
+      [work(testId('s1'), '2026-12-04T10:00:00Z', 1)],
       ...RANGE,
     );
     expect(shares.size).toBe(0);
@@ -110,7 +115,7 @@ describe('planShares', () => {
         sample('2026-12-04T10:55:00Z', 20, { window: 'five_hour' }),
         sample('2026-12-04T11:02:00Z', 26, { window: 'five_hour' }),
       ],
-      [work('s1', '2026-12-04T10:00:00Z', 1)],
+      [work(testId('s1'), '2026-12-04T10:00:00Z', 1)],
       ...RANGE,
     );
     expect(shares.get('s1')).toEqual({ fiveHour: 6, sevenDay: 0 });
@@ -125,7 +130,10 @@ describe('planShares', () => {
         sample('2026-12-03T23:30:00Z', 30),
         sample('2026-12-04T00:30:00Z', 31),
       ],
-      [work('s1', '2026-12-03T23:00:00Z', 1), work('s1', '2026-12-04T00:00:00Z', 1)],
+      [
+        work(testId('s1'), '2026-12-03T23:00:00Z', 1),
+        work(testId('s1'), '2026-12-04T00:00:00Z', 1),
+      ],
       ...RANGE,
     );
     expect(shares.get('s1')?.sevenDay).toBeCloseTo(1);
@@ -137,8 +145,8 @@ describe('planShares', () => {
     const shares = planShares(
       [sample('2026-12-04T10:10:00Z', 0), sample('2026-12-04T10:40:00Z', 4)],
       [
-        work('s1', '2026-12-04T10:00:00Z', null, { tokens: 300 }),
-        work('s2', '2026-12-04T10:00:00Z', null, { tokens: 100 }),
+        work(testId('s1'), '2026-12-04T10:00:00Z', null, { tokens: 300 }),
+        work(testId('s2'), '2026-12-04T10:00:00Z', null, { tokens: 100 }),
       ],
       ...RANGE,
     );

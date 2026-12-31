@@ -1,10 +1,12 @@
+import type { ProjectId, SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { AnalyticsBreakdownRow } from '../domain/analytics-breakdown.policy';
 import { AnalyticsResponseMapper } from '../dtos/analytics-response.mapper';
 
 const row = (over: Partial<AnalyticsBreakdownRow>): AnalyticsBreakdownRow => ({
-  id: 'p1',
-  projectId: 'p1',
+  id: testId<ProjectId>('p1'),
+  projectId: testId('p1'),
   sessions: 1,
   attendedSeconds: 0,
   openSeconds: 0,
@@ -32,8 +34,20 @@ describe('AnalyticsResponseMapper, what a row is called', () => {
     new AnalyticsResponseMapper()
       .toBreakdownResponse({
         group,
-        page: { rows: [row({ id: 'a' }), row({ id: 'gone' })], total: 2, page: 1, limit: 25 },
-        labels: [{ sessionId: 'a', name: 'fix the build', projectId: 'p1', agent: 'claude-code' }],
+        page: {
+          rows: [row({ id: testId<SessionId>('a') }), row({ id: testId<SessionId>('gone') })],
+          total: 2,
+          page: 1,
+          limit: 25,
+        },
+        labels: [
+          {
+            sessionId: testId('a'),
+            name: 'fix the build',
+            projectId: testId('p1'),
+            agent: 'claude-code',
+          },
+        ],
         taskTitles: new Map([['a', 'Ship it']]),
       })
       .data.map((dto) => dto.name);

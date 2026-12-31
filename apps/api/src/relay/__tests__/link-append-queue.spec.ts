@@ -1,5 +1,6 @@
 import type { EventsAppendMessage } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type AppendQueueLimits,
   type AppendRun,
@@ -18,7 +19,7 @@ function batch(batchId: string, sessionId = 's1', events = 1): EventsAppendMessa
   return {
     type: 'events.append',
     batchId,
-    sessionId,
+    sessionId: testId(sessionId),
     events: Array.from({ length: events }, (_, n) => ({
       idempotencyKey: `${batchId}:${n}`,
       kind: 'agent.observed',

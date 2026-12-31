@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotPeerMessageEvent } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, BotPeerMessageEvent, OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
@@ -28,13 +29,13 @@ import { SendBotPeerMessageCommandHandler } from '../send-bot-peer-message.comma
  * spec's.
  */
 const owner: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
-const organizationId = owner.organizationId as string;
+const organizationId = owner.organizationId as OrganizationId;
 
 function bot(name: string, provider: 'glm' | 'anthropic'): BotEntity {
   return BotEntity.createNew({
@@ -111,7 +112,7 @@ function setup(
   );
   const send = (
     content: string,
-    overrides: Partial<{ fromBotId: string; toBotId: string; imageIds: string[] }> = {},
+    overrides: Partial<{ fromBotId: BotId; toBotId: BotId; imageIds: string[] }> = {},
   ) =>
     handler.execute(
       new SendBotPeerMessageCommand({

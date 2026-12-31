@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable } from '@nestjs/common';
-import type { AddMemberDto, UpdateOrganizationDto } from '@oppenheimer/shared';
+import type { AddMemberDto, OrganizationId, UpdateOrganizationDto } from '@oppenheimer/shared';
 import { APIError } from 'better-auth/api';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import {
@@ -10,11 +10,15 @@ import {
 } from '../../auth/infrastructure/better-auth.util';
 import type {
   FullOrganizationResponseDto,
-  MemberResponseDto,
   OrganizationResponseDto,
 } from '../dtos/organization.response.dto';
 import { OrganizationAuthMapper } from './organization-auth.mapper';
-import type { NewOrganization, OrganizationAuthPort } from './organization-auth.port';
+import type {
+  NewOrganization,
+  OrganizationAuthPort,
+  RosterMember,
+  RosterOrganization,
+} from './organization-auth.port';
 import { invokeOrganizationApi } from './organization-error.util';
 
 /** Better Auth's code for a slug some organization already has. */
@@ -27,10 +31,7 @@ const SLUG_TAKEN_CODE = 'ORGANIZATION_SLUG_ALREADY_TAKEN';
  */
 @Injectable()
 export class OrganizationAuthGateway implements OrganizationAuthPort {
-  async create(
-    headers: IncomingHttpHeaders,
-    input: NewOrganization,
-  ): Promise<OrganizationResponseDto> {
+  async create(headers: IncomingHttpHeaders, input: NewOrganization): Promise<RosterOrganization> {
     const result = await invokeOrganizationApi(() =>
       auth.api.createOrganization({
         body: { name: input.name, slug: input.slug, logo: input.logo },
@@ -42,7 +43,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async update(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     data: UpdateOrganizationDto,
   ): Promise<OrganizationResponseDto> {
     const result = await invokeOrganizationApi(() =>
@@ -56,7 +57,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async delete(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<OrganizationResponseDto> {
     const result = await invokeOrganizationApi(() =>
       auth.api.deleteOrganization({
@@ -69,7 +70,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async setActive(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<OrganizationResponseDto | null> {
     const result = await invokeOrganizationApi(() =>
       auth.api.setActiveOrganization({
@@ -80,7 +81,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
     return result ? OrganizationAuthMapper.toOrganization(result) : null;
   }
 
-  async list(headers: IncomingHttpHeaders): Promise<OrganizationResponseDto[]> {
+  async list(headers: IncomingHttpHeaders): Promise<RosterOrganization[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listOrganizations({ headers: betterAuthHeaders(headers) }),
     );
@@ -89,7 +90,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async getFull(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<FullOrganizationResponseDto | null> {
     const result = await invokeOrganizationApi(() =>
       auth.api.getFullOrganization({
@@ -124,9 +125,9 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async addMember(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     input: AddMemberDto,
-  ): Promise<MemberResponseDto> {
+  ): Promise<RosterMember> {
     const result = await invokeOrganizationApi(() =>
       auth.api.addMember({
         body: {
@@ -143,9 +144,9 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async removeMember(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     memberIdOrEmail: string,
-  ): Promise<MemberResponseDto> {
+  ): Promise<RosterMember> {
     const result = await invokeOrganizationApi(() =>
       auth.api.removeMember({
         body: { memberIdOrEmail, organizationId },
@@ -157,10 +158,10 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
 
   async updateMemberRole(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     memberId: string,
     role: string,
-  ): Promise<MemberResponseDto> {
+  ): Promise<RosterMember> {
     const result = await invokeOrganizationApi(() =>
       auth.api.updateMemberRole({
         body: { memberId, role, organizationId },
@@ -170,7 +171,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
     return OrganizationAuthMapper.toMember(result);
   }
 
-  async leave(headers: IncomingHttpHeaders, organizationId: string): Promise<MemberResponseDto> {
+  async leave(headers: IncomingHttpHeaders, organizationId: OrganizationId): Promise<RosterMember> {
     const result = await invokeOrganizationApi(() =>
       auth.api.leaveOrganization({
         body: { organizationId },

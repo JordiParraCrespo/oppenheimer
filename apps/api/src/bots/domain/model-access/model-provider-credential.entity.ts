@@ -5,17 +5,22 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { MODEL_PROVIDERS, type ModelProvider } from '@oppenheimer/shared';
+import {
+  MODEL_PROVIDERS,
+  type ModelProvider,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 
 export interface ModelProviderCredentialProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   provider: ModelProvider;
   /** The key, sealed by `ProviderKeySealerPort`; never the key itself. */
   sealedKey: Buffer;
   /** The key's last four characters, so a person can tell which one is stored. */
   keyHint: string;
   /** Who stored it last; null once that account is gone. */
-  updatedByUserId: string | null;
+  updatedByUserId: UserId | null;
   /**
    * The workspace marked this key's provider as the one new bots start on. Not
    * the resolved default: with none marked, `defaultBotProvider` falls back.
@@ -44,11 +49,11 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
   }
 
   static createNew(props: {
-    organizationId: string;
+    organizationId: OrganizationId;
     provider: ModelProvider;
     sealedKey: Buffer;
     keyHint: string;
-    updatedByUserId: string;
+    updatedByUserId: UserId;
     position?: number;
   }): ModelProviderCredentialEntity {
     const credential = new ModelProviderCredentialEntity({
@@ -59,7 +64,7 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
     return credential;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -75,7 +80,7 @@ export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCr
     return this.props.keyHint;
   }
 
-  get updatedByUserId(): string | null {
+  get updatedByUserId(): UserId | null {
     return this.props.updatedByUserId;
   }
 

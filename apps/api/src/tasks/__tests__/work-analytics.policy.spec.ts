@@ -1,5 +1,7 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   completionsOf,
   isOnTime,
@@ -14,7 +16,7 @@ import {
   workReport,
 } from '../domain/work-analytics.policy';
 
-const PROJECT = 'project-1';
+const PROJECT = testId<ProjectId>('project-1');
 const T0 = Time.fromDate(new Date('2026-11-30T09:00:00Z'));
 
 function event(
@@ -25,7 +27,7 @@ function event(
 ): WorkEvent {
   const at = T0.add(Duration.hours(hoursAfterT0)).toEpochMilliseconds();
   return {
-    taskId: 'task-1',
+    taskId: testId('task-1'),
     kind,
     projectId: PROJECT,
     milestoneId: null,
@@ -271,12 +273,12 @@ describe('the report', () => {
     const priced = workReport({
       ...base,
       events,
-      sessionLinks: [{ taskId: 'task-1', sessionId: 's1', milestoneId: null }],
+      sessionLinks: [{ taskId: testId('task-1'), sessionId: testId('s1'), milestoneId: null }],
       sessions: new Map([
         [
           's1',
           {
-            sessionId: 's1',
+            sessionId: testId('s1'),
             projectId: PROJECT,
             attendedSeconds: 60,
             tokens: 100,
@@ -294,12 +296,12 @@ describe('the report', () => {
     const unpriced = workReport({
       ...base,
       events,
-      sessionLinks: [{ taskId: 'task-1', sessionId: 's1', milestoneId: null }],
+      sessionLinks: [{ taskId: testId('task-1'), sessionId: testId('s1'), milestoneId: null }],
       sessions: new Map([
         [
           's1',
           {
-            sessionId: 's1',
+            sessionId: testId('s1'),
             projectId: PROJECT,
             attendedSeconds: 0,
             tokens: 100,
@@ -315,7 +317,7 @@ describe('the report', () => {
   // $0.105 over three tasks is $0.035 each, a half cent. Regression: divided as
   // floats it is 0.034999999999999996, which rounded a cent down.
   it('shares a cost between tasks to the last digit', () => {
-    const tasks = ['task-1', 'task-2', 'task-3'];
+    const tasks = ['task-1', 'task-2', 'task-3'].map((id) => testId<TaskId>(id));
     const done = [event('created', 0), event('completed', 5, { from: 'todo' })];
     const report = workReport({
       ...base,
@@ -324,12 +326,12 @@ describe('the report', () => {
       ),
       sessionLinks: tasks.map((taskId) => ({
         taskId,
-        sessionId: `of-${taskId}`,
+        sessionId: testId(`of-${taskId}`),
         milestoneId: null,
       })),
       sessions: new Map(
         ['0.05', '0.05', '0.005'].map((costUsd, i) => {
-          const sessionId = `of-${tasks[i]}`;
+          const sessionId = testId<SessionId>(`of-${tasks[i]}`);
           const spent = { attendedSeconds: 0, tokens: 1, costUsd, unpricedTokens: 0 };
           return [sessionId, { sessionId, projectId: PROJECT, ...spent }];
         }),
@@ -344,7 +346,10 @@ describe('the report', () => {
     const events = new Map([
       [
         'task-1',
-        [event('created', 0), event('completed', 5, { from: 'todo' }, { projectId: 'other' })],
+        [
+          event('created', 0),
+          event('completed', 5, { from: 'todo' }, { projectId: testId('other') }),
+        ],
       ],
     ]);
     const report = workReport({ ...base, projectId: PROJECT, events, sessions: new Map() });
@@ -359,13 +364,13 @@ describe('the report', () => {
         [
           event('created', 0),
           event('status_changed', 3, { from: 'todo', to: 'doing' }),
-          event('reassigned', 5, {}, { projectId: 'other' }),
+          event('reassigned', 5, {}, { projectId: testId('other') }),
         ],
       ],
     ]);
-    const todoOf = (projectId: string) =>
+    const todoOf = (projectId: ProjectId) =>
       workReport({ ...base, projectId, events, sessions: new Map() }).stages[0]?.todo;
     expect(todoOf(PROJECT)).toBe(3);
-    expect(todoOf('other')).toBeNull();
+    expect(todoOf(testId('other'))).toBeNull();
   });
 });

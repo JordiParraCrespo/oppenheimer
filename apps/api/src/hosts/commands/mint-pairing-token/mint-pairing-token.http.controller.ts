@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -65,7 +66,7 @@ export class MintPairingTokenHttpController {
     code: ['HOSTS_006', 'RATE_001'],
   })
   async mint(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @CurrentAccessScope() scope: AccessScope,
     @Req() request: ScopedRequest,
     @Body() body: MintPairingTokenRequest,

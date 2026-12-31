@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import { BOT_MEMORY_FACTS_MAX, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import {
   botMemoryFactRepositoryFake,
@@ -18,10 +18,10 @@ import { CreateBotMemoryFactCommandHandler } from '../create-bot-memory-fact.com
  * room in a full memory; the counted-under-lock insert and the oldest log
  * fact it drops are the integration spec's.
  */
-const userId = randomUUID();
+const userId = newId<UserId>();
 const scope: AccessScope = {
   userId,
-  organizationId: randomUUID(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -29,7 +29,7 @@ const scope: AccessScope = {
 
 function setup() {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: userId,
     name: 'Ana',
     description: '',

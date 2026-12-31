@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   AutomationNotFoundError,
   AutomationVersionConflictError,
@@ -13,7 +13,7 @@ import { DeleteAutomationCommand } from './delete-automation.command';
 /** Delete: a tombstone. Its triggers stop now; past runs are kept and read “Deleted automation”. */
 @CommandHandler(DeleteAutomationCommand)
 export class DeleteAutomationCommandHandler
-  implements ICommandHandler<DeleteAutomationCommand, AggregateID>
+  implements ICommandHandler<DeleteAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -21,7 +21,7 @@ export class DeleteAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: DeleteAutomationCommand): Promise<AggregateID> {
+  async execute(command: DeleteAutomationCommand): Promise<AutomationId> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
       AutomationNotFoundError,

@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   gmailCallResolverFake,
   mailComposeResolverFake,
@@ -33,8 +34,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * suite's.
  */
 const CONNECTION = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -64,10 +65,10 @@ const PLAN: MailPlan = {
 function scheduled(subject: string): MailSendEntity {
   return MailSendEntity.schedule(
     {
-      organizationId: 'org-1',
-      userId: 'owner-1',
+      organizationId: testId('org-1'),
+      userId: testId('owner-1'),
       connectionId: CONNECTION.id,
-      botId: 'bot-1',
+      botId: testId('bot-1'),
       approvalId: `approval-${subject}`,
       kind: 'new',
       accountEmail: 'ana@gmail.test',

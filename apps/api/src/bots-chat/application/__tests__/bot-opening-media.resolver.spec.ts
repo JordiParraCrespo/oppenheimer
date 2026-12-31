@@ -1,3 +1,6 @@
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
+
 /**
  * Media a turn's opening message still has to read, read when the turn
  * starts: the reader for its kind answers the words, which replace the
@@ -40,14 +43,14 @@ import type {
   BotOpeningMediaReading,
 } from '../messages/bot-opening-media-reader.port';
 
-const organizationId = randomUUID();
+const organizationId = newId<OrganizationId>();
 const whatsappAccountId = randomUUID();
 const messageRowId = randomUUID();
 
 const props = () => ({
   organizationId,
-  botId: randomUUID(),
-  requestedByUserId: randomUUID(),
+  botId: newId<BotId>(),
+  requestedByUserId: newId<UserId>(),
   provider: 'anthropic' as const,
   model: 'claude-model',
   effort: null,

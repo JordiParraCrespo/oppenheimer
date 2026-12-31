@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -25,10 +26,10 @@ const PK = 'PK_bot_tool_usage';
 )
 export class BotToolUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: PK })
-  botId!: string;
+  botId!: BotId;
 
   @PrimaryColumn({ type: TIMESTAMP_COLUMN_TYPE, primaryKeyConstraintName: PK })
   hourStart!: Date;

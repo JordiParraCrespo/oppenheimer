@@ -1,4 +1,5 @@
 import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type {
   WhatsappChat,
@@ -10,7 +11,7 @@ import type {
 
 /** Which account's messages: the account and its workspace, always together. */
 export interface WhatsappAccountRef {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
 }
 
@@ -21,7 +22,7 @@ export interface WhatsappAccountRef {
  */
 export interface WhatsappMessagesOwed {
   /** The number's default bot, for a chat with no switch at or before a message. */
-  answeringBotId: string | null;
+  answeringBotId: BotId | null;
   /** Whether a new message is the owner's, to be placed. */
   isOwners: (message: WhatsappMessageDraft) => boolean;
   eventFor: (message: WhatsappStoredMessage, place: WhatsappChatPlace) => DomainEvent | null;

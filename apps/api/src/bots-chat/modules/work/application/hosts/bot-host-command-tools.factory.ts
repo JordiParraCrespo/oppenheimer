@@ -69,6 +69,7 @@ export class BotHostCommandToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-host-command.run-command-argv')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-host-command.run-command-host-id')),
         cwd: z

@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * Someone created an organization from the console (`POST /organizations`),
@@ -10,9 +11,9 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * dies between the two commits never stages it: what a listener would have
  * provisioned is provisioned on first use.
  */
-export class OrganizationCreatedDomainEvent extends DomainEvent {
+export class OrganizationCreatedDomainEvent extends DomainEvent<OrganizationId> {
   /** The account that created it, and its first owner. */
-  readonly creatorId: string;
+  readonly creatorId: UserId;
 
   constructor(props: DomainEventProps<OrganizationCreatedDomainEvent>) {
     super(props);

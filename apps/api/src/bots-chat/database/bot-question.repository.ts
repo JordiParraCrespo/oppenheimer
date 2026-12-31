@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -68,7 +69,7 @@ export class BotQuestionRepository
 
   async findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     questionId: string,
   ): Promise<Option<BotQuestionEntity>> {
     const record = await this.scopedQuery(scope)
@@ -79,14 +80,17 @@ export class BotQuestionRepository
 
   async findPendingBotIds(scope: AccessScope): Promise<string[]> {
     // UQ_bot_question_pending: one pending card per bot at most.
-    const rows: { botId: string }[] = await this.scopedQuery(scope)
+    const rows: { botId: BotId }[] = await this.scopedQuery(scope)
       .select('question.botId', 'botId')
       .andWhere(`question.status = 'pending'`)
       .getRawMany();
     return rows.map((row) => row.botId);
   }
 
-  async findPending(organizationId: string, botId: string): Promise<Option<BotQuestionEntity>> {
+  async findPending(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<Option<BotQuestionEntity>> {
     // UQ_bot_question_pending.
     const record = await this.repository.findOne({
       where: { organizationId, botId, status: 'pending' },

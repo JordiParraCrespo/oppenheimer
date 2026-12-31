@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import { HostNotFoundError } from '../../application/host-errors.factory';
 import { retryHostWrite } from '../../application/host-write-retry.policy';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -19,14 +19,14 @@ import { RenameHostCommand } from './rename-host.command';
  * renames landed in. Losing twice answers `HOSTS_009`.
  */
 @CommandHandler(RenameHostCommand)
-export class RenameHostCommandHandler implements ICommandHandler<RenameHostCommand, AggregateID> {
+export class RenameHostCommandHandler implements ICommandHandler<RenameHostCommand, HostId> {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: RenameHostCommand): Promise<AggregateID> {
+  async execute(command: RenameHostCommand): Promise<HostId> {
     return retryHostWrite(command.hostId, async () => {
       const found = await this.hosts.findOneById(command.scope, command.hostId);
       if (found.isNone()) {

@@ -1,6 +1,8 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import { hostUpdateSchema } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
 import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-support';
@@ -23,10 +25,10 @@ import { UpdateHostRunnerCommandHandler } from '../update-host-runner.command-ha
  * `HOSTS_008` whenever there is no link to carry it. A host the caller cannot
  * reach, or one already unpaired, is `HOSTS_001` and nothing is sent.
  */
-const userId = randomUUID();
+const userId = newId<UserId>();
 const scope: AccessScope = {
   userId,
-  organizationId: randomUUID(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -36,7 +38,7 @@ function host(unpairedAt: Date | null = null) {
   const { publicKey } = generateKeyPairSync('ed25519');
   const base64 = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64');
   return HostEntity.create({
-    id: randomUUID(),
+    id: newId(),
     props: {
       ownerUserId: userId,
       name: 'mini-pc-500',
@@ -68,7 +70,7 @@ function setup(found: HostEntity | null, link: { writable: boolean } | null) {
     linkRegistryFake(links),
     release,
   );
-  const run = (hostId: string) => handler.execute(new UpdateHostRunnerCommand({ scope, hostId }));
+  const run = (hostId: HostId) => handler.execute(new UpdateHostRunnerCommand({ scope, hostId }));
   return { send, run };
 }
 
@@ -105,7 +107,7 @@ describe('UpdateHostRunnerCommandHandler', () => {
 
   it('answers HOSTS_001 for a host the caller cannot reach', async () => {
     const { send, run } = setup(null, { writable: true });
-    await expect(run(randomUUID())).rejects.toMatchObject({ code: 'HOSTS_001' });
+    await expect(run(newId())).rejects.toMatchObject({ code: 'HOSTS_001' });
     expect(send).not.toHaveBeenCalled();
   });
 });

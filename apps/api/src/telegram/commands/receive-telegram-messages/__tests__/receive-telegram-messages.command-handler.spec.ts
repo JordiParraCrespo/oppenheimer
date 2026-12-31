@@ -1,9 +1,10 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
+import { type HostId, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import type { TelegramInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import {
   telegramAccountRepositoryFake,
@@ -35,12 +36,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 
 function account(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     hostId: HOST,
     label: 'Shop',
   });

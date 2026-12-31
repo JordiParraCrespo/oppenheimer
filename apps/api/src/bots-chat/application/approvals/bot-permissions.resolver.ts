@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_TOOL_PERMISSION_REPOSITORY,
@@ -24,7 +25,7 @@ export class BotPermissionsResolver {
     private readonly rules: BotPermissionRuleRepositoryPort,
   ) {}
 
-  async forBot(organizationId: string, botId: string): Promise<BotPermissions> {
+  async forBot(organizationId: OrganizationId, botId: BotId): Promise<BotPermissions> {
     const [settings, rules] = await Promise.all([
       this.settings.findAllForTurn(organizationId, botId),
       this.rules.findAllForTurn(organizationId, botId),

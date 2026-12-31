@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
@@ -11,7 +11,7 @@ import { DeleteBotRoutineCommand } from './delete-bot-routine.command';
 /** Delete a bot's routine: a tombstone, as any automation's. Its triggers stop; its runs are kept. */
 @CommandHandler(DeleteBotRoutineCommand)
 export class DeleteBotRoutineCommandHandler
-  implements ICommandHandler<DeleteBotRoutineCommand, AggregateID>
+  implements ICommandHandler<DeleteBotRoutineCommand, AutomationId>
 {
   constructor(
     private readonly routines: BotRoutineResolver,
@@ -20,7 +20,7 @@ export class DeleteBotRoutineCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: DeleteBotRoutineCommand): Promise<AggregateID> {
+  async execute(command: DeleteBotRoutineCommand): Promise<AutomationId> {
     const routine = await this.routines.require(command.scope, command.botId, command.routineId);
     routine.delete(this.clock.now().toDate());
     if ((await this.automations.save(routine, routine.version)) === 'conflict') {

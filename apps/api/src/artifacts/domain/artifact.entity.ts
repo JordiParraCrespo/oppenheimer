@@ -11,13 +11,15 @@ import {
   ARTIFACT_FORMATS,
   ARTIFACT_TITLE_MAX,
   type ArtifactFormat,
+  type BotId,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { ArtifactChangedDomainEvent } from './events/artifact-changed.domain-event';
 
 export interface ArtifactProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The bot that published it; null once that bot is deleted, and then no bot may revise it. */
-  botId: string | null;
+  botId: BotId | null;
   title: string;
   format: ArtifactFormat;
   /** The bot's HTML or Markdown, as it wrote it: never run on the console's origin. */
@@ -35,7 +37,7 @@ export interface ArtifactProps {
 /** An artifact as the list shows it: everything but its content, and how long that is. */
 export interface ArtifactSummary {
   id: string;
-  botId: string | null;
+  botId: BotId | null;
   title: string;
   format: ArtifactFormat;
   length: number;
@@ -62,7 +64,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
     return new ArtifactEntity(create);
   }
 
-  static publish(organizationId: string, botId: string, page: ArtifactPage): ArtifactEntity {
+  static publish(organizationId: OrganizationId, botId: BotId, page: ArtifactPage): ArtifactEntity {
     const artifact = new ArtifactEntity({
       id: randomUUID(),
       props: {
@@ -91,10 +93,10 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
       .digest('hex');
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string | null {
+  get botId(): BotId | null {
     return this.props.botId;
   }
   get title(): string {
@@ -160,7 +162,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
   }
 
   /** Whether `botId` may revise it: the bot that published it, while it exists. */
-  isPublishedBy(botId: string): boolean {
+  isPublishedBy(botId: BotId): boolean {
     return this.props.botId !== null && this.props.botId === botId;
   }
 

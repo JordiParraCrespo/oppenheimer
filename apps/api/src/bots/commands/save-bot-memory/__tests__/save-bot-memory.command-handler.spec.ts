@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
-import { BOT_MEMORY_FACTS_MAX, type SaveBotMemoryDto } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  BOT_MEMORY_FACTS_MAX,
+  type OrganizationId,
+  type SaveBotMemoryDto,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import {
   botMemoryFactRepositoryFake,
@@ -16,8 +21,8 @@ import { SaveBotMemoryCommandHandler } from '../save-bot-memory.command-handler'
 
 /** A save of the memory's document: whose facts it writes, and how each refusal answers. */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -32,7 +37,7 @@ const SAVED_AT = new Date('2026-12-30T10:00:00.000Z');
 
 function setup() {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: scope.organizationId as OrganizationId,
     createdByUserId: scope.userId,
     name: 'Ana',
     description: '',

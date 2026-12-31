@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describeError } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
@@ -49,7 +50,7 @@ export interface BotMessageRepositoryPort {
    */
   saveSteps(message: BotMessageEntity): Promise<void>;
   /** One message of a bot in the caller's workspace, in any of its conversations. */
-  findOne(scope: AccessScope, botId: string, messageId: string): Promise<Option<BotMessageEntity>>;
+  findOne(scope: AccessScope, botId: BotId, messageId: string): Promise<Option<BotMessageEntity>>;
   /** Writes the reactions to a message, yours and the bot's (`react`, `reactAsBot`), and nothing else. */
   saveReaction(message: BotMessageEntity): Promise<void>;
   /**
@@ -64,7 +65,7 @@ export interface BotMessageRepositoryPort {
    * the chat orders it by. Only while it is still that turn's.
    */
   placeSteer(
-    turn: { organizationId: string; id: string },
+    turn: { organizationId: OrganizationId; id: string },
     steer: { messageId: string; position: number },
     at: Date,
   ): Promise<void>;
@@ -74,7 +75,7 @@ export interface BotMessageRepositoryPort {
    * back to the bot's last words that remain, or to none.
    */
   removeTurnWords(
-    turn: { organizationId: string; id: string; botId: string },
+    turn: { organizationId: OrganizationId; id: string; botId: BotId },
     messageIds: readonly string[],
   ): Promise<void>;
   /**
@@ -123,23 +124,23 @@ export interface BotMessageRepositoryPort {
     limit: number,
   ): Promise<BotMessageEntity[]>;
   /** The message that opened a turn: what you sent it, or the event Oppenheimer told it. */
-  findOpening(organizationId: string, turnId: string): Promise<Option<BotMessageEntity>>;
+  findOpening(organizationId: OrganizationId, turnId: string): Promise<Option<BotMessageEntity>>;
   /** A turn's own text, in the order the bot wrote it: what an ask's answer is drawn from. */
-  findTurnTexts(organizationId: string, turnId: string): Promise<string[]>;
+  findTurnTexts(organizationId: OrganizationId, turnId: string): Promise<string[]>;
   /**
    * A turn's texts and activity lines, in order: what a channel turn's end
    * reads to send what it has not sent yet (`unsentTexts`).
    */
-  findTurnLines(organizationId: string, turnId: string): Promise<ChannelTurnLine[]>;
+  findTurnLines(organizationId: OrganizationId, turnId: string): Promise<ChannelTurnLine[]>;
   /** Whether a turn called any tool: what a goal counts as progress (`BotGoalEntity.account`). */
-  turnCalledTools(organizationId: string, turnId: string): Promise<boolean>;
+  turnCalledTools(organizationId: OrganizationId, turnId: string): Promise<boolean>;
   /**
    * What a turn reads back: its conversation's newest `limit` messages
    * before `turnId`'s and after the message `afterMessageId` (the summary's
    * cutoff; null for none), oldest first. Activity lines are not read.
    */
   findHistory(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
     turnId: string,
     afterMessageId: string | null,
@@ -155,15 +156,19 @@ export interface BotMessageRepositoryPort {
    * messages, oldest first, activity lines and contacts' turns left out, so
    * nothing a contact wrote or was told becomes the owner's memory.
    */
-  findRecent(organizationId: string, botId: string, limit: number): Promise<BotMessageEntity[]>;
+  findRecent(
+    organizationId: OrganizationId,
+    botId: BotId,
+    limit: number,
+  ): Promise<BotMessageEntity[]>;
   /**
    * What the summary does not cover yet: the console chat's oldest `limit` messages
    * after `afterMessageId` (null for all of them), oldest first, activity
    * lines left out, each with whether its turn has ended.
    */
   findUncovered(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     afterMessageId: string | null,
     limit: number,
   ): Promise<SummarizableMessage[]>;

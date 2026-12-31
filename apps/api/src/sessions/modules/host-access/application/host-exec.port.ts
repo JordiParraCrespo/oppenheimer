@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { HostExecMessage, HostExecResultMessage } from '@oppenheimer/shared/protocol';
 
 /** What to run on a host: `host.exec` without its envelope. */
@@ -32,5 +33,5 @@ export interface HostExecPort {
    * retries: a runner that already ran it answers with that run's result
    * instead of running it again. Absent, every call is a new run.
    */
-  run(hostId: string, request: HostExecRequest, commandId?: string): Promise<HostExecOutcome>;
+  run(hostId: HostId, request: HostExecRequest, commandId?: string): Promise<HostExecOutcome>;
 }

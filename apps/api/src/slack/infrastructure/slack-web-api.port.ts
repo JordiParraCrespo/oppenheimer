@@ -42,6 +42,7 @@ export interface SlackWebApiPort {
    * name, else their full name, else their handle; null when Slack has none.
    * Needs `users:read`; throws as `post` does.
    */
+  // allow(raw-id): Slack’s id of a person.
   userName(access: SlackAppAccess, userId: string): Promise<string | null>;
   /**
    * Puts the app's reaction `name` on a message (`reactions.add`), or takes it

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -31,7 +32,7 @@ export class MailWatchStateOrmEntity {
   triggerId!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 32, nullable: true })
   historyId!: string | null;

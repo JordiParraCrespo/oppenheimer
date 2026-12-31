@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import type { PullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 import type { CiFindingProps } from '../../domain/ci-finding.entity';
 
@@ -14,7 +15,7 @@ export class RecordCiFindingsCommand extends CommandBase {
   readonly address: PullRequestAddress;
   readonly findings: readonly CiFindingInput[];
   /** The bot that made the call, when a bot did. */
-  readonly botId: string | null;
+  readonly botId: BotId | null;
 
   constructor(props: CommandProps<RecordCiFindingsCommand>) {
     super(props);

@@ -1,4 +1,6 @@
+import type { BotId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper';
 
@@ -8,12 +10,12 @@ import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper'
  * nobody's and the dialog would never offer the bot's chat.
  */
 describe('a session’s response', () => {
-  const request = (bot: string | null) =>
+  const request = (bot: BotId | null) =>
     WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
       ...(bot ? { origin: 'bot' as const, botId: bot } : {}),
@@ -21,7 +23,7 @@ describe('a session’s response', () => {
 
   it('names the bot that started it', () => {
     expect(
-      new WorkSessionResponseMapper().toResponse(request('bot-bohr'), {
+      new WorkSessionResponseMapper().toResponse(request(testId('bot-bohr')), {
         unattendedAfterMinutes: 10,
         muted: false,
         now: new Date(),

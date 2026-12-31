@@ -3,12 +3,14 @@ import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CapabilitiesService, Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { EmailService } from '@oppenheimer/backend-email';
-import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
+import { type HostFactsDto, type HostId, QUEUE_NAMES, type UserId } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { z } from 'zod';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
@@ -55,7 +57,7 @@ describe('Hosts & pairing (integration)', () => {
   let hosts: HostRepositoryPort;
 
   /** Signed-in owner of the hosts under test. */
-  let user: { id: string; email: string; sessionToken: string };
+  let user: { id: UserId; email: string; sessionToken: string };
 
   /** The control plane's own key, so `fingerprint` in a response is checkable. */
   const controlPlane = generateKeyPairSync('ed25519');
@@ -159,7 +161,7 @@ describe('Hosts & pairing (integration)', () => {
     const sessionToken = response.headers.get('set-auth-token');
     expect(sessionToken).toBeTruthy();
 
-    const payload = (await response.json()) as { user: { id: string; email: string } };
+    const payload = (await response.json()) as { user: { id: UserId; email: string } };
     if (verified) {
       await dataSource.query('UPDATE "user" SET "emailVerified" = true WHERE "id" = $1', [
         payload.user.id,
@@ -231,7 +233,7 @@ describe('Hosts & pairing (integration)', () => {
   }
 
   /** The boot assertion the runner signs on every dial. */
-  function bootAssertion(privateKey: KeyObject, hostId: string, jti = randomJti()) {
+  function bootAssertion(privateKey: KeyObject, hostId: HostId, jti = randomJti()) {
     const now = Math.floor(Date.now() / 1000);
     const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(
@@ -502,7 +504,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       await register(minted.secret, hostKey());
 
-      const rows: { redeemedFromIp: string | null; redeemedHostId: string | null }[] =
+      const rows: { redeemedFromIp: string | null; redeemedHostId: HostId | null }[] =
         await dataSource.query(
           'SELECT "redeemedFromIp", "redeemedHostId" FROM "host_pairing_token" WHERE "id" = $1',
           [minted.id],
@@ -571,7 +573,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const hostId = registered.body?.hostId as string;
+      const hostId = registered.body?.hostId as HostId;
 
       const first = await call('/api/v1/hosts/self', {
         method: 'DELETE',
@@ -594,7 +596,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken();
       const key = hostKey();
       const registered = await register(minted.secret, key);
-      const assertion = bootAssertion(key.privateKey, registered.body?.hostId as string);
+      const assertion = bootAssertion(key.privateKey, registered.body?.hostId as HostId);
 
       const first = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
       const replay = await call('/api/v1/hosts/self', { method: 'DELETE', token: assertion });
@@ -612,7 +614,7 @@ describe('Hosts & pairing (integration)', () => {
 
       const forged = await call('/api/v1/hosts/self', {
         method: 'DELETE',
-        token: bootAssertion(stranger.privateKey, registered.body?.hostId as string),
+        token: bootAssertion(stranger.privateKey, registered.body?.hostId as HostId),
       });
 
       expect(forged.status).toBe(401);
@@ -625,7 +627,7 @@ describe('Hosts & pairing (integration)', () => {
       const registered = await register(minted.secret, key);
 
       const listed = await call('/api/v1/hosts', {
-        token: bootAssertion(key.privateKey, registered.body?.hostId as string),
+        token: bootAssertion(key.privateKey, registered.body?.hostId as HostId),
       });
 
       // A machine holds no permissions of its own, so `hosts:read` refuses it.
@@ -651,7 +653,7 @@ describe('Hosts & pairing (integration)', () => {
    * the same entry the runner link calls.
    */
   describe('host metadata', () => {
-    let hostId: string;
+    let hostId: HostId;
     let presence: HostPresencePort;
     let metadata: HostMetadataRepositoryPort;
 
@@ -671,7 +673,7 @@ describe('Hosts & pairing (integration)', () => {
       const minted = await mintPairingToken('Metadata box');
       const registered = await register(minted.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      hostId = registered.body?.hostId as string;
+      hostId = registered.body?.hostId as HostId;
     });
 
     it('registers an inventory and a paired entry, and no presence until the link reports', async () => {
@@ -835,7 +837,7 @@ describe('Hosts & pairing (integration)', () => {
     it('clears the network of a host whose link is opening, with no deadlock', async () => {
       const minted = await mintPairingToken('Unpaired');
       const registered = await register(minted.secret, hostKey());
-      const id = registered.body?.hostId as string;
+      const id = registered.body?.hostId as HostId;
       await presence.observe(id, { facts: FACTS });
       const observation = {
         ip: '198.51.100.77',
@@ -890,14 +892,14 @@ describe('Hosts & pairing (integration)', () => {
       const NOW_ON = '198.51.100.9';
       const cutoff = () => Time.fromDate(new Date()).subtract(Duration.days(90)).toDate();
       const place = { countryCode: 'ES', city: 'Barcelona', asn: 24940 };
-      let movedHost: string;
+      let movedHost: HostId;
       let otherHost: string;
 
       const anotherHost = async (name: string) => {
         const minted = await mintPairingToken(name);
         const registered = await register(minted.secret, hostKey());
         expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-        const id = registered.body?.hostId as string;
+        const id = registered.body?.hostId as HostId;
         await presence.observe(id, { facts: FACTS });
         return id;
       };
@@ -1047,7 +1049,7 @@ describe('Hosts & pairing (integration)', () => {
       // A host nobody paired, and one unpaired since: nothing is written.
       expect(
         await metadata.recordVitalsIfPaired(
-          'e0e0e0e0-0000-4000-8000-000000000000',
+          testId('e0e0e0e0-0000-4000-8000-000000000000'),
           { loadAverage: 9 },
           new Date(),
         ),
@@ -1090,10 +1092,10 @@ describe('Hosts & pairing (integration)', () => {
       facts: claudeAccount ? { ...FACTS, claudeAccount } : FACTS,
     });
 
-    async function pairedHost(name: string): Promise<string> {
+    async function pairedHost(name: string): Promise<HostId> {
       const registered = await register((await mintPairingToken(name)).secret, hostKey(), name);
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      return registered.body?.hostId as string;
+      return registered.body?.hostId as HostId;
     }
 
     beforeAll(() => {
@@ -1113,7 +1115,7 @@ describe('Hosts & pairing (integration)', () => {
       // Another person's host on the same claude.ai account is never one.
       const stranger = await signUp(`stranger-${randomUUID()}@example.com`);
       const key = hostKey();
-      const strangerHost = randomUUID();
+      const strangerHost = newId<HostId>();
       await dataSource.query(
         `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
          VALUES ($1, $2, 'Stranger box', $3, $4)`,
@@ -1146,7 +1148,7 @@ describe('Hosts & pairing (integration)', () => {
     async function twoCopies() {
       const minted = await mintPairingToken();
       const registered = await register(minted.secret, hostKey());
-      const hostId = registered.body?.hostId as string;
+      const hostId = registered.body?.hostId as HostId;
       const [first, second] = await Promise.all([
         hosts.findOneByIdForMachine(hostId),
         hosts.findOneByIdForMachine(hostId),
@@ -1154,7 +1156,7 @@ describe('Hosts & pairing (integration)', () => {
       return { hostId, first: first.unwrap(), second: second.unwrap() };
     }
 
-    async function row(hostId: string) {
+    async function row(hostId: HostId) {
       const [found]: { name: string; unpairedAt: Date | null; version: number }[] =
         await dataSource.query(`SELECT name, "unpairedAt", version FROM host WHERE id = $1`, [
           hostId,
@@ -1162,7 +1164,7 @@ describe('Hosts & pairing (integration)', () => {
       return found;
     }
 
-    async function unpairedOwed(hostId: string) {
+    async function unpairedOwed(hostId: HostId) {
       const [timeline]: { count: number }[] = await dataSource.query(
         `SELECT count(*)::int AS count FROM host_event WHERE "hostId" = $1 AND kind = 'unpaired'`,
         [hostId],
@@ -1352,7 +1354,7 @@ describe('Hosts & pairing (integration)', () => {
       expect(reset.ok).toBe(true);
     }
 
-    async function hostRow(hostId: string) {
+    async function hostRow(hostId: HostId) {
       const [row]: { unpairedAt: Date | null; issuedVerified: boolean }[] = await dataSource.query(
         'SELECT "unpairedAt", "issuedVerified" FROM "host" WHERE "id" = $1',
         [hostId],
@@ -1361,7 +1363,7 @@ describe('Hosts & pairing (integration)', () => {
     }
 
     /** Every listener of the reset ran: the outbox row is processed. */
-    async function resetDelivered(userId: string) {
+    async function resetDelivered(userId: UserId) {
       await vi.waitFor(async () => {
         const rows: { status: string }[] = await dataSource.query(
           `SELECT "status" FROM "outbox_message"
@@ -1377,7 +1379,7 @@ describe('Hosts & pairing (integration)', () => {
       const paired = await mintWithoutDelivery(owner, 'Squatted box');
       const registered = await register(paired.secret, hostKey());
       expect(registered.status, JSON.stringify(registered.body)).toBe(201);
-      const hostId = registered.body?.hostId as string;
+      const hostId = registered.body?.hostId as HostId;
       expect(await hostRow(hostId)).toEqual({ unpairedAt: null, issuedVerified: false });
 
       await resetPassword(owner);
@@ -1424,7 +1426,7 @@ describe('Hosts & pairing (integration)', () => {
         minted.body?.installCommand as string,
       )?.[1] as string;
       const registered = await register(secret, hostKey());
-      const hostId = registered.body?.hostId as string;
+      const hostId = registered.body?.hostId as HostId;
 
       await resetPassword(owner);
       await resetDelivered(owner.id);

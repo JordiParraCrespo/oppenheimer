@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { flagContextOf } from '../application/flag-context.resolver';
 
 describe('flagContextOf', () => {
@@ -7,7 +8,7 @@ describe('flagContextOf', () => {
       flagContextOf(
         {
           user: { id: 'u1', email: 'ada@acme.com', role: 'admin' },
-          tenant: { organizationId: 'org-1' },
+          tenant: { organizationId: testId('org-1') },
         },
         { platform: 'ios', appVersion: '2.1.0' },
       ),

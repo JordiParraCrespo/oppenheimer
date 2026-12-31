@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 /**
  * What the account's "Show sessions in the Claude app" sends to which host:
  * the owner's value at a hello, every paired host on a change. The link
@@ -15,7 +17,7 @@ import type { HostEntity } from '../domain/host.entity';
 import { pairedHost } from './host-rows.spec-support';
 import { hostRepositoryFake } from './hosts-ports.spec-support';
 
-const host = (id: string, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
+const host = (id: HostId, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
 
 function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }) {
   const hosts: Pick<HostRepositoryPort, 'findOneByIdForMachine' | 'findOwnedBySystem'> = {
@@ -41,9 +43,12 @@ describe('HostRemoteControlResolver', () => {
   // without it, a host offline when the person flipped it would keep the old
   // value until the next change.
   it('sends a connecting host what its owner’s switch says now', async () => {
-    const { resolver, hostSettings } = harness({ hosts: [host('h1')], remoteControl: true });
+    const { resolver, hostSettings } = harness({
+      hosts: [host(testId('h1'))],
+      remoteControl: true,
+    });
 
-    await resolver.sendToHost('h1');
+    await resolver.sendToHost(testId('h1'));
 
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'on' });
   });
@@ -52,20 +57,23 @@ describe('HostRemoteControlResolver', () => {
   // off, so a host whose file was left on (an earlier `runner remote-control
   // on`) follows the account.
   it('sends off for an account that never saved its settings', async () => {
-    const { resolver, hostSettings } = harness({ hosts: [host('h1')], remoteControl: null });
+    const { resolver, hostSettings } = harness({
+      hosts: [host(testId('h1'))],
+      remoteControl: null,
+    });
 
-    await resolver.sendToHost('h1');
+    await resolver.sendToHost(testId('h1'));
 
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'off' });
   });
 
   it('sends a change to every paired host of the owner and none to an unpaired one', async () => {
     const { resolver, hostSettings } = harness({
-      hosts: [host('h1'), host('h2'), host('gone', new Date('2026-11-01'))],
+      hosts: [host(testId('h1')), host(testId('h2')), host(testId('gone'), new Date('2026-11-01'))],
       remoteControl: true,
     });
 
-    await resolver.sendToOwner('owner-1');
+    await resolver.sendToOwner(testId('owner-1'));
 
     expect(hostSettings.set).toHaveBeenCalledTimes(2);
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'on' });
@@ -76,21 +84,24 @@ describe('HostRemoteControlResolver', () => {
   // delivered after the person turned it off again must send off, or the
   // hosts end up on while the account reads off until their next hello.
   it('sends what the switch says now, not what the change carried', async () => {
-    const { resolver, hostSettings } = harness({ hosts: [host('h1')], remoteControl: false });
+    const { resolver, hostSettings } = harness({
+      hosts: [host(testId('h1'))],
+      remoteControl: false,
+    });
 
-    await resolver.sendToOwner('owner-1');
+    await resolver.sendToOwner(testId('owner-1'));
 
     expect(hostSettings.set).toHaveBeenCalledWith('h1', { remoteControl: 'off' });
   });
 
   it('sends nothing to a host that is unpaired or unknown', async () => {
     const { resolver, hostSettings } = harness({
-      hosts: [host('gone', new Date('2026-11-01'))],
+      hosts: [host(testId('gone'), new Date('2026-11-01'))],
       remoteControl: true,
     });
 
-    await resolver.sendToHost('gone');
-    await resolver.sendToHost('never-paired');
+    await resolver.sendToHost(testId('gone'));
+    await resolver.sendToHost(testId('never-paired'));
 
     expect(hostSettings.set).not.toHaveBeenCalled();
   });

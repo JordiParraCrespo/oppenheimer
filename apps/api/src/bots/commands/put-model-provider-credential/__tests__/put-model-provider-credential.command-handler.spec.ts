@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { modelProviderCredentialRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
 import type { ModelProviderCredentialRepositoryPort } from '../../../database/model-provider-credential.repository.port';
@@ -13,8 +14,8 @@ import { PutModelProviderCredentialCommandHandler } from '../put-model-provider-
  * signs in instead), a server with no sealing key and a caller with no
  * workspace are refused with nothing written.
  */
-const scope = (organizationId: string | null = randomUUID()): AccessScope => ({
-  userId: randomUUID(),
+const scope = (organizationId: OrganizationId | null = newId()): AccessScope => ({
+  userId: newId(),
   organizationId,
   teamIds: [],
   grants: new Map(),

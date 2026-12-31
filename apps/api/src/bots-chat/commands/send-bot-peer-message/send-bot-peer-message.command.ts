@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * A bot's `message_bot` or `ask_bot` call: queue a turn
@@ -10,11 +11,11 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 export class SendBotPeerMessageCommand extends CommandBase {
   /** The bots' owner's scope, which the receiving bot is read through. */
   readonly owner: AccessScope;
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The turn that made the call, and its bot. */
   readonly fromTurnId: string;
-  readonly fromBotId: string;
-  readonly toBotId: string;
+  readonly fromBotId: BotId;
+  readonly toBotId: BotId;
   readonly content: string;
   /** Images of the asking turn's chat to send with it, by id; the receiving bot gets copies. */
   readonly imageIds: readonly string[];

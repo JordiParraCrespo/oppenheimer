@@ -1,5 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { PLACES_SKUS } from '@oppenheimer/shared';
+import { type OrganizationId, PLACES_SKUS } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -12,7 +12,7 @@ import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColum
 @Check('CHK_places_usage_calls', `"calls" >= 0`)
 export class PlacesUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_places_usage' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'date', primaryKeyConstraintName: 'PK_places_usage' })
   month!: string;

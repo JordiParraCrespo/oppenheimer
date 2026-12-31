@@ -4,6 +4,7 @@ import { BotCompletionError } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Clock } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException, VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import {
@@ -98,8 +99,8 @@ export class CurateBotSkillsCommandHandler
 
   /** What to change; null, and no retry, for a refusal no retry gets past. */
   private async curated(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     now: Date,
   ): Promise<SkillCuration | null> {
     try {

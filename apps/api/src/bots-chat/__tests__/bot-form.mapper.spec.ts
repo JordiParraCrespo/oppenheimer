@@ -1,4 +1,5 @@
 import { botFormSpecSchema } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotFormMapper } from '../database/bot-form.mapper';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 
@@ -17,12 +18,12 @@ describe('BotFormMapper', () => {
 
   it('drops NUL from the spec, the values and the summary', () => {
     const form = BotFormEntity.ask({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: 'turn-1',
       spec,
     });
-    form.submit('owner-1', now, { version: 'v2\u0000.4' });
+    form.submit(testId('owner-1'), now, { version: 'v2\u0000.4' });
     const record = new BotFormMapper().toPersistence(form);
     expect(JSON.stringify([record.spec, record.values, record.summary])).not.toContain('\\u0000');
     expect(record.values).toEqual({ version: 'v2.4' });
@@ -30,12 +31,12 @@ describe('BotFormMapper', () => {
 
   it('drops NUL from a dismissal note', () => {
     const form = BotFormEntity.ask({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: 'turn-1',
       spec,
     });
-    form.dismiss('owner-1', now, 'not\u0000 now');
+    form.dismiss(testId('owner-1'), now, 'not\u0000 now');
     expect(new BotFormMapper().toPersistence(form).note).toBe('not now');
   });
 });

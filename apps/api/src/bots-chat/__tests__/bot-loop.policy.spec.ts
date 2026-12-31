@@ -1,4 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { EndedTurn } from '../domain/follow-ups/bot-goal.policy';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import {
@@ -31,8 +33,8 @@ const minutes = (count: number) => Time.fromDate(SET_AT).add(Duration.minutes(co
 function loop(intervalMinutes: number | null): BotLoopEntity {
   return BotLoopEntity.set(
     {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'check the deploy',
       intervalMinutes,
@@ -56,8 +58,8 @@ function ended(overrides: Partial<EndedTurn>): EndedTurn {
 
 describe('loopFromMessage', () => {
   const turn = {
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
     id: 'turn-0',
     credentialScopes: null,
     timeZone: 'Europe/Madrid',
@@ -212,8 +214,8 @@ describe('runs the loop has gone past, and loops a turn may act on', () => {
       id: 'loop-2',
       createdAt: minutes(10),
       props: {
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         originTurnId: 'turn-2',
         prompt: 'watch PR 42',
         intervalMinutes: null,

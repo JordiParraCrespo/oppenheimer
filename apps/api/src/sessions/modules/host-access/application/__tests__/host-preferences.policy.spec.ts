@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 /**
  * What the console is told about a host's preferences, from what the link
  * came back with. What breaks if this regresses: a runner that answered
@@ -5,10 +6,11 @@
  * setting at its default, or a refusal losing the runner's own code.
  */
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import type { HostSettings } from '../../../../../hosts/application/settings/host-settings.port';
 import { preferencesOrThrow } from '../host-preferences.policy';
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 const switches: HostSettings = {
   browser: 'off',
   computer: 'off',

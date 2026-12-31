@@ -1,4 +1,6 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   sessionBatches,
   workSessionRepositoryFake,
@@ -8,7 +10,7 @@ import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { HostUnpairedStopsSessionsDomainEventHandler } from '../event-handlers/host-unpaired.domain-event-handler';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const EVENT = { id: 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b', aggregateId: HOST, wipe: false };
 
 function repository(found: WorkSessionEntity[]) {
@@ -18,11 +20,11 @@ function repository(found: WorkSessionEntity[]) {
   });
 }
 
-const session = (id: string) => storedSession(id, { hostId: HOST });
+const session = (id: SessionId) => storedSession(id, { hostId: HOST });
 
 describe('HostUnpairedStopsSessionsDomainEventHandler', () => {
   it('stops every session running on the removed host, one stop entry each', async () => {
-    const sessions = repository([session('s1'), session('s2')]);
+    const sessions = repository([session(testId('s1')), session(testId('s2'))]);
     await new HostUnpairedStopsSessionsDomainEventHandler(sessions).handle(EVENT);
 
     expect(sessions.findRunningOnHostForSystem).toHaveBeenCalledWith(HOST);
@@ -41,8 +43,8 @@ describe('HostUnpairedStopsSessionsDomainEventHandler', () => {
   });
 
   it('keys each entry by the domain event, so a redelivery appends nothing new', async () => {
-    const first = repository([session('s1')]);
-    const second = repository([session('s1')]);
+    const first = repository([session(testId('s1'))]);
+    const second = repository([session(testId('s1'))]);
     await new HostUnpairedStopsSessionsDomainEventHandler(first).handle(EVENT);
     await new HostUnpairedStopsSessionsDomainEventHandler(second).handle(EVENT);
 
@@ -55,7 +57,7 @@ describe('HostUnpairedStopsSessionsDomainEventHandler', () => {
   it('stops the sessions of a later batch when one of an earlier batch fails, then answers the failure', async () => {
     const sessions = workSessionRepositoryFake({
       findRunningOnHostForSystem: () =>
-        sessionBatches([session('s1'), session('s2')], [session('s3')]),
+        sessionBatches([session(testId('s1')), session(testId('s2'))], [session(testId('s3'))]),
       appendEvents: async ({ id }) => {
         if (id === 's1') throw new Error('the row is locked');
         return { accepted: [], rejected: [], appended: [] };
@@ -70,7 +72,7 @@ describe('HostUnpairedStopsSessionsDomainEventHandler', () => {
   });
 
   it('leaves a removal with a clean-up to the closing handler', async () => {
-    const sessions = repository([session('s1')]);
+    const sessions = repository([session(testId('s1'))]);
     await new HostUnpairedStopsSessionsDomainEventHandler(sessions).handle({
       ...EVENT,
       wipe: true,

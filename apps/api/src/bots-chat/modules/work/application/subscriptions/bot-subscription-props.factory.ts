@@ -1,4 +1,4 @@
-import { type Scope } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, type Scope } from '@oppenheimer/shared';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
 import {
   BotSubscriptionEntity,
@@ -12,8 +12,8 @@ import {
 
 /** The turn that asks to be woken, as its subscription remembers it. */
 interface SubscribingTurn {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   turnId: string;
   credentialScopes: readonly Scope[] | null;
   timeZone: string;

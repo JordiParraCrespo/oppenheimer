@@ -5,32 +5,38 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { MILESTONE_NAME_MAX, type PlanMilestoneEventKind } from '@oppenheimer/shared';
+import {
+  MILESTONE_NAME_MAX,
+  type OrganizationId,
+  type PlanMilestoneEventKind,
+  type ProjectId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { MilestoneChangedDomainEvent } from './events/milestone-changed.domain-event';
 import type { PlanActor, PlanChange, PlanWriteKind } from './plan-change.types';
 
 export interface MilestoneProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** A milestone is what one project is aiming for; it always has one. */
-  projectId: string;
+  projectId: ProjectId;
   name: string;
   /** The day it starts, `YYYY-MM-DD`; on or before `targetDate` when both are set. */
   startDate: string | null;
   /** The day it ends, `YYYY-MM-DD`. */
   targetDate: string | null;
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   /** Goes up on every write; this is the one it was read at. */
   version: number;
   idempotencyKey: string | null;
 }
 
 export interface CreateMilestoneProps {
-  organizationId: string;
-  projectId: string;
+  organizationId: OrganizationId;
+  projectId: ProjectId;
   name: string;
   startDate: string | null;
   targetDate: string | null;
-  createdByUserId: string;
+  createdByUserId: UserId;
   actor: PlanActor;
   idempotencyKey?: string | null;
   now: Date;
@@ -38,7 +44,7 @@ export interface CreateMilestoneProps {
 
 export interface MilestoneEdit {
   name?: string;
-  projectId?: string;
+  projectId?: ProjectId;
   startDate?: string | null;
   targetDate?: string | null;
 }
@@ -108,10 +114,10 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
     this.changes = [];
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get projectId(): string {
+  get projectId(): ProjectId {
     return this.props.projectId;
   }
   get name(): string {
@@ -123,7 +129,7 @@ export class MilestoneEntity extends AggregateRoot<MilestoneProps> {
   get targetDate(): string | null {
     return this.props.targetDate;
   }
-  get createdByUserId(): string | null {
+  get createdByUserId(): UserId | null {
     return this.props.createdByUserId;
   }
   get version(): number {

@@ -1,8 +1,9 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 /** An external event the hub stored: find the triggers it fires and queue their runs. */
 export class FireEventTriggersCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly inboundEventId: string;
   readonly source: string;
   readonly eventType: string;

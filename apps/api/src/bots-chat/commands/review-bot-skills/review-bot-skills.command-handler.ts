@@ -3,6 +3,7 @@ import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import {
@@ -94,8 +95,8 @@ export class ReviewBotSkillsCommandHandler
    * queue retries; a rate limit is the worker's to delay.
    */
   private async reviewed(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     turnId: string,
   ): Promise<SkillReview | null> {
     try {

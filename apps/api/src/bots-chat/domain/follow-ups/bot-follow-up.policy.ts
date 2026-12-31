@@ -5,6 +5,7 @@ import {
   type BotFollowUpNotify,
   type BotFollowUpOutcome,
   type BotFollowUpStatus,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
 import { Duration, Time } from '@oppenheimer/shared/time';
@@ -47,7 +48,7 @@ export type FollowUpJobKind = 'look' | 'expire';
 /** One job of a follow-up: which look it is (the count of looks before it), and what it does. */
 export interface FollowUpJob {
   followUpId: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   /** The looks claimed before this one: a job is due only while the row holds this count. */
   step: number;
   kind: FollowUpJobKind;
@@ -91,7 +92,7 @@ export function followUpDeadline(
  * at the deadline, the expiry a grace later.
  */
 export function nextFollowUpJob(
-  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  followUp: { id: string; organizationId: OrganizationId; deadlineAt: Date },
   step: number,
   now: Date,
   minutes: number | null = null,
@@ -113,7 +114,7 @@ export function nextFollowUpJob(
 
 /** The first job of a follow-up made now: its first look, at the time given or the backoff's first. */
 export function firstFollowUpJob(
-  followUp: { id: string; organizationId: string; deadlineAt: Date },
+  followUp: { id: string; organizationId: OrganizationId; deadlineAt: Date },
   now: Date,
   minutes: number | null,
 ): FollowUpJob {

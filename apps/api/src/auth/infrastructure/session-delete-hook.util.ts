@@ -1,3 +1,5 @@
+import type { UserId } from '@oppenheimer/shared';
+
 /**
  * How many rows Better Auth reads before a bulk delete and hands to the
  * `session.delete.before` hook: its adapter's `findMany` default
@@ -16,14 +18,14 @@ const SWEEP_TTL_MS = 30_000;
 
 export interface SessionDeleteHookDeps {
   /** Every session token the user holds in Postgres, unbounded. */
-  tokensOf(userId: string): Promise<string[]>;
+  tokensOf(userId: UserId): Promise<string[]>;
   /** Drop one session's cached copy; a failure must propagate. */
   evict(token: string): Promise<void>;
 }
 
 export interface SessionDeleteHooks {
-  before(session: { token: string; userId: string }): Promise<void>;
-  after(session: { userId: string }): void;
+  before(session: { token: string; userId: UserId }): Promise<void>;
+  after(session: { userId: UserId }): void;
 }
 
 /**
@@ -43,13 +45,13 @@ export interface SessionDeleteHooks {
  * delete and forgotten on its first `after`.
  */
 export function sessionDeleteHooks(deps: SessionDeleteHookDeps): SessionDeleteHooks {
-  const sweeps = new Map<string, Promise<void>>();
+  const sweeps = new Map<UserId, Promise<void>>();
 
-  const forget = (userId: string, sweep: Promise<void>) => {
+  const forget = (userId: UserId, sweep: Promise<void>) => {
     if (sweeps.get(userId) === sweep) sweeps.delete(userId);
   };
 
-  const sweepFor = (userId: string): Promise<void> => {
+  const sweepFor = (userId: UserId): Promise<void> => {
     const existing = sweeps.get(userId);
     if (existing) return existing;
     const sweep = (async () => {

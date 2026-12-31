@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { FLAG_KEY_MAX } from '@oppenheimer/shared/feature-flags';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
@@ -31,7 +32,7 @@ export class FlagChangeOrmEntity {
   action!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  actorId!: string | null;
+  actorId!: UserId | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   comment!: string | null;

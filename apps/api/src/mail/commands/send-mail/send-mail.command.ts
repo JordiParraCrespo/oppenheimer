@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { MailPlan } from '@oppenheimer/shared';
+import type { BotId, MailPlan } from '@oppenheimer/shared';
 import type { MailLocalFiles } from '../../domain/mail-send.policy';
 
 /**
@@ -14,7 +14,7 @@ export class SendMailCommand extends CommandBase {
   readonly localFiles: MailLocalFiles;
   /** The approval the send carries out: what makes a retried job a no-op. */
   readonly approvalId: string;
-  readonly botId: string | null;
+  readonly botId: BotId | null;
 
   constructor(props: CommandProps<SendMailCommand>) {
     super(props);

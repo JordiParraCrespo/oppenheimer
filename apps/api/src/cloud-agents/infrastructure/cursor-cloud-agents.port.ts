@@ -16,6 +16,7 @@ export interface CursorAccess {
 /** Who a key is, as `GET /v1/me` says. */
 export interface CursorKeyOwner {
   keyName: string;
+  // allow(raw-id): Cursor’s account, not one of ours.
   userId: string | null;
   email: string | null;
 }

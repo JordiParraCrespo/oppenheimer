@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import type { SessionChangesResponse } from '@oppenheimer/shared';
+import type { SessionChangesResponse, SessionId } from '@oppenheimer/shared';
 import { SESSION_CHANGES_SCOPES } from '@oppenheimer/shared/protocol';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -60,7 +60,7 @@ export class FindSessionChangesHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: SessionId,
     @Query() query: FindSessionChangesRequest,
   ): Promise<SessionChangesResponseDto> {
     return this.queryBus.execute<FindSessionChangesQuery, SessionChangesResponse>(

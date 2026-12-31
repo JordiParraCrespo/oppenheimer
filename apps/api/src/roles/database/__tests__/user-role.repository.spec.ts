@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { In, IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleMapper } from '../roles.mapper';
@@ -46,7 +48,7 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
   it('removes the other membership role in exactly that organization and grants the new one', async () => {
     const { repository, manager, userRoles, inserted } = repositoryWith();
 
-    await repository.replaceMembershipRole('u1', 'org1', 'owner-role');
+    await repository.replaceMembershipRole(testId('u1'), testId('org1'), 'owner-role');
 
     // One transaction, and the candidate rows — only the global system roles a
     // membership maps onto — are read inside it.
@@ -72,7 +74,7 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
   it('never touches a custom role scoped to the organization, even one also held globally', async () => {
     const { repository, manager } = repositoryWith();
 
-    await repository.replaceMembershipRole('u1', 'org1', 'user-role');
+    await repository.replaceMembershipRole(testId('u1'), testId('org1'), 'user-role');
 
     // The delete names the membership roles and this organization — a scoped
     // `custom-role` row (whether or not a global `custom-role` row exists
@@ -86,7 +88,7 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
     const { repository, manager, inserted } = repositoryWith();
     manager.find.mockResolvedValue([{ id: 'owner-role' }]);
 
-    await repository.replaceMembershipRole('u1', 'org1', 'owner-role');
+    await repository.replaceMembershipRole(testId('u1'), testId('org1'), 'owner-role');
 
     expect(manager.delete).not.toHaveBeenCalled();
     expect(inserted).toEqual([{ userId: 'u1', roleId: 'owner-role', organizationId: 'org1' }]);
@@ -94,62 +96,62 @@ describe('UserRoleRepository.replaceMembershipRole', () => {
 });
 
 describe('UserRoleRepository: version bumps', () => {
-  const orgBump = (organizationId: string) => [
+  const orgBump = (organizationId: OrganizationId) => [
     expect.stringContaining('"roleVersion" + 1'),
     [[organizationId]],
   ];
-  const userBump = (userId: string) => [
+  const userBump = (userId: UserId) => [
     expect.stringContaining('INSERT INTO "user_role_version"'),
     [userId],
   ];
-  const lock = (userId: string) => [expect.stringContaining('FOR NO KEY UPDATE'), [userId]];
+  const lock = (userId: UserId) => [expect.stringContaining('FOR NO KEY UPDATE'), [userId]];
 
   it('a global grant bumps the user’s version, inside its own transaction', async () => {
     const { repository, manager, userRoles, inserted } = repositoryWith();
 
-    await repository.assignRoleToUser('u1', 'user-role', null);
+    await repository.assignRoleToUser(testId('u1'), 'user-role', null);
 
     expect(userRoles.manager.transaction).toHaveBeenCalledTimes(1);
     expect(inserted).toEqual([{ userId: 'u1', roleId: 'user-role', organizationId: null }]);
-    expect(manager.query.mock.calls).toEqual([userBump('u1')]);
+    expect(manager.query.mock.calls).toEqual([userBump(testId('u1'))]);
   });
 
   it('a scoped grant bumps the organization’s version', async () => {
     const { repository, manager } = repositoryWith();
 
-    await repository.assignRoleToUser('u1', 'owner-role', 'org1');
+    await repository.assignRoleToUser(testId('u1'), 'owner-role', testId('org1'));
 
-    expect(manager.query.mock.calls).toEqual([orgBump('org1')]);
+    expect(manager.query.mock.calls).toEqual([orgBump(testId('org1'))]);
   });
 
   it('a grant enlisted in the caller’s transaction bumps on that manager', async () => {
     const { repository, manager, userRoles } = repositoryWith();
 
-    await repository.assignRoleToUser('u1', 'user-role', null, manager);
+    await repository.assignRoleToUser(testId('u1'), 'user-role', null, manager);
 
     expect(userRoles.manager.transaction).not.toHaveBeenCalled();
-    expect(manager.query.mock.calls).toEqual([userBump('u1')]);
+    expect(manager.query.mock.calls).toEqual([userBump(testId('u1'))]);
   });
 
   it('a global replace bumps the user’s version in the same transaction', async () => {
     const { repository, manager, userRoles } = repositoryWith();
 
-    await repository.setRolesForUser('u1', ['user-role'], null);
+    await repository.setRolesForUser(testId('u1'), ['user-role'], null);
 
     expect(userRoles.manager.transaction).toHaveBeenCalledTimes(1);
     expect(manager.delete).toHaveBeenCalledWith(UserRoleOrmEntity, {
       userId: 'u1',
       organizationId: IsNull(),
     });
-    expect(manager.query.mock.calls).toEqual([lock('u1'), userBump('u1')]);
+    expect(manager.query.mock.calls).toEqual([lock(testId('u1')), userBump(testId('u1'))]);
   });
 
   it('a scoped replace — a member removal included — bumps the organization', async () => {
     const { repository, manager, inserted } = repositoryWith();
 
-    await repository.setRolesForUser('u1', [], 'org1');
+    await repository.setRolesForUser(testId('u1'), [], testId('org1'));
 
     expect(inserted).toEqual([]);
-    expect(manager.query.mock.calls).toEqual([lock('u1'), orgBump('org1')]);
+    expect(manager.query.mock.calls).toEqual([lock(testId('u1')), orgBump(testId('org1'))]);
   });
 });

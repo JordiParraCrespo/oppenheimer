@@ -4,7 +4,7 @@ import { requireTenant } from '@oppenheimer/backend-authz';
 import type { SessionAnalyticsReader } from '../../../sessions/database/session-analytics.repository.port';
 import { SESSION_ANALYTICS_READER } from '../../../sessions/sessions.di-tokens';
 import { SessionTabSourcesResolver } from '../../application/session-tab-sources.resolver';
-import { breakdownPage } from '../../domain/analytics-breakdown.policy';
+import { breakdownPage, isPageOfSessions } from '../../domain/analytics-breakdown.policy';
 import { sessionTabBreakdown } from '../../domain/session-tab.policy';
 import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import type { SessionAnalyticsBreakdownResponseDto } from '../../dtos/session-analytics-breakdown.response.dto';
@@ -32,7 +32,7 @@ export class FindSessionAnalyticsBreakdownQueryHandler
     request,
   }: FindSessionAnalyticsBreakdownQuery): Promise<SessionAnalyticsBreakdownResponseDto> {
     requireTenant(scope);
-    const organizationId = scope.organizationId as string;
+    const organizationId = scope.organizationId;
     const { from, to, timeZone, group, page, limit } = request;
     const { rows, holders } = await this.sources.read(
       { organizationId, userId: scope.userId, from, to, timeZone },
@@ -40,13 +40,12 @@ export class FindSessionAnalyticsBreakdownQueryHandler
       group === 'tasks',
     );
     const answer = breakdownPage(sessionTabBreakdown(group, rows), page, limit);
-    const labels =
-      group === 'sessions'
-        ? await this.sessions.labels(
-            organizationId,
-            answer.rows.map((row) => row.id),
-          )
-        : [];
+    const labels = isPageOfSessions(group, answer)
+      ? await this.sessions.labels(
+          organizationId,
+          answer.rows.map((row) => row.id),
+        )
+      : [];
     return this.mapper.toSessionBreakdownResponse({
       group,
       page: answer,

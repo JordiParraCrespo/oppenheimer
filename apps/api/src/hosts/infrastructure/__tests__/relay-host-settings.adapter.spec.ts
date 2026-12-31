@@ -1,3 +1,6 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
+
 /**
  * The link half of a host's switches: which runner is sent what. What the
  * runner writes is `link_settings_test.go`; who sends the account's Remote
@@ -11,7 +14,7 @@ import type { LinkRegistryPort } from '../../../links/application/link-registry.
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import { RelayHostSettingsAdapter } from '../relay-host-settings.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 function harness(capabilities: RunnerCapability[]) {
   const link = runnerLinkFake({

@@ -1,4 +1,5 @@
 import { Duration } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { SessionTerminalOutcome } from '../../../../../sessions/application/terminal/session-terminal.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import {
@@ -54,7 +55,7 @@ export function mayHaveTyped(outcome: SessionTerminalOutcome): boolean {
 
 /** The Needs input card's line: "Type `ssh build-02` then Enter in terminal …". */
 export function terminalTypeSummary(
-  sessionId: string,
+  sessionId: SessionId,
   text?: string,
   keys?: readonly string[],
 ): string {
@@ -68,7 +69,7 @@ export function terminalTypeSummary(
  * What a drive came to, in words the model reads. The screen is outside text
  * (whatever the programs in the terminal printed), so it is fenced as data.
  */
-export function describeTerminal(outcome: SessionTerminalOutcome, sessionId: string): string {
+export function describeTerminal(outcome: SessionTerminalOutcome, sessionId: SessionId): string {
   switch (outcome.kind) {
     case 'screen': {
       const { screen } = outcome;

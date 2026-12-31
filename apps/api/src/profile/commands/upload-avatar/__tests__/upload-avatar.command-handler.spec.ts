@@ -1,6 +1,7 @@
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
@@ -14,7 +15,7 @@ const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(avatarUrl: string | null): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',
@@ -34,7 +35,7 @@ function makeUser(avatarUrl: string | null): UserEntity {
 
 function command(): UploadAvatarCommand {
   return new UploadAvatarCommand({
-    userId: 'user-uuid',
+    userId: testId('user-uuid'),
     buffer: Buffer.from('png'),
     mimeType: 'image/png',
     size: 3,

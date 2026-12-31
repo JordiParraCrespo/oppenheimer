@@ -4,6 +4,7 @@ import type {
   AdminUpdateUserDto,
   ListUsersQuery,
   PlatformRole,
+  UserId,
 } from '@oppenheimer/shared';
 import type {
   AdminSessionResponseDto,
@@ -42,22 +43,22 @@ export interface AdminAuthPort {
     headers: IncomingHttpHeaders,
     query: Partial<ListUsersQuery>,
   ): Promise<AdminUserListResponseDto>;
-  getUser(headers: IncomingHttpHeaders, userId: string): Promise<AdminUserResponseDto>;
+  getUser(headers: IncomingHttpHeaders, userId: UserId): Promise<AdminUserResponseDto>;
   /** Resolves to the new account's id. */
-  createUser(headers: IncomingHttpHeaders, input: AdminCreateUserDto): Promise<string>;
-  updateUser(headers: IncomingHttpHeaders, userId: string, data: AdminUpdateUserDto): Promise<void>;
+  createUser(headers: IncomingHttpHeaders, input: AdminCreateUserDto): Promise<UserId>;
+  updateUser(headers: IncomingHttpHeaders, userId: UserId, data: AdminUpdateUserDto): Promise<void>;
   setRole(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     role: PlatformRole | PlatformRole[],
   ): Promise<void>;
-  ban(headers: IncomingHttpHeaders, userId: string, input: BanInput): Promise<void>;
-  unban(headers: IncomingHttpHeaders, userId: string): Promise<void>;
+  ban(headers: IncomingHttpHeaders, userId: UserId, input: BanInput): Promise<void>;
+  unban(headers: IncomingHttpHeaders, userId: UserId): Promise<void>;
   /** Refuses (`ADMIN_*`) a caller the admin plugin does not let delete accounts. */
   assertMayDeleteUsers(headers: IncomingHttpHeaders): Promise<void>;
   setPassword(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     newPassword: string,
   ): Promise<AdminSuccessResponseDto>;
 
@@ -65,7 +66,7 @@ export interface AdminAuthPort {
   assertMayListSessions(headers: IncomingHttpHeaders): Promise<void>;
 
   /** The account's live sessions, newest first. Never their tokens: those are credentials. */
-  listSessions(headers: IncomingHttpHeaders, userId: string): Promise<AdminSessionResponseDto[]>;
+  listSessions(headers: IncomingHttpHeaders, userId: UserId): Promise<AdminSessionResponseDto[]>;
   /**
    * Sign out one of `userId`'s sessions, named by id; `ADMIN_009` when they
    * hold no such live session. The provider revokes by token, and the token
@@ -74,22 +75,22 @@ export interface AdminAuthPort {
    */
   revokeSessionById(
     headers: IncomingHttpHeaders,
-    userId: string,
+    userId: UserId,
     sessionId: string,
   ): Promise<AdminSuccessResponseDto>;
-  revokeAllSessions(headers: IncomingHttpHeaders, userId: string): Promise<AdminSuccessResponseDto>;
+  revokeAllSessions(headers: IncomingHttpHeaders, userId: UserId): Promise<AdminSuccessResponseDto>;
   /**
    * Sign every session of `userId` out, as a password reset does. No
    * permission check of its own: it is the second half of `setPassword`,
    * which the caller was already allowed.
    */
-  endSessions(userId: string): Promise<void>;
+  endSessions(userId: UserId): Promise<void>;
 
   /**
    * Start acting as `userId`, on a session the provider issues for it.
    * Resolves to the `Set-Cookie` values that move the caller's browser onto it.
    */
-  impersonate(headers: IncomingHttpHeaders, userId: string): Promise<string[]>;
+  impersonate(headers: IncomingHttpHeaders, userId: UserId): Promise<string[]>;
   /** End an impersonation and restore the administrator's own session. */
   stopImpersonating(headers: IncomingHttpHeaders): Promise<IssuedSession>;
 }

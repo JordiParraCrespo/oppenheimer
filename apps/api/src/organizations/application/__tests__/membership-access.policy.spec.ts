@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { sessionCacheFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import {
   roleRepositoryFake,
@@ -8,7 +10,11 @@ import {
 import { organizationAccessRepositoryFake } from '../../__tests__/organizations-ports.spec-support';
 import { MembershipAccessPolicy } from '../membership-access.policy';
 
-const entry = (role: string) => ({ userId: 'u1', organizationId: 'org1', role });
+const entry = (role: string) => ({
+  userId: testId<UserId>('u1'),
+  organizationId: testId<OrganizationId>('org1'),
+  role,
+});
 
 describe('MembershipAccessPolicy', () => {
   const roles = { findOneByName: vi.fn() };
@@ -155,7 +161,7 @@ describe('MembershipAccessPolicy', () => {
     // The rows were written behind Better Auth's back; its cached copies of
     // them must follow, or the removed member keeps the organization.
     it('takes the access in one write, then refreshes the cached sessions', async () => {
-      await policy.revoke('u1', 'org1');
+      await policy.revoke(testId('u1'), testId('org1'));
 
       expect(access.revokeFor).toHaveBeenCalledWith('u1', 'org1');
       expect(sessionCache.refreshUser).toHaveBeenCalledWith('u1');
@@ -166,7 +172,7 @@ describe('MembershipAccessPolicy', () => {
 
     it('leaves the cache alone when the revocation did not commit', async () => {
       access.revokeFor.mockRejectedValueOnce(new Error('rolled back'));
-      await expect(policy.revoke('u1', 'org1')).rejects.toThrow('rolled back');
+      await expect(policy.revoke(testId('u1'), testId('org1'))).rejects.toThrow('rolled back');
       expect(sessionCache.refreshUser).not.toHaveBeenCalled();
     });
   });

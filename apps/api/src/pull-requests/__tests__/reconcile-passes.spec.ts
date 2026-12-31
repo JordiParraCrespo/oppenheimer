@@ -1,6 +1,7 @@
 import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cacheServiceFake, memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   githubAccessResolverFake,
   pullRequestSnapshotResolverFake,
@@ -168,7 +169,7 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
   );
   const watches = watchedRepositoryRepositoryFake({
     readerForSystem: async () => ({
-      userId: 'user-1',
+      userId: testId('user-1'),
       address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
     }),
   });

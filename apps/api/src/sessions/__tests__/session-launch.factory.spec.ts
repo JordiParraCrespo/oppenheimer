@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 /**
  * The launch spec carries the session's creator as its git author, read through
  * the users module's port; the relay dispatch spec covers the frame.
@@ -16,14 +17,14 @@ import { storedSession } from './session-rows.spec-support';
 import { sessionLaunchCredentialsFake } from './sessions-collaborators.spec-support';
 import { cloudFilesFake } from './sessions-ports.spec-support';
 
-const session = storedSession('session-1', {
-  organizationId: '7d2e1c8f-3e4b-4a6c-9f0d-1b2c3d4e5f6a',
-  createdByUserId: 'user-b',
+const session = storedSession(testId('session-1'), {
+  organizationId: testId('7d2e1c8f-3e4b-4a6c-9f0d-1b2c3d4e5f6a'),
+  createdByUserId: testId('user-b'),
 });
 
 function creator(): UserEntity {
   return UserEntity.create({
-    id: 'user-b',
+    id: testId('user-b'),
     props: {
       email: new Email({ value: 'b@example.com' }),
       firstName: 'B',

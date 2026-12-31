@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * The owner stops a follow-up while something else keeps writing its row. What
  * breaks this: a cancel that lost every try answered as done, or as a 500 that
@@ -20,7 +21,7 @@ import { firstFollowUpJob } from '../../../domain/follow-ups/bot-follow-up.polic
 import { CancelBotFollowUpCommand } from '../cancel-bot-follow-up.command';
 import { CancelBotFollowUpCommandHandler } from '../cancel-bot-follow-up.command-handler';
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 async function setup() {
   const bot = storedBot();

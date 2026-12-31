@@ -1,3 +1,4 @@
+import { testId } from '../../../../../__tests__/ids.spec-support';
 /**
  * `notify`. What breaks this: a notice stored under the bot's last id, so the
  * Inbox's mark on the last one hides the next; an empty or over-long line
@@ -36,9 +37,9 @@ function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
     botUrgentNoticeResolverFake(urgent),
   );
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

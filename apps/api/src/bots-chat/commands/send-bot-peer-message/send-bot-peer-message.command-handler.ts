@@ -48,8 +48,8 @@ export class SendBotPeerMessageCommandHandler
   ) {}
 
   async execute(command: SendBotPeerMessageCommand): Promise<SendBotPeerMessageResult> {
-    const { owner, organizationId, fromTurnId, fromBotId, toBotId, content } = command;
-    const asking = await this.askingTurn(organizationId, fromBotId, fromTurnId);
+    const { owner, organizationId, fromBotId, toBotId, content } = command;
+    const asking = await this.askingTurn(command);
     if (!asking) return refused(PEER_REFUSALS.notRunning);
     const secret = secretIn(content);
     if (secret) return refused(secretRefusal(secret));
@@ -101,16 +101,13 @@ export class SendBotPeerMessageCommandHandler
   }
 
   /** The turn that made the call, when it is that bot's and still running. */
-  private async askingTurn(
-    organizationId: string,
-    botId: string,
-    turnId: string,
-  ): Promise<BotTurnEntity | null> {
-    const found = await this.turns.findForRun(turnId);
+  private async askingTurn(command: SendBotPeerMessageCommand): Promise<BotTurnEntity | null> {
+    const found = await this.turns.findForRun(command.fromTurnId);
     if (found.isNone()) return null;
     const turn = found.unwrap();
-    const ours = turn.organizationId === organizationId && turn.botId === botId;
-    return ours && turn.status === 'running' ? turn : null;
+    const isOurs =
+      turn.organizationId === command.organizationId && turn.botId === command.fromBotId;
+    return isOurs && turn.status === 'running' ? turn : null;
   }
 }
 

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
 import type { LegacyReplayMarkerPort } from './legacy-replay-marker.port';
@@ -15,7 +16,7 @@ import type { LegacyReplayMarkerPort } from './legacy-replay-marker.port';
 export class RedisLegacyReplayMarker implements LegacyReplayMarkerPort {
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
-  async isBurned(hostId: string, jti: string): Promise<boolean> {
+  async isBurned(hostId: HostId, jti: string): Promise<boolean> {
     return (await this.redis.exists(`host-assertion:jti:${hostId}:${jti}`)) > 0;
   }
 }

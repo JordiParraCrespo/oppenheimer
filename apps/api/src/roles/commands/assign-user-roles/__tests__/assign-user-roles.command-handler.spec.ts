@@ -5,6 +5,7 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { configStub } from '../../../../config/__tests__/config-stub';
 import {
   accountChangePolicyFake,
@@ -70,7 +71,9 @@ describe('AssignUserRolesCommandHandler', () => {
   });
 
   it('replaces the user role assignments with the referenced roles', async () => {
-    await service.execute(new AssignUserRolesCommand({ userId: 'user-1', roleIds: ['r1', 'r2'] }));
+    await service.execute(
+      new AssignUserRolesCommand({ userId: testId('user-1'), roleIds: ['r1', 'r2'] }),
+    );
 
     expect(userRoleRepo.setRolesForUser).toHaveBeenCalledWith('user-1', ['r1', 'r2']);
   });
@@ -79,7 +82,7 @@ describe('AssignUserRolesCommandHandler', () => {
     vi.mocked(userRepo.findOneById).mockResolvedValue(None);
 
     await expect(
-      service.execute(new AssignUserRolesCommand({ userId: 'missing', roleIds: ['r1'] })),
+      service.execute(new AssignUserRolesCommand({ userId: testId('missing'), roleIds: ['r1'] })),
     ).rejects.toMatchObject({ code: UserErrors.NOT_FOUND.code });
     expect(roleRepo.findByIds).not.toHaveBeenCalled();
     expect(userRoleRepo.setRolesForUser).not.toHaveBeenCalled();
@@ -91,7 +94,7 @@ describe('AssignUserRolesCommandHandler', () => {
     await expect(
       service.execute(
         new AssignUserRolesCommand({
-          userId: 'user-1',
+          userId: testId('user-1'),
           roleIds: ['r1', 'missing'],
         }),
       ),
@@ -102,7 +105,9 @@ describe('AssignUserRolesCommandHandler', () => {
   it('deduplicates role ids before validating and writing the join', async () => {
     vi.mocked(roleRepo.findByIds).mockResolvedValue([makeRole('r1')]);
 
-    await service.execute(new AssignUserRolesCommand({ userId: 'user-1', roleIds: ['r1', 'r1'] }));
+    await service.execute(
+      new AssignUserRolesCommand({ userId: testId('user-1'), roleIds: ['r1', 'r1'] }),
+    );
 
     expect(roleRepo.findByIds).toHaveBeenCalledWith(['r1']);
     expect(userRoleRepo.setRolesForUser).toHaveBeenCalledWith('user-1', ['r1']);
@@ -111,9 +116,9 @@ describe('AssignUserRolesCommandHandler', () => {
   it('limits role validation and replacement to the active organization', async () => {
     await service.execute(
       new AssignUserRolesCommand({
-        userId: 'user-1',
+        userId: testId('user-1'),
         roleIds: ['r1', 'r2'],
-        organizationId: 'organization-1',
+        organizationId: testId('organization-1'),
       }),
     );
 
@@ -134,11 +139,11 @@ describe('AssignUserRolesCommandHandler', () => {
 
     await service.execute(
       new AssignUserRolesCommand({
-        userId: 'user-1',
+        userId: testId('user-1'),
         roleIds: ['r1'],
-        actorId: 'actor-1',
+        actorId: testId('actor-1'),
         actorRole: 'admin',
-        organizationId: 'organization-1',
+        organizationId: testId('organization-1'),
       }),
     );
 
@@ -172,10 +177,10 @@ describe('AssignUserRolesCommandHandler', () => {
     const assign = (handler: AssignUserRolesCommandHandler) =>
       handler.execute(
         new AssignUserRolesCommand({
-          userId: 'user-1',
+          userId: testId('user-1'),
           roleIds: ['r1'],
-          actorId: 'actor-1',
-          organizationId: 'organization-1',
+          actorId: testId('actor-1'),
+          organizationId: testId('organization-1'),
         }),
       );
 

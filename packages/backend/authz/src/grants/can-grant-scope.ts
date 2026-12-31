@@ -1,8 +1,9 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { isPersonOwned, type ResourceDefinition } from '../registry/resource-definition';
 import type { AccessScope } from '../scope/access-scope';
 
 export interface AccessGrantInput {
-  organizationId: string;
+  organizationId: OrganizationId;
   resourceType: string;
   /** `null` means every row of that type — the strongest grant expressible. */
   resourceId: string | null;

@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
@@ -29,8 +31,8 @@ const row = {
   id: 'row-1',
   createdAt: at,
   updatedAt: at,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
   turnId: 'turn-1',
   originTurnId: 'turn-1',
   conversationId: 'conversation-1',
@@ -203,8 +205,8 @@ describe('a stored word this build does not know', () => {
     );
     const noted = BotApprovalEntity.request({
       ...{
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         turnId: 'turn-1',
         tool: 't',
         input: {},

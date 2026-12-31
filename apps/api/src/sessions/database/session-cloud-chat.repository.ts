@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { type CloudChatSource, type CloudReplyDelivery, QUEUE_NAMES } from '@oppenheimer/shared';
+import {
+  type CloudChatSource,
+  type CloudReplyDelivery,
+  type OrganizationId,
+  QUEUE_NAMES,
+  type SessionId,
+} from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';
 import { CLOSED_SESSION_STATE } from '../domain/session-state.policy';
@@ -61,7 +67,7 @@ const asReply = (row: ReplyRow): CloudChatReply => ({
 });
 
 /** Serializes the writers of one session's lines until the transaction ends. */
-async function lockSessionLines(manager: EntityManager, sessionId: string): Promise<void> {
+async function lockSessionLines(manager: EntityManager, sessionId: SessionId): Promise<void> {
   await manager.query(`SELECT pg_advisory_xact_lock(hashtext('session_cloud_line:' || $1))`, [
     sessionId,
   ]);
@@ -78,8 +84,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   ) {}
 
   async appendLines(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     from: number,
     lines: readonly string[],
   ): Promise<number> {
@@ -116,8 +122,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async appendEvents(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     events: readonly CloudChatEvent[],
     from: number,
   ): Promise<number> {
@@ -177,7 +183,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     });
   }
 
-  async findSource(organizationId: string, sessionId: string): Promise<CloudChatSource> {
+  async findSource(organizationId: OrganizationId, sessionId: SessionId): Promise<CloudChatSource> {
     // UQ_session_cloud_line_event: one probe of the partial index.
     const [row]: { browser: boolean }[] = await this.lines.query(
       `SELECT EXISTS (
@@ -190,8 +196,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async findLines(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     from: number | undefined,
     limit: number,
   ): Promise<CloudChatLine[]> {
@@ -206,8 +212,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async findLastLines(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     limit: number,
   ): Promise<CloudChatLine[]> {
     // PK_session_cloud_line, read backwards, then put back in order.
@@ -221,8 +227,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async countLinesBefore(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     before: number,
   ): Promise<number> {
     // PK_session_cloud_line: a range of one session's numbers.
@@ -235,8 +241,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async addReply(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     authorId: string,
     text: string,
     wakeAt: Date,
@@ -271,8 +277,8 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async findReplies(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     limit: number,
   ): Promise<CloudChatReply[]> {
     // IDX_session_cloud_reply_session.
@@ -285,7 +291,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     return rows.map(asReply);
   }
 
-  async collectReply(sessionId: string): Promise<CloudChatReply | null> {
+  async collectReply(sessionId: SessionId): Promise<CloudChatReply | null> {
     // The claim through IDX_session_cloud_reply_waiting, and a lapsed lease
     // through IDX_session_cloud_reply_leased; SKIP LOCKED so a
     // second hook asking at once takes the next one or none, never the same.
@@ -304,7 +310,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     return rows[0] ? asReply(rows[0]) : null;
   }
 
-  async claimReplyForHost(sessionId: string, replyId: string): Promise<CloudChatReply | null> {
+  async claimReplyForHost(sessionId: SessionId, replyId: string): Promise<CloudChatReply | null> {
     // The same `collectedAt IS NULL` claim as the hook's: under READ COMMITTED
     // the loser of a race re-reads the row the winner wrote and matches nothing.
     const [rows]: [ReplyRow[], number] = await this.replies.query(
@@ -317,7 +323,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async claimRepliesForBrowser(
-    organizationId: string,
+    organizationId: OrganizationId,
     authorId: string,
     leaseSeconds: number,
   ): Promise<BrowserCloudReply[]> {
@@ -349,7 +355,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async releaseBrowserClaim(
-    organizationId: string,
+    organizationId: OrganizationId,
     authorId: string,
     replyId: string,
   ): Promise<boolean> {
@@ -362,7 +368,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     return affected === 1;
   }
 
-  async deferWakeWhileLeased(sessionId: string, replyId: string): Promise<Date | null> {
+  async deferWakeWhileLeased(sessionId: SessionId, replyId: string): Promise<Date | null> {
     return this.outbox.transaction(async (manager) => {
       const [held]: { leaseUntil: Date }[] = await manager.query(
         `SELECT "leaseUntil" FROM session_cloud_reply
@@ -388,7 +394,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
   }
 
   async confirmBrowserDelivery(
-    organizationId: string,
+    organizationId: OrganizationId,
     authorId: string,
     replyId: string,
   ): Promise<boolean> {
@@ -402,7 +408,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     return affected === 1;
   }
 
-  async releaseHostClaim(sessionId: string, replyId: string): Promise<void> {
+  async releaseHostClaim(sessionId: SessionId, replyId: string): Promise<void> {
     await this.replies.query(
       `UPDATE session_cloud_reply SET "collectedAt" = NULL, "deliveredVia" = NULL, "leaseUntil" = NULL
         WHERE id = $1 AND "sessionId" = $2 AND "deliveredVia" = 'host'`,

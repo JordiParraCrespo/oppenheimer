@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { ScopeContext } from '../../auth/domain/scope-context.types';
 import { mintingReachOf } from '../domain/minting-reach.policy';
 
@@ -15,9 +16,9 @@ describe('mintingReachOf', () => {
     const context: ScopeContext = {
       kind: 'oauth',
       credentialId: 'oauth-1',
-      userId: 'user-1',
+      userId: testId('user-1'),
       owner: {
-        id: 'user-1',
+        id: testId('user-1'),
         email: 'owner@example.com',
         firstName: 'Ada',
         lastName: 'Lovelace',
@@ -26,7 +27,7 @@ describe('mintingReachOf', () => {
         emailVerified: true,
       },
       scopes: ['tasks:read'],
-      resourceScope: { organizationIds: ['org-1'] },
+      resourceScope: { organizationIds: [testId('org-1')] },
       expiresAt: HOUR_FROM_NOW,
       issuedAt: new Date('2026-12-29T11:00:00Z'),
       ipAllowlist: ['10.0.0.0/8'],

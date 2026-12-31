@@ -1,3 +1,4 @@
+import { testId } from '../../../__tests__/ids.spec-support';
 /** A bot pacing its own loop, and the runs a loop leaves waiting when it ends. */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
@@ -23,9 +24,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function run(sourceKey: string | null = null) {
   return BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'glm',
     model: 'glm-5',
     effort: null,
@@ -36,8 +37,8 @@ function run(sourceKey: string | null = null) {
 function loopSetBy(turn: BotTurnEntity, intervalMinutes: number | null) {
   return BotLoopEntity.set(
     {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: turn.id,
       prompt: 'watch PR 42',
       intervalMinutes,
@@ -70,9 +71,9 @@ function schedule(intervalMinutes: number | null) {
     CALL_CLOCK,
   );
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: turn.id,
     homeHostId: null,

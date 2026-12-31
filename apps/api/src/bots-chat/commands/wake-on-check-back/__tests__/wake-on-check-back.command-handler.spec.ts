@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * The wake of a look a bot asked for with `check_back`: the bot and its owner
  * resolved again, one turn queued keyed by the chain and step with the scopes
@@ -26,8 +27,8 @@ import { WakeOnCheckBackCommandHandler } from '../wake-on-check-back.command-han
 const watched = watchUnexpectedCalls();
 
 const LOOK: CheckBack = {
-  botId: 'bot-1',
-  organizationId: 'org-1',
+  botId: testId('bot-1'),
+  organizationId: testId('org-1'),
   originTurnId: 'turn-0',
   chainId: 'turn-0',
   step: 2,
@@ -55,7 +56,7 @@ function setup(options: {
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnCheckBackCommandHandler(

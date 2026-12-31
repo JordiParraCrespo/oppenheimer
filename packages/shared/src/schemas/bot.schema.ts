@@ -18,6 +18,7 @@ import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
 import { timeZoneSchema } from './automation.schema.js';
 import type { BotStepCause } from './bot-step-cause.schema.js';
+import { botIdSchema, hostIdSchema } from './ids.js';
 import { listPageSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { MODEL_ID_MAX } from './primitives.js';
 import { instantSchema, uuidSchema } from './scalars.js';
@@ -572,7 +573,7 @@ export const createBotSchema = z.object({
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
   groupId: uuidSchema.nullable().optional(),
-  homeHostId: uuidSchema.nullable().optional(),
+  homeHostId: hostIdSchema.nullable().optional(),
   /**
    * Unless named, the workspace's default provider (Settings → Model providers),
    * else the one it stored a key for first, else Anthropic. The model is then
@@ -626,7 +627,7 @@ export const updateBotSchema = z.object({
   avatarFace: botFaceSchema.nullable().optional(),
   groupId: uuidSchema.nullable().optional(),
   position: positionSchema.optional(),
-  homeHostId: uuidSchema.nullable().optional(),
+  homeHostId: hostIdSchema.nullable().optional(),
   /** Who answers the bot. A change of provider resets the model to that provider's default. */
   provider: botProviderSchema.optional(),
   /** A model id the provider's catalog lists; `null` is the provider's default. */
@@ -2224,7 +2225,7 @@ export const BOT_NOTICE_TEXT_MAX = 500;
 /** One bot's latest notice, as the workspace read answers it. */
 export const workspaceBotNoticeSchema = z.object({
   id: uuidSchema,
-  botId: uuidSchema,
+  botId: botIdSchema,
   botName: z.string(),
   text: z.string().min(1).max(BOT_NOTICE_TEXT_MAX),
   /** When it came. */

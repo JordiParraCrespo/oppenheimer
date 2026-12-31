@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
@@ -12,7 +13,7 @@ export interface InvitationRepositoryPort {
 
   /** One page of an organization's pending invitations, newest first, and how many there are in all. */
   findPendingForOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     page: ListPageRequest,
   ): Promise<ListPage<Invitation>>;
 

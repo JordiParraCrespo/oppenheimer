@@ -22,7 +22,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import type { SessionAttachmentDto } from '@oppenheimer/shared';
+import type { SessionAttachmentDto, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -79,7 +79,7 @@ export class UploadSessionAttachmentHttpController {
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async upload(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<SessionAttachmentResponseDto> {
     return this.commandBus.execute<UploadSessionAttachmentCommand, SessionAttachmentDto>(

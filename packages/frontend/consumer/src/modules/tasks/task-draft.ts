@@ -46,7 +46,7 @@ export function taskValues(task: TaskEntity): TaskFormValues {
 }
 
 /** What the form saves: every field, the notes without the space around them. */
-export function taskInputOf(values: TaskFormOutput): TaskInput {
+export function taskInputOf(values: TaskFormOutput | TaskFormValues): TaskInput {
   return { ...values, notes: values.notes?.trim() ?? '' };
 }
 
@@ -55,6 +55,6 @@ export function taskInputOf(values: TaskFormOutput): TaskInput {
  * `saved`, which the untouched ones follow. A new time goes without its day
  * unless that changed here too, so a day moved meanwhile stays.
  */
-export function taskChangesOf(saved: TaskEntity, values: TaskFormOutput): Partial<TaskInput> {
+export function taskChangesOf(saved: TaskEntity, values: TaskFormOutput | TaskFormValues): Partial<TaskInput> {
   return changedFields(taskInputOf(taskValues(saved)), taskInputOf(values));
 }

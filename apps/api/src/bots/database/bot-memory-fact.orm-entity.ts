@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { BOT_AUTHORS, BOT_MEMORY_SCOPES, BOT_MEMORY_TIERS } from '@oppenheimer/shared';
 import {
   Check,
@@ -32,10 +33,10 @@ export class BotMemoryFactOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 500 })
   content!: string;

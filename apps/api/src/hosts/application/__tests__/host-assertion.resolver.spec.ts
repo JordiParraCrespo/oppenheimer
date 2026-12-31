@@ -1,9 +1,11 @@
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   type CredentialOwnerFake,
   credentialOwnerFake,
@@ -45,7 +47,7 @@ function assertion(privateKey: KeyObject, claims: Record<string, unknown>): stri
 }
 
 /** The claims the runner signs on every dial (`NewBootClaims`). */
-function bootClaims(hostId: string, overrides: Record<string, unknown> = {}) {
+function bootClaims(hostId: HostId, overrides: Record<string, unknown> = {}) {
   return {
     iss: hostId,
     sub: hostId,
@@ -63,9 +65,9 @@ function hostWith(props: {
   unpairedAt?: Date | null;
 }): HostEntity {
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'Dev box',
       hostname: null,
       os: null,
@@ -96,7 +98,9 @@ describe('HostAssertionResolver', () => {
     });
     hosts = hostRepositoryFake({ findOneByIdForMachine: async () => Some(paired) });
     cache = memoryCacheFake();
-    owners = credentialOwnerFake({ findActiveOwner: async () => activeOwner({ id: 'jordi' }) });
+    owners = credentialOwnerFake({
+      findActiveOwner: async () => activeOwner({ id: testId('jordi') }),
+    });
     legacyMarkers = { isBurned: vi.fn(async () => false) };
     resolver = new HostAssertionResolver(
       hosts,
@@ -111,7 +115,9 @@ describe('HostAssertionResolver', () => {
   const verify = (token: string) => resolver.verify(token);
 
   it('accepts an assertion the host signed, and reports its expiry', async () => {
-    await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).resolves.toEqual({
+    await expect(
+      verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
+    ).resolves.toEqual({
       hostId: 'host-1',
       expiresAt: Time.fromDate(NOW).add(Duration.minutes(5)).toDate(),
       unpaired: false,
@@ -119,7 +125,7 @@ describe('HostAssertionResolver', () => {
   });
 
   it('burns the token id for the rest of its life', async () => {
-    await verify(assertion(current.privateKey, bootClaims('host-1')));
+    await verify(assertion(current.privateKey, bootClaims(testId('host-1'))));
 
     // The TTL is the token's own remaining lifetime plus the skew tolerated on
     // the expiry, so the marker outlives every window in which the token would
@@ -134,11 +140,11 @@ describe('HostAssertionResolver', () => {
   it('refuses a replay', async () => {
     cache.setIfAbsent.mockResolvedValue(false);
 
-    await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
-      {
-        code: 'HOSTS_005',
-      },
-    );
+    await expect(
+      verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
+    ).rejects.toMatchObject({
+      code: 'HOSTS_005',
+    });
   });
 
   // TODO(remove after #162 has been live once): with the legacy check.
@@ -147,10 +153,10 @@ describe('HostAssertionResolver', () => {
     // prefixed key is free, so only the legacy check stands in the way.
     legacyMarkers.isBurned.mockResolvedValue(true);
 
-    await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
-      { code: 'HOSTS_005' },
-    );
-    expect(legacyMarkers.isBurned).toHaveBeenCalledWith('host-1', bootClaims('host-1').jti);
+    await expect(
+      verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
+    ).rejects.toMatchObject({ code: 'HOSTS_005' });
+    expect(legacyMarkers.isBurned).toHaveBeenCalledWith('host-1', bootClaims(testId('host-1')).jti);
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
 
@@ -158,7 +164,7 @@ describe('HostAssertionResolver', () => {
     const stranger = keypair();
 
     await expect(
-      verify(assertion(stranger.privateKey, bootClaims('host-1'))),
+      verify(assertion(stranger.privateKey, bootClaims(testId('host-1')))),
     ).rejects.toMatchObject({ code: 'HOSTS_005' });
     // Nothing is burned when the signature does not hold: a forged `jti` must not
     // be able to lock out the real one.
@@ -167,7 +173,7 @@ describe('HostAssertionResolver', () => {
 
   const now = Math.floor(NOW.getTime() / 1000);
   const without = (claim: 'jti' | 'iat') => {
-    const { [claim]: _dropped, ...rest } = bootClaims('host-1');
+    const { [claim]: _dropped, ...rest } = bootClaims(testId('host-1'));
     return rest;
   };
 
@@ -176,24 +182,24 @@ describe('HostAssertionResolver', () => {
   it.each<[string, () => string]>([
     [
       'an expired assertion',
-      () => assertion(current.privateKey, bootClaims('host-1', { exp: now - 120 })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { exp: now - 120 })),
     ],
     // Accepting it would silently widen the replay window the burn is sized against.
     [
       'one that claims to live longer than a boot token',
-      () => assertion(current.privateKey, bootClaims('host-1', { exp: now + 86_400 })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { exp: now + 86_400 })),
     ],
     [
       'one minted for another control plane',
       () =>
         assertion(
           current.privateKey,
-          bootClaims('host-1', { aud: 'https://api.someone-else.com' }),
+          bootClaims(testId('host-1'), { aud: 'https://api.someone-else.com' }),
         ),
     ],
     [
       'one whose issuer and subject disagree',
-      () => assertion(current.privateKey, bootClaims('host-1', { iss: 'host-2' })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { iss: 'host-2' })),
     ],
     ['one with no token id to burn', () => assertion(current.privateKey, without('jti'))],
     [
@@ -201,12 +207,12 @@ describe('HostAssertionResolver', () => {
       () =>
         assertion(
           current.privateKey,
-          bootClaims('host-1', { iat: now - Duration.days(7).toSeconds(), exp: now + 240 }),
+          bootClaims(testId('host-1'), { iat: now - Duration.days(7).toSeconds(), exp: now + 240 }),
         ),
     ],
     [
       'one issued in the future',
-      () => assertion(current.privateKey, bootClaims('host-1', { iat: now + 600 })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { iat: now + 600 })),
     ],
     [
       'one with no issued-at to measure its life against',
@@ -215,18 +221,18 @@ describe('HostAssertionResolver', () => {
     // Past the `Date` range the instant is invalid, and no bound compared against it holds or fails.
     [
       'one whose expiry is past any date there is',
-      () => assertion(current.privateKey, bootClaims('host-1', { exp: 1e15 })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { exp: 1e15 })),
     ],
     [
       'one issued before any date there is',
-      () => assertion(current.privateKey, bootClaims('host-1', { iat: -1e15 })),
+      () => assertion(current.privateKey, bootClaims(testId('host-1'), { iat: -1e15 })),
     ],
     [
       'one whose life spans every date there is',
       () =>
         assertion(
           current.privateKey,
-          bootClaims('host-1', { iat: -8_640_000_000_000, exp: 8_640_000_000_000 }),
+          bootClaims(testId('host-1'), { iat: -8_640_000_000_000, exp: 8_640_000_000_000 }),
         ),
     ],
     ['something that is not an assertion at all', () => 'oppenheimer_pat_abc'],
@@ -235,7 +241,7 @@ describe('HostAssertionResolver', () => {
   });
 
   it('ignores a trailing slash on the audience', async () => {
-    const claims = bootClaims('host-1', { aud: `${CONTROL_PLANE}/` });
+    const claims = bootClaims(testId('host-1'), { aud: `${CONTROL_PLANE}/` });
 
     await expect(verify(assertion(current.privateKey, claims))).resolves.toMatchObject({
       hostId: 'host-1',
@@ -245,20 +251,20 @@ describe('HostAssertionResolver', () => {
   it('refuses an unknown host', async () => {
     hosts.findOneByIdForMachine.mockResolvedValue(None);
 
-    await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
-      {
-        code: 'HOSTS_005',
-      },
-    );
+    await expect(
+      verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
+    ).rejects.toMatchObject({
+      code: 'HOSTS_005',
+    });
   });
 
   it('refuses the host of an owner who may not act, with the one opaque answer', async () => {
     // `CREDENTIAL_OWNER` answers null for a banned or deactivated owner.
     owners.findActiveOwner.mockResolvedValue(null);
 
-    await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
-      { code: 'HOSTS_005' },
-    );
+    await expect(
+      verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
+    ).rejects.toMatchObject({ code: 'HOSTS_005' });
     expect(owners.findActiveOwner).toHaveBeenCalledWith('jordi');
   });
 
@@ -275,7 +281,7 @@ describe('HostAssertionResolver', () => {
       );
 
       await expect(
-        verify(assertion(current.privateKey, bootClaims('host-1'))),
+        verify(assertion(current.privateKey, bootClaims(testId('host-1')))),
       ).resolves.toMatchObject({ hostId: 'host-1', unpaired: true });
     });
   });

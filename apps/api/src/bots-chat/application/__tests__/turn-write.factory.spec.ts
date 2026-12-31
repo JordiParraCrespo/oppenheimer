@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import {
   botMessageRepositoryFake,
   botStreamFake,
@@ -29,9 +30,9 @@ const refused = () => new UnstorableStepsError(new Error('unsupported Unicode es
 
 function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'anthropic',
     model: 'claude-opus',
     effort: null,

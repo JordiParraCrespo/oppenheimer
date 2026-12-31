@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { workspaceLookupFake } from '../../../../../organizations/__tests__/organizations-ports.spec-support';
 import { botOf } from '../../../../__tests__/bot-entities.spec-support';
@@ -19,18 +20,18 @@ import { BotGithubAskResolver, type GithubAskOwner } from '../github/bot-github-
 import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
 const owner: GithubAskOwner = {
-  userId: 'owner-1',
-  scope: emptyScope('owner-1', 'org-1'),
+  userId: testId('owner-1'),
+  scope: emptyScope(testId('owner-1'), testId('org-1')),
   login: 'octocat',
 };
 
 /** The owner's bots: a thousand before the one asked, and one of someone else's of its name. */
 const bots = [
   ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
-    botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+    botOf({ id: testId(`filler-${at}`), name: `Filler ${at}` }),
   ),
-  botOf({ id: 'feynman', name: 'Feynman' }),
-  botOf({ id: 'theirs', name: 'Feynman', createdByUserId: 'someone-else' }),
+  botOf({ id: testId('feynman'), name: 'Feynman' }),
+  botOf({ id: testId('theirs'), name: 'Feynman', createdByUserId: testId('someone-else') }),
 ];
 
 function resolver() {

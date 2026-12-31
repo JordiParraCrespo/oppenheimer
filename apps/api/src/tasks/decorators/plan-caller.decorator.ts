@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { TaskOrigin } from '@oppenheimer/shared';
-import type { ScopedRequest } from '../../auth/domain/scope-context.types';
+import type { CredentialOwner, ScopedRequest } from '../../auth/domain/scope-context.types';
 import { taskOriginOf } from '../application/task-origin.policy';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 
@@ -17,9 +17,9 @@ export interface PlanCallerOf {
  */
 export const PlanCaller = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): PlanCallerOf => {
-    const request = ctx.switchToHttp().getRequest<ScopedRequest>();
+    const request = ctx.switchToHttp().getRequest<ScopedRequest & { user: CredentialOwner }>();
     return {
-      actor: userActor(String(request.user?.id)),
+      actor: userActor(request.user.id),
       origin: taskOriginOf(request.scopeContext ?? null),
     };
   },

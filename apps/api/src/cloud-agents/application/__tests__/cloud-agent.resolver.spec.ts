@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { cloudAgentProviderFake } from '../../__tests__/cloud-agents-ports.spec-support';
 import { CloudAgentResolver } from '../cloud-agent.resolver';
 import { CloudAgentProviderRegistry } from '../cloud-agent-provider.registry';
@@ -11,7 +13,8 @@ import { CloudAgentProviderRegistry } from '../cloud-agent-provider.registry';
  * grant is never asked for; an unknown name is `CLOUD_AGENTS_011`.
  */
 
-const scope = (organizationId: string | null = 'org-1') => emptyScope('user-1', organizationId);
+const scope = (organizationId: OrganizationId | null = testId('org-1')) =>
+  emptyScope(testId('user-1'), organizationId);
 
 const provider = (available: boolean) =>
   cloudAgentProviderFake({

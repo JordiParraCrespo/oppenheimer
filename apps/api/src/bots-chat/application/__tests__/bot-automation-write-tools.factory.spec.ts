@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateAutomationCommand } from '../../../automations/commands/create-automation/create-automation.command';
 import { RunAutomationCommand } from '../../../automations/commands/run-automation/run-automation.command';
@@ -19,7 +20,7 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * Both ask under Ask and Auto; an automation at full permission is a card of
  * its own there. What the commands do is the automations module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const AUTOMATION = '11111111-1111-4111-8111-111111111111';
 const PROJECT = '22222222-2222-4222-8222-222222222222';
 const HOST = '44444444-4444-4444-8444-444444444444';
@@ -42,8 +43,8 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
   }));
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

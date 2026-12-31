@@ -1,9 +1,11 @@
+import type { ProjectId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { measuredUsage, tokensMeasuredBy } from '../domain/plan-usage.policy';
 
 const WEEK = {
   weekStart: '2026-12-07',
-  projectId: 'a',
+  projectId: testId<ProjectId>('a'),
   model: null,
   inputTokens: 1,
   outputTokens: 0,

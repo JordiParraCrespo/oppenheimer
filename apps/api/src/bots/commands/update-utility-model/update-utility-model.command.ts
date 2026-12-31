@@ -1,8 +1,8 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { UtilityModelSettings } from '@oppenheimer/shared';
+import type { OrganizationId, UtilityModelSettings } from '@oppenheimer/shared';
 
 export class UpdateUtilityModelCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly settings: UtilityModelSettings;
 
   constructor(props: CommandProps<UpdateUtilityModelCommand>) {

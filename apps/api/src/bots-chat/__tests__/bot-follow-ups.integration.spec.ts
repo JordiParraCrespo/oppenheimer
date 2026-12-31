@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
@@ -25,8 +25,8 @@ import {
 describe('bot follow-ups (integration)', () => {
   let dataSource: DataSource;
   let followUps: BotFollowUpRepository;
-  let organizationId: string;
-  let botId: string;
+  let organizationId: OrganizationId;
+  let botId: BotId;
   let turnId: string;
 
   beforeAll(async () => {
@@ -50,8 +50,8 @@ describe('bot follow-ups (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    botId = randomUUID();
+    organizationId = newId();
+    botId = newId();
     turnId = randomUUID();
     const userId = randomUUID();
     await dataSource.query(

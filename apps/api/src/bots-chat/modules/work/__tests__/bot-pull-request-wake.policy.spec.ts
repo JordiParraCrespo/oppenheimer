@@ -1,3 +1,4 @@
+import { testId } from '../../../../__tests__/ids.spec-support';
 /**
  * A bot following a pull request, as rules:
  * what a pull request subscription may hold, when an event wakes the bot and
@@ -23,8 +24,8 @@ type PullProps = Parameters<typeof BotSubscriptionEntity.subscribeToPullRequest>
 
 function watching(overrides: Partial<PullProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPullRequest({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     pullRequest: { githubRepoId: '821374923', repository: 'acme-labs/app', number: 128 },
     originTurnId: 'turn-1',
     purpose: 'land the login fix',
@@ -160,9 +161,9 @@ describe('a pull request wake', () => {
   it('opens its turn in the background with an event line made of the same metadata', () => {
     const { turn, opening } = pullRequestWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude',
         effort: null,

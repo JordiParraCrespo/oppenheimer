@@ -1,4 +1,4 @@
-import { FIELD_BOUNDS, promptByteLength } from '@oppenheimer/shared';
+import { FIELD_BOUNDS, promptByteLength, type UserId } from '@oppenheimer/shared';
 import {
   externalEventDefinition,
   type RunCheckoutRule,
@@ -114,7 +114,7 @@ export function manualCauseSummary(): RunCauseSummary {
  */
 export function manualFiring(
   automation: AutomationEntity,
-  requestedByUserId: string,
+  requestedByUserId: UserId,
   attemptKey: string,
 ): NewRunProps {
   return {

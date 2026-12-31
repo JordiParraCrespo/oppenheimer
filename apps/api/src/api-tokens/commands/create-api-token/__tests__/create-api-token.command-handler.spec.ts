@@ -1,6 +1,7 @@
 import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
+import { defineAbilitiesFromPermissions, type OrganizationId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import type { CredentialOwner } from '../../../../auth/domain/scope-context.types';
@@ -27,7 +28,7 @@ describe('CreateApiTokenCommandHandler', () => {
   let clock: FakeClock;
 
   const owner = (overrides: Partial<CredentialOwner> = {}): CredentialOwner => ({
-    id: 'user-1',
+    id: testId('user-1'),
     email: 'owner@example.com',
     firstName: 'Owner',
     lastName: 'Example',
@@ -47,7 +48,7 @@ describe('CreateApiTokenCommandHandler', () => {
     overrides: Partial<ConstructorParameters<typeof CreateApiTokenCommand>[0]> = {},
   ) =>
     new CreateApiTokenCommand({
-      actor: { id: 'user-1', role: 'user' },
+      actor: { id: testId('user-1'), role: 'user' },
       name: 'CI deploy',
       scopes: ['users:read'],
       ...overrides,
@@ -103,7 +104,7 @@ describe('CreateApiTokenCommandHandler', () => {
   it('stamps the new token with the issue time of the credential that minted it', async () => {
     const minterIssuedAt = new Date('2026-01-01T00:00:00.000Z');
     await service.execute(
-      command({ actor: { id: 'user-1', role: 'user', issuedUnder: minterIssuedAt } }),
+      command({ actor: { id: testId('user-1'), role: 'user', issuedUnder: minterIssuedAt } }),
     );
 
     expect(insertedToken().issuedAt).toEqual(minterIssuedAt);
@@ -111,7 +112,7 @@ describe('CreateApiTokenCommandHandler', () => {
 
   it('starts a token’s chain at its mint when the minter’s is unknown or in the future', async () => {
     const issuedUnder = NOW.add(Duration.minutes(1)).toDate();
-    await service.execute(command({ actor: { id: 'user-1', role: 'user', issuedUnder } }));
+    await service.execute(command({ actor: { id: testId('user-1'), role: 'user', issuedUnder } }));
 
     expect(insertedToken().issuedAt).toEqual(NOW.toDate());
   });
@@ -125,7 +126,7 @@ describe('CreateApiTokenCommandHandler', () => {
   });
 
   it('rebuilds the ability from the actor’s roles rather than trusting the request', async () => {
-    await service.execute(command({ actor: { id: 'user-1', role: 'user' } }));
+    await service.execute(command({ actor: { id: testId('user-1'), role: 'user' } }));
 
     expect(abilityFactory.createForUser).toHaveBeenCalledWith(
       { id: 'user-1', role: 'user' },
@@ -161,14 +162,16 @@ describe('CreateApiTokenCommandHandler', () => {
   });
 
   it('refuses to scope a token to an organization the creator is not a member of', async () => {
-    await expect(service.execute(command({ organizationIds: ['org-2'] }))).rejects.toMatchObject({
+    await expect(
+      service.execute(command({ organizationIds: [testId('org-2')] })),
+    ).rejects.toMatchObject({
       code: 'TOKEN_008',
     });
     expect(repo.insertWithinLimit).not.toHaveBeenCalled();
   });
 
   it('accepts an organization the creator belongs to', async () => {
-    await service.execute(command({ organizationIds: ['org-1'] }));
+    await service.execute(command({ organizationIds: [testId('org-1')] }));
     expect(insertedToken().organizationIds).toEqual(['org-1']);
   });
 
@@ -209,15 +212,18 @@ describe('CreateApiTokenCommandHandler', () => {
   });
 
   describe('minted with a token rather than a browser session', () => {
-    const narrow = { scopes: ['tokens:write' as const], organizationIds: ['org-1'] };
+    const narrow = {
+      scopes: ['tokens:write' as const],
+      organizationIds: [testId<OrganizationId>('org-1')],
+    };
 
     it('refuses scopes the presenting token lacks, though its owner holds them, and writes nothing', async () => {
       await expect(
         service.execute(
           command({
-            actor: { id: 'user-1', role: 'user', credential: narrow },
+            actor: { id: testId('user-1'), role: 'user', credential: narrow },
             scopes: ['hosts:write', 'tokens:write'],
-            organizationIds: ['org-1'],
+            organizationIds: [testId('org-1')],
           }),
         ),
       ).rejects.toMatchObject({
@@ -228,11 +234,14 @@ describe('CreateApiTokenCommandHandler', () => {
     });
 
     it('refuses to drop or widen the organizations the presenting token is pinned to', async () => {
-      for (const organizationIds of [undefined, ['org-1', 'org-2']]) {
+      for (const organizationIds of [
+        undefined,
+        [testId<OrganizationId>('org-1'), testId<OrganizationId>('org-2')],
+      ]) {
         await expect(
           service.execute(
             command({
-              actor: { id: 'user-1', role: 'user', credential: narrow },
+              actor: { id: testId('user-1'), role: 'user', credential: narrow },
               scopes: ['tokens:write'],
               organizationIds,
             }),
@@ -246,12 +255,15 @@ describe('CreateApiTokenCommandHandler', () => {
       await service.execute(
         command({
           actor: {
-            id: 'user-1',
+            id: testId('user-1'),
             role: 'user',
-            credential: { scopes: ['tokens:write', 'hosts:write'], organizationIds: ['org-1'] },
+            credential: {
+              scopes: ['tokens:write', 'hosts:write'],
+              organizationIds: [testId('org-1')],
+            },
           },
           scopes: ['hosts:read'],
-          organizationIds: ['org-1'],
+          organizationIds: [testId('org-1')],
         }),
       );
       expect(repo.insertWithinLimit).toHaveBeenCalledTimes(1);
@@ -265,9 +277,9 @@ describe('CreateApiTokenCommandHandler', () => {
         await expect(
           service.execute(
             command({
-              actor: { id: 'user-1', role: 'user', credential: expiring },
+              actor: { id: testId('user-1'), role: 'user', credential: expiring },
               scopes: ['tokens:write'],
-              organizationIds: ['org-1'],
+              organizationIds: [testId('org-1')],
               expiresInDays,
             }),
           ),
@@ -279,9 +291,13 @@ describe('CreateApiTokenCommandHandler', () => {
     it('mints a token that expires before the presenting token does', async () => {
       await service.execute(
         command({
-          actor: { id: 'user-1', role: 'user', credential: { ...narrow, expiresAt: inDays(7) } },
+          actor: {
+            id: testId('user-1'),
+            role: 'user',
+            credential: { ...narrow, expiresAt: inDays(7) },
+          },
           scopes: ['tokens:write'],
-          organizationIds: ['org-1'],
+          organizationIds: [testId('org-1')],
           expiresInDays: 6,
         }),
       );
@@ -294,9 +310,9 @@ describe('CreateApiTokenCommandHandler', () => {
         await expect(
           service.execute(
             command({
-              actor: { id: 'user-1', role: 'user', credential: bound },
+              actor: { id: testId('user-1'), role: 'user', credential: bound },
               scopes: ['tokens:write'],
-              organizationIds: ['org-1'],
+              organizationIds: [testId('org-1')],
               ipAllowlist,
             }),
           ),
@@ -309,12 +325,12 @@ describe('CreateApiTokenCommandHandler', () => {
       await service.execute(
         command({
           actor: {
-            id: 'user-1',
+            id: testId('user-1'),
             role: 'user',
             credential: { ...narrow, ipAllowlist: ['203.0.113.0/24'] },
           },
           scopes: ['tokens:write'],
-          organizationIds: ['org-1'],
+          organizationIds: [testId('org-1')],
           ipAllowlist: ['203.0.113.7', '203.0.113.128/25'],
         }),
       );

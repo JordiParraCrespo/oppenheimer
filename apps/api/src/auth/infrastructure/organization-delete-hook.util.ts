@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { GenericEndpointContext } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import {
@@ -10,9 +11,9 @@ import { dispatchFromAuthHookOrFail } from './auth-command-bus.util';
 export const ORGANIZATION_HOLDS_SESSIONS = 'ORGANIZATION_HOLDS_SESSIONS';
 
 interface OrganizationDelete {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Who deletes it: what a failure is logged with. */
-  userId: string;
+  userId: UserId;
 }
 
 /**
@@ -54,7 +55,7 @@ export async function deleteOrganizationWhole(
 }
 
 async function restoreActiveOrganization(
-  organizationId: string,
+  organizationId: OrganizationId,
   ctx: GenericEndpointContext | undefined,
 ): Promise<void> {
   // As it was when the call came in.

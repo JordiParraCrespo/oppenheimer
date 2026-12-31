@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import {
+  type OrganizationId,
   rfc3339InstantSchema,
   WHATSAPP_CHAT_KINDS,
   WHATSAPP_RETENTION_DAYS,
@@ -85,7 +86,7 @@ interface AskingSendSpec {
   /** The text the tool takes, with its own bound. */
   text: z.ZodString;
   /** Refuses the call when it cannot go at all: before any card, and again before it runs. */
-  ready?: (organizationId: string) => Promise<void>;
+  ready?: (organizationId: OrganizationId) => Promise<void>;
   /** The card's line: every word that goes, and where. */
   summarize(planned: PlannedSend, text: string): string;
   /** Sends the text to the planned chat, and answers what the model is told. */
@@ -390,7 +391,7 @@ export class BotWhatsappToolsFactory implements BotToolArea {
   }
 
   /** Refuses a voice note for a workspace with no provider to speak it. */
-  private async requireSpeech(organizationId: string): Promise<void> {
+  private async requireSpeech(organizationId: OrganizationId): Promise<void> {
     const speaks = await this.queryBus.execute<FindSpeechSynthesisQuery, boolean>(
       new FindSpeechSynthesisQuery(organizationId),
     );

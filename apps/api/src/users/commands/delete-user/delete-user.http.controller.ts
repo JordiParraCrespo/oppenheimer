@@ -2,6 +2,7 @@ import { Controller, Delete, Param, ParseUUIDPipe, UseGuards, Version } from '@n
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -39,8 +40,8 @@ export class DeleteUserHttpController {
     code: 'USER_005',
   })
   async remove(
-    @CurrentUser('id') actorId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: UserId,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<void> {
     // allow(undocumented-failure): the route sends no confirmation; `DELETE /profile` does
     await this.commandBus.execute<DeleteUserCommand, void>(

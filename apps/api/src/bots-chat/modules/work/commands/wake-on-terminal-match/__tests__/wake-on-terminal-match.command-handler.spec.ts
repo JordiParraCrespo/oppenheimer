@@ -1,3 +1,4 @@
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 /**
  * A session's terminal printed what a bot watches it for, and the bot is
  * woken. What breaks this: the matched text
@@ -34,15 +35,15 @@ import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-s
 import { WakeOnTerminalMatchCommand } from '../wake-on-terminal-match.command';
 import { WakeOnTerminalMatchCommandHandler } from '../wake-on-terminal-match.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'session',
       resourceId: 'session-1',
       pullRequest: null,
@@ -106,8 +107,8 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const run = (count: number) =>
     handler.execute(
       new WakeOnTerminalMatchCommand({
-        organizationId: 'org-1',
-        sessionId: 'session-1',
+        organizationId: testId('org-1'),
+        sessionId: testId('session-1'),
         watchId: 'watch-1',
         count,
       }),

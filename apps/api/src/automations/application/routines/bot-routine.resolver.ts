@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationEntity } from '../../domain/automation.entity';
@@ -20,7 +21,7 @@ export class BotRoutineResolver {
     private readonly automations: AutomationRepositoryPort,
   ) {}
 
-  async require(scope: AccessScope, botId: string, routineId: string): Promise<AutomationEntity> {
+  async require(scope: AccessScope, botId: BotId, routineId: string): Promise<AutomationEntity> {
     const routine = requireFound(
       await this.automations.findOneById(scope, routineId),
       AutomationNotFoundError,

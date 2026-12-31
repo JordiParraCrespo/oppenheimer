@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { systemClock } from '@oppenheimer/backend-core';
-import { type KeysetCursor, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import {
+  type KeysetCursor,
+  newId,
+  OutboxMessageSchema,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
   type BotMemoryScope,
+  type HostId,
   MODEL_PROVIDER_KEYS_MAX,
+  type OrganizationId,
   type SaveBotMemoryDto,
+  type UserId,
 } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -75,10 +84,10 @@ describe('bots (integration)', () => {
   let memory: BotMemoryFactRepository;
   let skills: BotSkillRepository;
   let credentials: ModelProviderCredentialRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (organization: string | null): AccessScope => ({
+  const scopeOf = (organization: OrganizationId | null): AccessScope => ({
     userId,
     organizationId: organization,
     teamIds: [],
@@ -155,7 +164,7 @@ describe('bots (integration)', () => {
 
   beforeEach(async () => {
     organizationId = await insertOrganization();
-    userId = randomUUID();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -163,8 +172,8 @@ describe('bots (integration)', () => {
     );
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id.slice(0, 8)}`],
@@ -172,8 +181,8 @@ describe('bots (integration)', () => {
     return id;
   }
 
-  async function insertHost(): Promise<string> {
-    const hostId = randomUUID();
+  async function insertHost(): Promise<HostId> {
+    const hostId = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -186,9 +195,9 @@ describe('bots (integration)', () => {
     name: string,
     options: {
       groupId?: string | null;
-      homeHostId?: string | null;
-      organization?: string;
-      createdBy?: string;
+      homeHostId?: HostId | null;
+      organization?: OrganizationId;
+      createdBy?: UserId;
     } = {},
   ): Promise<BotEntity> {
     const bot = BotEntity.createNew({
@@ -254,17 +263,17 @@ describe('bots (integration)', () => {
     const manager = dataSource.manager;
 
     await state.recordWordsWithin(manager, { organizationId, botId: ada.id }, said);
-    await state.recordWordsWithin(manager, { organizationId: randomUUID(), botId: grace.id }, said);
+    await state.recordWordsWithin(manager, { organizationId: newId(), botId: grace.id }, said);
     expect(await lines()).toEqual([
       ['Ada', 'Ship it'],
       ['Grace', null],
     ]);
 
     await state.clearWordsWithin(manager, { organizationId, botId: grace.id });
-    await state.clearWordsWithin(manager, { organizationId: randomUUID(), botId: ada.id });
+    await state.clearWordsWithin(manager, { organizationId: newId(), botId: ada.id });
     await state.replaceWordsWithin(
       manager,
-      { organizationId: randomUUID(), botId: ada.id },
+      { organizationId: newId(), botId: ada.id },
       { last: null, lastReplyAt: null },
     );
     expect(await lines()).toEqual([
@@ -651,7 +660,7 @@ describe('bots (integration)', () => {
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
   });
 
-  const document = async (botId: string, limit = 50) => {
+  const document = async (botId: BotId, limit = 50) => {
     const facts: BotMemoryFactEntity[] = [];
     let after: KeysetCursor | undefined;
     do {
@@ -915,7 +924,7 @@ describe('bots (integration)', () => {
 
   it('refuses a new line whose id another bot’s fact has, and says no more', async () => {
     const [ana, bea] = [await create('Ana'), await create('Bea')];
-    const line = (botId: string, id?: string) =>
+    const line = (botId: BotId, id?: string) =>
       BotMemoryFactEntity.createNew({
         id,
         organizationId,
@@ -983,7 +992,7 @@ describe('bots (integration)', () => {
   it("shares a fact about the person with the person's other bots, and nothing else", async () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
-    const otherUserId = randomUUID();
+    const otherUserId = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
@@ -1037,7 +1046,7 @@ describe('bots (integration)', () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
     const cy = await create('Cy');
-    const otherUserId = randomUUID();
+    const otherUserId = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
@@ -1203,7 +1212,7 @@ describe('bots (integration)', () => {
   });
 
   describe('skills', () => {
-    const skill = (botId: string, name: string, organization = organizationId) =>
+    const skill = (botId: BotId, name: string, organization = organizationId) =>
       BotSkillEntity.createNew({
         organizationId: organization,
         botId,
@@ -1458,7 +1467,7 @@ describe('bots (integration)', () => {
     });
 
     it('answers missing for a skill of a bot that is gone', async () => {
-      expect(await skills.insert(skill(randomUUID(), 'triage'), 10)).toBe('missing');
+      expect(await skills.insert(skill(newId(), 'triage'), 10)).toBe('missing');
     });
 
     it('reads no other workspace’s skill, and refuses one pointing into it', async () => {

@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
@@ -12,7 +13,7 @@ const NOW = new Date('2026-12-01T10:00:00Z');
 
 function scope(): AccessScope {
   return {
-    userId: 'jordi',
+    userId: testId('jordi'),
     organizationId: null,
     teamIds: [],
     grants: new Map(),
@@ -24,7 +25,7 @@ function token(revokedAt: Date | null = null) {
   return HostPairingTokenEntity.create({
     id: 'token-1',
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       intendedName: 'Dev box',
       prefix: 'opr_reg_abcdef',
       tokenHash: 'h'.repeat(64),

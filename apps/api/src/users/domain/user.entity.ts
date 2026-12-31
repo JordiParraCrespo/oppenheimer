@@ -3,7 +3,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { Role } from '@oppenheimer/shared';
+import type { Role, UserId } from '@oppenheimer/shared';
 import { isAccessAllowed } from '../../auth/domain/account-access.policy';
 import { UserDeactivatedDomainEvent } from './events/user-deactivated.domain-event';
 import { UserDeletedDomainEvent } from './events/user-deleted.domain-event';
@@ -49,8 +49,8 @@ export interface UpdateUserProps {
  * The profile fields the application owns on the Better Auth `user` record.
  * Identity, password and OAuth links remain owned by Better Auth.
  */
-export class UserEntity extends AggregateRoot<UserProps> {
-  static create(create: CreateEntityProps<UserProps>): UserEntity {
+export class UserEntity extends AggregateRoot<UserProps, UserId> {
+  static create(create: CreateEntityProps<UserProps, UserId>): UserEntity {
     return new UserEntity(create);
   }
 

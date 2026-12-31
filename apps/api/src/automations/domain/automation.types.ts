@@ -1,8 +1,13 @@
 import type {
+  BotId,
   CreateSessionDto,
   GmailTrackDto,
+  HostId,
+  ProjectId,
   Scope,
+  SessionId,
   StartCloudSessionDto,
+  UserId,
 } from '@oppenheimer/shared';
 import type {
   AutomationOverlapPolicy,
@@ -28,7 +33,7 @@ export type AutomationRunTargetKind = (typeof AUTOMATION_RUN_TARGET_KINDS)[numbe
  * without reading it, so nothing that dispatches changes.
  */
 export type RunDispatchRef =
-  | { kind: 'session'; sessionId: string }
+  | { kind: 'session'; sessionId: SessionId }
   | { kind: 'bot_turn'; turnId: string };
 
 /**
@@ -54,7 +59,7 @@ interface RevisionCommon {
   id: string;
   number: number;
   prompt: string;
-  createdByUserId: string | null;
+  createdByUserId: UserId | null;
   createdAt: Date;
 }
 
@@ -72,7 +77,7 @@ export interface SessionRevisionProps extends RevisionCommon {
   /** Where a run's session runs: on the host, in Claude Code's cloud from it, or at a vendor. */
   place: AutomationPlace;
   /** The host a run starts on or starts from; null only at a vendor, which needs none. */
-  hostId: string | null;
+  hostId: HostId | null;
   agent: string;
   model: string | null;
   permission: AutomationPermission;
@@ -90,10 +95,10 @@ export type AutomationRevisionProps = SessionRevisionProps | BotRevisionProps;
  * surface does not exist on a routine.
  */
 export type AutomationTarget =
-  | { kind: 'session'; projectId: string; revision: SessionRevisionProps }
+  | { kind: 'session'; projectId: ProjectId; revision: SessionRevisionProps }
   | {
       kind: 'bot';
-      botId: string;
+      botId: BotId;
       /** Null for a browser session, which carries no scopes. */
       credentialScopes: readonly Scope[] | null;
       revision: BotRevisionProps;

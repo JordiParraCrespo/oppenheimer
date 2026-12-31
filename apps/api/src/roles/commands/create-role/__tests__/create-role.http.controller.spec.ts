@@ -1,6 +1,7 @@
 import { defineAbilitiesFromPermissions, type PermissionDefinition } from '@oppenheimer/shared';
 import { None } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { configStub } from '../../../../config/__tests__/config-stub';
 import { abilityFactoryFake } from '../../../__tests__/roles-collaborators.spec-support';
@@ -51,7 +52,7 @@ describe('CreateRoleHttpController with no active organization', () => {
     // What the guards leave on the request: the caller's ability, and no tenant.
     const request = { headers: {}, ability, tenant: { organizationId: null } };
     const create = () =>
-      controller.create({ name: 'auditor', permissions: [] }, { id: 'user-1' }, request);
+      controller.create({ name: 'auditor', permissions: [] }, { id: testId('user-1') }, request);
     return { repo, commandBus, create };
   }
 

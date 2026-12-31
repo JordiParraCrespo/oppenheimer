@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import {
   interactedEntry,
@@ -34,7 +35,7 @@ export class SessionInteractionResolver implements SessionInteractionPort {
     private readonly clock: Clock,
   ) {}
 
-  async recordTerminalInput(sessionId: string, submitted: boolean): Promise<void> {
+  async recordTerminalInput(sessionId: SessionId, submitted: boolean): Promise<void> {
     const now = this.clock.now();
     const window = submitted ? TERMINAL_SUBMIT_WINDOW : TERMINAL_INTERACTION_WINDOW;
     if (this.isThrottled(sessionId, now, window)) return;
@@ -58,7 +59,7 @@ export class SessionInteractionResolver implements SessionInteractionPort {
   }
 
   async recordCloudActivity(
-    sessionId: string,
+    sessionId: SessionId,
     source: Exclude<SessionInteractionSource, 'terminal'>,
     activityId: string | null,
   ): Promise<void> {

@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Duration } from '@oppenheimer/backend-core';
-import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  BOT_IMAGE_MAX_BYTES,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   attachmentName,
   BOT_ATTACHMENT_SEND_WINDOW_MS,
@@ -16,9 +22,9 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
  * A chat image and the message that carries it: who may send an upload, what
  * a message keeps of it, and which messages may carry images at all.
  */
-const organizationId = randomUUID();
-const botId = randomUUID();
-const userId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const botId = newId<BotId>();
+const userId = newId<UserId>();
 
 function upload(props: Partial<Parameters<typeof BotAttachmentEntity.upload>[0]> = {}) {
   return BotAttachmentEntity.upload(

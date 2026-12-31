@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { DeleteMilestoneCommand } from '../commands/delete-milestone/delete-milestone.command';
 import { DeleteMilestoneCommandHandler } from '../commands/delete-milestone/delete-milestone.command-handler';
 import { DeleteTaskCommand } from '../commands/delete-task/delete-task.command';
@@ -15,20 +16,20 @@ import { milestoneRepositoryFake, taskRepositoryFake } from './tasks-ports.spec-
  * reaching the write, or one outside the caller's scope answering anything but not found.
  * That the write itself is conditional is `tasks.integration.spec.ts`. Synthetic data.
  */
-const scope = emptyScope('user-1', 'org-1');
-const actor = userActor('user-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
+const actor = userActor(testId('user-1'));
 
 type Outcome = 'saved' | 'version-conflict';
 
 function taskDelete(outcome: Outcome, found = true) {
   const task = TaskEntity.createNew({
     now: new Date(),
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     milestoneId: null,
     status: 'todo',
     title: 'Biometric unlock',
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     actor,
     origin: 'person',
   });
@@ -46,12 +47,12 @@ function taskDelete(outcome: Outcome, found = true) {
 function milestoneDelete(outcome: Outcome, found = true) {
   const milestone = MilestoneEntity.createNew({
     now: new Date(),
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     name: 'Beta',
     startDate: null,
     targetDate: null,
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     actor,
   });
   const repository = milestoneRepositoryFake({

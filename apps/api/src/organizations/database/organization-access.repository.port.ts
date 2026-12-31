@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 /**
  * Everything outside the roster that lets a person act in an organization:
  * the application roles they hold there, access grants naming them, and
@@ -17,5 +19,5 @@ export interface OrganizationAccessRepositoryPort {
    * Written behind Better Auth's back: the caller refreshes Better Auth's
    * cached copies of those sessions once this has committed.
    */
-  revokeFor(userId: string, organizationId: string): Promise<void>;
+  revokeFor(userId: UserId, organizationId: OrganizationId): Promise<void>;
 }

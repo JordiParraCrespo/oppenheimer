@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { adminAuthFake } from '../../../__tests__/admin-ports.spec-support';
 import { SetUserPasswordCommand } from '../set-user-password.command';
@@ -14,7 +15,7 @@ describe('SetUserPasswordCommandHandler', () => {
   const START = Time.fromDate(new Date('2027-01-01T12:00:00.000Z'));
   const command = new SetUserPasswordCommand({
     headers: {},
-    userId: 'user-1',
+    userId: testId('user-1'),
     newPassword: 'a new password',
   });
   let clock: FakeClock;

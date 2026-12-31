@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { ExternalTriggerSource } from '@oppenheimer/shared/automations';
 import type { WatchedSubject } from '../domain/watched-subject.types';
 
@@ -16,6 +17,6 @@ import type { WatchedSubject } from '../domain/watched-subject.types';
 export interface WatchedSubjectsPort {
   findWatchedSubjects(
     source: ExternalTriggerSource,
-    only?: { organizationId: string; subjectRef: string },
+    only?: { organizationId: OrganizationId; subjectRef: string },
   ): Promise<WatchedSubject[]>;
 }

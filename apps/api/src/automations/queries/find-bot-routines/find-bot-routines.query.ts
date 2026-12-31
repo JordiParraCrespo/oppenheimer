@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { BotRoutineOrder } from '@oppenheimer/shared';
+import type { BotId, BotRoutineOrder } from '@oppenheimer/shared';
 
 /**
  * One page of a bot's routines for its Routines tab, each with every run its
@@ -9,12 +9,12 @@ import type { BotRoutineOrder } from '@oppenheimer/shared';
  */
 export class FindBotRoutinesQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly page: { page: number; limit: number; order: BotRoutineOrder };
 
   constructor(props: {
     scope: AccessScope;
-    botId: string;
+    botId: BotId;
     page: { page: number; limit: number; order: BotRoutineOrder };
   }) {
     super();

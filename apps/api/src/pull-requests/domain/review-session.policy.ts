@@ -1,4 +1,4 @@
-import type { CreateSessionDto } from '@oppenheimer/shared';
+import type { CreateSessionDto, HostId } from '@oppenheimer/shared';
 import { defaultModelFor } from '@oppenheimer/shared/agents';
 
 /** The agent a review session runs. */
@@ -39,7 +39,7 @@ export function reviewPrompt(pull: ReviewedPullRequest): string {
  * or test run, but each action is checked before it runs, since a pull
  * request's own text reaches the agent.
  */
-export function reviewSessionInput(pull: ReviewedPullRequest, hostId: string): CreateSessionDto {
+export function reviewSessionInput(pull: ReviewedPullRequest, hostId: HostId): CreateSessionDto {
   return {
     hostId,
     agent: REVIEW_AGENT,

@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 
@@ -13,7 +14,7 @@ export interface SessionRecord {
 
 /** A session row plus the bearer token that revoking it needs. */
 export interface OwnedSession extends SessionRecord {
-  userId: string;
+  userId: UserId;
   token: string;
 }
 
@@ -31,9 +32,9 @@ export interface SessionReaderPort {
    * excluded, and so are the delegated ones an API token or OAuth client is
    * bridged through — those are not devices anybody signed in on.
    */
-  findActiveByUserId(userId: string): Promise<OwnedSession[]>;
+  findActiveByUserId(userId: UserId): Promise<OwnedSession[]>;
   /** One page of the same sessions, newest sign-in first, and how many there are in all. */
-  findActivePage(userId: string, page: ListPageRequest): Promise<ListPage<OwnedSession>>;
+  findActivePage(userId: UserId, page: ListPageRequest): Promise<ListPage<OwnedSession>>;
   /** One device session by id. A delegated row reads as absent, as above. */
   findOneById(sessionId: string): Promise<Option<OwnedSession>>;
 }

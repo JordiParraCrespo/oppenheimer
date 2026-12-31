@@ -2,6 +2,7 @@ import { Body, Controller, Put, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -35,7 +36,7 @@ export class SetAttentionIdleHttpController {
   })
   @ApiResponse({ status: 200, type: UserSettingsResponseDto })
   async setAttentionIdle(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: SetAttentionIdleRequest,
   ): Promise<UserSettingsResponseDto> {
     await this.commandBus.execute(new SetAttentionIdleCommand({ userId, seconds: body.seconds }));

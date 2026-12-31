@@ -1,3 +1,10 @@
+import {
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_SENDS_PER_DAY,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { whatsappAnswerResolverFake } from './whatsapp-collaborators.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -8,7 +15,6 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
@@ -36,9 +42,9 @@ import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
  * sides; the SQL itself is `whatsapp.integration.spec.ts`'s.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const CHAT = '34600333444@s.whatsapp.net';
 const MS = 1;
 
@@ -129,7 +135,7 @@ function send(account: WhatsappAccountEntity) {
     accountId: account.id,
     chat: { chatId: CHAT, chatKind: 'direct', chatName: 'Marta' },
     text: 'Tuesday works.',
-    botId: 'bot-1',
+    botId: testId('bot-1'),
   });
 }
 

@@ -75,6 +75,7 @@ export class BotHostSettingsToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-host-settings.set-host-settings-exec-allow')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-host-settings.set-host-settings-host-id')),
       }),

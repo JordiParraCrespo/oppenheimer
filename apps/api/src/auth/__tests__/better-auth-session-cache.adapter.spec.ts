@@ -1,5 +1,6 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { redisFake } from '../../__tests__/store-fakes.spec-support';
 
 const findUserById = vi.fn();
@@ -93,7 +94,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
         user: { id: 'user-1', name: 'Old Name', isActive: true },
       });
 
-      await adapter.refreshUser('user-1');
+      await adapter.refreshUser(testId('user-1'));
 
       expect(cached('cached')).toMatchObject({
         session: { token: 'cached', activeOrganizationId: 'org-new' },
@@ -111,7 +112,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
       for (const session of rows) cache(session.token, { session, user: {} });
       findMany.mockResolvedValue(rows);
 
-      await adapter.refreshUser('user-1');
+      await adapter.refreshUser(testId('user-1'));
 
       const kept = redis.client.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
       // Seconds, rounded down: a copy never outlives its session.
@@ -124,7 +125,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     });
 
     it('leaves a session with no cached copy alone: it already answers from the database', async () => {
-      await adapter.refreshUser('user-1');
+      await adapter.refreshUser(testId('user-1'));
 
       expect(cached('uncached')).toBeUndefined();
       expect(redis.client.eval).not.toHaveBeenCalled();
@@ -136,7 +137,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
       redis.client.eval.mockRejectedValueOnce(new Error('OOM'));
 
-      await adapter.refreshUser('user-1');
+      await adapter.refreshUser(testId('user-1'));
 
       expect(cached('cached')).toBeUndefined();
     });
@@ -146,14 +147,14 @@ describe('BetterAuthSessionCacheAdapter', () => {
       redis.client.eval.mockRejectedValueOnce(new Error('down'));
       redis.client.del.mockRejectedValueOnce(new Error('down'));
 
-      await expect(adapter.refreshUser('user-1')).rejects.toThrow('down');
+      await expect(adapter.refreshUser(testId('user-1'))).rejects.toThrow('down');
     });
 
     it('evicts every copy when the user no longer exists', async () => {
       findUserById.mockResolvedValue(null);
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
 
-      await adapter.refreshUser('user-1');
+      await adapter.refreshUser(testId('user-1'));
 
       expect(cached('cached')).toBeUndefined();
     });
@@ -168,7 +169,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
         JSON.stringify([{ token: 'signed-in-since', expiresAt: AN_HOUR_ON.toEpochMilliseconds() }]),
       );
 
-      await adapter.evictUser('user-1');
+      await adapter.evictUser(testId('user-1'));
 
       expect(cached('cached')).toBeUndefined();
       expect(cached('signed-in-since')).toBeUndefined();
@@ -179,7 +180,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     it('fails loudly when a copy cannot be dropped', async () => {
       redis.client.del.mockRejectedValue(new Error('down'));
 
-      await expect(adapter.evictUser('user-1')).rejects.toThrow('down');
+      await expect(adapter.evictUser(testId('user-1'))).rejects.toThrow('down');
     });
   });
 
@@ -187,7 +188,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     it('revokes every session in the database but the current one', async () => {
       findMany.mockResolvedValue([row('current'), row('legacy'), row('other')]);
 
-      await adapter.revokeOtherSessions('user-1', 'id-current');
+      await adapter.revokeOtherSessions(testId('user-1'), 'id-current');
 
       expect(deleteSessions).toHaveBeenCalledWith(['legacy', 'other']);
     });
@@ -195,7 +196,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     it('asks nothing of Better Auth when there are no others', async () => {
       findMany.mockResolvedValue([row('current')]);
 
-      await adapter.revokeOtherSessions('user-1', 'id-current');
+      await adapter.revokeOtherSessions(testId('user-1'), 'id-current');
 
       expect(deleteSessions).not.toHaveBeenCalled();
     });

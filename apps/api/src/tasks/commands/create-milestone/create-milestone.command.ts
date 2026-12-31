@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { CreateMilestoneDto } from '@oppenheimer/shared';
+import type { CreateMilestoneDto, UserId } from '@oppenheimer/shared';
 import type { PlanActor } from '../../domain/plan-change.types';
 
 export class CreateMilestoneCommand extends CommandBase {
@@ -9,7 +9,7 @@ export class CreateMilestoneCommand extends CommandBase {
   readonly actor: PlanActor;
   /** The caller's `Idempotency-Key`, so a retried create makes one row. */
   readonly idempotencyKey: string | null;
-  readonly userId: string;
+  readonly userId: UserId;
   readonly input: CreateMilestoneDto;
 
   constructor(props: CommandProps<CreateMilestoneCommand>) {

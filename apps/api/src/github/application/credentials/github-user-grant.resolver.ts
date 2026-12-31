@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, type CacheLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
@@ -55,7 +56,7 @@ export class GithubUserGrantResolver {
   ) {}
 
   /** Keeps what an install redirect handed over. Without a key there is nothing to keep it under. */
-  async keep(userId: string, user: GithubUserIdentity, tokens: GithubUserTokens): Promise<void> {
+  async keep(userId: UserId, user: GithubUserIdentity, tokens: GithubUserTokens): Promise<void> {
     if (!this.sealer.isConfigured()) return;
     await this.grants.upsert({
       userId,
@@ -66,13 +67,13 @@ export class GithubUserGrantResolver {
   }
 
   /** The person's login on GitHub, or null when they have not connected. */
-  async loginOf(userId: string): Promise<string | null> {
+  async loginOf(userId: UserId): Promise<string | null> {
     const found = await this.grants.findByUserId(userId);
     return found.isSome() ? found.unwrap().login : null;
   }
 
   /** A token to act as the person with, refreshed when it is about to lapse; null when there is none. */
-  async actorFor(userId: string): Promise<GithubActor | null> {
+  async actorFor(userId: UserId): Promise<GithubActor | null> {
     if (!this.sealer.isConfigured()) return null;
     const found = await this.grants.findByUserId(userId);
     if (found.isNone()) return null;

@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../../../bots/application/bot-copy.registry';
@@ -32,10 +33,10 @@ describe('bot notices (integration)', () => {
   let dataSource: DataSource;
   let bots: BotRepository;
   let notices: BotNoticeRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (organization: string): AccessScope => ({
+  const scopeOf = (organization: OrganizationId): AccessScope => ({
     userId,
     organizationId: organization,
     teamIds: [],
