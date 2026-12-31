@@ -60,6 +60,12 @@ export class ResumeAutomationHttpController {
     code: 'AUTOMATIONS_016',
   })
   @ApiProblemResponse({
+    status: 429,
+    description: "Slack's rate limit was reached; try again after Retry-After",
+    code: 'SLACK_007',
+  })
+  @ApiProblemResponse({ status: 502, description: 'Slack did not answer', code: 'SLACK_006' })
+  @ApiProblemResponse({
     status: 503,
     description: 'The routine watches Slack channels and Slack is not configured on this server',
     code: 'SLACK_003',
