@@ -39,6 +39,10 @@ const listed = (sign: string): boolean => sign !== '' && !sign.startsWith('#');
 /** The dashes or equals signs that make the line above them a heading. */
 const UNDERLINE = /^\s*(-+|=+)\s*$/;
 
+/** Whether a line is in a block drawn as typed: asked at its words, since a block in an item starts after the indent. */
+const typedLine = (state: EditorState, line: Line): boolean =>
+  inTypedBlock(state, line.from + (line.text.length - line.text.trimStart().length));
+
 /** The line under a list item or a heading and all its words: an item may be written over several lines. */
 function lineUnder(state: EditorState, line: Line): Line | null {
   const item = listed(openingOf(line).sign);
@@ -49,17 +53,34 @@ function lineUnder(state: EditorState, line: Line): Line | null {
       next.length > 0 &&
       openingOf(next).sign === '' &&
       !UNDERLINE.test(next.text) &&
-      !inTypedBlock(state, next.from);
+      !typedLine(state, next);
     if (!more) return next;
   }
   return null;
 }
 
-/** Whether a line right under a paragraph starts something new; any other would be read with the paragraph's words. */
+/**
+ * Whether a line right under a paragraph starts something new; any other would
+ * be read with the paragraph's words. A bullet four spaces in is read with
+ * them too, but an empty line would make it code.
+ */
 function startsAnew(line: Line): boolean {
   const { indent, sign } = openingOf(line);
   if (sign.startsWith('#')) return true;
   return blockOf(sign) === 'bullets' && line.length > indent.length + sign.length;
+}
+
+interface Change {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+/** The empty line that keeps what is under a line, whose sign goes, out of its words. */
+function gapUnder(state: EditorState, line: Line): Change[] {
+  const under = lineUnder(state, line);
+  if (under === null || under.length === 0 || startsAnew(under)) return [];
+  return [{ from: under.from - 1, to: under.from - 1, insert: '\n' }];
 }
 
 /**
@@ -67,19 +88,13 @@ function startsAnew(line: Line): boolean {
  * make its words a paragraph of their own: without them the bot would read
  * them as the end of what is above, or the start of what is below.
  */
-function withoutOpening(
-  state: EditorState,
-  line: Line,
-): { from: number; to: number; insert: string }[] {
+function withoutOpening(state: EditorState, line: Line): Change[] {
   const { indent, sign } = openingOf(line);
   if (sign === '') return [];
   const above = line.number > 1 && state.doc.line(line.number - 1).length > 0;
   const words = line.from + indent.length + sign.length;
   const changes = [{ from: line.from, to: words, insert: above ? '\n' : '' }];
-  const under = lineUnder(state, line);
-  if (words < line.to && under !== null && under.length > 0 && !startsAnew(under))
-    changes.push({ from: under.from - 1, to: under.from - 1, insert: '\n' });
-  return changes;
+  return words < line.to ? [...changes, ...gapUnder(state, line)] : changes;
 }
 
 function pickedLines(state: EditorState): Line[] {
@@ -99,7 +114,8 @@ export function setBlock(style: BlockStyle): StateCommand {
     if (lines.length === 0) return false;
     const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
     const target = undo ? 'text' : style;
-    const picked = new Set(lines.map((line) => line.from));
+    const signed = lines.filter((line) => openingOf(line).sign !== '');
+    const picked = new Set(signed.map((line) => line.from));
     const changes = lines.flatMap((line, index) => {
       if (target === 'text')
         // Between two picked lines the lower one brings the empty line.
@@ -292,7 +308,7 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     const above = state.doc.line(line.number - 1);
     const spaced = above.length === 0 && above.number > 1;
     const target = spaced ? state.doc.line(above.number - 1) : above;
-    if (inTypedBlock(state, target.from)) {
+    if (typedLine(state, target)) {
       dispatch(
         state.update({ selection: EditorSelection.cursor(target.to), scrollIntoView: true }),
       );
@@ -336,10 +352,8 @@ function wordsUnder(state: EditorState, line: Line): Line | null {
 
 /** Whether `line` is the last of a block drawn as typed. */
 function endsTypedBlock(state: EditorState, line: Line): boolean {
-  if (line.length === 0 || !inTypedBlock(state, line.from)) return false;
-  return (
-    line.number === state.doc.lines || !inTypedBlock(state, state.doc.line(line.number + 1).from)
-  );
+  if (line.length === 0 || !typedLine(state, line)) return false;
+  return line.number === state.doc.lines || !typedLine(state, state.doc.line(line.number + 1));
 }
 
 /**
@@ -353,10 +367,10 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   const line = state.doc.lineAt(main.head);
   if (main.head === line.to && endsTypedBlock(state, line)) return wordsUnder(state, line) !== null;
   if (inTypedBlock(state, main.head)) return false;
-  const remove = (from: number, to: number) => {
+  const remove = (from: number, to: number, gap: Change[] = []) => {
     dispatch(
       state.update({
-        changes: { from, to },
+        changes: [{ from, to }, ...gap],
         scrollIntoView: true,
         userEvent: 'delete.forward',
       }),
@@ -368,11 +382,11 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   for (const range of hidden) if (range.kind === 'inline' && range.from === at) at = range.to;
   if (at === line.to && line.length > 0 && line.number < state.doc.lines) {
     const next = wordsUnder(state, line) ?? state.doc.line(line.number + 1);
-    if (inTypedBlock(state, next.from)) return false;
+    if (typedLine(state, next)) return false;
     // Without what opens it: a quote in a quote has two signs.
     let words = next.from;
     for (const range of hidden) if (range.kind === 'line' && range.from === words) words = range.to;
-    return remove(line.to, words);
+    return remove(line.to, words, openingOf(next).sign === '' ? [] : gapUnder(state, next));
   }
   if (at === main.head) return false;
   const end = line.from + findClusterBreak(line.text, at - line.from, true);

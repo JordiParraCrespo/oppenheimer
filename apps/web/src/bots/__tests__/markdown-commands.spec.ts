@@ -155,11 +155,17 @@ describe('Backspace over what is hidden', () => {
 describe('beside a block drawn as typed', () => {
   const fence = '```\na\n```';
   const table = '| a |\n| - |\n| b |';
-  it.each([fence, table])('goes to its end on Backspace: %j', (block) => {
+  const indented = 'x\n\n    code';
+  it.each([fence, table, indented])('goes to its end on Backspace: %j', (block) => {
     expect(run(`${block}\n\n|two`, deleteBackward)).toBe(`${block}|\n\ntwo`);
   });
 
-  it.each([fence, table])('leaves the words under it on Delete: %j', (block) => {
+  it('does so with no empty line between', () => {
+    expect(run(`${fence}\n|two`, deleteBackward)).toBe(`${fence}|\ntwo`);
+    expect(run(`${fence}|\ntwo`, deleteForward)).toBe(`${fence}|\ntwo`);
+  });
+
+  it.each([fence, table, indented])('leaves the words under it on Delete: %j', (block) => {
     const state = open(`${block}|\n\ntwo`);
     let changed = false;
     // Answered here, or the editor's own Delete would take the empty line.
@@ -173,6 +179,8 @@ describe('Delete over what is hidden', () => {
     expect(run('one|\n\ntwo', deleteForward)).toBe('one|two');
     expect(run('- one|\n- two', deleteForward)).toBe('- one|two');
     expect(run('one|\n\n## two', deleteForward)).toBe('one|two');
+    expect(run('one|\n\n## T\ntext', deleteForward)).toBe('one|T\n\ntext');
+    expect(run('one|\n\n1. a\n2. b', deleteForward)).toBe('one|a\n\n2. b');
   });
 
   it('deletes a letter of a bold word, never half of its signs', () => {
@@ -242,6 +250,23 @@ describe('the text styles', () => {
     expect(run('- one\n- |two\n---', deleteBackward)).toBe('- one\n\n|two\n\n---');
     expect(run('1. one\n2. |\n3. three', newParagraph)).toBe('1. one\n\n|\n3. three');
     expect(run('intro\n## T|wo\ntext', setBlock('text'))).toBe('intro\n\nT|wo\n\ntext');
+  });
+
+  // What breaks this: an empty line put inside the code of an item.
+  it('leaves a block of code inside an item whole', () => {
+    const code = '  ```\n  code\n  ```';
+    expect(run(`- one\n- t|wo\n${code}`, setBlock('text'))).toBe(`- one\n\nt|wo\n\n${code}`);
+  });
+
+  it('parts the picked words from a plain line picked with them', () => {
+    expect(run('⟦- a\n---⟧', setBlock('text'))).toBe('⟦a\n\n---⟧');
+    expect(run('⟦## T\ntext⟧', setBlock('text'))).toBe('⟦T\n\ntext⟧');
+  });
+
+  it('adds nothing where what is under starts something new, or is already apart', () => {
+    expect(run('1. o|ne\n\n2. x', setBlock('text'))).toBe('o|ne\n\n2. x');
+    expect(run('- a|\n## T', setBlock('text'))).toBe('a|\n## T');
+    expect(run('- one\n- t|wo\n===', setBlock('text'))).toBe('- one\n\nt|wo\n\n===');
   });
 
   it('keeps the caret at the end of the words of an item made plain', () => {
