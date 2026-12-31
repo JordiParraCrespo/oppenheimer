@@ -11,6 +11,8 @@ import {
   toolDecision,
 } from '../domain/approvals/bot-tool-permission.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * How a bot's tool settings decide a call. What breaks
  * this: a tool the owner turned Off still offered; a setting that does not
@@ -185,9 +187,9 @@ describe('permissionsOf', () => {
           createdByUserId: null,
         },
       }).validate(),
-    ).toThrow();
-    expect(() =>
-      BotPermissionRuleEntity.write({ ...base, effect: 'allow', text: '   ' }),
-    ).toThrow();
+    ).toThrow(INVALID);
+    expect(() => BotPermissionRuleEntity.write({ ...base, effect: 'allow', text: '   ' })).toThrow(
+      INVALID,
+    );
   });
 });

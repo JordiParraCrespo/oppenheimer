@@ -175,7 +175,10 @@ describe('BotTurnEntity, between bots', () => {
     });
     asked.start(new Date());
     expect(() => BotTurnEntity.queueAnswer(asked, { botId: yours.botId, ...engine })).toThrow(
-      'Only an ended ask is answered',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only an ended ask is answered'),
+      }),
     );
     const told = BotTurnEntity.queueFromBot(yours, {
       botId: randomUUID(),
@@ -185,7 +188,10 @@ describe('BotTurnEntity, between bots', () => {
     told.start(new Date());
     told.end('completed', new Date());
     expect(() => BotTurnEntity.queueAnswer(told, { botId: yours.botId, ...engine })).toThrow(
-      'Only an ended ask is answered',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only an ended ask is answered'),
+      }),
     );
   });
 
@@ -196,7 +202,12 @@ describe('BotTurnEntity, between bots', () => {
     });
     expect(() =>
       BotTurnEntity.queueFromBot(orphan, { botId: randomUUID(), ...engine, replyRequested: false }),
-    ).toThrow('no longer has an account');
+    ).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('no longer has an account'),
+      }),
+    );
   });
 });
 
@@ -213,7 +224,10 @@ describe('BotTurnEntity.queue as a steer', () => {
     };
     expect(BotTurnEntity.queue(steer).steer).toBe(true);
     expect(() => BotTurnEntity.queue({ ...steer, origin: 'routine' })).toThrow(
-      'Only a message of yours steers',
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('Only a message of yours steers'),
+      }),
     );
   });
 });

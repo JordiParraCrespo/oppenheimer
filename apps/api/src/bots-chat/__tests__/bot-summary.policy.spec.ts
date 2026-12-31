@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_SUMMARIZER_PROMPT,
   BOT_SUMMARY_FOLD_MAX_TOKENS,
@@ -24,17 +25,17 @@ import { botHistory } from '../domain/messages/bot-history.policy';
  * that acts on the plan is the handler's spec; the conditional write, and a
  * queued turn's message read back as not ended, the integration spec's.
  */
-let clock = Date.parse('2026-10-15T09:00:00Z');
+let clock = Time.fromDate(new Date('2026-10-15T09:00:00Z'));
 function message(
   tokens: number,
   overrides: Partial<SummarizableMessage> = {},
 ): SummarizableMessage {
-  clock += 1_000;
+  clock = clock.add(Duration.seconds(1));
   return {
-    id: `m-${clock}`,
+    id: `m-${clock.toEpochMilliseconds()}`,
     role: 'user',
     content: 'x'.repeat(tokens * 4),
-    createdAt: new Date(clock),
+    createdAt: clock.toDate(),
     turnEnded: true,
     ...overrides,
   };

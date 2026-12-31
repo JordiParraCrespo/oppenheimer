@@ -25,6 +25,8 @@ import {
 } from '../domain/follow-ups/bot-goal.policy';
 import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({
     id: 'goal-1',
@@ -372,13 +374,21 @@ describe('BotGoalEntity', () => {
     const open = goal({ limit: 3, continuations: 2 });
     expect(open.advance()).toBe(3);
     expect(open.exhausted).toBe(true);
-    expect(() => open.advance()).toThrow();
+    expect(() => open.advance()).toThrow(INVALID);
+  });
+
+  it('is still itself only at the count it was read at, never as another goal', () => {
+    const read = goal({ continuations: 2 });
+    const replaced = BotGoalEntity.create({ id: 'goal-2', props: read.getProps() });
+    expect(read.isStill(goal({ continuations: 2, tokensUsed: 9 }))).toBe(true);
+    expect(read.isStill(goal({ continuations: 3 }))).toBe(false);
+    expect(read.isStill(replaced)).toBe(false);
   });
 
   it('queues no continuation while paused, and runs again once resumed', () => {
     const subject = goal({ idleTurns: 2 });
     subject.pause('failed', 'boom', new Date('2026-11-09T10:00:00Z'));
-    expect(() => subject.advance()).toThrow();
+    expect(() => subject.advance()).toThrow(INVALID);
     subject.resume();
     expect(subject.paused).toBeNull();
     expect(subject.idleTurns).toBe(0);
@@ -393,8 +403,10 @@ describe('BotGoalEntity', () => {
       credentialScopes: null,
       timeZone: null,
     };
-    expect(() => BotGoalEntity.set({ ...base, objective: '  ', tokenBudget: null })).toThrow();
-    expect(() => BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: 10 })).toThrow();
+    expect(() => BotGoalEntity.set({ ...base, objective: '  ', tokenBudget: null })).toThrow(
+      INVALID,
+    );
+    expect(() => BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: 10 })).toThrow(INVALID);
     expect(BotGoalEntity.set({ ...base, objective: 'x', tokenBudget: null }).limit).toBeNull();
   });
 

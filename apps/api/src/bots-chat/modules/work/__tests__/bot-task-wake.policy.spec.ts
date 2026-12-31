@@ -5,7 +5,6 @@
  * title fenced, the columns, never the notes. The stored row's checks are
  * the integration suite's.
  */
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
@@ -15,6 +14,8 @@ import {
   taskWakeText,
   taskWakeTurn,
 } from '../domain/subscriptions/bot-task-wake.policy';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 type PlanProps = Parameters<typeof BotSubscriptionEntity.subscribeToPlan>[0];
 
@@ -74,10 +75,10 @@ describe('a project or milestone subscription', () => {
   });
 
   it('refuses one that follows no change, or a change Plan does not log', () => {
-    expect(() => watching({ taskEvents: [] })).toThrow(ArgumentInvalidException);
+    expect(() => watching({ taskEvents: [] })).toThrow(INVALID);
     expect(() =>
       watching({ taskEvents: ['moved' as unknown as PlanProps['taskEvents'][number]] }),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(INVALID);
   });
 
   it('is no plan subscription when it follows a session', () => {

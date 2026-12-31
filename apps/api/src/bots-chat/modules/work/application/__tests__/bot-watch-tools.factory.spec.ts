@@ -7,7 +7,7 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, systemClock } from '@oppenheimer/backend-core';
+import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
@@ -280,7 +280,11 @@ describe('BotWatchToolsFactory', () => {
       look: expect.objectContaining({ step: -1, since: CALL_AT.getTime() }),
     });
     expect(sent.turn).toBe(3);
-    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
   });
 
   // What breaks this: a bot that watches a session it did not start (the
@@ -296,7 +300,11 @@ describe('BotWatchToolsFactory', () => {
       check: 1,
       look: { step: -1, since: CALL_AT.getTime() },
     });
-    expect(firstAt.getTime()).toBe(CALL_AT.getTime() + BOT_STALL_CHECK_DELAY_MS);
+    expect(firstAt.getTime()).toBe(
+      Time.fromDate(CALL_AT)
+        .add(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS))
+        .toEpochMilliseconds(),
+    );
     expect(result.content).toContain('when something moved');
   });
 
