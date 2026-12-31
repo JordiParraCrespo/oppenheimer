@@ -268,6 +268,16 @@ function endStyles(state: EditorState, styles: readonly InlineStyle[]): Transact
   });
 }
 
+/** Where a caret just inside the start of a style goes to be before its signs. Null anywhere else. */
+function beforeStyle(state: EditorState): number | null {
+  const { head } = state.selection.main;
+  const start = beforeSigns(state, head);
+  if (start === head) return null;
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1);
+  while (node && node.from === start && node.to <= head) node = node.parent;
+  return node?.from === start ? start : null;
+}
+
 /** The caret between a style's signs with nothing typed yet: the change that takes this one's off. */
 function withoutEmptyStyle(state: EditorState, sign: string): ChangeSpec | null {
   const { head } = state.selection.main;
@@ -362,8 +372,9 @@ const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false
  * Enter as a person who sees formatted text means it: the next item in a list,
  * out of the list on an empty item, else a new paragraph, which in the file is
  * an empty line between the two. At the end of bold or italic words it ends
- * them first, or their closing signs would go down with the caret; signs with
- * nothing typed between them go.
+ * them first, or their closing signs would go down with the caret; at their
+ * start it takes the opening signs along; signs with nothing typed between them
+ * go.
  */
 export const newParagraph: StateCommand = (target) => {
   const { dispatch } = target;
@@ -374,6 +385,12 @@ export const newParagraph: StateCommand = (target) => {
     const plain = state.update({ changes: emptied, userEvent: 'input.format' });
     dispatch(plain);
     state = plain.state;
+  }
+  const start = state.selection.main.empty ? beforeStyle(state) : null;
+  if (start !== null) {
+    const before = state.update({ selection: EditorSelection.cursor(start) });
+    dispatch(before);
+    state = before.state;
   }
   const { main } = state.selection;
   const line = state.doc.lineAt(main.head);

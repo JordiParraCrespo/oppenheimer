@@ -442,6 +442,16 @@ describe('the text styles', () => {
     expect(run('a **⟦b⟧** c', newParagraph)).not.toContain('b');
   });
 
+  // What breaks this: room made above a bold title, which left its stars on the line above it.
+  it('takes the whole style down on Enter at the start of its words', () => {
+    expect(run('one\n\n**|Title** x', newParagraph)).toBe('one\n\n\n\n|**Title** x');
+    expect(run('***|Title***', newParagraph)).toBe('\n\n|***Title***');
+    expect(run('see **|two** on', newParagraph)).toBe('see \n\n|**two** on');
+    expect(run('- **|Name**: a', newParagraph)).toBe(run('- |**Name**: a', newParagraph));
+    expect(run('a **b**|*c*', newParagraph)).toBe('a **b**\n\n|*c*');
+    expect(run('**a**| b', newParagraph)).toBe('**a**\n\n| b');
+  });
+
   // What breaks this: Bold, then Enter with nothing typed, which left stars on two lines.
   it('takes a style with no words yet off on Enter', () => {
     expect(run('one\n\n**|**', newParagraph)).toBe(run('one\n\n|', newParagraph));
