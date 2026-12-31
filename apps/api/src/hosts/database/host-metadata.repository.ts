@@ -310,6 +310,27 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
     return count;
   }
 
+  /**
+   * A move holds two addresses, `from` and `to`, and each goes by its own last use,
+   * never by when the entry was written: an address left long before the move is
+   * expired on the day of it. So this reads the whole table, which grows with
+   * changes and not with heartbeats. The entry and what else it says stay.
+   */
+  async clearTimelineAddressesUnseenSince(cutoff: Date, batch: number): Promise<number> {
+    const [, count] = (await this.dataSource.query(
+      `UPDATE "host_event" e SET "payload" = e."payload"
+          #- CASE WHEN ${addressUnseenSql('from')} THEN '{from,ip}'::text[] ELSE '{}'::text[] END
+          #- CASE WHEN ${addressUnseenSql('to')} THEN '{to,ip}'::text[] ELSE '{}'::text[] END
+        WHERE e.ctid = ANY (ARRAY(
+         SELECT e.ctid FROM "host_event" e
+          WHERE e."kind" = 'network_changed'
+            AND (${addressUnseenSql('from')} OR ${addressUnseenSql('to')})
+          LIMIT $2))`,
+      [cutoff, batch],
+    )) as [unknown, number];
+    return count;
+  }
+
   /** A batch through the BRIN. */
   async deleteTimelineBefore(cutoff: Date, batch: number): Promise<number> {
     const [, count] = (await this.dataSource.query(
@@ -331,12 +352,20 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
     entries: readonly HostTimelineEntry[],
     at: Date,
   ): Promise<void> {
-    for (const entry of entries) {
-      await manager.query(
-        `INSERT INTO "host_event" ("hostId", "kind", "payload", "occurredAt") VALUES ($1, $2, $3, $4)`,
-        [hostId, entry.kind, JSON.stringify(entry.payload), at],
-      );
-    }
+    if (entries.length === 0) return;
+    // In the order given: the ids break the tie between entries of one instant.
+    await manager.query(
+      `INSERT INTO "host_event" ("hostId", "kind", "payload", "occurredAt")
+       SELECT $1, entry."kind", entry."payload"::jsonb, $4
+         FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS entry("kind", "payload", "position")
+        ORDER BY entry."position"`,
+      [
+        hostId,
+        entries.map((entry) => entry.kind),
+        entries.map((entry) => JSON.stringify(entry.payload)),
+        at,
+      ],
+    );
   }
 
   async clearCurrentNetwork(manager: EntityManager, hostId: string): Promise<void> {
@@ -355,6 +384,20 @@ function unchanged(
     row.factsHash === inventory.factsHash &&
     (inventory.channel === null || inventory.channel === row.channel)
   );
+}
+
+/**
+ * Whether one address of a `network_changed` entry (`e`) was last used before `$1`:
+ * no row of its host says otherwise, or none is left. `host_network` is dated when
+ * a link opens, so the network a host is on now goes by its heartbeats too.
+ */
+function addressUnseenSql(side: 'from' | 'to'): string {
+  const address = `e."payload" #>> '{${side},ip}'`;
+  return `(${address} IS NOT NULL AND NOT EXISTS (
+     SELECT 1 FROM "host_network" n
+       LEFT JOIN "host_presence" p ON p."hostId" = n."hostId" AND p."currentNetworkId" = n."id"
+      WHERE n."hostId" = e."hostId" AND host(n."ip") = ${address}
+        AND GREATEST(n."lastSeenAt", p."lastSeenAt") >= $1))`;
 }
 
 /** What the timeline and the notice say about a network: never its id. */

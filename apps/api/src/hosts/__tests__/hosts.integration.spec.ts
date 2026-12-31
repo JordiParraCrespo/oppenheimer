@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, type KeyObject, randomUUID, sign } fro
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, Time } from '@oppenheimer/backend-core';
 import { EmailService } from '@oppenheimer/backend-email';
 import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
@@ -822,6 +822,95 @@ describe('Hosts & pairing (integration)', () => {
         1,
       );
       expect(await kinds()).not.toContain('network_changed');
+    });
+
+    describe('an address in the timeline', () => {
+      const LEFT = '203.0.113.7';
+      const NOW_ON = '198.51.100.9';
+      const cutoff = () => Time.fromDate(new Date()).subtract(Duration.days(90)).toDate();
+      const place = { countryCode: 'ES', city: 'Barcelona', asn: 24940 };
+      let movedHost: string;
+      let otherHost: string;
+
+      const anotherHost = async (name: string) => {
+        const minted = await mintPairingToken(name);
+        const registered = await register(minted.secret, hostKey());
+        expect(registered.status, JSON.stringify(registered.body)).toBe(201);
+        const id = registered.body?.hostId as string;
+        await presence.observe(id, { facts: FACTS });
+        return id;
+      };
+      const move = (id: string, from: string, to: string) =>
+        dataSource.query(
+          `INSERT INTO "host_event" ("hostId", "kind", "payload") VALUES ($1, 'network_changed', $2)`,
+          [id, JSON.stringify({ from: { ip: from, ...place }, to: { ip: to, ...place } })],
+        );
+      const network = (id: string, ip: string, daysAgo: number) =>
+        dataSource.query(
+          `INSERT INTO "host_network" ("hostId", "ip", "firstSeenAt", "lastSeenAt")
+           VALUES ($1, $2, now() - interval '300 days', now() - $3 * interval '1 day')
+           RETURNING "id"`,
+          [id, ip, daysAgo],
+        );
+      const moves = async (id: string) =>
+        (
+          await rows(
+            `SELECT "payload" FROM "host_event"
+              WHERE "hostId" = $1 AND "kind" = 'network_changed' ORDER BY "id"`,
+            [id],
+          )
+        ).map((row) => row.payload as { from: { ip?: string }; to: { ip?: string } });
+
+      beforeEach(async () => {
+        await dataSource.query(`DELETE FROM "host_event" WHERE "kind" = 'network_changed'`);
+        movedHost = await anotherHost('Moved box');
+        otherHost = await anotherHost('Other box');
+      });
+
+      // Regression: a move kept its addresses for the timeline's 180 days, twice
+      // what the networks themselves are kept for.
+      it('goes once its host was last seen on it before the cutoff, and only the address', async () => {
+        await network(movedHost, LEFT, 91);
+        await network(movedHost, NOW_ON, 89);
+        // The same address, still used by a host of its own.
+        await network(otherHost, LEFT, 1);
+        await move(movedHost, LEFT, NOW_ON);
+        await move(otherHost, LEFT, '192.0.2.1');
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(2);
+
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+        // No network row is left for the other end of this one: it was purged.
+        expect(await moves(otherHost)).toEqual([{ from: { ip: LEFT, ...place }, to: place }]);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000)).toBe(0);
+      });
+
+      it('stays while its host is on it, and goes when the host itself was not seen since', async () => {
+        const [current] = await network(movedHost, NOW_ON, 200);
+        await dataSource.query(
+          `UPDATE "host_presence" SET "currentNetworkId" = $2 WHERE "hostId" = $1`,
+          [movedHost, current.id],
+        );
+        await move(movedHost, LEFT, NOW_ON);
+
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: { ip: NOW_ON, ...place } }]);
+
+        await dataSource.query(
+          `UPDATE "host_presence" SET "lastSeenAt" = now() - interval '91 days' WHERE "hostId" = $1`,
+          [movedHost],
+        );
+        await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+        expect(await moves(movedHost)).toEqual([{ from: place, to: place }]);
+      });
+
+      it('goes a batch at a time', async () => {
+        for (let n = 0; n < 3; n += 1) await move(movedHost, LEFT, NOW_ON);
+
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(2);
+        expect(await metadata.clearTimelineAddressesUnseenSince(cutoff(), 2)).toBe(1);
+        expect(await moves(movedHost)).toEqual(Array(3).fill({ from: place, to: place }));
+      });
     });
 
     it('writes presence only for a paired host, in one statement that is also the check', async () => {
