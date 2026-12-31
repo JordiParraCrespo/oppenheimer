@@ -47,6 +47,10 @@ export class BotMemoryFactOrmEntity {
   @Column({ type: 'varchar', length: 8, default: 'bot' })
   scope!: string;
 
+  /** Where it stands in the memory's document, the highest on top: the second it was kept at until a person puts it elsewhere. */
+  @Column({ type: 'numeric', default: () => 'EXTRACT(epoch FROM now())' })
+  position!: string;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 

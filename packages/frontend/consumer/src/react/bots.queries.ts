@@ -9,6 +9,7 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
+import { linesInPlace } from '@oppenheimer/shared/bots';
 import type {
   BotDocumentName,
   BotSection,
@@ -375,7 +376,7 @@ export function useBotComputerFile(id: string, target: BotComputerTarget) {
   });
 }
 
-/** What a bot remembers, newest first, under a Suspense `QueryState`. */
+/** What a bot remembers, in the order of its document, under a Suspense `QueryState`. */
 export function useSuspenseBotMemory(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotMemoryFactEntity[], Error>({
@@ -760,19 +761,23 @@ export const useUpdateBotFact = mutation<BotMemoryFactEntity, UpdateBotFactVaria
   },
 });
 
-/** The list after a save: what it changed in its place, what it added first, as the API lists them. */
+/** The list after a save, in the order the API reads it in from then on. */
 function withSaved(
   facts: readonly BotMemoryFactEntity[],
   saved: readonly BotMemoryFactEntity[],
-  { removed }: SaveBotMemoryDto,
+  { changed, added, removed }: SaveBotMemoryDto,
 ): BotMemoryFactEntity[] {
   const gone = new Set(removed.map(({ id }) => id));
   const listed = new Set(facts.map(({ id }) => id));
   const now = new Map(saved.map((fact) => [fact.id, fact]));
-  return [
+  const kept = [
     ...saved.filter(({ id }) => !listed.has(id)),
     ...facts.filter(({ id }) => !gone.has(id)).map((fact) => now.get(fact.id) ?? fact),
   ];
+  return linesInPlace(
+    kept,
+    [...changed, ...added].flatMap(({ id, after }) => (after === undefined ? [] : { id, after })),
+  );
 }
 
 export interface SaveBotMemoryVariables {

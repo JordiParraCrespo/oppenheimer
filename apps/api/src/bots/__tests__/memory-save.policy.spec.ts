@@ -46,7 +46,7 @@ describe('memoryWritesOf', () => {
     const added = randomUUID();
     const edit = save({
       changed: [{ id: reworded.id, content: 'Releases go out on Fridays.', tier: 'log', seenAt }],
-      added: [{ id: added, content: 'Always squash merge.', tier: 'profile' }],
+      added: [{ id: added, content: 'Always squash merge.', tier: 'profile', after: null }],
       removed: [{ id: forgotten.id, seenAt }],
     });
     expect(factsNamedBy(edit)).toEqual([reworded.id, added, forgotten.id]);
@@ -112,12 +112,12 @@ describe('memoryWritesOf', () => {
       memoryWritesOf(
         save({
           changed: [{ id: first.id, content: first.content, tier: 'log', seenAt }],
-          added: [{ id: added.id, content: added.content, tier: 'profile' }],
+          added: [{ id: added.id, content: added.content, tier: 'profile', after: null }],
         }),
         [first, added],
         by,
       ),
-    ).toEqual({ added: [], edited: [], removed: [] });
+    ).toEqual({ added: [], edited: [], removed: [], places: [] });
   });
 
   // What breaks this: a deleted line that a tidy-up gave a new id, called saved while it is still there.
@@ -132,7 +132,9 @@ describe('memoryWritesOf', () => {
     const added = kept('Corrected elsewhere.', { updatedAt: SINCE });
     expect(
       memoryWritesOf(
-        save({ added: [{ id: added.id, content: 'As first typed.', tier: 'profile' }] }),
+        save({
+          added: [{ id: added.id, content: 'As first typed.', tier: 'profile', after: null }],
+        }),
         [added],
         by,
       ),
@@ -143,13 +145,39 @@ describe('memoryWritesOf', () => {
     const added = kept('Always squash');
     expect(
       memoryWritesOf(
-        save({ added: [{ id: added.id, content: 'Always squash merge.', tier: 'log' }] }),
+        save({
+          added: [{ id: added.id, content: 'Always squash merge.', tier: 'log', after: null }],
+        }),
         [added],
         by,
       ),
     ).toMatchObject({
       added: [],
       edited: [{ id: added.id, content: 'Always squash merge.', tier: 'log' }],
+    });
+  });
+
+  // What breaks this: a line stored on top whatever the person put it under, or one that was only reworded moved.
+  it('places the lines it writes where the person put them, and no other', () => {
+    const [moved, reworded, known] = [kept('Moved.'), kept('Old words.'), kept('Known.')];
+    const added = randomUUID();
+    const writes = memoryWritesOf(
+      save({
+        changed: [
+          { id: moved.id, content: moved.content, tier: 'log', seenAt, after: known.id },
+          { id: reworded.id, content: 'New words.', tier: 'profile', seenAt },
+          { id: known.id, content: known.content, tier: 'profile', seenAt, after: null },
+        ],
+        added: [{ id: added, content: 'New.', tier: 'log', after: moved.id }],
+      }),
+      [moved, reworded, known],
+      by,
+    );
+    expect(writes).toMatchObject({
+      places: [
+        { id: moved.id, after: known.id },
+        { id: added, after: moved.id },
+      ],
     });
   });
 });

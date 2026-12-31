@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
@@ -144,6 +145,14 @@ describe('BotMemoryDreamRepository (integration)', () => {
       .map((fact) => ({ id: fact.id, updatedAt: fact.updatedAt }));
   }
 
+  const ownerScope = (): AccessScope => ({
+    userId,
+    organizationId,
+    teamIds: [],
+    grants: new Map(),
+    bypass: false,
+  });
+
   function dreamOf(owner: BotEntity, read: DreamWrite['read']): DreamWrite {
     return {
       id: randomUUID(),
@@ -190,6 +199,34 @@ describe('BotMemoryDreamRepository (integration)', () => {
       rewritable: 1,
       writesSince: 0,
     });
+  });
+
+  // What breaks this: a tidy-up, or its undo, that sends the lines a person put somewhere back to where their dates are.
+  it('keeps the place of a line it left as it was, and gives every place back when undone', async () => {
+    const ada = await createBot();
+    const low = await remember(ada, 'Low');
+    await remember(ada, 'High');
+    await dataSource.query('UPDATE bot_memory_fact SET position = position + 100 WHERE id = $1', [
+      low.id,
+    ]);
+    const document = async () =>
+      (await memory.findPageForBot(ownerScope(), ada.id, 'placed', { limit: 50 })).items.map(
+        (fact) => fact.content,
+      );
+    expect(await document()).toEqual(['Low', 'High']);
+    const line = { tier: 'log', scope: 'bot', createdAt: low.createdAt } as const;
+    const dream: DreamWrite = {
+      ...dreamOf(ada, await ownFacts(ada)),
+      facts: [
+        { ...line, content: 'High, in other words' },
+        { ...line, content: 'New' },
+        { ...line, content: 'Low' },
+      ],
+    };
+    expect(await dreams.apply(dream, BOT_MEMORY_FACTS_MAX)).toBe('applied');
+    expect(await document()).toEqual(['Low', 'High, in other words', 'New']);
+    await dreams.undo(organizationId, ada.id, BOT_MEMORY_FACTS_MAX);
+    expect(await document()).toEqual(['Low', 'High']);
   });
 
   it('writes nothing when the bot saved after the dream read its memory', async () => {

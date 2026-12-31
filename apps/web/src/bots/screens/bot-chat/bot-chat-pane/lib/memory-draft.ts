@@ -51,7 +51,6 @@ const draftSchema = z.object({
  * lines alone, so what the bot learns meanwhile shows among them.
  */
 export type MemoryDraft = z.infer<typeof draftSchema>;
-export type MemoryPlace = MemoryDraft['placed'][number];
 
 export const NO_DRAFT: MemoryDraft = { changed: {}, added: {}, removed: {}, placed: [] };
 
@@ -133,15 +132,10 @@ function withLine(
 }
 
 /**
- * The document: the facts newest first in their two parts, as the person left
- * them. A line they added or moved stands where they put it (`placed` before
- * a save too, so saving moves nothing).
+ * The document: the facts in their two parts, in the order they are read in,
+ * as the person left them. A line they added or moved stands where they put it.
  */
-export function memoryRows(
-  facts: readonly BotMemoryFactEntity[],
-  draft: MemoryDraft,
-  placed: readonly MemoryPlace[] = draft.placed,
-): MemoryRows {
+export function memoryRows(facts: readonly BotMemoryFactEntity[], draft: MemoryDraft): MemoryRows {
   const rows: MemoryRows = { profile: [], log: [] };
   const listed = new Map(facts.map((fact) => [fact.id, fact]));
   const unlisted = [...Object.keys(draft.changed), ...Object.keys(draft.added)];
@@ -154,7 +148,7 @@ export function memoryRows(
     const stored = fact !== null || id in draft.changed;
     rows[tier].push({ id, content, tier, fact, stored, touched });
   }
-  for (const { id, after } of placed) {
+  for (const { id, after } of draft.placed) {
     for (const part of [rows.profile, rows.log]) {
       const from = part.findIndex((row) => row.id === id);
       const [row] = from < 0 ? [] : part.splice(from, 1);
@@ -171,21 +165,32 @@ export function memoryRows(
 /**
  * What a save sends: the lines that differ from the facts, in the order they
  * are read in. One left empty forgets its fact. One whose fact is gone is sent
- * as it was, for the API to refuse and the person to answer.
+ * as it was, for the API to refuse and the person to answer. One the person
+ * added or moved names the line it stands under, of those that stay.
  */
 export function memorySave(
   draft: MemoryDraft,
   facts: readonly BotMemoryFactEntity[],
 ): SaveBotMemoryDto {
   const save: SaveBotMemoryDto = { changed: [], added: [], removed: [] };
-  const { profile, log } = memoryRows(facts, draft);
-  for (const { id, tier, fact, touched, ...row } of [...profile, ...log]) {
-    if (!touched) continue;
-    const content = row.content.trim();
-    const seenAt = readAt(draft, id, fact);
-    if (seenAt && content === '') save.removed.push({ id, seenAt });
-    else if (seenAt) save.changed.push({ id, content, tier, seenAt });
-    else if (content !== '') save.added.push({ id, content, tier });
+  const placed = new Set(draft.placed.map(({ id }) => id));
+  for (const rows of Object.values(memoryRows(facts, draft))) {
+    let after: string | null = null;
+    for (const { id, tier, fact, touched, ...row } of rows) {
+      const content = row.content.trim();
+      const seenAt = readAt(draft, id, fact);
+      if (!touched) {
+        after = id;
+        continue;
+      }
+      if (content === '') {
+        if (seenAt) save.removed.push({ id, seenAt });
+        continue;
+      }
+      if (!seenAt) save.added.push({ id, content, tier, after });
+      else save.changed.push({ id, content, tier, seenAt, ...(placed.has(id) && { after }) });
+      after = id;
+    }
   }
   for (const [id, seenAt] of Object.entries(draft.removed)) save.removed.push({ id, seenAt });
   return save;
@@ -334,15 +339,20 @@ export function removedLine(
   above: string | null,
 ): MemoryDraft {
   const next = withLine(draft, facts, id, null);
-  return {
-    ...next,
-    placed: next.placed
-      .filter((place) => place.id !== id)
-      .map((place) => (place.after === id ? { ...place, after: above } : place)),
-  };
+  return { ...next, placed: placesWithout(next.placed, id, above) };
 }
 
-/** The line in the other part, under `after`. */
+function placesWithout(
+  placed: MemoryDraft['placed'],
+  id: string,
+  above: string | null,
+): MemoryDraft['placed'] {
+  return placed
+    .filter((place) => place.id !== id)
+    .map((place) => (place.after === id ? { ...place, after: above } : place));
+}
+
+/** The line in the other part, under `after`. What stood under it stands under the line that was above. */
 export function movedLine(
   { facts, draft }: MemoryPage,
   id: string,
@@ -351,8 +361,10 @@ export function movedLine(
 ): MemoryDraft {
   const line = lineIn(draft, facts, id);
   if (!line || line.tier === tier) return draft;
+  const part = memoryRows(facts, draft)[line.tier];
+  const above = part[part.findIndex((row) => row.id === id) - 1]?.id ?? null;
   const next = withLine(draft, facts, id, { ...line, tier });
-  return { ...next, placed: [...next.placed, { id, after }] };
+  return { ...next, placed: [...placesWithout(next.placed, id, above), { id, after }] };
 }
 
 const LIST_SIGN = /^\s*(?:[-*•]|\d+[.)])\s+/;

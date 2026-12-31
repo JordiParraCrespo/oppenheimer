@@ -131,6 +131,14 @@ export type BotMemoryTier = (typeof BOT_MEMORY_TIERS)[number];
 export const BOT_MEMORY_SCOPES = ['bot', 'person'] as const;
 export type BotMemoryScope = (typeof BOT_MEMORY_SCOPES)[number];
 
+/**
+ * The orders a bot's memory is read in: `newest`, by when each fact was first
+ * kept, or `placed`, as its document shows them. A fact the bot learns stands
+ * on top until a person puts it somewhere else.
+ */
+export const BOT_MEMORY_ORDERS = ['newest', 'placed'] as const;
+export type BotMemoryOrder = (typeof BOT_MEMORY_ORDERS)[number];
+
 /** The characters of `profile` facts one turn is given, newest first: the rest wait for `recall`. */
 export const BOT_MEMORY_PROFILE_IN_PROMPT_CHARS = 4_000;
 /** The characters of the newest `log` facts one turn is given, each with its date. */
@@ -676,6 +684,11 @@ export const findBotDocumentRevisionsSchema = z.object({
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
 
+/** `GET /bots/:id/memory/page`: one page of what a bot remembers. */
+export const findBotMemoryPageSchema = listPageSchema.extend({
+  order: z.enum(BOT_MEMORY_ORDERS).default('newest'),
+});
+
 /** `POST /bots/:id/memory`: one fact, in a sentence, kept in mind for this bot unless said. */
 export const botMemoryFactSchema = z.object({
   content: memoryFactContentSchema,
@@ -712,12 +725,20 @@ const memoryLinesMax = <Line extends z.ZodType>(line: Line) =>
  * `PATCH /bots/:id/memory`: the lines of the memory's document that the person
  * touched, saved together or not at all. A changed or removed fact names the
  * `updatedAt` it was read at (`seenAt`); an added one brings its own new id,
- * so a save sent twice adds it once.
+ * so a save sent twice adds it once. `after` is the line that one stands
+ * under, null for the top; without it a changed line stays where it is.
  */
 export const saveBotMemorySchema = z
   .object({
-    changed: memoryLinesMax(memoryLineSchema.extend({ seenAt: instantSchema })),
-    added: memoryLinesMax(memoryLineSchema),
+    changed: memoryLinesMax(
+      memoryLineSchema.extend({
+        seenAt: instantSchema,
+        after: memoryFactIdSchema.nullable().optional(),
+      }),
+    ),
+    added: memoryLinesMax(
+      memoryLineSchema.extend({ after: memoryFactIdSchema.nullable().default(null) }),
+    ),
     removed: memoryLinesMax(z.object({ id: memoryFactIdSchema, seenAt: instantSchema })),
   })
   .refine(

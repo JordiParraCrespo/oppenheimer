@@ -59,7 +59,7 @@ describe('the memory as a document', () => {
     expect(texts(gone)).toEqual([['New', 'Two'], ['Three']]);
     expect(memorySave(gone, facts)).toEqual({
       changed: [],
-      added: [{ id: 'n', content: 'New', tier: 'profile' }],
+      added: [{ id: 'n', content: 'New', tier: 'profile', after: null }],
       removed: [{ id: 'a', seenAt: DAY }],
     });
   });
@@ -72,6 +72,27 @@ describe('the memory as a document', () => {
       added: [],
       removed: [{ id: 'b', seenAt: DAY }],
     });
+  });
+
+  // What breaks this: a line that is somewhere else once the file is opened
+  // again, or one that was only reworded sent somewhere.
+  it('says what each new or moved line stands under, of the lines that stay', () => {
+    const line = { content: 'New', tier: 'profile' } as const;
+    const first = addedLine(over(NO_DRAFT), 'n', line, 'a');
+    const second = addedLine(over(first), 'm', line, 'n');
+    const blank = addedLine(over(second), 'o', { ...line, content: ' ' }, 'm');
+    const last = addedLine(over(blank), 'p', line, 'o');
+    const reworded = typedLine(over(last), 'b', 'Two more');
+    const save = memorySave(movedLine(over(reworded), 'a', 'log', 'c'), facts);
+    expect(save.added.map(({ id, after }) => [id, after])).toEqual([
+      ['n', null],
+      ['m', 'n'],
+      ['p', 'm'],
+    ]);
+    expect(save.changed.map(({ id, after }) => [id, after])).toEqual([
+      ['b', undefined],
+      ['a', 'c'],
+    ]);
   });
 
   it('moves a line to the other part, and there only once', () => {
@@ -104,7 +125,7 @@ describe('the memory as a document', () => {
     expect(outdatedLines(typed, now)).toEqual(['a', 'b']);
     expect(memorySave(rebasedDraft(typed, now, now, ['a', 'b']), now)).toEqual({
       changed: [],
-      added: [{ id: 'a', content: 'One more', tier: 'profile' }],
+      added: [{ id: 'a', content: 'One more', tier: 'profile', after: null }],
       removed: [],
     });
   });
@@ -235,7 +256,7 @@ describe('the memory as a document', () => {
     expect(rebasedDraft(spaced, facts, saved, ['n']).changed).toEqual({});
     expect(rebasedDraft(spaced, facts, saved, ['n'], 'n').changed.n?.content).toBe('New ');
     expect(memorySave(rebasedDraft(typed, facts, saved, ['n']), saved).changed).toEqual([
-      { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER },
+      { id: 'n', content: 'New and more', tier: 'profile', seenAt: LATER, after: null },
     ]);
   });
 

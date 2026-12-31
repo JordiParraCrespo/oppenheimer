@@ -116,6 +116,32 @@ test("a bot's memory is edited as a document", async ({ page }) => {
     'Ships on Fridays, never later.',
   ]);
 
+  // A line typed at the end is still there once the file is opened again, under what the bot learns meanwhile.
+  await lines.last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Rests on Sundays.');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(editor.getByText('Saved · 4 facts')).toBeVisible();
+  await owner.api.post(memoryUrl, { data: { content: 'Learned meanwhile.' } });
+  await page.reload();
+  await expect(lines).toHaveCount(5);
+  const shown = await lines.evaluateAll((all) =>
+    all.map((line) => (line as HTMLTextAreaElement).value),
+  );
+  expect(shown).toEqual([
+    'Learned meanwhile.',
+    'Likes small changes.',
+    'Reviews in the morning.',
+    'Ships on Fridays, never later.',
+    'Rests on Sundays.',
+  ]);
+  for (const { id, content } of await read())
+    if (['Learned meanwhile.', 'Rests on Sundays.'].includes(content))
+      await owner.api.delete(`${memoryUrl}/${id}`);
+  await page.reload();
+  await expect(lines).toHaveCount(3);
+
   // The same fact changes elsewhere before the save: nothing is written until the person says whose words stay.
   const shipping = after[2]?.id;
   await lines.last().fill('Ships on Mondays.');

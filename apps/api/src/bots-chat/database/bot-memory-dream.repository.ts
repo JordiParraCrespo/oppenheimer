@@ -25,6 +25,9 @@ const CURATION_DUE = `("skillsCuratedAt" IS NULL
 /** How long a Tidy now reads as under way without its job settling it: a lost job does not hold the row. */
 const PENDING_FOR = '10 minutes';
 
+/** Where a fact of that date stands in the document until a person moves it. */
+const placeByDate = (date: string) => `extract(epoch FROM ${date})`;
+
 const DREAM_COLUMNS = `id, "organizationId", "botId", "factsBefore", "factsAfter", note, "createdAt", "undoneAt"`;
 
 type DreamRow = Pick<
@@ -288,7 +291,11 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     );
   }
 
-  /** These ids out, these rows in: the facts the dream read for the ones it wrote. */
+  /**
+   * These ids out, these rows in: the facts the dream read for the ones it
+   * wrote. A line it left as it was keeps its place, read from the snapshot;
+   * any other stands by its date, those of one instant apart.
+   */
   private async swapFacts(
     manager: EntityManager,
     dream: DreamWrite,
@@ -301,10 +308,18 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       [dream.organizationId, dream.botId, readIds],
     );
     await manager.query(
-      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
-       SELECT n.id, $1, $2, n.content, 'bot', n.tier, n.scope, n."createdAt", now()
+      `WITH placed AS (
+         SELECT e->>'content' AS content, e->>'tier' AS tier, max((e->>'position')::numeric) AS position
+           FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) e
+          WHERE d."organizationId" = $1 AND d."botId" = $2
+          GROUP BY 1, 2
+       )
+       INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
+       SELECT n.id, $1, $2, n.content, 'bot', n.tier, n.scope, n."createdAt", now(),
+              coalesce(placed.position, ${placeByDate('n."createdAt"')} - n.nth * 0.000000001)
          FROM unnest($3::uuid[], $4::varchar[], $5::varchar[], $6::varchar[], $7::timestamptz[])
-           AS n(id, content, tier, scope, "createdAt")`,
+           WITH ORDINALITY AS n(id, content, tier, scope, "createdAt", nth)
+         LEFT JOIN placed ON placed.content = n.content AND placed.tier = n.tier`,
       [
         dream.organizationId,
         dream.botId,
@@ -331,16 +346,18 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     );
   }
 
-  /** The facts the dream replaced, back with their own ids and dates. */
+  /** The facts the dream replaced, back with their own ids, dates and places. */
   private async restoreSnapshot(
     manager: EntityManager,
     organizationId: string,
     botId: string,
   ): Promise<void> {
     await manager.query(
-      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt")
+      `INSERT INTO bot_memory_fact (id, "organizationId", "botId", content, source, tier, scope, "createdAt", "updatedAt", position)
        SELECT (e->>'id')::uuid, $1, $2, e->>'content', e->>'source', e->>'tier', e->>'scope',
-              (e->>'createdAt')::timestamptz, (e->>'updatedAt')::timestamptz
+              (e->>'createdAt')::timestamptz, (e->>'updatedAt')::timestamptz,
+              -- A dream from before facts had a place has none in its snapshot.
+              coalesce((e->>'position')::numeric, ${placeByDate(`(e->>'createdAt')::timestamptz`)})
          FROM bot_memory_dream d, jsonb_array_elements(d.snapshot) e
         WHERE d."organizationId" = $1 AND d."botId" = $2
        ON CONFLICT (id) DO NOTHING`,

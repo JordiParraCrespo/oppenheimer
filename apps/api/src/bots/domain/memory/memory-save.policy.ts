@@ -1,4 +1,5 @@
 import type { SaveBotMemoryDto } from '@oppenheimer/shared';
+import type { MemoryPlacement } from '@oppenheimer/shared/bots';
 import type { BotActor } from '../bot.types';
 import { BotMemoryFactEntity } from './bot-memory-fact.entity';
 
@@ -7,6 +8,8 @@ export interface MemoryWrites {
   added: BotMemoryFactEntity[];
   edited: BotMemoryFactEntity[];
   removed: string[];
+  /** Where the person put the lines it adds or edits. */
+  places: MemoryPlacement[];
 }
 
 /** Every fact a save names: the ones it changes, adds or removes. */
@@ -29,21 +32,31 @@ export function memoryWritesOf(
 ): MemoryWrites | { conflicts: string[] } {
   const factOf = new Map(kept.map((fact) => [fact.id, fact]));
   const conflicts: string[] = [];
-  const writes: MemoryWrites = { added: [], edited: [], removed: [] };
+  const writes: MemoryWrites = { added: [], edited: [], removed: [], places: [] };
+  const place = (id: string, after?: string | null) => {
+    if (after !== undefined) writes.places.push({ id, after });
+  };
 
-  for (const { id, content, tier, seenAt } of save.changed) {
+  for (const { id, content, tier, seenAt, after } of save.changed) {
     const fact = factOf.get(id);
     if (fact && saysAlready(fact, { content, tier })) continue;
     if (!fact || !isAsRead(fact, seenAt)) conflicts.push(id);
-    else writes.edited.push(edited(fact, { content, tier }, by.actor));
+    else {
+      writes.edited.push(edited(fact, { content, tier }, by.actor));
+      place(id, after);
+    }
   }
-  for (const { id, content, tier } of save.added) {
+  for (const { id, content, tier, after } of save.added) {
     const fact = factOf.get(id);
-    if (!fact) writes.added.push(BotMemoryFactEntity.createNew({ ...by, id, content, tier }));
-    else if (saysAlready(fact, { content, tier })) continue;
-    // Added by this same save before, whose answer the person never got, and not changed since.
-    else if (isAsAdded(fact)) writes.edited.push(edited(fact, { content, tier }, by.actor));
-    else conflicts.push(id);
+    if (fact && saysAlready(fact, { content, tier })) continue;
+    // One that is there was added by this same save before, whose answer the person never got.
+    if (fact && !isAsAdded(fact)) {
+      conflicts.push(id);
+      continue;
+    }
+    if (fact) writes.edited.push(edited(fact, { content, tier }, by.actor));
+    else writes.added.push(BotMemoryFactEntity.createNew({ ...by, id, content, tier }));
+    place(id, after);
   }
   for (const { id, seenAt } of save.removed) {
     const fact = factOf.get(id);
