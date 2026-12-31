@@ -71,7 +71,6 @@ export function BotMemoryEditor({
       />
       {memory.refused ? (
         <BotMemoryConflict
-          botName={botName}
           count={memory.outdated.length}
           onKeepMine={() => void memory.keepMine()}
           onTakeNew={() => void memory.takeNew()}

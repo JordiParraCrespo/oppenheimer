@@ -122,6 +122,18 @@ describe('the memory as a document', () => {
     expect(texts(moved, now)[1]).toEqual(['The bot’s', 'Three']);
   });
 
+  // What breaks this: a line whose save landed with no answer, and was corrected
+  // elsewhere since, saved over that correction.
+  it('knows a line it added only as it was made', () => {
+    const added = addedLine(over(NO_DRAFT), 'n', { content: 'Mine', tier: 'log' }, null);
+    const now = [fact('n', 'Corrected', 'log', LATER), ...facts];
+    const again = typedLine({ facts: now, draft: added }, 'n', 'Mine still');
+    for (const draft of [added, again]) {
+      expect(memorySave(draft, now).changed[0]?.seenAt).toBe(DAY);
+      expect(outdatedLines(draft, now)).toEqual(['n']);
+    }
+  });
+
   it('adds new lines in the order they are read in', () => {
     const first = addedLine(over(NO_DRAFT), 'n', { content: 'Second', tier: 'profile' }, null);
     const both = addedLine(over(first), 'm', { content: 'First', tier: 'profile' }, null);

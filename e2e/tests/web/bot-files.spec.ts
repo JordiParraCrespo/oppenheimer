@@ -121,7 +121,7 @@ test("a bot's memory is edited as a document", async ({ page }) => {
   await lines.last().fill('Ships on Mondays.');
   await owner.api.patch(`${memoryUrl}/${shipping}`, { data: { content: 'Ships on Tuesdays.' } });
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(editor.getByRole('alert')).toContainText('Juno rewrote or forgot a fact');
+  await expect(editor.getByRole('alert')).toContainText('A fact you changed reads differently now');
   await expect(editor.getByText('Now reads: “Ships on Tuesdays.”')).toBeVisible();
   expect((await read())[2]?.content).toBe('Ships on Tuesdays.');
   await editor.getByRole('button', { name: 'Save mine' }).click();

@@ -2,14 +2,12 @@ import { Button, FileEditorNote } from '@oppenheimer/design-system-web';
 import { TriangleAlert } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
 
-/** A save refused because the bot changed some of the same facts meanwhile: whose words stay is the person's to say. */
+/** A save refused because some of the same facts changed meanwhile, by the bot or from another tab: whose words stay is the person's to say. */
 export function BotMemoryConflict({
-  botName,
   count,
   onKeepMine,
   onTakeNew,
 }: {
-  botName: string;
   /** 0 until the facts are read again. */
   count: number;
   onKeepMine: () => void;
@@ -33,7 +31,7 @@ export function BotMemoryConflict({
       }
       className="m-3 shrink-0"
     >
-      {t('bots.chat.file.memory.conflict', { name: botName, count })}
+      {t('bots.chat.file.memory.conflict', { count })}
     </FileEditorNote>
   );
 }

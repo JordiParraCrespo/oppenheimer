@@ -17,6 +17,12 @@ type Field = HTMLTextAreaElement;
 
 const OTHERS_KEYS = 'input, textarea, select, [contenteditable="true"], [role="alertdialog"]';
 
+/** What stands before the selection, and after it. */
+const around = ({ value, selectionStart, selectionEnd }: Field): [string, string] => [
+  value.slice(0, selectionStart),
+  value.slice(selectionEnd),
+];
+
 const wordsIn = (text: string) => text.trim().split(/\s+/).length;
 
 /**
@@ -76,18 +82,17 @@ export function useMemoryLines(
     return { draft, last };
   };
 
-  /** `texts` in place of what is selected in the line: the first stays in it, each other is a line of its own. */
-  const breakLine = (id: string, field: Field, texts: readonly string[]) => {
+  /** `texts` put between the two ends of the line: the first stays in it, each other is a line of its own. */
+  const breakLine = (id: string, [before, after]: [string, string], texts: readonly string[]) => {
     const line = lineOf(id);
     if (!line) return;
     const [first = '', ...rest] = texts;
-    const before = field.value.slice(0, field.selectionStart);
-    const after = field.value.slice(field.selectionEnd);
     const { tier } = line.row;
     // Whole lines put at the start of one go above it: it stays the fact it was.
     if (before === '' && after !== '' && rest.at(-1) === '') {
       const lines = texts.slice(0, -1);
-      const { draft, last } = addAll(page().draft, lines, tier, line.above?.id ?? null);
+      const kept = typedLine(page(), id, after);
+      const { draft, last } = addAll(kept, lines, tier, line.above?.id ?? null);
       return redraw(draft, last ?? undefined, lines.at(-1)?.length ?? 0);
     }
     const end = rest.at(-1);
@@ -136,14 +141,14 @@ export function useMemoryLines(
     return true;
   };
 
-  /** Undo or redo. When it takes the line with the caret away, the nearest one above gets it. */
+  /** Undo or redo. The line keeps the caret, or gives it to the nearest one above when it goes. */
   const step = (take: () => void) => {
     const ids = lineOf(at ?? '')?.all.map((row) => row.id) ?? [];
     const place = ids.indexOf(at ?? '');
     flushSync(take);
     if (document.activeElement !== document.body) return;
     const above = ids.slice(0, Math.max(place, 0)).reverse();
-    const near = [...above, ...ids].find((id) => fields.current.has(id));
+    const near = [at ?? '', ...above, ...ids].find((id) => fields.current.has(id));
     focus(near, fields.current.get(near ?? '')?.value.length ?? 0);
   };
 
@@ -183,11 +188,9 @@ export function useMemoryLines(
       change: (id: string, value: string) => {
         const [first = '', ...rest] = value.split('\n');
         // A phone's keyboard may write the line break itself, with no key for it.
-        if (rest.length > 0 && !lineOf(id)?.row.content.includes('\n')) {
-          const line = lineOf(id);
-          if (!line) return;
-          const { draft, last } = addAll(typedLine(page(), id, first), rest, line.row.tier, id);
-          return redraw(draft, last ?? undefined, 0);
+        const end = rest.pop();
+        if (end !== undefined && !lineOf(id)?.row.content.includes('\n')) {
+          return breakLine(id, [first, end], ['', ...rest, '']);
         }
         change(typedLine(page(), id, value), `${id} ${wordsIn(value)}`);
       },
@@ -197,7 +200,7 @@ export function useMemoryLines(
         const held = event.shiftKey || event.metaKey || event.ctrlKey || event.altKey;
         const own = !field.readOnly;
         if (own && event.key === 'Enter') {
-          if (field.value.trim() !== '') breakLine(id, field, ['', '']);
+          if (field.value.trim() !== '') breakLine(id, around(field), ['', '']);
         } else if (own && event.key === 'Backspace' && field.selectionEnd === 0) joinLine(id);
         else if (held || !leaveLine(id, field, event.key)) return;
         event.preventDefault();
@@ -209,7 +212,7 @@ export function useMemoryLines(
         const whole = /\n\s*$/.test(pasted) && field.value.slice(field.selectionEnd) !== '';
         if (field.readOnly || texts.length + Number(whole) < 2) return;
         event.preventDefault();
-        breakLine(id, field, whole ? [...texts, ''] : texts);
+        breakLine(id, around(field), whole ? [...texts, ''] : texts);
       },
     },
     /** A new fact under the line the caret is in, or at the top of `tier`. */

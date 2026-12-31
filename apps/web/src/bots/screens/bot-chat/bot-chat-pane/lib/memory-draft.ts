@@ -87,6 +87,21 @@ function lineIn(
   return content === undefined ? null : { content, tier: changed.tier };
 }
 
+/**
+ * The `updatedAt` of the fact the person wrote over, which a later read of it
+ * does not move. A line they added that is a fact by now was saved with no
+ * answer to say so: they know it only as it was made.
+ */
+function readAt(
+  draft: MemoryDraft,
+  id: string,
+  fact: BotMemoryFactEntity | null,
+): string | undefined {
+  const known = draft.changed[id]?.seenAt ?? draft.removed[id];
+  if (known || !fact) return known;
+  return (id in draft.added ? fact.createdAt : fact.updatedAt).toISOString();
+}
+
 /** `id` reads as `line` from now on, or is taken out. A fact back as it was is no change. */
 function withLine(
   draft: MemoryDraft,
@@ -95,8 +110,7 @@ function withLine(
   line: MemoryLine | null,
 ): MemoryDraft {
   const fact = factOf(facts, id);
-  // What the person first wrote over, which a later read of the fact does not move.
-  const seenAt = draft.changed[id]?.seenAt ?? draft.removed[id] ?? fact?.updatedAt.toISOString();
+  const seenAt = readAt(draft, id, fact);
   const next = droppedLine(draft, id);
   if (!line) {
     if (fact && seenAt) next.removed[id] = seenAt;
@@ -159,7 +173,7 @@ export function memorySave(
   for (const { id, tier, fact, touched, ...row } of [...profile, ...log]) {
     if (!touched) continue;
     const content = row.content.trim();
-    const seenAt = draft.changed[id]?.seenAt ?? fact?.updatedAt.toISOString();
+    const seenAt = readAt(draft, id, fact);
     if (seenAt && content === '') save.removed.push({ id, seenAt });
     else if (seenAt) save.changed.push({ id, content, tier, seenAt });
     else if (content !== '') save.added.push({ id, content, tier });
@@ -214,6 +228,33 @@ export function outdatedLines(draft: MemoryDraft, facts: readonly BotMemoryFactE
   return [...changed, ...removed]
     .filter(({ id, seenAt }) => factOf(facts, id)?.updatedAt.toISOString() !== seenAt)
     .map(({ id }) => id);
+}
+
+/** Facts that were taken out and say something else now are empty lines again, for that to be read under them. */
+export function removedAsLines(
+  draft: MemoryDraft,
+  facts: readonly BotMemoryFactEntity[],
+): MemoryDraft {
+  const changed = { ...draft.changed };
+  const removed = { ...draft.removed };
+  for (const [id, seenAt] of Object.entries(draft.removed)) {
+    const fact = factOf(facts, id);
+    if (!fact || fact.updatedAt.toISOString() === seenAt) continue;
+    changed[id] = { content: '', tier: fact.tier, seenAt };
+    delete removed[id];
+  }
+  return { ...draft, changed, removed };
+}
+
+/** Whether a line of `ids` has a fact that says something else than the person was shown. */
+export function readsAnew(
+  ids: readonly string[],
+  shown: readonly BotMemoryFactEntity[],
+  now: readonly BotMemoryFactEntity[],
+): boolean {
+  const saysAt = (facts: readonly BotMemoryFactEntity[], id: string) =>
+    factOf(facts, id)?.updatedAt.getTime();
+  return ids.some((id) => saysAt(shown, id) !== saysAt(now, id));
 }
 
 /** Those lines given up for what the bot remembers now. */
