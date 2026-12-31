@@ -57,6 +57,12 @@ export class UpdateBotRoutineHttpController {
   })
   @ApiProblemResponse({ status: 502, description: 'Slack did not answer', code: 'SLACK_006' })
   @ApiProblemResponse({
+    status: 404,
+    description:
+      'The routine watches Slack channels and its bot’s Slack app has to be connected again',
+    code: 'SLACK_001',
+  })
+  @ApiProblemResponse({
     status: 503,
     description: 'The routine watches Slack channels and Slack is not configured on this server',
     code: 'SLACK_003',

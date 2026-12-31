@@ -47,8 +47,10 @@ const BUDGET = { units: 40, windowMs: 60_000 };
 
 /**
  * What Slack answers when it refuses a call for its token (`SLACK_004`).
- * `missing_scope` on a reaction or a channel read leaves the app connected;
- * any other, and `missing_scope` on a post, marks it revoked (`slackTokenRefusal`).
+ * What it does to the app is its caller's (`slackTokenRefusal`): an answer
+ * (`reply-on-slack`) marks the app revoked for any of them, a reaction for any
+ * but `missing_scope`. A channel read and the urgent notice to an owner
+ * (`notify-slack-owner`) change nothing on it.
  */
 const REFUSED_TOKEN = new Set([
   'invalid_auth',

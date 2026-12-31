@@ -1427,6 +1427,9 @@ owner in the thread they asked in.
 | `SLACK_007` <a id="slack_007" /> | Slack’s rate limit was reached                | 429  |
 | `SLACK_008` <a id="slack_008" /> | The Slack event’s signature does not match    | 401  |
 
+`SLACK_001` is also an app whose token was kept under a `SLACK_TOKEN_KEY` since
+replaced: it cannot be opened again, so connect the app again in the bot's Slack
+settings.
 `SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept,
 and an app connected before the key was taken away stops until it is back.
 `SLACK_004` is Slack refusing the bot token when it is connected, or later

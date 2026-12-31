@@ -230,6 +230,7 @@ describe('SendMailCommandHandler', () => {
       message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
       sendId: claim.id,
       error: 'Gmail unreachable',
+      reason: null,
     });
   });
 

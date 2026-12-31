@@ -180,6 +180,14 @@ const keyless: SlackSealerPort = {
   },
 };
 
+/** A server whose `SLACK_TOKEN_KEY` was replaced: it opens nothing the old one sealed. */
+const rekeyed: SlackSealerPort = {
+  ...sealer,
+  open: () => {
+    throw new Error('Sealed under another key');
+  },
+};
+
 function receiver(
   rows: SlackAccountEntity[],
   slack = fakeSlack(),
@@ -245,12 +253,23 @@ describe('a request to a bot’s Slack events address', () => {
   });
 
   // What breaks it: an internal error, which reads as a bug, for a missing key.
-  it('says Slack is not configured on a server with no key to check the signature with', async () => {
-    const { handler, published, delivered } = receiver([app()], fakeSlack(), fakeHub(), keyless);
+  it.each([
+    ['Slack is not configured on a server with no key', keyless, 'NOT_CONFIGURED'],
+    ['the app is not connected on a server whose key was replaced', rekeyed, 'ACCOUNT_NOT_FOUND'],
+  ] as const)('says that %s, waking nothing', async (_, opener, refusal) => {
+    const account = app();
+    const { handler, published, delivered, repository } = receiver(
+      [account],
+      fakeSlack(),
+      fakeHub(),
+      opener,
+    );
     const mention = eventOf({ type: 'app_mention', user: OWNER, text: 'hi', channel: 'C1' });
     await expect(handler.execute(signed(mention))).rejects.toMatchObject({
-      code: SlackErrors.NOT_CONFIGURED.code,
+      code: SlackErrors[refusal].code,
     });
+    expect(account.isConnected).toBe(true);
+    expect(repository.saveStatus).not.toHaveBeenCalled();
     expect(published).toEqual([]);
     expect(delivered).toEqual([]);
   });
@@ -713,9 +732,15 @@ describe('a bot’s answer in Slack', () => {
   it.each([
     ['marks the app revoked when it lacks the scope to post', sealer, 'TOKEN_REFUSED', 'revoked'],
     [
-      'leaves the app connected when this server cannot open its token',
+      'leaves the app connected when this server has no key to open its token',
       keyless,
       'NOT_CONFIGURED',
+      'connected',
+    ],
+    [
+      'leaves the app connected when this server’s key was replaced',
+      rekeyed,
+      'ACCOUNT_NOT_FOUND',
       'connected',
     ],
   ] as const)('%s', async (_, opener, refusal, status) => {

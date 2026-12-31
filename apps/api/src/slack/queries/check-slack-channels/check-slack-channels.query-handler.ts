@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import { SlackNotConfiguredError } from '../../application/slack-errors.factory';
+import { openSlackSecret } from '../../application/slack-secret.policy';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import {
   type SlackChannelAccess,
   type SlackChannelCheck,
@@ -12,7 +11,7 @@ import {
 } from '../../domain/slack-channel-watch.policy';
 import { slackTokenRefusal } from '../../domain/slack-refusal.policy';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
-import type { SlackWebApiPort } from '../../infrastructure/slack-web-api.port';
+import type { SlackAppAccess, SlackWebApiPort } from '../../infrastructure/slack-web-api.port';
 import { SLACK_ACCOUNT_REPOSITORY, SLACK_SEALER, SLACK_WEB_API } from '../../slack.di-tokens';
 import { CheckSlackChannelsQuery } from './check-slack-channels.query';
 
@@ -24,7 +23,7 @@ import { CheckSlackChannelsQuery } from './check-slack-channels.query';
  * missing scope, which the app goes on without) and changes nothing on the
  * account: an answer or a reaction Slack refuses is what marks it revoked.
  * Slack down or slow is thrown, for the caller to answer or retry, and so is a
- * server with no key to open the token (`SLACK_003`).
+ * server that cannot open the token (`openSlackSecret`).
  */
 @QueryHandler(CheckSlackChannelsQuery)
 export class CheckSlackChannelsQueryHandler
@@ -45,17 +44,16 @@ export class CheckSlackChannelsQueryHandler
     if (!account.isConnected) {
       return { accountId: account.id, channels: everyChannel(query.channels, 'revoked') };
     }
-    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
+    const access = {
+      botToken: openSlackSecret(this.sealer, account.sealedBotToken),
+      bucket: `app:${account.teamId}:${account.botUserId}`,
+    };
     const channels: SlackChannelCheck[] = [];
-    for (const channel of query.channels) channels.push(await this.check(account, channel));
+    for (const channel of query.channels) channels.push(await this.check(access, channel));
     return { accountId: account.id, channels };
   }
 
-  private async check(account: SlackAccountEntity, channel: string): Promise<SlackChannelCheck> {
-    const access = {
-      botToken: this.sealer.open(account.sealedBotToken),
-      bucket: `app:${account.teamId}:${account.botUserId}`,
-    };
+  private async check(access: SlackAppAccess, channel: string): Promise<SlackChannelCheck> {
     try {
       const info = await this.slack.channel(access, channel);
       return { channel, name: info?.name ?? null, access: slackChannelAccess(info) };

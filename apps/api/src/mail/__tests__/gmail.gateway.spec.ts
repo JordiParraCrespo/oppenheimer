@@ -286,10 +286,10 @@ describe('GmailGateway', () => {
 
   // What breaks it: a mail Gmail may have taken read as one that never went, and sent again.
   it.each([
-    ['no answer came', () => Promise.reject(new TypeError('terminated')), true],
-    ['Gmail failed on it', () => Promise.resolve(json(500, {})), true],
-    ['Gmail refused it', () => Promise.resolve(json(400, {})), false],
-  ])('says whether a send may have gone when %s', async (_, answer, mayHaveGone) => {
+    ['no answer came', () => Promise.reject(new TypeError('terminated')), true, null],
+    ['Gmail failed on it', () => Promise.resolve(json(500, {})), true, 500],
+    ['Gmail refused it', () => Promise.resolve(json(400, {})), false, 400],
+  ])('says whether a send may have gone when %s', async (_, answer, mayHaveGone, status) => {
     const sends = [
       (gateway: GmailGateway) =>
         gateway.sendMessage(ANA, { raw: Buffer.from('x'), threadId: null }),
@@ -300,6 +300,7 @@ describe('GmailGateway', () => {
       const failure = await send(new GmailGateway(config)).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(GmailProviderError);
       expect(failure instanceof GmailSendUnconfirmedError).toBe(mayHaveGone);
+      expect(failure).toMatchObject({ status });
     }
   });
 

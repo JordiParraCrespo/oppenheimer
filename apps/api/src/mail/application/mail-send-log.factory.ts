@@ -71,17 +71,35 @@ export interface MailUnconfirmedLog {
   message: 'Gmail did not confirm a mail, which may have gone: its row stays sending';
   sendId: string;
   error: string;
+  reason: string | null;
 }
 
-/** `error` is what kept Gmail from saying (`failure`'s cause): no answer, or the status it failed with. */
+/**
+ * `error` is what kept Gmail from saying (`failure`'s cause): no answer, or the
+ * status it failed with. `reason` is what is at the bottom of it, a deadline or
+ * a dropped connection; null when nothing is.
+ */
 export function mailUnconfirmedLog(fields: {
   sendId: string;
   failure: unknown;
 }): MailUnconfirmedLog {
-  const { failure } = fields;
+  const said = causeOf(fields.failure) ?? fields.failure;
+  const reason = rootCauseOf(said);
   return {
     message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
     sendId: fields.sendId,
-    error: loggedError(failure instanceof Error ? (failure.cause ?? failure) : failure),
+    error: loggedError(said),
+    reason: reason === null ? null : loggedError(reason),
   };
+}
+
+function causeOf(error: unknown): unknown {
+  return error instanceof Error ? (error.cause ?? null) : null;
+}
+
+/** The last cause under `error`; null when it has none. */
+function rootCauseOf(error: unknown): unknown {
+  let root = causeOf(error);
+  for (let next = causeOf(root); next !== null; next = causeOf(next)) root = next;
+  return root;
 }
