@@ -3,6 +3,7 @@ import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 
 export interface BotMemoryFactRepositoryPort {
   /**
@@ -50,6 +51,17 @@ export interface BotMemoryFactRepositoryPort {
   ): Promise<'inserted' | 'full' | 'missing'>;
   /** Write what the fact's edits changed; the rest keeps what a concurrent edit wrote. */
   save(fact: BotMemoryFactEntity): Promise<'saved' | 'missing'>;
+  /**
+   * Several facts of one bot in one write. `decide` is handed those of `ids`
+   * that the bot still keeps, locked, and says what to write; when it answers
+   * `conflicts`, or the bot would keep more than `max`, nothing is written.
+   */
+  saveTogether(
+    bot: { organizationId: string; id: string },
+    ids: readonly string[],
+    max: number,
+    decide: (kept: BotMemoryFactEntity[]) => MemoryWrites | { conflicts: string[] },
+  ): Promise<'saved' | 'full' | 'missing' | { conflicts: string[] }>;
   delete(fact: BotMemoryFactEntity): Promise<void>;
   /** Every fact of the bot, and its latest dream, which an undo would bring them back from. */
   clear(bot: { organizationId: string; id: string }): Promise<void>;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOT_MEMORY_FACT_MAX,
   BOT_PROVIDER_PREFERENCE,
   BOT_PROVIDERS,
   botModelContextWindow,
@@ -7,6 +8,7 @@ import {
   decideBotApprovalSchema,
   namedBotApprovalDecision,
   preferredKeyedProvider,
+  saveBotMemorySchema,
 } from '../bot.schema.js';
 
 describe('a new bot’s soul', () => {
@@ -62,5 +64,32 @@ describe('botModelContextWindow', () => {
   it('knows no window for a model the catalog does not list', () => {
     expect(botModelContextWindow('openai', 'gpt-6-luna')).toBeNull();
     expect(botModelContextWindow('anthropic', null)).toBeNull();
+  });
+});
+
+describe('a save of the memory’s document', () => {
+  const [one, two] = [
+    '0b0e2f7e-54a5-4d8c-9d0f-0a1b2c3d4e5f',
+    '1b0e2f7e-54a5-4d8c-9d0f-0a1b2c3d4e5f',
+  ] as const;
+  const line = (id: string, content = 'Always squash merge.') =>
+    ({ id, content, tier: 'log' }) as const;
+  const seenAt = '2026-12-30T10:00:00.123Z';
+  const takes = (save: object) =>
+    saveBotMemorySchema.safeParse({ changed: [], added: [], removed: [], ...save }).success;
+
+  // What breaks this: one fact both changed and removed, where the order the
+  // API happens to read them in decides which of the two holds.
+  it('names each fact once', () => {
+    expect(takes({ added: [line(one)], removed: [{ id: two, seenAt }] })).toBe(true);
+    expect(takes({ changed: [{ ...line(one), seenAt }], removed: [{ id: one, seenAt }] })).toBe(
+      false,
+    );
+  });
+
+  it('refuses a line with no words, one too long, and a change that does not say what it was over', () => {
+    expect(takes({ added: [line(one, '  ')] })).toBe(false);
+    expect(takes({ added: [line(one, 'x'.repeat(BOT_MEMORY_FACT_MAX + 1))] })).toBe(false);
+    expect(takes({ changed: [line(one)] })).toBe(false);
   });
 });

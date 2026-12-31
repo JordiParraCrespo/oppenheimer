@@ -698,6 +698,35 @@ export const updateBotMemoryFactSchema = z
   );
 export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
 
+const memoryLineSchema = z.object({
+  id: uuidSchema,
+  content: memoryFactContentSchema,
+  tier: z.enum(BOT_MEMORY_TIERS),
+});
+const memoryLinesMax = <Line extends z.ZodType>(line: Line) =>
+  z.array(line).max(BOT_MEMORY_FACTS_MAX);
+
+/**
+ * `PATCH /bots/:id/memory`: the lines of the memory's document that the person
+ * touched, saved together or not at all. A changed or removed fact names the
+ * `updatedAt` it was read at (`seenAt`); an added one brings its own new id,
+ * so a save sent twice adds it once.
+ */
+export const saveBotMemorySchema = z
+  .object({
+    changed: memoryLinesMax(memoryLineSchema.extend({ seenAt: instantSchema })),
+    added: memoryLinesMax(memoryLineSchema),
+    removed: memoryLinesMax(z.object({ id: uuidSchema, seenAt: instantSchema })),
+  })
+  .refine(
+    ({ changed, added, removed }) => {
+      const ids = [...changed, ...added, ...removed].map((line) => line.id);
+      return new Set(ids).size === ids.length;
+    },
+    { params: { i18nKey: 'validation.invalid' } },
+  );
+export type SaveBotMemoryDto = z.infer<typeof saveBotMemorySchema>;
+
 /**
  * A bot's turn: one message of yours and what the bot did with it. `queued`
  * waits for the bot's turn before it; one turn per bot runs at a time.

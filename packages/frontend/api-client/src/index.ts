@@ -385,6 +385,7 @@ export type {
   RunHistoryResponseDto,
   RunStatusCountsResponseDto,
   RunTurnResponseDto,
+  SaveBotMemoryRequest,
   ScheduledMailPageMetaDto,
   ScheduledMailPageResponseDto,
   ScheduledMailResponseDto,

@@ -43,6 +43,8 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
   }
 
   static createNew(props: {
+    /** The id a client gave it, so a save it sends twice adds it once. */
+    id?: string;
     organizationId: string;
     botId: string;
     content: string;
@@ -51,7 +53,7 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
     scope?: BotMemoryScope;
   }): BotMemoryFactEntity {
     const fact = new BotMemoryFactEntity({
-      id: randomUUID(),
+      id: props.id ?? randomUUID(),
       props: {
         organizationId: props.organizationId,
         botId: props.botId,
