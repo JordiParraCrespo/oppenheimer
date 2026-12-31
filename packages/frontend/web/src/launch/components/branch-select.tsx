@@ -25,7 +25,6 @@ export function BranchSelect({
   onRetry,
   onQueryChange,
   more,
-  disabled,
   variant,
 }: {
   branches: ChipSelectOption[];
@@ -39,7 +38,6 @@ export function BranchSelect({
   onQueryChange?: (query: string) => void;
   /** How many branches the caller's page left out; said under the rows. */
   more?: number;
-  disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
 }) {
   const { t } = useTranslation();
@@ -59,7 +57,6 @@ export function BranchSelect({
       icon={<GitBranch />}
       loading={loading}
       loadingText={t('common.launch.branch.loading')}
-      disabled={disabled}
       variant={variant}
       aria-label={t('common.launch.branch.label')}
       placeholder={t('common.launch.branch.placeholder')}
