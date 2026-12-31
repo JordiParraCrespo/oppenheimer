@@ -8,12 +8,19 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { Some } from 'oxide.ts';
+import {
+  botGoalRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { goalSourceKey } from '../../domain/follow-ups/bot-goal.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
@@ -32,7 +39,34 @@ function open(objective = 'Triage the bugs'): BotGoalEntity {
   });
 }
 
-function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['origin'] = 'message') {
+/** The turn that calls the tool: one of a goal's continuations when `continues` names the goal. */
+function calling(continues: string | null, createdAt: Date): BotTurnEntity {
+  const queued = BotTurnEntity.queue({
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    requestedByUserId: 'owner-1',
+    provider: 'glm',
+    model: 'glm-5',
+    effort: null,
+    ...(continues && { origin: 'goal' as const, sourceKey: goalSourceKey(continues, 1) }),
+  });
+  return BotTurnEntity.create({ id: 'turn-1', createdAt, props: queued.getProps() });
+}
+
+/** A minute after `goal` was set: the person writing once it is there. */
+function minuteAfter(goal: BotGoalEntity): Date {
+  return Time.fromDate(goal.createdAt).add(Duration.minutes(1)).toDate();
+}
+
+/** A minute before `goal` was set: a turn still working when the person set it. */
+function minuteBefore(goal: BotGoalEntity): Date {
+  return Time.fromDate(goal.createdAt).subtract(Duration.minutes(1)).toDate();
+}
+
+function setup(
+  stored: BotGoalEntity | null = null,
+  turn = calling(null, stored ? minuteAfter(stored) : CALL_AT),
+) {
   const goals = {
     findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
     pause: vi.fn<BotGoalRepositoryPort['pause']>(async () => true),
@@ -45,6 +79,7 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
   };
   const factory = new BotGoalToolsFactory(
     botGoalRepositoryFake(goals),
+    botTurnRepositoryFake({ findForRun: async () => Some(turn) }),
     botGoalResolverFake(goalsOf),
     CALL_CLOCK,
   );
@@ -62,7 +97,7 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
     budget: new BotTurnBudget(),
     clock: CALL_CLOCK,
     credentialScopes: ['bots:read', 'bots:write'],
-    origin,
+    origin: turn.origin,
   };
   const definition = (name: string) => {
     const found = factory.definitions().find((candidate) => candidate.name === name);
@@ -117,7 +152,7 @@ describe('BotGoalToolsFactory', () => {
 
   it('only claims the goal met from its own turn, for the reviewer to check', async () => {
     const goal = open();
-    const { goals, goalsOf, call } = setup(goal, 'goal');
+    const { goals, goalsOf, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goalsOf.end).not.toHaveBeenCalled();
     expect(goal.claim).toBe('pnpm test exits 0');
@@ -127,7 +162,7 @@ describe('BotGoalToolsFactory', () => {
 
   it('pauses a blocked goal with its line, and cancels what waits, rather than ending it', async () => {
     const goal = open();
-    const { goals, goalsOf, call } = setup(goal, 'goal');
+    const { goals, goalsOf, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
     await call('end_goal', { outcome: 'blocked', reason: 'I need the deploy key' });
     expect(goalsOf.end).not.toHaveBeenCalled();
     expect(goal.paused).toMatchObject({
@@ -144,9 +179,34 @@ describe('BotGoalToolsFactory', () => {
   it('takes no claim on a paused goal', async () => {
     const goal = open();
     goal.pause('blocked', 'I need the deploy key', new Date());
-    const { goals, call } = setup(goal, 'goal');
+    const { goals, call } = setup(goal, calling(goal.id, minuteAfter(goal)));
     const result = await call('end_goal', { outcome: 'met', reason: 'pnpm test exits 0' });
     expect(goals.claim).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).toContain('paused');
+  });
+
+  // What breaks this: a turn of the goal the person just replaced, still
+  // working, whose end_goal pauses or ends the goal they set in its place.
+  it.each([
+    [
+      'a continuation of the goal it replaced',
+      (goal: BotGoalEntity) => calling('old', minuteAfter(goal)),
+    ],
+    [
+      'the turn that set the goal it replaced',
+      (goal: BotGoalEntity) => calling(null, minuteBefore(goal)),
+    ],
+  ])('leaves the goal alone for %s', async (_turn, turnOf) => {
+    for (const outcome of ['met', 'blocked']) {
+      const goal = open();
+      const { goals, goalsOf, call } = setup(goal, turnOf(goal));
+      const result = await call('end_goal', { outcome, reason: 'I need the deploy key' });
+      expect(JSON.stringify(result)).toContain('You have no goal to end.');
+      expect(goal.paused).toBeNull();
+      expect(goal.claim).toBeNull();
+      for (const write of [goals.pause, goals.claim, goalsOf.end, goalsOf.cancelWaiting]) {
+        expect(write).not.toHaveBeenCalled();
+      }
+    }
   });
 });
