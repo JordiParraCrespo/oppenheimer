@@ -106,4 +106,5 @@ export const BotsErrors = {
     code: 'BOTS_CLIENT_068',
     message: 'Not every bot group could be loaded',
   },
+  SAVE_MEMORY_FAILED: { code: 'BOTS_CLIENT_069', message: 'Failed to save the memory' },
 } as const satisfies Record<string, ErrorDefinition>;

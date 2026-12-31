@@ -106,6 +106,7 @@ export function botMemoryFactRepositoryFake(
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveTogether: vi.fn(answers.saveTogether ?? fake.unexpected('saveTogether')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     clear: vi.fn(answers.clear ?? fake.unexpected('clear')),
     findPageForBot: vi.fn(answers.findPageForBot ?? fake.unexpected('findPageForBot')),

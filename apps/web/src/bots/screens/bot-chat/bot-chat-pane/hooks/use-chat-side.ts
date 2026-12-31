@@ -1,11 +1,11 @@
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { useRef, useState } from 'react';
+import type { BotFile } from '../../../../lib/document-files';
 
 /** What stands beside the chat in the activity panel's place. */
 export type ChatSideView =
   | { kind: 'feed' }
   | { kind: 'session'; sessionId: string }
-  | { kind: 'file'; file: BotDocumentName; full: boolean };
+  | { kind: 'file'; file: BotFile; full: boolean };
 
 /**
  * What opens beside the chat in the activity panel's place, the activity feed,
@@ -31,9 +31,9 @@ export function useChatSide() {
     view,
     openFeed: () => open({ kind: 'feed' }),
     openSession: (sessionId: string) => open({ kind: 'session', sessionId }),
-    openFile: (file: BotDocumentName) => open({ kind: 'file', file, full: false }),
+    openFile: (file: BotFile) => open({ kind: 'file', file, full: false }),
     /** Another file in the editor that is open; what opened the editor stays its way back. */
-    switchFile: (file: BotDocumentName) =>
+    switchFile: (file: BotFile) =>
       setView((now) => (now?.kind === 'file' ? { ...now, file } : now)),
     setFull: (full: boolean) => setView((now) => (now?.kind === 'file' ? { ...now, full } : now)),
     close: () => {

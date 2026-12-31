@@ -8,6 +8,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
+import { DOCUMENT_HEADING, DOCUMENT_TITLE } from './document-headings';
 
 /** How far one level of a list stands in, and so the width of its bullet or number. */
 const INDENT_PX = 22;
@@ -19,8 +20,8 @@ const PARSE_MS = 60;
  * console's classes lose to it without.
  */
 const HEADING_LINES: Record<string, string> = {
-  ATXHeading1: 'text-h2 font-semibold',
-  ATXHeading2: 'pt-4! text-[19px] leading-[1.3] font-semibold tracking-tight',
+  ATXHeading1: DOCUMENT_TITLE,
+  ATXHeading2: `pt-4! ${DOCUMENT_HEADING}`,
   ATXHeading3: 'pt-2! text-body font-semibold',
   ATXHeading4: 'pt-2! text-body font-semibold',
   ATXHeading5: 'pt-2! text-body font-semibold',

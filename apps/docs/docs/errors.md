@@ -925,6 +925,7 @@ history, and what it remembers, kept in the API; its turns run on its home host.
 | `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
 | `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
 | `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
+| `BOTS_057` <a id="bots_057" />       | The memory was changed since it was loaded | 409  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -941,7 +942,8 @@ the save was stale, the problem's `revision` extension is the revision that is
 current now. Reload and save again.
 
 `BOTS_009` is a fact added by hand to a bot that already keeps 500, both tiers
-together. Forget one first. A bot saving through `remember` is not refused: its
+together, or a save of the memory's document that would leave it with more. Forget
+one first. A bot saving through `remember` is not refused: its
 oldest log fact makes room, and only a memory of profile facts alone is full.
 
 `BOTS_010` is a model id the bot's provider does not offer
@@ -1020,7 +1022,7 @@ caller's workspace. `BOTS_039` is a name another of the bot's skills has: a
 skill's name is its slash command, so rename one of them. `BOTS_040` is a
 skill past the bot's fifty: delete one first.
 
-`BOTS_041` is an undo of a bot's dream (Settings → Memory) when its memory was
+`BOTS_041` is an undo of a bot's dream when its memory was
 never dreamed, or its latest dream was undone already: only the latest can be.
 
 `BOTS_042` is a delete of a bot that answers you on a Telegram bot. Choose
@@ -1071,6 +1073,12 @@ host that could not be read: offline, a runner from before the tab, or no
 answer in time; its `reason` extension says which. Listing the home
 (`GET /bots/:id/computer`) answers an offline or older host as a `state`
 instead, and `BOTS_056` only when the host did not answer in time.
+
+`BOTS_057` is `PATCH /bots/:id/memory`, the memory saved as one document, over a
+fact that was changed or forgotten since its `seenAt`, or that this bot does not
+keep: one another of your bots shares is changed on that bot. Nothing of the save
+was written; the problem's `factIds` extension names the facts. Read the memory again,
+and send the save with what they say now.
 
 ## Voice
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
+import { MODEL_PROVIDER_KEYS_MAX, type SaveBotMemoryDto } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
@@ -46,6 +46,7 @@ import { BotEntity } from '../domain/bot.entity';
 import { userActor } from '../domain/bot.types';
 import { BotDocumentEntity } from '../domain/documents/bot-document.entity';
 import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { factsNamedBy, memoryWritesOf } from '../domain/memory/memory-save.policy';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
@@ -620,6 +621,170 @@ describe('bots (integration)', () => {
     expect((await memory.findAll(scope(), bot.id)).map((fact) => fact.content)).toEqual(['uno']);
     await memory.clear(bot);
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
+  });
+
+  // What breaks this: a save of the memory's document that lands in part, that
+  // writes over a line the bot changed meanwhile, or takes away one it added.
+  it('saves the lines of the memory’s document together, or none of them', async () => {
+    const bot = await create('Ana');
+    const fact = (content: string) =>
+      BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content,
+        actor: { kind: 'bot' },
+      });
+    for (const each of ['one', 'two', 'three']) await memory.insert(fact(each), 10);
+    const read = () => memory.findAll(scope(), bot.id);
+    const [, two, one] = await read();
+    const by = { organizationId, botId: bot.id, actor: userActor(userId) };
+    const run = (lines: Partial<SaveBotMemoryDto>, max = 10) => {
+      const save = { changed: [], added: [], removed: [], ...lines };
+      return memory.saveTogether(bot, factsNamedBy(save), max, (kept) =>
+        memoryWritesOf(save, kept, by),
+      );
+    };
+    const added = ['four', 'five', 'six'].map((content) => ({
+      id: randomUUID(),
+      content,
+      tier: 'log' as const,
+    }));
+    const edit = {
+      changed: [
+        { id: one.id, content: 'uno', tier: one.tier, seenAt: one.updatedAt.toISOString() },
+      ],
+      added,
+      removed: [{ id: two.id, seenAt: two.updatedAt.toISOString() }],
+    };
+    expect(await run(edit, 4)).toBe('full');
+    expect((await read()).map((each) => each.content)).toEqual(['three', 'two', 'one']);
+    expect(await run(edit, 5)).toBe('saved');
+    const after = await read();
+    // The new lines in the order they were written in, though they share the instant.
+    expect(after.map((each) => [each.content, each.tier, each.source])).toEqual([
+      ['four', 'log', 'user'],
+      ['five', 'log', 'user'],
+      ['six', 'log', 'user'],
+      ['three', 'profile', 'bot'],
+      ['uno', 'profile', 'user'],
+    ]);
+    expect(after[4].updatedAt.getTime()).toBeGreaterThan(one.updatedAt.getTime());
+    // The same save again, its answer lost.
+    expect(await run({ ...edit, removed: [] }, 5)).toBe('saved');
+    expect(await read()).toHaveLength(5);
+    // `one` as it was first read: the whole save is refused, its new line with it.
+    expect(
+      await run({
+        changed: [{ ...edit.changed[0], content: 'ein' }],
+        added: [{ id: randomUUID(), content: 'seven', tier: 'log' }],
+      }),
+    ).toEqual({ conflicts: [one.id] });
+    expect((await read()).map((each) => each.content)).toEqual([
+      'four',
+      'five',
+      'six',
+      'three',
+      'uno',
+    ]);
+  });
+
+  it('moves a fact to the other part as whose it was', async () => {
+    const bot = await create('Ana');
+    const fact = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bot.id,
+      content: 'Staging is devbox.',
+      actor: { kind: 'bot' },
+      scope: 'person',
+    });
+    await memory.insert(fact, 10);
+    await memory.saveTogether(bot, [fact.id], 10, ([kept]) => {
+      kept.edit({ content: kept.content, tier: 'log' }, userActor(userId));
+      return { added: [], edited: [kept], removed: [] };
+    });
+    expect((await memory.findOneById(scope(), bot.id, fact.id)).unwrap()).toMatchObject({
+      tier: 'log',
+      source: 'bot',
+      scope: 'person',
+    });
+  });
+
+  // What breaks this: the row locks gone, so a save decides on words that an edit under way is changing.
+  it('waits for an edit of a fact it is saving, and never passes the cap beside an insert', async () => {
+    const bot = await create('Ana');
+    const fact = (content: string) =>
+      BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content,
+        actor: { kind: 'bot' },
+      });
+    const first = fact('one');
+    await memory.insert(first, 10);
+    const read: string[] = [];
+    let saving: Promise<unknown> = Promise.resolve();
+    await dataSource.transaction(async (manager) => {
+      await manager.query(`UPDATE bot_memory_fact SET content = 'elsewhere' WHERE id = $1`, [
+        first.id,
+      ]);
+      saving = memory.saveTogether(bot, [first.id], 10, ([kept]) => {
+        read.push(kept.content);
+        return { added: [], edited: [], removed: [] };
+      });
+      // Long enough for a save that does not wait to have read the old words.
+      await manager.query('SELECT pg_sleep(0.3)');
+    });
+    await saving;
+    expect(read).toEqual(['elsewhere']);
+
+    const outcomes = await Promise.all([
+      memory.insert(fact('two'), 2),
+      memory.saveTogether(bot, [], 2, () => ({ added: [fact('three')], edited: [], removed: [] })),
+    ]);
+    expect(outcomes.filter((outcome) => outcome === 'full')).toHaveLength(1);
+    expect(await memory.findAll(scope(), bot.id)).toHaveLength(2);
+  });
+
+  it('refuses a new line whose id another bot’s fact has, and says no more', async () => {
+    const [ana, bea] = [await create('Ana'), await create('Bea')];
+    const line = (botId: string, id?: string) =>
+      BotMemoryFactEntity.createNew({
+        id,
+        organizationId,
+        botId,
+        content: 'Taken.',
+        actor: { kind: 'bot' },
+      });
+    const theirs = line(bea.id);
+    await memory.insert(theirs, 10);
+    expect(
+      await memory.saveTogether(ana, [theirs.id], 10, () => ({
+        added: [line(ana.id, theirs.id)],
+        edited: [],
+        removed: [],
+      })),
+    ).toEqual({ conflicts: [theirs.id] });
+  });
+
+  it('never writes a fact of another bot through a save of this one', async () => {
+    const [ana, bea] = [await create('Ana'), await create('Bea')];
+    const theirs = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bea.id,
+      content: 'Bea keeps this.',
+      actor: { kind: 'bot' },
+    });
+    await memory.insert(theirs, 10);
+    theirs.edit({ content: 'Taken.' }, userActor(userId));
+    const handed: string[] = [];
+    await memory.saveTogether(ana, [theirs.id], 10, (kept) => {
+      handed.push(...kept.map((fact) => fact.id));
+      return { added: [], edited: [theirs], removed: [theirs.id] };
+    });
+    expect(handed).toEqual([]);
+    expect((await memory.findOneById(scope(), bea.id, theirs.id)).unwrap().content).toBe(
+      'Bea keeps this.',
+    );
   });
 
   it('keeps both of two edits of a fact made from the same copy: its words and its tier', async () => {

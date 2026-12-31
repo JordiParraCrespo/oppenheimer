@@ -1,20 +1,16 @@
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
-  Skeleton,
 } from '@oppenheimer/design-system-web';
 import { Ellipsis } from '@oppenheimer/design-system-web/icons';
-import { QueryState } from '@oppenheimer/frontend-web';
 import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** What else can be done with the file: give up what was typed, and read an earlier revision. */
+/** What else can be done with the file: give up what was typed, then what is the file's own. */
 export function BotFileMenu({
   trigger,
   onDiscard,
@@ -23,7 +19,7 @@ export function BotFileMenu({
   trigger: Ref<HTMLButtonElement>;
   /** Absent while there is nothing to give up, or no way to. */
   onDiscard?: () => void;
-  /** The file's revisions. */
+  /** What the file has of its own. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -48,16 +44,7 @@ export function BotFileMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('bots.chat.file.revisions')}</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <QueryState>
-          <QueryState.Pending>
-            <Skeleton shape="sm" className="m-2.5 h-3 w-40" />
-          </QueryState.Pending>
-          <QueryState.Error fallback={t('bots.settings.instructions.historyFailed')} />
-          <QueryState.Data>{children}</QueryState.Data>
-        </QueryState>
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

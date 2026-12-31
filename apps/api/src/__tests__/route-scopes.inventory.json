@@ -232,6 +232,7 @@
   "PATCH /v1/automations/:id": ["automations:write"],
   "PATCH /v1/bot-groups/:id": ["bots:write"],
   "PATCH /v1/bots/:id": ["bots:write"],
+  "PATCH /v1/bots/:id/memory": ["bots:write"],
   "PATCH /v1/bots/:id/memory/:factId": ["bots:write"],
   "PATCH /v1/bots/:id/routines/:routineId": ["automations:write"],
   "PATCH /v1/bots/:id/skills/:skillId": ["bots:write"],

@@ -2,7 +2,7 @@ import { Button, FileEditor } from '@oppenheimer/design-system-web';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import { type ComponentProps, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DOCUMENT_FILE } from '../../../lib/document-files';
+import { BOT_FILE_NAME } from '../../../lib/document-files';
 import { BotFileBar } from './bot-file-bar';
 import type { BotFileEditor as Editor } from './bot-file-editor/bot-file-editor';
 import { BotFileEditorSkeleton } from './bot-file-editor/bot-file-editor-skeleton';
@@ -17,7 +17,7 @@ export function BotFileBeside(props: ComponentProps<typeof Editor>) {
   const { t } = useTranslation();
   const { file, botName, sidebarToggle, onClose } = props;
   return (
-    <FileEditor aria-label={DOCUMENT_FILE[file]}>
+    <FileEditor aria-label={BOT_FILE_NAME[file]}>
       <QueryState>
         <QueryState.Pending>
           <BotFileEditorSkeleton
