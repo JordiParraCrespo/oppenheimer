@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WHATSAPP_CHAT_ID_MAX, WHATSAPP_CHAT_KINDS } from '../schemas/whatsapp.schema.js';
+import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX } from '../schemas/whatsapp.schema.js';
 import { wireInstant } from './formats.js';
 import { REASON_MAX_CHARS } from './free-text.js';
 import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
@@ -37,7 +37,7 @@ export const WHATSAPP_MESSAGE_ID_MAX_CHARS = 128;
 export const WHATSAPP_QR_MAX_CHARS = 1024;
 
 /** A WhatsApp JID (`34600111222@s.whatsapp.net`, `1203…@g.us`). A fresh schema per use. */
-const jid = () => z.string().min(3).max(WHATSAPP_CHAT_ID_MAX);
+const jid = () => z.string().min(3).max(WHATSAPP_JID_MAX);
 
 /** A name WhatsApp gives a chat or a person: a push name, a contact, a group subject. */
 const displayName = () => z.string().min(1).max(200);

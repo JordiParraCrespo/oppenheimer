@@ -57,7 +57,10 @@ export const featureFlagConfigResponseSchema = z
       .meta({ description: 'The master switch. Off serves the default to everyone.' }),
     rules: z.array(flagRuleSchema).meta({ description: 'Ordered; the first match decides.' }),
     fallthrough: flagServeSchema.meta({ description: 'Served when enabled and no rule matched.' }),
-    updatedBy: z.string().nullable(),
+    updatedBy: z
+      .string()
+      .nullable()
+      .meta({ description: 'The account that last changed it; null until somebody has.' }),
     updatedAt: instantSchema,
   })
   .meta({ id: 'FeatureFlagConfigResponseDto' });

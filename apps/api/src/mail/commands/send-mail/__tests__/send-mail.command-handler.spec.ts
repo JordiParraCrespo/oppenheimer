@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
-import type { MailPlan } from '@oppenheimer/shared';
+import { MAIL_SUBJECT_MAX, type MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
@@ -150,6 +150,16 @@ describe('SendMailCommandHandler', () => {
     expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g1', sentAt: NOW }),
     );
+  });
+
+  // What breaks it: a subject longer than its column, refused by the database after the approval.
+  it('records the subject up to the 998 characters its column holds', async () => {
+    const { send, sends } = setup();
+
+    await send({ ...PLAN, subject: 's'.repeat(MAIL_SUBJECT_MAX + 1) });
+
+    const [claim] = sends.claimUnderCap.mock.calls[0];
+    expect(claim.subject).toBe('s'.repeat(998));
   });
 
   it('answers a retried approval with the same send, and never sends it again', async () => {

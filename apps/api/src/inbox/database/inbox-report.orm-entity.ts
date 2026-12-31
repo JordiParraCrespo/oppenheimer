@@ -1,7 +1,11 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
+  INBOX_REPORT_ANSWER_MAX,
+  INBOX_REPORT_BODY_MAX,
+  INBOX_REPORT_IMAGES_MAX,
   INBOX_REPORT_LINK_MAX,
   INBOX_REPORT_SOURCE_MAX,
+  INBOX_REPORT_STATUSES,
   INBOX_REPORT_TITLE_MAX,
 } from '@oppenheimer/shared';
 import {
@@ -24,17 +28,17 @@ import type { StoredInboxReportImage } from '../domain/inbox-report.entity';
 @Index('IDX_inbox_report_answered_by', ['answeredByUserId'], {
   where: '"answeredByUserId" IS NOT NULL',
 })
-@Check('CHK_inbox_report_status', `"status" IN ('open', 'answered')`)
+@Check('CHK_inbox_report_status', `"status" IN (${sqlList(INBOX_REPORT_STATUSES)})`)
 @Check('CHK_inbox_report_title', `char_length("title") > 0`)
-@Check('CHK_inbox_report_body', `char_length("body") <= 4000`)
+@Check('CHK_inbox_report_body', `char_length("body") <= ${INBOX_REPORT_BODY_MAX}`)
 @Check('CHK_inbox_report_link', `"link" IS NULL OR char_length("link") > 0`)
 @Check(
   'CHK_inbox_report_images',
-  `jsonb_typeof("images") = 'array' AND jsonb_array_length("images") <= 4`,
+  `jsonb_typeof("images") = 'array' AND jsonb_array_length("images") <= ${INBOX_REPORT_IMAGES_MAX}`,
 )
 @Check(
   'CHK_inbox_report_answer',
-  `("status" = 'answered') = ("answer" IS NOT NULL) AND ("status" = 'answered') = ("answeredAt" IS NOT NULL) AND ("answer" IS NULL OR char_length("answer") BETWEEN 1 AND 2000) AND ("answeredAt" IS NULL OR isfinite("answeredAt"))`,
+  `("status" = 'answered') = ("answer" IS NOT NULL) AND ("status" = 'answered') = ("answeredAt" IS NOT NULL) AND ("answer" IS NULL OR char_length("answer") BETWEEN 1 AND ${INBOX_REPORT_ANSWER_MAX}) AND ("answeredAt" IS NULL OR isfinite("answeredAt"))`,
 )
 export class InboxReportOrmEntity {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_inbox_report' })

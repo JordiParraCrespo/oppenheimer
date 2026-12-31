@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 
 /**
  * Someone who is not the number's owner wrote in a chat the number allows,
@@ -15,7 +16,7 @@ export class WhatsappContactWroteDomainEvent extends DomainEvent {
   readonly accountId: string;
   /** The allowed chat, as its JID: a person's or a group's. */
   readonly chatId: string;
-  readonly chatKind: 'direct' | 'group';
+  readonly chatKind: WhatsappChatKind;
   readonly chatName: string | null;
   /** Who wrote it, as their JID, and the name WhatsApp shows for them. */
   readonly senderId: string;

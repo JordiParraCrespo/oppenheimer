@@ -2,7 +2,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
+import { MAIL_SENDS_PER_DAY, MAIL_SUBJECT_MAX } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
 import {
@@ -62,7 +62,7 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
       kind: plan.kind,
       accountEmail: connection.accountEmail,
       recipients: [...plan.to, ...plan.cc, ...plan.bcc],
-      subject: plan.subject.slice(0, 998),
+      subject: plan.subject.slice(0, MAIL_SUBJECT_MAX),
     });
     const claim = await this.sends.claimUnderCap(
       send,

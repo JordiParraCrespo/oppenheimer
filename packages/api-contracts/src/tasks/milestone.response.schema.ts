@@ -8,13 +8,14 @@ export const milestoneResponseSchema = z
     projectId: uuidSchema,
     name: z.string().meta({ example: 'Ship XRP Mobile 2.0 to TestFlight' }),
     startDate: calendarDateSchema.nullable().optional().meta({
-      description: 'The day it starts; on or before `targetDate` when both are set.',
+      description:
+        'The day it starts; on or before `targetDate` when both are set. Null when none is set.',
       example: '2026-10-01',
     }),
     targetDate: calendarDateSchema
       .nullable()
       .optional()
-      .meta({ description: 'The day it ends.', example: '2026-11-01' }),
+      .meta({ description: 'The day it ends. Null when none is set.', example: '2026-11-01' }),
     doneCount: z.number().meta({ description: 'Its tasks that are Done.' }),
     totalCount: z.number().meta({ description: 'All its tasks.' }),
     version: z.number().meta({

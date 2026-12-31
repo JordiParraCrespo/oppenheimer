@@ -14,8 +14,16 @@ export const calendarEventResponseSchema = z
     notes: z.string().meta({ description: 'Empty for Google’s events, which are read-only here.' }),
     date: calendarDateSchema.meta({ example: '2026-10-07' }),
     allDay: z.boolean(),
-    startTime: z.string().nullable().optional().meta({ example: '09:30' }),
-    endTime: z.string().nullable().optional().meta({ example: '10:00' }),
+    startTime: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Local time, `HH:MM`; null for an all-day event.', example: '09:30' }),
+    endTime: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Local time, `HH:MM`; null for an all-day event.', example: '10:00' }),
     busy: z.boolean().meta({ description: 'Busy, or free time drawn muted.' }),
     url: z.string().nullable().optional().meta({
       description: 'Where a Google event opens in Google Calendar; null for a personal one.',

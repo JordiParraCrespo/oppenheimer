@@ -15,7 +15,11 @@ import {
   SlackTokenRefusedError,
   SlackUnavailableError,
 } from '../application/slack-errors.factory';
-import type { SlackIdentity } from '../domain/slack-account.entity';
+import {
+  SLACK_BOT_NAME_MAX,
+  SLACK_TEAM_NAME_MAX,
+  type SlackIdentity,
+} from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
 import type {
   SlackAppAccess,
@@ -37,6 +41,8 @@ const UNSCOPED_TTL_SECONDS = Duration.hours(1).toSeconds();
 const REACTION_TIMEOUT_MS = 3_000;
 /** What `reactions.add` and `reactions.remove` answer when the message already is as asked. */
 const REACTION_SETTLED = new Set(['already_reacted', 'no_reaction']);
+/** The most characters read of a channel's name. */
+const CHANNEL_NAME_MAX = 200;
 /** A bot's answers come a few at a time; a burst past twenty waiting answers `SLACK_007`. */
 const LIMITS = { maxInFlight: 8, maxQueued: 20, maxWaitMs: 5_000 };
 /**
@@ -125,9 +131,9 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     }
     return {
       teamId,
-      teamName: (textOf(body.team) ?? teamId).slice(0, 200),
+      teamName: (textOf(body.team) ?? teamId).slice(0, SLACK_TEAM_NAME_MAX),
       botUserId,
-      botName: (textOf(body.user) ?? botUserId).slice(0, 200),
+      botName: (textOf(body.user) ?? botUserId).slice(0, SLACK_BOT_NAME_MAX),
     };
   }
 
@@ -254,7 +260,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     if (!id) return null;
     return {
       id,
-      name: textOf(channel.name)?.slice(0, 200) ?? null,
+      name: textOf(channel.name)?.slice(0, CHANNEL_NAME_MAX) ?? null,
       isMember: channel.is_member === true,
       isArchived: channel.is_archived === true,
       isChannel: channel.is_im !== true && channel.is_mpim !== true,
@@ -269,7 +275,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     timeoutMs = TIMEOUT_MS,
     encoding: 'json' | 'form' = 'json',
   ): Promise<Record<string, unknown>> {
-    const url = `${this.configService.get<string>('slack.apiUrl') ?? 'https://slack.com/api'}/${method}`;
+    const url = `${this.configService.getOrThrow<string>('slack.apiUrl')}/${method}`;
     const form = encoding === 'form';
     let text: string;
     try {

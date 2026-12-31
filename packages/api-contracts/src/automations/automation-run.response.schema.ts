@@ -30,16 +30,30 @@ export const runTurnResponseSchema = z
       'cancelled',
       'expired',
     ]),
-    exitCode: z.number().nullable().optional(),
-    result: z.string().nullable().optional().meta({ description: 'The agent’s final message.' }),
-    failureDetail: z.string().nullable().optional(),
-    costUsd: z.number().nullable().optional().meta({ description: 'The agent’s own estimate.' }),
+    exitCode: z.number().nullable().optional().meta({
+      description:
+        'The agent’s exit code; null until its end is reported with one, which a turn typed into the terminal never is.',
+    }),
+    result: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'The agent’s final message. Null when none was reported.' }),
+    failureDetail: z.string().nullable().optional().meta({
+      description:
+        'What went wrong in the session; null when nothing did, or no detail was reported.',
+    }),
+    costUsd: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The agent’s own estimate. Null when it reported none.' }),
     permissionDenials: z.number(),
     prompt: z
       .string()
       .nullable()
       .optional()
-      .meta({ description: 'The prompt the agent was given.' }),
+      .meta({ description: 'The prompt the agent was given. Null when it was not recorded.' }),
   })
   .meta({ id: 'RunTurnResponseDto' });
 
@@ -60,28 +74,53 @@ export const automationRunResponseSchema = z
     outcome: z
       .enum(AUTOMATION_RUN_OUTCOMES)
       .meta({ description: 'What became of the firing before a session.' }),
-    skipReason: z.enum(AUTOMATION_SKIP_REASONS).nullable().optional(),
+    skipReason: z
+      .enum(AUTOMATION_SKIP_REASONS)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why it was skipped; null when it was not.' }),
     cause: z.enum(AUTOMATION_RUN_CAUSES),
     causeSummary: runCauseResponseSchema,
     title: z.string().meta({ example: 'Review #124 · Harden API config loading' }),
-    sessionId: uuidSchema.nullable().optional(),
-    branch: z.string().nullable().optional().meta({ description: 'The session’s working branch.' }),
+    sessionId: uuidSchema.nullable().optional().meta({
+      description:
+        'The session it started; null while queued, when it started none, and for a bot routine’s run.',
+    }),
+    branch: z.string().nullable().optional().meta({
+      description:
+        'The session’s working branch. Null while it has no checkout, and for a run with no session.',
+    }),
     revisionNumber: z.number(),
     agent: z
       .string()
       .nullable()
       .meta({ description: 'Null for a bot routine’s run: the bot’s own provider runs it.' }),
-    model: z.string().nullable().optional(),
+    model: z.string().nullable().optional().meta({
+      description:
+        'The model its revision names; null for the agent’s default, and for a bot routine’s run.',
+    }),
     hostId: uuidSchema
       .nullable()
       .meta({ description: 'Null for a bot routine’s run, which starts no session.' }),
     createdAt: instantSchema,
-    scheduledFor: instantSchema.nullable().optional(),
-    dispatchedAt: instantSchema.nullable().optional(),
-    startedAt: instantSchema.nullable().optional(),
-    endedAt: instantSchema.nullable().optional(),
+    scheduledFor: instantSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The slot it was due at; null when no schedule fired it.' }),
+    dispatchedAt: instantSchema.nullable().optional().meta({
+      description: 'When it started its session or its bot’s turn; null while it has not.',
+    }),
+    startedAt: instantSchema.nullable().optional().meta({
+      description: 'When the agent began; null until it has, and for a run with no session.',
+    }),
+    endedAt: instantSchema.nullable().optional().meta({
+      description: 'When the agent finished; null until it has, and for a run with no session.',
+    }),
     durationMs: z.number().nullable().optional().meta({ description: 'Milliseconds, once ended.' }),
-    turn: runTurnResponseSchema.nullable().optional(),
+    turn: runTurnResponseSchema.nullable().optional().meta({
+      description:
+        'What the agent made of the prompt; null until its session has a turn, and for a run with no session.',
+    }),
   })
   .meta({ id: 'AutomationRunResponseDto' });
 

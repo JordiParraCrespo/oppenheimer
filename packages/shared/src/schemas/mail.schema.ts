@@ -145,6 +145,9 @@ export function mailAttachmentKey(file: MailPlanAttachment): string {
     : `chat:${file.attachmentId}`;
 }
 
+/** The longest subject a message has: the most characters RFC 5322 lets one line of a message hold. */
+export const MAIL_SUBJECT_MAX = 998;
+
 /** The longest body a plan holds; a draft's longer body is cut for its card and sent whole. */
 export const MAIL_PLAN_BODY_MAX = 100_000;
 

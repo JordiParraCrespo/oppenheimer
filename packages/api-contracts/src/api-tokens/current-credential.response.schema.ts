@@ -29,6 +29,9 @@ export const currentCredentialResponseSchema = z
     organizationIds: z.array(z.string()).nullable().meta({
       description: 'Organizations the credential is restricted to, or null when unrestricted.',
     }),
-    expiresAt: instantSchema.nullable(),
+    expiresAt: instantSchema.nullable().meta({
+      description:
+        'When the credential stops working; null for a browser session, and for a token that never expires.',
+    }),
   })
   .meta({ id: 'CurrentCredentialResponseDto' });

@@ -53,8 +53,11 @@ export const ICE_SERVER_URL_MAX_CHARS = 256;
 /** The runner's key for a message it holds until the control plane has stored it. */
 export const OUTBOX_KEY_MAX_CHARS = 256;
 
+/** The longest code of an error catalog. */
+export const CATALOG_CODE_MAX = 32;
+
 /** A code of an error catalog (`SESS_003`, `DOCTOR_033`), so a client can word it. */
-export const catalogCodeSchema = z.string().min(1).max(32);
+export const catalogCodeSchema = z.string().min(1).max(CATALOG_CODE_MAX);
 
 /**
  * An **attachment** is one PTY on one window for one browser connection. It is

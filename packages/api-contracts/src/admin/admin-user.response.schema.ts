@@ -7,11 +7,20 @@ export const adminUserResponseSchema = z
     id: z.string(),
     email: z.string(),
     name: z.string(),
-    role: z.string().nullable().meta({ description: 'Global role name(s).' }),
+    role: z
+      .string()
+      .nullable()
+      .meta({ description: 'Global role name(s). Null for an account with none.' }),
     emailVerified: z.boolean(),
     banned: z.boolean(),
-    banReason: z.string().nullable(),
-    banExpires: instantSchema.nullable(),
+    banReason: z
+      .string()
+      .nullable()
+      .meta({ description: 'Why the account is banned; null when it is not.' }),
+    banExpires: instantSchema.nullable().meta({
+      description:
+        'When the ban ends; null when the account is not banned, and for a ban with no end.',
+    }),
     createdAt: instantSchema,
   })
   .meta({ id: 'AdminUserResponseDto' });
@@ -20,8 +29,14 @@ export const adminUserListResponseSchema = z
   .object({
     users: z.array(adminUserResponseSchema),
     total: z.number(),
-    limit: z.number().nullable(),
-    offset: z.number().nullable(),
+    limit: z
+      .number()
+      .nullable()
+      .meta({ description: 'The `limit` asked for; null when none was.' }),
+    offset: z
+      .number()
+      .nullable()
+      .meta({ description: 'The `offset` asked for; null when none was, or it was 0.' }),
   })
   .meta({ id: 'AdminUserListResponseDto' });
 
@@ -34,8 +49,14 @@ export const adminSessionResponseSchema = z
     // returning it would let this read-only listing hand out the means to
     // impersonate any device. Revocation works by session id server-side.
     expiresAt: instantSchema,
-    ipAddress: z.string().nullable(),
-    userAgent: z.string().nullable(),
+    ipAddress: z
+      .string()
+      .nullable()
+      .meta({ description: 'The address the sign-in came from; null when none was recorded.' }),
+    userAgent: z
+      .string()
+      .nullable()
+      .meta({ description: 'The browser or app that signed in; null when none was recorded.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'AdminSessionResponseDto' });

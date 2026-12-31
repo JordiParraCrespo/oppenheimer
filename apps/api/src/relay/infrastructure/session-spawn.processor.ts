@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError, loggedStack } from '@oppenheimer/backend-core';
-import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
+import { DETAIL_MAX_CHARS, type SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type { SessionSpawnPort } from '../../sessions/application/launch/session-spawn.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
@@ -34,7 +34,7 @@ export class SessionSpawnProcessor {
           type: 'command.failed',
           commandId: ask.requestId,
           code: error.code,
-          detail: (error.detail ?? error.message).slice(0, 500),
+          detail: (error.detail ?? error.message).slice(0, DETAIL_MAX_CHARS),
         });
         return;
       }

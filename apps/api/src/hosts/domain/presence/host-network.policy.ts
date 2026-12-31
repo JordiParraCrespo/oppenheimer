@@ -1,8 +1,5 @@
 import type { HostNetwork } from '../inventory/host-metadata.types';
 
-/** An IPv4 address written as IPv6, `::ffff:203.0.113.7`: the same machine under another name. */
-export const IPV4_MAPPED_ADDRESS = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
-
 /**
  * Whether a host's network move is worth an email to its owner: only a change
  * of **country** or

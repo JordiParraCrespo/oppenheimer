@@ -6,6 +6,9 @@ import { isWhatsappVoiceNote } from './whatsapp-voice-note.policy';
 /** What the owner's message asks of the chat's bot. `help` is answered with a fixed line. */
 export type WhatsappOwnerCommand = 'message' | 'new' | 'stop' | 'help';
 
+/** Those that reach the bot: `/help` is answered with a fixed line and wakes nothing. */
+export type WhatsappWakingCommand = Exclude<WhatsappOwnerCommand, 'help'>;
+
 /**
  * What a message a linked number received comes to:
  *

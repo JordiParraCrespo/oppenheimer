@@ -51,6 +51,7 @@ export class ConfirmWhatsappOwnerHttpController {
   @ApiOperation({
     summary: 'Confirm your own number with the code it received',
     description:
+      // allow(limit-in-text): the sentence spells the ten minutes of `WHATSAPP_OWNER_CODE_TTL_MINUTES` as a word, which no constant holds.
       'Enters the six-digit code the linked number sent to the caller’s own number. The right code, within ten minutes, makes that number the owner: the only one this number answers, in its own chat. Five wrong codes lock it until a new one is asked for.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })

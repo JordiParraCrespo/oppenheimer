@@ -21,19 +21,21 @@ export const whatsappAccountResponseSchema = z
       description: 'The paired number’s JID, once paired.',
       example: '34600111222@s.whatsapp.net',
     }),
-    displayName: z
-      .string()
-      .nullable()
-      .meta({ description: 'The paired account’s own WhatsApp name.' }),
+    displayName: z.string().nullable().meta({
+      description: 'The paired account’s own WhatsApp name. Null until its host has reported it.',
+    }),
     qr: z.string().nullable().meta({
       description:
         'While pairing, the QR code’s text, to draw and scan from the phone’s Linked devices.',
     }),
-    qrExpiresAt: instantSchema.nullable(),
-    statusReason: z
-      .string()
-      .nullable()
-      .meta({ description: 'Why the device is logged out or unlinked, in the host’s words.' }),
+    qrExpiresAt: instantSchema.nullable().meta({
+      description:
+        'When the QR code stops working; null while there is none to scan, and when the host gave no time.',
+    }),
+    statusReason: z.string().nullable().meta({
+      description:
+        'Why the device is logged out or unlinked, in the host’s words. Null when the host gave no reason.',
+    }),
     disconnectedAt: instantSchema.nullable().meta({
       description:
         'When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.',
@@ -48,12 +50,13 @@ export const whatsappAccountResponseSchema = z
       example: '+34600111222',
     }),
     ownerPendingNumber: z.string().nullable().meta({
-      description: 'The number a code was sent to, waiting for the code to be entered.',
+      description:
+        'The number a code was sent to, waiting for the code to be entered. Null while no code is waiting.',
       example: '+34600111222',
     }),
     ownerCodeExpiresAt: instantSchema
       .nullable()
-      .meta({ description: 'When the waiting code stops working.' }),
+      .meta({ description: 'When the waiting code stops working. Null while no code is waiting.' }),
     ownerMovedAt: instantSchema.nullable().meta({
       description:
         'When WhatsApp said the owner’s number moved to another phone since they were last confirmed: their messages are held and nothing is sent to them until they confirm it is them (`POST …/owner/trust`). Null while it has not.',

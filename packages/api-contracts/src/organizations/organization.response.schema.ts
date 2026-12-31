@@ -7,11 +7,11 @@ export const organizationResponseSchema = z
     id: z.string(),
     name: z.string(),
     slug: z.string(),
-    logo: z.string().nullable(),
+    logo: z.string().nullable().meta({ description: 'Null when none is set.' }),
     metadata: z
       .record(z.string(), z.unknown())
       .nullable()
-      .meta({ description: 'Free-form JSON metadata.' }),
+      .meta({ description: 'Free-form JSON metadata. Null when there is none.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'OrganizationResponseDto' });
@@ -21,7 +21,10 @@ export const memberUserResponseSchema = z
     id: z.string(),
     name: z.string(),
     email: z.string(),
-    image: z.string().nullable(),
+    image: z
+      .string()
+      .nullable()
+      .meta({ description: 'The account’s picture; null when it has none.' }),
     firstName: z.string(),
     lastName: z.string(),
     isActive: z.boolean(),
@@ -36,7 +39,9 @@ export const memberResponseSchema = z
     userId: z.string(),
     role: z.string().meta({ description: 'Organization role (owner | admin | member | custom).' }),
     createdAt: instantSchema,
-    user: memberUserResponseSchema.nullable(),
+    user: memberUserResponseSchema
+      .nullable()
+      .meta({ description: 'The account behind the membership; null when it was not found.' }),
   })
   .meta({ id: 'MemberResponseDto' });
 
@@ -45,9 +50,15 @@ export const invitationResponseSchema = z
     id: z.string(),
     organizationId: z.string(),
     email: z.string(),
-    role: z.string().nullable(),
+    role: z
+      .string()
+      .nullable()
+      .meta({ description: 'The role an acceptance gives; null when the invitation names none.' }),
     status: z.string().meta({ description: 'pending | accepted | rejected | canceled.' }),
-    teamId: z.string().nullable(),
+    teamId: z
+      .string()
+      .nullable()
+      .meta({ description: 'The workspace it also invites to; null when it names none.' }),
     inviterId: z.string(),
     expiresAt: instantSchema,
     createdAt: instantSchema,
