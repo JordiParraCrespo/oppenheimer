@@ -31,6 +31,7 @@ export class BotApprovalResponseMapper
     dto.subjectLabel = entity.subject?.label ?? null;
     dto.sharesOutside = entity.sharesOutside;
     dto.reviewNote = entity.reviewNote;
+    dto.reviewCause = entity.reviewCause;
     dto.reaches = entity.reaches;
     dto.availableDecisions = entity.availableDecisions;
     dto.reach = entity.reach;

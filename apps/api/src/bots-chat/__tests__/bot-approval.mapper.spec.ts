@@ -1,4 +1,5 @@
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { BotApprovalResponseMapper } from '../dtos/bot-approval-response.mapper';
 
 /**
@@ -15,10 +16,12 @@ describe('BotApprovalResponseMapper.toWorkspaceResponse', () => {
       tool: 'sessions_start',
       input: { task: 'Fix it' },
       summary: 'Start Claude Code',
+      because: causeOf('rulesUnchecked'),
     });
     approval.approve('user-1', new Date('2026-10-26T10:00:00Z'));
     approval.recordResult('Started', false, 'session-1');
     const mapper = new BotApprovalResponseMapper();
+    expect(mapper.toResponse(approval).reviewCause).toEqual(causeOf('rulesUnchecked'));
 
     expect(mapper.toWorkspaceResponse(approval, 'Ops')).toEqual({
       ...mapper.toResponse(approval),

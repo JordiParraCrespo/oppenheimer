@@ -28,18 +28,10 @@ import {
   decideApproval,
 } from '../../domain/approvals/bot-approval-decision.policy';
 import {
-  AUTO_TOO_LONG_NOTE,
-  AUTO_UNCHECKED_NOTE,
   AutoReviewIncompleteError,
   autoAllowedLine,
-  autoPausedNote,
 } from '../../domain/approvals/bot-auto-review.policy';
-import {
-  RULES_UNCHECKED_NOTE,
-  ruleAllowedLine,
-  rulePausedNote,
-  rulesToReview,
-} from '../../domain/approvals/bot-rule-review.policy';
+import { ruleAllowedLine, rulesToReview } from '../../domain/approvals/bot-rule-review.policy';
 import { type BotToolSubject, fitSubject } from '../../domain/approvals/bot-tool-permission.entity';
 import {
   type BotPermissions,
@@ -169,8 +161,8 @@ export function inChannel(context: BotToolCallContext): boolean {
 export interface BotToolFix {
   tool: string;
   input: Record<string, unknown>;
-  /** What stands in the way, in words for the person; the fix's card says it. */
-  why: string;
+  /** What stands in the way; the fix's card says it. */
+  why: BotStepCause;
 }
 
 /** Puts a fix to the owner on a card: what the model reads then, or null when no card was raised. */
@@ -451,7 +443,7 @@ export interface BotToolDefinition {
   ask(
     input: Record<string, unknown>,
     context: BotToolContext,
-    note: string,
+    because: BotStepCause,
   ): Promise<{ status: 'requested' | 'waiting'; summary: string }>;
   /**
    * Carries out an approved call: the stored input, already validated when
@@ -612,7 +604,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ? decidedFirst(tool, spec, () => traits, context, runDecided)
         : tool;
     },
-    ask: async (input, context, note) => {
+    ask: async (input, context, because) => {
       const parsed = spec.input.parse(input);
       const normalized = spec.normalize ? await spec.normalize(parsed, context) : parsed;
       return requestCard(
@@ -620,7 +612,7 @@ export function defineBotTool<Input extends z.ZodType>(
         context,
         normalized,
         await subjectOf(spec, normalized, context),
-        note,
+        because,
       );
     },
     runApproved: (input, context, signal) => call(input as z.output<Input>, context, signal),
@@ -698,7 +690,7 @@ function decidedFirst<Input extends z.ZodType>(
           return lined;
         }
         const cardSubject = subject === undefined ? await subjectOf(spec, call, context) : subject;
-        return await askOwner(spec, context, call, cardSubject, outcome.note);
+        return await askOwner(spec, context, call, cardSubject, outcome.because);
       } catch (error) {
         return toEngineResult(failureOf(error, context));
       }
@@ -731,10 +723,10 @@ async function reviewOf<Input extends z.ZodType>(
         return { effect: 'allow', line: ruleAllowedLine(verdict.rule.text) };
       }
       if (verdict.effect === 'ask')
-        return { effect: 'ask', note: rulePausedNote(verdict.rule.text) };
+        return { effect: 'ask', because: causeOf('rulePaused', { rule: verdict.rule.text }) };
       return { effect: 'none' };
     } catch {
-      return { effect: 'ask', note: RULES_UNCHECKED_NOTE };
+      return { effect: 'ask', because: causeOf('rulesUnchecked') };
     }
   }
   let verdict: BotApprovalVerdict;
@@ -746,13 +738,15 @@ async function reviewOf<Input extends z.ZodType>(
     verdict =
       said.outcome === 'allow'
         ? { effect: 'allow', line: autoAllowedLine(said.reason) }
-        : { effect: 'ask', note: autoPausedNote(said.reason) };
+        : { effect: 'ask', because: causeOf('autoLeft', { reason: said.reason }) };
   } catch (error) {
     // A call the tool would refuse raises no card, as in `summaryOf`.
     if (error instanceof BotToolRefusal) throw error;
     verdict = {
       effect: 'ask',
-      note: error instanceof AutoReviewIncompleteError ? AUTO_TOO_LONG_NOTE : AUTO_UNCHECKED_NOTE,
+      because: causeOf(
+        error instanceof AutoReviewIncompleteError ? 'autoTooLong' : 'autoUnchecked',
+      ),
     };
   }
   signal.throwIfAborted();
@@ -811,9 +805,9 @@ async function askOwner<Input extends z.ZodType>(
   context: BotToolContext,
   input: z.output<Input>,
   subject: BotToolSubject | null,
-  reviewNote: string | null = null,
+  because: BotStepCause | null = null,
 ): Promise<BotEngineToolResult> {
-  const card = await requestCard(spec, context, input, subject, reviewNote);
+  const card = await requestCard(spec, context, input, subject, because);
   return card.status === 'requested'
     ? carded(askedForApproval(card.summary), ASKED)
     : carded(waitingForApproval(card.summary), failedBecause(CARD_WAITING));
@@ -824,7 +818,7 @@ async function requestCard<Input extends z.ZodType>(
   context: BotToolContext,
   input: z.output<Input>,
   subject: BotToolSubject | null,
-  reviewNote: string | null,
+  because: BotStepCause | null,
 ): Promise<{ status: 'requested' | 'waiting'; summary: string }> {
   const stored = asStoredInput(input);
   const summary = await summaryOf(spec, context, input, stored);
@@ -838,7 +832,7 @@ async function requestCard<Input extends z.ZodType>(
     subject,
     sharesOutside: spec.sharesOutside === true,
     perCallOnly: spec.perCallOnly === true,
-    reviewNote,
+    because,
   });
   return outcome.status === 'requested'
     ? { status: 'requested', summary }

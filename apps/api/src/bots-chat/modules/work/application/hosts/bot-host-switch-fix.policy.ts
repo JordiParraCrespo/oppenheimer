@@ -1,10 +1,6 @@
 import type { BotHostRefusal } from '@oppenheimer/shared/schemas/bot-step-cause';
 import type { BotToolAnswer, BotToolFix } from '../../../../application/tools/bot-tool.factory';
-import {
-  type BotStepCause,
-  causeOf,
-  causeWords,
-} from '../../../../domain/messages/bot-step-cause.policy';
+import { type BotStepCause, causeOf } from '../../../../domain/messages/bot-step-cause.policy';
 import { type HostOutcome, hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 import type { HostSettingsCall } from './bot-host-settings.policy';
 
@@ -17,7 +13,7 @@ const PROGRAM = /^(?:[\w@%+=:,.-]+|\/[\w@%+=:,./-]+)$/;
 
 /**
  * The change of the host's switches that would let through what it refused,
- * and why in words for the person: the narrowest one for each refusal that is
+ * and why: the narrowest one for each refusal that is
  * a switch. Null for any other outcome (a point off the screen, a missing
  * browser), which no switch fixes, and for a program an allowlist cannot name.
  */
@@ -33,7 +29,7 @@ export function hostSwitchFix(
   return {
     tool: 'set_host_settings',
     input: { ...fix.change, host_id: host.id },
-    why: `${causeWords(causeOf('hostRefused', { host: host.name, because }))}.`,
+    why: causeOf('hostRefused', { host: host.name, because }),
   };
 }
 

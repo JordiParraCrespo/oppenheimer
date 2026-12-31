@@ -28,7 +28,7 @@ export const BOT_HOST_REFUSALS = [
 export type BotHostRefusal = (typeof BOT_HOST_REFUSALS)[number];
 
 /**
- * Why a bot's call did not do its work, as a code a client says in its own
+ * Why a bot's call did not do its work, or waits for its owner, as a code a client says in its own
  * language (`bots.chat.cause.*` in the translations). The API's words for each
  * are in `bot-step-cause.policy.ts`, for a client that does not know the code.
  */
@@ -120,6 +120,14 @@ export const BOT_STEP_CAUSES = [
   'sendUnconfirmed',
   'changedMeanwhile',
   'notFound',
+  'rulePaused',
+  'rulesUnchecked',
+  'autoLeft',
+  'autoTooLong',
+  'autoUnchecked',
+  'stoppedWithTurn',
+  'notStarted',
+  'failedUnsaid',
 ] as const;
 export type BotStepCauseCode = (typeof BOT_STEP_CAUSES)[number];
 

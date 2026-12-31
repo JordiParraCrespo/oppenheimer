@@ -172,6 +172,25 @@ describe('BotTrace', () => {
     },
   );
 
+  it('says why a child stopped by its code, and keeps what it had written to open', () => {
+    const run = {
+      task: 'Check #12',
+      status: 'timed_out' as const,
+      result: 'Half way',
+      cause: { code: 'timeLimit' as const, values: {} },
+      toolCalls: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 90_000,
+    };
+    render(<BotTrace steps={[step('a', { name: 'delegate', subagents: [run] })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /group\.agents/ }));
+    expect(screen.getByText('bots.chat.cause.timeLimit')).toBeTruthy();
+    expect(screen.queryByText('Half way')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Check #12/ }));
+    expect(screen.getByText('Half way')).toBeTruthy();
+  });
+
   // What breaks this: "0 failed" after a delegation that went well, "0 tokens"
   // for a child whose spend nobody reported, a chevron that opens nothing.
   it('says nothing failed, spent or to open for a child that has none of it', () => {

@@ -14,6 +14,7 @@ import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-r
 import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
 import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import {
   ASKED,
   STEP_OUTCOME_DATA_KEY,
@@ -172,7 +173,7 @@ describe('defineBotTool, an asking tool', () => {
       subject: { kind: 'host', key: 'b2', label: 'host b2' },
       sharesOutside: false,
       perCallOnly: false,
-      reviewNote: null,
+      because: null,
     });
     expect(result.isError).toBeUndefined();
     expect(result.content).toContain('"Start deploy"');
@@ -396,7 +397,7 @@ describe('defineBotTool, the owner’s rules', () => {
     );
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewNote: 'Paused by your rule “Ask before prod”' }),
+      expect.objectContaining({ because: causeOf('rulePaused', { rule: 'Ask before prod' }) }),
     );
   });
 
@@ -411,9 +412,9 @@ describe('defineBotTool, the owner’s rules', () => {
       { permission: 'full', permissions: permissionsOf([], [askProd]), reviewer: broken },
     );
     expect(run).not.toHaveBeenCalled();
-    expect(approvals.request.mock.calls.map(([request]) => request.reviewNote)).toEqual([
-      'Your rules could not be checked just now, so this asks.',
-      'Your rules could not be checked just now, so this asks.',
+    expect(approvals.request.mock.calls.map(([request]) => request.because)).toEqual([
+      causeOf('rulesUnchecked'),
+      causeOf('rulesUnchecked'),
     ]);
   });
 
@@ -478,7 +479,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({
-        reviewNote: 'Auto left this to you: Nothing you said asks for this.',
+        because: causeOf('autoLeft', { reason: 'Nothing you said asks for this.' }),
       }),
     );
   });
@@ -509,7 +510,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
       expect.objectContaining({
-        reviewNote: 'Auto could not review this just now, so it asks.',
+        because: causeOf('autoUnchecked'),
       }),
     );
   });
@@ -568,7 +569,7 @@ describe('defineBotTool, Auto’s reviewer', () => {
     expect(auto.review).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
     expect(approvals.request).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewNote: 'Paused by your rule “Ask before prod”' }),
+      expect.objectContaining({ because: causeOf('rulePaused', { rule: 'Ask before prod' }) }),
     );
   });
 

@@ -191,6 +191,17 @@ describe('BotSubagentRunnerFactory', () => {
     expect(runs[1]?.result).toBe('model overloaded\n\nWhat it had written:\nHalf way');
   });
 
+  it('says a child whose engine threw could not start, as a code', async () => {
+    // biome-ignore lint/correctness/useYield: it throws before it says anything
+    const { factory } = setup(async function* () {
+      throw new Error('spawn ENOENT');
+    });
+    const [run] = await factory
+      .create(MODEL, 'Oppie', [], TURN)
+      .run([{ task: 'alpha' }], new AbortController().signal);
+    expect(run).toMatchObject({ status: 'failed', result: '', cause: { code: 'notStarted' } });
+  });
+
   it('stops every child, running or waiting, when the turn is stopped, and reports each cancelled', async () => {
     const signals: AbortSignal[] = [];
     const { factory } = setup(async function* (request) {
@@ -215,7 +226,7 @@ describe('BotSubagentRunnerFactory', () => {
       'cancelled',
     ]);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
-    expect(runs[0]?.result).toBe('Stopped with the turn.');
+    expect(runs[0]).toMatchObject({ result: '', cause: { code: 'stoppedWithTurn' } });
   });
 
   describe('how long a child took', () => {

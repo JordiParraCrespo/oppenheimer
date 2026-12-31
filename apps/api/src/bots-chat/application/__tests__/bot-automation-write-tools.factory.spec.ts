@@ -6,6 +6,7 @@ import { FindAutomationQuery } from '../../../automations/queries/find-automatio
 import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../domain/messages/bot-step-cause.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotAutomationWriteToolsFactory } from '../follow-ups/bot-automation-write-tools.factory';
@@ -207,7 +208,7 @@ describe('automations_run', () => {
     queryBus.execute.mockRejectedValue(failure);
     const run = factory.definitions().find((definition) => definition.name === 'automations_run');
     const raised = await run
-      ?.ask({ automation_id: AUTOMATION }, context, 'a fix')
+      ?.ask({ automation_id: AUTOMATION }, context, causeOf('hostTooOld', { host: 'b2' }))
       .catch((error: unknown) => error);
     expect(raised).toHaveProperty('cause', failure);
   });

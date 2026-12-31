@@ -199,20 +199,9 @@ export function autoAllowedLine(reason: string): string {
   return `Auto-approved: ${reason}`;
 }
 
-/** A call the reviewer would not clear, as its card says it. */
-export function autoPausedNote(reason: string): string {
-  return `Auto left this to you: ${reason}`;
-}
-
 /** A call too long for the reviewer to read whole: it asks, never reviewed in part. */
 export class AutoReviewIncompleteError extends Error {
   constructor(options?: ErrorOptions) {
     super('Too long to review', options);
   }
 }
-
-/** A call too long to review whole, as its card says it. */
-export const AUTO_TOO_LONG_NOTE = 'Auto cannot read all of this call at once, so it asks.';
-
-/** A call whose review failed: it asks, and its card says why. */
-export const AUTO_UNCHECKED_NOTE = 'Auto could not review this just now, so it asks.';

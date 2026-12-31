@@ -1514,14 +1514,19 @@ export type BotSubagentStatus = (typeof BOT_SUBAGENT_STATUSES)[number];
 
 /**
  * One subagent a `delegate` call ran inside the turn: the task it was given,
- * how it ended, what it answered (or why it failed), the tools it called, in
+ * how it ended and why, what it answered, the tools it called, in
  * order, and what it cost.
  */
 export interface BotSubagentRun {
   task: string;
   status: BotSubagentStatus;
-  /** Its answer, cut short; on a failure, why. Empty when it said nothing. */
+  /**
+   * What it answered or had written, cut short; on a failure with no `cause`,
+   * why comes first. Empty when it said nothing.
+   */
   result: string;
+  /** Why it did not finish, as a code; absent when only its words say it. */
+  cause?: BotStepCause;
   /** The tools it called, by name, in the order it called them. */
   toolCalls: string[];
   inputTokens: number;

@@ -45,6 +45,7 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  * it started is kept as data, beside words that never name it.
  */
 const OWNER = 'owner-1';
+const SCREEN_OFF = causeOf('hostRefused', { host: 'build-02', because: causeOf('COMPUTER_001') });
 const TOKEN: readonly Scope[] = ['sessions:write', 'bots:write'];
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
 
@@ -108,7 +109,7 @@ function setup(
     if (options.blocked) {
       return {
         content: 'build-02 refused.',
-        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
+        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: SCREEN_OFF },
       };
     }
     if (options.limited) {
@@ -266,7 +267,7 @@ describe('RunApprovedCallCommandHandler', () => {
         tool: 'set_host_settings',
         input: { computer: 'on' },
         summary: 'Turn the screen on',
-        reviewNote: 'The screen is off.',
+        because: SCREEN_OFF,
         perCallOnly: true,
       }),
     );

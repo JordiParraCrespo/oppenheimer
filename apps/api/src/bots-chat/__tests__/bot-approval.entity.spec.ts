@@ -9,6 +9,7 @@ import {
   stoppedLine,
 } from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
 
 /**
@@ -69,6 +70,17 @@ describe('BotApprovalEntity', () => {
     approval.clearEvents();
     expect(() => approval.deny('user-1', NOW)).toThrow();
     expect(approval.domainEvents).toEqual([]);
+  });
+
+  // What breaks this: a card that says why it asks in English alone, or in a
+  // code alone, which an older client cannot say.
+  it('keeps why it asks as a code and in words, and neither when the call says it all', () => {
+    const because = causeOf('hostRefused', { host: 'mac-mini', because: causeOf('EXEC_002') });
+    expect(pending(undefined, { because })).toMatchObject({
+      reviewCause: because,
+      reviewNote: 'mac-mini refused: this program is not on the host’s allowlist',
+    });
+    expect(pending()).toMatchObject({ reviewCause: null, reviewNote: null });
   });
 
   it('starts pending, undecided, with a summary cut to fit the card', () => {

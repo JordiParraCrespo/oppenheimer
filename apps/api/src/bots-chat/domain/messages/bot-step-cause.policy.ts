@@ -9,7 +9,7 @@ import { firstLine, startOf } from '../tools/bot-tool-text.policy';
 export type { BotStepCause };
 
 /**
- * Why a call did not do its work, in words for the person: what is stored
+ * Why a call did not do its work, or waits for its owner, in words for the person: what is stored
  * beside the cause's code, for a client that does not say the code itself. The
  * console's own are `bots.chat.cause` in `@oppenheimer/translations`, which the
  * domain may not import; the spec holds the two together.
@@ -124,6 +124,14 @@ export const CAUSE_WORDS = {
   sendUnconfirmed: 'The host did not answer in time; the message may still have gone',
   changedMeanwhile: 'It changed while the bot was working on it',
   notFound: 'There is no such thing',
+  rulePaused: 'Paused by your rule “{{rule}}”',
+  rulesUnchecked: 'Your rules could not be checked just now, so this asks.',
+  autoLeft: 'Auto left this to you: {{reason}}',
+  autoTooLong: 'Auto cannot read all of this call at once, so it asks.',
+  autoUnchecked: 'Auto could not review this just now, so it asks.',
+  stoppedWithTurn: 'Stopped with the turn',
+  notStarted: 'It could not start',
+  failedUnsaid: 'It failed without saying why',
 } as const satisfies Record<BotStepCauseCode, string>;
 
 /** The names in a sentence's `{{…}}`. */

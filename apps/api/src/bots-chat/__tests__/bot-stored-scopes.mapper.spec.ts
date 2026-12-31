@@ -13,6 +13,7 @@ import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { checkBackOf } from '../infrastructure/bot-check-back-payload.util';
 import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
 import { BotSubscriptionOrmEntity } from '../modules/work/database/bot-subscription.orm-entity';
@@ -183,6 +184,19 @@ describe('a stored word this build does not know', () => {
       new BotApprovalMapper().toDomain(stored(BotApprovalOrmEntity, { ...APPROVAL, reach })).reach;
     expect(reachOf('subject')).toBe('subject');
     expect(reachOf('everywhere')).toBeNull();
+  });
+
+  it('reads as no code for why an approval asks, and keeps one it knows', () => {
+    const causeRead = (reviewCause: BotApprovalOrmEntity['reviewCause']) =>
+      new BotApprovalMapper().toDomain(
+        stored(BotApprovalOrmEntity, { ...APPROVAL, result: null, reviewCause }),
+      );
+    const known = causeOf('rulePaused', { rule: 'Ask before prod' });
+    const read = causeRead(known);
+    expect(read.reviewCause).toEqual(known);
+    expect(new BotApprovalMapper().toPersistence(read).reviewCause).toEqual(known);
+    expect(causeRead({ ...known, code: 'from_later' as 'rulePaused' }).reviewCause).toBeNull();
+    expect(causeRead(null).reviewCause).toBeNull();
   });
 
   it('reads as no contact for a turn', () => {

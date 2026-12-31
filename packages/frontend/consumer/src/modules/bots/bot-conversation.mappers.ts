@@ -61,6 +61,7 @@ export function toMessage(dto: BotMessageResponseDto): BotMessageEntity {
     rateLimit: step.rateLimit
       ? { system: step.rateLimit.system, resetAt: new Date(step.rateLimit.resetAt) }
       : null,
+    subagents: step.subagents?.map((run) => ({ ...run, cause: causeOf(run.cause) })) ?? null,
     outcome: step.outcome && { ...step.outcome, cause: causeOf(step.outcome.cause) },
   }));
   return new BotMessageEntity(
@@ -329,6 +330,7 @@ export function toApproval(dto: BotApprovalResponseDto): BotApprovalEntity {
       subjectLabel: dto.subjectLabel,
       sharesOutside: dto.sharesOutside,
       reviewNote: dto.reviewNote,
+      reviewCause: causeOf(dto.reviewCause),
       reaches: dto.reaches,
       reach: dto.reach,
       decisions: dto.availableDecisions.filter((decision) =>

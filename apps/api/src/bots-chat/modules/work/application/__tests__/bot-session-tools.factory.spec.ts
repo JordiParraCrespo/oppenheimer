@@ -316,7 +316,7 @@ describe('BotSessionToolsFactory', () => {
       subject: { kind: 'project', key: PROJECT, label: 'XRP Mobile' },
       sharesOutside: false,
       perCallOnly: false,
-      reviewNote: null,
+      because: null,
     });
     expect(result.content).toContain('End your turn now');
     expect(commandBus.execute).not.toHaveBeenCalled();

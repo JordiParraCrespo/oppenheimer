@@ -26,13 +26,35 @@ import { z } from 'zod';
 import { botAttachmentResponseSchema } from './bot-attachment.response.schema.js';
 import { botTurnResponseSchema } from './bot-turn.response.schema.js';
 
+const causeCodeSchema = z.object({
+  code: z.enum(BOT_STEP_CAUSES).meta({ description: 'Which cause.' }),
+  values: z.record(z.string(), z.string()).meta({
+    description:
+      'What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).',
+  }),
+});
+
+/** Why a call did not do its work, or waits for its owner, as a code a client says in its own language. */
+export const botStepCauseResponseSchema = causeCodeSchema
+  .extend({
+    because: causeCodeSchema.optional().meta({
+      description: 'The cause behind it, when it has one: what a host refused with.',
+    }),
+  })
+  .meta({ id: 'BotStepCauseResponseDto' });
+
 /** One subagent a `delegate` call ran. */
 export const botSubagentRunResponseSchema = z
   .object({
     task: z.string().meta({ description: 'The task the bot gave it.' }),
     status: z.enum(BOT_SUBAGENT_STATUSES),
     result: z.string().meta({
-      description: 'Its answer, cut short; on a failure, why. Empty when it said nothing.',
+      description:
+        'What it answered or had written, cut short. On a failure with no `cause`, why it failed comes first. Empty when it said nothing.',
+    }),
+    cause: botStepCauseResponseSchema.optional().meta({
+      description:
+        'Why it did not finish, as a code; absent when it did, when only its words say it, and on older runs.',
     }),
     toolCalls: z.array(z.string()).meta({ description: 'The tools it called, in order.' }),
     inputTokens: z.number(),
@@ -58,23 +80,6 @@ export const botToolStepRateLimitResponseSchema = z
     resetAt: instantSchema.meta({ description: 'When it may be called again.' }),
   })
   .meta({ id: 'BotToolStepRateLimitResponseDto' });
-
-const causeCodeSchema = z.object({
-  code: z.enum(BOT_STEP_CAUSES).meta({ description: 'Which cause.' }),
-  values: z.record(z.string(), z.string()).meta({
-    description:
-      'What its words name: a host, an exit code, when a limit lifts (`until` and `day`, ISO instants; the reader writes the first as a time and the second as a date).',
-  }),
-});
-
-/** Why a call did not do its work, as a code a client says in its own language. */
-export const botStepCauseResponseSchema = causeCodeSchema
-  .extend({
-    because: causeCodeSchema.optional().meta({
-      description: 'The cause behind it, when it has one: what a host refused with.',
-    }),
-  })
-  .meta({ id: 'BotStepCauseResponseDto' });
 
 /** What became of a call that did not do its work, or may not have. */
 export const botToolStepOutcomeResponseSchema = z

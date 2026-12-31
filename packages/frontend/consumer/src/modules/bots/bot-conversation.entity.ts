@@ -347,8 +347,10 @@ export interface BotApprovalDetails {
   /** The thing it acts on, named (`acme/docs`); "Always allow for …" offers it. */
   subjectLabel: string | null;
   sharesOutside: boolean;
-  /** Why a rule paused it, or that the rules could not be checked. */
+  /** Why it waits when the call alone does not say: a rule, or what a host refused. */
   reviewNote: string | null;
+  /** The same as a code; absent on an older card, or a code this client does not know. */
+  reviewCause?: BotStepCause;
   /** How far a yes may reach: this call, the call's subject, the tool. */
   reaches: readonly BotApprovalReach[];
   /** How far the yes went, once decided. */

@@ -4,6 +4,7 @@ import { firstLine, humaniseBotToolName } from '@oppenheimer/frontend-consumer';
 import { ChatToolOutput, formatTokens, useLocale } from '@oppenheimer/frontend-web';
 import type { BotSubagentRun } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import { causeText, chatCauseFormat } from '../../lib/cause-text';
 import { subagentFacts } from '../../lib/subagent-facts';
 
 /**
@@ -16,6 +17,11 @@ export function BotSubagentStep({ run }: { run: BotSubagentRun }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { failed, meta } = subagentFacts({ state: run.status, durationMs: run.durationMs }, t);
+  const why = causeText(
+    { reason: firstLine(run.result), cause: run.cause },
+    t,
+    chatCauseFormat(locale),
+  );
   const spent = run.inputTokens + run.outputTokens;
   const tokens =
     spent > 0 && t('bots.chat.activity.subagentTokens', { tokens: formatTokens(spent, locale) });
@@ -37,7 +43,7 @@ export function BotSubagentStep({ run }: { run: BotSubagentRun }) {
       icon={<Bot />}
       title={run.task}
       failed={failed}
-      error={failed ? firstLine(run.result) : undefined}
+      error={failed ? (why ?? undefined) : undefined}
       meta={facts}
     >
       {body}

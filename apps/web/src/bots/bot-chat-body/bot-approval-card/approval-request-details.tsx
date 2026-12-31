@@ -6,7 +6,9 @@ import {
   JsonTree,
 } from '@oppenheimer/design-system-web';
 import type { BotApprovalDetails } from '@oppenheimer/frontend-consumer';
+import { useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { causeText, chatCauseFormat } from '../../lib/cause-text';
 
 /**
  * What a Needs input card says past its line: why a rule paused the call,
@@ -15,9 +17,15 @@ import { useTranslation } from 'react-i18next';
  */
 export function ApprovalRequestDetails({ details }: { details: BotApprovalDetails }) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const why = causeText(
+    { reason: details.reviewNote, cause: details.reviewCause },
+    t,
+    chatCauseFormat(locale),
+  );
   return (
     <>
-      {details.reviewNote ? <Callout className="-mx-2.5">{details.reviewNote}</Callout> : null}
+      {why ? <Callout className="-mx-2.5">{why}</Callout> : null}
       {details.sharesOutside ? (
         <p className="m-0 text-[13.5px] text-fg-muted leading-normal">
           {t('bots.chat.approval.sharesOutside')}

@@ -2813,7 +2813,15 @@
         "resultNotSaved": "No se pudo guardar lo que respondió",
         "sendUnconfirmed": "El host no respondió a tiempo; puede que el mensaje se haya enviado",
         "changedMeanwhile": "Cambió mientras el bot trabajaba en ello",
-        "notFound": "Eso no existe"
+        "notFound": "Eso no existe",
+        "rulePaused": "En pausa por tu regla «{{rule}}»",
+        "rulesUnchecked": "No se pudieron comprobar tus reglas ahora mismo, así que pregunta.",
+        "autoLeft": "Auto te lo deja a ti: {{reason}}",
+        "autoTooLong": "Auto no puede leer toda esta llamada de una vez, así que pregunta.",
+        "autoUnchecked": "Auto no pudo revisar esto ahora mismo, así que pregunta.",
+        "stoppedWithTurn": "Se detuvo con el turno",
+        "notStarted": "No se pudo iniciar",
+        "failedUnsaid": "Falló sin decir por qué"
       }
     },
     "settings": {

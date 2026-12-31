@@ -51146,7 +51146,15 @@
           },
           "result": {
             "type": "string",
-            "description": "Its answer, cut short; on a failure, why. Empty when it said nothing."
+            "description": "What it answered or had written, cut short. On a failure with no `cause`, why it failed comes first. Empty when it said nothing."
+          },
+          "cause": {
+            "description": "Why it did not finish, as a code; absent when it did, when only its words say it, and on older runs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
           },
           "toolCalls": {
             "type": "array",
@@ -51182,55 +51190,6 @@
           "inputTokens",
           "outputTokens",
           "durationMs"
-        ]
-      },
-      "BotToolStepRateLimitResponseDto": {
-        "type": "object",
-        "properties": {
-          "system": {
-            "type": "string",
-            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
-          },
-          "resetAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When it may be called again."
-          }
-        },
-        "required": [
-          "system",
-          "resetAt"
-        ]
-      },
-      "BotToolStepOutcomeResponseDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "asked",
-              "failed"
-            ],
-            "description": "`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm)."
-          },
-          "reason": {
-            "description": "Why it failed, on one line (\"Exit code 1\"); null when it was asked for.",
-            "type": "string",
-            "nullable": true
-          },
-          "cause": {
-            "description": "The same as a code; absent when only the words say it (a system’s own), and on older steps.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BotStepCauseResponseDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "reason"
         ]
       },
       "BotStepCauseResponseDto": {
@@ -51346,7 +51305,15 @@
               "resultNotSaved",
               "sendUnconfirmed",
               "changedMeanwhile",
-              "notFound"
+              "notFound",
+              "rulePaused",
+              "rulesUnchecked",
+              "autoLeft",
+              "autoTooLong",
+              "autoUnchecked",
+              "stoppedWithTurn",
+              "notStarted",
+              "failedUnsaid"
             ],
             "description": "Which cause."
           },
@@ -51471,7 +51438,15 @@
                   "resultNotSaved",
                   "sendUnconfirmed",
                   "changedMeanwhile",
-                  "notFound"
+                  "notFound",
+                  "rulePaused",
+                  "rulesUnchecked",
+                  "autoLeft",
+                  "autoTooLong",
+                  "autoUnchecked",
+                  "stoppedWithTurn",
+                  "notStarted",
+                  "failedUnsaid"
                 ],
                 "description": "Which cause."
               },
@@ -51492,6 +51467,55 @@
         "required": [
           "code",
           "values"
+        ]
+      },
+      "BotToolStepRateLimitResponseDto": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
+          },
+          "resetAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it may be called again."
+          }
+        },
+        "required": [
+          "system",
+          "resetAt"
+        ]
+      },
+      "BotToolStepOutcomeResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "failed"
+            ],
+            "description": "`asked`: the call is on a card and has not run. `failed`: it was refused, never reached its host, ran and failed, ended with an error we have a code for, came back without what it went for (a page, a forecast), or nothing said whether it went through (a silent host, a page that did not confirm)."
+          },
+          "reason": {
+            "description": "Why it failed, on one line (\"Exit code 1\"); null when it was asked for.",
+            "type": "string",
+            "nullable": true
+          },
+          "cause": {
+            "description": "The same as a code; absent when only the words say it (a system’s own), and on older steps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
         ]
       },
       "BotApprovalEventResponseDto": {
@@ -53279,9 +53303,18 @@
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
-            "description": "Why a rule paused the call, when one did.",
+            "description": "Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused.",
             "type": "string",
             "nullable": true
+          },
+          "reviewCause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The same as a code; null when `reviewNote` is, and on older cards."
           },
           "reaches": {
             "type": "array",
@@ -53353,6 +53386,7 @@
           "subjectLabel",
           "sharesOutside",
           "reviewNote",
+          "reviewCause",
           "reaches",
           "availableDecisions",
           "reach",
@@ -53460,9 +53494,18 @@
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
-            "description": "Why a rule paused the call, when one did.",
+            "description": "Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused.",
             "type": "string",
             "nullable": true
+          },
+          "reviewCause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotStepCauseResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The same as a code; null when `reviewNote` is, and on older cards."
           },
           "reaches": {
             "type": "array",
@@ -53551,6 +53594,7 @@
           "subjectLabel",
           "sharesOutside",
           "reviewNote",
+          "reviewCause",
           "reaches",
           "availableDecisions",
           "reach",

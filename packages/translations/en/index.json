@@ -2738,7 +2738,15 @@
         "resultNotSaved": "What it answered could not be saved",
         "sendUnconfirmed": "The host did not answer in time; the message may still have gone",
         "changedMeanwhile": "It changed while the bot was working on it",
-        "notFound": "There is no such thing"
+        "notFound": "There is no such thing",
+        "rulePaused": "Paused by your rule “{{rule}}”",
+        "rulesUnchecked": "Your rules could not be checked just now, so this asks.",
+        "autoLeft": "Auto left this to you: {{reason}}",
+        "autoTooLong": "Auto cannot read all of this call at once, so it asks.",
+        "autoUnchecked": "Auto could not review this just now, so it asks.",
+        "stoppedWithTurn": "Stopped with the turn",
+        "notStarted": "It could not start",
+        "failedUnsaid": "It failed without saying why"
       }
     },
     "settings": {

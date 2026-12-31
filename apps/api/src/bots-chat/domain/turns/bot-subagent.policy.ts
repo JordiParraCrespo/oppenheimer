@@ -6,6 +6,7 @@ import {
   type BotSubagentStatus,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
+import { causeOf, causeOfRecord, causeWords } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
 
@@ -62,15 +63,37 @@ export function subagentStatusOf(
   return reason;
 }
 
-/** Why a child answered nothing, in words the bot can pass on. */
-export function subagentFailure(status: BotSubagentStatus, error: string | null): string {
-  if (status === 'timed_out')
-    return promptText('web/tools-subagents.stopped-at-limit', {
-      subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
-    });
-  if (status === 'cancelled') return 'Stopped with the turn.';
-  return error ?? promptText('web/tools-subagents.failed-without-saying');
+/**
+ * What a child leaves behind: why it did not finish, when that is ours to say,
+ * as a cause; its engine's own words for it stay first in what it said.
+ */
+export function subagentEnd(
+  status: BotSubagentStatus,
+  said: string,
+  failure: { error: string | null; started: boolean },
+): Pick<BotSubagentRun, 'result' | 'cause'> {
+  if (status === 'failed' && failure.started && failure.error) {
+    return { result: cut(withWritten(failure.error, said), SUBAGENT_RESULT_MAX) };
+  }
+  const result = cut(said, SUBAGENT_RESULT_MAX);
+  if (status === 'completed') return { result };
+  if (status === 'timed_out') return { result, cause: causeOf('timeLimit') };
+  if (status === 'cancelled') return { result, cause: causeOf('stoppedWithTurn') };
+  return { result, cause: causeOf(failure.started ? 'failedUnsaid' : 'notStarted') };
 }
+
+/** What the bot reads of a child: what it said, after why it did not finish. */
+function subagentWords({ result, cause }: BotSubagentRun): string {
+  if (!cause) return result;
+  if (cause.code !== 'timeLimit') return withWritten(`${causeWords(cause)}.`, result);
+  const limit = promptText('web/tools-subagents.stopped-at-limit', {
+    subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
+  });
+  return withWritten(limit, result);
+}
+
+const withWritten = (why: string, said: string): string =>
+  said ? `${why}\n\nWhat it had written:\n${said}` : why;
 
 /**
  * What of the tool's answer the report keeps for its words around the
@@ -94,7 +117,7 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
     return [
       `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
       `Tools called: ${tools}.`,
-      fenceUntrusted('subagent_result', cut(run.result, share) || '(it said nothing)'),
+      fenceUntrusted('subagent_result', cut(subagentWords(run), share) || '(it said nothing)'),
     ].join('\n');
   });
   return [
@@ -132,11 +155,13 @@ export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
     const row = item as Record<string, unknown>;
     const status = BOT_SUBAGENT_STATUSES.find((known) => known === row.status);
     if (!status || typeof row.task !== 'string') return [];
+    const cause = causeOfRecord(row.cause);
     return [
       {
         task: row.task,
         status,
         result: typeof row.result === 'string' ? row.result : '',
+        ...(cause ? { cause } : {}),
         toolCalls: Array.isArray(row.toolCalls)
           ? row.toolCalls.filter((name): name is string => typeof name === 'string')
           : [],

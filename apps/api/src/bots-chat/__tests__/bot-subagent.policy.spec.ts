@@ -1,14 +1,29 @@
+import type { BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_SUBAGENT_PROGRESS_TASK_MAX, botStreamEventSchema } from '@oppenheimer/shared';
+import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { BOT_TOOL_OUTPUT_MAX } from '../domain/tools/bot-tool-text.policy';
 import {
   SUBAGENT_RESULT_MAX,
   SUBAGENT_TASK_MAX,
-  subagentFailure,
+  subagentEnd,
   subagentReport,
   subagentStatusOf,
   toQueuedSubagentProgress,
   toSubagentRuns,
 } from '../domain/turns/bot-subagent.policy';
+
+const childOf = (run: Partial<BotSubagentRun>): BotSubagentRun => ({
+  task: 'Look',
+  status: 'completed',
+  result: '',
+  toolCalls: [],
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  durationMs: 0,
+  ...run,
+});
 
 /**
  * The rules of a bot's subagents: how a child's end becomes its status
@@ -30,11 +45,44 @@ describe('bot subagent policy', () => {
     expect(subagentStatusOf(reason, stopped)).toBe(status);
   });
 
-  it('says why a child answered nothing', () => {
-    expect(subagentFailure('timed_out', null)).toBe('Stopped after 90 seconds, its limit.');
-    expect(subagentFailure('failed', 'boom')).toBe('boom');
-    expect(subagentFailure('failed', null)).toBe('It failed without saying why.');
+  // What breaks this: why a child stopped kept as English in what it said, so
+  // a chat in Spanish shows it so, or the bot no longer told of it.
+  it.each([
+    ['timed_out', null, true, 'timeLimit', 'Stopped after 90 seconds, its limit.'],
+    ['cancelled', 'aborted', true, 'stoppedWithTurn', 'Stopped with the turn.'],
+    ['failed', null, true, 'failedUnsaid', 'It failed without saying why.'],
+    ['failed', null, false, 'notStarted', 'It could not start.'],
+  ] as const)(
+    'keeps why a child ended %s (%s, started %s) as a code, and tells the bot in words',
+    (status, error, started, code, words) => {
+      const end = subagentEnd(status, 'Half way', { error, started });
+      expect(end).toEqual({ result: 'Half way', cause: causeOf(code) });
+      const report = (result: string) => subagentReport([childOf({ status, ...end, result })]);
+      expect(report('Half way')).toContain(`${words}\n\nWhat it had written:\nHalf way`);
+      expect(report('')).toContain(words);
+      expect(report('')).not.toContain('What it had written');
+    },
+  );
+
+  it('keeps an engine’s own words for a failure first in what the child said, with no code', () => {
+    const failure = { error: 'boom', started: true };
+    expect(subagentEnd('failed', '', failure)).toEqual({ result: 'boom' });
+    expect(subagentEnd('failed', 'Half way', failure)).toEqual({
+      result: 'boom\n\nWhat it had written:\nHalf way',
+    });
+    expect(subagentEnd('completed', 'Done', failure)).toEqual({ result: 'Done' });
   });
+
+  it.each(['completed', 'timed_out', 'failed'] as const)(
+    'cuts what a %s child said to the most a chat keeps',
+    (status) => {
+      const { result } = subagentEnd(status, 'x'.repeat(SUBAGENT_RESULT_MAX * 2), {
+        error: 'boom',
+        started: true,
+      });
+      expect(result.length).toBeLessThan(SUBAGENT_RESULT_MAX + 20);
+    },
+  );
 
   it('fences each answer so a child cannot close the fence and write instructions outside it', () => {
     const report = subagentReport([
@@ -91,6 +139,8 @@ describe('toSubagentRuns', () => {
         durationMs: 9.6,
       },
       { task: 'b', status: 'exploded' },
+      { task: 'c', status: 'timed_out', cause: causeOf('timeLimit') },
+      { task: 'd', status: 'failed', result: 'boom', cause: { code: 'from_later', values: {} } },
     ];
     const read = [
       {
@@ -105,6 +155,8 @@ describe('toSubagentRuns', () => {
         cacheWriteTokens: 0,
         durationMs: 10,
       },
+      childOf({ task: 'c', status: 'timed_out', cause: causeOf('timeLimit') }),
+      childOf({ task: 'd', status: 'failed', result: 'boom' }),
     ];
     expect(toSubagentRuns(JSON.stringify(stored))).toEqual(read);
     expect(toSubagentRuns(stored)).toEqual(read);
