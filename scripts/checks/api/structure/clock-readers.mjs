@@ -17,12 +17,5 @@ export const CLOCK_READS = {
     "stands in for an event's missing epoch timestamp",
   'outbox/infrastructure/backlog-metrics.adapter.ts': 'Prometheus takes epoch seconds',
   'queue/infrastructure/bull-board.util.ts': IN_MEMORY,
-  'relay/infrastructure/browser-attach.gateway.ts': IN_MEMORY,
-  'relay/infrastructure/coalescing-sender.util.ts': IN_MEMORY,
-  'relay/infrastructure/preview-proxy.gateway.ts': IN_MEMORY,
-  'relay/infrastructure/telegram-link.processor.ts': IN_MEMORY,
-  'relay/infrastructure/whatsapp-link.processor.ts': IN_MEMORY,
-  'sessions/application/activity/session-interaction.resolver.ts': IN_MEMORY,
-  'sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts': HANDS_ON,
   'throttling/infrastructure/redis-auth-failure-limiter.adapter.ts': IN_MEMORY,
 };

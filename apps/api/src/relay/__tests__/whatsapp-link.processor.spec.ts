@@ -1,3 +1,4 @@
+import { Duration, FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
@@ -32,6 +33,8 @@ function frame(count: number, from = 0): WhatsappMessagesMessage {
   return { type: 'whatsapp.messages', messages };
 }
 
+const START = Time.fromDate(new Date('2026-11-08T10:00:00Z'));
+
 function harness() {
   const release: Array<() => void> = [];
   const execute = vi.fn(
@@ -41,8 +44,9 @@ function harness() {
       ),
   );
   const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
-  const processor = new WhatsappLinkProcessor(commandBusFake(execute));
-  return { execute, link, processor, release };
+  const clock = new FakeClock(START);
+  const processor = new WhatsappLinkProcessor(commandBusFake(execute), clock);
+  return { clock, execute, link, processor, release };
 }
 
 describe('WhatsappLinkProcessor', () => {
@@ -83,7 +87,7 @@ describe('WhatsappLinkProcessor', () => {
       return Promise.resolve((command.messages ?? []).map((m) => m.key));
     });
     const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
-    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute), systemClock);
     const moved = processor.onIdentities(link, {
       type: 'whatsapp.identities',
       changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-29T00:00:00Z' }],
@@ -109,19 +113,20 @@ describe('WhatsappLinkProcessor', () => {
   });
 
   it('drops a frame past the minute’s allowance, and takes it once the minute has passed', async () => {
-    const { execute, link, processor, release } = harness();
-    const now = Date.parse('2026-10-30T10:00:00Z');
+    const { clock, execute, link, processor, release } = harness();
     const full = WHATSAPP_INTAKE_PER_MINUTE / 50;
     for (let index = 0; index < full; index += 1) {
-      const stored = processor.onMessages(link, frame(50, index * 50), now);
+      const stored = processor.onMessages(link, frame(50, index * 50));
       await vi.waitFor(() => expect(release.length).toBe(1));
       release.shift()?.();
       await stored;
     }
-    await processor.onMessages(link, frame(1, 9_000), now + 1_000);
+    clock.advance(Duration.seconds(1));
+    await processor.onMessages(link, frame(1, 9_000));
     expect(execute).toHaveBeenCalledTimes(full);
 
-    const later = processor.onMessages(link, frame(1, 9_001), now + 61_000);
+    clock.advance(Duration.minutes(1));
+    const later = processor.onMessages(link, frame(1, 9_001));
     await vi.waitFor(() => expect(release.length).toBe(1));
     release.shift()?.();
     await later;
@@ -133,8 +138,8 @@ describe('WhatsappLinkProcessor', () => {
   it('records a chat list frame by frame, up to the minute’s allowance', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
     const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
-    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
-    const now = Date.parse('2026-10-30T10:00:00Z');
+    const clock = new FakeClock(START);
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute), clock);
     const list = {
       type: 'whatsapp.chats' as const,
       chats: [
@@ -142,12 +147,14 @@ describe('WhatsappLinkProcessor', () => {
       ],
     };
     for (let index = 0; index <= WHATSAPP_CHATS_FRAMES_PER_MINUTE; index += 1) {
-      await processor.onChats(link, list, now + index);
+      await processor.onChats(link, list);
+      clock.advance(Duration.milliseconds(1));
     }
     expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE);
     expect(execute.mock.calls[0]?.[0]).toMatchObject({ hostId: 'host-1', chats: list.chats });
 
-    await processor.onChats(link, list, now + 61_000);
+    clock.advance(Duration.minutes(1));
+    await processor.onChats(link, list);
     expect(execute).toHaveBeenCalledTimes(WHATSAPP_CHATS_FRAMES_PER_MINUTE + 1);
   });
 });

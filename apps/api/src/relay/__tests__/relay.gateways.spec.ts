@@ -18,7 +18,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
@@ -159,12 +159,24 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     recognises: (bearer) => bearer.startsWith('valid.'),
     verify: async (bearer) => {
       if (bearer === 'valid.host')
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: false };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: false,
+        };
       if (bearer === 'valid.unpaired')
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: true };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: true,
+        };
       if (bearer === 'valid.slow') {
         await slowAssertion.answer();
-        return { hostId: HOST, expiresAt: new Date(Date.now() + 60_000), unpaired: false };
+        return {
+          hostId: HOST,
+          expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
+          unpaired: false,
+        };
       }
       // The store behind the replay guard is down: a fault, not a verdict.
       if (bearer === 'valid.outage') throw new Error('connect ECONNREFUSED 127.0.0.1:6379');
@@ -244,7 +256,13 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   };
   // `terminal_direct_path` off unless a test turns it on.
   const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
-  const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
+  const processor = new RelayEventsProcessor(
+    events,
+    presence,
+    reconciliation,
+    remoteControl,
+    systemClock,
+  );
   const credentials = new CredentialsProcessor(
     lookup,
     repositoryAccessFake(),
@@ -262,10 +280,11 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     spawns,
     config,
     replies,
-    new WhatsappLinkProcessor(commandBusFake()),
-    new TelegramLinkProcessor(commandBusFake()),
+    new WhatsappLinkProcessor(commandBusFake(), systemClock),
+    new TelegramLinkProcessor(commandBusFake(), systemClock),
     new InProcessLinkStreams(),
     new BotHomeLinkProcessor(commandBusFake()),
+    systemClock,
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -691,6 +710,7 @@ describe('runner link', () => {
         h.presence,
         h.reconciliation,
         remoteControl,
+        systemClock,
       );
       const gateway = new RunnerLinkGateway(
         hostAssertionFake({
@@ -708,10 +728,11 @@ describe('runner link', () => {
         new SessionSpawnProcessor(sessionSpawnFake()),
         new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT }),
         new InProcessLinkReplies(),
-        new WhatsappLinkProcessor(commandBusFake()),
-        new TelegramLinkProcessor(commandBusFake()),
+        new WhatsappLinkProcessor(commandBusFake(), systemClock),
+        new TelegramLinkProcessor(commandBusFake(), systemClock),
         new InProcessLinkStreams(),
         new BotHomeLinkProcessor(commandBusFake()),
+        systemClock,
       );
       const socket = openSocketFake();
       const dial = new IncomingMessage(new Socket());
@@ -832,15 +853,15 @@ describe('runner link', () => {
     // between ping and pong gives a negative one, which the presence row's
     // check refuses, and the heartbeat it rides on with it.
     it.each([
-      ['set back an hour', -3_600_000],
-      ['set on an hour', 3_600_000],
+      ['set back an hour', Duration.hours(-1)],
+      ['set on an hour', Duration.hours(1)],
     ])('is what passed when the clock is %s before the pong', async (_, step) => {
       const { socket, roundTrip } = await linkUp();
       monotonic = 90_000;
       vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
       expect(socket.ping).toHaveBeenCalledTimes(1);
       monotonic += 41;
-      vi.setSystemTime(Date.now() + step);
+      vi.setSystemTime(Time.now().add(step).toDate());
       socket.emit('pong');
       expect(roundTrip()).toBe(41);
       socket.emit('close', 1000, Buffer.alloc(0));
@@ -903,6 +924,7 @@ describe('runner link', () => {
             expect.objectContaining({
               idempotencyKey: `refused-${commandId}:1`,
               kind: 'session.failed',
+              occurredAt: expect.stringMatching(/^\d{4}-.*Z$/),
             }),
           ],
         }),
@@ -1304,7 +1326,7 @@ describe('browser attach socket', () => {
     sockets.push(browser);
     await opened(browser);
     await membership.entered;
-    const sentAt = Date.now();
+    const sentAt = performance.now();
     const attached = nextMessage(runner);
     browser.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
     await readByServer(browser);
@@ -1312,7 +1334,7 @@ describe('browser attach socket', () => {
 
     const attach = await attached;
     expect(attach.text).toMatchObject({ type: 'session.attach', cols: 120, rows: 40 });
-    expect(Date.now() - sentAt).toBeLessThan(1_000);
+    expect(performance.now() - sentAt).toBeLessThan(1_000);
   });
 
   it('opens no attachment for a browser that left while its ticket was redeemed', async () => {
