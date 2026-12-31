@@ -47,6 +47,30 @@ export const REVIEW_VERDICTS = [
 ] as const;
 export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
 
+/** How a pull request's checks stand. `unavailable`: GitHub would not show them, unlike a commit with none. */
+export const PULL_REQUEST_CHECK_STATES = [
+  'passing',
+  'failing',
+  'running',
+  'none',
+  'unavailable',
+] as const;
+export type PullRequestCheckState = (typeof PULL_REQUEST_CHECK_STATES)[number];
+
+/** Why GitHub did not answer a read: no access, gone, asked to wait, or no answer. */
+export const GITHUB_REFUSALS = ['forbidden', 'not_found', 'rate_limited', 'failed'] as const;
+export type GithubRefusal = (typeof GITHUB_REFUSALS)[number];
+
+/** What of a repository a read of its pull requests can be refused: all of it, or one part. */
+export const PULL_REQUEST_READ_PARTS = [
+  'repository',
+  'pull_requests',
+  'files',
+  'checks',
+  'reviews',
+] as const;
+export type PullRequestReadPart = (typeof PULL_REQUEST_READ_PARTS)[number];
+
 export const MERGE_METHODS = ['squash', 'merge', 'rebase'] as const;
 export type MergeMethod = (typeof MERGE_METHODS)[number];
 

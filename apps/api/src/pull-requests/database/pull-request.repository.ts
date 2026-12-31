@@ -2,12 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
-import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
+import type { GithubRefusal, PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
 import {
-  type GithubRefusalCode,
   isUnread,
   type RepositoryWalk,
   type StoredVersion,
@@ -126,7 +125,7 @@ export class PullRequestRepository
     return rows.map((row) => ({
       githubRepoId: Number(row.githubRepoId),
       syncedAt: row.syncedAt,
-      refusal: row.refusal as GithubRefusalCode | null,
+      refusal: row.refusal as GithubRefusal | null,
       unread: row.walkPending.some(isUnread),
     }));
   }
@@ -249,7 +248,7 @@ export class PullRequestRepository
     organizationId: string;
     githubRepoId: number;
     syncedAt?: Date;
-    refusal: GithubRefusalCode | null;
+    refusal: GithubRefusal | null;
     dueAt: Date;
     walk: RepositoryWalk;
   }): Promise<void> {

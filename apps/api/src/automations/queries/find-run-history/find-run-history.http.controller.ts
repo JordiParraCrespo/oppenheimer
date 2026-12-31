@@ -11,6 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { RunHistory } from '../../domain/automation-read.types';
 import { RunHistoryResponseDto } from '../../dtos/automation-run.response.dto';
+import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
 import { FindRunHistoryQuery } from './find-run-history.query';
 import { FindRunHistoryRequest } from './find-run-history.request.dto';
 
@@ -21,7 +22,10 @@ import { FindRunHistoryRequest } from './find-run-history.request.dto';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('automation-runs')
 export class FindRunHistoryHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: AutomationRunResponseMapper,
+  ) {}
 
   @Get('history')
   @Version('1')
@@ -73,8 +77,6 @@ export class FindRunHistoryHttpController {
     const history = await this.queryBus.execute<FindRunHistoryQuery, RunHistory>(
       new FindRunHistoryQuery({ scope, filters: query }),
     );
-    const succeeded = history.days.reduce((sum, day) => sum + day.succeeded, 0);
-    const failed = history.days.reduce((sum, day) => sum + day.failed, 0);
-    return { ...history, succeeded, failed, total: succeeded + failed };
+    return this.mapper.toHistoryResponse(history);
   }
 }

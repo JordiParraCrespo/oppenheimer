@@ -112,9 +112,7 @@ export class GithubHttp {
    * path that needs a repository without registering an App.
    */
   get api(): string {
-    return (
-      this.configService.get<string>('githubApp.apiBaseUrl') ?? 'https://api.github.com'
-    ).replace(/\/+$/, '');
+    return this.configService.getOrThrow<string>('githubApp.apiBaseUrl').replace(/\/+$/, '');
   }
 
   /**

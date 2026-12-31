@@ -110,22 +110,22 @@ describe('where a session runs', () => {
   });
 });
 
-describe('recordEvent is the only mutator of the fold', () => {
+describe('recordEvents is the only mutator of the fold', () => {
   it('raises a state-changed event only on a real transition', () => {
     const work = session();
     work.clearEvents();
     const stateChanges = () =>
       work.domainEvents.filter((event) => event instanceof SessionStateChangedDomainEvent);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.REQUESTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.REQUESTED)]);
     expect(stateChanges()).toHaveLength(0);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
     expect(stateChanges()).toHaveLength(1);
 
     // A second start is the same state: nothing changed, so nobody is owed a
     // notification.
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
     expect(stateChanges()).toHaveLength(1);
   });
 
@@ -145,7 +145,7 @@ describe('recordEvent is the only mutator of the fold', () => {
     expect(updates()[0]).toMatchObject({ aggregateId: work.id, origin: work.origin });
 
     work.clearEvents();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STOPPED));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STOPPED)]);
     expect(updates()).toHaveLength(1);
   });
 
@@ -183,7 +183,7 @@ describe('the checkouts the aggregate holds', () => {
     const first = checkout(work, 'xrp-mobile', '1');
     work.attachCheckout(first);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
     expect(work.cwdCheckoutId).toBe(first.id);
   });
 
@@ -191,9 +191,9 @@ describe('the checkouts the aggregate holds', () => {
     const work = session();
     const first = checkout(work, 'xrp-mobile', '1');
     work.attachCheckout(first);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: first.id })]);
 
     expect(work.cwdCheckoutId).toBeNull();
     expect(work.liveCheckouts).toHaveLength(0);
@@ -208,9 +208,9 @@ describe('the checkouts the aggregate holds', () => {
     const second = checkout(work, 'design-system', '2');
     work.attachCheckout(first);
     work.attachCheckout(second);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CWD_SET, { checkoutId: first.id })]);
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: second.id }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CHECKOUT_REMOVED, { checkoutId: second.id })]);
 
     expect(work.cwdCheckoutId).toBe(first.id);
   });
@@ -271,7 +271,7 @@ describe('a moved session', () => {
     // A project is metadata: nothing on disk names it, so this is the whole move.
     const work = session();
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1', to: 'project-2' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1', to: 'project-2' })]);
 
     expect(work.projectId).toBe('project-2');
   });
@@ -288,7 +288,7 @@ describe('a moved session', () => {
   it('ignores a move that names no project', () => {
     const work = session();
 
-    work.recordEvent(entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.MOVED, { from: 'project-1' })]);
 
     expect(work.projectId).toBe('project-1');
   });
@@ -322,12 +322,14 @@ describe('a cloud session', () => {
     expect(session.place).toBe('cloud');
     expect(session.cloudSessionId).toBeNull();
 
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(session.cloudSessionId).toBe('session_014a8EH8DJs95X1iK8ZH9Y82');
   });
 
@@ -339,12 +341,14 @@ describe('a cloud session', () => {
     ['019a2b3c-thread', 'https://chatgpt.com/codex'],
   ])('links a Codex cloud session started as %s to %s', (agentSessionId, url) => {
     const codex = session({ place: 'cloud', agent: 'codex' });
-    codex.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    codex.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(codex.vendorUrl).toBe(url);
   });
 });
@@ -352,12 +356,14 @@ describe('a cloud session', () => {
 describe('input to a cloud session', () => {
   it('is refused: it has no terminal on its host, and is answered on claude.ai', () => {
     const cloud = session({ place: 'cloud' });
-    cloud.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
-      occurredAt: new Date(),
-    });
+    cloud.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: 'session_014a8EH8DJs95X1iK8ZH9Y82', checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
     expect(cloud.inputRefusal?.code).toBe('SESSIONS_038');
     expect(session().inputRefusal).toBeNull();
   });
@@ -399,8 +405,10 @@ describe('a notice its agent sent', () => {
   // Bots that follow the session hear it by this event.
   it('is announced once, by the id the entry carried and never its words', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'Need a key' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
+    work.recordEvents([
+      entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'Need a key' }),
+    ]);
     expect(notified(work)).toEqual([expect.objectContaining({ noticeId: 'n-1' })]);
     expect(JSON.stringify(notified(work))).not.toContain('Need a key');
   });
@@ -409,13 +417,13 @@ describe('a notice its agent sent', () => {
   // fold, announcing that older notice a second time.
   it('is not announced for a malformed entry, nor once the session is closed', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.STARTED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'One' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.STARTED)]);
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-1', text: 'One' })]);
     work.clearEvents();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { text: 'no id' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { text: 'no id' })]);
     expect(notified(work)).toHaveLength(0);
-    work.recordEvent(entry(SESSION_EVENT_KINDS.CLOSED));
-    work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-2', text: 'Late' }));
+    work.recordEvents([entry(SESSION_EVENT_KINDS.CLOSED)]);
+    work.recordEvents([entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-2', text: 'Late' })]);
     expect(notified(work)).toHaveLength(0);
   });
 });
@@ -431,10 +439,10 @@ describe('an agent that asks for the person', () => {
   // first report, which the sidebar does not take as waiting on anyone.
   it('asks once its host has reported the block twice', () => {
     const work = session();
-    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
-    work.recordEvent(blocked());
+    work.recordEvents([entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' })]);
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(0);
-    work.recordEvent(blocked());
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(1);
   });
 
@@ -444,8 +452,8 @@ describe('an agent that asks for the person', () => {
       id: 'session-1',
       props: { ...session().getProps(), place: 'cloud', hostId: null },
     });
-    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
-    work.recordEvent(blocked());
+    work.recordEvents([entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' })]);
+    work.recordEvents([blocked()]);
     expect(asked(work)).toBe(1);
   });
 });

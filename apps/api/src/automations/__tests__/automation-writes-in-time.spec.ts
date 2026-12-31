@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import {
   createAutomationSchema,
+  FIELD_BOUNDS,
   listAutomationRunsQuerySchema,
   runHistoryQuerySchema,
 } from '@oppenheimer/shared';
@@ -157,6 +158,16 @@ describe('a handler hands on the instant it read', () => {
     expect(inserted[0]?.revision.createdAt).toEqual(NOW);
     // Friday at 9:30 in Madrid, the first of the original's Mondays and Fridays after it.
     expect(inserted[0]?.nextRunAt()).toEqual(new Date('2026-12-04T08:30:00.000Z'));
+  });
+
+  // One character past the bound and the insert fails: the copy is never made.
+  it('to a copy whose name fits, cut when the original’s is the longest', async () => {
+    const name = 'n'.repeat(FIELD_BOUNDS.displayName.max);
+    const { automations, inserted } = setup(sessionAutomation({ name }));
+    await new DuplicateAutomationCommandHandler(automations, clock).execute(
+      new DuplicateAutomationCommand({ scope, automationId: 'automation-1' }),
+    );
+    expect(inserted[0]?.name).toBe(name);
   });
 
   it('to a new automation and to an edit of one', async () => {

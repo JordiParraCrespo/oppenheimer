@@ -58,3 +58,12 @@ describe('PlanStatsResponseMapper, order', () => {
     expect(listed([...counts].reverse())).toEqual(['d', 'c', 'a', 'b']);
   });
 });
+
+describe('PlanStatsResponseMapper, what was measured', () => {
+  // Said as measured with nothing read, the page draws zero tokens as a fact.
+  it('says tokens were measured only when some week has them', () => {
+    expect(toResponse([week('2026-12-07', 'a', '1')]).tokensMeasured).toBe('headless');
+    expect(toResponse([]).tokensMeasured).toBe('none');
+    expect(toResponse(null).tokensMeasured).toBe('none');
+  });
+});

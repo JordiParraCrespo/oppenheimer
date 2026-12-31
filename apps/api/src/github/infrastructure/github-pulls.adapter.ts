@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { MergeMethod } from '@oppenheimer/shared';
 import {
   GithubRateLimitedError,
   GithubUpstreamFailedError,
@@ -21,20 +22,22 @@ import {
   commitStatusOutcome,
   fromForkOf,
 } from './github-pull-rules.util';
-import type {
-  GithubChecks,
-  GithubCredential,
-  GithubFailingCheck,
-  GithubOpenPullRequest,
-  GithubPullRequestDetail,
-  GithubPullRequestFile,
-  GithubPullRequestReview,
-  GithubPullRequestSummary,
-  GithubPullsPort,
-  GithubReviewComment,
-  GithubReviewInput,
-  GithubTimelineEvent,
-  GithubTimelineItem,
+import {
+  GITHUB_SUBMITTED_REVIEW_STATES,
+  type GithubChecks,
+  type GithubCredential,
+  type GithubFailingCheck,
+  type GithubOpenPullRequest,
+  type GithubPullRequestDetail,
+  type GithubPullRequestFile,
+  type GithubPullRequestReview,
+  type GithubPullRequestSummary,
+  type GithubPullsPort,
+  type GithubReviewComment,
+  type GithubReviewInput,
+  type GithubSubmittedReviewState,
+  type GithubTimelineEvent,
+  type GithubTimelineItem,
 } from './github-pulls.port';
 
 /** A pull request's files, reviews and comments, a hundred a page. */
@@ -446,7 +449,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     sha: string,
   ): Promise<void> {
     await this.request(`${this.repo(fullName)}/pulls/${number}/merge`, {
@@ -465,7 +468,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
   async enableAutoMerge(
     credential: GithubCredential,
     nodeId: string,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     sha: string,
   ): Promise<boolean> {
     if (!nodeId) return false;
@@ -600,7 +603,7 @@ const EVENTS = new Set<GithubTimelineEvent>([
   'head_ref_force_pushed',
 ]);
 
-const REVIEW_STATES = new Set(['approved', 'changes_requested', 'commented', 'dismissed']);
+const REVIEW_STATES = new Set<string>(GITHUB_SUBMITTED_REVIEW_STATES);
 
 /**
  * One timeline entry in this module's vocabulary, or null for one the console
@@ -637,7 +640,7 @@ export function timelineItemOf(entry: RawTimelineEntry, index: number): GithubTi
         id: `review:${entry.id ?? index}`,
         login,
         insider: isRepositoryInsider(entry.author_association),
-        state: state as 'approved' | 'changes_requested' | 'commented' | 'dismissed',
+        state: state as GithubSubmittedReviewState,
         body: entry.body ?? '',
         at: entry.submitted_at ?? entry.created_at ?? '',
       };

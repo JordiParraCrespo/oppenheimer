@@ -1,14 +1,15 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { PullRequestLane, PullRequestQueueName, PullRequestScope } from '@oppenheimer/shared';
+import type {
+  GithubRefusal,
+  PullRequestLane,
+  PullRequestQueueName,
+  PullRequestScope,
+} from '@oppenheimer/shared';
 import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 import type { LaneReason } from '../domain/pull-request-lane.policy';
 import type { MergeBlocker, MergeFacts } from '../domain/pull-request-merge.policy';
-import type {
-  GithubRefusalCode,
-  RepositoryWalk,
-  StoredVersion,
-} from '../domain/pull-request-sync.policy';
+import type { RepositoryWalk, StoredVersion } from '../domain/pull-request-sync.policy';
 
 /**
  * One pull request of a watched repository as GitHub last answered for it,
@@ -86,7 +87,7 @@ export interface RepositorySyncState {
   githubRepoId: number;
   /** Null until GitHub answered for it whole. */
   syncedAt: Date | null;
-  refusal: GithubRefusalCode | null;
+  refusal: GithubRefusal | null;
   /** GitHub listed a pull request whose reads kept failing, never stored: the queue is missing it. */
   unread: boolean;
 }
@@ -160,7 +161,7 @@ export interface PullRequestRepositoryPort {
     githubRepoId: number;
     /** Set when GitHub answered for it whole; absent leaves the last one. */
     syncedAt?: Date;
-    refusal: GithubRefusalCode | null;
+    refusal: GithubRefusal | null;
     dueAt: Date;
     /** Where the walk resumes next pass; both null once it ended or was given up. */
     walk: RepositoryWalk;

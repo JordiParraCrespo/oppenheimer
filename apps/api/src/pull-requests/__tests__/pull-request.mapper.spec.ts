@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PullRequestSnapshot } from '../../github/application/pull-requests/pull-request-access.port';
 import type { GithubPullRequestReview } from '../../github/infrastructure/github-pulls.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
+import type { WatchedRepositoryDto } from '../dtos/pull-request.response.dto';
 import { PullRequestLiveAnalyticsResponseMapper } from '../dtos/pull-request-live-analytics-response.mapper';
 import { PullRequestResponseMapper } from '../dtos/pull-request-response.mapper';
 
@@ -374,6 +375,7 @@ describe('the JSON the console reads', () => {
       },
       'ana',
       NOW,
+      [],
     );
     expect(JSON.parse(JSON.stringify(detail))).toMatchInlineSnapshot(`
       {
@@ -394,6 +396,7 @@ describe('the JSON the console reads', () => {
         },
         "checks": "passing",
         "checksRefusal": null,
+        "ciFindings": [],
         "deletions": 1,
         "draft": false,
         "folders": [
@@ -478,7 +481,7 @@ describe('the reviewers a briefing names', () => {
             },
     };
   };
-  const reviewersOf = (s: PullRequestSnapshot) => mapper.toDetail(s, 'ana', NOW).reviewers;
+  const reviewersOf = (s: PullRequestSnapshot) => mapper.toDetail(s, 'ana', NOW, []).reviewers;
 
   it('keeps each reviewer’s last approval or change request, and a later comment never undoes it', () => {
     const detail = mapper.toDetail(
@@ -495,6 +498,7 @@ describe('the reviewers a briefing names', () => {
       ]),
       'ana',
       NOW,
+      [],
     );
     expect(detail.reviewers).toEqual([
       { login: 'ana', state: 'approved' },
@@ -543,5 +547,17 @@ describe('the reviewers a briefing names', () => {
 
   it('names only the requests when GitHub refused the reviews', () => {
     expect(reviewersOf(open(null, ['cy']))).toEqual([{ login: 'cy', state: 'requested' }]);
+  });
+});
+
+describe('the answers a pull request is only a part of', () => {
+  const mapper = new PullRequestResponseMapper();
+
+  it('pages the watched repositories as they were read', () => {
+    const rows: WatchedRepositoryDto[] = [];
+    expect(mapper.toWatchPage({ rows, total: 41 }, { page: 2, limit: 20 })).toStrictEqual({
+      data: rows,
+      meta: { page: 2, limit: 20, total: 41, totalPages: 3 },
+    });
   });
 });

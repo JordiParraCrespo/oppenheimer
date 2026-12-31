@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { GITHUB_REFUSALS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -20,10 +21,7 @@ import type { PendingPull } from '../domain/pull-request-sync.policy';
 @Index('IDX_pull_request_repository_sync_due', ['dueAt'])
 @Index('IDX_pull_request_repository_sync_repo', ['githubRepoId'])
 @Check('CHK_pull_request_repository_sync_pending', `jsonb_typeof("walkPending") = 'array'`)
-@Check(
-  'CHK_pull_request_repository_sync_refusal',
-  `refusal IN ('forbidden', 'not_found', 'rate_limited', 'failed')`,
-)
+@Check('CHK_pull_request_repository_sync_refusal', `refusal IN (${sqlList(GITHUB_REFUSALS)})`)
 export class PullRequestRepositorySyncOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
   organizationId!: string;

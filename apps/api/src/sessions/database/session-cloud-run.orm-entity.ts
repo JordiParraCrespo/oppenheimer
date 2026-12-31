@@ -1,5 +1,9 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { CloudAgentProviderId, CloudAgentStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  CLOUD_AGENT_STATUSES,
+  type CloudAgentProviderId,
+  type CloudAgentStatus,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -21,10 +25,7 @@ import {
 @Entity('session_cloud_run')
 @Unique('UQ_session_cloud_run_external', ['provider', 'externalId'])
 @Check('CHK_session_cloud_run_provider', `provider IN ('cursor')`)
-@Check(
-  'CHK_session_cloud_run_status',
-  `status IN ('starting', 'running', 'finished', 'failed', 'cancelled', 'expired')`,
-)
+@Check('CHK_session_cloud_run_status', `status IN (${sqlList(CLOUD_AGENT_STATUSES)})`)
 @Index('IDX_session_cloud_run_session', ['organizationId', 'sessionId'])
 // A routine asks which bots' sessions pushed an event's branch.
 @Index('IDX_session_cloud_run_branch', ['organizationId', 'branch'], {

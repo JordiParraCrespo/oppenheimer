@@ -9,7 +9,6 @@ import {
   UseInterceptors,
   Version,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
@@ -33,10 +32,7 @@ import { IssueRoutineWebhookRequest } from './issue-routine-webhook.request.dto'
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('bots')
 export class IssueRoutineWebhookHttpController {
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   @Post(':id/routines/:routineId/webhook')
   @Version('1')
@@ -76,7 +72,7 @@ export class IssueRoutineWebhookHttpController {
     );
     return RoutineWebhookResponseMapper.issuedToResponse(
       issued.view,
-      this.configService.get<string>('app.betterAuthUrl') ?? '',
+      issued.origin,
       issued.token,
       issued.signingSecret,
     );

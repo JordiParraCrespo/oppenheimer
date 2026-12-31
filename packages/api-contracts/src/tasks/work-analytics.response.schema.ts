@@ -1,7 +1,6 @@
+import { WORK_NO_COST_REASONS } from '@oppenheimer/shared';
 import { calendarDateSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
-
-const NO_COST_REASONS = ['none_completed', 'not_measured', 'no_price'] as const;
 
 /** A duration's median and 75th percentile, in hours; null when nothing was measured. */
 export const workDurationSchema = z
@@ -25,7 +24,7 @@ export const workCostPerCompletedSchema = z
       description:
         'The range’s cost at API prices of the sessions on the tasks it completed, per task completed.',
     }),
-    reason: z.enum(NO_COST_REASONS).nullable().optional().meta({
+    reason: z.enum(WORK_NO_COST_REASONS).nullable().optional().meta({
       description:
         'Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.',
     }),

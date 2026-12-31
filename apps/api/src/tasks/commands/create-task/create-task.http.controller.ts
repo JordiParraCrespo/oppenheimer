@@ -65,8 +65,7 @@ export class CreateTaskHttpController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description:
-      'Up to 128 characters. A retried request with the same key answers the row the first one made.',
+    description: `Up to ${IDEMPOTENCY_KEY_MAX} characters. A retried request with the same key answers the row the first one made.`,
   })
   @ApiProblemResponse({
     status: 404,

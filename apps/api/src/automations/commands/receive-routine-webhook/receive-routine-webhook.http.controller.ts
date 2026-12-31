@@ -40,6 +40,7 @@ export class ReceiveRoutineWebhookHttpController {
   @ApiOperation({
     summary: 'Post to a routine’s webhook',
     description:
+      // allow(limit-in-text): the number is a word here; `routine-webhook.spec.ts` fails when the tolerance is no longer five minutes
       'Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` under its signing secret, within five minutes of now.',
   })
   @ApiParam({ name: 'token', description: 'The token the Routines tab issued, `owh_…`.' })

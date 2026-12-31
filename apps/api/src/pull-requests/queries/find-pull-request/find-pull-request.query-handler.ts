@@ -40,9 +40,11 @@ export class FindPullRequestQueryHandler
       number: address.number,
       headSha: snapshot.pull.headSha,
     });
-    return {
-      ...this.mapper.toDetail(snapshot, viewerLogin, this.clock.now().toDate()),
-      ciFindings: findings.map((finding) => this.findingMapper.toResponse(finding)),
-    };
+    return this.mapper.toDetail(
+      snapshot,
+      viewerLogin,
+      this.clock.now().toDate(),
+      findings.map((finding) => this.findingMapper.toResponse(finding)),
+    );
   }
 }

@@ -1,13 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { ProjectEntity } from '../../domain/project.entity';
 
 /**
- * The project, and whether this command restored it or found it already
- * active, so a caller can say which without a read of its own.
+ * Whether this command restored the project or found it already active, which
+ * no read can tell afterwards.
  */
 export interface RestoreProjectResult {
-  project: ProjectEntity;
   restored: boolean;
 }
 

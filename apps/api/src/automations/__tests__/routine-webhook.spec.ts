@@ -161,6 +161,7 @@ function setup(
     keySealer,
     new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
     clock,
+    new ConfigService({ 'app.betterAuthUrl': 'https://api.example.com' }),
   );
   // What the replay guard claims a signature in.
   const cache = memoryCacheFake();
@@ -219,6 +220,7 @@ describe("a routine's webhook", () => {
     const issued = await issueUrl();
     expect(getStored()?.issuedAt).toEqual(NOW);
     expect(issued.token).toMatch(/^owh_/);
+    expect(issued.view).toMatchObject({ signed: false });
     expect(getStored()?.tokenHash).not.toContain(issued.token);
     expect(issued.signingSecret).toBeNull();
 
@@ -312,6 +314,23 @@ describe("a routine's webhook", () => {
     const answer = await post(token, body, { signature: sign(signingSecret, body, now) });
     expect(answer.status).toBe('queued');
     expect(fired).toHaveLength(1);
+  });
+
+  it('takes a signature for five minutes and no longer, as its refusal and the route say', async () => {
+    const { issueUrl, post } = setup();
+    const { token, signingSecret } = await issueUrl(true);
+    if (!signingSecret) throw new Error('no secret');
+    const fiveMinutesAgo = Time.fromDate(NOW).subtract(Duration.minutes(5));
+    const signedAt = (at: Time) => sign(signingSecret, '{}', at.toDate());
+
+    await expect(
+      post(token, '{}', { signature: signedAt(fiveMinutesAgo.subtract(Duration.seconds(1))) }),
+    ).rejects.toMatchObject({
+      code: 'AUTOMATIONS_011',
+      detail: 'The signature’s timestamp is more than five minutes from now',
+    });
+    const last = await post(token, '{}', { signature: signedAt(fiveMinutesAgo) });
+    expect(last.status).toBe('queued');
   });
 
   it('refuses a signed request sent again inside its window, whatever Idempotency-Key it carries', async () => {
@@ -456,8 +475,16 @@ describe("a routine's webhook", () => {
     const retry = await post(token, '{}', { idempotencyKey: 'deploy-42' });
     expect(retry).toEqual({ runId: first.runId, status: 'duplicate', skipReason: null });
 
+    // A sender's key is kept to its first 128 characters.
+    const long = 'k'.repeat(128);
+    const kept = await post(token, '{}', { idempotencyKey: `${long}a` });
+    expect(await post(token, '{}', { idempotencyKey: `${long}b` })).toMatchObject({
+      runId: kept.runId,
+      status: 'duplicate',
+    });
+
     const over = await post(token, '{}', { idempotencyKey: 'deploy-43' });
     expect(over).toMatchObject({ status: 'skipped', skipReason: 'automation_rate_limited' });
-    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped']);
+    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped', 'skipped']);
   });
 });

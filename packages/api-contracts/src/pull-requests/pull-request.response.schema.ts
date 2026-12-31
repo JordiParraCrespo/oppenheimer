@@ -1,6 +1,9 @@
 import {
+  GITHUB_REFUSALS,
+  PULL_REQUEST_CHECK_STATES,
   PULL_REQUEST_LANES,
   PULL_REQUEST_MERGE_BLOCKERS,
+  PULL_REQUEST_READ_PARTS,
   PULL_REQUEST_SCOPES,
 } from '@oppenheimer/shared';
 import { instantSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
@@ -37,13 +40,7 @@ const LANE_REASONS = [
   'files_unread',
 ] as const;
 
-const CHECK_STATES = ['passing', 'failing', 'running', 'none', 'unavailable'] as const;
-
-const REFUSALS = ['forbidden', 'not_found', 'rate_limited', 'failed'] as const;
-
 const GATE_STATES = ['done', 'failed', 'pending'] as const;
-
-const READ_GAPS = ['repository', 'pull_requests', 'files', 'checks', 'reviews'] as const;
 
 /** Why the lane policy put a pull request where it is; the console words it. */
 export const pullRequestLaneReasonSchema = z
@@ -86,11 +83,11 @@ export const pullRequestRowSchema = z
     laneReason: pullRequestLaneReasonSchema,
     additions: z.number(),
     deletions: z.number(),
-    checks: z.enum(CHECK_STATES).meta({
+    checks: z.enum(PULL_REQUEST_CHECK_STATES).meta({
       description: '`unavailable`: GitHub would not show them, and `checksRefusal` says why.',
     }),
     checksRefusal: z
-      .enum(REFUSALS)
+      .enum(GITHUB_REFUSALS)
       .nullable()
       .meta({ description: 'Why `checks` is `unavailable`; null when GitHub showed them.' }),
     unread: z.array(z.enum(['files', 'reviews'])).meta({
@@ -137,12 +134,12 @@ export const pullRequestLaneCountsSchema = z
  */
 export const unreadableRepositorySchema = z
   .object({
-    what: z.enum(READ_GAPS).meta({
+    what: z.enum(PULL_REQUEST_READ_PARTS).meta({
       description:
         '`repository`: its pull requests could not be listed; `pull_requests`: some could not be read; the rest: that part of some of them.',
     }),
     refusal: z
-      .enum(REFUSALS)
+      .enum(GITHUB_REFUSALS)
       .meta({ description: 'The refusal GitHub gave: no access, gone, wait, or no answer.' }),
   })
   .meta({ id: 'UnreadableRepositoryDto' });
@@ -215,7 +212,7 @@ export const pullRequestFailingCheckSchema = z
 
 export const pullRequestChecksSchema = z
   .object({
-    state: z.enum(CHECK_STATES),
+    state: z.enum(PULL_REQUEST_CHECK_STATES),
     total: z.number(),
     passed: z.number(),
     failed: z.number(),

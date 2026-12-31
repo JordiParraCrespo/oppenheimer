@@ -5,7 +5,7 @@ import type {
 import { addressOf, installationIdOf } from '../../github/domain/repository-address.policy';
 import type { StoredPullRequest } from '../database/pull-request.repository.port';
 import { decideLane } from '../domain/pull-request-lane.policy';
-import { hasConflicts } from '../domain/pull-request-merge.policy';
+import { checkStateOf, hasConflicts } from '../domain/pull-request-merge.policy';
 import { blockerOf } from './merge-facts.factory';
 
 /**
@@ -39,7 +39,7 @@ export function storedPullRequestOf(
     laneReason: decision.reason,
     additions: pull.additions,
     deletions: pull.deletions,
-    checks: snapshot.checks.value?.state ?? 'unavailable',
+    checks: checkStateOf(snapshot.checks.value),
     blocker: blockerOf(snapshot),
     mergeable: !hasConflicts(pull),
     gaps,

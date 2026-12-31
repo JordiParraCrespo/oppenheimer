@@ -60,7 +60,9 @@ describe('a terminal.matched log entry', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    session.recordEvent({ seq: 1, kind: 'session.started', payload: {}, occurredAt: new Date() });
+    session.recordEvents([
+      { seq: 1, kind: 'session.started', payload: {}, occurredAt: new Date() },
+    ]);
     session.clearEvents();
     return session;
   };
@@ -74,7 +76,7 @@ describe('a terminal.matched log entry', () => {
   it('raises the watch and its count, and moves no state', () => {
     const session = open();
     const before = session.state;
-    session.recordEvent(matched({ watchId: 'w-1', count: 3 }));
+    session.recordEvents([matched({ watchId: 'w-1', count: 3 })]);
     expect(session.state).toBe(before);
     const raised = session.domainEvents.filter(
       (event) => event instanceof SessionTerminalMatchedDomainEvent,
@@ -94,9 +96,9 @@ describe('a terminal.matched log entry', () => {
 
   it('raises nothing for an entry with no watch or no count', () => {
     const session = open();
-    session.recordEvent(matched({ watchId: 'w-1' }));
-    session.recordEvent(matched({ count: 2 }));
-    session.recordEvent(matched({ watchId: 'w-1', count: 0 }));
+    session.recordEvents([matched({ watchId: 'w-1' })]);
+    session.recordEvents([matched({ count: 2 })]);
+    session.recordEvents([matched({ watchId: 'w-1', count: 0 })]);
     expect(
       session.domainEvents.some((event) => event instanceof SessionTerminalMatchedDomainEvent),
     ).toBe(false);

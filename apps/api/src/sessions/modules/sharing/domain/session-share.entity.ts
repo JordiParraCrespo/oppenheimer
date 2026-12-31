@@ -13,8 +13,14 @@ import {
   type SessionShareAudience,
   type SessionShareLifetime,
   sessionShareLifetimeAllowed,
+  WRITE_SHARE_LIFETIMES,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+
+/** The longest a share that types may last, for the sentence that refuses a longer one. */
+const WRITE_SHARE_MAX_HOURS = Duration.milliseconds(
+  Math.max(...WRITE_SHARE_LIFETIMES.map((lifetime) => SESSION_SHARE_LIFETIME_MS[lifetime])),
+).toHours();
 
 export interface SessionShareProps {
   organizationId: string;
@@ -67,7 +73,9 @@ function settingsProps(
   now: Date,
 ): Pick<SessionShareProps, 'sharedByUserId' | 'audience' | 'access' | 'people' | 'expiresAt'> {
   if (!sessionShareLifetimeAllowed(settings.access, settings.lifetime)) {
-    throw new ArgumentOutOfRangeException('Write access ends within 24 hours');
+    throw new ArgumentOutOfRangeException(
+      `Write access ends within ${WRITE_SHARE_MAX_HOURS} hours`,
+    );
   }
   if (settings.audience === 'link' && settings.access !== 'read') {
     throw new ArgumentInvalidException('A link only watches; write access names people');

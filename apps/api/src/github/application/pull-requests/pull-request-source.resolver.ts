@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, loggedStack } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import { GITHUB_PULLS } from '../../github.di-tokens';
 import type {
   GithubCredential,
@@ -10,7 +11,6 @@ import type {
   GithubPullRequestDetail,
   GithubPullRequestSummary,
   GithubPullsPort,
-  GithubRefusal,
 } from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../credentials/github-access.resolver';
 import type { Part, PullRequestSnapshot, WorkspaceRepository } from './pull-request-access.port';

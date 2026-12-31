@@ -50,7 +50,7 @@ import {
  * Every input the console needs is folded here, lifecycle or not: the agent's last
  * observed activity and since when, the report hashes behind "finished and you have
  * not looked", the launch checkout. They are columns so a list never walks a log, and
- * folded because anything written outside `recordEvent` is a second truth a replay
+ * folded because anything written outside `recordEvents` is a second truth a replay
  * disagrees with.
  */
 

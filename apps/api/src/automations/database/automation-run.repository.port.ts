@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AutomationRunStatus, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import type { Option } from 'oxide.ts';
+import type { AutomationRunTargetKind } from '../domain/automation.types';
 import type {
   AutomationRunDigest,
   RunHistoryBucket,
@@ -47,7 +48,7 @@ export interface AutomationRunDayCount {
   automationId: string;
   automationName: string;
   /** A bot's routine wakes a bot; any other automation starts a session. */
-  runTarget: 'bot' | 'session';
+  runTarget: AutomationRunTargetKind;
   /** The bot a routine wakes; null for a session's automation. */
   botId: string | null;
   deleted: boolean;

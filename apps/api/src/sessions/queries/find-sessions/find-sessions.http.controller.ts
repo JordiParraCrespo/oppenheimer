@@ -87,9 +87,6 @@ export class FindSessionsHttpController {
     const result = await this.queryBus.execute<FindSessionsQuery, SessionListPage>(
       new FindSessionsQuery({ scope, ...query }),
     );
-    return {
-      data: await this.responses.toResponses(scope, result.data),
-      meta: this.responses.toPageMeta(result),
-    };
+    return this.responses.toPageResponse(scope, result);
   }
 }

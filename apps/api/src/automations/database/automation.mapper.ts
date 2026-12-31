@@ -3,14 +3,13 @@ import { knownScopes } from '@oppenheimer/shared';
 import {
   AUTOMATION_OVERLAP_POLICIES,
   AUTOMATION_PAUSED_REASONS,
-  AUTOMATION_PLACES,
   type AutomationOverlapPolicy,
   type AutomationPausedReason,
-  type AutomationPlace,
 } from '@oppenheimer/shared/automations';
 import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTarget } from '../domain/automation.types';
+import { storedPlaceOf } from '../domain/stored-automation.policy';
 import type { AutomationOrmEntity } from './automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from './automation-revision.orm-entity';
 import { AutomationTriggerMapper } from './automation-trigger.mapper';
@@ -95,7 +94,7 @@ export class AutomationMapper {
       revision: {
         kind: 'session',
         ...common,
-        place: oneOf<AutomationPlace>(AUTOMATION_PLACES, revision.place) ?? 'host',
+        place: storedPlaceOf(revision.place),
         hostId: revision.hostId,
         agent: String(revision.agent),
         model: revision.model,

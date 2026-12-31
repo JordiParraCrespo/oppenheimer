@@ -1,4 +1,9 @@
-import { type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
+import {
+  type TaskStatus,
+  WORK_STAGES,
+  type WorkNoCostReason,
+  type WorkStage,
+} from '@oppenheimer/shared';
 import { oneOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
@@ -529,7 +534,7 @@ export interface WorkReport {
   /** The range's cost of the sessions on the tasks it completed, per task completed. */
   costPerCompleted: {
     costUsd: string | null;
-    reason: 'none_completed' | 'not_measured' | 'no_price' | null;
+    reason: WorkNoCostReason | null;
   };
   createdByDay: number[];
   completedByPersonByDay: number[];
