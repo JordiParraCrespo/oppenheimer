@@ -5,10 +5,10 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { isUploadTooLarge } from '@oppenheimer/backend-core';
 import { INBOX_REPORT_IMAGE_MAX_BYTES, INBOX_REPORT_IMAGES_MAX } from '@oppenheimer/shared';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
-import { isUploadTooLarge } from '../../profile/interceptors/file-upload.interceptor';
 import {
   InboxReportImageTooLargeError,
   InboxTooManyReportImagesError,

@@ -22,7 +22,7 @@ src/
 ├── metrics/        # Prometheus: the registry module, metric providers, HTTP request metrics
 ├── middleware/     # Nest middleware (RequestContextMiddleware)
 ├── pipes/          # validation & transform pipes
-├── requests/       # request-scoped helpers, and the version an `If-Match` header names
+├── requests/       # request-scoped helpers, the version an `If-Match` header names, and whether an upload was too large
 ├── responses/      # paginated response helpers (toPageMeta)
 ├── services/       # shared base services
 ├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions

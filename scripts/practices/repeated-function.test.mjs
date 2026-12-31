@@ -35,6 +35,52 @@ test('a function written again is a hit in both, whatever each is called', () =>
   );
 });
 
+test('the names of its parameters make no difference, and their order and types do', () => {
+  const other = recordOf.replaceAll('value', 'input');
+  assert.deepEqual(hits({ [MAIL]: recordOf, [SLACK]: other }), [`${MAIL}:1`, `${SLACK}:1`]);
+  const less = (first, second) =>
+    `const lessOf = (${first}: number, ${second}: number) => Math.max(0, Math.round(${first} - ${second}));`;
+  assert.deepEqual(hits({ [MAIL]: less('total', 'part'), [SLACK]: less('all', 'some') }), [
+    `${MAIL}:1`,
+    `${SLACK}:1`,
+  ]);
+  const turned = `const lessOf = (total: number, part: number) => Math.max(0, Math.round(part - total));`;
+  assert.deepEqual(hits({ [MAIL]: less('total', 'part'), [SLACK]: turned }), []);
+  assert.deepEqual(
+    hits({ [MAIL]: recordOf, [SLACK]: other.replace('input: unknown', 'input: object') }),
+    [],
+  );
+});
+
+test('what a template says counts, also where it stands at the first column', () => {
+  const asks = (table) =>
+    `function wakePrompt(event: Wake, note: string): string {\n  return \`\${noteOf(note)}\n\n\${${table}[event.state]}\`;\n}`;
+  assert.deepEqual(hits({ [MAIL]: asks('MAIL_ASKS'), [SLACK]: asks('SLACK_ASKS') }), []);
+  assert.deepEqual(hits({ [MAIL]: asks('ASKS'), [SLACK]: asks('ASKS') }), [
+    `${MAIL}:1`,
+    `${SLACK}:1`,
+  ]);
+  const key = (kind) =>
+    `function itemKey(${kind}: { id: string; botId: string }): string {\n  return \`${kind}:\${${kind}.botId}:\${${kind}.id}\`;\n}`;
+  assert.deepEqual(hits({ [MAIL]: key('run'), [SLACK]: key('approval') }), []);
+  const says = (what) =>
+    `const sayOf = (${what}: string, note: string) => \`The ${what} is \${${what}}, \${note}\`;`;
+  assert.deepEqual(hits({ [MAIL]: says('host'), [SLACK]: says('session') }), []);
+});
+
+test('the names of the fields it answers count, though a parameter has the same', () => {
+  const rowOf = (id) =>
+    `const rowOf = (${id}: string) => ({ ${id}, deletedAt: null, version: 1 });`;
+  assert.deepEqual(hits({ [MAIL]: rowOf('userId'), [SLACK]: rowOf('botId') }), []);
+  const keyed = (id) => `const rowOf = (${id}: string) => ({ ${id}: ${id}.trim(), version: 1 });`;
+  assert.deepEqual(hits({ [MAIL]: keyed('userId'), [SLACK]: keyed('botId') }), []);
+  const same = (id) => `const rowOf = (${id}: string) => ({ id: ${id}, call: make(1, ${id}, 2) });`;
+  assert.deepEqual(hits({ [MAIL]: same('userId'), [SLACK]: same('botId') }), [
+    `${MAIL}:1`,
+    `${SLACK}:1`,
+  ]);
+});
+
 test('its comments, its layout and whether it is exported make no difference', () => {
   const other = `/** The fields. */\nexport function recordOf(value: unknown): Record<string, unknown> {
   // An answer from outside.
@@ -45,9 +91,12 @@ test('its comments, its layout and whether it is exported make no difference', (
 });
 
 test('an arrow at the top of a file counts, on one line or on several', () => {
-  const short = `const cents = (value: number | null) => (value === null ? null : Math.round(value));`;
+  const short = `const cents = (value: number | null) => (value === null ? null : Math.round(value * 100));`;
   const long = `const cents = (value: number | null) =>\n  value === null ? null : Math.round(value * 1_000);`;
-  for (const arrow of [short, long]) {
+  const says = `const closes = (value: Stream) => {
+  return typeof value.close === 'function' ? value.close : null;
+};`;
+  for (const arrow of [short, long, says]) {
     assert.deepEqual(hits({ [MAIL]: arrow, [SLACK]: arrow }), [`${MAIL}:1`, `${SLACK}:1`]);
   }
 });
@@ -110,6 +159,17 @@ test('overloads, a step of one line and what is no function are left alone', () 
   assert.deepEqual(hits({ [MAIL]: step, [SLACK]: step }), []);
   const options = `const OPTIONS = { retries: 3, backoffMs: 200, timeoutMs: 5_000, jitter: true };`;
   assert.deepEqual(hits({ [MAIL]: options, [SLACK]: options }), []);
+});
+
+test('a copy of what a package the other one lists exports is one, with no way through shared', () => {
+  const ddd = 'packages/backend/ddd/src/json.ts';
+  const packages = {
+    'packages/backend/ddd/package.json': '{ "name": "@oppenheimer/backend-ddd" }',
+    'apps/api/package.json': '{ "dependencies": { "@oppenheimer/backend-ddd": "workspace:*" } }',
+  };
+  assert.deepEqual(hits({ ...packages, [ddd]: `export ${recordOf}`, [MAIL]: recordOf }), [
+    `${MAIL}:1`,
+  ]);
 });
 
 test('files with no place in common, a spec and a file for another platform are left alone', () => {

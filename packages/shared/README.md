@@ -15,13 +15,14 @@ of duplicating them per app.
 | `@oppenheimer/shared/types`          | `Role`, `PaginatedResponse<T>`, the deployment/client capability catalogs and the RFC 7807 problem-details helpers                               |
 | `@oppenheimer/shared/constants`      | `PAGINATION`, the password lengths, `ROLES`, `SYSTEM_ROLES`, `MEMBERSHIP_ROLES`, `ORGANIZATION_ROLES`, `QUEUE_NAMES`                            |
 | `@oppenheimer/shared/permissions`    | CASL helpers — `defineAbilitiesFromPermissions` (DB-driven, source of truth), `SYSTEM_ROLE_PERMISSIONS`, `ENDPOINT_POLICIES` |
-| `@oppenheimer/shared/scopes`         | The credential scope catalog: `SCOPE_RESOURCES`, `PERMISSION_GROUPS`, `SCOPES`, and the helpers that expand, sort, compare and grant them       |
+| `@oppenheimer/shared/scopes`         | The credential scope catalog: `SCOPE_RESOURCES`, `PERMISSION_GROUPS`, `SCOPES`, and the helpers that expand, sort, compare and grant them, and read a stored grant (`knownScopes`)       |
 | `@oppenheimer/shared/agents`         | The closed coding-agent catalog: `CODING_AGENT_IDS`, `CODING_AGENTS`, `isCodingAgentId`                                                         |
 | `@oppenheimer/shared/protocol`       | The runner link's wire vocabulary as Zod: `protocolMessageSchema`, the per-message schemas, the hint sets, and `PROTOCOL_VERSION`               |
 | `@oppenheimer/shared/feature-flags`  | The flag catalog, the evaluator and the targeting schemas; `…/feature-flags/catalog` is the catalog alone, with no Zod                            |
 | `@oppenheimer/shared/automations`    | The automation trigger catalog and schedule arithmetic                                                                                          |
 | `@oppenheimer/shared/time`           | `Time`, `Duration` and `Clock` with no dependency, for clients and domain code; backend-core re-exports the same classes. Also arithmetic on calendar days (`calendarDayIn` a zone, `addCalendarDays`, `calendarDaysBetween`, `calendarDaysCovered` with both ends counted, `lastCalendarDaysOf`, `mondayOf`), of which only the first takes a time zone |
-| `@oppenheimer/shared/json`           | Reading JSON from outside: `recordOf`, `listOf`, `textOf` and `parsedRecordOf`, each answering its empty value for another shape                |
+| `@oppenheimer/shared/json`           | Reading JSON from outside: `recordOf`, `listOf`, `textOf`, `parsedRecordOf` and `oneOf`, each answering its empty value for another shape       |
+| `@oppenheimer/shared/tokens`         | `TokenCounts` and `freshInputTokens`: what a model read and wrote, with no price table behind it                                                |
 
 `agents`, `protocol`, `feature-flags` and `automations` are reachable **only**
 through their subpaths.

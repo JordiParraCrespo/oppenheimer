@@ -1,9 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
-import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 
 const image = {
   organizationId: '11111111-1111-4111-8111-111111111111',
@@ -27,14 +28,14 @@ function setup(insert: () => Promise<void>) {
       await insert();
     }),
   };
-  const store = new BotAttachmentStoreResolver(
+  const store = new BotAttachmentStorePolicy(
     botAttachmentRepositoryFake(attachments),
     botAttachmentFilesFake(files),
   );
   return { store, files, done };
 }
 
-describe('BotAttachmentStoreResolver', () => {
+describe('BotAttachmentStorePolicy', () => {
   // What breaks this: a row that names a file which is not there yet, so the chat draws a broken image.
   it('stores the bytes before the row, and sizes the attachment by them', async () => {
     const { store, files, done } = setup(async () => {});
@@ -58,10 +59,15 @@ describe('BotAttachmentStoreResolver', () => {
     expect(files.remove).toHaveBeenCalledTimes(1);
   });
 
-  it('answers with the refusal also when the bytes cannot be taken back', async () => {
+  it('answers with the refusal also when the bytes cannot be taken back, and logs the file’s key', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     const refused = new Error('the row was refused');
     const { store, files } = setup(() => Promise.reject(refused));
     files.remove.mockRejectedValue(new Error('the storage is away'));
     await expect(store.store(image)).rejects.toBe(refused);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ storageKey: files.remove.mock.calls[0]?.at(0) }),
+    );
+    warn.mockRestore();
   });
 });

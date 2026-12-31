@@ -20,6 +20,7 @@ import {
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotTurnChangedDomainEvent } from '../events/bot-turn-changed.domain-event';
+import { clipped } from '../tools/bot-tool-text.policy';
 import type { BotRateLimit } from './bot-rate-limit.policy';
 
 /** Whom a contact's turn answers: one person, or a group. */
@@ -501,7 +502,8 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
     this.limited = outcome.limited ?? null;
     this.props.status = status;
     this.props.endedAt = now;
-    this.props.error = status === 'failed' ? fitError(outcome.error ?? 'The turn failed') : null;
+    this.props.error =
+      status === 'failed' ? clipped(outcome.error ?? 'The turn failed', BOT_TURN_ERROR_MAX) : null;
     this.props.failure = status === 'failed' ? (outcome.failure ?? 'other') : null;
     this.props.inputTokens = outcome.inputTokens ?? this.props.inputTokens;
     this.props.outputTokens = outcome.outputTokens ?? this.props.outputTokens;
@@ -582,10 +584,4 @@ export class BotTurnEntity extends AggregateRoot<BotTurnProps> {
       throw new ArgumentInvalidException('An answer asks for no answer');
     }
   }
-}
-
-/** `error` cut to `BOT_TURN_ERROR_MAX` characters, an ellipsis marking the cut, never half a pair. */
-function fitError(error: string): string {
-  if (error.length <= BOT_TURN_ERROR_MAX) return error;
-  return `${error.slice(0, BOT_TURN_ERROR_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }

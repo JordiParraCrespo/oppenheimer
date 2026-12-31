@@ -1,5 +1,5 @@
 import type { CloudAgentStatus } from '@oppenheimer/shared';
-import { recordOf, textOf } from '@oppenheimer/shared/json';
+import { parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
 
 /** Cursor's run statuses, in ours. One Cursor adds later reads as `running` until it ends. */
@@ -37,12 +37,7 @@ export function cursorRunState(input: unknown, runId: string): CloudAgentRunStat
  * `{ "code", "message" }` for an authentication refusal.
  */
 export function errorOf(errorBody: string): { code: string | null; message: string | null } {
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = recordOf(JSON.parse(errorBody));
-  } catch {
-    return { code: null, message: null };
-  }
+  const parsed = parsedRecordOf(errorBody);
   const nested = recordOf(parsed.error);
   return {
     code: textOf(nested.code) ?? textOf(parsed.code),

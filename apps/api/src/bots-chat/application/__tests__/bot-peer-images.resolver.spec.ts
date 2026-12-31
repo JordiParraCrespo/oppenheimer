@@ -4,7 +4,7 @@ import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
 import { BotPeerImagesResolver } from '../peers/bot-peer-images.resolver';
 
@@ -57,7 +57,7 @@ function setup(known: BotAttachmentEntity[], bytes: Buffer | null = PNG) {
   };
   const repository = botAttachmentRepositoryFake(attachments);
   const resolver = new BotPeerImagesResolver(
-    new BotAttachmentStoreResolver(repository, files),
+    new BotAttachmentStorePolicy(repository, files),
     new BotChatImageResolver(repository, files),
   );
   return { resolver, attachments, files };

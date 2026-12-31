@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -15,13 +16,16 @@ export type NewBotAttachment = Omit<
 };
 
 /**
- * Stores an attachment, which no message carries yet: the one that queues it
- * claims it, and the daily sweep deletes one that none does. The bytes go
- * first and the row after them, so no row names a file that is not there, and
- * bytes whose row was refused are taken back.
+ * Stores an attachment, which no message carries yet: the message that
+ * comes to carry it claims it when it is saved, and the daily sweep deletes
+ * one that none does. The bytes go first and the row after them, so no row
+ * names a file that is not there. Bytes whose row was refused are taken back,
+ * or named in the log when the storage refuses that too.
  */
 @Injectable()
-export class BotAttachmentStoreResolver {
+export class BotAttachmentStorePolicy {
+  private readonly logger = new Logger(BotAttachmentStorePolicy.name);
+
   constructor(
     @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
     @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
@@ -33,7 +37,15 @@ export class BotAttachmentStoreResolver {
     try {
       await this.attachments.insert(attachment);
     } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
+      await this.files.remove(attachment.storageKey).catch((notRemoved: unknown) => {
+        // No row names the file, so the sweep never finds it: its key is said here.
+        this.logger.warn({
+          message: 'A chat image whose row was refused is left in storage',
+          attachmentId: attachment.id,
+          storageKey: attachment.storageKey,
+          error: loggedError(notRemoved),
+        });
+      });
       throw error;
     }
     return attachment;

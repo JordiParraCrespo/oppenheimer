@@ -68,6 +68,7 @@ export function slackThreadOf(chatId: string): { channel: string; threadTs: stri
 }
 
 /** A conversation's chat id: the channel and the thread the answer goes in. */
+// allow(repeated-function): a stored chat id is not a routine's stored subject, though both are two words and a colon today.
 export function slackChatIdOf(channel: string, threadTs: string): string {
   return `${channel}:${threadTs}`;
 }

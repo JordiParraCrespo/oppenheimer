@@ -1,26 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { storableJson, storableText } from '@oppenheimer/backend-core';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import {
-  BOT_APPROVAL_REACHES,
-  type BotApprovalReach,
-  type BotApprovalStatus,
-  knownScopes,
-} from '@oppenheimer/shared';
+import { BOT_APPROVAL_REACHES, type BotApprovalStatus, knownScopes } from '@oppenheimer/shared';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
-
-/** The stored input, narrowed once: what the column holds is what the tool validated. */
-function asInput(raw: unknown): Record<string, unknown> {
-  return raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
-}
-
-/** The stored reach, narrowed once; anything else reads as none. */
-function asReach(raw: string | null | undefined): BotApprovalReach | null {
-  return BOT_APPROVAL_REACHES.includes(raw as BotApprovalReach) ? (raw as BotApprovalReach) : null;
-}
 
 @Injectable()
 export class BotApprovalMapper
@@ -63,7 +47,7 @@ export class BotApprovalMapper
         botId: record.botId,
         turnId: record.turnId,
         tool: record.tool,
-        input: asInput(record.input),
+        input: recordOf(record.input),
         summary: record.summary,
         status: record.status as BotApprovalStatus,
         result: record.result,
@@ -76,7 +60,7 @@ export class BotApprovalMapper
         sharesOutside: record.sharesOutside ?? false,
         perCallOnly: record.perCallOnly ?? false,
         reviewNote: record.reviewNote ?? null,
-        reach: asReach(record.reach),
+        reach: oneOf(BOT_APPROVAL_REACHES, record.reach),
         decidedByUserId: record.decidedByUserId,
         decidedWithScopes: record.decidedWithScopes ? knownScopes(record.decidedWithScopes) : null,
         decidedAt: record.decidedAt,

@@ -7,7 +7,7 @@ import {
 } from '@oppenheimer/shared';
 import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
 
 /** The images to send, or why the message is not sent, in words for the sending bot. */
@@ -26,7 +26,7 @@ export type BotPeerImagesResult = { images: BotAttachment[] } | { refusal: strin
 @Injectable()
 export class BotPeerImagesResolver {
   constructor(
-    private readonly attachmentStore: BotAttachmentStoreResolver,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
     private readonly chatImages: BotChatImageResolver,
   ) {}
 

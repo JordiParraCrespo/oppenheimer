@@ -16,25 +16,84 @@ const DECLARES =
 const IS_FUNCTION =
   /^(?:async )?function\*? \w+|^const \w+(?:: [^=]+)? = (?:async )?(?:<[^>]*>)?(?:\([\s\S]*?\)(?:: [^=]+)?|\w+) =>/;
 
-/** The first column of a line that goes on with what is above it: its closing bracket. */
+const OVERLOADS = /^(?:async )?function/;
+
+/** The first column of a line that goes on with what is above it: an indent, or its closing bracket. */
 const GOES_ON = /^[\s})\]]/;
 
 const IMPORT = /^import (?:type )?([^;]*?) from '([^']+)';/gm;
 const OF_SHARED = /^(?:packages|@oppenheimer)\/shared(?:\/|$)/;
 const COMMENTS = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+const OPENS = /^[([{<]$/;
+const CLOSES = /^[)\]}>]$/;
+/** A bracket, an arrow, whose head closes nothing, or a name that stands where a parameter begins. */
+const ITS_BRACKETS = /=>|[([{<]|[)\]}>]|(?<=[(,]\s*)(\w+)/g;
+
 /** What may be a name that the file declares or imports: a word that no dot or quote stands before. */
 const NAMES = /(?<![.'\w])[A-Za-z_]\w*/g;
 /** The file that one platform reads in place of another has to say the same names again. */
 const PLATFORM = /\.(?:ios|android|native|web)(?=\.tsx?$)/;
 
-/** A declaration without its comments, its layout and whether it is exported, its own name left out. */
-const shapeOf = (text, name) =>
-  text
-    .replace(COMMENTS, '')
-    .replace(/^(export )?(default )?/, '')
-    .replaceAll(new RegExp(`\\b${name}\\b`, 'g'), '_')
+/** The names a function gives what it is handed, in their order; none of a parameter taken apart in place. */
+function parametersOf(text) {
+  const alone = text.match(/^(?:async )?(?:const \w+(?:: [^=]+)? = (?:async )?)(\w+) =>/)?.[1];
+  if (alone) return [alone];
+  const names = [];
+  let depth = 0;
+  for (const [token, name] of text.slice(Math.max(0, text.indexOf('('))).matchAll(ITS_BRACKETS)) {
+    if (OPENS.test(token)) depth += 1;
+    else if (CLOSES.test(token)) depth -= 1;
+    else if (depth === 1 && name) names.push(name);
+    if (depth === 0) break;
+  }
+  return names;
+}
+
+const IN_CODE = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\w+|[\s\S]/y;
+/** What a template says up to its end or its next `${`. */
+const IN_TEMPLATE = /`|\$\{|(?:\\[\s\S]|(?!\$\{)[^`\\])+/y;
+
+/** Whether the word that `before` ends at names a field, whose name is part of what is answered: `a.id`, `{ id: 1 }`, `{ id }`. */
+function isField(before, after, isInBraces) {
+  if (/(?<!\.\.)\.$/.test(before)) return true;
+  if (!isInBraces) return false;
+  return after.startsWith(':') || (/[{,]\s*$/.test(before) && /^\s*[,}]/.test(after));
+}
+
+/** `text` with each word that `names` has as it says, but for a field and what a string or a template says. */
+function renamed(text, names) {
+  const open = [];
+  let out = '';
+  for (let at = 0; at < text.length; ) {
+    const isTemplate = open.at(-1) === '`';
+    const reads = isTemplate ? IN_TEMPLATE : IN_CODE;
+    reads.lastIndex = at;
+    const [token] = reads.exec(text);
+    at += token.length;
+    const isWord = !isTemplate && names.has(token);
+    if (isTemplate ? token === '`' : /^[)\]}]$/.test(token)) open.pop();
+    else if (/^(?:\$\{|[([{`])$/.test(token)) open.push(token);
+    out += isWord && !isField(out, text.slice(at), open.at(-1) === '{') ? names.get(token) : token;
+  }
+  return out;
+}
+
+/** A declaration without its comments, its layout, whether it is exported, its own name and its parameters'. */
+function shapeOf(declared, name) {
+  const text = declared.replace(COMMENTS, '').replace(/^(export )?(default )?/, '');
+  const parameters = IS_FUNCTION.test(text) ? parametersOf(text) : [];
+  const names = new Map([...parameters.map((one, at) => [one, `$${at}`]), [name, '_']]);
+  return renamed(text, names)
     .replace(/\s+/g, '')
     .replace(/,(?=[)\]}])/g, '');
+}
+
+/** Whether a line leaves a template open, or closes the one it began in. */
+const opensTemplate = (line) => line.split('`').length % 2 === 0;
+
+/** Whether a line goes on with the declaration above it. A blank one does when the next is still indented. */
+const goesOnAt = (lines, at) =>
+  GOES_ON.test(lines[at]) || (lines[at] === '' && GOES_ON.test(lines[at + 1] ?? ''));
 
 /** Each declaration at the top of a file: its name, its first line (from 1) and its text. */
 function declarationsOf(text) {
@@ -43,11 +102,10 @@ function declarationsOf(text) {
     const name = line.match(DECLARES)?.[1];
     if (!name) return [];
     let end = start + 1;
-    while (end < lines.length && lines[end] !== '' && GOES_ON.test(lines[end])) end += 1;
-    // A blank line inside a body is followed by one that is still indented.
-    while (lines[end] === '' && end + 1 < lines.length && GOES_ON.test(lines[end + 1])) {
+    let isInTemplate = opensTemplate(line);
+    while (end < lines.length && (isInTemplate || goesOnAt(lines, end))) {
+      if (opensTemplate(lines[end])) isInTemplate = !isInTemplate;
       end += 1;
-      while (end < lines.length && lines[end] !== '' && GOES_ON.test(lines[end])) end += 1;
     }
     return [{ name, line: start + 1, text: lines.slice(start, end).join('\n').trimEnd() }];
   });
@@ -78,7 +136,7 @@ function functionsOf({ path, text }) {
   return declared.flatMap((one) => {
     const bare = one.text.replace(/^(export )?(default )?/, '');
     // An overload ends at its semicolon, and the one with the body says it all.
-    if (!IS_FUNCTION.test(bare) || (bare.includes('function') && !bare.endsWith('}'))) return [];
+    if (!IS_FUNCTION.test(bare) || (OVERLOADS.test(bare) && !bare.endsWith('}'))) return [];
     const shape = shapes.get(one.name);
     if (shape.length < LEAST_CHARS) return [];
     const words = new Set(one.text.replace(COMMENTS, '').match(NAMES));
@@ -104,6 +162,19 @@ function copiesByKey(tree) {
 const isForAnotherPlatform = (path, other) =>
   path !== other && path.replace(PLATFORM, '') === other.replace(PLATFORM, '');
 
+/** Whether the package of `path` lists the one of `other`, and so can import what it exports. */
+function dependsOn(tree, path, other) {
+  const name = tree.read(`${packageOf(other)}package.json`)?.match(/"name": "([^"]+)"/)?.[1];
+  return Boolean(
+    name && tree.read(`${packageOf(path)}package.json`)?.includes(`"${name}": "workspace:`),
+  );
+}
+
+const canReach = (tree, path, one) => canImport(tree, path, one) || dependsOn(tree, path, one.path);
+
+const canMeet = (tree, path, other) =>
+  canShare(tree, path, other) || dependsOn(tree, path, other) || dependsOn(tree, other, path);
+
 export default {
   rule: '.agents/rules/readable-code.md#Reuse',
   fix: 'Keep one of them, exported where both files can import it, and import it in the other: in the module if both are in it, in `packages/shared` or `packages/backend/core` if they are not. `packages/shared/src/json/index.ts` is how an answer from outside is read. If they are two rules that only look alike today, say above each of the two how they may part: `// allow(repeated-function): <why>`.',
@@ -117,14 +188,14 @@ export default {
         .get(key)
         .filter((other) => other.path !== file.path || other.line !== line)
         .filter((other) => !isForAnotherPlatform(file.path, other.path))
-        .filter((other) => canShare(tree, other.path, file.path));
+        .filter((other) => canMeet(tree, other.path, file.path));
       if (others.length === 0) continue;
       const isTheOriginal =
         isExported &&
         others.every(
           (other) =>
-            canImport(tree, other.path, file) &&
-            !(other.isExported && canImport(tree, file.path, other)),
+            canReach(tree, other.path, file) &&
+            !(other.isExported && canReach(tree, file.path, other)),
         );
       if (isTheOriginal) continue;
       const near = others.find((other) => homeOf(other.path) === homeOf(file.path)) ?? others[0];

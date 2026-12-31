@@ -18,13 +18,6 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
 }
 
 /**
- * Low-level shaping helpers for the façades' gateways and mappers. Better Auth's
- * `auth.api.*` returns broad, strongly-typed objects; the mappers accept `unknown`
- * and use these to narrow once, so services never carry `as`-casts.
- */
-export type UnknownRecord = Record<string, unknown>;
-
-/**
  * A timestamp Better Auth hands back (a `Date` from its adapter, or the ISO
  * string it serialised) as an ISO string to the millisecond. `String(date)`
  * drops the milliseconds, which a comparison with a cutoff in the same second
@@ -35,7 +28,11 @@ export function isoTimeOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return the value itself. */
+/**
+ * Unwrap a single-object envelope (e.g. `{ member: {...} }`); otherwise return
+ * the value itself. What `auth.api.*` answers reaches a mapper as `unknown`,
+ * which narrows it once, with these and `@oppenheimer/shared/json`.
+ */
 export function unwrap(value: unknown, key: string): unknown {
   const record = recordOf(value);
   return key in record ? record[key] : value;
@@ -64,7 +61,7 @@ function dateOf(value: unknown): Date | undefined {
   return date instanceof Date && !Number.isNaN(date.getTime()) ? date : undefined;
 }
 
-type FieldReader<T> = (record: UnknownRecord, field: string) => T;
+type FieldReader<T> = (record: Record<string, unknown>, field: string) => T;
 
 /**
  * Reads the fields a Better Auth answer must have. A mapper that coerced them

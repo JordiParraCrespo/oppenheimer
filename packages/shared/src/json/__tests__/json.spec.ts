@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listOf, parsedRecordOf, recordOf, textOf } from '../index.js';
+import { listOf, oneOf, parsedRecordOf, recordOf, textOf } from '../index.js';
 
 /**
  * A body from outside is never what was promised for long. What breaks if this
@@ -28,5 +28,11 @@ describe('reading JSON from outside', () => {
     for (const text of ['', '<html>', '["a"]', '"a"', 'null', '{"a":']) {
       expect(parsedRecordOf(text)).toEqual({});
     }
+  });
+
+  it('answers a word only when it is one of those asked for', () => {
+    expect(oneOf(['idle', 'working'], 'working')).toBe('working');
+    for (const other of ['WORKING', '', null, 3])
+      expect(oneOf(['idle', 'working'], other)).toBeNull();
   });
 });

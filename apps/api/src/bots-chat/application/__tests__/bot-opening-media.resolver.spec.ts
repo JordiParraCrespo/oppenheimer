@@ -33,7 +33,7 @@ import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.e
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { BotWhatsappImageResolver } from '../channels/bot-whatsapp-image.resolver';
 import { BotWhatsappVoiceNoteResolver } from '../channels/bot-whatsapp-voice-note.resolver';
-import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 import { BotOpeningMediaResolver } from '../messages/bot-opening-media.resolver';
 import type {
   BotOpeningMediaReaderPort,
@@ -82,7 +82,7 @@ function setup(
   const reader: BotOpeningMediaReaderPort = { kind, read: vi.fn(async () => reading) };
   const resolver = new BotOpeningMediaResolver(
     botMessageRepositoryFake(messages),
-    new BotAttachmentStoreResolver(
+    new BotAttachmentStorePolicy(
       botAttachmentRepositoryFake(attachments),
       botAttachmentFilesFake(files),
     ),

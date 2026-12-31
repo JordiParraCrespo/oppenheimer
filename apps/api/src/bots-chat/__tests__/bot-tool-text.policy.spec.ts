@@ -83,6 +83,8 @@ describe('clipped', () => {
   it('leaves a text of exactly the limit whole, and marks one a character longer', () => {
     expect(clipped('abcde', 5)).toBe('abcde');
     expect(clipped('abcdef', 5)).toBe('abcd…');
+    // Half an emoji is no character, and Postgres and a provider may refuse it.
+    expect(clipped('abc😀e', 5)).toBe('abc…');
   });
 });
 

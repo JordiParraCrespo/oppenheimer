@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { lastFourOf } from '@oppenheimer/shared';
 import {
   CHATGPT_AUTH,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -7,10 +8,7 @@ import {
 } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
 import { isChatgptTokenFresh } from '../../domain/model-access/chatgpt-login.policy';
-import {
-  keyHintOf,
-  ModelProviderCredentialEntity,
-} from '../../domain/model-access/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../domain/model-access/model-provider-credential.entity';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,
@@ -66,7 +64,7 @@ export class ChatgptCredentialResolver {
       organizationId,
       provider: 'chatgpt',
       sealedKey: this.sealer.seal(chatgptSecretOf(tokens)),
-      keyHint: keyHintOf(tokens.accountId),
+      keyHint: lastFourOf(tokens.accountId),
       updatedByUserId: userId,
     });
     await this.credentials.put(credential);
@@ -131,7 +129,7 @@ export class ChatgptCredentialResolver {
     const stored = await this.credentials.replaceSecretIfUnchanged(
       credential,
       this.sealer.seal(chatgptSecretOf(next)),
-      keyHintOf(next.accountId),
+      lastFourOf(next.accountId),
     );
     // A new sign-in landed while this one refreshed: the workspace's choice wins.
     return credentialOf(stored ? next : this.tokensOf(await this.read(credential.organizationId)));

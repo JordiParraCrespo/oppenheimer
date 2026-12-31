@@ -1,5 +1,5 @@
 /** The input sent fresh: what was neither read from the cache nor written to it. */
-export { freshInputTokens as uncachedInput } from '@oppenheimer/shared/pricing';
+export { freshInputTokens as uncachedInput } from '@oppenheimer/shared/tokens';
 export { type ApprovalDecisionLook, approvalDecisionLooks } from './approval-decisions';
 export {
   BotDocumentEntity,

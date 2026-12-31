@@ -9,7 +9,7 @@ import {
   BotsChatAttachmentTypeUnsupportedError,
   BotsChatModelTakesNoImagesError,
 } from '../../application/bots-chat-errors.factory';
-import { BotAttachmentStoreResolver } from '../../application/messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../../application/messages/bot-attachment-store.policy';
 import { isBotImageMimeType } from '../../domain/messages/bot-attachment.entity';
 import { UploadBotAttachmentCommand } from './upload-bot-attachment.command';
 
@@ -27,7 +27,7 @@ export class UploadBotAttachmentCommandHandler
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
-    private readonly attachmentStore: BotAttachmentStoreResolver,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
   ) {}
 
   async execute({ scope, botId, file, name }: UploadBotAttachmentCommand): Promise<string> {

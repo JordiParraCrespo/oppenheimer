@@ -6,13 +6,10 @@ import {
   BOT_FOLLOW_UP_STATUSES,
   knownScopes,
 } from '@oppenheimer/shared';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
 import { BotFollowUpOrmEntity } from './bot-follow-up.orm-entity';
-
-function oneOf<T extends string>(values: readonly T[], value: string | null): T | null {
-  return values.find((candidate) => candidate === value) ?? null;
-}
 
 @Injectable()
 export class BotFollowUpMapper {
@@ -90,8 +87,7 @@ export class BotFollowUpMapper {
 
   /** A job's payload read back as a follow-up's job; null for one that is not (a look staged before follow-ups were rows). */
   toJob(input: unknown): FollowUpJob | null {
-    const data =
-      typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+    const data = recordOf(input);
     const { followUpId, organizationId, step, kind } = data;
     const at = new Date(typeof data.at === 'string' ? data.at : Number.NaN);
     if (typeof followUpId !== 'string' || typeof organizationId !== 'string') return null;

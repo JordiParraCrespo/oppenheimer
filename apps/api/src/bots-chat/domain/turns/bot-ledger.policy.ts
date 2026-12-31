@@ -8,8 +8,8 @@ import type {
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared';
-import { freshInputTokens } from '@oppenheimer/shared/pricing';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { freshInputTokens } from '@oppenheimer/shared/tokens';
 
 /**
  * The bots' ledger: what a turn, a card or a goal leaves behind when it ends,

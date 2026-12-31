@@ -1,5 +1,5 @@
 import { type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
-import { textOf } from '@oppenheimer/shared/json';
+import { recordOf, textOf } from '@oppenheimer/shared/json';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
 import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
@@ -125,9 +125,7 @@ function stageOf(value: TaskStatus | null): WorkStage | null {
 }
 
 function dueOf(side: unknown): string | null {
-  return typeof side === 'object' && side !== null
-    ? textOf((side as Record<string, unknown>).dueDate)
-    : null;
+  return textOf(recordOf(side).dueDate);
 }
 
 /**

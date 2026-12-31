@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { BotApprovalMapper } from '../database/bot-approval.mapper';
+import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
+import { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
 import { BotFormMapper } from '../database/bot-form.mapper';
+import { BotFormOrmEntity } from '../database/bot-form.orm-entity';
 import { BotGoalMapper } from '../database/bot-goal.mapper';
+import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
 import { BotLoopMapper } from '../database/bot-loop.mapper';
+import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotQuestionMapper } from '../database/bot-question.mapper';
+import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
+import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
+import { checkBackOf } from '../infrastructure/bot-check-back-payload.util';
+import { BotSubscriptionMapper } from '../modules/work/database/bot-subscription.mapper';
+import { BotSubscriptionOrmEntity } from '../modules/work/database/bot-subscription.orm-entity';
 
 /**
  * The scopes a row was written under, as its entity reads them. What breaks
@@ -60,38 +72,102 @@ const FORM = {
   status: 'waiting',
 };
 
-/** A mapper's answer for a stored row of its kind. */
-const read = <R, T>(mapper: { toDomain(record: R): T }, record: object): T =>
-  mapper.toDomain(record as R);
+const APPROVAL = {
+  ...row,
+  tool: 'start_session',
+  input: {},
+  summary: 'Start it',
+  status: 'pending',
+};
+const SUBSCRIPTION = {
+  ...row,
+  resourceKind: 'session',
+  resourceId: 'session-1',
+  purpose: null,
+  until: 'closed',
+  watchedTurn: null,
+  lastTurn: null,
+  lastState: null,
+  wakes: 0,
+  version: 1,
+};
+const TURN = { ...row, status: 'queued', model: 'glm-5', lane: 'owner', chainDepth: 0 };
+
+/** The stored row of a kind, whose columns the compiler holds `fields` to. */
+const stored = <R extends object>(Row: new () => R, fields: Partial<R>): R =>
+  Object.assign(new Row(), fields);
 
 type Stored = string[] | null;
 
 describe('the scopes a stored row was written under', () => {
   it.each([
     [
-      'a check back',
+      'a follow-up',
       (credentialScopes: Stored) =>
-        read(new BotFollowUpMapper(), { ...FOLLOW_UP, credentialScopes }).credentialScopes,
+        new BotFollowUpMapper().toDomain(
+          stored(BotFollowUpOrmEntity, { ...FOLLOW_UP, credentialScopes }),
+        ).credentialScopes,
     ],
     [
       'a goal',
       (credentialScopes: Stored) =>
-        read(new BotGoalMapper(), { ...GOAL, credentialScopes }).credentialScopes,
+        new BotGoalMapper().toDomain(stored(BotGoalOrmEntity, { ...GOAL, credentialScopes }))
+          .credentialScopes,
     ],
     [
       'a loop',
       (credentialScopes: Stored) =>
-        read(new BotLoopMapper(), { ...LOOP, credentialScopes }).credentialScopes,
+        new BotLoopMapper().toDomain(stored(BotLoopOrmEntity, { ...LOOP, credentialScopes }))
+          .credentialScopes,
     ],
     [
       'a question',
       (decidedWithScopes: Stored) =>
-        read(new BotQuestionMapper(), { ...QUESTION, decidedWithScopes }).decidedWithScopes,
+        new BotQuestionMapper().toDomain(
+          stored(BotQuestionOrmEntity, { ...QUESTION, decidedWithScopes }),
+        ).decidedWithScopes,
     ],
     [
       'a form',
       (decidedWithScopes: Stored) =>
-        read(new BotFormMapper(), { ...FORM, decidedWithScopes }).decidedWithScopes,
+        new BotFormMapper().toDomain(stored(BotFormOrmEntity, { ...FORM, decidedWithScopes }))
+          .decidedWithScopes,
+    ],
+    [
+      'an approval',
+      (decidedWithScopes: Stored) =>
+        new BotApprovalMapper().toDomain(
+          stored(BotApprovalOrmEntity, { ...APPROVAL, decidedWithScopes }),
+        ).decidedWithScopes,
+    ],
+    [
+      'a subscription',
+      (credentialScopes: Stored) =>
+        new BotSubscriptionMapper().toDomain(
+          stored(BotSubscriptionOrmEntity, { ...SUBSCRIPTION, credentialScopes }),
+        ).credentialScopes,
+    ],
+    [
+      'a turn',
+      (credentialScopes: Stored) =>
+        new BotTurnMapper().toDomain(stored(BotTurnOrmEntity, { ...TURN, credentialScopes }))
+          .credentialScopes,
+    ],
+    [
+      'a check back’s job',
+      (credentialScopes: Stored) => {
+        const read = checkBackOf({
+          ...row,
+          chainId: 'turn-1',
+          about: 'the release',
+          chainStartedAt: at.toISOString(),
+          at: at.toISOString(),
+          step: 1,
+          credentialScopes,
+        });
+        if (!read) throw new Error('the payload did not read as a check back');
+        return read.credentialScopes;
+      },
     ],
   ])('%s keeps null apart from a list, and drops a scope that was retired', (_name, scopesOf) => {
     expect(scopesOf(null)).toBeNull();

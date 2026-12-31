@@ -8,10 +8,9 @@ import {
   type AutomationPausedReason,
   type AutomationPlace,
 } from '@oppenheimer/shared/automations';
-import { recordOf } from '@oppenheimer/shared/json';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTarget } from '../domain/automation.types';
-import { oneOf } from '../infrastructure/stored-json.util';
 import type { AutomationOrmEntity } from './automation.orm-entity';
 import type { AutomationRevisionOrmEntity } from './automation-revision.orm-entity';
 import { AutomationTriggerMapper } from './automation-trigger.mapper';

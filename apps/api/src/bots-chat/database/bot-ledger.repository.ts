@@ -9,7 +9,7 @@ import type {
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared';
-import { freshInputTokens } from '@oppenheimer/shared/pricing';
+import { freshInputTokens } from '@oppenheimer/shared/tokens';
 import type { EntityManager, Repository } from 'typeorm';
 import { DECISION_CARD_TOOLS, type TurnLedgerEntry } from '../domain/turns/bot-ledger.policy';
 import type { BotModelCall } from '../domain/turns/bot-usage.policy';

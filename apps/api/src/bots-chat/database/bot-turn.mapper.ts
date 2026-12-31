@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
-import { type BotProvider, type BotTurnStatus, type Scope } from '@oppenheimer/shared';
+import { type BotProvider, type BotTurnStatus, knownScopes } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import {
   BOT_CONTACT_CHATS,
@@ -95,7 +95,7 @@ export class BotTurnMapper implements PersistenceMapper<BotTurnEntity, BotTurnOr
         model: record.model,
         effort: (record.effort ?? null) as SessionEffort | null,
         timeZone: record.timeZone ?? null,
-        credentialScopes: (record.credentialScopes ?? null) as Scope[] | null,
+        credentialScopes: record.credentialScopes ? knownScopes(record.credentialScopes) : null,
         lane: turnLaneOf(record.lane),
         chainId: record.chainId ?? null,
         chainDepth: record.chainDepth ?? 0,

@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import {
+  accountOfIdToken,
   GoogleOAuthClient,
   googleBucketsOf,
   UpstreamLimiter,
@@ -10,7 +11,6 @@ import {
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
 import {
-  accountOfIdToken,
   draftOf,
   inlineBytesOf,
   labelOf,

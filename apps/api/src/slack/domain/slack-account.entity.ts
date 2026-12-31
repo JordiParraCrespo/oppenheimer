@@ -52,11 +52,6 @@ export function hashSlackOwnerCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
 }
 
-/** The last characters of a bot token, shown to tell two apart. */
-export function slackTokenHintOf(token: string): string {
-  return token.slice(-4);
-}
-
 /**
  * A bot's own Slack app, installed in one Slack workspace: its sealed bot
  * token and signing secret, who it is in Slack, and the one Slack user it

@@ -4,10 +4,9 @@ import {
   type ScheduleFrequency,
   type TriggerFilter,
 } from '@oppenheimer/shared/automations';
-import { recordOf } from '@oppenheimer/shared/json';
+import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps, ScheduleTriggerConfig } from '../domain/automation.types';
-import { oneOf } from '../infrastructure/stored-json.util';
 import type { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
 
 /** A stored trigger's track, or null for one saved before tracking or no longer valid. */

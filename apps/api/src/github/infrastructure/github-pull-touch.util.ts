@@ -1,4 +1,5 @@
 import { recordOf, textOf } from '@oppenheimer/shared/json';
+
 /**
  * What a webhook delivery says moved on a repository's pull requests, for the
  * stored queue to read again: which pull requests, or the head commit a

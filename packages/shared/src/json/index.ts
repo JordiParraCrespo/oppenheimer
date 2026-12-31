@@ -30,3 +30,8 @@ export function parsedRecordOf(text: string): Record<string, unknown> {
     return {};
   }
 }
+
+/** A stored or received word when it is one of `values`; null for a word this build does not know. */
+export function oneOf<T extends string>(values: readonly T[], value: unknown): T | null {
+  return values.find((known) => known === value) ?? null;
+}

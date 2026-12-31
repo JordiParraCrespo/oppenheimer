@@ -1,6 +1,5 @@
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import type {
-  GmailAccount,
   GmailAttachmentInfo,
   GmailDraft,
   GmailLabel,
@@ -18,21 +17,6 @@ import type {
 
 /** The longest body one message keeps; a thread of long mails still fits a tool's answer. */
 export const GMAIL_BODY_MAX = 8_000;
-
-export function accountOfIdToken(idToken: unknown): GmailAccount | null {
-  if (typeof idToken !== 'string') return null;
-  const [, payload] = idToken.split('.');
-  if (!payload) return null;
-  try {
-    const claims = recordOf(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')));
-    const { sub, email } = claims;
-    return typeof sub === 'string' && sub && typeof email === 'string' && email
-      ? { subject: sub, email }
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /** A message read with `format=full` (or `fields` that keep the part tree), without its body. */
 export function messageSummaryOf(input: unknown): GmailMessageSummary {

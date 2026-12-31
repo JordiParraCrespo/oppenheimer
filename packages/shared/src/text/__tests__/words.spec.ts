@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fillSlots } from '../fill-slots.js';
+import { capitalised, escapeRegExp, lastFourOf } from '../index.js';
 import { oneLine } from '../one-line.js';
 
 describe('oneLine', () => {
@@ -26,5 +27,30 @@ describe('fillSlots', () => {
   it('refuses a slot with no value, and names the prompt and the slot', () => {
     expect(() => fillSlots('core/turn', 'Hi {{name}}', {})).toThrow('core/turn');
     expect(() => fillSlots('core/turn', 'Hi {{name}}', {})).toThrow('{{name}}');
+  });
+});
+
+describe('escapeRegExp', () => {
+  // Regression: a dot in a host's name matched any letter, so a sign-in link of another host passed.
+  it('makes a pattern that matches the text and nothing that only looks like it', () => {
+    const text = 'a.b (c) [d] $1 ^x|y* {2}+?\\';
+    const pattern = new RegExp(`^${escapeRegExp(text)}$`);
+    expect(pattern.test(text)).toBe(true);
+    expect(pattern.test(text.replace('.', 'x'))).toBe(false);
+  });
+});
+
+describe('capitalised', () => {
+  it('raises the first letter and leaves the rest', () => {
+    expect(capitalised('fix the CI')).toBe('Fix the CI');
+    expect(capitalised('')).toBe('');
+  });
+});
+
+describe('lastFourOf', () => {
+  // What breaks this: more of a stored secret shown than what tells two of them apart.
+  it('answers four characters, or what a shorter one has', () => {
+    expect(lastFourOf('crsr_0123456789')).toBe('6789');
+    expect(lastFourOf('abc')).toBe('abc');
   });
 });

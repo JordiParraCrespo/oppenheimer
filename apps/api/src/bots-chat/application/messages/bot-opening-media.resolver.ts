@@ -4,7 +4,7 @@ import type { BotMessageRepositoryPort } from '../../database/bot-message.reposi
 import { withQuote } from '../../domain/channels/bot-channel-turn.policy';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
-import { BotAttachmentStoreResolver } from './bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from './bot-attachment-store.policy';
 import type { BotOpeningImage, BotOpeningMediaReaderPort } from './bot-opening-media-reader.port';
 
 /**
@@ -22,7 +22,7 @@ import type { BotOpeningImage, BotOpeningMediaReaderPort } from './bot-opening-m
 export class BotOpeningMediaResolver {
   constructor(
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
-    private readonly attachmentStore: BotAttachmentStoreResolver,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
     @Inject(BOT_OPENING_MEDIA_READERS)
     private readonly readers: readonly BotOpeningMediaReaderPort[],
   ) {}

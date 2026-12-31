@@ -13,14 +13,25 @@ function midnightOf(day: string): number {
   return Date.parse(`${day}T00:00:00Z`);
 }
 
-/** The day it is in `timeZone` (an IANA name) at `at`: what a person there reads on their calendar. */
-export function calendarDayIn(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
+/** One a zone: making one costs far more than using it, and a list asks for each of its rows. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** The day it is in `timeZone` (an IANA name) at `instant`: what a person there reads on their calendar. */
+export function calendarDayIn(instant: Date | string, timeZone: string): string {
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dayFormats.set(timeZone, format);
+  }
+  const parts = format.formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /** The day `count` days after `day`; before it when `count` is negative. */

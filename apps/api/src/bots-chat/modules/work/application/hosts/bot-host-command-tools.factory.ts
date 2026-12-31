@@ -7,6 +7,7 @@ import {
   HOST_EXEC_MAX_ARGS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
+import { botHomeName } from '../../../../../bots/domain/home/bot-home.policy';
 import type { HostExecOutcome } from '../../../../../sessions/modules/host-access/application/host-exec.port';
 import { RunHostCommandCommand } from '../../../../../sessions/modules/host-access/commands/run-host-command/run-host-command.command';
 import {
@@ -15,11 +16,8 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import {
-  describeHostCommand,
-  hostCommandIdOf,
-  hostCommandSummary,
-} from './bot-host-command.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
+import { describeHostCommand, hostCommandSummary } from './bot-host-command.policy';
 import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
@@ -113,11 +111,13 @@ export class BotHostCommandToolsFactory implements BotToolArea {
           new RunHostCommandCommand({
             scope: context.owner,
             hostId,
-            ...(context.approvalId ? { commandId: hostCommandIdOf(context.approvalId) } : {}),
+            ...(context.approvalId
+              ? { commandId: approvedCommandIdOf('host.exec', context.approvalId) }
+              : {}),
             request: {
               argv: input.argv,
               ...(input.cwd ? { cwd: input.cwd } : {}),
-              home: context.botId.toLowerCase(),
+              home: botHomeName(context.botId),
               timeoutSeconds: input.timeout_seconds ?? HOST_EXEC_DEFAULT_TIMEOUT_SECONDS,
             },
           }),

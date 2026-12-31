@@ -1,10 +1,10 @@
 import { knownScopes } from '@oppenheimer/shared';
+import { recordOf } from '@oppenheimer/shared/json';
 import type { CheckBack } from './bot-check-backs.port';
 
 /** A job's payload read back as the look it was staged from; null for one that does not read as one. */
 export function checkBackOf(input: unknown): CheckBack | null {
-  const data =
-    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const data = recordOf(input);
   const text = (key: string) => (typeof data[key] === 'string' ? (data[key] as string) : null);
   const date = (key: string) => {
     const parsed = new Date(text(key) ?? Number.NaN);

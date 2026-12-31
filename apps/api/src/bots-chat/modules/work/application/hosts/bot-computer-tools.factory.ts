@@ -20,12 +20,8 @@ import {
   defineBotTool,
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import {
-  computerCallProblem,
-  computerCommandIdOf,
-  computerSummary,
-  describeComputer,
-} from './bot-computer.policy';
+import { approvedCommandIdOf } from './approved-command-id.policy';
+import { computerCallProblem, computerSummary, describeComputer } from './bot-computer.policy';
 import { toHostComputerRequest } from './bot-computer-request.factory';
 import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
@@ -139,7 +135,9 @@ export class BotComputerToolsFactory implements BotToolArea {
           new UseHostComputerCommand({
             scope: context.owner,
             hostId,
-            ...(context.approvalId ? { commandId: computerCommandIdOf(context.approvalId) } : {}),
+            ...(context.approvalId
+              ? { commandId: approvedCommandIdOf('computer.act', context.approvalId) }
+              : {}),
             request: toHostComputerRequest(input),
           }),
         );

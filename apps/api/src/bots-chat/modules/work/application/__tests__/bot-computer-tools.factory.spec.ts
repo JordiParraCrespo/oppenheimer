@@ -8,7 +8,7 @@ import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
-import { computerCommandIdOf } from '../hosts/bot-computer.policy';
+import { approvedCommandIdOf } from '../hosts/approved-command-id.policy';
 import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 
@@ -141,7 +141,9 @@ describe('use_computer', () => {
       { ...approved, approvalId: 'approval-9', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
-    expect(commandBus.execute.mock.calls[0]?.[0].commandId).toBe(computerCommandIdOf('approval-9'));
+    expect(commandBus.execute.mock.calls[0]?.[0].commandId).toBe(
+      approvedCommandIdOf('computer.act', 'approval-9'),
+    );
     expect(result.modelImages).toBeUndefined();
     expect(result.content).toContain('action screenshot');
   });

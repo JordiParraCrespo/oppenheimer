@@ -11,7 +11,7 @@ import {
   BotAttachmentEntity,
   isBotImageMimeType,
 } from '../../domain/messages/bot-attachment.entity';
-import { BotAttachmentStoreResolver } from '../messages/bot-attachment-store.resolver';
+import { BotAttachmentStorePolicy } from '../messages/bot-attachment-store.policy';
 
 /** Where the images came from and who shared them: the owner, through the bot's Slack app. */
 export interface BotSlackImagesSource {
@@ -35,7 +35,7 @@ export interface BotSlackImagesSource {
 export class BotSlackImagesResolver {
   constructor(
     private readonly queries: QueryBus,
-    private readonly attachmentStore: BotAttachmentStoreResolver,
+    private readonly attachmentStore: BotAttachmentStorePolicy,
   ) {}
 
   async store(source: BotSlackImagesSource): Promise<{ stored: BotAttachment[]; unread: number }> {

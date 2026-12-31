@@ -1,3 +1,4 @@
+import { describeError } from '../describe-error';
 import { loggedError } from '../logged-error';
 import { DEFAULT_LEASE_MS, type OutboxService } from './outbox.service';
 import type { OutboxLogger } from './outbox-log';
@@ -234,7 +235,7 @@ export class OutboxRelay {
     error: unknown,
     leased: Set<string>,
   ): Promise<void> {
-    const reason = describe(error);
+    const reason = describeError(error);
     this.options.logger?.warn({
       message: 'Outbox delivery failed',
       eventName: message.eventName,
@@ -295,8 +296,4 @@ export class OutboxRelay {
     timer.unref?.();
     return () => clearInterval(timer);
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

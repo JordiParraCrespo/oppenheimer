@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountOfIdToken } from '../infrastructure/google-id-token.util';
+import { accountOfIdToken } from '../google-id-token';
 
 /**
  * The account a token response is for. What breaks if this regresses: a grant

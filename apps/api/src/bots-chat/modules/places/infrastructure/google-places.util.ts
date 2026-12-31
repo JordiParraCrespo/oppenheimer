@@ -1,4 +1,4 @@
-import { listOf, recordOf, textOf } from '@oppenheimer/shared/json';
+import { listOf, parsedRecordOf, recordOf, textOf } from '@oppenheimer/shared/json';
 import type {
   PlaceHours,
   PlacePeriod,
@@ -111,19 +111,10 @@ export function placeDetailsOf(body: unknown): PlaceDetails | null {
 
 /** Whether an error body is Google's quota or rate refusal (`RESOURCE_EXHAUSTED`). */
 export function isPlacesRateRefusal(errorBody: string): boolean {
-  try {
-    const status = recordOf(recordOf(JSON.parse(errorBody)).error).status;
-    return status === 'RESOURCE_EXHAUSTED';
-  } catch {
-    return false;
-  }
+  return recordOf(parsedRecordOf(errorBody).error).status === 'RESOURCE_EXHAUSTED';
 }
 
 /** Google's own sentence from an error body, for the model; null when it has none. */
 export function placesErrorMessageOf(errorBody: string): string | null {
-  try {
-    return textOf(recordOf(recordOf(JSON.parse(errorBody)).error).message);
-  } catch {
-    return null;
-  }
+  return textOf(recordOf(parsedRecordOf(errorBody).error).message);
 }

@@ -28,6 +28,7 @@ wired into the API.
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
 | `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
 | `ifMatchVersion`                                          | The version an `If-Match` header names, or null                         |
+| `isUploadTooLarge`                                        | Whether a refused upload was over its limit, as multer or Nest says it  |
 | `secretBucket`                                            | A limiter's bucket for a key or a token: a digest, never the secret     |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
@@ -120,7 +121,7 @@ Who owns what under `src/upstream/`:
 
 | Where | Owns | Never |
 | --- | --- | --- |
-| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap, the budget and a wait that one caller can leave | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
+| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap, the budget, the bucket of a secret whose owner is not known, and a wait that one caller can leave | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
 | `src/upstream/google/google-oauth.client.ts` | A Google grant: its config keys, the consent URL, the tokens, and the call that carries them | Decides what a quota refusal means |
 | `src/upstream/google/google-quota.ts` | Google's buckets, its reasons for a quota refusal, and which bucket each one pauses | Sends a call |
 

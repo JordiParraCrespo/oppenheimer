@@ -1,4 +1,4 @@
-import { textOf } from '@oppenheimer/shared/json';
+import { recordOf, textOf } from '@oppenheimer/shared/json';
 import type { RunCauseSummary } from './automation-run.entity';
 
 /**
@@ -9,8 +9,7 @@ import type { RunCauseSummary } from './automation-run.entity';
  * Anything that is not an object reads as `{}`.
  */
 export function persistedCauseSummaryOf(value: unknown): RunCauseSummary {
-  const summary: Record<string, unknown> =
-    typeof value === 'object' && value !== null && !Array.isArray(value) ? { ...value } : {};
+  const summary = recordOf(value);
   return {
     label: textOf(summary.label) ?? 'Run',
     text: textOf(summary.text) ?? '',
