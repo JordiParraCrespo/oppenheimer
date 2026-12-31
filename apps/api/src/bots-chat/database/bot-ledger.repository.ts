@@ -205,14 +205,14 @@ export async function recordClearedCardsWithin(
     (kind) =>
       `SELECT "id", "organizationId", "botId", '${kind}', ${CARDS[kind].tool}, 'cleared', "createdAt", now()
          FROM ${CARDS[kind].table}
-        WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = 'pending'`,
+        WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($3)`,
   );
   // UQ_bot_approval_pending, UQ_bot_question_pending, UQ_bot_form_pending: one each at most.
   await manager.query(
     `INSERT INTO bot_decision ("id", "organizationId", "botId", "kind", "tool", "outcome", "askedAt", "decidedAt")
      ${pending.join(' UNION ALL ')}
      ON CONFLICT ("id") DO NOTHING`,
-    [organizationId, botId],
+    [organizationId, botId, UNDECIDED_CARD_STATUSES],
   );
 }
 
@@ -454,7 +454,6 @@ export class BotLedgerRepository implements BotLedgerReader {
     }));
   }
 
-  /** One statement over the range; `:bot` narrows it to one bot when the range names one. */
   /** `sql` over the range (`$1` to `$4`), `handed` from `$5`, and `:bot` for one bot's rows alone. */
   private async read(
     range: BotLedgerRange,

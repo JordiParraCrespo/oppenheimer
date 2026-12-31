@@ -372,8 +372,20 @@ describe('bot ledger (integration)', () => {
     expect(await forms.insertPending(form)).toBe('inserted');
     asking.end('completed', new Date());
     await turns.finish(asking, null);
+    // Another bot's card, still waiting: its chat is not the one cleared.
+    const neighbour = await create('Neighbour');
+    const theirs = BotApprovalEntity.request({
+      organizationId,
+      botId: neighbour.id,
+      turnId: (await running(neighbour)).id,
+      tool: 'sessions_start',
+      input: {},
+      summary: 'Start a session',
+    });
+    expect(await approvals.insertPending(theirs)).toBe('inserted');
 
     expect(await turns.clearConversation(organizationId, bot.id)).toBe('cleared');
+    expect(await rows('SELECT 1 FROM bot_decision WHERE id = $1', [theirs.id])).toEqual([]);
 
     const decisions = await rows(
       `SELECT id, kind, tool, outcome FROM bot_decision WHERE "botId" = $1 ORDER BY kind`,
