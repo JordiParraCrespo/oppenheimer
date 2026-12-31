@@ -77,8 +77,8 @@ export class FindSessionsHttpController {
   @ApiResponse({ status: 200, type: PaginatedSessionsResponseDto })
   @ApiProblemResponse({
     status: 400,
-    description: 'A cursor this list did not issue',
-    code: 'GENERIC.ARGUMENT_INVALID',
+    description: 'The limit or a filter is not one it takes, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async list(
     @CurrentAccessScope() scope: AccessScope,

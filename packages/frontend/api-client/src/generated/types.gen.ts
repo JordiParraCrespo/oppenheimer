@@ -11376,7 +11376,7 @@ export type FindInstallationsPageData = {
 
 export type FindInstallationsPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -11695,7 +11695,7 @@ export type FindGithubTokensPageData = {
 
 export type FindGithubTokensPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -12053,7 +12053,7 @@ export type FindHostsPageData = {
 
 export type FindHostsPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -12158,7 +12158,7 @@ export type FindPairingTokensPageData = {
 
 export type FindPairingTokensPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -13768,7 +13768,7 @@ export type FindProjectsData = {
 
 export type FindProjectsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -14042,7 +14042,7 @@ export type FindSessionsData = {
 
 export type FindSessionsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -16034,7 +16034,7 @@ export type FindBotDocumentRevisionsData = {
 
 export type FindBotDocumentRevisionsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -16265,7 +16265,7 @@ export type FindBotMemoryPageData = {
 
 export type FindBotMemoryPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -16362,7 +16362,7 @@ export type FindPersonFactsData = {
 
 export type FindPersonFactsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -19122,7 +19122,7 @@ export type FindTasksData = {
 
 export type FindTasksErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -19577,7 +19577,7 @@ export type FindMilestonesData = {
 
 export type FindMilestonesErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -20694,7 +20694,7 @@ export type FindBotFollowUpsData = {
 
 export type FindBotFollowUpsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -20994,7 +20994,7 @@ export type FindBotApprovalsData = {
 
 export type FindBotApprovalsErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -21066,7 +21066,7 @@ export type FindWorkspaceBotApprovalsPageData = {
 
 export type FindWorkspaceBotApprovalsPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**
@@ -23833,7 +23833,7 @@ export type FindWorkspaceBotNoticesPageData = {
 
 export type FindWorkspaceBotNoticesPageErrors = {
     /**
-     * GENERIC.ARGUMENT_INVALID — A cursor this list did not issue
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor
      */
     400: ProblemDetailsDto;
     /**

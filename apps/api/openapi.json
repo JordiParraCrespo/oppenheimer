@@ -6265,7 +6265,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6959,7 +6959,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7721,7 +7721,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7940,7 +7940,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11458,7 +11458,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12093,7 +12093,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16359,7 +16359,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16867,7 +16867,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17082,7 +17082,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23132,7 +23132,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24144,7 +24144,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26936,7 +26936,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27554,7 +27554,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27728,7 +27728,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit or a filter is not one it takes, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33577,7 +33577,7 @@
             }
           },
           "400": {
-            "description": "GENERIC.ARGUMENT_INVALID — A cursor this list did not issue",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The limit is out of range, or this list issued no such cursor",
             "content": {
               "application/problem+json": {
                 "schema": {

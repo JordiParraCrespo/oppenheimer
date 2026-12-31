@@ -66,8 +66,8 @@ export class FindBotDocumentRevisionsHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot document not found', code: 'BOTS_005' })
   @ApiProblemResponse({
     status: 400,
-    description: 'A cursor this list did not issue',
-    code: 'GENERIC.ARGUMENT_INVALID',
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async list(
     @CurrentAccessScope() scope: AccessScope,

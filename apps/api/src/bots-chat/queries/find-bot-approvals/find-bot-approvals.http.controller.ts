@@ -53,8 +53,8 @@ export class FindBotApprovalsHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({
     status: 400,
-    description: 'A cursor this list did not issue',
-    code: 'GENERIC.ARGUMENT_INVALID',
+    description: 'The limit or a filter is not one it takes, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(
     @CurrentAccessScope() scope: AccessScope,
