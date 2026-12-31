@@ -3,6 +3,7 @@ import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import {
   questionEvent,
   questionEventOf,
+  questionStatusOf,
   questionsSummary,
   questionTurn,
 } from '../domain/questions/bot-question.policy';
@@ -111,5 +112,12 @@ describe('bot question policy', () => {
     expect(turn.origin).toBe('question');
     expect(opening).toMatchObject({ role: 'event', turnId: turn.id, position: 0 });
     expect(opening.event).toMatchObject({ kind: 'question', outcome: 'answered' });
+  });
+});
+
+describe('questionStatusOf', () => {
+  it('reads a stored status, and one this build does not know as expired, never waiting', () => {
+    expect(questionStatusOf('pending')).toBe('pending');
+    expect(questionStatusOf('paused')).toBe('expired');
   });
 });

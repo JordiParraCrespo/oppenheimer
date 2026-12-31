@@ -47,7 +47,6 @@
   "apps/api/src/sessions/application/runner-events/session-reconciliation.port.ts": 1,
   "apps/api/src/sessions/application/terminal/session-terminal.port.ts": 1,
   "apps/api/src/sessions/database/session-attention.repository.port.ts": 1,
-  "apps/api/src/sessions/database/session-mute.repository.port.ts": 1,
   "apps/api/src/sessions/modules/host-access/application/host-browser.port.ts": 1,
   "apps/api/src/sessions/modules/host-access/application/host-computer.port.ts": 1,
   "apps/api/src/sessions/modules/host-access/application/host-exec.port.ts": 1,

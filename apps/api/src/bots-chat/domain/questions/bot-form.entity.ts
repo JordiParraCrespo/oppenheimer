@@ -8,6 +8,7 @@ import {
 import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_FORM_STATUSES,
+  type BotFormOutcome,
   type BotFormSpec,
   type BotFormStatus,
   type BotFormValues,
@@ -92,6 +93,10 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   get status(): BotFormStatus {
     return this.props.status;
   }
+  /** Whether it still waits for its answer: one already decided, or put away, takes none. */
+  get isPending(): boolean {
+    return this.props.status === 'pending';
+  }
   get statusAtLoad(): BotFormStatus {
     return this.loadedStatus;
   }
@@ -155,7 +160,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   private decide(
-    status: 'submitted' | 'dismissed',
+    status: BotFormOutcome,
     userId: string,
     now: Date,
     scopes: readonly Scope[] | null,
@@ -169,7 +174,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   private requirePending(): void {
-    if (this.props.status !== 'pending') {
+    if (!this.isPending) {
       throw new ArgumentInvalidException(`The form is already ${this.props.status}`);
     }
   }

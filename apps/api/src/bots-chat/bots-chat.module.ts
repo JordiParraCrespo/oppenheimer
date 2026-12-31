@@ -246,6 +246,7 @@ import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
 import { BotApprovalResponseMapper } from './dtos/bot-approval-response.mapper';
 import { BotAttachmentResponseMapper } from './dtos/bot-attachment-response.mapper';
+import { BotConversationResponseMapper } from './dtos/bot-conversation-response.mapper';
 import { BotFollowUpResponseMapper } from './dtos/bot-follow-up-response.mapper';
 import { BotFormResponseMapper } from './dtos/bot-form-response.mapper';
 import { BotGoalResponseMapper } from './dtos/bot-goal-response.mapper';
@@ -296,6 +297,7 @@ import { FindBotLoopHttpController } from './queries/find-bot-loop/find-bot-loop
 import { FindBotLoopQueryHandler } from './queries/find-bot-loop/find-bot-loop.query-handler';
 import { FindBotMemoryDreamHttpController } from './queries/find-bot-memory-dream/find-bot-memory-dream.http.controller';
 import { FindBotMemoryDreamQueryHandler } from './queries/find-bot-memory-dream/find-bot-memory-dream.query-handler';
+import { FindBotMessageQueryHandler } from './queries/find-bot-message/find-bot-message.query-handler';
 import { FindBotPermissionsHttpController } from './queries/find-bot-permissions/find-bot-permissions.http.controller';
 import { FindBotPermissionsQueryHandler } from './queries/find-bot-permissions/find-bot-permissions.query-handler';
 import { FindBotQuestionQueryHandler } from './queries/find-bot-question/find-bot-question.query-handler';
@@ -419,6 +421,7 @@ const queryHandlers: Provider[] = [
   FindBotQuestionQueryHandler,
   FindPendingBotQuestionQueryHandler,
   FindBotFormQueryHandler,
+  FindBotMessageQueryHandler,
   FindPendingBotFormQueryHandler,
   FindBotApprovalsQueryHandler,
   FindWorkspaceBotApprovalsQueryHandler,
@@ -494,6 +497,7 @@ const queryHandlers: Provider[] = [
     BotTurnResponseMapper,
     BotMessageMapper,
     BotMessageWriteRepository,
+    BotConversationResponseMapper,
     BotMessageResponseMapper,
     BotApprovalMapper,
     BotApprovalResponseMapper,

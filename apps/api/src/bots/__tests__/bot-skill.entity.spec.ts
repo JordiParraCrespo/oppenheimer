@@ -1,3 +1,4 @@
+import { storedAuthorOf } from '../domain/bot.types';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { NOW } from './bot-clock.spec-support';
 
@@ -125,5 +126,13 @@ describe('BotSkillEntity', () => {
     expect(restored.lastUsedAt).toEqual(now);
     restored.edit({ usedAt: new Date('2026-12-01T10:00:00Z') }, owner, NOW);
     expect(restored.lastUsedAt).toEqual(now);
+  });
+});
+
+describe('storedAuthorOf', () => {
+  // What breaks this: the curator merging away a skill it cannot say the bot wrote.
+  it('reads who wrote a stored skill, and an author this build does not know as a person', () => {
+    expect(storedAuthorOf('bot')).toBe('bot');
+    expect(storedAuthorOf('curator')).toBe('user');
   });
 });

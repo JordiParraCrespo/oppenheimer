@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-core';
-import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_TURN_READER } from '../../../bots/bots.di-tokens';
+import type { BotTurnReader } from '../../../bots/database/bot.repository.port';
 import { BOT_SKILL_REVIEWS } from '../../bots-chat.di-tokens';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { isAttended } from '../../domain/turns/bot-turn-origin.policy';
@@ -22,7 +22,7 @@ export class BotSkillReviewTriggerPolicy {
   private readonly logger = new Logger(BotSkillReviewTriggerPolicy.name);
 
   constructor(
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_TURN_READER) private readonly bots: BotTurnReader,
     @Inject(BOT_SKILL_REVIEWS) private readonly reviews: BotSkillReviewsPort,
   ) {}
 

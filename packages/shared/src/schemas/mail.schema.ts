@@ -12,9 +12,6 @@ export const GMAIL_ACCOUNTS_MAX = 5;
 /** What a person calls one of their Gmail accounts: "Personal", "Work". */
 export const GMAIL_LABEL_MAX = 64;
 
-/** The longest line a mail's header may be, by RFC 5322: a longer subject cannot be sent whole. */
-export const MAIL_SUBJECT_MAX = 998;
-
 /** Why the minute's poll last failed to read a watched account (`gmail_watch_check`). */
 export const GMAIL_WATCH_FAILURES = ['disconnected', 'rate_limited', 'unavailable'] as const;
 export type GmailWatchFailure = (typeof GMAIL_WATCH_FAILURES)[number];

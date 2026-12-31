@@ -60,9 +60,18 @@ import { BotMessageWriteRepository, ensureConsoleWithin } from './bot-message-wr
 import { BotTurnMapper } from './bot-turn.mapper';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
 import type {
+  BotAnswerOutcome,
+  BotContinuationOutcome,
+  BotConversationClearOutcome,
+  BotLoopRunOutcome,
   BotLoopRunTimes,
   BotPeerEnqueueOutcome,
+  BotSentOutcome,
+  BotSettingQueued,
   BotSteerTaken,
+  BotTurnClaimOutcome,
+  BotTurnQueuedOnce,
+  BotTurnQueueOutcome,
   BotTurnRepositoryPort,
 } from './bot-turn.repository.port';
 
@@ -173,7 +182,7 @@ export class BotTurnRepository
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'attachments_taken'> {
+  ): Promise<BotSentOutcome> {
     return (await this.enqueueSetting(turn, message, correlationId, async () => null)).outcome;
   }
 
@@ -182,10 +191,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     goal: BotGoalEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotGoalEntity | null;
-  }> {
+  ): Promise<BotSettingQueued<BotGoalEntity>> {
     return this.enqueueSetting(turn, message, correlationId, (manager) =>
       setGoalWithin(manager, this.goals, goal),
     );
@@ -196,10 +202,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     loop: BotLoopEntity,
     correlationId: string | null,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: BotLoopEntity | null;
-  }> {
+  ): Promise<BotSettingQueued<BotLoopEntity>> {
     return this.enqueueSetting(turn, message, correlationId, (manager) =>
       setLoopWithin(this.outbox, manager, this.loops, loop, correlationId),
     );
@@ -214,10 +217,7 @@ export class BotTurnRepository
     message: BotMessageEntity,
     correlationId: string | null,
     settle: (manager: EntityManager) => Promise<Replaced | null>,
-  ): Promise<{
-    outcome: 'staged' | 'waiting' | 'missing' | 'attachments_taken';
-    replaced: Replaced | null;
-  }> {
+  ): Promise<BotSettingQueued<Replaced>> {
     try {
       return await this.outbox.transaction(async (manager) => {
         const outcome = await enqueueWithin(
@@ -248,7 +248,7 @@ export class BotTurnRepository
     correlationId: string | null,
     busyPrefix: string | null,
     perHour?: number,
-  ): Promise<{ outcome: 'staged' | 'waiting' | 'existing' | 'busy' | 'missing'; turnId: string }> {
+  ): Promise<BotTurnQueuedOnce> {
     // allow(plain-error): every turn handed here is built by a wake, which gives it its key
     if (!turn.sourceKey) throw new Error('A turn queued once carries its source key');
     return this.outbox.transaction(async (manager) => {
@@ -305,7 +305,7 @@ export class BotTurnRepository
     goal: BotGoalEntity,
     /** The owner's resume line, written with the claim; it claims a paused goal instead of a running one. */
     resumed?: BotMessageEntity | null,
-  ): Promise<'staged' | 'waiting' | 'existing' | 'lost' | 'missing'> {
+  ): Promise<BotContinuationOutcome> {
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return 'missing';
       // UQ_bot_turn_source: this continuation was queued, and counted, already.
@@ -337,7 +337,7 @@ export class BotTurnRepository
     correlationId: string | null,
     loop: BotLoopEntity,
     times: BotLoopRunTimes,
-  ): Promise<'staged' | 'waiting' | 'busy' | 'lost' | 'missing'> {
+  ): Promise<BotLoopRunOutcome> {
     return this.outbox.transaction(async (manager) => {
       if (!(await lockBot(manager, turn))) return 'missing';
       // IDX_bot_turn_active: a bot's queued and running turns are a handful.
@@ -415,7 +415,7 @@ export class BotTurnRepository
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<'staged' | 'waiting' | 'missing' | 'duplicate'> {
+  ): Promise<BotAnswerOutcome> {
     try {
       return await this.outbox.transaction((manager) =>
         enqueueWithin(
@@ -587,7 +587,7 @@ export class BotTurnRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async claim(turn: BotTurnEntity): Promise<'claimed' | 'busy' | 'lost'> {
+  async claim(turn: BotTurnEntity): Promise<BotTurnClaimOutcome> {
     try {
       const result = await this.repository
         .createQueryBuilder()
@@ -775,10 +775,7 @@ export class BotTurnRepository
     return Boolean(record?.cancelRequestedAt);
   }
 
-  clearConversation(
-    organizationId: string,
-    botId: string,
-  ): Promise<'cleared' | 'busy' | 'missing'> {
+  clearConversation(organizationId: string, botId: string): Promise<BotConversationClearOutcome> {
     return this.outbox.transaction(async (manager) => {
       // The lock a send takes: no turn can be queued between the check and the deletes.
       if (!(await lockBot(manager, { organizationId, botId }))) return 'missing';
@@ -811,7 +808,7 @@ export async function enqueueWithin(
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
-): Promise<'staged' | 'waiting' | 'missing'> {
+): Promise<BotTurnQueueOutcome> {
   if (!(await lockBot(manager, turn))) return 'missing';
   return enqueueLocked(manager, outbox, turns, messages, turn, message, correlationId);
 }

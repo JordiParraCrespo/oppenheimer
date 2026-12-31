@@ -17,6 +17,7 @@ import { uuidV5 } from '../follow-ups/bot-routine.policy';
 import { estimateTokens } from '../messages/bot-history.policy';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import { fencedAnswer } from '../turns/bot-job-answer.policy';
 import {
   MEMORY_CHOICE_RULE,
   memoryNameOf,
@@ -273,7 +274,7 @@ function readNote(
 
 function parseAnswer(answer: string): { notes?: unknown; summary?: unknown } | null {
   const whole = answer.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(whole)?.[1];
+  const fenced = fencedAnswer(whole);
   for (const candidate of [whole, ...(fenced ? [fenced] : [])]) {
     try {
       const parsed: unknown = JSON.parse(candidate);

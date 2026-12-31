@@ -6,7 +6,7 @@ import {
   type SessionPlace,
   type SessionState,
 } from '@oppenheimer/shared';
-import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
+import { DETAIL_MAX_CHARS, type ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
   Check,
   Column,
@@ -269,7 +269,7 @@ export class WorkSessionOrmEntity {
   @Column({ type: 'varchar', length: 32, nullable: true })
   closeRefusalCode!: string | null;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'varchar', length: DETAIL_MAX_CHARS, nullable: true })
   closeRefusalDetail!: string | null;
 
   /**

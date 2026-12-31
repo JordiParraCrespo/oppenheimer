@@ -14,6 +14,7 @@ export * from './chat-image.js';
 export * from './cloud-reply.js';
 export * from './desktop.js';
 export * from './devices.js';
+export * from './free-text.js';
 export * from './hint.js';
 export * from './host-preferences.js';
 export * from './link.js';

@@ -1,20 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import {
-  BOT_QUESTION_STATUSES,
   type BotQuestionAnswer,
-  type BotQuestionStatus,
   botQuestionAnswerSchema,
   botQuestionsSchema,
   knownScopes,
 } from '@oppenheimer/shared';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { questionStatusOf } from '../domain/questions/bot-question.policy';
 import { BotQuestionOrmEntity } from './bot-question.orm-entity';
-
-/** The stored status, narrowed once; an unknown one reads as expired, never as waiting. */
-function asStatus(raw: string): BotQuestionStatus {
-  return BOT_QUESTION_STATUSES.find((known) => known === raw) ?? 'expired';
-}
 
 /** The stored answers, narrowed once; an answer that does not read as one is dropped. */
 function asAnswers(raw: unknown): BotQuestionAnswer[] | null {
@@ -62,7 +56,7 @@ export class BotQuestionMapper
         turnId: record.turnId,
         questions: questions.success ? questions.data : [],
         summary: record.summary,
-        status: asStatus(record.status),
+        status: questionStatusOf(record.status),
         answers: asAnswers(record.answers),
         note: record.note,
         decidedByUserId: record.decidedByUserId,

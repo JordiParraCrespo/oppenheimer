@@ -18,6 +18,9 @@ export const SESSION_SHARED_FILES_MAX = 20;
 /** The runner's own bound on a caption, in bytes. */
 export const SESSION_SHARED_FILE_CAPTION_MAX = 500;
 
+/** The longest base name a shared file keeps: what a file system lets one be. */
+export const SESSION_SHARED_FILE_NAME_MAX = 255;
+
 /** Room for the runner's id of a shared file: 16 hex characters today. */
 export const SHARED_FILE_ID_MAX = 64;
 
@@ -32,7 +35,7 @@ export const sharedFileIdSchema = z
 export const fileSharedPayloadSchema = z.object({
   id: sharedFileIdSchema,
   /** The file's base name, no folder. */
-  name: z.string().min(1).max(255),
+  name: z.string().min(1).max(SESSION_SHARED_FILE_NAME_MAX),
   mediaType: z.string().min(1).max(255),
   size: z.number().int().nonnegative(),
   caption: z.string().max(SESSION_SHARED_FILE_CAPTION_MAX).optional(),

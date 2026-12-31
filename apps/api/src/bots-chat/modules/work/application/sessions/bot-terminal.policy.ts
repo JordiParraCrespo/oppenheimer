@@ -1,7 +1,11 @@
 import { Duration } from '@oppenheimer/backend-core';
 import type { SessionTerminalOutcome } from '../../../../../sessions/application/terminal/session-terminal.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import {
+  cut,
+  fenceUntrusted,
+  WORDS_ON_CARD_MAX,
+} from '../../../../domain/tools/bot-tool-text.policy';
 import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
 
 /**
@@ -49,7 +53,7 @@ export function terminalTypeSummary(
   text?: string,
   keys?: readonly string[],
 ): string {
-  const typed = text ? `\`${cut(text, 200)}\`` : '';
+  const typed = text ? `\`${cut(text, WORDS_ON_CARD_MAX)}\`` : '';
   const pressed = keys?.length ? keys.join(' ') : '';
   const what = [typed, pressed].filter(Boolean).join(' then ');
   return `Type ${what || 'nothing'} in terminal ${sessionId}`;

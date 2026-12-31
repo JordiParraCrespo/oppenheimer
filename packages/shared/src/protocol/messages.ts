@@ -76,7 +76,6 @@ import {
   codexEnvironmentRefSchema,
   commandIdSchema,
   commitIdSchema,
-  DETAIL_MAX_CHARS,
   gitAuthorSchema,
   githubRepoIdSchema,
   gitRefSchema,

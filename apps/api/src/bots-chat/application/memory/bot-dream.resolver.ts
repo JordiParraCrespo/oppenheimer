@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { BOT_MEMORY_FACT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
+import { BOT_MEMORY_FACT_READER } from '../../../bots/bots.di-tokens';
+import type { BotMemoryFactReader } from '../../../bots/database/bot-memory-fact.repository.port';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -39,7 +39,7 @@ export class BotDreamResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
     private readonly completions: BotCompletionResolver,
-    @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
+    @Inject(BOT_MEMORY_FACT_READER) private readonly memory: BotMemoryFactReader,
     @Inject(BOT_CONVERSATION_SUMMARY_REPOSITORY)
     private readonly summaries: BotConversationSummaryRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,

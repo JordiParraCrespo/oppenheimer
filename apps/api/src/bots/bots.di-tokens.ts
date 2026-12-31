@@ -13,6 +13,16 @@ export const BOT_MEMORY_REWRITE_REPOSITORY = Symbol('BOT_MEMORY_REWRITE_REPOSITO
 export const BOT_SKILL_REPOSITORY = Symbol('BOT_SKILL_REPOSITORY');
 export const MODEL_PROVIDER_CREDENTIAL_REPOSITORY = Symbol('MODEL_PROVIDER_CREDENTIAL_REPOSITORY');
 export const PROVIDER_KEY_SEALER = Symbol('PROVIDER_KEY_SEALER');
+/** A bot for a turn the worker runs (`BotTurnReader`). */
+export const BOT_TURN_READER = Symbol('BOT_TURN_READER');
+/** A bot by the host its home is on (`BotHomeReader`). */
+export const BOT_HOME_READER = Symbol('BOT_HOME_READER');
+/** A bot's documents, for a turn the worker runs (`BotDocumentReader`). */
+export const BOT_DOCUMENT_READER = Symbol('BOT_DOCUMENT_READER');
+/** What a bot keeps in mind, for a turn or a dream the worker runs (`BotMemoryFactReader`). */
+export const BOT_MEMORY_FACT_READER = Symbol('BOT_MEMORY_FACT_READER');
+/** Whether the workspace has a provider's key, never the key (`ModelProviderKeyReader`). */
+export const MODEL_PROVIDER_KEY_READER = Symbol('MODEL_PROVIDER_KEY_READER');
 /** The bot an `/bots/:id` route acts on, through the caller's scope (`BotLookupPort`). */
 export const BOT_LOOKUP = Symbol('BOT_LOOKUP');
 /** Signing in to ChatGPT and refreshing what it hands back (`ChatgptAuthPort`). */

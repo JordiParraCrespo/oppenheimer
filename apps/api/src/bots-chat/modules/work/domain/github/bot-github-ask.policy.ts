@@ -4,6 +4,7 @@ import {
   type BotGithubAskVia,
   type BotProvider,
   botDefaultModel,
+  escapeRegExp,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { composeRunPrompt } from '../../../../../automations/domain/runs/run-launch.policy';
@@ -76,10 +77,7 @@ function labelBotName(label: unknown): string | null {
 
 /** The pattern a name is written by in a mention: its words, apart by spaces, `-` or `_`. */
 function namePattern(name: string): string {
-  return comparable(name)
-    .split(' ')
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('[\\s_-]+');
+  return comparable(name).split(' ').map(escapeRegExp).join('[\\s_-]+');
 }
 
 /** The mentions of Oppenheimer an ask reads names after: past these, a comment asks no one more. */

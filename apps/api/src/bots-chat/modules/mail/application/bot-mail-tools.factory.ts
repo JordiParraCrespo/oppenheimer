@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { BOT_IMAGE_MAX_BYTES, MAIL_MESSAGE_ID_MAX, MAIL_PART_ID_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type {
   GmailDraftPage,
@@ -29,6 +29,7 @@ import {
   toolLimit,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
+import { SHOWN_IMAGE_NAME_MAX } from '../../../domain/messages/bot-shown-image.policy';
 import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../../domain/tools/bot-tool-text.policy';
@@ -274,13 +275,13 @@ export class BotMailToolsFactory implements BotToolArea {
           .string()
           .trim()
           .min(1)
-          .max(100)
+          .max(MAIL_MESSAGE_ID_MAX)
           .describe(promptText('mail/tools.read-mail-attachment-message-id')),
         part_id: z
           .string()
           .trim()
           .min(1)
-          .max(50)
+          .max(MAIL_PART_ID_MAX)
           .describe(promptText('mail/tools.read-mail-attachment-part-id')),
       }),
       run: async (input, context) => {
@@ -341,7 +342,7 @@ export class BotMailToolsFactory implements BotToolArea {
       bytes: file.bytes,
       mimeType,
       extension: mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
-      name: file.filename.slice(0, 200) || 'image',
+      name: file.filename.slice(0, SHOWN_IMAGE_NAME_MAX) || 'image',
     });
     return {
       content: promptText('mail/tools.show-image-content', { filename: file.filename }),

@@ -49,7 +49,7 @@ export class BotFormDecisionResolver {
       await this.forms.findOne(scope, bot.id, decider.formId),
       BotsChatFormNotFoundError,
     );
-    if (form.status !== 'pending') throw new BotsChatFormDecidedError();
+    if (!form.isPending) throw new BotsChatFormDecidedError();
     apply(form);
     const found = await this.turns.findOne(scope, bot.id, form.turnId);
     const asked = found.isSome() ? found.unwrap() : null;

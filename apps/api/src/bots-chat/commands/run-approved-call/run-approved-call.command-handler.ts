@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { botDefaultModel } from '@oppenheimer/shared';
-import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_TURN_READER } from '../../../bots/bots.di-tokens';
+import type { BotTurnReader } from '../../../bots/database/bot.repository.port';
 import { BotApprovedCallResolver } from '../../application/approvals/bot-approved-call.resolver';
 import { turnTimeZone } from '../../application/turns/bot-turn-time-zone.policy';
 import {
@@ -42,7 +42,7 @@ export class RunApprovedCallCommandHandler
 {
   constructor(
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_TURN_READER) private readonly bots: BotTurnReader,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly calls: BotApprovedCallResolver,

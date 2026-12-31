@@ -1,4 +1,5 @@
 import type { TelegramAccountStatus } from '@oppenheimer/shared';
+import { REASON_MAX_CHARS } from '@oppenheimer/shared/protocol';
 
 /** What the host said when it would not take a token (`TG_001`, `TG_002`, …). */
 export interface TelegramTokenRefusal {
@@ -11,8 +12,6 @@ export interface TelegramTokenRefusalOutcome {
   status: TelegramAccountStatus;
   statusReason: string;
 }
-
-const REASON_MAX = 200;
 
 /**
  * A token the host refused. The host drops nothing it holds on a refusal, so a
@@ -36,13 +35,13 @@ export function telegramTokenRefusal(
       status: 'connected',
       statusReason: `The new token was not taken (${why}); the bot keeps its old one`.slice(
         0,
-        REASON_MAX,
+        REASON_MAX_CHARS,
       ),
     };
   }
   const tokenWasJudged = refusal.code === 'TG_001' || refusal.code === 'TG_002';
   return {
     status: tokenWasJudged ? 'revoked' : 'unlinked',
-    statusReason: why.slice(0, REASON_MAX),
+    statusReason: why.slice(0, REASON_MAX_CHARS),
   };
 }

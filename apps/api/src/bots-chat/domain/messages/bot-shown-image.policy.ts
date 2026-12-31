@@ -10,6 +10,9 @@ import { toAttachment } from './bot-message-media.policy';
 /** Images one turn may show, over all its `show_image` calls. */
 export const SHOWN_IMAGES_PER_TURN = 8;
 
+/** How much of a file's name an image shown from it is kept under, in characters. */
+export const SHOWN_IMAGE_NAME_MAX = 200;
+
 /** Why an image past them was not shown, for the person's chat. */
 export const IMAGES_SPENT = `Over the ${SHOWN_IMAGES_PER_TURN} images one turn may show`;
 

@@ -12,7 +12,9 @@ import {
   followUpDeadline,
   followUpExpiryIsHeard,
   followUpJobAction,
+  followUpNotifyOf,
   followUpOutcomeIsHeard,
+  followUpStatusOf,
   nextFollowUpJob,
 } from '../domain/follow-ups/bot-follow-up.policy';
 
@@ -157,5 +159,15 @@ describe('who hears what', () => {
     expect(followUpOutcomeIsHeard('changed', 'outcome')).toBe(false);
     expect(followUpExpiryIsHeard('outcome')).toBe(true);
     expect(followUpExpiryIsHeard('success')).toBe(false);
+  });
+});
+
+describe('a stored follow-up', () => {
+  // What breaks this: a row a later build wrote, read here as one still checked.
+  it('reads the words this build knows, and any other as over and told of changes', () => {
+    expect(followUpStatusOf('active')).toBe('active');
+    expect(followUpStatusOf('snoozed')).toBe('cancelled');
+    expect(followUpNotifyOf('success')).toBe('success');
+    expect(followUpNotifyOf('never')).toBe('changes');
   });
 });

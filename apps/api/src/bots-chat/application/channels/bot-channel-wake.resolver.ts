@@ -7,7 +7,10 @@ import type {
   BotConversationRepositoryPort,
 } from '../../database/bot-conversation.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { ChannelTurnProps } from '../../domain/channels/bot-channel-turn.policy';
+import type {
+  BotChannelCommand,
+  ChannelTurnProps,
+} from '../../domain/channels/bot-channel-turn.policy';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
@@ -19,7 +22,7 @@ export interface BotChannelWake {
   startsAt: string;
   /** The message's place in the chat's order (Telegram's id, `whatsapp_message.seq`). */
   messageId: string;
-  command: 'message' | 'new' | 'stop';
+  command: BotChannelCommand;
   /** The owner who wrote it, or whose number a contact wrote to: only a bot they made answers. */
   userId: string;
   /**

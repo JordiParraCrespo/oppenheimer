@@ -9,6 +9,7 @@ import {
   permissionsOf,
   reachesFor,
   toolDecision,
+  toolRows,
 } from '../domain/approvals/bot-tool-permission.policy';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
@@ -191,5 +192,16 @@ describe('permissionsOf', () => {
     expect(() => BotPermissionRuleEntity.write({ ...base, effect: 'allow', text: '   ' })).toThrow(
       INVALID,
     );
+  });
+});
+
+describe('toolRows', () => {
+  it('says each tool in the first sentence of what the model reads', () => {
+    const said = (description: string) =>
+      toolRows([{ group: 'self', description, traits: recall }], NO_PERMISSIONS, 'auto')[0]
+        ?.description;
+    expect(said(' Search your memory. Use it first.')).toBe('Search your memory.');
+    expect(said('Read v2.4 of it,\nall of it! Then answer.')).toBe('Read v2.4 of it,\nall of it!');
+    expect(said(' Search your memory ')).toBe('Search your memory');
   });
 });

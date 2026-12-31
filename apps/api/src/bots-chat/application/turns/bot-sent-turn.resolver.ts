@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
+import type {
+  BotSentOutcome,
+  BotSettingQueued,
+  BotTurnRepositoryPort,
+} from '../../database/bot-turn.repository.port';
 import { goalFromMessage } from '../../domain/follow-ups/bot-goal.policy';
 import { loopFromMessage } from '../../domain/follow-ups/bot-loop.policy';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
 import { BotLoopResolver } from '../follow-ups/bot-loop.resolver';
-
-type SentOutcome = 'staged' | 'waiting' | 'missing' | 'attachments_taken';
 
 /**
  * A built-in that sets something with the turn that sends it: what the
@@ -25,7 +27,7 @@ interface BuiltInSetter<Set> {
     message: BotMessageEntity,
     set: Set,
     correlationId: string | null,
-  ): Promise<{ outcome: SentOutcome; replaced: Set | null }>;
+  ): Promise<BotSettingQueued<Set>>;
   /** The one it replaced goes with the turn that one left waiting. */
   retire(replaced: Set, correlationId: string | null): Promise<void>;
 }
@@ -35,7 +37,7 @@ type QueueWith = (
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
-) => Promise<SentOutcome | null>;
+) => Promise<BotSentOutcome | null>;
 
 function queueWith<Set>(setter: BuiltInSetter<Set>): QueueWith {
   return async (turn, message, correlationId) => {
@@ -82,7 +84,7 @@ export class BotSentTurnResolver {
     turn: BotTurnEntity,
     message: BotMessageEntity,
     correlationId: string | null,
-  ): Promise<SentOutcome> {
+  ): Promise<BotSentOutcome> {
     for (const setter of this.setters) {
       const outcome = await setter(turn, message, correlationId);
       if (outcome !== null) return outcome;

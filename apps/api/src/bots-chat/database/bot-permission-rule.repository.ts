@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
+import type { BotCappedInsertOutcome } from '../../bots/database/bot-memory-fact.repository.port';
 import type { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
 import { BotPermissionRuleMapper } from './bot-permission-rule.mapper';
 import { BotPermissionRuleOrmEntity } from './bot-permission-rule.orm-entity';
@@ -51,10 +52,7 @@ export class BotPermissionRuleRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async insert(
-    rule: BotPermissionRuleEntity,
-    max: number,
-  ): Promise<'inserted' | 'full' | 'missing'> {
+  async insert(rule: BotPermissionRuleEntity, max: number): Promise<BotCappedInsertOutcome> {
     return this.dataSource.transaction(async (manager) => {
       const locked: unknown[] = await manager.query(
         `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,

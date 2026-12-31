@@ -135,3 +135,9 @@ export interface BotRepositoryPort {
 
 /** What another module may read of the bots to name them: names, never a bot. */
 export type BotNameReader = Pick<BotRepositoryPort, 'namesById'>;
+
+/** What the chat reads a bot by when the worker runs a turn of its own. */
+export type BotTurnReader = Pick<BotRepositoryPort, 'findForTurn'>;
+
+/** What the chat reads a bot by when the host of its home reports a job. */
+export type BotHomeReader = Pick<BotRepositoryPort, 'findForHomeHost'>;

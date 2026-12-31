@@ -1,4 +1,4 @@
-import type { BotPermissionRuleEffect } from '@oppenheimer/shared';
+import type { BotPermissionRuleEffect, BotToolDecision } from '@oppenheimer/shared';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import type { BotPermissions } from './bot-tool-permission.policy';
 
@@ -34,13 +34,16 @@ export interface BotReviewedCall {
  */
 export function rulesToReview(
   permissions: BotPermissions,
-  decision: 'allow' | 'ask',
+  decision: Exclude<BotToolDecision, 'off'>,
 ): BotPermissions['rules'] {
   const changes: BotPermissionRuleEffect = decision === 'ask' ? 'allow' : 'ask';
   return permissions.rules.some((rule) => rule.effect === changes) ? permissions.rules : [];
 }
 
 export const BOT_RULE_REVIEWER_PROMPT = promptText('core/job-rule-review.system');
+
+/** How much of a call's input, as JSON, the reviewer reads, in characters. */
+const REVIEWED_INPUT_MAX = 4_000;
 
 /** The reviewer's message: the rules, numbered from 1, then the call as data. */
 export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['rules']): string {
@@ -49,7 +52,7 @@ export function composeRuleReview(call: BotReviewedCall, rules: BotPermissions['
   );
   let input: string;
   try {
-    input = JSON.stringify(call.input ?? {}).slice(0, 4_000);
+    input = JSON.stringify(call.input ?? {}).slice(0, REVIEWED_INPUT_MAX);
   } catch {
     input = '{}';
   }
