@@ -121,8 +121,8 @@ function transcript(...entries: string[]): SessionTranscriptPort {
 function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
   const held: CloudChatLine[] = lines.map((line, index) => ({ seq: first + index, line }));
   return sessionCloudChatRepositoryFake({
-    findLastLines: vi.fn(async (_id: string, limit: number) => held.slice(-limit)),
-    findLines: vi.fn(async (_id: string, _from: number | undefined, limit: number) =>
+    findLastLines: vi.fn(async (_org: string, _id: string, limit: number) => held.slice(-limit)),
+    findLines: vi.fn(async (_org: string, _id: string, _from: number | undefined, limit: number) =>
       held.slice(0, limit),
     ),
   });
@@ -832,7 +832,7 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
       chat,
     ).renameFromConversation(cloudSession());
     // One line read, to learn how far it has gone; nothing more.
-    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['session-1', 1]]);
+    expect(vi.mocked(chat.findLastLines).mock.calls).toEqual([['org-1', 'session-1', 1]]);
     expect(client.complete).not.toHaveBeenCalled();
   });
 

@@ -176,18 +176,20 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     });
   }
 
-  async findSource(sessionId: string): Promise<CloudChatSource> {
+  async findSource(organizationId: string, sessionId: string): Promise<CloudChatSource> {
     // UQ_session_cloud_line_event: one probe of the partial index.
     const [row]: { browser: boolean }[] = await this.lines.query(
       `SELECT EXISTS (
-         SELECT 1 FROM session_cloud_line WHERE "sessionId" = $1 AND "eventId" IS NOT NULL
+         SELECT 1 FROM session_cloud_line
+          WHERE "organizationId" = $1 AND "sessionId" = $2 AND "eventId" IS NOT NULL
        ) AS browser`,
-      [sessionId],
+      [organizationId, sessionId],
     );
     return row?.browser ? 'browser' : 'hook';
   }
 
   async findLines(
+    organizationId: string,
     sessionId: string,
     from: number | undefined,
     limit: number,
@@ -195,29 +197,38 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
     // PK_session_cloud_line: a range of one session's numbers, in order.
     const rows: CloudChatLine[] = await this.lines.query(
       `SELECT "seq", "line" FROM session_cloud_line
-        WHERE "sessionId" = $1 AND ($2::integer IS NULL OR "seq" >= $2)
-        ORDER BY "seq" LIMIT $3`,
-      [sessionId, from ?? null, limit],
+        WHERE "organizationId" = $1 AND "sessionId" = $2 AND ($3::integer IS NULL OR "seq" >= $3)
+        ORDER BY "seq" LIMIT $4`,
+      [organizationId, sessionId, from ?? null, limit],
     );
     return rows;
   }
 
-  async findLastLines(sessionId: string, limit: number): Promise<CloudChatLine[]> {
+  async findLastLines(
+    organizationId: string,
+    sessionId: string,
+    limit: number,
+  ): Promise<CloudChatLine[]> {
     // PK_session_cloud_line, read backwards, then put back in order.
     const rows: CloudChatLine[] = await this.lines.query(
       `SELECT "seq", "line" FROM session_cloud_line
-        WHERE "sessionId" = $1
-        ORDER BY "seq" DESC LIMIT $2`,
-      [sessionId, limit],
+        WHERE "organizationId" = $1 AND "sessionId" = $2
+        ORDER BY "seq" DESC LIMIT $3`,
+      [organizationId, sessionId, limit],
     );
     return rows.reverse();
   }
 
-  async countLinesBefore(sessionId: string, before: number): Promise<number> {
-    // PK_session_cloud_line: a range of one session's numbers, counted in the index.
+  async countLinesBefore(
+    organizationId: string,
+    sessionId: string,
+    before: number,
+  ): Promise<number> {
+    // PK_session_cloud_line: a range of one session's numbers.
     const [row]: { held: string }[] = await this.lines.query(
-      `SELECT count(*) AS held FROM session_cloud_line WHERE "sessionId" = $1 AND "seq" < $2`,
-      [sessionId, before],
+      `SELECT count(*) AS held FROM session_cloud_line
+        WHERE "organizationId" = $1 AND "sessionId" = $2 AND "seq" < $3`,
+      [organizationId, sessionId, before],
     );
     return Number(row?.held ?? 0);
   }

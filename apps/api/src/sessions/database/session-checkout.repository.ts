@@ -12,10 +12,11 @@ import { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
 export class SessionCheckoutRepository {
   constructor(private readonly manager: EntityManager) {}
 
-  async insert(manager: EntityManager, checkout: SessionCheckoutEntity): Promise<void> {
+  async insert(manager: EntityManager, checkouts: readonly SessionCheckoutEntity[]): Promise<void> {
+    if (checkouts.length === 0) return;
     await manager
       .getRepository(SessionCheckoutOrmEntity)
-      .insert(SessionCheckoutMapper.toPersistence(checkout));
+      .insert(checkouts.map((checkout) => SessionCheckoutMapper.toPersistence(checkout)));
   }
 
   async retire(manager: EntityManager, checkout: SessionCheckoutEntity): Promise<void> {

@@ -65,7 +65,7 @@ export class WatchSessionTerminalCommandHandler
       });
     } catch (error) {
       if (!(error instanceof ArgumentInvalidException)) throw error;
-      throw new SessionTerminalPatternInvalidError({ detail: error.message });
+      throw new SessionTerminalPatternInvalidError({ detail: error.message, cause: error });
     }
   }
 }

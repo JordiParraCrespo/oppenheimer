@@ -71,13 +71,18 @@ export interface SessionCloudChatRepositoryPort {
    * how many it has read: lines that landed below what it read (a stretch of
    * the log sent after a newer one) make the two differ.
    */
-  countLinesBefore(sessionId: string, before: number): Promise<number>;
+  countLinesBefore(organizationId: string, sessionId: string, before: number): Promise<number>;
   /** Where the session's lines came from: the extension once it has sent any, else the hook. */
-  findSource(sessionId: string): Promise<CloudChatSource>;
+  findSource(organizationId: string, sessionId: string): Promise<CloudChatSource>;
   /** The last `limit` lines, in order. */
-  findLastLines(sessionId: string, limit: number): Promise<CloudChatLine[]>;
+  findLastLines(organizationId: string, sessionId: string, limit: number): Promise<CloudChatLine[]>;
   /** The lines from `from` on, in order, at most `limit`; with no `from`, from the copy's first line. */
-  findLines(sessionId: string, from: number | undefined, limit: number): Promise<CloudChatLine[]>;
+  findLines(
+    organizationId: string,
+    sessionId: string,
+    from: number | undefined,
+    limit: number,
+  ): Promise<CloudChatLine[]>;
   /**
    * A reply for the agent, waiting until the Stop hook collects it, with its
    * wake staged in the same transaction for `wakeAt`: a reply is never kept
