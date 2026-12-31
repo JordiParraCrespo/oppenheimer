@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { type AggregateID, retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import {
   CalendarEventNotFoundError,
@@ -18,6 +19,7 @@ export class UpdateCalendarEventCommandHandler
   constructor(
     @Inject(CALENDAR_EVENT_REPOSITORY)
     private readonly events: CalendarEventRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /** An edit of the times that another one overtook is judged again on what that one left. */
@@ -47,7 +49,7 @@ export class UpdateCalendarEventCommandHandler
       });
     }
     const { allDay, startTime, endTime } = event;
-    event.edit(changes);
+    event.edit(changes, this.clock.now().toDate());
     await this.events.saveEdit(event, changes, { allDay, startTime, endTime });
     return event.id;
   }

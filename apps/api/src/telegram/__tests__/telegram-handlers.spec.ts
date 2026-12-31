@@ -11,7 +11,7 @@ import { telegramReplyResolverFake } from './telegram-collaborators.spec-support
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, systemClock } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,9 @@ import { TelegramOwnerWroteDomainEvent } from '../domain/events/telegram-owner-w
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessage, TelegramMessageDraft } from '../domain/telegram-message.types';
 import { receivedDraftOf } from '../domain/telegram-message-draft.factory';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * The rules the module's handlers hold: one Telegram bot per host, the token
@@ -153,7 +156,7 @@ const inbound = {
   senderName: 'Marta',
   senderUsername: 'martav',
   text: 'Is the build green?',
-  sentAt: new Date().toISOString(),
+  sentAt: NOW.toISOString(),
 };
 
 const TOKEN = '7012345678:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
@@ -166,7 +169,7 @@ function account(props: { userId?: string; status?: 'connected' | 'revoked' } = 
     label: 'Shop',
   });
   if (props.status) {
-    linked.report({ state: props.status, botId: '7012345678', username: 'shop_helper_bot' });
+    linked.report({ state: props.status, botId: '7012345678', username: 'shop_helper_bot' }, NOW);
   }
   return linked;
 }
@@ -176,7 +179,8 @@ const linkHandler = (device: TelegramDevicePort, accounts: TelegramAccountReposi
     hosts,
     device,
     accounts,
-    new TelegramHostAccountResolver(accounts),
+    new TelegramHostAccountResolver(accounts, clock),
+    clock,
   );
 
 const link = (scope = scopeOf()) =>
@@ -220,6 +224,12 @@ describe('LinkTelegramCommandHandler', () => {
     expect(device.link).toHaveBeenCalledTimes(1);
   });
 
+  it('connects the account a host already has again, dated now', async () => {
+    const held = account();
+    await linkHandler(fakeDevice(), fakeAccounts([held]).repository).execute(link());
+    expect(held).toMatchObject({ status: 'connecting', updatedAt: NOW });
+  });
+
   it('marks the account revoked when the host refuses the token', async () => {
     const accounts = fakeAccounts();
     let refuse: (value: { code: string } | null) => void = () => {};
@@ -237,6 +247,7 @@ describe('LinkTelegramCommandHandler', () => {
     refuse({ code: 'TG_001' });
     await vi.waitFor(() => expect(accounts.rows[0]?.status).toBe('revoked'));
     expect(accounts.rows[0]?.statusReason).toBe('Telegram refused that token');
+    expect(accounts.rows[0]?.updatedAt).toEqual(NOW);
   });
 
   it('keeps a connected bot connected when the host refuses its replacement token', async () => {
@@ -347,7 +358,7 @@ describe('LinkTelegramCommandHandler', () => {
 describe('RecordTelegramStateCommandHandler', () => {
   it('keeps the host’s report on the Telegram bot connected there', async () => {
     const accounts = fakeAccounts([account()]);
-    const handler = new RecordTelegramStateCommandHandler(accounts.repository, fakeDevice());
+    const handler = new RecordTelegramStateCommandHandler(accounts.repository, fakeDevice(), clock);
     await handler.execute(
       new RecordTelegramStateCommand({
         hostId: HOST,
@@ -359,13 +370,17 @@ describe('RecordTelegramStateCommandHandler', () => {
         },
       }),
     );
-    expect(accounts.rows[0]).toMatchObject({ status: 'connected', username: 'shop_helper_bot' });
+    expect(accounts.rows[0]).toMatchObject({
+      status: 'connected',
+      username: 'shop_helper_bot',
+      updatedAt: NOW,
+    });
     expect(accounts.repository.save).toHaveBeenCalled();
   });
 
   it('unlinks a bot the host holds that nobody connects any more', async () => {
     const device = fakeDevice();
-    const handler = new RecordTelegramStateCommandHandler(fakeAccounts().repository, device);
+    const handler = new RecordTelegramStateCommandHandler(fakeAccounts().repository, device, clock);
     await handler.execute(
       new RecordTelegramStateCommand({
         hostId: HOST,
@@ -390,7 +405,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(),
-      systemClock,
+      clock,
     );
 
     const keys = await handler.execute(
@@ -424,15 +439,15 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('owes a wake for the owner’s message to the bot that answers, and none for a stranger’s', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
-    const { code } = linked.openOwnerLink(new Date());
-    linked.claimOwner(code, '123456789', new Date());
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    const { code } = linked.openOwnerLink(NOW);
+    linked.claimOwner(code, '123456789', NOW);
     const stranger = { ...inbound, key: '555/43', id: '43', chatId: '555', senderId: '555' };
     const handler = new ReceiveTelegramMessagesCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(),
-      systemClock,
+      clock,
     );
 
     await handler.execute(
@@ -461,9 +476,9 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('keeps the owner’s late messages as context and answers the newest once, waking nothing', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
-    const { code } = linked.openOwnerLink(new Date());
-    linked.claimOwner(code, '123456789', new Date());
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    const { code } = linked.openOwnerLink(NOW);
+    linked.claimOwner(code, '123456789', NOW);
     const send = vi.fn(async () => 1);
     const answers = new TelegramAnswerResolver(
       fakeAccounts([linked]).repository,
@@ -476,9 +491,9 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       answers,
-      systemClock,
+      clock,
     );
-    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+    const hourAgo = clock.now().subtract(Duration.hours(1)).toDate().toISOString();
     const first = { ...inbound, key: '123456789/40', id: '40', sentAt: hourAgo, text: 'deploy it' };
     const second = { ...inbound, key: '123456789/41', id: '41', sentAt: hourAgo, text: 'now' };
 
@@ -515,9 +530,9 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       ]),
     });
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
-    const { code } = linked.openOwnerLink(new Date());
-    linked.claimOwner(code, '123456789', new Date());
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    const { code } = linked.openOwnerLink(NOW);
+    linked.claimOwner(code, '123456789', NOW);
     const quoting = { ...inbound, text: 'Which tests?', replyToId: '40' };
     const lost = { ...inbound, key: '123456789/44', id: '44', text: 'And now?', replyToId: '9' };
     const sameBatch = {
@@ -540,7 +555,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(fakeAccounts([linked]).repository, messages),
-      systemClock,
+      clock,
     ).execute(
       new ReceiveTelegramMessagesCommand({
         hostId: HOST,
@@ -576,14 +591,14 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
   it('claims a start link before reading the messages after it in the same batch', async () => {
     const messages = fakeMessages();
     const linked = account({ status: 'connected' });
-    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
-    const { code } = linked.openOwnerLink(new Date());
+    linked.answerAs('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5', NOW);
+    const { code } = linked.openOwnerLink(NOW);
     const { repository } = fakeAccounts([linked]);
     const handler = new ReceiveTelegramMessagesCommandHandler(
       repository,
       messages,
       fakeAnswers(repository, messages),
-      systemClock,
+      clock,
     );
     const start = { ...inbound, key: '123456789/41', id: '41', text: `/start ${code}` };
 
@@ -604,7 +619,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts().repository,
       messages,
       fakeAnswers(),
-      systemClock,
+      clock,
     );
     await expect(
       handler.execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [inbound] })),
@@ -715,9 +730,9 @@ describe('NotifyTelegramOwnerCommandHandler', () => {
   // the owner's bots answers on, or to anyone but the recorded owner.
   it('sends the line to the owner’s chat with the Telegram bot this bot answers on', async () => {
     const linked = account({ status: 'connected' });
-    linked.answerAs('bot-1');
-    const { code } = linked.openOwnerLink(new Date());
-    linked.claimOwner(code, '123456789', new Date());
+    linked.answerAs('bot-1', NOW);
+    const { code } = linked.openOwnerLink(NOW);
+    linked.claimOwner(code, '123456789', NOW);
     const send = vi.fn(async () => 1);
     const handler = new NotifyTelegramOwnerCommandHandler(
       fakeAccounts([linked]).repository,
@@ -768,6 +783,7 @@ describe('SendTelegramMessageCommandHandler', () => {
           fakeAccounts([linked]).repository,
           silent,
           device,
+          clock,
         ).execute(command(linked.id)),
       ),
     ).toBe('TELEGRAM_011');
@@ -788,6 +804,7 @@ describe('SendTelegramMessageCommandHandler', () => {
         fakeAccounts([linked]).repository,
         messages,
         fakeDevice({ send: vi.fn(async () => outcome) }),
+        clock,
       ).execute(command(linked.id)),
     );
     expect(ending).toMatch(/^TELEGRAM_/);
@@ -800,12 +817,13 @@ describe('SendTelegramMessageCommandHandler', () => {
     const linked = account({ status: 'connected' });
     const messages = fakeMessages();
     const device = fakeDevice({
-      send: vi.fn(async () => ({ kind: 'sent' as const, id: '43', sentAt: new Date() })),
+      send: vi.fn(async () => ({ kind: 'sent' as const, id: '43', sentAt: NOW })),
     });
     const handler = new SendTelegramMessageCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
       device,
+      clock,
     );
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('43');
@@ -828,6 +846,7 @@ describe('SendTelegramMessageCommandHandler', () => {
           fakeAccounts([revoked]).repository,
           fakeMessages(),
           device,
+          clock,
         ).execute(command(revoked.id)),
       ),
     ).toBe('TELEGRAM_007');
@@ -842,6 +861,7 @@ describe('SendTelegramMessageCommandHandler', () => {
           fakeAccounts([busy]).repository,
           full,
           device,
+          clock,
         ).execute(command(busy.id)),
       ),
     ).toBe('TELEGRAM_009');
@@ -856,6 +876,7 @@ describe('SendTelegramMessageCommandHandler', () => {
           fakeAccounts([busy]).repository,
           fakeMessages(),
           budget,
+          clock,
         ).execute(command(busy.id)),
       ),
     ).toBe('TELEGRAM_007');
@@ -869,6 +890,7 @@ describe('SendTelegramMessageCommandHandler', () => {
           fakeAccounts([theirs]).repository,
           fakeMessages(),
           fakeDevice(),
+          clock,
         ).execute(command(theirs.id)),
       ),
     ).toBe('TELEGRAM_001');
@@ -883,13 +905,13 @@ describe('ReplyOnTelegramCommandHandler', () => {
 
   function answering(botId: string | null = BOT, status: 'connected' | 'revoked' = 'connected') {
     const linked = account({ status });
-    linked.answerAs(botId);
+    linked.answerAs(botId, NOW);
     return linked;
   }
 
   function sentInOrder() {
     let next = 100;
-    return vi.fn(async () => ({ kind: 'sent' as const, id: String(next++), sentAt: new Date() }));
+    return vi.fn(async () => ({ kind: 'sent' as const, id: String(next++), sentAt: NOW }));
   }
 
   function handlerFor(rows: TelegramAccountEntity[], device: TelegramDevicePort) {
@@ -943,9 +965,9 @@ describe('ReplyOnTelegramCommandHandler', () => {
     const linked = answering();
     const send = vi
       .fn()
-      .mockResolvedValueOnce({ kind: 'sent', id: '100', sentAt: new Date() })
+      .mockResolvedValueOnce({ kind: 'sent', id: '100', sentAt: NOW })
       .mockResolvedValueOnce({ kind: 'failed', code: 'TG_004' })
-      .mockResolvedValue({ kind: 'sent', id: '102', sentAt: new Date() });
+      .mockResolvedValue({ kind: 'sent', id: '102', sentAt: NOW });
     const device = fakeDevice({ send });
     const { handler, messages } = handlerFor([linked], device);
 

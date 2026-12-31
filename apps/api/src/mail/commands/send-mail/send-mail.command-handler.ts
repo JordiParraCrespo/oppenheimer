@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
@@ -29,6 +30,7 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
     private readonly gmail: GmailCallResolver,
     private readonly compose: MailComposeResolver,
     @Inject(MAIL_SEND_REPOSITORY) private readonly sends: MailSendRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -52,7 +54,11 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
       recipients: [...plan.to, ...plan.cc, ...plan.bcc],
       subject: plan.subject.slice(0, 998),
     });
-    const claim = await this.sends.claimUnderCap(send, dayBefore(new Date()), MAIL_SENDS_PER_DAY);
+    const claim = await this.sends.claimUnderCap(
+      send,
+      dayBefore(this.clock.now().toDate()),
+      MAIL_SENDS_PER_DAY,
+    );
     if (claim.outcome === 'over_cap') {
       throw new MailDailyLimitReachedError({
         detail: dailyRefusal(claim.sentInWindow) ?? undefined,
@@ -67,9 +73,9 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
       const sent = await this.gmail.call(connection, (provider, grant) =>
         this.compose.deliver(provider, grant, plan, localFiles),
       );
-      send.sent(sent.messageId, sent.threadId, new Date());
+      send.sent(sent.messageId, sent.threadId, this.clock.now().toDate());
     } catch (error) {
-      send.failed(new Date());
+      send.failed(this.clock.now().toDate());
       await this.sends.saveOutcome(send);
       throw error;
     }

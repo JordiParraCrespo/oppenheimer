@@ -42,11 +42,12 @@ export class SlackChannelWatchResolver {
     event: SlackEvent,
     eventId: unknown,
     correlationId: string | undefined,
+    now: Date,
   ): Promise<void> {
     if (slackAppGone(account, event)) {
       // Recorded as a refused token is: the app reads `revoked`, and its routines pause.
       if (account.isConnected) {
-        account.revoke('Slack says the app was uninstalled or its token revoked');
+        account.revoke('Slack says the app was uninstalled or its token revoked', now);
         await this.accounts.saveStatus(account);
       }
       return;

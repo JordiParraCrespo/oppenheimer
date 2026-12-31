@@ -9,7 +9,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { systemClock } from '@oppenheimer/backend-core';
+import { FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -218,7 +218,7 @@ async function boot(): Promise<World> {
     ownerOf: vi.fn().mockResolvedValue(null),
   };
 
-  const registry = new InProcessLinkRegistry(() => 0);
+  const registry = new InProcessLinkRegistry(new FakeClock(Time.fromEpochMilliseconds(0)));
   const owners: CredentialOwnerPort = {
     findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
     requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),

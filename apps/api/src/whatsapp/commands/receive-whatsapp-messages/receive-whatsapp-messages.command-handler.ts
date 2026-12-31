@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedStack } from '@oppenheimer/backend-core';
 import { WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WhatsappAnswerResolver } from '../../application/whatsapp-answer.resolver';
 import { whatsappAnsweringFailedLog } from '../../application/whatsapp-delivery-log.factory';
@@ -42,6 +42,7 @@ export class ReceiveWhatsappMessagesCommandHandler
     @Inject(WHATSAPP_MESSAGE_REPOSITORY)
     private readonly messages: WhatsappMessageRepositoryPort,
     private readonly answers: WhatsappAnswerResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, messages }: ReceiveWhatsappMessagesCommand): Promise<string[]> {
@@ -49,22 +50,24 @@ export class ReceiveWhatsappMessagesCommandHandler
     const found = await this.accounts.findByHostForSystem(hostId);
     if (found.isNone()) return keys;
     const account = found.unwrap();
+    const now = this.clock.now();
     const batch = await this.answers.decide(
       account,
       messages.map((message) => receivedDraftOf(account, message)),
+      now.toDate(),
     );
     const stored = await this.messages.insertMany(batch.drafts, this.answers.owed(account, batch));
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      Time.now().subtract(Duration.days(WHATSAPP_RETENTION_DAYS)).toDate(),
+      now.subtract(Duration.days(WHATSAPP_RETENTION_DAYS)).toDate(),
       WHATSAPP_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_PRUNE_BATCH);
     const lined = new Set(['stop', 'held']);
     if (stored.some((message) => message.place || lined.has(batch.actionOf(message).kind))) {
       void this.answers
-        .answer(account, stored, batch)
+        .answer(account, stored, batch, now.toDate())
         .catch((error: unknown) =>
           this.logger.error(
             whatsappAnsweringFailedLog({ accountId: account.id }),

@@ -140,12 +140,15 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
    * New credentials for the same bot. Another Slack app, or the same app in
    * another workspace, has never met the owner: they send a `link` code again.
    */
-  replaceCredentials(next: {
-    identity: SlackIdentity;
-    sealedBotToken: Buffer;
-    sealedSigningSecret: Buffer;
-    tokenHint: string;
-  }): void {
+  replaceCredentials(
+    next: {
+      identity: SlackIdentity;
+      sealedBotToken: Buffer;
+      sealedSigningSecret: Buffer;
+      tokenHint: string;
+    },
+    now: Date,
+  ): void {
     const sameApp =
       next.identity.teamId === this.props.teamId &&
       next.identity.botUserId === this.props.botUserId;
@@ -157,18 +160,18 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
       statusReason: null,
     });
     if (!sameApp) this.props.ownerSlackUserId = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /**
    * Slack refused the token on a call: it reads `revoked` until connected
    * again, and the first refusal says every channel it watched is lost.
    */
-  revoke(reason: string): void {
+  revoke(reason: string, now: Date): void {
     if (this.props.status === 'connected') this.lose('revoked', null);
     this.props.status = 'revoked';
     this.props.statusReason = reason.slice(0, 200);
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
   }
 
   /** The person disconnects it: every channel it watched is lost with it. */

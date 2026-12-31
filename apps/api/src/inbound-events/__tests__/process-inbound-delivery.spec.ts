@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExternalEventSourcePort } from '../application/external-event-source.port';
@@ -8,8 +9,10 @@ import { ProcessInboundDeliveryCommandHandler } from '../commands/process-inboun
 import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
 import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
 
-const DAY = 24 * 60 * 60 * 1000;
 const RECEIVED_AT = new Date('2026-09-28T12:00:00Z');
+
+/** The instant this long before the delivery arrived. */
+const earlier = (age: Duration) => Time.fromDate(RECEIVED_AT).subtract(age).toDate();
 
 const delivery: InboundDelivery = {
   id: 'delivery-1',
@@ -62,7 +65,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('processing a delivery', () => {
   it('drops, and logs, an event older than the replay window', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    const old = event('old', new Date(RECEIVED_AT.getTime() - 30 * DAY));
+    const old = event('old', earlier(Duration.days(30)));
     const subject = build([old]);
 
     const stored = await subject.handler.execute(
@@ -81,9 +84,9 @@ describe('processing a delivery', () => {
   });
 
   it('keeps an event inside the window, a late GitHub retry among them', async () => {
-    const fresh = event('fresh', new Date(RECEIVED_AT.getTime() - 60_000));
-    const retried = event('retried', new Date(RECEIVED_AT.getTime() - 3 * DAY));
-    const old = event('old', new Date(RECEIVED_AT.getTime() - 7 * DAY));
+    const fresh = event('fresh', earlier(Duration.minutes(1)));
+    const retried = event('retried', earlier(Duration.days(3)));
+    const old = event('old', earlier(Duration.days(7)));
     const subject = build([fresh, retried, old]);
 
     await subject.handler.execute(

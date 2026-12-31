@@ -8,6 +8,8 @@ import type {
 } from '../domain/whatsapp-message.types';
 import { pickWhatsappChat } from '../domain/whatsapp-send.policy';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 const account = () =>
   WhatsappAccountEntity.link({
     organizationId: 'org',
@@ -34,15 +36,21 @@ describe('WhatsappAccountEntity', () => {
 
   it('keeps a QR only while pairing, and the number once it learned it', () => {
     const linked = account();
-    linked.report({ state: 'pairing', qr: '2@abc', qrExpiresAt: new Date('2026-10-30T10:00:20Z') });
+    linked.report(
+      { state: 'pairing', qr: '2@abc', qrExpiresAt: new Date('2026-10-30T10:00:20Z') },
+      NOW,
+    );
     expect(linked.qr).toBe('2@abc');
 
-    linked.report({
-      state: 'connected',
-      phone: '34600111222@s.whatsapp.net',
-      name: 'Jordi',
-      qr: 'stale',
-    });
+    linked.report(
+      {
+        state: 'connected',
+        phone: '34600111222@s.whatsapp.net',
+        name: 'Jordi',
+        qr: 'stale',
+      },
+      NOW,
+    );
     expect(linked).toMatchObject({
       status: 'connected',
       qr: null,
@@ -50,7 +58,7 @@ describe('WhatsappAccountEntity', () => {
       displayName: 'Jordi',
     });
 
-    linked.report({ state: 'connecting' });
+    linked.report({ state: 'connecting' }, NOW);
     expect(linked.phone).toBe('34600111222@s.whatsapp.net');
   });
 
@@ -59,25 +67,25 @@ describe('WhatsappAccountEntity', () => {
     const linked = account();
     expect(linked.showsQrAt(expires)).toBe(false);
 
-    linked.report({ state: 'pairing', qr: '2@abc', qrExpiresAt: expires });
+    linked.report({ state: 'pairing', qr: '2@abc', qrExpiresAt: expires }, NOW);
     expect(linked.showsQrAt(new Date('2026-10-30T10:00:19Z'))).toBe(true);
     expect(linked.showsQrAt(expires)).toBe(false);
 
-    linked.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+    linked.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, NOW);
     expect(linked.showsQrAt(new Date('2026-10-30T10:00:19Z'))).toBe(false);
   });
 
   it('pairs again from a logout, clearing the reason', () => {
     const linked = account();
-    linked.report({ state: 'logged_out', reason: 'removed from the phone' });
-    linked.repair('Shop');
+    linked.report({ state: 'logged_out', reason: 'removed from the phone' }, NOW);
+    linked.repair('Shop', NOW);
     expect(linked).toMatchObject({ status: 'pairing', statusReason: null, label: 'Shop' });
   });
 
   describe('a paired number lost', () => {
     const paired = () => {
       const linked = account();
-      linked.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+      linked.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, NOW);
       return linked;
     };
 
@@ -86,30 +94,30 @@ describe('WhatsappAccountEntity', () => {
     it('is one loss, told once, until the number is linked again', () => {
       const linked = paired();
       expect(linked.domainEvents).toHaveLength(0);
-      linked.report({ state: 'logged_out', reason: 'removed from the phone' });
+      linked.report({ state: 'logged_out', reason: 'removed from the phone' }, NOW);
       const lostAt = linked.disconnectedAt;
       expect(lostAt).toBeInstanceOf(Date);
       expect(linked.domainEvents).toHaveLength(1);
 
-      linked.report({ state: 'unlinked' });
-      linked.repair();
-      linked.report({ state: 'pairing', qr: '2@abc' });
-      linked.report({ state: 'unlinked', reason: 'nobody scanned it' });
+      linked.report({ state: 'unlinked' }, NOW);
+      linked.repair(undefined, NOW);
+      linked.report({ state: 'pairing', qr: '2@abc' }, NOW);
+      linked.report({ state: 'unlinked', reason: 'nobody scanned it' }, NOW);
       expect(linked.disconnectedAt).toBe(lostAt);
       expect(linked.domainEvents).toHaveLength(1);
 
-      linked.report({ state: 'connected' });
+      linked.report({ state: 'connected' }, NOW);
       expect(linked.disconnectedAt).toBeNull();
       expect(linked.domainEvents).toHaveLength(2);
     });
 
     it('is not a reconnect, nor a pairing nobody finished', () => {
       const linked = paired();
-      linked.report({ state: 'connecting' });
+      linked.report({ state: 'connecting' }, NOW);
       expect(linked.disconnectedAt).toBeNull();
 
       const never = account();
-      never.report({ state: 'unlinked', reason: 'nobody scanned it' });
+      never.report({ state: 'unlinked', reason: 'nobody scanned it' }, NOW);
       expect(never.disconnectedAt).toBeNull();
       expect(never.domainEvents).toHaveLength(0);
     });

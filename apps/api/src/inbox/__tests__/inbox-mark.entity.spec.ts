@@ -40,7 +40,9 @@ describe('InboxMarkEntity', () => {
     ['a key no occurrence has', { itemKey: 'not a key' }],
     ['a mark that does not exist', { mark: 'archived' as never }],
   ])('refuses %s', (_, change) => {
-    expect(() => InboxMarkEntity.place({ ...props, ...change }, NOW)).toThrow();
+    expect(() => InboxMarkEntity.place({ ...props, ...change }, NOW)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('loads back a snooze whose end has passed: the read leaves it out, not the entity', () => {
@@ -48,7 +50,9 @@ describe('InboxMarkEntity', () => {
       id: 'm-1',
       props: { ...props, mark: 'snoozed', until: new Date('2026-01-01T00:00:00Z') },
     });
-    expect(() => ended.validate()).not.toThrow();
+    expect(() => ended.validate()).not.toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('announces its removal', () => {

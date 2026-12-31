@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
@@ -44,9 +44,11 @@ import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-hand
  * catch-up that searches past its window.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
-let now = new Date('2026-11-20T12:00:00Z');
-const ago = (ms: number) => new Date(now.getTime() - ms);
+const STARTED = Time.fromDate(new Date('2026-11-20T12:00:00Z'));
+const clock = new FakeClock(STARTED);
+/** Further back than any mail here, for a search that names no window. */
+const DAYS_OF_ALL_MAIL = 3650;
+const ago = (age: Duration) => clock.now().subtract(age).toDate();
 
 type Mail = GmailMessageSummary & { history: number; inbox: boolean };
 
@@ -60,7 +62,12 @@ class SyntheticMailbox {
   pages: number[] = [];
   revoked = false;
 
-  arrive(id: string, subject: string, at: Date = now, from = 'Parcels <track@carrier.test>') {
+  arrive(
+    id: string,
+    subject: string,
+    at: Date = ago(Duration.milliseconds(0)),
+    from = 'Parcels <track@carrier.test>',
+  ) {
     this.history += 1;
     this.mail.push({
       id,
@@ -81,11 +88,11 @@ class SyntheticMailbox {
   /** Only what `from:`, `in:inbox` and `newer_than:` in a query say; enough for these cases. */
   private matches(query: string, mail: Mail): boolean {
     const from = query.match(/from:(\S+?)\)?(\s|$)/)?.[1];
-    const days = Number(query.match(/newer_than:(\d+)d/)?.[1] ?? Number.POSITIVE_INFINITY);
+    const days = Number(query.match(/newer_than:(\d+)d/)?.[1] ?? DAYS_OF_ALL_MAIL);
     return (
       (!from || mail.from.includes(from)) &&
       (!query.includes('in:inbox') || mail.inbox) &&
-      now.getTime() - (mail.date?.getTime() ?? 0) <= days * DAY
+      (mail.date ?? new Date(0)) >= ago(Duration.days(days))
     );
   }
 
@@ -208,7 +215,7 @@ function setup() {
       if (!ids.includes(connection.id)) mark = null;
       return 0;
     },
-    markRevoked: async () => connection.revoke(),
+    markRevoked: async () => connection.revoke(clock.now().toDate()),
     recordWatchRead: vi.fn(async () => undefined),
     recordWatchFailure: vi.fn(async () => undefined),
   };
@@ -217,6 +224,7 @@ function setup() {
     gmailProviderFake(mailbox.provider()),
     sealer,
     gmailConnectionRepositoryFake(connections),
+    clock,
   );
 
   const triggers: AutomationTriggerProps[] = [];
@@ -249,7 +257,7 @@ function setup() {
       deliveryId: command.deliveryId,
       eventName: command.eventName,
       payload: command.payload,
-      receivedAt: now,
+      receivedAt: clock.now().toDate(),
     });
     const definition = externalEventDefinition('gmail', 'mail_received');
     for (const event of normalized) {
@@ -293,7 +301,7 @@ function setup() {
     gmailConnectionRepositoryFake(connections),
   );
   const poll = async (minutes = 1) => {
-    now = new Date(now.getTime() + minutes * 60_000);
+    const now = clock.advance(Duration.minutes(minutes)).toDate();
     const before = wakes.length;
     await handler.execute(new PollWatchedMailCommand({ now }));
     return wakes.slice(before);
@@ -305,14 +313,14 @@ const told = (wake: { event: ExternalEvent } | undefined) => String(wake?.event.
 
 describe('PollWatchedMailCommandHandler, tracked watches', () => {
   beforeEach(() => {
-    now = new Date('2026-11-20T12:00:00Z');
+    clock.set(STARTED);
   });
 
   it('finds a shipment already waiting on the first watch, in one wake, and reads no further back than its window', async () => {
     const { mailbox, add, poll } = setup();
-    mailbox.arrive('old', 'Your shipment Z9 shipped', ago(10 * DAY));
-    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
-    mailbox.arrive('b2', 'Order 556: shipment B2 is out for delivery', ago(2 * 60 * 60 * 1000));
+    mailbox.arrive('old', 'Your shipment Z9 shipped', ago(Duration.days(10)));
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(Duration.days(1)));
+    mailbox.arrive('b2', 'Order 556: shipment B2 is out for delivery', ago(Duration.hours(2)));
     const watch = add('from:carrier.test', SHIPMENTS);
 
     const [wake, ...more] = await poll();
@@ -337,7 +345,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('catches up on a busy window a few mails at a time, and reads no more than fifty', async () => {
     const { mailbox, add, poll } = setup();
     for (let n = 0; n < 60; n += 1) {
-      mailbox.arrive(`m${n}`, `Shipment S${n} shipped`, ago((60 - n) * 60_000));
+      mailbox.arrive(`m${n}`, `Shipment S${n} shipped`, ago(Duration.minutes(60 - n)));
     }
     add('from:carrier.test', SHIPMENTS);
 
@@ -358,7 +366,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     // Another routine keeps the account's mark moving through the pause.
     add(null, null);
     const watch = add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(Duration.days(1)));
     expect(told((await poll()).find((wake) => wake.triggerId === watch))).toContain('A1: shipped');
 
     paused.add(watch);
@@ -383,14 +391,22 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
     mailbox.searchFails = new AppError(MailErrors.GMAIL_RATE_LIMITED);
 
     await poll();
-    expect(connections.recordWatchRead).toHaveBeenCalledWith(connection.id, now, false);
-    expect(connections.recordWatchFailure).toHaveBeenCalledWith(connection.id, now, 'rate_limited');
+    expect(connections.recordWatchRead).toHaveBeenCalledWith(
+      connection.id,
+      clock.now().toDate(),
+      false,
+    );
+    expect(connections.recordWatchFailure).toHaveBeenCalledWith(
+      connection.id,
+      clock.now().toDate(),
+      'rate_limited',
+    );
   });
 
   it('catches up once when Gmail no longer keeps the history it last read from', async () => {
     const { mailbox, add, poll } = setup();
     const watch = add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(Duration.days(1)));
     await poll();
     mailbox.arrive('a1-out', 'Your shipment A1 is out for delivery');
     mailbox.keptFrom = mailbox.history + 1;
@@ -405,12 +421,12 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('stays quiet on a reminder that repeats a state already told, and on an older mail arriving late', async () => {
     const { mailbox, add, poll } = setup();
     add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Shipment A1 is out for delivery', ago(60 * 60 * 1000));
+    mailbox.arrive('a1', 'Shipment A1 is out for delivery', ago(Duration.hours(1)));
     expect(await poll()).toHaveLength(1);
 
     mailbox.arrive('a1-again', 'Reminder: shipment A1 is out for delivery');
     expect(await poll()).toEqual([]);
-    mailbox.arrive('a1-late', 'Shipment A1 shipped', ago(5 * 60 * 60 * 1000));
+    mailbox.arrive('a1-late', 'Shipment A1 shipped', ago(Duration.hours(5)));
     expect(await poll()).toEqual([]);
 
     mailbox.arrive('a1-done', 'Shipment A1 delivered');
@@ -423,7 +439,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('lets a poll that lost the ledger to another tell nothing', async () => {
     const { mailbox, add, poll, ledger } = setup();
     add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(Duration.days(1)));
     expect(await poll()).toHaveLength(1);
 
     mailbox.arrive('a1-done', 'Shipment A1 delivered');
@@ -436,7 +452,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('hands over on the next poll a change it claimed and could not hand over, once', async () => {
     const { mailbox, add, poll, ledger } = setup();
     const watch = add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(Duration.days(1)));
     expect(await poll()).toHaveLength(1);
 
     mailbox.arrive('a1-done', 'Shipment A1 delivered');
@@ -454,7 +470,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('tells a change again on the next poll when handing it to the hub failed', async () => {
     const { mailbox, add, poll, hubDown } = setup();
     add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Shipment A1 shipped', ago(Duration.days(1)));
     expect(await poll()).toHaveLength(1);
 
     mailbox.arrive('a1-done', 'Shipment A1 delivered');
@@ -469,8 +485,8 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('keeps two shipments of one order apart', async () => {
     const { mailbox, add, poll } = setup();
     add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(DAY));
-    mailbox.arrive('b2', 'Order 555: shipment B2 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Order 555: shipment A1 shipped', ago(Duration.days(1)));
+    mailbox.arrive('b2', 'Order 555: shipment B2 shipped', ago(Duration.days(1)));
     expect(told((await poll())[0])).toMatch(/A1: shipped[\s\S]*B2: shipped/);
 
     mailbox.arrive('b2-done', 'Order 555: shipment B2 delivered');
@@ -482,7 +498,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
 
   it('leaves a plain new-mail watch starting from now, and never wakes one kind for the other', async () => {
     const { mailbox, add, poll } = setup();
-    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(Duration.days(1)));
     const plain = add('from:carrier.test', null);
     const tracked = add('from:carrier.test', SHIPMENTS);
 
@@ -502,7 +518,7 @@ describe('PollWatchedMailCommandHandler, tracked watches', () => {
   it('does not read an account whose grant was revoked, and writes it no ledger', async () => {
     const { mailbox, connection, add, poll, ledger } = setup();
     add('from:carrier.test', SHIPMENTS);
-    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(DAY));
+    mailbox.arrive('a1', 'Your shipment A1 shipped', ago(Duration.days(1)));
     mailbox.revoked = true;
 
     expect(await poll()).toEqual([]);

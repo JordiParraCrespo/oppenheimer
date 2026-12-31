@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MailGmailNotConnectedError } from '../../application/mail-errors.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
@@ -15,6 +15,7 @@ export class UpdateGmailConnectionCommandHandler
   constructor(
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -24,7 +25,7 @@ export class UpdateGmailConnectionCommandHandler
   }: UpdateGmailConnectionCommand): Promise<AggregateID> {
     const found = await this.connections.findOwnById(scope, connectionId);
     const connection = requireFound(found, MailGmailNotConnectedError);
-    connection.rename(input.label);
+    connection.rename(input.label, this.clock.now().toDate());
     await this.connections.saveLabel(connection);
     return connection.id;
   }

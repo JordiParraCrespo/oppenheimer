@@ -40,7 +40,10 @@ const SHOP = TelegramAccountEntity.link({
   hostId: 'host-1',
   label: 'Shop',
 });
-SHOP.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+SHOP.report(
+  { state: 'connected', botId: '7012345678', username: 'shop_helper_bot' },
+  CALL_CLOCK.now().toDate(),
+);
 
 const HOSTILE: TelegramMessage = {
   id: 'm1',

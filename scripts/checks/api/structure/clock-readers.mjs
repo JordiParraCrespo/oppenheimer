@@ -6,8 +6,6 @@ const HANDS_ON = 'reads one instant and hands it to a rule that takes `now` as a
  * read there. A file is listed for reading an instant, never for arithmetic.
  */
 export const CLOCK_READS = {
-  'analytics/application/session-tab-sources.resolver.ts': HANDS_ON,
-  'analytics/queries/find-limit-analytics/find-limit-analytics.query-handler.ts': HANDS_ON,
   'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
   'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
 };

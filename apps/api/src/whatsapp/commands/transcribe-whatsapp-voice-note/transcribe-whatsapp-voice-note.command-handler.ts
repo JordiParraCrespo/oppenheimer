@@ -58,7 +58,7 @@ export class TranscribeWhatsappVoiceNoteCommandHandler
     }
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const message = await this.messages.findById(ref, command.messageRowId);
+    const message = (await this.messages.findById(ref, command.messageRowId)).into();
     if (!message || !isWhatsappVoiceNote(message)) {
       return whatsappVoiceNoteText(null, { heard: false, reason: 'it is no longer kept' });
     }

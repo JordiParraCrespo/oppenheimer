@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { cpuMillisOf } from '../../__tests__/cpu-time.spec-support';
 import { toldItems, trackedItemOf, trackedRead } from '../domain/mail-track.policy';
 
@@ -74,7 +75,7 @@ describe('trackedItemOf', () => {
 
 describe('trackedRead', () => {
   it('tells each id once, at its latest state, and nothing it already told', () => {
-    const later = new Date(at.getTime() + 60_000);
+    const later = Time.fromDate(at).add(Duration.minutes(1)).toDate();
     const { changes } = trackedRead(
       [{ key: 'A1', state: 'shipped', messageId: 'm0', at }],
       [

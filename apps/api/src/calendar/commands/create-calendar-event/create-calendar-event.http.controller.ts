@@ -41,6 +41,11 @@ export class CreateCalendarEventHttpController {
   })
   @ApiResponse({ status: 201, type: CalendarEventResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The event was removed again meanwhile',
+    code: 'CALENDAR_001',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: string,

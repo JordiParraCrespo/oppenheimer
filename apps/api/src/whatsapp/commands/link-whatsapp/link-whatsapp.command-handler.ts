@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
@@ -40,6 +41,7 @@ export class LinkWhatsappCommandHandler
     private readonly device: WhatsappDevicePort,
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, hostId, label }: LinkWhatsappCommand): Promise<AggregateID> {
@@ -96,7 +98,7 @@ export class LinkWhatsappCommandHandler
       throw new WhatsappHostTakenError();
     }
     if (PAIRABLE.has(account.status)) {
-      account.repair(label);
+      account.repair(label, this.clock.now().toDate());
       await this.accounts.saveRepair(account);
     }
     return account;

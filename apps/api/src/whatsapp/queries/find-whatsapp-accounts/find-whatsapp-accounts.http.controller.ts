@@ -43,7 +43,6 @@ export class FindWhatsappAccountsHttpController {
     const views = await this.queryBus.execute<FindWhatsappAccountsQuery, WhatsappAccountView[]>(
       new FindWhatsappAccountsQuery({ scope }),
     );
-    const now = new Date();
-    return views.map(({ account, hostOnline }) => this.mapper.toResponse(account, hostOnline, now));
+    return views.map((view) => this.mapper.toResponse(view));
   }
 }

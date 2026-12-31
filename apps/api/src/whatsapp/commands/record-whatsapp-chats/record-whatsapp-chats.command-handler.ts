@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { WHATSAPP_KNOWN_CHAT_STALE_DAYS, WHATSAPP_KNOWN_CHATS_MAX } from '@oppenheimer/shared';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappKnownChatRepositoryPort } from '../../database/whatsapp-known-chat.repository.port';
@@ -27,6 +27,7 @@ export class RecordWhatsappChatsCommandHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_KNOWN_CHAT_REPOSITORY)
     private readonly known: WhatsappKnownChatRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ hostId, chats }: RecordWhatsappChatsCommand): Promise<void> {
@@ -37,7 +38,7 @@ export class RecordWhatsappChatsCommandHandler
       { organizationId: account.organizationId, accountId: account.id },
       whatsappKnownChats(account, chats),
       WHATSAPP_KNOWN_CHATS_MAX,
-      Time.now().subtract(Duration.days(WHATSAPP_KNOWN_CHAT_STALE_DAYS)).toDate(),
+      this.clock.now().subtract(Duration.days(WHATSAPP_KNOWN_CHAT_STALE_DAYS)).toDate(),
     );
   }
 }

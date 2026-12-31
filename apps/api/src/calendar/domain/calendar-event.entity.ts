@@ -70,12 +70,12 @@ export class CalendarEventEntity extends AggregateRoot<CalendarEventProps> {
     return this.props.createdByUserId;
   }
 
-  edit(changes: CalendarEventEdit): void {
+  edit(changes: CalendarEventEdit, now: Date): void {
     for (const [key, value] of Object.entries(changes)) {
       if (value !== undefined) Object.assign(this.props, { [key]: value });
     }
     this.normalise();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

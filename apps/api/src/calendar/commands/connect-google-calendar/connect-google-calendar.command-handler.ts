@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import * as Calendar from '../../application/calendar-errors.factory';
@@ -49,6 +49,7 @@ export class ConnectGoogleCalendarCommandHandler
     @Inject(CALENDAR_CONNECTION_REPOSITORY)
     private readonly connections: CalendarConnectionRepositoryPort,
     private readonly states: GoogleConnectStateResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, input }: ConnectGoogleCalendarCommand): Promise<AggregateID> {
@@ -66,9 +67,7 @@ export class ConnectGoogleCalendarCommandHandler
           : 'Google returned no refresh token',
       );
     }
-    if (!grant.account) {
-      throw refused('Google returned no ID token naming the account');
-    }
+    if (!grant.account) throw refused('Google returned no ID token naming the account');
     return this.keep(scope, scope.organizationId, {
       accountEmail: grant.account.email,
       accountSubject: grant.account.subject,
@@ -85,7 +84,7 @@ export class ConnectGoogleCalendarCommandHandler
     const held = await this.connections.findAllOwn(scope);
     const same = heldAccountOf(held, grant);
     if (same) {
-      same.reconnect(grant);
+      same.reconnect(grant, this.clock.now().toDate());
       await this.connections.saveGrant(same);
       return same.id;
     }

@@ -11,6 +11,8 @@ import type { SlackChannelInfo, SlackWebApiPort } from '../../../infrastructure/
 import { CheckSlackChannelsQuery } from '../check-slack-channels.query';
 import { CheckSlackChannelsQueryHandler } from '../check-slack-channels.query-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 /**
  * Whether a bot's Slack app can read the channels a routine watches, the one
  * answer the save and the run's start both go by. What breaks this: a routine
@@ -111,7 +113,7 @@ describe('CheckSlackChannelsQueryHandler', () => {
 
   it('asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one', async () => {
     const revokedApp = app();
-    revokedApp.revoke('token_revoked');
+    revokedApp.revoke('token_revoked', NOW);
     for (const [account, access] of [
       [null, 'no_app'],
       [app('org-2'), 'no_app'],
