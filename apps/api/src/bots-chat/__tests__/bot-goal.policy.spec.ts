@@ -450,7 +450,8 @@ describe('a goal waiting out a rate limit', () => {
 });
 
 // What breaks this: a turn of the goal a new one replaced, still working,
-// ending or pausing the goal the person just set.
+// ending or pausing the goal the person just set; or the person's own later
+// "stop the goal" refused because the turn that hears it is older than the goal.
 describe('mayActOnGoal', () => {
   const setAt = new Date('2026-12-02T10:00:00.000Z');
   const later = new Date('2026-12-02T10:01:00.000Z');
@@ -458,12 +459,17 @@ describe('mayActOnGoal', () => {
   const set = BotGoalEntity.create({ id: 'goal-1', createdAt: setAt, props: goal().getProps() });
 
   it.each([
-    ['the turn that set it', { id: 'turn-0', sourceKey: null, createdAt: earlier }, true],
-    ['its continuation', { id: 'a', sourceKey: 'goal:goal-1:1', createdAt: later }, true],
-    ['a turn queued as it was set', { id: 'a', sourceKey: null, createdAt: setAt }, true],
-    ['a turn queued before it', { id: 'a', sourceKey: null, createdAt: earlier }, false],
-    ['another goal’s turn', { id: 'a', sourceKey: 'goal:goal-0:1', createdAt: later }, false],
-  ])('%s', (_name, turn, may) => {
-    expect(mayActOnGoal(set, turn)).toBe(may);
+    ['the turn that set it', { id: 'turn-0', sourceKey: null, heardAt: earlier }, true],
+    ['its continuation', { id: 'a', sourceKey: 'goal:goal-1:1', heardAt: later }, true],
+    [
+      'a turn that heard from the person, or began, as it was set',
+      { id: 'a', sourceKey: null, heardAt: setAt },
+      true,
+    ],
+    ['a turn that has heard nothing since', { id: 'a', sourceKey: null, heardAt: earlier }, false],
+    ['a turn that never began', { id: 'a', sourceKey: null, heardAt: null }, false],
+    ['another goal’s turn', { id: 'a', sourceKey: 'goal:goal-0:1', heardAt: later }, false],
+  ])('%s', (_name, caller, may) => {
+    expect(mayActOnGoal(set, caller)).toBe(may);
   });
 });

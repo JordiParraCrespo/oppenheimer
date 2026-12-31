@@ -42,12 +42,14 @@ export class BotGoalResolver {
   ) {}
 
   /**
-   * Sets the goal, in place of the one there is: the one it replaces goes
-   * with its waiting continuation. Answers the goal replaced, if any.
+   * Sets the goal a turn asks for, in place of the one there is: the one it
+   * replaces goes with its waiting continuation. Answers the goal replaced, if
+   * any; `newer` when the one there is was set since the turn last heard from
+   * the person, and stands.
    */
-  async set(goal: BotGoalEntity): Promise<BotGoalEntity | null> {
+  async set(goal: BotGoalEntity): Promise<BotGoalEntity | 'newer' | null> {
     const replaced = await this.goals.set(goal);
-    if (replaced) await this.cancelWaiting(replaced, null);
+    if (replaced && replaced !== 'newer') await this.cancelWaiting(replaced, null);
     return replaced;
   }
 
