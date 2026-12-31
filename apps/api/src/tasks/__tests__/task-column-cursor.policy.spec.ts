@@ -1,4 +1,4 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { CursorCodec } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
 import {
   decodeTaskColumnCursor,
@@ -23,7 +23,9 @@ describe('the board column cursor', () => {
 
   it('refuses a cursor issued for another column', () => {
     const issued = encodeTaskColumnCursor('todo', rank);
-    expect(() => decodeTaskColumnCursor(issued, 'done')).toThrow(ArgumentInvalidException);
+    expect(() => decodeTaskColumnCursor(issued, 'done')).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 
   it('refuses what this API did not issue', () => {
@@ -34,7 +36,9 @@ describe('the board column cursor', () => {
       CursorCodec.encode({ s: 'todo', r: 'V'.repeat(129) }),
       CursorCodec.encode({ s: 'later', r: rank }),
     ]) {
-      expect(() => decodeTaskColumnCursor(text, 'todo')).toThrow(ArgumentInvalidException);
+      expect(() => decodeTaskColumnCursor(text, 'todo')).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     }
   });
 });
@@ -59,10 +63,12 @@ describe('the task list cursor', () => {
       CursorCodec.encode({ t: 'later', r: rank }),
       CursorCodec.encode({ t: 'todo', r: "x' OR 1=1" }),
     ]) {
-      expect(() => decodeTaskListCursor(text)).toThrow(ArgumentInvalidException);
+      expect(() => decodeTaskListCursor(text)).toThrow(
+        expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+      );
     }
     expect(() =>
       decodeTaskColumnCursor(encodeTaskListCursor({ status: 'todo', rank }), 'todo'),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 });

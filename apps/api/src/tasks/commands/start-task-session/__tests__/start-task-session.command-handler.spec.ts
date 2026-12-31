@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,7 @@ const scope = emptyScope(userId, organizationId);
 
 function setup(title: string) {
   const task = TaskEntity.createNew({
+    now: new Date(),
     organizationId,
     projectId: randomUUID(),
     milestoneId: null,
@@ -42,7 +44,7 @@ function setup(title: string) {
     sessionId: randomUUID(),
     hints: [],
   }));
-  const handler = new StartTaskSessionCommandHandler(tasks, commandBusFake(execute));
+  const handler = new StartTaskSessionCommandHandler(tasks, commandBusFake(execute), systemClock);
   const start = (input: StartTaskSessionCommand['input']) =>
     handler.execute(
       new StartTaskSessionCommand({

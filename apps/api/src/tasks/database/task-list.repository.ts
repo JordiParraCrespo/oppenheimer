@@ -1,4 +1,5 @@
 import type { SelectQueryBuilder } from 'typeorm';
+import { DONE_TASK_STATUS } from '../domain/task.entity';
 import type { TaskOrmEntity } from './task.orm-entity';
 import type { TaskListFilter, TodoDayFilter } from './task.repository.port';
 
@@ -31,8 +32,9 @@ export function narrowToTaskList(
     // CHK_task_triage: only an agent's task is ever untriaged.
     query.andWhere(
       filter.awaitingTriage
-        ? `task.triagedAt IS NULL AND task.status <> 'done'`
-        : `NOT (task.triagedAt IS NULL AND task.status <> 'done')`,
+        ? 'task.triagedAt IS NULL AND task.status <> :doneStatus'
+        : 'NOT (task.triagedAt IS NULL AND task.status <> :doneStatus)',
+      { doneStatus: DONE_TASK_STATUS },
     );
   }
   if (filter.sessionId) {
@@ -58,12 +60,12 @@ export function narrowToTaskList(
 function onTodoDay(query: SelectQueryBuilder<TaskOrmEntity>, todo: TodoDayFilter): void {
   const upcoming = todo.day >= todo.today;
   // Ticked done on the day, in the reader's zone.
-  const doneThatDay = `(task.status = 'done'
+  const doneThatDay = `(task.status = :doneStatus
       AND task.completedAt >= (CAST(:todoDay AS date)::timestamp AT TIME ZONE :todoZone)
       AND task.completedAt < ((CAST(:todoDay AS date) + 1)::timestamp AT TIME ZONE :todoZone))`;
-  const carried = upcoming ? `(task.status <> 'done' OR ${doneThatDay})` : doneThatDay;
+  const carried = upcoming ? `(task.status <> :doneStatus OR ${doneThatDay})` : doneThatDay;
   const overdue = upcoming
-    ? `((task.status <> 'done' AND task.dueDate < CAST(:todoToday AS date)) OR ${doneThatDay})`
+    ? `((task.status <> :doneStatus AND task.dueDate < CAST(:todoToday AS date)) OR ${doneThatDay})`
     : doneThatDay;
   query.andWhere(
     `NOT task.offTodo AND (
@@ -71,6 +73,11 @@ function onTodoDay(query: SelectQueryBuilder<TaskOrmEntity>, todo: TodoDayFilter
         OR task.focusDate = CAST(:todoDay AS date)
         OR (task.focusDate < CAST(:todoDay AS date) AND ${carried})
         OR (task.dueDate < CAST(:todoDay AS date) AND ${overdue}))`,
-    { todoDay: todo.day, todoToday: todo.today, todoZone: todo.timeZone },
+    {
+      todoDay: todo.day,
+      todoToday: todo.today,
+      todoZone: todo.timeZone,
+      doneStatus: DONE_TASK_STATUS,
+    },
   );
 }

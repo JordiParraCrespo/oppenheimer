@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { TaskNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
@@ -18,6 +18,7 @@ export class TriageTaskCommandHandler implements ICommandHandler<TriageTaskComma
   constructor(
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, actor, origin, taskId }: TriageTaskCommand): Promise<AggregateID> {
@@ -25,7 +26,7 @@ export class TriageTaskCommandHandler implements ICommandHandler<TriageTaskComma
       detail: `No task with id ${taskId}`,
     });
     if (task.triagedAt !== null) return task.id;
-    task.actingAs(actor).triage(origin);
+    task.actingAs(actor).triage(origin, this.clock.now().toDate());
     if (task.triagedAt !== null) await this.tasks.saveTriage(task);
     return task.id;
   }

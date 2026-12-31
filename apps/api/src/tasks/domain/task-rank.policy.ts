@@ -13,9 +13,11 @@ const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 /** A key strictly between `lower` (`''` for none) and `upper` (`null` for none). */
 export function rankBetween(lower: string, upper: string | null): string {
   if (upper !== null && lower >= upper) {
+    // allow(plain-error): a column’s ranks are unique, and the lower one is read below the upper
     throw new RangeError(`No rank between ${lower} and ${upper}: they are out of order`);
   }
   if (lower.endsWith('0') || upper?.endsWith('0')) {
+    // allow(plain-error): every stored rank came from this policy, and none it makes ends in 0
     throw new RangeError('A rank never ends in 0');
   }
   return midpoint(lower, upper);
