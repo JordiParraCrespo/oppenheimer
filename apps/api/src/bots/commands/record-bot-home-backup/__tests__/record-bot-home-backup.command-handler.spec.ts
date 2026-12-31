@@ -83,7 +83,12 @@ describe('RecordBotHomeBackupCommandHandler', () => {
     await record(backup('turn t-1', 'I am Ledger, and I keep the books.'));
     expect(documents.save).toHaveBeenCalledTimes(1);
     expect(documents.save).toHaveBeenCalledWith(soul);
-    expect(soul.pendingRevision).toMatchObject({ revision: 2, author: 'bot', note: 'turn t-1' });
+    expect(soul.pendingRevision).toMatchObject({
+      revision: 2,
+      author: 'bot',
+      note: 'turn t-1',
+      createdAt: NOW,
+    });
   });
 
   it('writes nothing for a document left out or unchanged', async () => {

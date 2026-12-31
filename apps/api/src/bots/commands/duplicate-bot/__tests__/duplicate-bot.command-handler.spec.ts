@@ -160,6 +160,7 @@ describe('DuplicateBotCommandHandler', () => {
       ['soul', 'You review code.', 1, bot.id],
       ['instructions', 'Be brief.', 1, bot.id],
     ]);
+    expect(documents.map((d) => d.pendingRevision?.createdAt)).toEqual([NOW, NOW]);
     expect(skills).toHaveLength(1);
     expect(skills[0]).toMatchObject({
       botId: bot.id,

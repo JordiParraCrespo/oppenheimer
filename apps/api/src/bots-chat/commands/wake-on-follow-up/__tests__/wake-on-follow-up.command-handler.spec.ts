@@ -10,7 +10,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { None } from 'oxide.ts';
+import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -191,6 +191,20 @@ describe('WakeOnFollowUpCommandHandler', () => {
     await store.write(followUp, null);
     await run(store.jobs.at(-1) as FollowUpJob);
     expect(queued).toHaveLength(1);
+  });
+
+  // What breaks this: a chat cleared with a check queued failing the job,
+  // which the worker then retries for nothing.
+  it('is done for a follow-up that is gone, before its first read or after a lost write', async () => {
+    const { store, queued, run, promise } = setup();
+    const job = await promise();
+    const kept = store.stored(job.followUpId);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(None);
+    await run(job);
+    vi.spyOn(store, 'findOne').mockResolvedValueOnce(Some(kept)).mockResolvedValueOnce(None);
+    vi.spyOn(store, 'write').mockResolvedValueOnce(false);
+    await run(job);
+    expect(queued).toHaveLength(0);
   });
 
   // What breaks this: a cancel with a job already queued still telling the

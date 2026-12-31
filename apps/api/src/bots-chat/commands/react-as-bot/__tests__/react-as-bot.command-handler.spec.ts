@@ -113,6 +113,13 @@ describe('ReactAsBotCommandHandler', () => {
     expect(messages.saveReaction).not.toHaveBeenCalled();
   });
 
+  it('says there is no message when the turn has none, or the one named is gone', async () => {
+    const { handler, messages } = handlerOver(null);
+    await expect(handler.execute(react('👍'))).resolves.toEqual({ kind: 'no_message' });
+    await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'no_message' });
+    expect(messages.saveReaction).not.toHaveBeenCalled();
+  });
+
   it('refuses its own words and writes nothing', async () => {
     const { handler, messages } = handlerOver(message({ role: 'assistant', content: 'Done.' }));
     await expect(handler.execute(react('👍', 'm1'))).resolves.toEqual({ kind: 'not_yours' });

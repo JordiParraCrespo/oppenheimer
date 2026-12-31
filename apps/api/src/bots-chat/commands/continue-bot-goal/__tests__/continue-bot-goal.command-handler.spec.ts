@@ -234,15 +234,28 @@ describe('ContinueBotGoalCommandHandler', () => {
 
   // What breaks this: a Stop or a new /goal landing while the reviewer
   // answered, and the old goal queuing a continuation anyway.
-  it('leaves the goal alone when it ended or was replaced while the reviewer answered', async () => {
+  it.each<[string, BotGoalEntity | null]>([
+    ['ended', null],
+    ['moved on', goal({ claim: 'done', continuations: 2 })],
+  ])('leaves a goal that %s while the reviewer answered alone', async (_, latest) => {
     const { goals, goalsOf, run } = setup(goal({ claim: 'done' }), ended('completed'));
     goals.findForBot
       .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
       .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
-      .mockResolvedValueOnce(None);
+      .mockResolvedValueOnce(Option(latest));
     await run();
     expect(goalsOf.queueContinuation).not.toHaveBeenCalled();
     expect(goalsOf.end).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a goal cleared while its turn's spend was counted
+  // failing the job, which the worker then retries for nothing.
+  it('is done when the goal was cleared while its spend was counted', async () => {
+    const { goals, goalsOf, run } = setup(goal(), ended('completed'));
+    goals.findForBot.mockResolvedValueOnce(Some(goal())).mockResolvedValueOnce(None);
+    await run();
+    expect(goals.countTurnSpend).toHaveBeenCalledTimes(1);
+    expect(goalsOf.queueContinuation).not.toHaveBeenCalled();
   });
 
   // What breaks this: the turn in which the bot said blocked, or one whose

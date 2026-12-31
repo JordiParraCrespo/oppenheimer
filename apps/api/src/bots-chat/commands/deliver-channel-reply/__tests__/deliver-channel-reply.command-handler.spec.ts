@@ -527,7 +527,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // or a Telegram turn is sent a Slack command.
   it('marks the Slack message a turn is on as being worked on, and nothing on another channel', async () => {
     const bus = { execute: vi.fn(async (_command: unknown) => undefined) };
-    const resolverFor = (chat: BotChannelChat) =>
+    const resolverFor = (chat: BotChannelChat | null) =>
       new BotChannelReplyResolver(conversationsAt(chat), commandBusFake(bus.execute));
     await resolverFor(slackChat).started(slack());
     const sent = commandAt(bus, 0, MarkSlackWorkingCommand);
@@ -540,6 +540,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
       working: true,
     });
     await resolverFor(telegramChat).started(telegram());
+    // Its account disconnected since: the chat is gone, and the turn runs all the same.
+    await resolverFor(null).started(slack());
     expect(bus.execute).toHaveBeenCalledTimes(1);
   });
   describe('a contact’s reply in a group that may hear a voice note', () => {

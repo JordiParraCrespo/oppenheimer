@@ -94,7 +94,12 @@ describe('RevertBotDocumentCommandHandler', () => {
     const { document, documents, revert } = setup();
     await revert(1);
     expect(documents.save).toHaveBeenCalledWith(document);
-    expect(document.pendingRevision).toMatchObject({ revision: 3, content: 'v1', revertedFrom: 1 });
+    expect(document.pendingRevision).toMatchObject({
+      revision: 3,
+      content: 'v1',
+      revertedFrom: 1,
+      createdAt: NOW,
+    });
   });
 
   // What breaks this: a restore of a bot that works on its host saved only

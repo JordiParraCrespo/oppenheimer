@@ -139,6 +139,14 @@ describe('WakeOnTaskActivityCommandHandler', () => {
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
   });
 
+  // A subscription ended before its event arrived is nothing to wake for, and no failed job.
+  it('is done for a subscription that is gone', async () => {
+    const { run, turns, subscriptions } = setup({ stored: null });
+    await run();
+    expect(turns.enqueueOnce).not.toHaveBeenCalled();
+    expect(subscriptions.end).not.toHaveBeenCalled();
+  });
+
   it('ends the subscription once its owner can no longer read the project', async () => {
     const { run, turns, subscriptions } = setup({ projectGone: true });
     await run();
