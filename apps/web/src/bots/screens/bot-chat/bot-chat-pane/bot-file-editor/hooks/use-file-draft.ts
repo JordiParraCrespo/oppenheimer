@@ -24,7 +24,7 @@ export interface OpenFileDraft {
   error: Error | null;
   dismissError: () => void;
   save: () => void;
-  /** After a conflict: the file as it is now, in place of what was typed, once it is here. */
+  /** Gives up what was typed for the file as it is now, once that could be read. */
   reload: () => Promise<void>;
 }
 
