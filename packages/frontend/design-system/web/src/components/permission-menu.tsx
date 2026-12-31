@@ -50,14 +50,12 @@ function PermissionMenu({
   options,
   value,
   onValueChange,
-  disabled,
   className,
   'aria-label': ariaLabel = 'Permission level',
 }: {
   options: PermissionOption[];
   value: PermissionLevel;
   onValueChange: (value: PermissionLevel) => void;
-  disabled?: boolean;
   className?: string;
   'aria-label'?: string;
 }) {
@@ -69,7 +67,6 @@ function PermissionMenu({
           <ComposerToolButton
             icon={ICONS[value]}
             tone={value === 'full' ? 'warning' : 'muted'}
-            disabled={disabled}
             aria-label={ariaLabel}
             className={className}
           />

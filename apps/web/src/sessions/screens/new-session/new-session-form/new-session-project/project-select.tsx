@@ -25,7 +25,6 @@ export function ProjectSelect({
   loading,
   failure,
   search,
-  disabled,
   variant,
   className,
 }: {
@@ -38,7 +37,6 @@ export function ProjectSelect({
   failure?: ReactNode;
   /** The API searches: the typed text goes here, and `more` says what the answer left out. */
   search?: { onQueryChange: (query: string) => void; more?: ReactNode };
-  disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
   className?: string;
 }) {
@@ -52,7 +50,6 @@ export function ProjectSelect({
       icon={<Folder />}
       loading={loading}
       loadingText={t('sessions.new.project.loading')}
-      disabled={disabled}
       variant={variant}
       className={className}
       aria-label={t('sessions.new.project.label')}

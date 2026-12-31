@@ -35,7 +35,6 @@ export function RepositoryBranchSelect({
   more,
   branchesMore,
   onRetry,
-  disabled,
   variant,
 }: {
   repositories: RepositoryOption[];
@@ -59,7 +58,6 @@ export function RepositoryBranchSelect({
   branchesMore?: number;
   /** With `failure`, a row under the list that asks again. */
   onRetry?: () => void;
-  disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
 }) {
   const { t } = useTranslation();
@@ -74,7 +72,6 @@ export function RepositoryBranchSelect({
       loadingText={t('sessions.new.repository.loading')}
       branchesLoading={branchesLoading}
       branchesLoadingText={t('common.launch.branch.loading')}
-      disabled={disabled}
       variant={variant}
       aria-label={t('sessions.new.repository.label')}
       placeholder={t('sessions.new.repository.placeholder')}
