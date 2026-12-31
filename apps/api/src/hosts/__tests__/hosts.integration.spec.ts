@@ -904,6 +904,58 @@ describe('Hosts & pairing (integration)', () => {
         expect(await moves(movedHost)).toEqual([{ from: place, to: place }]);
       });
 
+      describe('of a host that was on one link for longer than addresses are kept', () => {
+        const lastBeat = Time.fromDate(new Date()).subtract(Duration.hours(1)).toDate();
+        const seenAt = async (ip: string) =>
+          (
+            await rows(
+              `SELECT "lastSeenAt" FROM "host_network" WHERE "hostId" = $1 AND "ip" = $2`,
+              [movedHost, ip],
+            )
+          )[0]?.lastSeenAt;
+
+        // The link opened 100 days ago, and its host's last heartbeat was an hour ago.
+        beforeEach(async () => {
+          const opened = Time.fromDate(new Date()).subtract(Duration.days(100)).toDate();
+          await presence.connectedFrom(movedHost, LEFT, opened);
+          await dataSource.query(
+            `UPDATE "host_presence" SET "lastSeenAt" = $2 WHERE "hostId" = $1`,
+            [movedHost, lastBeat],
+          );
+        });
+
+        // Regression: a network was dated by when its link opened, so an address left
+        // this minute was cleared the same night.
+        it('is kept from the last heartbeat before the move, not from when the link opened', async () => {
+          const connectedAt = new Date();
+          await presence.observe(movedHost, { facts: FACTS, connectedAt });
+          await presence.connectedFrom(movedHost, NOW_ON, connectedAt);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.deleteNetworksUnseenSince(cutoff(), 5000);
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+          await metadata.clearTimelineAddressesUnseenSince(cutoff(), 5000);
+          const [moved] = await moves(movedHost);
+          expect(moved).toMatchObject({ from: { ip: LEFT }, to: { ip: NOW_ON } });
+        });
+
+        it('is kept from the last heartbeat before the host was unpaired', async () => {
+          const removed = await call(`/api/v1/hosts/${movedHost}`, {
+            method: 'DELETE',
+            token: user.sessionToken,
+          });
+          expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
+
+          expect(await seenAt(LEFT)).toEqual(lastBeat);
+        });
+
+        it('is not dated by a heartbeat, which opens no link', async () => {
+          const before = await seenAt(LEFT);
+          await presence.observe(movedHost, { facts: FACTS });
+          expect(await seenAt(LEFT)).toEqual(before);
+        });
+      });
+
       it('goes a batch at a time', async () => {
         for (let n = 0; n < 3; n += 1) await move(movedHost, LEFT, NOW_ON);
 

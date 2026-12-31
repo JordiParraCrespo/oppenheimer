@@ -63,7 +63,8 @@ export interface HostMetadataRepositoryPort {
   /**
    * One narrow upsert per heartbeat, for a host that is still paired, in one
    * statement. Values not reported keep what is on file. `false` when the host
-   * is unpaired or unknown, and then nothing was written.
+   * is unpaired or unknown, and then no presence was written. A report that opens a
+   * link first dates the network the host was on by its last heartbeat before it.
    */
   recordVitalsIfPaired(hostId: string, report: VitalsReport, at: Date): Promise<boolean>;
   /**
