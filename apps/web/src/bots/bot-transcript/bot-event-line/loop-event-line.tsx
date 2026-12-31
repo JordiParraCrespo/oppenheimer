@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { CircleStop, Hourglass, Repeat, TriangleAlert } from '@oppenheimer/design-system-web/icons';
 import type { BotLoopEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -28,13 +28,10 @@ const LOOP_ICONS = {
 export function LoopEventLine({ event }: { event: BotLoopEvent }) {
   const { t } = useTranslation();
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={LOOP_ICONS[event.activity]}
       tone={event.activity === 'stopped' ? 'danger' : 'default'}
-    >
-      <span className="max-w-xl truncate" title={event.prompt}>
-        {t(LOOP_KEYS[event.activity], { prompt: event.prompt, run: event.run })}
-      </span>
-    </TranscriptDivider>
+      title={t(LOOP_KEYS[event.activity], { prompt: event.prompt, run: event.run })}
+    />
   );
 }

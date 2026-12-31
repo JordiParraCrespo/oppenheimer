@@ -91,9 +91,6 @@ export {
 export type { ProposedPlanLabels } from './components/chat-cards';
 export {
   AnsweredQuestions,
-  BotExchange,
-  BotExchangeFoldTurn,
-  BotExchangeTurn,
   ChangedFileRow,
   ChangedFilesCard,
   ContextCard,
@@ -181,6 +178,7 @@ export {
 export {
   Trace,
   TraceCommand,
+  TraceEvent,
   TraceGroup,
   TraceLive,
   TraceNote,

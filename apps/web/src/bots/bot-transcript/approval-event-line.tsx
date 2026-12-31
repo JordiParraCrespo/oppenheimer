@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { Check, CircleAlert, OctagonX, X } from '@oppenheimer/design-system-web/icons';
 import { sessionToOpen, showsApprovalLine } from '@oppenheimer/frontend-consumer';
 import type { BotApprovalEvent } from '@oppenheimer/shared/schemas/bot';
@@ -29,19 +29,15 @@ export function ApprovalEventLine({ event }: { event: BotApprovalEvent }) {
   const { t } = useTranslation();
   const toolCallsShown = useToolCallsShownInChat();
   if (!showsApprovalLine(event, toolCallsShown)) return null;
-  const icon = ICONS[event.outcome];
   const opens = sessionToOpen(event.tool, event.sessionId);
 
   return (
-    <TranscriptDivider
-      icon={icon}
+    <TraceEvent
+      icon={ICONS[event.outcome]}
       tone={event.outcome === 'approved' ? 'default' : 'danger'}
+      title={t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
+      detail={event.reason}
       action={opens ? <OpenSessionButton sessionId={opens} /> : undefined}
-    >
-      <span className="max-w-xl truncate" title={event.reason ?? event.summary}>
-        {t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
-        {event.reason ? <span className="text-fg-muted"> · {event.reason}</span> : null}
-      </span>
-    </TranscriptDivider>
+    />
   );
 }

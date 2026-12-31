@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { AtSign, Tag } from '@oppenheimer/design-system-web/icons';
 import type { BotGithubAskEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -26,22 +26,22 @@ export function GithubAskEventLine({ event }: { event: BotGithubAskEvent }) {
     repository: event.repository,
   });
   return (
-    <TranscriptDivider icon={GITHUB_ASK_ICONS[event.via]}>
-      {event.url ? (
-        <a
-          href={event.url}
-          target="_blank"
-          rel="noreferrer"
-          className="max-w-xl truncate text-fg-muted underline-offset-2 hover:text-fg hover:underline"
-          title={line}
-        >
-          {line}
-        </a>
-      ) : (
-        <span className="max-w-xl truncate" title={line}>
-          {line}
-        </span>
-      )}
-    </TranscriptDivider>
+    <TraceEvent
+      icon={GITHUB_ASK_ICONS[event.via]}
+      title={
+        event.url ? (
+          <a
+            href={event.url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 hover:text-fg hover:underline"
+          >
+            {line}
+          </a>
+        ) : (
+          line
+        )
+      }
+    />
   );
 }

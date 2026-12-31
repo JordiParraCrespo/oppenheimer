@@ -298,7 +298,7 @@ sentence still holds:
   same with the amber one.
   Its groups head with `SidebarProjectHeader tone="eyebrow"`, the Built-in
   group with a lock `marker`; before the first bot the list is a
-  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
+  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `TraceEvent`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
   export's portraits are of real people and never ship. A bot is one of the
@@ -337,7 +337,9 @@ sentence still holds:
   only the word that says it failed, and why, are red. Calls made together fold
   into a `TraceGroup`; a running call is the same line with `live`; what a call
   returned (`TraceOutput`) starts under its words, with no box. Never draw a
-  tool call another way in one of the chats.
+  tool call another way in one of the chats. What woke a bot, or was decided
+  while it waited, is a `TraceEvent` on the same left edge: only its glyph takes
+  a colour, and why goes under the words.
 - **A bot's chat is the Bots frame and AI Elements.** It has no bar: the
   bot's face stands centred over the messages (`ChatFloatingHead`,
   `ChatFace`), which fade as they pass under it, and pressing it opens the

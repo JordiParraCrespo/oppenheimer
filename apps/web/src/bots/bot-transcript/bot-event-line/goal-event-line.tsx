@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import {
   CircleCheck,
   CirclePause,
@@ -61,19 +61,16 @@ export function GoalEventLine({ event }: { event: BotGoalEvent }) {
   const coded = event.activity === 'stopped' || event.activity === 'paused';
   const reason = coded ? null : event.reason;
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={GOAL_ICONS[event.activity]}
       tone={event.activity === 'stopped' ? 'danger' : 'default'}
-    >
-      <span className="max-w-xl truncate" title={reason ?? event.objective}>
-        {t(keyOf(event), {
-          objective: event.objective,
-          step: event.step,
-          limit: event.limit,
-          why: pauseWords(event, t),
-        })}
-        {reason ? <span className="text-fg-muted"> · {reason}</span> : null}
-      </span>
-    </TranscriptDivider>
+      title={t(keyOf(event), {
+        objective: event.objective,
+        step: event.step,
+        limit: event.limit,
+        why: pauseWords(event, t),
+      })}
+      detail={reason}
+    />
   );
 }

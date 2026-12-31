@@ -10,12 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotEventLine } from '../bot-transcript/bot-event-line/bot-event-line';
 
 /**
- * A decided approval's trace line, a routine's notice, a followed session's, and
- * another bot's message or answer as a card naming the bot Oppenheimer
+ * A decided approval's trace line, a routine's, a followed session's, and
+ * another bot's message or answer naming the bot Oppenheimer
  * recorded. What breaks this:
  * the line read from the event's words (which are the bot's, in English, and
  * may change), so a denial draws as an approval, a routine as an approval, or
- * a translated line never appears; or a bot's message drawn as a trace line
+ * a translated line never appears; or a bot's message drawn as a line
  * that hides what it said.
  */
 
@@ -31,6 +31,9 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }));
 
 afterEach(cleanup);
+
+/** The colour of the line's glyph. */
+const tone = () => document.querySelector('[data-slot="trace-event"]')?.getAttribute('data-tone');
 
 const event = (
   outcome: 'approved' | 'denied' | 'failed',
@@ -76,7 +79,7 @@ describe('BotEventLine', () => {
       />,
     );
     expect(screen.getByText('bots.chat.event.finishedFailed|Run pnpm test')).toBeTruthy();
-    expect(screen.getByText('· Exit code 1')).toBeTruthy();
+    expect(screen.getByText('Exit code 1')).toBeTruthy();
   });
 
   it('draws answered questions with each answer under the line, and a dismissal as dismissed', () => {
@@ -173,7 +176,7 @@ describe('BotEventLine', () => {
   // What breaks this: a pause the owner made, or a routine's run, drawn as a
   // line in the middle of the chat; or a pause the owner must fix, or a run
   // that never happened, drawn as nothing.
-  it('draws nothing for what the owner did or a run, and a notice that says why for what needs them', () => {
+  it('draws nothing for what the owner did or a run, and a line that says why for what needs them', () => {
     for (const activity of ['ran', 'saved', 'changed', 'resumed', 'deleted'] as const) {
       const { container } = render(<BotEventLine message={routine(activity, null)} />);
       expect(container.textContent).toBe('');
@@ -191,7 +194,7 @@ describe('BotEventLine', () => {
         action={<a href="/x">open</a>}
       />,
     );
-    expect(screen.getByRole('status').getAttribute('data-tone')).toBe('warning');
+    expect(tone()).toBe('warning');
     expect(
       screen.getByText(
         'bots.chat.event.routinePausedBecause|Morning PR digest|bots.chat.routineReason.bot_provider_missing',
@@ -201,7 +204,7 @@ describe('BotEventLine', () => {
     cleanup();
 
     render(<BotEventLine message={routine('failed', 'something-new')} />);
-    expect(screen.getByRole('status').getAttribute('data-tone')).toBe('danger');
+    expect(tone()).toBe('danger');
     expect(
       screen.getByText(
         'bots.chat.event.routineFailed|Morning PR digest|bots.chat.routineReason.unknown',
@@ -239,7 +242,7 @@ describe('BotEventLine', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('draws another bot’s ask as a card naming the recorded sender, with what it asked', () => {
+  it('draws another bot’s ask on a line naming the recorded sender, open to what it asked', () => {
     const asked = botMessage({
       id: 'e2',
       role: 'event',
@@ -249,7 +252,11 @@ describe('BotEventLine', () => {
     const { container } = render(<BotEventLine message={asked} />);
     expect(screen.getByText('bots.chat.event.peerAsk|Ada')).toBeTruthy();
     expect(container.textContent).toContain('Which task is PR 412?\nThanks.');
-    expect(container.querySelector('[data-slot="bot-exchange"]')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /bots\.chat\.event\.peerAsk\|Ada/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
   });
 
   it('draws an answer by how it came back: replied, or could not answer', () => {

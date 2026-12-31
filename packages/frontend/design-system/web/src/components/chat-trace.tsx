@@ -29,6 +29,10 @@ import { cn } from '../lib/utils';
  *   `live` is the call in flight: a spinner for its glyph, its words
  *   breathing. `action` is a control at the end of the line (Open session),
  *   outside the fold's trigger, so using it never opens the step.
+ * - `TraceEvent`: what woke the agent or was decided while it waited (you
+ *   approved a call, a session finished, another bot wrote), as a line of the
+ *   same trace: only its glyph takes the `tone`, `detail` (why, in mono) goes
+ *   under the words, and `children` (what the other bot said) fold under them.
  * - `TraceCommand`: a command in a step's `target`, mono in full ink, whole
  *   in its tooltip; `quiet` when the title says what it is for.
  * - `TraceOutput`: what a step returned, mono 12px starting under the words,
@@ -214,6 +218,86 @@ function TraceStep({
   );
 }
 
+const EVENT_GLYPH = { default: '', warning: 'text-warning', danger: 'text-danger' } as const;
+
+/**
+ * The words wrap to a second line, where a step's are cut: an event has
+ * nothing to open that would say the rest. So its glyph and its action stand
+ * on the first line's 20px, inside the trace's 28.
+ */
+function TraceEvent({
+  icon,
+  tone = 'default',
+  title,
+  detail,
+  action,
+  defaultOpen = false,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'title'> & {
+  icon: React.ReactNode;
+  tone?: keyof typeof EVENT_GLYPH;
+  /** What happened, a sentence; a name in a `strong` takes muted ink. */
+  title: React.ReactNode;
+  /** Why, under the words; red with the `danger` tone. */
+  detail?: string | null;
+  /** A small control after the words (a ghost `xs` Button); never inside the trigger. */
+  action?: React.ReactNode;
+  defaultOpen?: boolean;
+  /** What was said, in a `TraceNote`; present, the line opens to it. */
+  children?: React.ReactNode;
+}) {
+  const words = (
+    <>
+      <span aria-hidden className={cn('flex h-5 shrink-0 items-center [&_svg]:size-3.5', EVENT_GLYPH[tone])}>
+        {icon}
+      </span>
+      <span className="line-clamp-2 min-w-0 text-left leading-5 break-words [&_strong]:font-medium [&_strong]:text-fg-muted">
+        {title}
+      </span>
+    </>
+  );
+  const line = 'items-start py-1';
+  const parts = (
+    <>
+      <div className="flex max-w-full items-start gap-1">
+        {children ? (
+          <FoldTrigger className={cn(TRACE_TRIGGER, line, '[&>svg]:mt-1')}>{words}</FoldTrigger>
+        ) : (
+          <div className={cn(TRACE_LINE, line)}>{words}</div>
+        )}
+        {action ? <span className="flex h-7 shrink-0 items-center">{action}</span> : null}
+      </div>
+      {detail ? (
+        <p
+          title={detail}
+          className={cn(
+            'm-0 mb-1 line-clamp-3 font-mono text-xs break-words',
+            tone === 'danger' ? 'text-danger' : 'text-fg-subtle',
+            UNDER_WORDS,
+          )}
+        >
+          {detail}
+        </p>
+      ) : null}
+    </>
+  );
+  const box = {
+    'data-slot': 'trace-event',
+    'data-tone': tone,
+    className: cn('flex flex-col', className),
+    ...props,
+  };
+  if (!children) return <div {...box}>{parts}</div>;
+  return (
+    <Fold {...box} defaultOpen={defaultOpen}>
+      {parts}
+      <FoldPanel className={UNDER_WORDS}>{children}</FoldPanel>
+    </Fold>
+  );
+}
+
 function TraceCommand({
   quiet = false,
   children,
@@ -286,4 +370,4 @@ function TraceLive({
   );
 }
 
-export { Trace, TraceCommand, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep };
+export { Trace, TraceCommand, TraceEvent, TraceGroup, TraceLive, TraceNote, TraceOutput, TraceStep };

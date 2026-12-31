@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import {
   Ban,
   CircleAlert,
@@ -51,20 +51,19 @@ const SESSION_ICONS = {
 export function SessionEventLine({ event }: { event: BotSessionEvent }) {
   const { t } = useTranslation();
   return (
-    <TranscriptDivider
+    <TraceEvent
       icon={SESSION_ICONS[event.state]}
       tone={event.state === 'failed' ? 'danger' : 'default'}
       action={<OpenSessionButton sessionId={event.sessionId} />}
-    >
-      <span className="max-w-xl truncate" title={event.sessionName}>
-        {event.match
+      title={
+        event.match
           ? t(SESSION_KEYS.matched, {
               name: event.sessionName,
               pattern: event.match.pattern,
               count: event.match.count,
             })
-          : t(SESSION_KEYS[event.state], { name: event.sessionName })}
-      </span>
-    </TranscriptDivider>
+          : t(SESSION_KEYS[event.state], { name: event.sessionName })
+      }
+    />
   );
 }

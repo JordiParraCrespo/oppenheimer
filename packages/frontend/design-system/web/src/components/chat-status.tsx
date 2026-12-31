@@ -13,12 +13,8 @@ import { IconButton } from './icon-button';
  * Boundaries and status in the agent chat (Chat Components, Dividers and
  * status).
  *
- * - `TranscriptDivider`: where who answers, or where the thread came from,
- *   changes: a label centred between two hairlines ("Context handoff
- *   Sonnet → Codex", "Continued from chat"); `tone="danger"` for a handoff
- *   that failed. `action` is a control after the label (Open session); with
- *   one, the line is a row rather than a separator, so the control stays
- *   reachable.
+ * - `TranscriptDivider`: where a new day starts, its date centred between two
+ *   hairlines. What happened between two turns is a `TraceEvent`, on the left.
  * - `ChatErrorBanner`: a turn that failed, on the card with a hairline: the
  *   red alert, the title, the error clamped to three lines with Show
  *   details when it runs past them (measured, so a one-line error has no
@@ -35,39 +31,17 @@ import { IconButton } from './icon-button';
  *   its `round` form is a bot chat's way back to the latest turn, a 34px
  *   circle around one glyph (Bots), named by its `aria-label`.
  */
-function TranscriptDivider({
-  icon,
-  tone = 'default',
-  action,
-  className,
-  children,
-}: {
-  icon?: React.ReactNode;
-  tone?: 'default' | 'danger';
-  /** A small control after the label (a ghost `xs` Button). */
-  action?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
+function TranscriptDivider({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div
       data-slot="transcript-divider"
-      role={action ? undefined : 'separator'}
+      role="separator"
       className={cn(
-        'flex items-center gap-4 py-2.5 text-[13px] before:h-px before:flex-1 before:bg-border-subtle after:h-px after:flex-1 after:bg-border-subtle',
+        'flex items-center gap-4 py-2.5 text-[13px] text-fg-muted before:h-px before:flex-1 before:bg-border-subtle after:h-px after:flex-1 after:bg-border-subtle',
         className,
       )}
     >
-      <span
-        className={cn(
-          'inline-flex min-w-0 items-center gap-2 [&_svg]:size-3.5 [&_svg]:shrink-0',
-          tone === 'danger' ? 'text-danger' : 'text-fg-muted',
-        )}
-      >
-        {icon}
-        {children}
-      </span>
-      {action ? <span className="-mx-2 flex shrink-0">{action}</span> : null}
+      <span className="min-w-0">{children}</span>
     </div>
   );
 }
