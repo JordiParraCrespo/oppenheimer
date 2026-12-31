@@ -186,6 +186,21 @@ function pickedWords(state: EditorState): Span[] {
   });
 }
 
+/** The stretch of inline code that `at` is inside of, where every sign is a letter. */
+function codeAround(state: EditorState, at: number): Span | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(at);
+  while (node && node.name !== 'InlineCode') node = node.parent;
+  return node && node.from < at && at < node.to ? node : null;
+}
+
+/** `span` with the whole of any code it starts or ends in: a style goes round code, never into it. */
+function roundCode(state: EditorState, { from, to }: Span): Span {
+  return {
+    from: codeAround(state, from)?.from ?? from,
+    to: codeAround(state, to)?.to ?? to,
+  };
+}
+
 /** The stretches of `name` (bold, italic) that `span` is in or reaches into. */
 function styledIn(state: EditorState, span: Span, name: string): SyntaxNode[] {
   const found: SyntaxNode[] = [];
@@ -281,6 +296,7 @@ function beforeStyle(state: EditorState): number | null {
 /** The caret between a style's signs with nothing typed yet: the change that takes this one's off. */
 function withoutEmptyStyle(state: EditorState, sign: string): ChangeSpec | null {
   const { head } = state.selection.main;
+  if (codeAround(state, head)) return null;
   const line = state.doc.lineAt(head);
   const [opening] = /\**$/.exec(line.text.slice(0, head - line.from)) ?? [''];
   const [closing] = /^\**/.exec(line.text.slice(head - line.from)) ?? [''];
@@ -317,6 +333,9 @@ export function toggleInline(style: InlineStyle): StateCommand {
     }
     const spans = pickedWords(state)
       .filter((span) => !inTypedBlock(state, span.from))
+      .map((span) => roundCode(state, span))
+      // Code that goes on over two picked lines is one stretch.
+      .filter((span, index, all) => span.from >= (all[index - 1]?.to ?? 0))
       .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
     if (spans.length === 0) return false;
     const off = spans.every(({ span, styled }) =>

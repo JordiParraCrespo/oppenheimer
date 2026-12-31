@@ -424,6 +424,16 @@ describe('the text styles', () => {
     expect(run('a ***|***', toggleInline('italic'))).toBe('a **|**');
   });
 
+  // What breaks this: stars written into a command that the bot then reads as part of it.
+  it('goes round inline code, never into it', () => {
+    expect(run('run `ec|ho hello` now', toggleInline('bold'))).toBe('run **`ec|ho hello`** now');
+    expect(run('run **`ec|ho hello`** now', toggleInline('bold'))).toBe('run `ec|ho hello` now');
+    expect(run('run `echo ⟦hello` now⟧', toggleInline('italic'))).toBe('run *⟦`echo hello` now⟧*');
+    expect(run('⟦run `echo⟧ hello`', toggleInline('bold'))).toBe('**⟦run `echo hello`⟧**');
+    expect(run('⟦`a\nb`⟧', toggleInline('bold'))).toBe('**⟦`a\nb`⟧**');
+    expect(run('a `*|*` b', toggleInline('italic'))).toBe('a *`*|*`* b');
+  });
+
   it('styles a whole word from its end, or where a part of it alone has the style', () => {
     expect(run('one two|', toggleInline('bold'))).toBe('one **two|**');
     expect(run('one |two', toggleInline('bold'))).toBe('one **|two**');
