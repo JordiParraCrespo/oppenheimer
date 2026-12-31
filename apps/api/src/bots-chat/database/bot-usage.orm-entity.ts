@@ -1,4 +1,5 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { BOT_TURN_FAILURES } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -25,7 +26,7 @@ const PK = 'PK_bot_usage';
 @Check('CHK_bot_usage_status', `"status" IN ('completed', 'cancelled', 'failed')`)
 @Check(
   'CHK_bot_usage_failure',
-  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN ('rate_limit', 'usage_limit', 'credential', 'refused', 'unavailable', 'context', 'time_limit', 'step_limit', 'stalled', 'loop', 'adrift', 'interrupted', 'storage', 'other'))`,
+  `("status" = 'failed') = ("failure" <> '') AND ("failure" = '' OR "failure" IN (${sqlList(BOT_TURN_FAILURES)}))`,
 )
 @Check(
   'CHK_bot_usage_provider',

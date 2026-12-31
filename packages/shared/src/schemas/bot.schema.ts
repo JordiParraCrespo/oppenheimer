@@ -767,6 +767,9 @@ export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
  * - `interrupted`: the worker running it stopped; sending it again runs it.
  * - `storage`: we could not save what the turn did (a write Postgres
  *   refused); ours, not the provider's, and sending it again may pass.
+ * - `host_blocked`: the bot works on its home host, and that host's exec mode
+ *   does not let a bot run there; it helps once the host allows it or the bot
+ *   works in Oppenheimer.
  * - `other`: none of these, or not known.
  */
 export const BOT_TURN_FAILURES = [
@@ -783,6 +786,7 @@ export const BOT_TURN_FAILURES = [
   'adrift',
   'interrupted',
   'storage',
+  'host_blocked',
   'other',
 ] as const;
 export type BotTurnFailure = (typeof BOT_TURN_FAILURES)[number];
@@ -802,6 +806,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
   adrift: false,
   interrupted: true,
   storage: true,
+  host_blocked: false,
   other: true,
 };
 
@@ -1124,8 +1129,8 @@ export const BOT_GOAL_IDLE_TURNS = 3;
 export const BOT_GOAL_TOKEN_BUDGET_MIN = 50_000;
 
 /**
- * Why a goal is paused: the bot said it cannot go on without the person
- * (`blocked`); its provider refused for a limit, quota or sign-in
+ * Why a goal is paused: the bot said it cannot go on without the person, or
+ * its home host does not let it run (`blocked`); its provider refused for a limit, quota or sign-in
  * (`usage_limit`); its turns stopped calling tools (`no_progress`); it spent
  * its token budget (`budget`); the person pressed Stop on a turn of it
  * (`stopped`); or a turn of it failed otherwise (`failed`).

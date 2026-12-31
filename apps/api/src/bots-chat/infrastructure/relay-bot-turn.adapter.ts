@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  HostShellBlockedError,
   type HostTurnChunk,
   type HostTurnStart,
   type HostTurnTools,
@@ -24,6 +25,9 @@ import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from './bot-turn-link.mapper
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;
+
+/** The runner's code for a host whose exec mode is not `full`, which a bot's turn needs (`protocol/bot-turn.ts`). */
+const SHELL_BLOCKED = 'BOTTURN_001';
 
 /** How often a waiting turn checks that the link it was sent on is still the host's. */
 export const BOT_HOST_TURN_LINK_CHECK_MS = 5_000;
@@ -95,7 +99,8 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
         const frame = await this.nextFrame(stream, link, deadline);
         if (frame.type === 'command.failed') {
           settled = true;
-          throw new Error(frame.detail ?? `The host refused the turn (${frame.code}).`);
+          const refusal = new Error(frame.detail ?? `The host refused the turn (${frame.code}).`);
+          throw frame.code === SHELL_BLOCKED ? new HostShellBlockedError(refusal.message) : refusal;
         }
         if (frame.type === 'bot.turn.ended') {
           settled = true;
