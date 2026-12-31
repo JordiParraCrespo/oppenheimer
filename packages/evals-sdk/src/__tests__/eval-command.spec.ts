@@ -20,13 +20,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function exitOf(answers: Record<string, Answer>, flags: string[] = [], proven?: boolean) {
+async function exitOf(
+  answers: Record<string, Answer>,
+  flags: string[] = [],
+  proven?: boolean,
+  own?: string[],
+) {
   process.argv = ['node', 'run.ts', ...flags];
   await evalCommand({
     dir,
     about: { model: 'test-model' },
     cases: [{ id: 'one' }],
     variants: answers,
+    ...(own ? { flags: own } : {}),
     ...(proven === undefined ? {} : { prove: async () => ({ proven, read: 1, misread: [] }) }),
     ...('before' in answers ? { compare: { before: 'before', after: 'after' } } : {}),
     turn: async (_, answer) => answer,
@@ -74,4 +80,11 @@ it('takes a flag with no value for a mistake', () => {
   expect(arg('case', ['--case', 'one'])).toBe('one');
   expect(arg('case', ['--runs', '1'])).toBeUndefined();
   expect(() => arg('case', ['--case', '--runs'])).toThrow('--case needs a value');
+});
+
+it('refuses a flag that an eval does not take, where the eval names its own', async () => {
+  const right = { only: 'right' } as const;
+  expect(await exitOf(right, ['--model', 'one', '--runs', '1'], undefined, ['model'])).toBe(0);
+  expect(await exitOf(right, ['--trials', '3'], undefined, ['model'])).toBe(2);
+  expect(await exitOf(right, ['--baseline'])).toBe(0);
 });

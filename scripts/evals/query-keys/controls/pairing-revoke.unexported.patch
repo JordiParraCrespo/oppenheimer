@@ -1,0 +1,12 @@
+diff --git a/packages/frontend/consumer/src/react/index.ts b/packages/frontend/consumer/src/react/index.ts
+index 5e8fc1737..8f3bbf5cb 100644
+--- a/packages/frontend/consumer/src/react/index.ts
++++ b/packages/frontend/consumer/src/react/index.ts
+@@ -220,7 +220,6 @@ export {
+   useHostsSnapshot,
+   useRemoveHost,
+   useRenameHost,
+-  useRevokePairing,
+   useSuspenseHostPreferences,
+   useSuspenseHostPresence,
+   useSuspenseHosts,

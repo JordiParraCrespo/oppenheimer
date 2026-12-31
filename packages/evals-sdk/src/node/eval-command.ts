@@ -10,7 +10,7 @@ import {
   runsOf,
   type Verdict,
 } from '../verdict';
-import { arg } from './flags';
+import { arg, refuseOtherFlags } from './flags';
 import { writeReport } from './report';
 
 export interface EvalCommand<C extends { id: string }, V, T, N extends string>
@@ -22,6 +22,8 @@ export interface EvalCommand<C extends { id: string }, V, T, N extends string>
   /** Runs of each case unless `--runs` says; 3 unless this does. */
   runs?: number;
   pass?: PassRule;
+  /** The eval's own flags. With them, any flag but these, `--case` and `--runs` is refused. */
+  flags?: readonly string[];
   /** Has the judge read known examples first; one misread and no case runs. */
   prove?: () => Promise<JudgeProof<unknown, unknown>>;
   /** Two of the variants to set against each other; the eval's own verdict is then `after`'s. */
@@ -73,6 +75,7 @@ export async function evalCommand<C extends { id: string }, V, T, N extends stri
 async function run<C extends { id: string }, V, T, N extends string>(
   command: EvalCommand<C, V, T, N>,
 ): Promise<0 | 1 | 2> {
+  if (command.flags) refuseOtherFlags(['case', 'runs', ...command.flags]);
   const only = arg('case');
   const runs = Number(arg('runs') ?? command.runs ?? 3);
   const cases = command.cases.filter((item) => !only || item.id === only);

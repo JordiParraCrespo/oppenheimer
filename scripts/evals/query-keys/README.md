@@ -8,12 +8,15 @@ The grader then runs the Biome plugins the task names, the consumer build and
 tests, and `hidden/<task>.spec.tsx` against a real `QueryClient`.
 
 ```bash
-node scripts/evals/query-keys/run.mjs [--task <id>] [--model <id>]   # the agent
-node scripts/evals/query-keys/run.mjs --reference   # must score 100%
-node scripts/evals/query-keys/run.mjs --control     # every guideline check must fail under some control
-node scripts/evals/query-keys/run.mjs --task <id> --patch <file>     # re-grade a saved diff
+node scripts/evals/query-keys/run.mjs [--case <ticket>] [--model <id>]   # the agent
+node scripts/evals/query-keys/run.mjs --reference   # every check is right
+node scripts/evals/query-keys/run.mjs --control     # each patch fails a check, and each check fails under one
+node scripts/evals/query-keys/run.mjs --case <ticket> --patch <file>   # grade a saved diff
 ```
 
 `reference/<task>.patch` is a correct solution. `controls/<task>.<variant>.patch`
-is a small known-bad change applied on top of it. Reports go to `results/`
-(git-ignored). This is not a CI job: each agent run costs tokens.
+is a small known-bad change applied on top of it. Both start from `patchRef` in
+`tasks.json`, the commit they were made on. When the console gets what a ticket
+asks for, the ticket is spent: write another. The options, the exit codes and
+the reports (`reports/`, git-ignored) are those of every eval on
+`../support/ticket-eval.mjs`. This is not a CI job: each agent run costs tokens.

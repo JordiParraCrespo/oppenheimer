@@ -10,3 +10,15 @@ export function arg(name: string, argv: readonly string[] = process.argv): strin
 export function flag(name: string, argv: readonly string[] = process.argv): boolean {
   return argv.includes(`--${name}`);
 }
+
+/** Refuses a flag that is none of `names`: a misspelled one would run the eval without what it asks for. */
+export function refuseOtherFlags(
+  names: readonly string[],
+  argv: readonly string[] = process.argv,
+): void {
+  const other = argv.find((each) => each.startsWith('--') && !names.includes(each.slice(2)));
+  if (other) {
+    const known = names.map((name) => `--${name}`).join(', ');
+    throw new Error(`${other} is no flag of this eval. It takes ${known}.`);
+  }
+}
