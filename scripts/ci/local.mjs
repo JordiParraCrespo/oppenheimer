@@ -178,6 +178,7 @@ function selection() {
     filters: outputs.filters ? outputs.filters.split(' ') : [],
     lintOnly: JSON.parse(outputs.lint_only ?? '[]'),
     apiSuites: outputs.api_suites !== 'false',
+    toolTests: outputs.tool_tests !== 'false',
     go: outputs.go !== 'false',
     auditEval: outputs.audit_eval !== 'false',
     consoleFiles: JSON.parse(outputs.console_files ?? 'null'),

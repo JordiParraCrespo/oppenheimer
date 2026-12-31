@@ -17,6 +17,7 @@ import {
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
+  toolTestsNeeded,
 } from './selection.mjs';
 
 // Regression: some seventy checks and helpers lay loose beside one another, and nobody found the one they needed.
@@ -267,6 +268,18 @@ test('one global file in a mixed diff is enough for a full run', () => {
   ]);
   assert.deepEqual(global, ['pnpm-lock.yaml']);
   assert.deepEqual(lintOnly, ['scripts/checks/repo/feature-flags.mjs']);
+});
+
+test('the tests of the tools are needed for a tool, and for what they may read of the rest', () => {
+  const needed = (...changed) => toolTestsNeeded(changed, classify(changed).global);
+  assert.equal(needed('.github/workflows/ci.yml', 'docker/Dockerfile.api', '.dockerignore'), false);
+  assert.equal(needed('apps/api/src/main.ts', 'scripts/checks/repo/feature-flags.mjs'), false);
+  // One that they read is enough, beside however many that they do not.
+  assert.equal(needed('scripts/ci/plan.mjs', 'pnpm-lock.yaml'), true);
+  assert.equal(needed('scripts/ci/plan.mjs', '.agents/hooks/branch.mjs'), true);
+  assert.equal(needed('scripts/ci/run.mjs'), true);
+  // Whoever adds a folder to `scripts/` has not said yet that no tool reads it.
+  assert.equal(needed('scripts/new/tool.mjs'), true);
 });
 
 test("a package's own file is left to Turborepo", () => {

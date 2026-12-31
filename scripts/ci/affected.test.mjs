@@ -3,7 +3,7 @@
 // are the files outside every package.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -21,12 +21,20 @@ const write = (path, text) => {
   writeFileSync(join(root, path), text);
 };
 
-const affected = (...args) =>
+const affected = (args = [], output = '') =>
   run(process.execPath, [AFFECTED, '--base', 'main', ...args], {
     PATH: [join(root, 'node_modules/.bin'), process.env.PATH].join(delimiter),
-    GITHUB_OUTPUT: '',
+    GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: '',
   });
+
+/** What `affected.mjs` hands to `local.mjs` about the tests of our tools. */
+const toolTests = () => {
+  const output = join(root, 'node_modules/output');
+  writeFileSync(output, '');
+  affected([], output);
+  return /^tool_tests=(.*)$/m.exec(readFileSync(output, 'utf8'))[1];
+};
 
 const TURBO = '#!/bin/sh\necho \'{"packages":{"items":[]}}\'\n';
 
@@ -45,7 +53,20 @@ test('a file that moved counts at the path that it left', () => {
   const everything =
     /\*\*Scope:\*\* all \(a change outside every package: scripts\/ci\/plan\.mjs\)/;
   git('mv', 'scripts/ci/plan.mjs', 'docs/plan.mjs');
-  assert.match(affected('--dirty'), everything);
+  assert.match(affected(['--dirty']), everything);
   git('commit', '--quiet', '--message=move');
   assert.match(affected(), everything);
+});
+
+// Regression: a branch that changed a workflow waited for the tests of tools that read none.
+test('the tests of the tools are left out for a workflow, and not for a script that they load', () => {
+  git('checkout', '--quiet', '-b', 'workflow', 'main');
+  write('.github/workflows/ci.yml', 'name: CI\n');
+  git('add', '.');
+  git('commit', '--quiet', '--message=workflow');
+  assert.equal(toolTests(), 'false');
+  write('scripts/lib/check.mjs', 'one\n');
+  git('add', '.');
+  git('commit', '--quiet', '--message=check');
+  assert.equal(toolTests(), 'true');
 });
