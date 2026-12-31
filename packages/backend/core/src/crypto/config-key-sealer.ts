@@ -49,6 +49,7 @@ export class ConfigKeySealer implements KeySealer {
 
   private requireKey(): Buffer {
     const key = this.key;
+    // allow(plain-error): callers ask `isConfigured()` first, and refuse with a code of their own
     if (!key) throw new Error(`${this.options.envName} is not set`);
     return key;
   }

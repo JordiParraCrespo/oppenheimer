@@ -491,7 +491,7 @@ describe('the comment of something the change uses elsewhere', () => {
 
 it('finds the description of the permission a new route asks for, or one that is gone', () => {
   const hold = "@RequireScopes('hosts:write')\nexport class HoldHost {}\n";
-  const catalog = `export const CATALOG = [
+  const hosts = `export const HOST_GROUPS = [
   { scope: 'hosts:read', description: 'List machines, and read one of them.' },
   { scope: 'hosts:write', description: 'Rename a machine, and remove it.' },
 ];
@@ -502,7 +502,7 @@ it('finds the description of the permission a new route asks for, or one that is
   ]) {
     const found = foundAfter(
       { 'apps/api/src/hosts/hold-host.http.controller.ts': texts },
-      { 'packages/shared/src/scopes/catalog.ts': catalog },
+      { 'packages/shared/src/scopes/hosts.scopes.ts': hosts },
     );
     assert.deepEqual(reasonsFor(found, 'Rename a machine'), [
       'a route of the change asks for hosts:write',

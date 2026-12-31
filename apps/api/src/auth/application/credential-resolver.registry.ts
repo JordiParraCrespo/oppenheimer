@@ -18,6 +18,7 @@ export class CredentialResolverRegistry {
     const clash = this.resolvers.find((existing) => existing.kind === resolver.kind);
     if (clash) {
       if (clash === resolver) return;
+      // allow(plain-error): two modules wired to one kind stop the start, before any client
       throw new Error(
         `Credential kind "${resolver.kind}" is already registered by ${clash.constructor.name}`,
       );

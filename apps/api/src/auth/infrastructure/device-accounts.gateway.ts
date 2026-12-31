@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { DEVICE_ACCOUNTS_MAX, type DeviceAccount } from '@oppenheimer/shared';
 import { auth } from './better-auth.config';
 import { DeviceAccountMapper } from './device-account.mapper';
@@ -40,6 +41,8 @@ interface Device {
  */
 @Injectable()
 export class DeviceAccountsGateway implements DeviceAccountsPort {
+  constructor(private readonly clock: Clock) {}
+
   async list(jar: DeviceCookieJar): Promise<DeviceAccountsAnswer> {
     const device = await this.read(jar.cookieHeader);
     const { cookie, main, multis } = device;
@@ -123,7 +126,7 @@ export class DeviceAccountsGateway implements DeviceAccountsPort {
   }
 
   private async read(cookieHeader: string | undefined): Promise<Device> {
-    const sessions = await betterAuthDeviceSessions();
+    const sessions = await betterAuthDeviceSessions(this.clock.now());
     const { main, multis } = signedDeviceCookies(cookieHeader, sessions.cookie);
     const entryOf = async (signed: SignedDeviceCookie, isMain: boolean): Promise<Entry> => ({
       ...signed,

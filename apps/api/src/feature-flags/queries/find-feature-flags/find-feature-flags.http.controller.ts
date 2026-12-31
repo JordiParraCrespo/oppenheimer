@@ -37,8 +37,8 @@ export class FindFeatureFlagsHttpController {
     const views = await this.queryBus.execute<FindFeatureFlagsQuery, FeatureFlagView[]>(
       new FindFeatureFlagsQuery(),
     );
-    return views.map(({ key, entity }) =>
-      this.mapper.toFlagResponse(key, getFlagDefinition(key), entity),
+    return views.map(({ key, entity, readAt }) =>
+      this.mapper.toFlagResponse(key, getFlagDefinition(key), entity, readAt),
     );
   }
 }

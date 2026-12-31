@@ -154,7 +154,8 @@ export class CredentialScopeResolver implements CredentialScopePort {
    */
   private async refuseIfIssuedBeforeCutoff(scope: ScopeContext | null): Promise<void> {
     if (!scope || isHostCredential(scope)) return;
-    if (predatesCutoff(scope.issuedAt, await this.cutoffs.findCutoff(scope.userId))) {
+    const cutoff = await this.cutoffs.findCutoff(scope.userId);
+    if (cutoff.isSome() && predatesCutoff(scope.issuedAt, cutoff.unwrap())) {
       throw new AuthInvalidCredentialError();
     }
   }

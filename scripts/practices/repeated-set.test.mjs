@@ -16,7 +16,7 @@ const CATALOGS = {
   ].join('\n'),
   'packages/shared/src/schemas/whatsapp.schema.ts':
     "export const WHATSAPP_CHAT_KINDS = ['direct', 'group'] as const;",
-  'packages/shared/src/scopes/catalog.ts':
+  'packages/shared/src/scopes/definition.ts':
     "export const SCOPE_ACCESS_LEVELS = ['read', 'write'] as const;",
   'packages/shared/src/schemas/session-share.schema.ts':
     "export const SESSION_SHARE_ACCESS = ['read', 'write'] as const;",

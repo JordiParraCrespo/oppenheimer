@@ -46,6 +46,7 @@ export class ResendEmailService extends EmailDriver {
         throw new EmailRateLimitedError(`Resend refused to send: ${error.message}`, resetAt);
       }
       this.logger.error(resendSendFailedLog({ kind, code: error.name, status: error.statusCode }));
+      // allow(plain-error): the email queue’s worker sends, and tries again; no client waits for it
       throw new Error(`Resend failed to send email: ${error.message}`);
     }
 

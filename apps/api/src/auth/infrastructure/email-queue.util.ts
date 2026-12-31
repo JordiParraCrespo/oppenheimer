@@ -24,6 +24,7 @@ export class AuthEmailQueue implements OnApplicationShutdown {
   private closing: Promise<void> | undefined;
 
   async add(name: string, data: Record<string, unknown>): Promise<void> {
+    // allow(plain-error): it closes after the HTTP server, so no request is left to be told
     if (this.closing) throw new Error('The auth email queue is closed');
     this.queue ??= openEmailQueue();
     await this.queue.add(name, data);

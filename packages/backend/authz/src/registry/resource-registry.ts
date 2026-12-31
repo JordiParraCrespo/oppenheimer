@@ -25,6 +25,7 @@ export class ResourceRegistry {
   register(definition: ResourceDefinition): void {
     const existing = this.resources.get(definition.subject);
     if (existing && existing !== definition) {
+      // allow(plain-error): two modules that declare one subject stop the start, before any client
       throw new Error(
         `Resource "${definition.subject}" is already registered with a different definition`,
       );
@@ -48,6 +49,7 @@ export class ResourceRegistry {
   getOrThrow(subject: string): ResourceDefinition {
     const definition = this.resources.get(subject);
     if (!definition) {
+      // allow(plain-error): a subject no module declares is a wiring fault that no client can act on
       throw new Error(
         `Resource "${subject}" is not registered. Declare it with defineResource() and pass it to AuthzModule.forFeature().`,
       );

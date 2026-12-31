@@ -78,6 +78,7 @@ function buildMetric(name: string, metric: ModuleMetric, registry: Registry) {
         ...(metric.buckets ? { buckets: [...metric.buckets] } : {}),
       });
     default:
+      // allow(plain-error): a metric is made as its module is wired, so it stops the start, before any client
       throw new Error(`Unknown metric type for ${name}`);
   }
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { FlagChangeOrmEntity } from '../database/flag-change.orm-entity';
@@ -42,11 +43,14 @@ describe('FlagChangeRepository (integration)', () => {
   });
 
   it('pages a subject whose changes share a timestamp without repeating or skipping one', async () => {
-    const newer = change('kill_switch', new Date(tiedAt.getTime() + 1000));
+    const newer = change('kill_switch', Time.fromDate(tiedAt).add(Duration.seconds(1)).toDate());
     const tied = Array.from({ length: 7 }, () => change('kill_switch', tiedAt)).sort((a, b) =>
       a.id.localeCompare(b.id),
     );
-    const older = change('kill_switch', new Date(tiedAt.getTime() - 1000));
+    const older = change(
+      'kill_switch',
+      Time.fromDate(tiedAt).subtract(Duration.seconds(1)).toDate(),
+    );
     const otherSubject = Array.from({ length: 5 }, () => change('other_flag', tiedAt));
     // Neither ascending nor descending by id, and the other subject between
     // them, so neither a forward nor a backward scan of the index lands on

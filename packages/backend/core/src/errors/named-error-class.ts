@@ -32,6 +32,7 @@ export function namedErrorClass(
   definition: ErrorDefinition,
 ): NamedAppErrorClass {
   if (!CATALOG_KEY.test(key)) {
+    // allow(plain-error): a catalog is read as its module loads, so it stops the start, before any client
     throw new Error(`Catalog key ${JSON.stringify(key)} is not SCREAMING_SNAKE_CASE`);
   }
   const Named = class extends AppError {

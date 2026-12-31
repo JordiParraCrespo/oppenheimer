@@ -73,10 +73,10 @@ describe('fetchUpstream', () => {
       });
     };
 
-    const started = Date.now();
+    const started = performance.now();
     const answer = await fetchUpstream(url, {}, { ...LIMITS, timeoutMs: 1_000 });
 
-    expect(Date.now() - started).toBeLessThan(4_000);
+    expect(performance.now() - started).toBeLessThan(4_000);
     expect(answer.status).toBe(200);
     await expect(answer.text()).rejects.toMatchObject({ name: 'TimeoutError' });
     await vi.waitFor(() => expect(gone).toBe(true));

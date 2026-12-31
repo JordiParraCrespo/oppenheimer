@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Clock } from '@oppenheimer/backend-core';
 import type {
   AdminCreateUserDto,
   AdminUpdateUserDto,
@@ -39,6 +40,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     @Inject(DELEGATED_SESSION)
     private readonly delegatedSessions: DelegatedSessionPort,
     private readonly configService: ConfigService,
+    private readonly clock: Clock,
   ) {}
 
   async listUsers(
@@ -170,12 +172,14 @@ export class AdminAuthGateway implements AdminAuthPort {
     const context = await auth.$context;
     const rows: Record<string, unknown>[] = [];
     const pageSize = this.sessionPageSize;
+    // One instant for the walk, so every page is of the same list.
+    const now = this.clock.now().toDate();
     for (let offset = 0; ; offset += pageSize) {
       const page = await context.adapter.findMany<Record<string, unknown>>({
         model: 'session',
         where: [
           { field: 'userId', value: userId },
-          { field: 'expiresAt', value: new Date(), operator: 'gt' },
+          { field: 'expiresAt', value: now, operator: 'gt' },
         ],
         sortBy: { field: 'createdAt', direction: 'desc' },
         // Better Auth caps `findMany` at 100 unless told otherwise.
@@ -210,7 +214,7 @@ export class AdminAuthGateway implements AdminAuthPort {
       where: [
         { field: 'id', value: sessionId },
         { field: 'userId', value: userId },
-        { field: 'expiresAt', value: new Date(), operator: 'gt' },
+        { field: 'expiresAt', value: this.clock.now().toDate(), operator: 'gt' },
       ],
     });
     if (!row) throw new AdminSessionNotFoundError();

@@ -97,15 +97,15 @@ export class RoleEntity extends AggregateRoot<RoleProps> {
     return RoleEntity.grantsFullAccess(this.props.permissions);
   }
 
-  updateDescription(description: string | null): void {
+  updateDescription(description: string | null, now: Date): void {
     this.props.description = description ?? null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 
-  replacePermissions(permissions: Permission[]): void {
+  replacePermissions(permissions: Permission[], now: Date): void {
     this.props.permissions = permissions;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

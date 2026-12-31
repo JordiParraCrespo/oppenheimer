@@ -90,11 +90,11 @@ describe('database pool timeouts (integration)', () => {
       await holder.query('BEGIN');
       await holder.query('SELECT * FROM lock_probe WHERE id = 1 FOR UPDATE');
 
-      const started = Date.now();
+      const started = performance.now();
       await expect(
         dataSource.query('SELECT * FROM lock_probe WHERE id = 1 FOR UPDATE'),
       ).rejects.toMatchObject({ driverError: expect.objectContaining({ code: '55P03' }) });
-      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(performance.now() - started).toBeLessThan(5_000);
     } finally {
       await holder.query('ROLLBACK').catch(() => {});
       await holder.query('DROP TABLE IF EXISTS lock_probe');
@@ -129,11 +129,11 @@ describe('database pool timeouts (integration)', () => {
     const runner = small.createQueryRunner();
     try {
       await runner.startTransaction();
-      const started = Date.now();
+      const started = performance.now();
       await expect(small.query('SELECT 1')).rejects.toThrow(
         /timeout exceeded when trying to connect/,
       );
-      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(performance.now() - started).toBeLessThan(5_000);
     } finally {
       await runner.rollbackTransaction().catch(() => {});
       await runner.release();

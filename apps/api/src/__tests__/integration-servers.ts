@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import { Client } from 'pg';
 
@@ -36,7 +37,7 @@ export async function adminClient(postgres: IntegrationServices['postgres']): Pr
 const reservationKey = (db: number) => `oppenheimer:integration:redis-db:${db}`;
 
 /** Outlives any run; bounds how long a run that died keeps its dbs. */
-const RESERVATION_SECONDS = 6 * 60 * 60;
+const RESERVATION_SECONDS = Duration.hours(6).toSeconds();
 
 /** How many logical dbs the server has, from `CONFIG GET databases` (`['databases', '16']`). */
 export function parseDatabasesReply(reply: unknown): number {

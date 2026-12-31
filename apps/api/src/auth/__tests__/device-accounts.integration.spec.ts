@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { systemClock } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 
@@ -70,7 +71,7 @@ describe('Several accounts on one device (integration)', () => {
 
     // As `main.ts`: mounted before the app initializes, so ahead of Better
     // Auth's handler and of every guard.
-    app.use(betterAuthAccountSelection(new AllExceptionsFilter()));
+    app.use(betterAuthAccountSelection(new AllExceptionsFilter(), systemClock));
     app.setGlobalPrefix('api');
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.useGlobalPipes(new SanitizePipe(), new ZodValidationPipe());

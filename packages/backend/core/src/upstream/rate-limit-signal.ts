@@ -81,18 +81,23 @@ function numberOf(value: string | null): number | null {
 function retryAfterOf(value: string | null, now: number): Date | null {
   if (value === null) return null;
   const seconds = numberOf(value);
-  return dateOf(seconds === null ? Date.parse(value) : now + seconds * 1000);
+  return seconds === null ? dateOf(Date.parse(value)) : afterSeconds(seconds, now);
 }
 
 /** `X-RateLimit-Reset`: epoch seconds (GitHub) or seconds from now (others). */
 function xResetOf(value: string | null, now: number): Date | null {
   const seconds = numberOf(value);
   if (seconds === null) return null;
-  return dateOf(seconds > EPOCH_THRESHOLD ? seconds * 1000 : now + seconds * 1000);
+  return seconds > EPOCH_THRESHOLD ? dateOf(seconds * 1000) : afterSeconds(seconds, now);
 }
 
 function deltaOf(seconds: number | null, now: number): Date | null {
-  return seconds === null ? null : dateOf(now + seconds * 1000);
+  return seconds === null ? null : afterSeconds(seconds, now);
+}
+
+function afterSeconds(seconds: number, now: number): Date | null {
+  // allow(raw-time): a header may carry any fraction or size, which `dateOf` cuts or answers null for and a `Duration` throws on
+  return dateOf(now + seconds * 1000);
 }
 
 /** A moment a `Date` can hold, or null: a reset past that says nothing, and an invalid one would never pass. */

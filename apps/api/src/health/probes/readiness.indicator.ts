@@ -43,6 +43,7 @@ export class ReadinessIndicator {
 
   private async checkDatabase(): Promise<DependencyStatusDto> {
     try {
+      // allow(plain-error): the `catch` below logs it, and the probe answers that the dependency is down
       if (!this.dataSource.isInitialized) throw new Error('the data source is not initialized');
       await withDeadline('PostgreSQL', this.databaseTimeoutMs, () =>
         this.dataSource.query('SELECT 1'),

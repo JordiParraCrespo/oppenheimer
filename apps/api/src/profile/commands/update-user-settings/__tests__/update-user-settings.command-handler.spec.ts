@@ -1,9 +1,12 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
 import { UpdateUserSettingsCommand } from '../update-user-settings.command';
 import { UpdateUserSettingsCommandHandler } from '../update-user-settings.command-handler';
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 const COMMAND = new UpdateUserSettingsCommand({
   userId: 'user-uuid',
@@ -28,7 +31,10 @@ describe('UpdateUserSettingsCommandHandler', () => {
         return stored;
       }),
     };
-    service = new UpdateUserSettingsCommandHandler(userSettingsRepositoryFake(repo));
+    service = new UpdateUserSettingsCommandHandler(
+      userSettingsRepositoryFake(repo),
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   it('replaces every preference the pane shows, and answers the account’s id', async () => {
@@ -41,6 +47,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
     expect(stored.density).toBe('compact');
     expect(stored.weeklyDigest).toBe(false);
     expect(stored.productUpdates).toBe(true);
+    expect(stored.updatedAt).toEqual(NOW);
   });
 
   it('writes defaults back over saved non-default preferences', async () => {

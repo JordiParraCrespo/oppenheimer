@@ -1,13 +1,12 @@
 import { listOf } from '../json/index.js';
 import type { AppAbility } from '../permissions/index.js';
+import { PERMISSION_GROUPS, SCOPES } from './catalog.js';
 import {
-  PERMISSION_GROUPS,
   SCOPE_ACCESS_LEVELS,
-  SCOPES,
   type Scope,
   type ScopeAccessLevel,
   type ScopeResource,
-} from './catalog.js';
+} from './definition.js';
 
 const SCOPE_SET = new Set<string>(SCOPES);
 

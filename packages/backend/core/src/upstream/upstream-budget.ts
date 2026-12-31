@@ -36,6 +36,7 @@ export class UpstreamBudget {
     private readonly options: UpstreamBudgetOptions,
   ) {
     if (!(options.units > 0) || !(options.windowMs > 0)) {
+      // allow(plain-error): a budget is a number of our own code, never one a client sends
       throw new RangeError(`A ${system} budget needs positive units and a window`);
     }
   }

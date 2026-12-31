@@ -26,8 +26,10 @@ export function sealBlob(key: Buffer, plaintext: string): Buffer {
 
 /** The plaintext {@link sealBlob} sealed under `key`; throws for another key, another version or a tampered blob. */
 export function openBlob(key: Buffer, blob: Buffer): string {
+  // allow(plain-error): no blob we stored has another version; a caller that opens what a client sent catches it
   if (blob[0] !== VERSION) throw new Error('Unknown sealed-blob version');
   if (!blob.subarray(1, 1 + KEY_ID_BYTES).equals(keyIdOf(key))) {
+    // allow(plain-error): only the caller knows what the blob held, so the code a client is told is the caller’s to raise
     throw new Error('Sealed under another key');
   }
   const nonce = blob.subarray(1 + KEY_ID_BYTES, HEADER_BYTES);

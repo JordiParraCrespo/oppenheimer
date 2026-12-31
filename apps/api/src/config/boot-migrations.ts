@@ -30,6 +30,7 @@ export function bootDataSourceFactory(
     new DataSource(options),
 ) {
   return async (options?: DataSourceOptions): Promise<DataSource> => {
+    // allow(plain-error): TypeORM always passes the options, and without them the start stops, before any client
     if (!options) throw new Error('TypeORM passed no options to the DataSource factory');
 
     // `migrations` may be a list or a map of them.
