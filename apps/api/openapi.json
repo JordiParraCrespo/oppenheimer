@@ -21657,7 +21657,7 @@
             }
           },
           "404": {
-            "description": "AUTOMATIONS_001 — Automation not found",
+            "description": "SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again\n\nAUTOMATIONS_001 — Automation not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22525,7 +22525,7 @@
             }
           },
           "404": {
-            "description": "AUTOMATIONS_001 — Routine not found",
+            "description": "SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again\n\nAUTOMATIONS_001 — Routine not found",
             "content": {
               "application/problem+json": {
                 "schema": {

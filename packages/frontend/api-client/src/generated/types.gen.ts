@@ -18456,6 +18456,8 @@ export type ResumeAutomationErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
@@ -18881,6 +18883,8 @@ export type UpdateBotRoutineErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The routine watches Slack channels and its bot’s Slack app has to be connected again
+     *
      * AUTOMATIONS_001 — Routine not found
      */
     404: ProblemDetailsDto;
