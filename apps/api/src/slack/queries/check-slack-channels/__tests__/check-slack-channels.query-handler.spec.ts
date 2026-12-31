@@ -106,7 +106,8 @@ describe('CheckSlackChannelsQueryHandler', () => {
     const scopes = handlerWith(account, async () => {
       throw refusal('missing_scope');
     });
-    expect((await scopes.query(['C0ALERTS'])).channels[0].access).toBe('missing_scope');
+    const lacking = { channel: 'C0ALERTS', name: null, access: 'missing_scope' };
+    expect((await scopes.query(['C0ALERTS'])).channels).toEqual([lacking]);
     const revoked = handlerWith(account, async () => {
       throw refusal('token_revoked');
     });

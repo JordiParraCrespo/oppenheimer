@@ -269,6 +269,39 @@ describe('a request to a bot’s Slack events address', () => {
   });
 
   // What breaks this: Slack retrying an hour-old mention, and the bot acting on it as new.
+  // What breaks it: the bot woken for another person or chat, or a stop's words read as an ask.
+  it('names the owner, the chat and the request in what wakes the bot, with no words for a stop', () => {
+    const account = app();
+    const asked = {
+      kind: 'owner' as const,
+      command: 'message' as const,
+      text: 'ship it',
+      channel: 'C1',
+      threadTs: '1700000000.000100',
+      ts: '1700000500.000001',
+      images: [],
+      skippedFiles: 2,
+    };
+    const wrote = account.ownerWrote(asked, '1700000500000001', 'request-1');
+    expect(wrote).toMatchObject({
+      aggregateId: account.id,
+      metadata: { correlationId: 'request-1' },
+      organizationId: ORG,
+      userId: USER,
+      botId: BOT,
+      channel: 'C1',
+      chatId: 'C1:1700000000.000100',
+      ts: '1700000500.000001',
+      position: '1700000500000001',
+      text: 'ship it',
+      skippedFiles: 2,
+    });
+    expect(account.ownerWrote({ ...asked, command: 'stop' }, '1', undefined)).toMatchObject({
+      command: 'stop',
+      text: '',
+    });
+  });
+
   it('answers a mention that reached us late with a line in its thread, waking nothing', async () => {
     clock.set(Time.fromEpochMilliseconds(1_700_003_600_000));
     const { handler, published, slack } = receiver([app()]);
