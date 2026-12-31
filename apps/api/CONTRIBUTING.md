@@ -649,9 +649,9 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 > which compares a route with what it and its handlers raise by name; what an entity, a
 > port or an injected class refuses is a reviewer's question.
 > **Status:** shipped in every module with a catalog; the metrics probe still raises a
-> bare `NotFoundException`. The older routes that leave a failure out, and the older
-> plain errors, are in the ledgers. Nothing checks for an undocumented `extensions`
-> field ([gaps](./SCORECARD.md#gaps)).
+> bare `NotFoundException`. No route is known to leave a failure out, and a
+> plain error that stays says why above it: `// allow(plain-error): <why>`. Nothing
+> checks for an undocumented `extensions` field ([gaps](./SCORECARD.md#gaps)).
 
 ## 9. Logs and metrics
 
@@ -753,10 +753,9 @@ to end it, is in the [package README](../../packages/math/README.md).
 > `clock-in-domain`, `clock-not-injected` and `float-money`, and `check:api-structure`
 > (`clock-arithmetic`, `clock-read-unlisted`): `Date.now()` is read only in the
 > files that `CLOCK_READS` names, each with its reason.
-> **Status:** time is partial: the older places that work an instant or a length out
-> by hand are in the ledger of `raw-time`, and specs have more. The
-> modules that still ask the system for the time are in the ledger of
-> `clock-not-injected`; `api-tokens` is the one to copy. Money is shipped but for the ledger of `float-money`.
+> **Status:** time is shipped: neither `raw-time` nor `clock-not-injected` has a
+> ledger, and a place that stays says why above it (`// allow(<practice>): <why>`).
+> Money is shipped but for the ledger of `float-money`.
 > Costs are still JavaScript numbers on the wire. That is temporary, for
 > compatibility: moving them to decimal strings goes
 > [in stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
@@ -1142,7 +1141,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
 | `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`scripts/checks/api/client.mjs`](../../scripts/checks/api/client.mjs)) | none |
 | every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
-| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and the practice's ledger |
+| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure`, and the practice `clock-not-injected` for every read of the time | `CLOCK_READS` in [`clock-readers.mjs`](../../scripts/checks/api/structure/clock-readers.mjs), and `// allow(clock-not-injected): <why>` above the read |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
 | copied code, from ten lines up | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/checks/repo/duplication-budget.json) |

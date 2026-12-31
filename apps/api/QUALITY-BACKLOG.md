@@ -50,10 +50,11 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
 | B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
 | B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
-| B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
-| B-23 | Old code works an instant or a length out by hand, in 39 places in production and many more in specs, 14 rules or calls leave the instant to the clock, and the reads in the ledger of `clock-not-injected` ask the system for the time instead of the injected `Clock` (`api-tokens`, `automations`, `bots-chat`, `github`, `hosts`, `inbox` and `projects` are moved). A new one is refused | the ledgers of the practices `raw-time`, `clock-in-domain` and `clock-not-injected` | P3, measured |
-| B-24 | Three waits inside one process keep their deadline on the wall clock, now through the injected `Clock`: a session wait, a cloud start's wait and a turn on a host. A machine whose clock is set forward ends them early. Measure them with `performance.now()`, as [CONTRIBUTING.md, section 10](./CONTRIBUTING.md) says | `bots-chat/modules/work/application/sessions/bot-session-wait.resolver.ts`, `bots-chat/infrastructure/relay-bot-turn.adapter.ts` | P3, read |
+| B-22 | 210 fields of the answers can be null and do not say when | the ledger of the practice `undescribed-null` | P3, measured |
 | B-26 | A memory dream that the provider refuses for good (no credit, a refused key) goes back to the queue eight times; the summary worker ends it at once (`summaryOutcome`) | `bots-chat/infrastructure/bot-dreams.processor.ts` | P3, read |
+| B-27 | `sessionGroup` says `working` for a session stopped while its agent worked, where `isSessionMoving` says that it is not moving: the last observation outlives the process. Fixing it changes what clients show, so the owner decides | `sessions/domain/session-group.policy.ts`, `sessions/domain/activity/session-unattended.policy.ts` | P2, read |
+| B-28 | A session that failed is called `live`: only a stop is looked at, so a guest's page says Running. Fixing it changes what clients show, so the owner decides | `sessions/application/session-lookup.resolver.ts`, `sessions/modules/sharing/dtos/session-share-response.mapper.ts` | P2, read |
+| B-29 | Three scopes let a credential do more than their descriptions say: `bots:write` (decide approvals, manage provider keys, change voice), `hosts:write` (update a runner, wipe a machine as it is unpaired) and `sessions:write` (send prompts, answer decisions, share, open previews). It changes the consent screen, so the owner decides | `packages/shared/src/scopes/bots.scopes.ts`, `hosts.scopes.ts`, `sessions.scopes.ts` | P2, read |
 
 ## Closed
 
@@ -82,8 +83,10 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
 | A preview hung when its host went away | #1560 |
 | A one-time schedule took days that do not exist | #1563 |
-| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-22 is what is left |
-| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-23 is what is left |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure` |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time`, `clock-in-domain` and `clock-not-injected` |
+| B-23 · Instants and lengths worked out by hand, and the time asked of the system | the injected `Clock`, `Time` and `Duration` everywhere; the practices `raw-time`, `clock-in-domain` and `clock-not-injected` hold it with no ledger |
+| B-24 · Waits inside one process kept their deadline on the wall clock | `performance.now()` in a session wait, a cloud start's wait, a turn on a host and the two polls for a cloud reply |
 | B-25 · A turn of a goal the person had replaced could pause or end the new one | `mayActOnGoal`, as loops have `mayActOnLoop` |
 
 ## Tracked elsewhere
@@ -139,6 +142,5 @@ From the repository root:
 node scripts/checks/api/structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/checks/repo/duplication.mjs --list            # copied code, largest first
-node scripts/checks/repo/practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
-node scripts/checks/repo/practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain, --only clock-not-injected
+node scripts/checks/repo/practices.mjs --only undescribed-null --list         # B-22
 ```
