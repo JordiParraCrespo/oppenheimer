@@ -1,12 +1,14 @@
 import {
+  type CallRun,
   cutRuns,
   type ExploredPart,
   type ExploreTarget,
   type ExploreVerb,
   exploredParts,
 } from '../../chat/chat-runs';
-import { classifyTool } from '../../chat/chat-tools';
+import { classifyTool, pageAddress } from '../../chat/chat-tools';
 import type { BotToolStep } from '../bot-conversation.entity';
+import { wasAsked } from './step-outcome';
 
 /**
  * Which of a bot's calls only look around, for the chats' shared fold
@@ -50,11 +52,9 @@ function verbOf(
 }
 
 /**
- * Read-only tools of ours whose name says no verb, named by their name; our
- * `web_fetch`, which `classifyTool` does not take for a web call, by its site.
+ * Read-only tools of ours whose name says no verb, named by their name.
  */
 const NAMED: Record<string, ExploreVerb> = {
-  web_fetch: 'read',
   peek: 'read',
   recall: 'search',
   run_history: 'read',
@@ -69,14 +69,12 @@ function queryOf(input: Record<string, unknown>): string | undefined {
   return line.length > QUERY_MAX ? `${line.slice(0, QUERY_MAX)}…` : line;
 }
 
-/** The site a fetch read, or its address as it came. */
+/** The site a fetch read, or, when it names no host, what it was given, without `www.` or a last slash. */
 function siteOf(input: Record<string, unknown>): string {
   const url = typeof input.url === 'string' ? input.url : '';
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
+  // `localhost:3000` parses too, its host read as a scheme, and then has none.
+  const host = URL.canParse(url) ? new URL(url).host : '';
+  return pageAddress(host || url);
 }
 
 /** The verb of a call that only looks around, and the part of its name or the site it looked at. */
@@ -91,7 +89,7 @@ function lookOf(
   }
   const key = step.name.replace(MCP_PREFIX, '').toLowerCase();
   const named = NAMED[key];
-  if (named) return { verb: named, object: key === 'web_fetch' ? siteOf(step.input) : key };
+  if (named) return { verb: named, object: key };
   return verbOf(key, step.input);
 }
 
@@ -113,8 +111,8 @@ export function stepExplore(step: Pick<BotToolStep, 'name' | 'input'>): ExploreT
 
 /**
  * Whether a call only looks around (`stepExplore` names what it read). The
- * one definition for what folds into an "Explored" run and what the live
- * line's orb searches for, so the two never drift apart.
+ * one definition for what folds into an "Explored" run and which of our own
+ * tools wear the reading glyph, so the two never drift apart.
  */
 export function looksAround(step: Pick<BotToolStep, 'name' | 'input'>): boolean {
   return stepExplore(step) !== null;
@@ -135,6 +133,24 @@ export type TraceRun =
     }
   | { kind: 'tools'; key: string; steps: BotToolStep[] };
 
+/** A run cut around each call that is only on a card, so no count of what was done takes it in. */
+function apartAsked(run: CallRun<BotToolStep>): CallRun<BotToolStep>[] {
+  const runs: CallRun<BotToolStep>[] = [];
+  let open: CallRun<BotToolStep> | null = null;
+  for (const step of run.items) {
+    if (wasAsked(step)) {
+      runs.push({ explored: false, items: [step] });
+      open = null;
+    } else if (open) {
+      open.items.push(step);
+    } else {
+      open = { explored: run.explored, items: [step] };
+      runs.push(open);
+    }
+  }
+  return runs;
+}
+
 /**
  * The bot's calls as the runs its trace draws, each holding only the calls
  * that finished: a call still running is the turn's live line, not a trace
@@ -142,22 +158,24 @@ export type TraceRun =
  * A run with nothing finished yet is not drawn.
  */
 export function traceRuns(steps: readonly BotToolStep[], live: boolean): TraceRun[] {
-  return cutRuns(steps, looksAround).flatMap((run): TraceRun[] => {
-    const done = run.items.filter((step) => step.output !== null);
-    const [first] = done;
-    if (!first) return [];
-    if (!run.explored) return [{ kind: 'tools', key: first.callId, steps: done }];
-    return [
-      {
-        kind: 'explored',
-        key: first.callId,
-        steps: done,
-        parts: exploredParts(done, (step) => {
-          const target = stepExplore(step);
-          return target ? [target] : null;
-        }),
-        exploring: live && done.length < run.items.length,
-      },
-    ];
-  });
+  return cutRuns(steps, looksAround)
+    .flatMap(apartAsked)
+    .flatMap((run): TraceRun[] => {
+      const done = run.items.filter((step) => step.output !== null);
+      const [first] = done;
+      if (!first) return [];
+      if (!run.explored) return [{ kind: 'tools', key: first.callId, steps: done }];
+      return [
+        {
+          kind: 'explored',
+          key: first.callId,
+          steps: done,
+          parts: exploredParts(done, (step) => {
+            const target = stepExplore(step);
+            return target ? [target] : null;
+          }),
+          exploring: live && done.length < run.items.length,
+        },
+      ];
+    });
 }

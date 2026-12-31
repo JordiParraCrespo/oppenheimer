@@ -838,6 +838,16 @@ export type BotMessageRole = (typeof BOT_MESSAGE_ROLES)[number];
 export const BOT_EVENT_OUTCOMES = ['approved', 'denied', 'stopped', 'failed'] as const;
 export type BotEventOutcome = (typeof BOT_EVENT_OUTCOMES)[number];
 
+/**
+ * What became of a tool call that answered without an error and still did not
+ * do what its name says, or may not have: `asked`, it is on a card and has not
+ * run; `failed`, it was refused, never reached its host, ran and failed, came
+ * back without what it went for (a page, a forecast), or nothing said whether
+ * it went through (a silent host, a page that did not confirm).
+ */
+export const BOT_STEP_OUTCOMES = ['asked', 'failed'] as const;
+export type BotStepOutcomeKind = (typeof BOT_STEP_OUTCOMES)[number];
+
 export interface BotApprovalEvent {
   kind: 'approval';
   outcome: BotEventOutcome;

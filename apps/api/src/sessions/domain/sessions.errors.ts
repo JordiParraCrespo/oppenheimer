@@ -137,6 +137,7 @@ export const SessionErrors = {
     code: 'SESSIONS_016',
     message: 'The host is offline',
     httpStatus: 503,
+    reported: false,
   },
   /**
    * The host is linked but its runner did not say it takes this file — pasted
@@ -215,6 +216,7 @@ export const SessionErrors = {
     code: 'SESSIONS_027',
     message: 'The host is offline, so its folders cannot be listed',
     httpStatus: 503,
+    reported: false,
   },
   /** The runner found nothing at that path (`FS_001`). */
   FOLDER_NOT_FOUND: {
@@ -239,6 +241,7 @@ export const SessionErrors = {
     code: 'SESSIONS_031',
     message: 'The host did not answer in time',
     httpStatus: 504,
+    reported: false,
   },
   /**
    * An answer to a decision the session no longer waits on: somebody answered
@@ -265,6 +268,7 @@ export const SessionErrors = {
     code: 'SESSIONS_034',
     message: 'The host is offline, so the answer was not sent',
     httpStatus: 503,
+    reported: false,
   },
   /** No preview domain (`PREVIEW_BASE_URL`): this deployment cannot serve a session's ports. */
   PREVIEWS_NOT_CONFIGURED: {
@@ -453,6 +457,7 @@ export const SessionErrors = {
     code: 'SESSIONS_061',
     message: 'The host is offline, so its settings cannot be read or changed',
     httpStatus: 503,
+    reported: false,
   },
   /**
    * The host's runner predates `host.preferences`: it would drop the fields
@@ -469,6 +474,7 @@ export const SessionErrors = {
     code: 'SESSIONS_063',
     message: 'The host did not answer in time',
     httpStatus: 504,
+    reported: false,
   },
   /** The host refused the settings (a value it would not take, a file it could not write); its code is `upstreamCode`. */
   HOST_PREFERENCES_REFUSED: {

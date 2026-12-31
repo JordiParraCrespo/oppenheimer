@@ -153,7 +153,6 @@
   "packages/frontend/consumer/src/react/tasks.queries.ts": 1,
   "packages/frontend/consumer/src/react/whatsapp.queries.ts": 2,
   "packages/frontend/core/src/modules/error-reporting/error-reporting.client.ts": 1,
-  "packages/frontend/design-system/web/src/components/chat-cards.tsx": 1,
   "packages/frontend/design-system/web/src/components/host-link.tsx": 1,
   "packages/frontend/design-system/web/src/components/routine-item.tsx": 1,
   "packages/frontend/design-system/web/src/components/runs-list.tsx": 1,

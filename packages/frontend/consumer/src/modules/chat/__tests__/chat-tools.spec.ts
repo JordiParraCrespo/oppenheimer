@@ -61,6 +61,9 @@ describe('classifyTool', () => {
       target: null,
       opensPage: false,
     });
+    expect(classifyTool('mcp__linear__get_issue', { id: 'WEB-214' }, 'agent').target).toBe(
+      'WEB-214',
+    );
     expect(classifyTool('Skill', { skill: 'deslop' }, 'agent')).toMatchObject({
       kind: 'other',
       type: 'tool_call',

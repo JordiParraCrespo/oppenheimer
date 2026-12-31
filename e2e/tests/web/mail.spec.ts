@@ -156,7 +156,7 @@ test('a send card shows the message exactly as it will go, in the chat and in th
   await expect(message.getByText('Paid today; the receipt is attached.')).toBeVisible();
   await expect(message.getByText('receipt-42.pdf')).toBeVisible();
   await expect(message.getByText('Taken from the message it answers')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve once', exact: true })).toBeVisible();
 
   // The Inbox draws the same message where it would otherwise show the call's input.
   await page.goto('/');

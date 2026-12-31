@@ -1,7 +1,7 @@
 import { Trace, TraceGroup } from '@oppenheimer/design-system-web';
 import { Search } from '@oppenheimer/design-system-web/icons';
-import { sharedKind, type TraceRun, toolAction } from '@oppenheimer/frontend-consumer';
-import { useExploredLine } from '@oppenheimer/frontend-web';
+import { sharedKind, stepFailure, type TraceRun, toolAction } from '@oppenheimer/frontend-consumer';
+import { ChatExploredTitle, useExploredLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { groupSummary } from '../../lib/tool-activity';
 import { BotTraceStep } from './bot-trace-step';
@@ -28,21 +28,14 @@ export function BotTraceRun({ run }: { run: TraceRun }) {
     );
   }
 
-  const failures = run.steps.filter((step) => step.isError).length;
-  const failed =
-    failures > 0 ? t('bots.chat.activity.groupFailed', { count: failures }) : undefined;
+  const failures = run.steps.filter((step) => stepFailure(step) !== null).length;
+  const failed = failures > 0 ? t('common.chat.tools.failedCount', { count: failures }) : undefined;
   const steps = run.steps.map((step) => <BotTraceStep key={step.callId} step={step} />);
   if (run.kind === 'explored') {
     return (
       <TraceGroup
         icon={<Search />}
-        summary={
-          run.exploring ? (
-            <span className="motion-safe:animate-shimmer">{t('bots.chat.activity.exploring')}</span>
-          ) : (
-            t('bots.chat.activity.explored')
-          )
-        }
+        summary={<ChatExploredTitle live={run.exploring} />}
         detail={exploredLine(run.parts)}
         failed={failed}
       >

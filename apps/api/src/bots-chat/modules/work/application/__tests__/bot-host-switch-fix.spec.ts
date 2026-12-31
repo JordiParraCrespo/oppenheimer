@@ -10,6 +10,10 @@ import {
   type BotPermissions,
   NO_PERMISSIONS,
 } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
 import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
@@ -134,6 +138,11 @@ describe('a call refused over a host’s switch', () => {
     expect(result.content).toContain(code);
     expect(result.content).toContain('already being asked to fix this');
     expect(raisedCard(result)).toBe(true);
+    // The person's chat marks the call failed, whichever host tool it was.
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+      kind: 'failed',
+      reason: expect.stringMatching(/^pop-os refused: (?!off$)./),
+    });
   });
 
   // What breaks this: a routine or the report of an approved call, neither

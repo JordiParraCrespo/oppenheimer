@@ -18,7 +18,7 @@ behind it. With no `SENTRY_DSN` it is a no-op, so tests, local development and
 
 | Reporter | Reports | Level |
 | --- | --- | --- |
-| `AllExceptionsFilter` (`backend-core`) | Every 5xx: an unforeseen error, or a curated one (an `AppError`, a framework 503) grouped by its code | error / warning |
+| `AllExceptionsFilter` (`backend-core`) | Every 5xx: an unforeseen error, or a curated one (an `AppError`, a framework 503) grouped by its code. Not one a person's own host causes by being offline or slow (`reported: false`), which is only logged | error / warning |
 | `JobFailureReportingAdapter` (`apps/api/src/queue`) | A BullMQ job out of retries, or failed with `UnrecoverableError`, grouped by queue and job | error |
 | `RunBotTurnCommandHandler` (`apps/api/src/bots-chat`) | A bot turn that threw outside the catalog, or that the engine failed without a kind (`other`) | error / warning |
 | The SDK itself | Uncaught exceptions and unhandled rejections | fatal / error |

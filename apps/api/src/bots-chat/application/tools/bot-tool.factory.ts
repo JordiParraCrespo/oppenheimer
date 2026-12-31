@@ -50,6 +50,12 @@ import {
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import {
+  ASKED,
+  type BotStepOutcome,
+  failedBecause,
+  STEP_OUTCOME_DATA_KEY,
+} from '../../domain/messages/bot-step-outcome.policy';
 import { VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { fitToolOutput } from '../../domain/tools/bot-tool-text.policy';
@@ -233,6 +239,8 @@ export interface BotToolAnswer {
   visual?: Visual;
   /** The limit that stopped the call partway, when one did (`bot-rate-limit.policy.ts`). */
   rateLimit?: BotRateLimit;
+  /** Why the call did not do its work, or may not have, though it answered: a refusal, a silent host, an exit code. */
+  outcome?: BotStepOutcome | null;
   /**
    * The call ends the turn with nothing for the person, as `nothing_to_report`
    * does (`QuietTurn`): a follow-up's check that found nothing they hear.
@@ -248,6 +256,15 @@ export interface BotToolAnswer {
   fix?: BotToolFix | null;
 }
 
+/** An answer that did not do the work: the words for the model, and why, for the person's chat. */
+export const notDone = (content: string, reason: string): BotToolAnswer => ({
+  content,
+  outcome: failedBecause(reason),
+});
+
+/** Why a card was not put up, for the person's chat: one of the bot's is up already. */
+export const CARD_WAITING = 'Another card is still waiting for an answer';
+
 /** What a call ended with: the words the model reads, and the session it started, if any. */
 export interface BotToolResult {
   content: string;
@@ -259,6 +276,8 @@ export interface BotToolResult {
   visual?: Visual;
   /** The limit the call met, before or partway through its work. */
   rateLimit?: BotRateLimit;
+  /** Why it did not do its work (`BotToolAnswer.outcome`). */
+  outcome?: BotStepOutcome;
   /** The call leaves the turn quiet (`BotToolAnswer.quiet`). */
   quiet?: boolean;
   /** Images for the model alone (`BotToolAnswer.modelImages`). */
@@ -524,6 +543,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.mailDraft ? { mailDraft: answer.mailDraft } : {}),
         ...(answer.visual ? { visual: answer.visual } : {}),
         ...(answer.rateLimit ? { rateLimit: answer.rateLimit } : {}),
+        ...(answer.outcome ? { outcome: answer.outcome } : {}),
         ...(answer.quiet ? { quiet: true } : {}),
         ...(answer.modelImages?.length ? { modelImages: answer.modelImages } : {}),
         ...(answer.fix ? { fix: answer.fix } : {}),
@@ -650,9 +670,7 @@ function decidedFirst<Input extends z.ZodType>(
           reviewers: { rules: Boolean(context.reviewer), auto: Boolean(context.autoReviewer) },
         });
         if (plan.kind === 'escalate') {
-          return carded(
-            await askOwner({ ...spec, perCallOnly: true }, context, call, subject ?? null),
-          );
+          return await askOwner({ ...spec, perCallOnly: true }, context, call, subject ?? null);
         }
         const outcome =
           plan.kind === 'run'
@@ -671,7 +689,7 @@ function decidedFirst<Input extends z.ZodType>(
           return lined;
         }
         const cardSubject = subject === undefined ? await subjectOf(spec, call, context) : subject;
-        return carded(await askOwner(spec, context, call, cardSubject, outcome.note));
+        return await askOwner(spec, context, call, cardSubject, outcome.note);
       } catch (error) {
         return toEngineResult(failureOf(error, context));
       }
@@ -756,36 +774,40 @@ async function subjectOf<Input extends z.ZodType>(
   }
 }
 
-/** The results that put their call on a card instead of running it. */
+/** The results that asked for a card instead of running their call. */
 const CARDED = new WeakSet<BotEngineToolResult>();
 
-function carded(content: string): BotEngineToolResult {
-  const result = { content };
+function carded(content: string, outcome: BotStepOutcome): BotEngineToolResult {
+  const result = { content, data: { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(outcome) } };
   CARDED.add(result);
   return result;
 }
 
 /**
- * Whether a bound tool's result put a card up, by any route (the tool asks, a
- * rule made an allowed call ask, or the fix of a refused call was asked for):
- * nothing was done, and the bot was told to end its turn.
+ * Whether a bound tool's result asked for a card, put up or refused because
+ * another waits, by any route (the tool asks, a rule made an allowed call ask,
+ * or the fix of a refused call was asked for): nothing was done, and the bot was told to end its turn.
  */
 export function raisedCard(result: BotEngineToolResult): boolean {
   return CARDED.has(result);
 }
 
-/** The call becomes a card, its input stored as normalized, and the model is told what that means. */
+/**
+ * The call becomes a card, its input stored as normalized, and the model is
+ * told what that means. With another card still waiting none is put up, and the
+ * chat says so, as for a question or a form.
+ */
 async function askOwner<Input extends z.ZodType>(
   spec: BotToolSpec<Input>,
   context: BotToolContext,
   input: z.output<Input>,
   subject: BotToolSubject | null,
   reviewNote: string | null = null,
-): Promise<string> {
+): Promise<BotEngineToolResult> {
   const card = await requestCard(spec, context, input, subject, reviewNote);
   return card.status === 'requested'
-    ? askedForApproval(card.summary)
-    : waitingForApproval(card.summary);
+    ? carded(askedForApproval(card.summary), ASKED)
+    : carded(waitingForApproval(card.summary), failedBecause(CARD_WAITING));
 }
 
 async function requestCard<Input extends z.ZodType>(
@@ -875,6 +897,7 @@ function toEngineResult(
     mailDraft,
     visual,
     rateLimit,
+    outcome,
     quiet,
     modelImages,
     ...rest
@@ -886,6 +909,7 @@ function toEngineResult(
     ...(mailDraft ? { [MAIL_DRAFT_DATA_KEY]: JSON.stringify(mailDraft) } : {}),
     ...(visual ? { [VISUAL_DATA_KEY]: JSON.stringify(visual) } : {}),
     ...(rateLimit ? { [RATE_LIMIT_DATA_KEY]: rateLimitData(rateLimit) } : {}),
+    ...(outcome ? { [STEP_OUTCOME_DATA_KEY]: JSON.stringify(outcome) } : {}),
     ...(quiet ? { [QUIET_DATA_KEY]: 'true' } : {}),
   };
   return {

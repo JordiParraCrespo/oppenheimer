@@ -44,11 +44,15 @@ describe('FindHostDiagnosisQueryHandler', () => {
     for (const [outcome, refusal] of [
       [{ kind: 'host_offline' }, { code: 'HOSTS_008' }],
       [{ kind: 'not_supported' }, { code: 'HOSTS_011' }],
-      // The rest share one code, so the detail says which it was.
-      [{ kind: 'timed_out' }, { code: 'HOSTS_012', detail: `Host ${HOST} did not answer in time` }],
+      // The rest share one code, so the detail says which it was. A slow host is nobody's to fix
+      // here; a check that failed may be the runner's bug, so it is reported.
+      [
+        { kind: 'timed_out' },
+        { code: 'HOSTS_012', detail: `Host ${HOST} did not answer in time`, reported: false },
+      ],
       [
         { kind: 'failed', code: 'RUNNER_500' },
-        { code: 'HOSTS_012', detail: `Host ${HOST} could not be checked` },
+        { code: 'HOSTS_012', detail: `Host ${HOST} could not be checked`, reported: true },
       ],
       [
         { kind: 'failed', code: 'RUNNER_500', detail: 'a bug' },

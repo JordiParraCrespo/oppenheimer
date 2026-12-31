@@ -109,6 +109,10 @@ module.exports = {
   'bots/bot-transcript': {
     reads: ['bot-message-images'],
   },
+  // The turn's live line draws the call running now on the line it settles into.
+  'bots/bot-transcript/bot-activity': {
+    exposes: ['bot-trace-step-live'],
+  },
   'bots/bots-sidebar': {
     reads: ['bots-sidebar-list', 'new-group'],
   },

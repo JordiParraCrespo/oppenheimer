@@ -8,9 +8,11 @@ import type {
 } from '../../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../../bots/bots.di-tokens';
 import {
+  type BotToolAnswer,
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted } from '../../../domain/tools/bot-tool-text.policy';
@@ -44,12 +46,15 @@ const RADIUS_MIN_METERS = 100;
 /** The circle a shared location biases a search to when the call names none. */
 const RADIUS_DEFAULT_METERS = 2_000;
 
-/** The refusal each kind of call reads once the month's free calls of that kind are used up. */
+/** What each kind of call is refused with once the month's free calls of that kind are used up: the model's words, and what ran out. */
 const USED_UP = {
-  text_search_pro: 'web/tools-places.free-searches-used-up',
-  place_details_pro: 'web/tools-places.free-lookups-used-up',
-  place_details_enterprise: 'web/tools-places.free-hours-used-up',
-} as const satisfies Record<PlacesSku, string>;
+  text_search_pro: { words: 'web/tools-places.free-searches-used-up', what: 'searches' },
+  place_details_pro: { words: 'web/tools-places.free-lookups-used-up', what: 'lookups' },
+  place_details_enterprise: {
+    words: 'web/tools-places.free-hours-used-up',
+    what: 'lookups with hours',
+  },
+} as const satisfies Record<PlacesSku, { words: string; what: string }>;
 
 /** `YYYY-MM-DD` of an instant in the person's zone. */
 function localDateOf(at: Date, timeZone: string): string {
@@ -132,24 +137,25 @@ export class BotPlacesToolsFactory implements BotToolArea {
 
   /**
    * Counts the call against the workspace's free Google Places calls for
-   * the month: null when it was counted, or the refusal the model reads when
-   * the month's free calls of that kind are used up, so the call is never
-   * sent and Google never bills the workspace for it.
+   * the month: null when it was counted, or the call's answer when the month's
+   * free calls of that kind are used up (the refusal the model reads, and why
+   * for the person's chat), so the call is never sent and Google never bills the workspace for it.
    */
   private async freeCallRefused(
     organizationId: string,
     sku: PlacesSku,
     timeZone: string,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<BotToolAnswer | null> {
     const billing = placesBillingMonthOf(now);
     const free = PLACES_FREE_CALLS[sku];
     if (await this.usage.reserve(organizationId, billing.firstDay, sku, free)) return null;
-    return promptText(USED_UP[sku], {
-      month: billing.month,
-      free: String(free),
-      resetsOn: localDateOf(billing.resetsAt, timeZone),
-    });
+    const resetsOn = localDateOf(billing.resetsAt, timeZone);
+    const { words, what } = USED_UP[sku];
+    return notDone(
+      promptText(words, { month: billing.month, free: String(free), resetsOn }),
+      `The free ${what} for ${billing.month} are used up until ${resetsOn}`,
+    );
   }
 
   /**
@@ -184,11 +190,14 @@ export class BotPlacesToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const askedAt = this.clock.now().toDate();
           const access = await this.keyOf(context.organizationId, askedAt);
-          if (!access) return promptText('web/tools-places.not-configured');
+          if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('places_search', PLACE_SEARCHES_PER_TURN)) {
-            return promptText('web/tools-places.searches-refused-turn-has', {
-              searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
-            });
+            return notDone(
+              promptText('web/tools-places.searches-refused-turn-has', {
+                searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
+              }),
+              `Over the ${PLACE_SEARCHES_PER_TURN} searches one turn may make`,
+            );
           }
           const refused = await this.freeCallRefused(
             context.organizationId,
@@ -243,11 +252,14 @@ export class BotPlacesToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const askedAt = this.clock.now().toDate();
           const access = await this.keyOf(context.organizationId, askedAt);
-          if (!access) return promptText('web/tools-places.not-configured');
+          if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('place_details', PLACE_LOOKUPS_PER_TURN)) {
-            return promptText('web/tools-places.lookups-refused-turn-has', {
-              lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
-            });
+            return notDone(
+              promptText('web/tools-places.lookups-refused-turn-has', {
+                lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
+              }),
+              `Over the ${PLACE_LOOKUPS_PER_TURN} places one turn may look up`,
+            );
           }
           const refused = await this.freeCallRefused(
             context.organizationId,
@@ -270,7 +282,11 @@ export class BotPlacesToolsFactory implements BotToolArea {
           } catch (error) {
             return failed(error);
           }
-          if (!place) return promptText('web/tools-places.not-found', { placeId: input.placeId });
+          if (!place)
+            return notDone(
+              promptText('web/tools-places.not-found', { placeId: input.placeId }),
+              'Google knows no such place',
+            );
           // After Google's answer: when the hours were read is what the person is told.
           const now = this.clock.now().toDate();
           const date = input.date ?? placeToday(now, place.utcOffsetMinutes, context.timeZone);
@@ -288,10 +304,13 @@ export class BotPlacesToolsFactory implements BotToolArea {
   }
 }
 
+/** Why no place was asked for, when the workspace has no Google key. */
+const NO_KEY = 'No Google Places key is set';
+
 /** A Google failure in words; a rate limit is not one, and passes through as `BOTS_052`. */
-function failed(error: unknown): string {
+function failed(error: unknown): BotToolAnswer {
   if (!(error instanceof PlacesUnavailableError)) throw error;
-  return promptText('web/tools-places.failed', { reason: error.message });
+  return notDone(promptText('web/tools-places.failed', { reason: error.message }), error.message);
 }
 
 /**

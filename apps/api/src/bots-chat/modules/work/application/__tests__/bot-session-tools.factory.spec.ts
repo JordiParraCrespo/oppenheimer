@@ -29,6 +29,10 @@ import {
   NO_PERMISSIONS,
   permissionsOf,
 } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { botSessionWatchResolverFake } from '../../__tests__/work-collaborators.spec-support';
 import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
@@ -1388,14 +1392,53 @@ describe('BotSessionToolsFactory', () => {
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: HOME });
   });
 
-  // What breaks this: an offline host's stop was answered "sent when it comes
-  // back", but the API sends again only owed launches and closes, never a stop.
+  // The API does send an owed stop again, so the person's chat marks no
+  // failure; the bot's words still say otherwise.
   it('does not promise a stop to an offline host, and tells the bot to check and stop again', async () => {
     const { commandBus, call, session } = setup('full');
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const result = await call('stop_session', { session_id: session.id });
     expect(result.content).toContain('the stop did not reach it and is not sent again');
     expect(result.content).not.toContain('when it comes back');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+  });
+
+  // What breaks this: a restart that never reached its host drawn as done.
+  it('marks a restart its offline host never heard as failed for the chat', async () => {
+    const { commandBus, call, session } = setup('full');
+    session.recordEvents([
+      { seq: 5, kind: SESSION_EVENT_KINDS.STARTED, payload: {}, occurredAt: new Date() },
+      { seq: 6, kind: SESSION_EVENT_KINDS.STOPPED, payload: {}, occurredAt: new Date() },
+    ]);
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe('Its host is offline');
+  });
+
+  // What breaks this: a launch the API still sends marked as lost.
+  it('marks no failure on a restart of a session its offline host never started', async () => {
+    const { commandBus, queryBus, call } = setup('full');
+    const session = WorkSessionEntity.request({
+      organizationId: 'org-1',
+      projectId: PROJECT,
+      createdByUserId: 'owner-1',
+      hostId: HOME,
+      slug: 'swift-wren-7gyezw',
+      agent: 'claude-code',
+    });
+    queryBus.execute.mockImplementation(async (query: unknown) => {
+      if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: false };
+      return query instanceof FindSessionQuery ? session : null;
+    });
+    session.recordEvent({
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STOPPED,
+      payload: {},
+      occurredAt: new Date(),
+    });
+    commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
+    const { data } = await call('restart_session', { session_id: session.id });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
   });
 
   // What breaks this: a session stopped idle could be brought back only by the

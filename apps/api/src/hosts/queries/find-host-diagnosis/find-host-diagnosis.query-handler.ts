@@ -42,6 +42,7 @@ export class FindHostDiagnosisQueryHandler
       case 'timed_out':
         throw new HostDiagnosisUnansweredError({
           detail: `Host ${hostId} did not answer in time`,
+          reported: false,
         });
       case 'failed':
         throw new HostDiagnosisUnansweredError({

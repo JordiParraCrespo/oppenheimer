@@ -90,7 +90,8 @@ export {
   visibleTurns,
 } from './chat/chat-turns';
 export { looksAround, type TraceRun, traceRuns } from './chat/explored-steps';
-export { type SearchResult, searchResults } from './chat/search-results';
+export { botSubagentFailed, stepFailure, wasAsked } from './chat/step-outcome';
+export { outputWasCut } from './chat/step-output';
 export {
   runningStep,
   sessionsOf,

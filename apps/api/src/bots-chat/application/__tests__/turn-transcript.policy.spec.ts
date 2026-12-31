@@ -5,6 +5,7 @@ import { BotErrors } from '../../../bots/domain/bots.errors';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
 import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { STEP_OUTCOME_DATA_KEY } from '../../domain/messages/bot-step-outcome.policy';
 import { carrySkillNudge } from '../../domain/skills/bot-skill-learning.policy';
 import { RATE_LIMIT_DATA_KEY } from '../../domain/turns/bot-rate-limit.policy';
 import { SUBAGENT_DATA_KEY } from '../../domain/turns/bot-subagent.policy';
@@ -142,6 +143,7 @@ describe('TurnTranscript', () => {
         mailDraft: null,
         visual: null,
         rateLimit: null,
+        outcome: null,
       },
       {
         callId: 'b',
@@ -155,8 +157,37 @@ describe('TurnTranscript', () => {
         mailDraft: null,
         visual: null,
         rateLimit: null,
+        outcome: null,
       },
     ]);
+  });
+
+  it('keeps on a step what became of a call that answered and did not do its work', () => {
+    const outcome = { kind: 'failed', reason: 'Exit code 1' };
+    const finished = (callId: string, isError: boolean, stored: string) => ({
+      type: 'tool.finished' as const,
+      callId,
+      name: 'run_command',
+      output: 'x',
+      isError,
+      data: { [STEP_OUTCOME_DATA_KEY]: stored },
+    });
+    const started = (callId: string) => ({
+      type: 'tool.started' as const,
+      callId,
+      name: 'run_command',
+      input: {},
+    });
+    const { writes } = run([
+      started('a'),
+      started('b'),
+      started('c'),
+      finished('a', false, JSON.stringify(outcome)),
+      finished('b', false, '{"kind":'),
+      finished('c', true, JSON.stringify(outcome)),
+    ]);
+    const steps = inserted(writes).flatMap((message) => message.steps);
+    expect(steps.map((step) => step.outcome)).toEqual([outcome, null, null]);
   });
 
   it('keeps the session a call says it started on its step, never read from its words', () => {
@@ -671,18 +702,22 @@ describe('TurnTranscript', () => {
     expect(subject.error).toBeNull();
   });
 
-  it('cuts a long tool answer short', () => {
+  // The chat reads the "…" as a cut: pages counted "at least".
+  it.each([
+    [2_001, `${'x'.repeat(2_000)}…`],
+    [2_000, 'x'.repeat(2_000)],
+  ])('keeps the start of an answer of %i characters', (length, kept) => {
     const { writes } = run([
       { type: 'tool.started', callId: 'a', name: 'web_fetch', input: {} },
       {
         type: 'tool.finished',
         callId: 'a',
         name: 'web_fetch',
-        output: 'x'.repeat(5000),
+        output: 'x'.repeat(length),
         isError: false,
       },
     ]);
-    expect(inserted(writes)[0].steps[0].output).toHaveLength(2001);
+    expect(inserted(writes)[0].steps[0].output).toBe(kept);
   });
 });
 

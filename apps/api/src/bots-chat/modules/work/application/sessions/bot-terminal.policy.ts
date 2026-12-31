@@ -2,6 +2,7 @@ import { Duration } from '@oppenheimer/backend-core';
 import type { SessionTerminalOutcome } from '../../../../../sessions/application/terminal/session-terminal.port';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../../../domain/tools/bot-tool-text.policy';
+import { type HostOutcome, refusalIn } from '../../domain/hosts/bot-host-failure.policy';
 
 /**
  * Each refusal the runner makes before it types anything: what it means, said
@@ -19,6 +20,8 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     meaning: promptText('sessions/tools-terminal.refusals-invalid-pattern-meaning'),
   },
 };
+
+export const terminalRefusal = (outcome: HostOutcome) => refusalIn(REFUSALS, outcome);
 
 /**
  * Any other failure may come after the text went in (the shell exited, the

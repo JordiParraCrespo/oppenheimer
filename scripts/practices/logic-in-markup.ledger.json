@@ -9,7 +9,6 @@
   "apps/web/src/automations/tables/runs-table/runs-table.tsx": 1,
   "apps/web/src/bots/bot-composer/bot-composer.tsx": 1,
   "apps/web/src/bots/bot-transcript/bot-asked-message.tsx": 1,
-  "apps/web/src/bots/bot-transcript/bot-turn-live-line/bot-subagents-live.tsx": 1,
   "apps/web/src/bots/bot-transcript/bot-turn.tsx": 1,
   "apps/web/src/bots/bots-sidebar/bot-group/bot-group.tsx": 1,
   "apps/web/src/bots/bots-sidebar/bots-filter-menu.tsx": 1,

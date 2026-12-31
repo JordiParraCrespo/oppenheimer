@@ -99,3 +99,4 @@ this file holds how the work is done.
 | 2026-12-30 | May the daily routine that fixes Sentry errors merge its own fixes? | Yes, without asking, through the `go` lane; what `go` turns into a `propose` still waits. | this file's pull request |
 | 2026-12-30 | How often should the whole code be reviewed, and not only what a pull request changes? | Every two weeks: on the 1st and the 15th of the month. | the user's message in the code review thread |
 | 2026-12-30 | Do the schemas of requests move to `packages/api-contracts`, next to the answers? | No. They stay in `packages/shared`: commands, bots and automations use the same types with no HTTP request. | the user's message in the API refactor evaluation thread |
+| 2026-12-31 | Should Sentry get an error when a person's own host is offline or slow? | No. It stays in the logs: nobody here can act on it. | the user's answer on the Sentry errors thread's card |

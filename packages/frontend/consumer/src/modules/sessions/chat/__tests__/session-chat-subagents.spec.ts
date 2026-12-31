@@ -175,7 +175,7 @@ describe('a session chat with subagents', () => {
 
   // Antigravity's `invoke_subagent` answers with a prose prefix followed by a
   // JSON block carrying `conversationId`. Regression: Antigravity subagents
-  // rendered as raw JSON tool results instead of expandable subagent cards.
+  // rendered as raw JSON tool results instead of subagent lines that open.
   it('attaches an Antigravity subagent by the conversationId in its Task output', () => {
     const output =
       'Created subagent {research}:\n{\n  "conversationId": "sub-agy-1",\n  "logAbsoluteUri": "file:///home/dev/.gemini/antigravity-cli/brain/sub-agy-1/.system_generated/logs/transcript.jsonl"\n}\nThe subagent will send you a message when done.';

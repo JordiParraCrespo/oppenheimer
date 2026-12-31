@@ -22,7 +22,13 @@ import { askedForm, formNotAsked, waitingForForm } from '../../domain/questions/
 import { formSpecProblem } from '../../domain/questions/bot-form-values.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';
+import {
+  type BotToolArea,
+  type BotToolDefinition,
+  CARD_WAITING,
+  defineBotTool,
+  notDone,
+} from '../tools/bot-tool.factory';
 
 /**
  * One field as the model writes it: flat, every kind's keys optional, so a
@@ -126,10 +132,11 @@ export class BotFormToolsFactory implements BotToolArea {
           const parsed = botFormSpecSchema.safeParse(specInput(input));
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
-            return formNotAsked(`${issue?.path.join('.') ?? 'form'}: ${issue?.message ?? ''}`);
+            const problem = `${issue?.path.join('.') ?? 'form'}: ${issue?.message ?? ''}`;
+            return notDone(formNotAsked(problem), problem);
           }
           const problem = formSpecProblem(parsed.data);
-          if (problem) return formNotAsked(problem);
+          if (problem) return notDone(formNotAsked(problem), problem);
           const form = BotFormEntity.ask({
             organizationId: context.organizationId,
             botId: context.botId,
@@ -137,7 +144,9 @@ export class BotFormToolsFactory implements BotToolArea {
             spec: parsed.data,
           });
           const stored = await this.forms.insertPending(form);
-          if (stored !== 'inserted') return waitingForForm(stored.waiting);
+          if (stored !== 'inserted') {
+            return notDone(waitingForForm(stored.waiting), CARD_WAITING);
+          }
           await this.stream.publish(context.botId, {
             type: 'form',
             formId: form.id,

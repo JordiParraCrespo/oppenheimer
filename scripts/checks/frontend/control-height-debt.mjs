@@ -16,13 +16,6 @@ export const CONTROL_HEIGHT_DEBT = new Map([]);
  */
 export const NOT_A_CONTROL = new Map([
   [
-    'packages/frontend/design-system/web/src/components/chat-cards.tsx',
-    {
-      count: 1,
-      why: "the subagent card's Stop all, kept at 24px by the user's call (pass 4; .agents/answers.md)",
-    },
-  ],
-  [
     'packages/frontend/design-system/web/src/components/chat-elements.tsx',
     {
       count: 1,
@@ -69,10 +62,6 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/chat-transcript.tsx',
     { count: 2, why: "the reaction picker's strip of emoji and its more button" },
-  ],
-  [
-    'packages/frontend/design-system/web/src/components/chat-work.tsx',
-    { count: 1, why: "a tool call's row, a line of text that folds" },
   ],
   [
     'packages/frontend/design-system/web/src/components/chip-select.tsx',

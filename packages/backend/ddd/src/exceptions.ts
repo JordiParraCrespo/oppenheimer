@@ -19,6 +19,11 @@ export interface ErrorDefinition {
    * when an error must point somewhere else.
    */
   readonly type?: string;
+  /**
+   * `false` for a `5xx` that a person's own machine causes, being offline or
+   * slow: it is logged, and never reported, since nobody here can act on it.
+   */
+  readonly reported?: false;
 }
 
 /** Codes of the invariant failures the building blocks raise themselves. */

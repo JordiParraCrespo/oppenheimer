@@ -18,7 +18,7 @@ traced. What is reported:
 
 | Where | What | Level |
 | --- | --- | --- |
-| `AllExceptionsFilter` | Every 5xx. An HTTP exception (an `AppError`, a framework 503) is a warning, and an `AppError` is grouped by its code; anything else is an error | error / warning |
+| `AllExceptionsFilter` | Every 5xx. An HTTP exception (an `AppError`, a framework 503) is a warning, and an `AppError` is grouped by its code; anything else is an error. A person's own host being offline or slow is only logged | error / warning |
 | Every BullMQ worker | A job out of retries, or failed with `UnrecoverableError` | error |
 | Bot turns | A throw outside the catalog, or an engine failure with no kind | error / warning |
 | The SDK | Uncaught exceptions and unhandled rejections | fatal |

@@ -355,6 +355,7 @@ describe('BotsRepository', () => {
                 mailDraft: null,
                 visual: null,
                 rateLimit: null,
+                outcome: null,
               },
             ],
             createdAt: '2026-10-15T09:00:01.000Z',
