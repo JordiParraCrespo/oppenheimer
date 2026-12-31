@@ -14,6 +14,9 @@ import type {
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { TaskErrors } from '../../../tasks/domain/tasks.errors';
+import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
+import { WhatsappErrors } from '../../../whatsapp/domain/whatsapp.errors';
 import {
   ALLOWED_BY_DATA_KEY,
   askedForApproval,
@@ -973,18 +976,33 @@ function failureOf(error: unknown, context: BotToolCallContext): BotToolResult {
   return cause ? toolError(content, cause) : { content, isError: true };
 }
 
+/** Errors whose own words in the console speak of a page the reader has open, or of a kind it has none for. */
+const CAUSE_BY_ERROR: Readonly<Record<string, BotStepCause>> = {
+  [TaskErrors.STALE_POSITION.code]: causeOf('changedMeanwhile'),
+  [TaskErrors.VERSION_CONFLICT.code]: causeOf('changedMeanwhile'),
+  'GENERIC.VERSION_CONFLICT': causeOf('changedMeanwhile'),
+  'GENERIC.CONFLICT': causeOf('changedMeanwhile'),
+  'GENERIC.NOT_FOUND': causeOf('notFound'),
+  'GENERIC.ARGUMENT_INVALID': causeOf('inputInvalid'),
+  'GENERIC.ARGUMENT_NOT_PROVIDED': causeOf('inputInvalid'),
+  'GENERIC.ARGUMENT_OUT_OF_RANGE': causeOf('inputInvalid'),
+  // Said of a send with no answer from its host; one the host refused carries its `upstreamCode`.
+  [TelegramErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
+  [WhatsappErrors.SEND_FAILED.code]: causeOf('sendUnconfirmed'),
+};
+
 /**
  * An error as a code, or null when only its own words say it: a tool's
- * refusal, or an error with something to add to its code (what a host or a
- * system told us, that a message may still have gone), which the code's words
- * would hide.
+ * refusal, or what a host or a system answered.
  */
 function causeOfError(error: unknown): BotStepCause | null {
   if (error instanceof BotToolRefusal) return null;
   if (error instanceof BotToolUnconfirmed) return causeOf('commentUnconfirmed');
-  if (error instanceof AppError && (error.upstreamMessage || error.detail)) return null;
+  if (error instanceof AppError && (error.upstreamMessage || error.extensions.upstreamCode)) {
+    return null;
+  }
   if (error instanceof AppError || error instanceof ExceptionBase) {
-    return causeOf('catalogError', { error: error.code });
+    return CAUSE_BY_ERROR[error.code] ?? causeOf('catalogError', { error: error.code });
   }
   return causeOf('unexpected');
 }

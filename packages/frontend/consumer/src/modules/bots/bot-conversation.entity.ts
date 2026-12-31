@@ -41,9 +41,8 @@ export interface BotToolStep {
   /** The system that was limiting our requests when the call ended, and until when; `null` when none. */
   rateLimit: BotToolRateLimit | null;
   /**
-   * What became of a call that answered without an error and still did not do
-   * its work, or may not have: `asked`, on a card and not run; `failed`, refused,
-   * never reached its host, ran and failed, back without what it went for (a
+   * What became of a call that did not do its work, or may not have: `asked`, on a card and not run; `failed`, refused,
+   * never reached its host, ran and failed, ended with an error that has a code, back without what it went for (a
    * page, a forecast), or not known to have gone through, with why. `null` when it did its work.
    */
   outcome: BotToolOutcome | null;
@@ -52,7 +51,7 @@ export interface BotToolStep {
 export interface BotToolOutcome {
   kind: BotStepOutcomeKind;
   reason: string | null;
-  /** The reason as a code, said in the reader's language; none when the words are a system's own. */
+  /** The reason as a code, said in the reader's language; none when only the words say it: a system's own, or a tool's refusal. */
   cause?: BotStepCause;
 }
 

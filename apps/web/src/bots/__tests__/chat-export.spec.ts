@@ -307,6 +307,24 @@ describe('chatExportHeader and chatExportChunk', () => {
     expect(chatExportChunk(ran, words).endsWith('(Run pnpm test)\n')).toBe(true);
   });
 
+  it('say the day a month’s free calls come back as a date', () => {
+    const cause = {
+      code: 'freeSearchesUsed' as const,
+      values: { day: '2027-01-01T08:00:00.000Z' },
+    };
+    const spent = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'places_search',
+        summary: 'Search',
+        sessionId: null,
+        cause,
+      },
+    });
+    expect(chatExportChunk(spent, words)).toContain('bots.chat.cause.freeSearchesUsed(2027-01-01)');
+  });
+
   // What breaks this: a limit's instant in the file as it is stored, in UTC.
   it('say until when a limit stopped an approved call, at the reader’s time', () => {
     const until = at(42).toISOString();

@@ -22,6 +22,7 @@ import { FindSessionsQuery } from '../../../../../sessions/queries/find-sessions
 import { SearchSessionsQuery } from '../../../../../sessions/queries/search-sessions/search-sessions.query';
 import { projectOf } from '../../../../__tests__/bot-entities.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
+import { codedCause } from '../../../../__tests__/coded-reason.spec-support';
 import { projectPageOf } from '../../../../__tests__/project-page.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -262,8 +263,12 @@ describe('BotHostToolsFactory', () => {
     const result = await call('get_session', {
       session_id: '33333333-3333-4333-8333-333333333333',
     });
-    // It says more than its code, so its words stand: no code goes to the chat.
-    expect(result).toEqual({
+    // The model reads it whole; the chat says the code in the reader's language.
+    expect(codedCause(result.data)).toEqual({
+      code: 'catalogError',
+      values: { error: 'SESSIONS_001' },
+    });
+    expect(result).toMatchObject({
       content: 'SESSIONS_001: Session not found. No session with that id',
       isError: true,
     });

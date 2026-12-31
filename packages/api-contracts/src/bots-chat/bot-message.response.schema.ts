@@ -88,7 +88,7 @@ export const botToolStepOutcomeResponseSchema = z
     }),
     cause: botStepCauseResponseSchema.optional().meta({
       description:
-        'The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older steps.',
+        'The same as a code; absent when only the words say it (a system’s own), and on older steps.',
     }),
   })
   .meta({ id: 'BotToolStepOutcomeResponseDto' });
@@ -133,7 +133,7 @@ export const botToolStepResponseSchema = z
     }),
     outcome: botToolStepOutcomeResponseSchema.nullable().meta({
       description:
-        'What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say.',
+        'What became of a call that did not do its work, or may not have; null when it did, and when only the output says why (`isError` with no code).',
     }),
   })
   .meta({ id: 'BotToolStepResponseDto' });

@@ -62,6 +62,10 @@ function setup(
     notDone?: boolean;
     /** A system's limit stops the call after part of it. */
     limited?: boolean;
+    /** The bot's owner left the workspace. */
+    ownerGone?: boolean;
+    /** The stored call says no place to run in. */
+    noPlace?: boolean;
     tool?: string;
   } = {},
 ) {
@@ -90,7 +94,9 @@ function setup(
     botId: bot.id,
     turnId: asked.id,
     tool: options.tool ?? 'sessions_start',
-    input: options.tool ? { computer: 'on' } : { task: 'Fix the test', where: 'host' },
+    input: options.tool
+      ? { computer: 'on' }
+      : { task: 'Fix the test', ...(!options.noPlace && { where: 'host' }) },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -144,7 +150,7 @@ function setup(
     request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'a-2' })),
   });
   const owners = botOwnerScopeResolverFake({
-    resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
+    resolve: vi.fn(async () => (options.ownerGone ? null : emptyScope(OWNER, 'org-1'))),
   });
 
   const approvals = watched(
@@ -333,6 +339,19 @@ describe('RunApprovedCallCommandHandler', () => {
         cause: { code: 'exitCode', values: { exit: '1' } },
       },
       content: expect.stringContaining('It ran: It ran.\nExit code 1'),
+    });
+  });
+
+  it.each([
+    [{ ownerGone: true }, 'ownerGone'],
+    [{ noPlace: true }, 'toolNoPlace'],
+  ])('runs nothing for %j, and says why as a code', async (options, code) => {
+    const { run, execute, effects } = setup(options);
+    await execute();
+    expect(run).not.toHaveBeenCalled();
+    expect(effects().continuation?.opening.event).toMatchObject({
+      outcome: 'failed',
+      cause: { code },
     });
   });
 

@@ -2810,7 +2810,10 @@
         "commentUnconfirmed": "Puede que el comentario ya esté en GitHub, pero nada lo confirmó",
         "approvalRunning": "Aún no se ejecutó: la llamada aprobada sigue en marcha",
         "loopGuard": "No se ejecutó: el bot repetía la misma llamada",
-        "resultNotSaved": "No se pudo guardar lo que respondió"
+        "resultNotSaved": "No se pudo guardar lo que respondió",
+        "sendUnconfirmed": "El host no respondió a tiempo; puede que el mensaje se haya enviado",
+        "changedMeanwhile": "Cambió mientras el bot trabajaba en ello",
+        "notFound": "Eso no existe"
       }
     },
     "settings": {

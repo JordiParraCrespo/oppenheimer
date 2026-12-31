@@ -308,7 +308,7 @@ describe('BotPlanToolsFactory', () => {
       after_task_id: OTHER_TASK_ID,
       expected_version: 3,
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       content: `TASKS_008: Task changed since it was read. Task ${TASK_ID} is no longer at version 3`,
       isError: true,
     });

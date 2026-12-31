@@ -121,6 +121,9 @@ export const CAUSE_WORDS = {
   approvalRunning: 'Not run yet: the call that was approved is still running',
   loopGuard: 'Not run: the bot kept making the same call',
   resultNotSaved: 'What it answered could not be saved',
+  sendUnconfirmed: 'The host did not answer in time; the message may still have gone',
+  changedMeanwhile: 'It changed while the bot was working on it',
+  notFound: 'There is no such thing',
 } as const satisfies Record<BotStepCauseCode, string>;
 
 /** The names in a sentence's `{{…}}`. */

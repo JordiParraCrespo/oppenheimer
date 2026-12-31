@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Duration } from '@oppenheimer/backend-core';
+import { AppError, type AppErrorOptions, Duration } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
+import { TaskErrors } from '../../../tasks/domain/tasks.errors';
+import { TelegramErrors } from '../../../telegram/domain/telegram.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { codedCause } from '../../__tests__/coded-reason.spec-support';
@@ -121,15 +123,25 @@ describe('defineBotTool, a read-only tool', () => {
  * which may have gone, told in the words of its code alone ("try again").
  */
 describe('defineBotTool, a call that throws', () => {
-  const CODE = { code: 'TELEGRAM_008', message: 'Not sent', httpStatus: 502 };
+  const unsent = (options: AppErrorOptions) => new AppError(TelegramErrors.SEND_FAILED, options);
   it.each<[string, Error, string | null]>([
-    ['with nothing to add to its code', new AppError(CODE), 'catalogError'],
+    [
+      'of our catalog, whatever it adds',
+      new AppError(TaskErrors.NOT_FOUND, { detail: 'No task 7' }),
+      'catalogError',
+    ],
     [
       'that says the message may still have gone',
-      new AppError(CODE, { detail: 'The message may still have gone.' }),
+      unsent({ detail: 'The message may still have gone.' }),
+      'sendUnconfirmed',
+    ],
+    [
+      'with a host’s own words',
+      unsent({ detail: 'chat not found', extensions: { upstreamCode: 'TG_009' } }),
       null,
     ],
-    ['with a system’s own words', new AppError(CODE, { upstreamMessage: 'chat not found' }), null],
+    ['with a system’s own words', unsent({ upstreamMessage: 'chat not found' }), null],
+    ['of a task that changed since', new AppError(TaskErrors.VERSION_CONFLICT), 'changedMeanwhile'],
     ['that nobody foresaw', new Error('boom'), 'unexpected'],
     ['a tool refused with', new BotToolRefusal('Say where.'), null],
     [

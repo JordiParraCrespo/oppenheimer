@@ -51110,7 +51110,7 @@
               }
             ],
             "nullable": true,
-            "description": "What became of a call that answered without an error (`isError` is false) and still did not do its work, or may not have; null when it did, and for a tool that does not say."
+            "description": "What became of a call that did not do its work, or may not have; null when it did, and when only the output says why (`isError` with no code)."
           }
         },
         "required": [
@@ -51220,7 +51220,7 @@
             "nullable": true
           },
           "cause": {
-            "description": "The same as a code; absent when only the words say it (a system’s own, a tool’s refusal), and on older steps.",
+            "description": "The same as a code; absent when only the words say it (a system’s own), and on older steps.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotStepCauseResponseDto"
@@ -51343,7 +51343,10 @@
               "commentUnconfirmed",
               "approvalRunning",
               "loopGuard",
-              "resultNotSaved"
+              "resultNotSaved",
+              "sendUnconfirmed",
+              "changedMeanwhile",
+              "notFound"
             ],
             "description": "Which cause."
           },
@@ -51465,7 +51468,10 @@
                   "commentUnconfirmed",
                   "approvalRunning",
                   "loopGuard",
-                  "resultNotSaved"
+                  "resultNotSaved",
+                  "sendUnconfirmed",
+                  "changedMeanwhile",
+                  "notFound"
                 ],
                 "description": "Which cause."
               },

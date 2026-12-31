@@ -117,6 +117,9 @@ export const BOT_STEP_CAUSES = [
   'approvalRunning',
   'loopGuard',
   'resultNotSaved',
+  'sendUnconfirmed',
+  'changedMeanwhile',
+  'notFound',
 ] as const;
 export type BotStepCauseCode = (typeof BOT_STEP_CAUSES)[number];
 
