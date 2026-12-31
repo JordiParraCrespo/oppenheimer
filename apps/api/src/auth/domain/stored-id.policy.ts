@@ -6,6 +6,9 @@ import type { BotId, OrganizationId, ProjectId, SessionId, UserId } from '@oppen
  * was written, so any text but the empty one is an id, and one that is not a
  * uuid goes on to where it is read. What a client sends is parsed with the
  * kind's schema of `@oppenheimer/shared` instead.
+ *
+ * The bodies of Better Auth's own admin calls are read with `isUserId` too: the
+ * plugin judges those, and a malformed id must meet its refusal, not skip ours.
  */
 
 export function isUserId(value: unknown): value is UserId {
