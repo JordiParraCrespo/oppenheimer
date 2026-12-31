@@ -1,3 +1,4 @@
+import type { HostExecMode } from '@oppenheimer/shared/protocol';
 import type {
   HostSettingsChange,
   HostSettingsOutcome,
@@ -14,7 +15,7 @@ import { hostFailure } from '../../domain/hosts/bot-host-failure.policy';
 export interface HostSettingsCall {
   browser?: 'on' | 'off';
   computer?: 'on' | 'off';
-  exec_mode?: 'off' | 'allowlist' | 'full';
+  exec_mode?: HostExecMode;
   exec_allow?: readonly string[];
 }
 

@@ -11,6 +11,7 @@ import {
   BOT_QUESTIONS_MAX,
   type BotQuestion,
   type BotQuestionAnswer,
+  type BotQuestionOutcome,
   type BotQuestionStatus,
   type Scope,
 } from '@oppenheimer/shared';
@@ -178,7 +179,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   private decide(
-    status: 'answered' | 'dismissed',
+    status: BotQuestionOutcome,
     userId: string,
     now: Date,
     scopes: readonly Scope[] | null,

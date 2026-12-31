@@ -14,6 +14,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
+import { CLAUDE_LEVELS } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
 import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
@@ -85,7 +86,8 @@ import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
 import { turnTimeZone } from './bot-turn-time-zone.policy';
 
-const ENGINE_EFFORTS: readonly BotEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+/** An engine takes Claude's levels, whatever model it runs. */
+const ENGINE_EFFORTS: readonly BotEffort[] = CLAUDE_LEVELS;
 
 /** What a turn is run with, but the abort signal, the scratch directory and the steering its runner owns. */
 export type BotTurnContext = Omit<BotTurnRequest, 'signal' | 'scratchDir' | 'steering'>;

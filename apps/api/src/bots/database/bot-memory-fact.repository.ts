@@ -18,7 +18,10 @@ import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entit
 import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './bot-memory-fact.orm-entity';
-import type { BotMemoryFactRepositoryPort } from './bot-memory-fact.repository.port';
+import type {
+  BotCappedInsertOutcome,
+  BotMemoryFactRepositoryPort,
+} from './bot-memory-fact.repository.port';
 
 /**
  * A bot's facts, and the `person` facts its owner's other bots keep: what
@@ -150,7 +153,7 @@ export class BotMemoryFactRepository
     fact: BotMemoryFactEntity,
     max: number,
     makeRoom = false,
-  ): Promise<'inserted' | 'full' | 'missing'> {
+  ): Promise<BotCappedInsertOutcome> {
     return this.dataSource.transaction(async (manager) => {
       const bot = { organizationId: fact.organizationId, id: fact.botId };
       if (!(await this.lockBot(manager, bot))) return 'missing' as const;

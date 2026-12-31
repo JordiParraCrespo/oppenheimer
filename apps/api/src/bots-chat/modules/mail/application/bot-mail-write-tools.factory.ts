@@ -4,6 +4,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   type BotMailDraft,
+  MAIL_PLAN_KINDS,
   MAIL_RECIPIENTS_MAX,
   MAIL_SCHEDULE_MAX_DAYS,
   MAIL_SENDS_PER_DAY,
@@ -64,7 +65,9 @@ const recipients = z
 const message = z.object({
   account,
   kind: z
-    .enum(['new', 'reply', 'reply_all', 'forward'])
+    .enum(MAIL_PLAN_KINDS)
+    // A draft that is there already is sent by its own id.
+    .exclude(['draft'])
     .default('new')
     .describe(promptText('mail/tools-write.message-kind')),
   message_id: z

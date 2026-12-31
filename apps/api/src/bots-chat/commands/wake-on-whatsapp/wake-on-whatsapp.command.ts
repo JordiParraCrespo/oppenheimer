@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotChannelCommand } from '../../domain/channels/bot-channel-turn.policy';
 
 /**
  * The confirmed owner wrote to their linked number from their own, and
@@ -21,7 +22,7 @@ export class WakeOnWhatsappCommand extends CommandBase {
   readonly seq: string;
   /** The seq of the chat's last `/new` or switch at or before it, '0' for neither. */
   readonly conversationStartsAt: string;
-  readonly command: 'message' | 'new' | 'stop';
+  readonly command: BotChannelCommand;
   readonly text: string;
   /** A voice note with no caption: `text` is empty, and the turn's words are what it says. */
   readonly voiceNote: boolean;

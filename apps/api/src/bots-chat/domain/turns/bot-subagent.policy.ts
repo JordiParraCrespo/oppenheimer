@@ -8,6 +8,7 @@ import {
 import { Duration } from '@oppenheimer/shared/time';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from '../tools/bot-tool-text.policy';
+import type { EngineEndReason } from './bot-turn.entity';
 
 /**
  * A bot's subagents (`delegate`): children the turn runs
@@ -53,7 +54,7 @@ export function composeSubagentTask(task: string, context: string | undefined): 
  * is `timed_out`, and running out of steps still answered.
  */
 export function subagentStatusOf(
-  reason: 'completed' | 'cancelled' | 'max_steps' | 'failed',
+  reason: EngineEndReason,
   stopped: 'turn' | 'time_limit' | null,
 ): BotSubagentStatus {
   if (stopped === 'turn') return 'cancelled';

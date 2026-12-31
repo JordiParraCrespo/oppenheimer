@@ -5,6 +5,13 @@ import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import type { MemoryWrites } from '../domain/memory/memory-save.policy';
 
+/**
+ * How adding to what a bot keeps a few of went: `full` at the most it keeps,
+ * `missing` when the bot is gone.
+ */
+// allow(repeated-set): a session's terminal watches are capped by their own module, for rows of its own
+export type BotCappedInsertOutcome = 'inserted' | 'full' | 'missing';
+
 export interface BotMemoryFactRepositoryPort {
   /**
    * A bot's facts and the `person` facts its owner's other bots keep, newest
@@ -48,7 +55,7 @@ export interface BotMemoryFactRepositoryPort {
     fact: BotMemoryFactEntity,
     max: number,
     makeRoom?: boolean,
-  ): Promise<'inserted' | 'full' | 'missing'>;
+  ): Promise<BotCappedInsertOutcome>;
   /** Write what the fact's edits changed; the rest keeps what a concurrent edit wrote. */
   save(fact: BotMemoryFactEntity): Promise<'saved' | 'missing'>;
   /**

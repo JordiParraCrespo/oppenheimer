@@ -8,6 +8,7 @@ import {
   CreateIssueCommand,
 } from '../../../../../github/commands/create-issue/create-issue.command';
 import type { GithubListRead } from '../../../../../github/infrastructure/github-app.port';
+import { GITHUB_ISSUE_STATE_FILTERS } from '../../../../../github/infrastructure/github-issues.port';
 import { FindIssueQuery } from '../../../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../../../github/queries/find-issues/find-issues.query';
@@ -102,7 +103,7 @@ export class BotIssueToolsFactory implements BotToolArea {
       input: z.object({
         ...repository,
         state: z
-          .enum(['open', 'closed', 'all'])
+          .enum(GITHUB_ISSUE_STATE_FILTERS)
           .default('open')
           .describe(promptText('github/tools-issue.list-issues-state')),
         labels: z

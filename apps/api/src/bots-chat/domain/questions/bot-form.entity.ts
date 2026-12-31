@@ -8,6 +8,7 @@ import {
 import {
   BOT_APPROVAL_NOTE_MAX,
   BOT_FORM_STATUSES,
+  type BotFormOutcome,
   type BotFormSpec,
   type BotFormStatus,
   type BotFormValues,
@@ -155,7 +156,7 @@ export class BotFormEntity extends AggregateRoot<BotFormProps> {
   }
 
   private decide(
-    status: 'submitted' | 'dismissed',
+    status: BotFormOutcome,
     userId: string,
     now: Date,
     scopes: readonly Scope[] | null,
