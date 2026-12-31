@@ -312,10 +312,10 @@ describe('calendar (integration)', () => {
   // What breaks this: the write trusting the count and the colour of the read
   // before it. Google Calendars added with a free colour still pass the limit.
   it('refuses by what is held at the write, not by the colour alone', async () => {
-    const calendar = (accountSubject: string, colorIndex: number) =>
+    const calendar = (accountSubject: string, colorIndex: number, owner = userId) =>
       CalendarConnectionEntity.connect({
         organizationId,
-        userId,
+        userId: owner,
         accountEmail: `${accountSubject}@example.com`,
         accountSubject,
         colorIndex,
@@ -327,6 +327,9 @@ describe('calendar (integration)', () => {
     expect(await connections.insert(calendar('sub-b', 0), 2)).toBe('taken');
     expect(await connections.insert(calendar('sub-b', 1), 2)).toBe('inserted');
     expect(await connections.insert(calendar('sub-c', 2), 2)).toBe('limit_reached');
+    // Another person of the workspace holds none of these.
+    const other = await insertUser();
+    expect(await connections.insert(calendar('sub-a', 0, other), 1)).toBe('inserted');
   });
 
   it('keeps one row of an account connected twice at once, and answers both with it', async () => {

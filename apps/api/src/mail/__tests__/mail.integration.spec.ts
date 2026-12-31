@@ -120,7 +120,7 @@ describe('mail (integration)', () => {
       [elsewhere, `other-${elsewhere.slice(0, 8)}`],
     );
     organizationId = elsewhere;
-    await expect(connections.insert(connection(ana), GMAIL_ACCOUNTS_MAX)).resolves.toBe('inserted');
+    await expect(connections.insert(connection(ana), 1)).resolves.toBe('inserted');
   });
 
   // What breaks this: accounts counted before one is added, so several connected

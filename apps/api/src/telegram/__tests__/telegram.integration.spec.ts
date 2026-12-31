@@ -158,6 +158,13 @@ describe('telegram (integration)', () => {
     expect(await accounts.findAllOwn(scopeOf(ana))).toHaveLength(2);
     // A full person takes no room from anyone else.
     expect(await accounts.insert(telegramBot(ben), 2)).toBe('inserted');
+    // Nor do those of one workspace take room in another.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
+      [organizationId, `other-${organizationId.slice(0, 8)}`],
+    );
+    expect(await accounts.insert(telegramBot(ana, await insertHost(ana)), 1)).toBe('inserted');
   });
 
   // What breaks this: the host's index refusing the later of two people with a

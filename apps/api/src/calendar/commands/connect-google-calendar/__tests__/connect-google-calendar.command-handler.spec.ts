@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { googleConnectStateResolverFake } from '../../../__tests__/calendar-collaborators.spec-support';
 import {
@@ -114,7 +115,8 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
 
     await connect();
 
-    const [added] = vi.mocked(connections.insert).mock.calls[0];
+    const [added, limit] = vi.mocked(connections.insert).mock.calls[0];
+    expect(limit).toBe(GOOGLE_CALENDAR_ACCOUNTS_MAX);
     expect([added.accountSubject, added.accountEmail, added.colorIndex]).toEqual([
       'sub-work',
       'ana@work.example',

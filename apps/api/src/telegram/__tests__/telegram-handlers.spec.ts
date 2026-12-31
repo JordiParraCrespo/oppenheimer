@@ -656,7 +656,7 @@ describe('the fixed lines a batch is owed', () => {
   // answered with the other command's line.
   it('answers a reply and the owner’s commands under the message that asked', async () => {
     const send = vi.fn<TelegramReplyResolver['send']>(async () => 1);
-    const { answers } = answering(send);
+    const { answers, messages } = answering(send);
     const owed = new Map<string, TelegramInboundAction>([
       ['1', { kind: 'reply', text: 'Linked.' }],
       ['2', { kind: 'owner', command: 'new', text: '' }],
@@ -677,6 +677,12 @@ describe('the fixed lines a batch is owed', () => {
       ['2', TELEGRAM_NEW_LINE],
       ['3', TELEGRAM_STOP_LINE],
     ]);
+    // No stranger wrote, so no chat is looked up as one.
+    expect(messages.chatsWrittenInSince).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      [],
+      expect.any(Date),
+    );
   });
 
   // What breaks this: a line the host did not send counted as said, so the
