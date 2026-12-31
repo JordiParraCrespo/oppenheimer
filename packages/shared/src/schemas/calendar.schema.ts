@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { TIME_ZONE_MAX } from './automation.schema.js';
 import { dateRangeFields } from './date-range.schema.js';
+import { googleRedirectFields } from './google-redirect.schema.js';
 import { listPageSchema } from './pagination.schema.js';
 import { uuidSchema } from './scalars.js';
 import { calendarDateSchema, timeOfDaySchema } from './task.schema.js';
@@ -79,15 +81,14 @@ export type CalendarRangePageQueryDto = z.infer<typeof calendarRangePageQuerySch
  */
 export const googleCalendarEventsQuerySchema = z.object({
   ...dateRangeFields,
-  timeZone: z.string().min(1).max(64),
+  timeZone: z.string().min(1).max(TIME_ZONE_MAX),
 });
 
 export type GoogleCalendarEventsQueryDto = z.infer<typeof googleCalendarEventsQuerySchema>;
 
 /** `POST /calendar/google/connection`: what Google put on the redirect. */
 export const connectGoogleCalendarSchema = z.object({
-  code: z.string().min(1).max(2048),
-  state: z.string().min(1).max(256),
+  ...googleRedirectFields,
 });
 
 export type ConnectGoogleCalendarDto = z.infer<typeof connectGoogleCalendarSchema>;
@@ -110,6 +111,8 @@ export const startGoogleCalendarConnectionSchema = z.object({
 export type StartGoogleCalendarConnectionDto = z.infer<typeof startGoogleCalendarConnectionSchema>;
 
 /** How one account's read went: `revoked` asks to reconnect, `error` to retry. */
-export const googleCalendarAccountReadStatusSchema = z.enum(['ok', 'revoked', 'error']);
+export const GOOGLE_CALENDAR_READ_STATUSES = ['ok', 'revoked', 'error'] as const;
+
+export const googleCalendarAccountReadStatusSchema = z.enum(GOOGLE_CALENDAR_READ_STATUSES);
 
 export type GoogleCalendarAccountReadStatus = z.infer<typeof googleCalendarAccountReadStatusSchema>;

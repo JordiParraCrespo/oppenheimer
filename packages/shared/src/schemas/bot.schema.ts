@@ -17,7 +17,7 @@ import type { GithubEventType } from '../automations/catalog.js';
 import { PAGINATION } from '../constants/index.js';
 import { Duration } from '../time/index.js';
 import { timeZoneSchema } from './automation.schema.js';
-import { listPageSchema } from './pagination.schema.js';
+import { listPageSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { MODEL_ID_MAX } from './primitives.js';
 import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
@@ -673,7 +673,7 @@ export const findBotDocumentRevisionsSchema = z.object({
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
     .default(BOT_REVISIONS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
 
@@ -1263,7 +1263,7 @@ export const findBotFollowUpsSchema = z.object({
     .min(1)
     .max(BOT_FOLLOW_UPS_PAGE_MAX)
     .default(BOT_FOLLOW_UPS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotFollowUpsDto = z.infer<typeof findBotFollowUpsSchema>;
 
@@ -2155,7 +2155,7 @@ export const findBotApprovalsSchema = z.object({
     .min(1)
     .max(BOT_APPROVALS_PAGE_MAX)
     .default(BOT_APPROVALS_PAGE_MAX),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
 
@@ -2321,7 +2321,7 @@ export const findPersonFactsSchema = z.object({
     .min(1)
     .max(PERSON_FACTS_PAGE_MAX)
     .default(PERSON_FACTS_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindPersonFactsDto = z.infer<typeof findPersonFactsSchema>;
 

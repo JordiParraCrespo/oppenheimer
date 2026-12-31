@@ -33,6 +33,7 @@ export type TelegramAccountStatus = (typeof TELEGRAM_ACCOUNT_STATUSES)[number];
 
 /** A BotFather token: the bot's id, a colon, and its secret. */
 export const TELEGRAM_TOKEN_PATTERN = /^\d{1,20}:[A-Za-z0-9_-]{20,128}$/;
+export const TELEGRAM_TOKEN_MAX_CHARS = 160;
 
 /**
  * `POST /telegram/accounts`: connect a bot on one of the caller's hosts by its
@@ -40,7 +41,7 @@ export const TELEGRAM_TOKEN_PATTERN = /^\d{1,20}:[A-Za-z0-9_-]{20,128}$/;
  */
 export const linkTelegramSchema = z.object({
   hostId: uuidSchema,
-  token: z.string().trim().max(160).regex(TELEGRAM_TOKEN_PATTERN),
+  token: z.string().trim().max(TELEGRAM_TOKEN_MAX_CHARS).regex(TELEGRAM_TOKEN_PATTERN),
   label: z.string().trim().max(TELEGRAM_LABEL_MAX).optional(),
 });
 

@@ -24,6 +24,10 @@ export const VISUAL_BYTES_MAX = 60 * 1024;
 export const VISUAL_TITLE_MAX = 120;
 export const VISUAL_SUBTITLE_MAX = 240;
 
+/** The most bars a `progress` block holds, and the most links a `links` block does. */
+export const VISUAL_PROGRESS_ITEMS_MAX = 12;
+export const VISUAL_LINKS_MAX = 12;
+
 const text = (max: number) => z.string().trim().min(1).max(max);
 const label = text(80);
 const finite = z.number().finite();
@@ -180,7 +184,7 @@ const progressBlock = z
           .strict(),
       )
       .min(1)
-      .max(12),
+      .max(VISUAL_PROGRESS_ITEMS_MAX),
     format: numberFormatSchema.optional(),
   })
   .strict();
@@ -245,7 +249,7 @@ const linksBlock = z
         z.object({ label, url: httpsUrl, description: z.string().max(200).optional() }).strict(),
       )
       .min(1)
-      .max(12),
+      .max(VISUAL_LINKS_MAX),
   })
   .strict();
 

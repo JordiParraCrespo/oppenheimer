@@ -15,7 +15,7 @@ import {
   type SessionFileMediaType,
 } from '../protocol/session-file.js';
 import { CLOUD_AGENT_IDS, cloudAgentProviderSchema } from './cloud-agent.schema.js';
-import { paginationSchema } from './pagination.schema.js';
+import { paginationSchema, SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   CLOUD_SESSION_ID_PATTERN,
   codexEnvironmentSchema,
@@ -627,7 +627,7 @@ export const listSessionsQuerySchema = paginationSchema.extend({
   githubRepoId: z.coerce.number<number>().int().positive().optional(),
   agent: codingAgentSchema.optional(),
   sort: sessionSortSchema.optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   /**
    * `false` leaves resolved sessions out, `true` keeps only them; absent, both.
    * The two literals, parsed as themselves: `z.coerce.boolean()` would read

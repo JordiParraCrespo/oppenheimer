@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { paginationSchema } from '../schemas/pagination.schema.js';
 import { armWidth, FLAG_BUCKETS } from './evaluate.js';
-import { FLAG_ATTRIBUTES, FLAG_OPERATORS } from './types.js';
+import { FLAG_ATTRIBUTES, FLAG_OPERATORS, FLAG_PLATFORMS } from './types.js';
 
 /**
  * Write schemas for flag targeting and segments. Shape only: whether a served
@@ -15,6 +15,16 @@ export const MAX_CONDITION_VALUES = 500;
 /** A segment is where long ID lists live, so it may hold more. */
 export const MAX_SEGMENT_CONDITION_VALUES = 10_000;
 export const MAX_FLAG_RULES = 50;
+/** The most conditions a rule or a segment holds. */
+export const MAX_FLAG_CONDITIONS = 20;
+
+/** The longest key of a flag or a segment, as the audit trail names either. */
+export const FLAG_KEY_MAX = 64;
+export const FLAG_SEGMENT_NAME_MAX = 100;
+/** The longest description of a rule or a segment. */
+export const FLAG_DESCRIPTION_MAX = 255;
+/** The longest version a client says it is. */
+export const FLAG_APP_VERSION_MAX = 32;
 
 const conditionValues = (max: number) => z.array(z.string().min(1).max(320)).min(1).max(max);
 
@@ -71,8 +81,8 @@ export const flagRuleSchema = z.object({
     .min(1)
     .max(64)
     .regex(/^[a-zA-Z0-9_-]+$/),
-  description: z.string().max(255).optional(),
-  conditions: z.array(flagConditionSchema).max(20),
+  description: z.string().max(FLAG_DESCRIPTION_MAX).optional(),
+  conditions: z.array(flagConditionSchema).max(MAX_FLAG_CONDITIONS),
   serve: flagServeSchema,
 });
 
@@ -101,21 +111,21 @@ export const toggleFeatureFlagSchema = z.object({
 export const flagSegmentKeySchema = z
   .string()
   .min(2)
-  .max(64)
+  .max(FLAG_KEY_MAX)
   .regex(/^[a-z0-9][a-z0-9_-]*$/);
 
 export const createFlagSegmentSchema = z.object({
   key: flagSegmentKeySchema,
-  name: z.string().trim().min(1).max(100),
-  description: z.string().max(255).optional(),
-  conditions: z.array(segmentConditionSchema).min(1).max(20),
+  name: z.string().trim().min(1).max(FLAG_SEGMENT_NAME_MAX),
+  description: z.string().max(FLAG_DESCRIPTION_MAX).optional(),
+  conditions: z.array(segmentConditionSchema).min(1).max(MAX_FLAG_CONDITIONS),
   comment: changeComment,
 });
 
 export const updateFlagSegmentSchema = z.object({
-  name: z.string().trim().min(1).max(100).optional(),
-  description: z.string().max(255).nullable().optional(),
-  conditions: z.array(segmentConditionSchema).min(1).max(20).optional(),
+  name: z.string().trim().min(1).max(FLAG_SEGMENT_NAME_MAX).optional(),
+  description: z.string().max(FLAG_DESCRIPTION_MAX).nullable().optional(),
+  conditions: z.array(segmentConditionSchema).min(1).max(MAX_FLAG_CONDITIONS).optional(),
   comment: changeComment,
 });
 
@@ -131,7 +141,7 @@ export const deleteFlagSegmentSchema = z.object({
  */
 export const clientFlagContextSchema = z.object({
   platform: z.enum(['web', 'ios', 'android']).optional(),
-  appVersion: z.string().max(32).optional(),
+  appVersion: z.string().max(FLAG_APP_VERSION_MAX).optional(),
 });
 
 /** Context a caller may ask the control plane to evaluate a flag against ("explain"). */
@@ -140,14 +150,14 @@ export const evaluateFeatureFlagSchema = z.object({
   organizationId: z.string().max(64).optional(),
   email: z.string().max(320).optional(),
   platformRole: z.string().max(64).optional(),
-  platform: z.enum(['web', 'ios', 'android', 'server']).optional(),
-  appVersion: z.string().max(32).optional(),
+  platform: z.enum(FLAG_PLATFORMS).optional(),
+  appVersion: z.string().max(FLAG_APP_VERSION_MAX).optional(),
 });
 
 /** Filters for the audit trail. Omitting both lists every change, newest first. */
 export const findFlagChangesSchema = paginationSchema.extend({
   subjectType: z.enum(['flag', 'segment']).optional(),
-  subjectKey: z.string().max(64).optional(),
+  subjectKey: z.string().max(FLAG_KEY_MAX).optional(),
 });
 
 export type UpdateFeatureFlagInput = z.infer<typeof updateFeatureFlagSchema>;

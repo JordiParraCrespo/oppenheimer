@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   codingAgentSchema,
   displayNameSchema,
@@ -151,7 +152,7 @@ export const listProjectsQuerySchema = z.object({
       z.array(z.string().trim().guid()).min(1).max(PROJECT_IDS_MAX),
     )
     .optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   limit: z.coerce
     .number<number>()
     .int()

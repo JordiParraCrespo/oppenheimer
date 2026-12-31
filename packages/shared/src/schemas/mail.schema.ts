@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { googleRedirectFields } from './google-redirect.schema.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
@@ -9,6 +11,9 @@ export const GMAIL_ACCOUNTS_MAX = 5;
 
 /** What a person calls one of their Gmail accounts: "Personal", "Work". */
 export const GMAIL_LABEL_MAX = 64;
+
+/** The longest line a mail's header may be, by RFC 5322: a longer subject cannot be sent whole. */
+export const MAIL_SUBJECT_MAX = 998;
 
 /** Why the minute's poll last failed to read a watched account (`gmail_watch_check`). */
 export const GMAIL_WATCH_FAILURES = ['disconnected', 'rate_limited', 'unavailable'] as const;
@@ -42,8 +47,7 @@ export type StartGmailConnectionDto = z.infer<typeof startGmailConnectionSchema>
 
 /** `POST /mail/gmail/connection`: what Google put on the redirect. */
 export const connectGmailSchema = z.object({
-  code: z.string().min(1).max(2048),
-  state: z.string().min(1).max(256),
+  ...googleRedirectFields,
 });
 
 export type ConnectGmailDto = z.infer<typeof connectGmailSchema>;
@@ -73,7 +77,7 @@ export const findScheduledMailSchema = z.object({
     .min(1)
     .max(SCHEDULED_MAIL_PAGE_MAX)
     .default(SCHEDULED_MAIL_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 export type FindScheduledMailDto = z.infer<typeof findScheduledMailSchema>;
 
@@ -160,7 +164,7 @@ export const mailPlanSchema = z.object({
   bcc: z.array(z.string()).max(MAIL_RECIPIENTS_MAX),
   /** The recipients came from the message answered, not from the call. */
   recipientsFromMail: z.boolean(),
-  subject: z.string().max(998),
+  subject: z.string().max(MAIL_SUBJECT_MAX),
   /** What the bot wrote, in light markdown; the quoted original and the signature are added when sent. */
   body: z.string().max(MAIL_PLAN_BODY_MAX),
   /** The alias's Gmail signature goes below the body. */

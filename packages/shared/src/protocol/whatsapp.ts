@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { WHATSAPP_CHAT_ID_MAX, WHATSAPP_CHAT_KINDS } from '../schemas/whatsapp.schema.js';
 import { wireInstant } from './formats.js';
-import { commandIdSchema } from './primitives.js';
+import { REASON_MAX_CHARS } from './free-text.js';
+import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
 
 /**
  * WhatsApp on the link: the messages behind the `whatsapp` capability. A runner
@@ -28,8 +30,14 @@ export const WHATSAPP_TEXT_MAX_CHARS = 8_000;
  */
 export const WHATSAPP_MENTIONS_MAX = 64;
 
+/** The longest id WhatsApp gives a message. */
+export const WHATSAPP_MESSAGE_ID_MAX_CHARS = 128;
+
+/** The longest text a pairing QR code holds. */
+export const WHATSAPP_QR_MAX_CHARS = 1024;
+
 /** A WhatsApp JID (`34600111222@s.whatsapp.net`, `1203…@g.us`). A fresh schema per use. */
-const jid = () => z.string().min(3).max(128);
+const jid = () => z.string().min(3).max(WHATSAPP_CHAT_ID_MAX);
 
 /** A name WhatsApp gives a chat or a person: a push name, a contact, a group subject. */
 const displayName = () => z.string().min(1).max(200);
@@ -84,7 +92,7 @@ export const whatsappStateSchema = z.object({
   type: z.literal('whatsapp.state'),
   state: z.enum(WHATSAPP_DEVICE_STATES),
   /** The QR code's text while `pairing`, which the console draws. */
-  qr: z.string().min(1).max(1024).optional(),
+  qr: z.string().min(1).max(WHATSAPP_QR_MAX_CHARS).optional(),
   /** When `qr` stops being valid. */
   qrExpiresAt: wireInstant().optional(),
   /** The paired number's JID, once paired. */
@@ -92,7 +100,7 @@ export const whatsappStateSchema = z.object({
   /** The paired account's own WhatsApp name, once known. */
   name: displayName().optional(),
   /** Why the device is `logged_out` or `unlinked`, in the runner's words. */
-  reason: z.string().max(200).optional(),
+  reason: z.string().max(REASON_MAX_CHARS).optional(),
 });
 
 export type WhatsappStateMessage = z.infer<typeof whatsappStateSchema>;
@@ -120,11 +128,11 @@ export type WhatsappMediaKind = (typeof WHATSAPP_MEDIA_KINDS)[number];
  */
 export const whatsappInboundSchema = z.object({
   /** The runner's outbox key for it, which `whatsapp.ack` names. */
-  key: z.string().min(1).max(256),
+  key: z.string().min(1).max(OUTBOX_KEY_MAX_CHARS),
   /** WhatsApp's message id, unique within its chat. */
-  id: z.string().min(1).max(128),
+  id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS),
   chatId: jid(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   /** The group's subject, or the other person's name in a direct chat. */
   chatName: displayName().optional(),
   senderId: jid(),
@@ -134,7 +142,7 @@ export const whatsappInboundSchema = z.object({
   text: z.string().max(WHATSAPP_TEXT_MAX_CHARS),
   media: z.enum(WHATSAPP_MEDIA_KINDS).optional(),
   /** The message it replies to, when it quotes one. */
-  quotedId: z.string().min(1).max(128).optional(),
+  quotedId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS).optional(),
   /**
    * Who wrote the message `quotedId` names, by phone number when the runner
    * knows it, as `senderId` is. A reply to the linked number is one of the
@@ -178,7 +186,7 @@ export const WHATSAPP_CHATS_BATCH_MAX = 500;
 /** One chat the number can be reached in, as its device knows it before any message. */
 export const whatsappKnownChatSchema = z.object({
   chatId: jid(),
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
   /** The group's subject, or the contact's name as the phone saved it or WhatsApp shows it. */
   chatName: displayName().optional(),
 });
@@ -233,7 +241,10 @@ export type WhatsappIdentitiesMessage = z.infer<typeof whatsappIdentitiesSchema>
 /** The control plane stored these messages; the runner forgets them. */
 export const whatsappAckSchema = z.object({
   type: z.literal('whatsapp.ack'),
-  keys: z.array(z.string().min(1).max(256)).min(1).max(WHATSAPP_BATCH_MAX_MESSAGES),
+  keys: z
+    .array(z.string().min(1).max(OUTBOX_KEY_MAX_CHARS))
+    .min(1)
+    .max(WHATSAPP_BATCH_MAX_MESSAGES),
 });
 
 export type WhatsappAckMessage = z.infer<typeof whatsappAckSchema>;
@@ -256,7 +267,7 @@ export const whatsappSendSchema = z.object({
    */
   replyTo: z
     .object({
-      id: z.string().min(1).max(128),
+      id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS),
       senderId: jid(),
     })
     .optional(),
@@ -284,7 +295,7 @@ export const whatsappReactSchema = z.object({
   commandId: commandIdSchema,
   chatId: jid(),
   /** The message reacted to: its WhatsApp id and who wrote it. */
-  messageId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS),
   senderId: jid(),
   emoji: z.string().max(WHATSAPP_REACTION_MAX),
 });
@@ -295,7 +306,7 @@ export type WhatsappReactMessage = z.infer<typeof whatsappReactSchema>;
 export const whatsappSentSchema = z.object({
   type: z.literal('whatsapp.sent'),
   commandId: commandIdSchema,
-  id: z.string().min(1).max(128),
+  id: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS),
   sentAt: wireInstant(),
 });
 
@@ -308,6 +319,9 @@ export type WhatsappSentMessage = z.infer<typeof whatsappSentSchema>;
  * and more; a longer one is refused (`WA_006`) rather than split.
  */
 export const WHATSAPP_VOICE_NOTE_MAX_BYTES = 352 * 1024;
+
+/** The longest MIME type of a voice note or an image, its codecs included. */
+export const WHATSAPP_MIMETYPE_MAX_CHARS = 128;
 
 /** What `whatsapp.media.get` asks for: a voice note to hear, or an image to see. */
 export const WHATSAPP_MEDIA_GET_KINDS = ['voice', 'image'] as const;
@@ -339,7 +353,7 @@ export const whatsappMediaGetSchema = z.object({
   commandId: commandIdSchema,
   chatId: jid(),
   /** WhatsApp's id of the media's message. */
-  messageId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(WHATSAPP_MESSAGE_ID_MAX_CHARS),
   /** What is asked for; absent is a voice note, as before images were. */
   kind: z.enum(WHATSAPP_MEDIA_GET_KINDS).optional(),
 });
@@ -357,7 +371,7 @@ export const whatsappMediaSchema = z.object({
   type: z.literal('whatsapp.media'),
   commandId: commandIdSchema,
   /** Its MIME type: `audio/ogg; codecs=opus` for a voice note, `image/jpeg` for most images. */
-  mimetype: z.string().min(1).max(128),
+  mimetype: z.string().min(1).max(WHATSAPP_MIMETYPE_MAX_CHARS),
   /** The bytes, base64. */
   data: z
     .string()
@@ -391,7 +405,7 @@ export const whatsappSendVoiceSchema = z.object({
   commandId: commandIdSchema,
   chatId: jid(),
   /** The audio's MIME type: `audio/ogg; codecs=opus`, the one WhatsApp plays as a voice note. */
-  mimetype: z.string().min(1).max(128),
+  mimetype: z.string().min(1).max(WHATSAPP_MIMETYPE_MAX_CHARS),
   /** The bytes, base64. */
   data: z
     .string()
