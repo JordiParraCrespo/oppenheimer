@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view';
 import { BotSkillEntity } from '@oppenheimer/frontend-consumer';
-import { activeAccountStore } from '@oppenheimer/frontend-core';
+import { AppError, activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -236,6 +236,16 @@ describe('a skill as a file', () => {
     expect(screen.getByText(saved(4))).toBeTruthy();
   });
 
+  it('says that it was deleted when a save finds it gone, and keeps the text to copy', async () => {
+    await open();
+    type(' Mine.');
+    rows = [];
+    refuses = new AppError({ code: 'BOTS_038', message: 'Not found' }, { status: 404 });
+    press(SAVE);
+    expect(await screen.findByText('bots.chat.file.skill.goneWithDraft')).toBeTruthy();
+    expect(text()).toContain('Mine.');
+  });
+
   // What breaks this: a Reload that only waited, or failed, taken for the file as it is now.
   it.each(['down', 'offline'])('keeps what was typed when Reload finds the API %s', async (how) => {
     await open();
@@ -440,15 +450,18 @@ describe('a new skill', () => {
 
   it('says what to write when it is saved as it opened, and no more once taken back', async () => {
     await open('skill:new');
-    const more = () => screen.getByRole('button', { name: 'bots.chat.file.more' });
-    expect(more()).toHaveProperty('disabled', true);
+    press('bots.chat.file.more');
+    const discard = await screen.findByRole('menuitem', { name: /discard/ });
+    expect(discard.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(discard, { key: 'Escape' });
     press(SAVE);
     expect(await screen.findByText('bots.chat.file.skill.missing.name')).toBeTruthy();
     type('Read it.');
-    expect(more()).toHaveProperty('disabled', false);
     press(SAVE);
     await pick('menuitem', /discard/);
     expect(screen.queryByText('bots.chat.file.skill.missing.name')).toBeNull();
+    const more = screen.getByRole('button', { name: 'bots.chat.file.more' });
+    await waitFor(() => expect(document.activeElement).toBe(more));
     expect(added).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { AppError } from '@oppenheimer/frontend-core';
 import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
   type UseMutationOptions,
@@ -151,6 +152,11 @@ export function useBotSkillSave(id: string, skillId: string | null) {
           skills && [...skills.filter((skill) => skill.id !== saved.id), saved].sort(byName),
       );
       void queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) });
+    },
+    // Deleted elsewhere: the list says so where the file is open.
+    onError: (error) => {
+      if (error instanceof AppError && error.status === 404)
+        void queryClient.invalidateQueries({ queryKey: botsKeys.skills(id) });
     },
   });
   const saving = useIsMutating({ mutationKey }) > 0;

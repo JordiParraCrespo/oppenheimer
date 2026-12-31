@@ -98,9 +98,11 @@ export function BotSkillFile({
           botName={botName}
           restoring={care.restoring}
           onRestore={() => {
+            const pressed = document.activeElement;
             care.change({ archived: false }, () => {
-              // What was pressed goes with the note; whoever types meanwhile is left alone.
-              if (document.activeElement === document.body) menu.current?.focus();
+              // What was pressed goes with the note, or is about to; whoever types meanwhile is left alone.
+              const now = document.activeElement;
+              if (now === document.body || now === pressed) menu.current?.focus();
             });
           }}
         />

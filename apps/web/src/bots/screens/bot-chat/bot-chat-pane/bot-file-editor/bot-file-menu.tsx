@@ -26,7 +26,6 @@ export function BotFileMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        disabled={!onDiscard && !children}
         render={
           <IconButton
             ref={trigger}
@@ -39,12 +38,12 @@ export function BotFileMenu({
         <Ellipsis className="size-4.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        {onDiscard ? (
-          <>
-            <DropdownMenuItem onClick={onDiscard}>{t('bots.chat.file.discard')}</DropdownMenuItem>
-            {children ? <DropdownMenuSeparator /> : null}
-          </>
+        {onDiscard || !children ? (
+          <DropdownMenuItem disabled={!onDiscard} onClick={onDiscard}>
+            {t('bots.chat.file.discard')}
+          </DropdownMenuItem>
         ) : null}
+        {onDiscard && children ? <DropdownMenuSeparator /> : null}
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
