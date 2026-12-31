@@ -232,24 +232,36 @@ export async function lockWorkspaceFiring(
 }
 
 /**
- * Take a host's dispatch lock for the rest of the caller's transaction.
+ * Take the dispatch locks of an automation and of the host its run would start
+ * on, for the rest of the caller's transaction.
  *
  * The firing lock above keeps two firings from taking the same hourly slot.
  * This is its counterpart one step later: the overlap and capacity guards
- * count what is live on a host, and without a lock every dispatch the queue
- * runs at once reads the same count and every one of them passes. Measured, a
- * cap of one live run per automation let four through — the processor's
- * concurrency, exactly.
+ * count what is live, and without a lock every dispatch the queue runs at once
+ * reads the same count and every one of them passes. Measured, a cap of one
+ * live run per automation let four through — the processor's concurrency,
+ * exactly.
  *
- * The host is the scope because `liveRunsPerHost` is the host-wide guard and a
- * run carries its revision's host, so two runs that could contend always share
- * one. Dispatch to other hosts is untouched. Same namespaced, transaction
- * scoped advisory lock, for the same reasons written above it.
+ * The host's is for `liveRunsPerHost`, which is the machine's. The
+ * automation's own is for overlap, which the host's cannot hold alone: an
+ * automation moved between two of its runs starts them in different places, and
+ * one in the cloud has no host. The automation's is always taken first, so two
+ * dispatches never wait for each other. Same namespaced, transaction scoped
+ * advisory lock, for the same reasons written above it.
  */
-export async function lockHostDispatch(manager: EntityManager, hostId: string): Promise<void> {
+async function lockDispatch(
+  manager: EntityManager,
+  automationId: string,
+  hostId: string | null,
+): Promise<void> {
+  await takeDispatchLock(manager, `automation:${automationId}`);
+  if (hostId) await takeDispatchLock(manager, hostId);
+}
+
+async function takeDispatchLock(manager: EntityManager, subject: string): Promise<void> {
   await manager.query(
     `SELECT pg_advisory_xact_lock(hashtext('automation-dispatch:' || $1::text))`,
-    [hostId],
+    [subject],
   );
 }
 
@@ -553,8 +565,12 @@ export class AutomationRunRepository
    * `claimFloor` is how fresh a claim has to be to count, which is what makes a
    * process dying between the claim and the session self-correcting.
    *
-   * Nothing here leaves the process, so the lock is held for one count and one
-   * update.
+   * Another run of the automation, live or claimed, refuses the slot whichever
+   * overlap policy it has: both keep two from running at once, and differ only
+   * in what `overlapGuard` then does with the one refused.
+   *
+   * Nothing here leaves the process, so the locks are held for one count and
+   * one update.
    */
   async claimSlot(params: {
     revisionId: string;
@@ -562,14 +578,12 @@ export class AutomationRunRepository
     automationId: string;
     hostId: string | null;
     liveRunsPerHost: number;
-    overlap: string;
     liveSince: Date;
     claimFloor: Date;
     now: Date;
   }): Promise<boolean> {
     return this.outbox.transaction(async (manager) => {
-      // With no host, the runs that could contend are the automation's own.
-      await lockHostDispatch(manager, params.hostId ?? `automation:${params.automationId}`);
+      await lockDispatch(manager, params.automationId, params.hostId);
       // Each arm names its outcome, which is what lets Postgres answer it from
       // IDX_automation_run_dispatched and IDX_automation_run_claimed instead of
       // reading every run ever kept, under the host's lock. A run is dispatched
@@ -591,7 +605,7 @@ export class AutomationRunRepository
             AND ${countable}`,
         [params.automationId, params.hostId, params.runId, params.liveSince, params.claimFloor],
       );
-      if (params.overlap === 'skip' && Number(counts.automation) > 0) return false;
+      if (Number(counts.automation) > 0) return false;
       if (Number(counts.host) >= params.liveRunsPerHost) return false;
 
       // Two jobs for one run can both have read it before either claimed it. A

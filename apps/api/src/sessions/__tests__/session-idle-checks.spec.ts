@@ -1,7 +1,5 @@
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SessionIdleChecksPort } from '../application/activity/session-idle-checks.port';
 import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
   SessionInteractionResolver,
@@ -18,6 +16,7 @@ import { SessionUnattendedDomainEvent } from '../domain/events/session-unattende
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
+import { sessionIdleChecksFake } from './sessions-ports.spec-support';
 
 function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]> = []) {
   const now = Date.now();
@@ -60,10 +59,11 @@ describe('CheckSessionIdleCommandHandler', () => {
     const sessions = workSessionRepositoryFake({
       findOneByIdForMachine: async () => (session ? Some(session) : None),
     });
-    const events = new EventEmitter2();
-    vi.spyOn(events, 'emitAsync').mockResolvedValue([]);
-    const idleChecks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
-    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events, afterMinutes);
+    const idleChecks = sessionIdleChecksFake({
+      schedule: async () => undefined,
+      announce: async () => undefined,
+    });
+    const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, afterMinutes);
     const fired = await handler.execute(
       new CheckSessionIdleCommand({
         sessionId: session?.id ?? 'none',
@@ -71,18 +71,17 @@ describe('CheckSessionIdleCommandHandler', () => {
         activitySeq,
       }),
     );
-    return { fired, events, idleChecks };
+    return { fired, idleChecks };
   }
 
-  it('emits SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
+  it('announces SessionUnattendedDomainEvent when the session is still quiet at the scheduled epoch', async () => {
     const session = liveSession(11);
-    const { fired, events, idleChecks } = await runCheck(session);
+    const { fired, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(true);
     expect(idleChecks.schedule).not.toHaveBeenCalled();
-    expect(events.emitAsync).toHaveBeenCalledTimes(1);
-    const [eventName, payload] = vi.mocked(events.emitAsync).mock.calls[0];
-    expect(eventName).toBe(SessionUnattendedDomainEvent.name);
+    expect(idleChecks.announce).toHaveBeenCalledTimes(1);
+    const [payload] = idleChecks.announce.mock.calls[0];
     expect(payload).toBeInstanceOf(SessionUnattendedDomainEvent);
     expect(payload).toMatchObject({
       aggregateId: session.id,
@@ -95,11 +94,11 @@ describe('CheckSessionIdleCommandHandler', () => {
     const session = liveSession(40, [
       [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, new Date(Date.now() - 5 * 60_000)],
     ]);
-    const { fired, events, idleChecks } = await runCheck(session);
+    const { fired, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(false);
     expect(idleChecks.schedule).not.toHaveBeenCalled();
-    expect(events.emitAsync).not.toHaveBeenCalled();
+    expect(idleChecks.announce).not.toHaveBeenCalled();
   });
 
   // Regression: when Postgres's clock leads the worker's clock by even a few ms,
@@ -108,12 +107,12 @@ describe('CheckSessionIdleCommandHandler', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
     const session = liveSession(9.95);
-    const { fired, events, idleChecks } = await runCheck(session);
+    const { fired, idleChecks } = await runCheck(session);
 
     expect(fired).toBe(false);
-    expect(events.emitAsync).not.toHaveBeenCalled();
+    expect(idleChecks.announce).not.toHaveBeenCalled();
     expect(idleChecks.schedule).toHaveBeenCalledTimes(1);
-    const [check, retryAt] = vi.mocked(idleChecks.schedule).mock.calls[0];
+    const [check, retryAt] = idleChecks.schedule.mock.calls[0];
     expect(check).toEqual({
       sessionId: session.id,
       organizationId: session.organizationId,
@@ -130,11 +129,11 @@ describe('CheckSessionIdleCommandHandler', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
     const session = liveSession(11);
-    const { fired, events, idleChecks } = await runCheck(session, 2, 30);
+    const { fired, idleChecks } = await runCheck(session, 2, 30);
 
     expect(fired).toBe(false);
-    expect(events.emitAsync).not.toHaveBeenCalled();
-    const [, retryAt] = vi.mocked(idleChecks.schedule).mock.calls[0];
+    expect(idleChecks.announce).not.toHaveBeenCalled();
+    const [, retryAt] = idleChecks.schedule.mock.calls[0];
     const dueAt = (session.lastActivityAt?.getTime() ?? 0) + 30 * 60_000;
     expect(retryAt.getTime()).toBeGreaterThan(dueAt);
     expect(retryAt.getTime()).toBeLessThanOrEqual(dueAt + 2_000);
@@ -144,14 +143,14 @@ describe('CheckSessionIdleCommandHandler', () => {
     const missing = await runCheck(null);
     expect(missing.fired).toBe(false);
     expect(missing.idleChecks.schedule).not.toHaveBeenCalled();
-    expect(missing.events.emitAsync).not.toHaveBeenCalled();
+    expect(missing.idleChecks.announce).not.toHaveBeenCalled();
 
     const stopped = await runCheck(
       liveSession(45, [[SESSION_EVENT_KINDS.STOPPED, {}, new Date()]]),
     );
     expect(stopped.fired).toBe(false);
     expect(stopped.idleChecks.schedule).not.toHaveBeenCalled();
-    expect(stopped.events.emitAsync).not.toHaveBeenCalled();
+    expect(stopped.idleChecks.announce).not.toHaveBeenCalled();
   });
 });
 
@@ -177,7 +176,7 @@ describe('SessionCloudActivityDomainEventHandler', () => {
 
 describe('SessionIdleCheckScheduledDomainEventHandler', () => {
   it('schedules the check for the start of the quiet period plus the configured threshold', async () => {
-    const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
+    const checks = sessionIdleChecksFake({ schedule: async () => undefined });
     const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 25);
     const quietSince = new Date('2026-12-03T18:00:00.000Z');
     const event = new SessionIdleCheckScheduledDomainEvent({
@@ -198,7 +197,7 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
   // Regression: an outbox row staged before the deploy has only `dueAt`; reading it as
   // `quietSince` gave NaN and dropped the check, so the reminder was never pushed.
   it('still schedules an event staged before quietSince existed, at its dueAt', async () => {
-    const checks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
+    const checks = sessionIdleChecksFake({ schedule: async () => undefined });
     const handler = new SessionIdleCheckScheduledDomainEventHandler(checks, 10);
     await handler.handle({
       aggregateId: 's1',

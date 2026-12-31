@@ -255,7 +255,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.appendLines(organizationId, cloudId, 0, ['{"hook":0}', '{"hook":1}'])).toBe(
         2,
       );
-      expect(await chat.findSource(cloudId)).toBe('hook');
+      expect(await chat.findSource(organizationId, cloudId)).toBe('hook');
 
       const first = [
         { id: 'e1', line: entry('e1', 'Fix the login page') },
@@ -277,8 +277,8 @@ describe('sessions: cloud chat replies (integration)', () => {
           1,
         ),
       ).toBe(1);
-      expect(await chat.findSource(cloudId)).toBe('browser');
-      const lines = await chat.findLines(cloudId, 0, 10);
+      expect(await chat.findSource(organizationId, cloudId)).toBe('browser');
+      const lines = await chat.findLines(organizationId, cloudId, 0, 10);
       expect(lines.map((each) => each.seq)).toEqual([0, 1, 2]);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(['e1', 'e2', 'e3']);
 
@@ -287,7 +287,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.appendLines(organizationId, cloudId, 2, ['{"hook":2}', '{"hook":3}'])).toBe(
         0,
       );
-      expect(await chat.findLines(cloudId, 0, 10)).toHaveLength(3);
+      expect(await chat.findLines(organizationId, cloudId, 0, 10)).toHaveLength(3);
     });
 
     it('keeps each event at its place in the log, whatever order and whichever browser sends it', async () => {
@@ -309,7 +309,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       // A running session's next event, sent as the log grows.
       expect(await chat.appendEvents(organizationId, cloudId, [event(402)], 401)).toBe(1);
 
-      const lines = await chat.findLines(cloudId, undefined, 1000);
+      const lines = await chat.findLines(organizationId, cloudId, undefined, 1000);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(
         stretch(1, 402).map((each) => each.id),
       );
@@ -321,11 +321,11 @@ describe('sessions: cloud chat replies (integration)', () => {
       // The log's first and newest events, at places 0 and 3: a reader at 4 has read 2.
       expect(await chat.appendEvents(organizationId, cloudId, [event(1)], 0)).toBe(1);
       expect(await chat.appendEvents(organizationId, cloudId, [event(4)], 3)).toBe(1);
-      expect(await chat.countLinesBefore(cloudId, 4)).toBe(2);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 4)).toBe(2);
       // Places 1 and 2 land below it: the count moves, the copy's start does not.
       expect(await chat.appendEvents(organizationId, cloudId, [event(2), event(3)], 1)).toBe(2);
-      expect(await chat.countLinesBefore(cloudId, 4)).toBe(4);
-      const lines = await chat.findLines(cloudId, undefined, 10);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 4)).toBe(4);
+      const lines = await chat.findLines(organizationId, cloudId, undefined, 10);
       expect(lines.map((each) => JSON.parse(each.line).uuid)).toEqual(['e1', 'e2', 'e3', 'e4']);
     });
 
@@ -340,7 +340,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         chat.appendEvents(organizationId, cloudId, batch(10), 10),
       ]);
       expect(a + b).toBe(30);
-      const seqs = (await chat.findLines(cloudId, 0, 100)).map((each) => each.seq);
+      const seqs = (await chat.findLines(organizationId, cloudId, 0, 100)).map((each) => each.seq);
       expect(seqs).toEqual(Array.from({ length: 30 }, (_, i) => i));
     });
 
@@ -458,6 +458,42 @@ describe('sessions: cloud chat replies (integration)', () => {
       expect(await chat.deferWakeWhileLeased(cloudId, reply.id)).toBeNull();
     });
 
+    it('reads one session’s lines and not another’s of the workspace, from the place asked for', async () => {
+      const other = await adopt();
+      const events = (...ids: string[]) => ids.map((id) => ({ id, line: entry(id, id) }));
+      await chat.appendEvents(organizationId, cloudId, events('e1', 'e2', 'e3'), 0);
+      await chat.appendEvents(organizationId, other.id, events('o1'), 0);
+      const uuids = (lines: { line: string }[]) => lines.map(({ line }) => JSON.parse(line).uuid);
+
+      expect(uuids(await chat.findLines(organizationId, cloudId, undefined, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(uuids(await chat.findLines(organizationId, cloudId, 1, 10))).toEqual(['e2', 'e3']);
+      expect(uuids(await chat.findLastLines(organizationId, cloudId, 10))).toEqual([
+        'e1',
+        'e2',
+        'e3',
+      ]);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 2)).toBe(2);
+    });
+
+    // What breaks this: a read by the session's id alone, which answers another
+    // workspace's chat to whoever learns the id.
+    it('answers nothing of a chat to another workspace', async () => {
+      await chat.appendEvents(organizationId, cloudId, [{ id: 'e1', line: entry('e1', 'x') }], 0);
+      const elsewhere = randomUUID();
+
+      expect(await chat.findSource(elsewhere, cloudId)).not.toBe('browser');
+      expect(await chat.findSource(organizationId, randomUUID())).not.toBe('browser');
+      expect(await chat.findLines(elsewhere, cloudId, undefined, 10)).toEqual([]);
+      expect(await chat.findLines(elsewhere, cloudId, 0, 10)).toEqual([]);
+      expect(await chat.findLastLines(elsewhere, cloudId, 10)).toEqual([]);
+      expect(await chat.countLinesBefore(elsewhere, cloudId, 10)).toBe(0);
+      expect(await chat.countLinesBefore(organizationId, cloudId, 10)).toBe(1);
+    });
+
     it('reads the end of a chat, in order, and how far it has gone', async () => {
       await chat.appendLines(
         organizationId,
@@ -466,7 +502,7 @@ describe('sessions: cloud chat replies (integration)', () => {
         Array.from({ length: 12 }, (_, index) => `{"n":${index}}`),
       );
       // Breaks if the namer reads the chat's start for its end, or its last lines out of order.
-      const last = await chat.findLastLines(cloudId, 3);
+      const last = await chat.findLastLines(organizationId, cloudId, 3);
       expect(last).toEqual([
         { seq: 9, line: '{"n":9}' },
         { seq: 10, line: '{"n":10}' },

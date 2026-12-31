@@ -89,6 +89,12 @@ export interface HostMetadataRepositoryPort {
   findTimeline(hostId: string, before: TimelineCursor | null, limit: number): Promise<TimelinePage>;
   /** Retention, one batch per call: networks unseen since `cutoff` and current for no host. */
   deleteNetworksUnseenSince(cutoff: Date, batch: number): Promise<number>;
+  /**
+   * Retention, one batch per call: the addresses in timeline entries that their host
+   * was last seen on before `cutoff`. The entries stay, with the place and the
+   * operator; answers how many entries changed.
+   */
+  clearTimelineAddressesUnseenSince(cutoff: Date, batch: number): Promise<number>;
   /** Retention, one batch per call: timeline entries that occurred before `cutoff`. */
   deleteTimelineBefore(cutoff: Date, batch: number): Promise<number>;
 }

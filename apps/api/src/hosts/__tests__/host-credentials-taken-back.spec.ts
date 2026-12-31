@@ -45,6 +45,37 @@ describe('PasswordResetUnpairsHostsDomainEventHandler', () => {
     );
     expect(host.unpairedAt).toEqual(NOW);
   });
+
+  // Regression: one machine that could not be unpaired left every one after it paired.
+  it('unpairs the other machines when one fails, and throws that failure for a redelivery', async () => {
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const broken = pairedHost('host-1', { issuedVerified: false });
+    const next = pairedHost('host-2', { issuedVerified: false });
+    const hosts = hostRepositoryFake({
+      findPairedIssuedUnverifiedBySystem: async () => [broken, next],
+      findOneByIdForMachine: async (id) => Some(id === broken.id ? broken : next),
+      save: async (entity) => {
+        if (entity.id === broken.id) throw new Error('the connection was lost');
+        return entity;
+      },
+    });
+
+    await expect(
+      new PasswordResetUnpairsHostsDomainEventHandler(
+        hostPairingTokenRepositoryFake({ revokeUnspentIssuedUnverified: async () => 0 }),
+        hosts,
+        clock(),
+      ).handle(
+        new PasswordResetDomainEvent({
+          aggregateId: 'user-1',
+          userId: 'user-1',
+          resetAt: '2026-12-01T09:00:00.000Z',
+        }),
+      ),
+    ).rejects.toThrow('the connection was lost');
+
+    expect(next.unpairedAt).toEqual(NOW);
+  });
 });
 
 describe('HostAccountErasure', () => {

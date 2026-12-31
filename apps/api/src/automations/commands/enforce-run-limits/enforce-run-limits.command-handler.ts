@@ -9,7 +9,6 @@ import { OwnerScopeResolver } from '../../application/runs/owner-scope.resolver'
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
-import type { AutomationEntity } from '../../domain/automation.entity';
 import { EnforceRunLimitsCommand } from './enforce-run-limits.command';
 
 /** No workspace may set a run limit below this; younger runs are not weighed. */
@@ -23,7 +22,9 @@ const ZOMBIE_GRACE = Duration.hours(1);
  * workspace's limit has its session **stopped** as the owner — the agent and
  * tmux end, the worktree stays, so the session can be restarted and the work
  * resumed. Stopping ends the live turn, so the run reads as cancelled and no
- * longer holds a place on its host.
+ * longer holds a place on its host. One that cannot be stopped does not hold
+ * back the rest; its failure is thrown after them, and the next minute's sweep
+ * finds it again.
  */
 @CommandHandler(EnforceRunLimitsCommand)
 export class EnforceRunLimitsCommandHandler
@@ -51,39 +52,43 @@ export class EnforceRunLimitsCommandHandler
     const limits = await this.limits.resolveMany([
       ...new Set(candidates.map((run) => run.organizationId)),
     ]);
-    const automationById = new Map<string, AutomationEntity | null>();
-    const scopeByOwner = new Map<string, AccessScope | null>();
-    let stopped = 0;
-    for (const run of candidates) {
+    const over = candidates.filter((run) => {
       const limit = limits.get(run.organizationId);
       // Every candidate's workspace was asked for just above.
-      if (!limit) continue;
+      if (!limit) return false;
       const liveFor = now.since(Time.fromDate(run.dispatchedAt));
-      if (liveFor.compareTo(Duration.seconds(limit.maxRunSeconds)) <= 0) continue;
-
-      let automation = automationById.get(run.automationId);
-      if (automation === undefined) {
-        const found = await this.automations.findOneByIdForSystem(run.automationId);
-        automation = found.isSome() ? found.unwrap() : null;
-        automationById.set(run.automationId, automation);
-      }
-      if (!automation) continue;
-      const ownerKey = `${run.organizationId}:${automation.ownerUserId}`;
-      let scope = scopeByOwner.get(ownerKey);
-      if (scope === undefined) {
-        scope = await this.owners.resolve(run.organizationId, automation.ownerUserId);
-        scopeByOwner.set(ownerKey, scope);
-      }
-      if (!scope) continue;
+      return liveFor.compareTo(Duration.seconds(limit.maxRunSeconds)) > 0;
+    });
+    const found = await this.automations.findManyByIdForSystem([
+      ...new Set(over.map((run) => run.automationId)),
+    ]);
+    const ownerByAutomation = new Map(found.map(({ id, ownerUserId }) => [id, ownerUserId]));
+    const scopeByOwner = new Map<string, AccessScope | null>();
+    let stopped = 0;
+    const failures: unknown[] = [];
+    for (const run of over) {
+      const ownerUserId = ownerByAutomation.get(run.automationId);
+      if (!ownerUserId) continue;
       try {
+        const ownerKey = `${run.organizationId}:${ownerUserId}`;
+        let scope = scopeByOwner.get(ownerKey);
+        if (scope === undefined) {
+          scope = await this.owners.resolve(run.organizationId, ownerUserId);
+          scopeByOwner.set(ownerKey, scope);
+        }
+        if (!scope) continue;
         await this.commandBus.execute(new StopSessionCommand({ scope, sessionId: run.sessionId }));
         stopped += 1;
       } catch (error) {
-        // Already closed, or no longer the owner's: nothing left to stop.
-        if (!(error instanceof AppError)) throw error;
-        this.logger.warn(runLimitStopFailedLog({ runId: run.runId, code: error.code }));
+        if (error instanceof AppError) {
+          // Already closed, or no longer the owner's: nothing left to stop.
+          this.logger.warn(runLimitStopFailedLog({ runId: run.runId, code: error.code }));
+        } else {
+          failures.push(error);
+        }
       }
     }
+    if (failures.length > 0) throw failures[0];
     return stopped;
   }
 }

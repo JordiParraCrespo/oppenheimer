@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
@@ -39,10 +38,10 @@ function setup(candidates: LiveRun[]) {
     async () => candidates,
   );
   const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
-  const findOneByIdForSystem = vi.fn(async (id: string) =>
-    id === 'gone' ? None : Some(sessionAutomation({}, id)),
+  const findManyByIdForSystem = vi.fn(async (ids: readonly string[]) =>
+    ids.filter((id) => id !== 'gone').map((id) => sessionAutomation({}, id)),
   );
-  const automations = automationRepositoryFake({ findOneByIdForSystem });
+  const automations = automationRepositoryFake({ findManyByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
     findMany: vi.fn(
@@ -51,7 +50,9 @@ function setup(candidates: LiveRun[]) {
     upsert: vi.fn(),
   };
   const config = new ConfigService({});
-  const resolve = vi.fn(async () => emptyScope('user-1', 'org-1'));
+  const resolve = vi.fn(async (_organizationId: string, _userId: string) =>
+    emptyScope('user-1', 'org-1'),
+  );
   const owners = ownerScopeResolverFake({ resolve });
   const execute = vi.fn(async () => undefined);
   const commandBus = commandBusFake(execute);
@@ -62,7 +63,7 @@ function setup(candidates: LiveRun[]) {
     owners,
     commandBus,
   );
-  return { handler, settings, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
+  return { handler, settings, findLiveDispatchedBefore, findManyByIdForSystem, resolve, execute };
 }
 
 describe('EnforceRunLimitsCommandHandler', () => {
@@ -76,8 +77,8 @@ describe('EnforceRunLimitsCommandHandler', () => {
     expect(batch).toBe(200);
   });
 
-  it('loads each automation and owner scope once, however many of its runs are over', async () => {
-    const { handler, findOneByIdForSystem, resolve, execute } = setup([
+  it('loads the automations in one read and each owner scope once, however many of its runs are over', async () => {
+    const { handler, findManyByIdForSystem, resolve, execute } = setup([
       live('run-1', 'automation-1', 2),
       live('run-2', 'automation-1', 3),
       live('run-3', 'gone', 2),
@@ -85,8 +86,28 @@ describe('EnforceRunLimitsCommandHandler', () => {
       live('run-5', 'automation-1', 0.5), // within its limit
     ]);
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
-    expect(findOneByIdForSystem).toHaveBeenCalledTimes(2);
-    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(findManyByIdForSystem.mock.calls).toEqual([[['automation-1', 'gone']]]);
+    expect(resolve.mock.calls).toEqual([['org-1', sessionAutomation().ownerUserId]]);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a run that is at its limit and not past it', async () => {
+    const { handler, execute } = setup([live('run-1', 'automation-1', 1)]);
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(0);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  // Regression: a stop that failed for any reason but a refusal ended the sweep.
+  it('stops the runs after one that fails, then throws that failure', async () => {
+    const { handler, execute } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'automation-1', 3),
+    ]);
+    execute.mockRejectedValueOnce(new Error('the relay went away'));
+
+    await expect(handler.execute(new EnforceRunLimitsCommand({ now }))).rejects.toThrow(
+      'the relay went away',
+    );
     expect(execute).toHaveBeenCalledTimes(2);
   });
 });

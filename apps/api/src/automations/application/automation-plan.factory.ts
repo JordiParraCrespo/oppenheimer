@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AutomationRepositoryInputDto, TriggerInputDto } from '@oppenheimer/shared';
 import { type AutomationPlace, automationPlaceFits } from '@oppenheimer/shared/automations';
 import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
@@ -9,8 +9,7 @@ import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import type { GmailConnectionEntity } from '../../mail/domain/gmail-connection.entity';
-import { MailErrors } from '../../mail/domain/mail.errors';
-import { FindGmailConnectionQuery } from '../../mail/queries/find-gmail-connection/find-gmail-connection.query';
+import { FindGmailConnectionsQuery } from '../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
 import {
@@ -117,24 +116,20 @@ export class AutomationPlanFactory {
    * and an active one: a routine never reads someone else's mailbox.
    */
   async assertMailAccounts(scope: AccessScope, inputs: readonly TriggerInputDto[]): Promise<void> {
-    for (const input of inputs) {
-      if (input.source !== 'gmail') continue;
-      const connection = await this.queryBus
-        .execute<FindGmailConnectionQuery, GmailConnectionEntity>(
-          new FindGmailConnectionQuery({ scope, id: input.connectionId }),
-        )
-        // Only "not yours or not there" is a refusal; any other failure surfaces as itself.
-        .catch((error: unknown) => {
-          if (error instanceof AppError && error.code === MailErrors.GMAIL_NOT_CONNECTED.code) {
-            return null;
-          }
-          throw error;
-        });
-      if (!connection?.isActive) {
-        throw new AutomationMailAccountUnavailableError({
-          detail: `No connected Gmail account of yours has the id ${input.connectionId}`,
-        });
-      }
+    const watched = inputs.flatMap((input) =>
+      input.source === 'gmail' ? [input.connectionId] : [],
+    );
+    if (watched.length === 0) return;
+    const own = await this.queryBus.execute<FindGmailConnectionsQuery, GmailConnectionEntity[]>(
+      new FindGmailConnectionsQuery({ scope }),
+    );
+    const active = new Set(own.filter(({ isActive }) => isActive).map(({ id }) => id));
+    // An id may be typed in capitals, and Postgres prints it in small letters.
+    const missing = watched.find((id) => !active.has(id.toLowerCase()));
+    if (missing) {
+      throw new AutomationMailAccountUnavailableError({
+        detail: `No connected Gmail account of yours has the id ${missing}`,
+      });
     }
   }
 

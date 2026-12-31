@@ -8332,7 +8332,7 @@
     },
     "/api/v1/hosts/{id}/timeline": {
       "get": {
-        "description": "Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept for 180 days.",
+        "description": "Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept for 180 days; an IP address leaves its entry 90 days after the host was last seen on it.",
         "operationId": "findHostTimeline",
         "parameters": [
           {
@@ -38425,7 +38425,7 @@
           "payload": {
             "type": "object",
             "additionalProperties": {},
-            "description": "`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks. `runner_updated`: `{ from, to }` versions."
+            "description": "`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks, each without its `ip` once the host has not been seen on it for 90 days. `runner_updated`: `{ from, to }` versions."
           },
           "occurredAt": {
             "type": "string",

@@ -1198,6 +1198,55 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
     });
 
+    // What breaks this: a column missing from the statement that writes the turns
+    // together, or one turn's value landing on another.
+    it('writes every turn one append moved, each with its own fields', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const from = (source: 'api' | 'runner', kind: string, payload: Record<string, unknown>) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source,
+        kind,
+        payload,
+      });
+      const sql = await statementsOf(() =>
+        repository.appendEvents(work, [
+          from('api', SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'First 🚀 "quoted"' }),
+          from('runner', TURN_EVENT_KINDS.ENDED, {
+            exitCode: 0,
+            costUsd: 0.25,
+            result: 'Done',
+            inputTokens: 1200,
+          }),
+          from('api', SESSION_EVENT_KINDS.PROMPT_SENT, { text: 'Second' }),
+        ]),
+      );
+      expect(
+        sql.filter((statement) => statement.includes('INSERT INTO "session_turn"')),
+      ).toHaveLength(1);
+
+      const stored = await dataSource.query(
+        `SELECT "state", "prompt", "exitCode", "costUsd", "startedAt", "endedAt"
+           FROM "session_turn" WHERE "sessionId" = $1 ORDER BY "seq"`,
+        [work.id],
+      );
+      expect(stored).toHaveLength(2);
+      expect(stored[0]).toMatchObject({
+        state: 'completed',
+        prompt: 'First 🚀 "quoted"',
+        exitCode: 0,
+        costUsd: '0.250000',
+        endedAt: expect.any(Date),
+      });
+      expect(stored[1]).toMatchObject({
+        prompt: 'Second',
+        exitCode: null,
+        costUsd: null,
+        endedAt: null,
+      });
+      expect(stored[1].state).not.toBe('completed');
+    });
+
     // What breaks this: a cost that overflows `numeric(12,6)` reaching the
     // insert, which rolls back the append and leaves the turn live for good.
     it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {

@@ -28,10 +28,6 @@ const NOT_RETRIED: Readonly<Record<string, NotRetried>> = {
     loss: 'accepted',
     why: 'The token is refused from its row on every request. The cached session it leaves behind expires within minutes, and the adapter already handles a failed eviction itself.',
   },
-  'PullRequestTouchedDomainEventHandler.handle:PullRequestTouchedDomainEvent': {
-    loss: 'accepted',
-    why: 'Every watched repository is reconciled with GitHub each `RECONCILE_INTERVAL_MS`, which exists to bring back what a webhook missed. The event is emitted in process, so an error would fail the webhook request instead of delivering it again.',
-  },
   'UserDeletedDomainEventHandler.handle:UserDeletedDomainEvent': {
     loss: 'accepted',
     why: 'It only logs. The command erased the account before the event was delivered.',

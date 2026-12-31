@@ -71,9 +71,9 @@ describe('reserving an automation run’s slot', () => {
     expect(repository).toContain(`run."outcome" = 'pending' AND run."claimedAt" >= $5`);
   });
 
-  it('takes the host lock before it counts, so two dispatches cannot both pass', () => {
+  it('takes its locks before it counts, so two dispatches cannot both pass', () => {
     const claim = repository.slice(repository.indexOf('async claimSlot'));
-    const lock = claim.indexOf('lockHostDispatch');
+    const lock = claim.indexOf('lockDispatch(manager');
     const count = claim.indexOf('SELECT\n           count(*)');
     expect(lock).toBeGreaterThan(-1);
     expect(count).toBeGreaterThan(-1);
@@ -156,7 +156,7 @@ describe('reserving an automation run’s slot', () => {
     },
   );
 
-  it('is namespaced per host, so other hosts dispatch in parallel', () => {
+  it('is namespaced per host and per automation, so others dispatch in parallel', () => {
     expect(repository).toContain(`hashtext('automation-dispatch:' || $1::text)`);
   });
 });

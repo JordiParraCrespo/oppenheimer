@@ -67,6 +67,7 @@ import {
   PULL_REQUEST_DIRECTORY,
   PULL_REQUEST_LISTINGS,
   PULL_REQUEST_READS,
+  PULL_REQUEST_TOUCHES,
   PULL_REQUEST_WRITES,
   REPOSITORY_ACCESS,
   USER_TOKEN_SEALER,
@@ -80,6 +81,7 @@ import { GithubPullsAdapter } from './infrastructure/github-pulls.adapter';
 import { GithubRestAdapter } from './infrastructure/github-rest.adapter';
 import { GithubTokensAdapter } from './infrastructure/github-tokens.adapter';
 import { mountGithubWebhookBodyParser } from './infrastructure/github-webhook-body.util';
+import { OutboxPullRequestTouchesAdapter } from './infrastructure/outbox-pull-request-touches.adapter';
 import { FindGithubLoginQueryHandler } from './queries/find-github-login/find-github-login.query-handler';
 import { FindGithubTokenQueryHandler } from './queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokenReadsHttpController } from './queries/find-github-token-reads/find-github-token-reads.http.controller';
@@ -182,6 +184,7 @@ const adapters: Provider[] = [
   { provide: PULL_REQUEST_LISTINGS, useClass: PullRequestListingResolver },
   { provide: PULL_REQUEST_READS, useClass: PullRequestReadResolver },
   { provide: PULL_REQUEST_WRITES, useClass: PullRequestWriteResolver },
+  { provide: PULL_REQUEST_TOUCHES, useClass: OutboxPullRequestTouchesAdapter },
   { provide: GITHUB_ISSUES, useClass: GithubIssuesAdapter },
   { provide: ISSUE_ACCESS, useClass: IssueAccessResolver },
   { provide: GITHUB_TOKEN_REPOSITORY, useClass: GithubTokenRepository },

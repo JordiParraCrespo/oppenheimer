@@ -9,8 +9,8 @@ import { CHECK_SESSION_IDLE_JOB } from './outbox-session-idle-checks.adapter';
 
 /**
  * Runs unattended checks staged on the outbox. Stale epochs are
- * no-ops inside `CheckSessionIdleCommandHandler`; a failed SSE publish throws
- * so BullMQ retries it.
+ * no-ops inside `CheckSessionIdleCommandHandler`. A check that fails throws, so
+ * BullMQ retries it; what it announces is the outbox's to deliver.
  */
 @Processor(QUEUE_NAMES.SESSION_IDLE_CHECKS)
 export class SessionIdleChecksProcessor extends WorkerHost {

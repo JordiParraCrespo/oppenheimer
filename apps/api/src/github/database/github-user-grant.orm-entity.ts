@@ -27,13 +27,13 @@ export class GithubUserGrantOrmEntity {
   @Column({ type: 'bytea' })
   accessTokenSealed!: Buffer;
 
-  @Column({ type: 'timestamptz', nullable: true })
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   accessExpiresAt!: Date | null;
 
   @Column({ type: 'bytea', nullable: true })
   refreshTokenSealed!: Buffer | null;
 
-  @Column({ type: 'timestamptz', nullable: true })
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   refreshExpiresAt!: Date | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
