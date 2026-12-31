@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_READS } from '../../../github/github.di-tokens';
@@ -26,6 +27,7 @@ export class FindPullRequestQueryHandler
     private readonly mapper: PullRequestResponseMapper,
     @Inject(CI_FINDING_REPOSITORY) private readonly findings: CiFindingRepositoryPort,
     private readonly findingMapper: CiFindingResponseMapper,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, address }: FindPullRequestQuery): Promise<PullRequestDetailResponseDto> {
@@ -39,7 +41,7 @@ export class FindPullRequestQueryHandler
       headSha: snapshot.pull.headSha,
     });
     return {
-      ...this.mapper.toDetail(snapshot, viewerLogin, new Date()),
+      ...this.mapper.toDetail(snapshot, viewerLogin, this.clock.now().toDate()),
       ciFindings: findings.map((finding) => this.findingMapper.toResponse(finding)),
     };
   }

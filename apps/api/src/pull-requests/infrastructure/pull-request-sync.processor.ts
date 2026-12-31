@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job, Queue } from 'bullmq';
 import { ClaimDueReconcilesCommand } from '../commands/claim-due-reconciles/claim-due-reconciles.command';
@@ -31,6 +32,7 @@ export class PullRequestSyncProcessor extends WorkerHost implements OnApplicatio
   constructor(
     private readonly commandBus: CommandBus,
     @InjectQueue(QUEUE_NAMES.PULL_REQUEST_SYNC) private readonly queue: Queue,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -45,7 +47,9 @@ export class PullRequestSyncProcessor extends WorkerHost implements OnApplicatio
 
   async process(job: Job): Promise<unknown> {
     if (job.name === TICK_JOB) {
-      return this.commandBus.execute(new ClaimDueReconcilesCommand({ now: new Date() }));
+      return this.commandBus.execute(
+        new ClaimDueReconcilesCommand({ now: this.clock.now().toDate() }),
+      );
     }
     if (job.name === RECONCILE_JOB) {
       const data = job.data as ReconcileJobData;

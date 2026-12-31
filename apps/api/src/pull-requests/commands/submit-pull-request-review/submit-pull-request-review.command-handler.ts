@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, loggedStack } from '@oppenheimer/backend-core';
+import { AppError, Clock, loggedStack } from '@oppenheimer/backend-core';
 import type { InstallationPullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 import type { PullRequestWritePort } from '../../../github/application/pull-requests/pull-request-write.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -46,6 +46,7 @@ export class SubmitPullRequestReviewCommandHandler
     private readonly pulls: PullRequestRepositoryPort,
     @Inject(PULL_REQUEST_SYNC_JOBS)
     private readonly jobs: PullRequestSyncJobsPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, address, review }: SubmitPullRequestReviewCommand): Promise<Submitted> {
@@ -67,8 +68,10 @@ export class SubmitPullRequestReviewCommandHandler
     merged: boolean,
   ): Promise<void> {
     try {
-      if (merged) await this.pulls.close(organizationId, app.githubRepoId, app.number, new Date());
-      else
+      if (merged) {
+        const mergedAt = this.clock.now().toDate();
+        await this.pulls.close(organizationId, app.githubRepoId, app.number, mergedAt);
+      } else
         await this.jobs.refresh(
           organizationId,
           app.githubRepoId,

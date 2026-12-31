@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { flagEvaluatorFake } from '../../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { artifactRepositoryFake } from '../../../__tests__/artifacts-ports.spec-support';
@@ -40,6 +40,8 @@ function artifact({
   });
 }
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
 function setup(
   reads: (ArtifactEntity | null)[],
   { won = true, off = [] as string[], stillOpen = true } = {},
@@ -57,6 +59,7 @@ function setup(
   const handler = new ShareArtifactCommandHandler(
     artifactRepositoryFake(artifacts),
     flagEvaluatorFake(flags),
+    new FakeClock(Time.fromDate(NOW)),
   );
   const share = (
     botId: string | null = null,
@@ -83,7 +86,10 @@ describe('ShareArtifactCommandHandler', () => {
 
     await share('bot-1', null, 'approval-1');
 
-    expect(artifacts.saveShare.mock.calls[0][0].shareApprovalIds).toEqual(['approval-1']);
+    expect(artifacts.saveShare.mock.calls[0][0]).toMatchObject({
+      shareApprovalIds: ['approval-1'],
+      sharedAt: NOW,
+    });
   });
 
   it('never reopens a link the person stopped when the same approval runs again', async () => {

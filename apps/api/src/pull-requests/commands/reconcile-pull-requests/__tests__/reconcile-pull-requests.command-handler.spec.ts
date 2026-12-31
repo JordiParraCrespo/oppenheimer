@@ -1,3 +1,4 @@
+import { systemClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   pullRequestDirectoryFake,
@@ -79,6 +80,7 @@ function setup(
     pullRequestRepositoryFake(pulls),
     pullRequestDirectoryFake(directory),
     new RepositoryWalkResolver(pullRequestListingFake(listings)),
+    systemClock,
   );
   const run = () =>
     handler.execute(new ReconcilePullRequestsCommand({ organizationId: ORG, githubRepoId: REPO }));
@@ -109,7 +111,7 @@ describe('reconciling a watched repository', () => {
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync).toMatchObject({ organizationId: ORG, githubRepoId: REPO, refusal: null });
     expect(sync.syncedAt).toBeInstanceOf(Date);
-    expect(sync.dueAt.getTime() - sync.syncedAt.getTime()).toBe(5 * 60_000);
+    expect(Time.fromDate(sync.dueAt).since(Time.fromDate(sync.syncedAt)).toMinutes()).toBe(5);
   });
 
   it('keeps a pull request the budget deferred, and comes back without calling it synced', async () => {
@@ -130,7 +132,7 @@ describe('reconciling a watched repository', () => {
     expect(input.sweepBefore).toBeNull();
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync.syncedAt).toBeUndefined();
-    expect(sync.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+    expect(Time.fromDate(sync.dueAt).since(Time.now()).toMinutes()).toBeLessThanOrEqual(1);
     // The listing ended; the one left is kept to fill, not listed again.
     expect(sync.walk).toEqual({ cursor: 'listed', startedAt: expect.any(Date), pending: [left] });
   });
@@ -191,7 +193,7 @@ describe('reconciling a watched repository', () => {
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync).toMatchObject({ refusal: 'rate_limited' });
     expect(sync.syncedAt).toBeUndefined();
-    expect(sync.dueAt.getTime() - Date.now()).toBeGreaterThan(10 * 60_000);
+    expect(Time.fromDate(sync.dueAt).since(Time.now()).toMinutes()).toBeGreaterThan(10);
   });
 
   it('clears the rows of a repository the reader can no longer reach, and says why instead of syncing', async () => {

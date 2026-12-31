@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { loggedStack } from '@oppenheimer/backend-core';
+import { Clock, loggedStack } from '@oppenheimer/backend-core';
 import type { PullRequestWritePort } from '../../../github/application/pull-requests/pull-request-write.port';
 import { PULL_REQUEST_WRITES } from '../../../github/github.di-tokens';
 import { requireApp } from '../../application/app-address.policy';
@@ -27,6 +27,7 @@ export class MergePullRequestCommandHandler
     private readonly writes: PullRequestWritePort,
     @Inject(PULL_REQUEST_REPOSITORY)
     private readonly pulls: PullRequestRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -39,7 +40,8 @@ export class MergePullRequestCommandHandler
     await this.writes.merge(scope, scope.userId, app, method, expectedHeadSha);
     if (!scope.organizationId) return;
     try {
-      await this.pulls.close(scope.organizationId, app.githubRepoId, app.number, new Date());
+      const mergedAt = this.clock.now().toDate();
+      await this.pulls.close(scope.organizationId, app.githubRepoId, app.number, mergedAt);
     } catch (error) {
       this.logger.warn(
         { message: 'A merged pull request was not closed in the queue', number: app.number },

@@ -68,7 +68,7 @@ describe('Artifact share (integration)', () => {
 
   it('keeps the approval that opened the link after the link is stopped', async () => {
     const page = await published();
-    page.share('6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b');
+    page.share('6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b', new Date());
     expect(await artifacts.saveShare(page, '6f0c2b1e-8d4a-4f7e-9c1a-2b3d4e5f6a7b')).toBe(true);
 
     const shared = await read(page.id);
@@ -85,14 +85,14 @@ describe('Artifact share (integration)', () => {
     const page = await published();
     // The retried job read the page while the first run's link was still open.
     const firstRun = await read(page.id);
-    firstRun.share(approvalId);
+    firstRun.share(approvalId, new Date());
     expect(await artifacts.saveShare(firstRun, approvalId)).toBe(true);
     const shared = await read(page.id);
     shared.unshare();
     expect(await artifacts.saveUnshare(shared)).toBe(true);
     // A copy that saw neither the share nor the stop, as a job racing them would.
     const retry = page;
-    retry.share(approvalId);
+    retry.share(approvalId, new Date());
 
     expect(await artifacts.saveShare(retry, approvalId)).toBe(false);
     expect((await read(page.id)).shareSlug).toBeNull();
@@ -101,7 +101,7 @@ describe('Artifact share (integration)', () => {
   it('lets another approval, or the person, share the page again', async () => {
     const first = randomUUID();
     const page = await published();
-    page.share(first);
+    page.share(first, new Date());
     expect(await artifacts.saveShare(page, first)).toBe(true);
     const shared = await read(page.id);
     shared.unshare();
@@ -109,7 +109,7 @@ describe('Artifact share (integration)', () => {
 
     const second = randomUUID();
     const again = await read(page.id);
-    again.share(second);
+    again.share(second, new Date());
     expect(await artifacts.saveShare(again, second)).toBe(true);
     const reshared = await read(page.id);
     expect(reshared.shareApprovalIds).toEqual([first, second]);
@@ -117,7 +117,7 @@ describe('Artifact share (integration)', () => {
     expect(await artifacts.saveUnshare(reshared)).toBe(true);
 
     const byThePerson = await read(page.id);
-    byThePerson.share(null);
+    byThePerson.share(null, new Date());
     expect(await artifacts.saveShare(byThePerson, null)).toBe(true);
     expect((await read(page.id)).shareSlug).not.toBeNull();
   });
@@ -126,14 +126,14 @@ describe('Artifact share (integration)', () => {
     const first = randomUUID();
     const page = await published();
     const stale = await read(page.id);
-    page.share(first);
+    page.share(first, new Date());
     expect(await artifacts.saveShare(page, first)).toBe(true);
     const shared = await read(page.id);
     shared.unshare();
     expect(await artifacts.saveUnshare(shared)).toBe(true);
     const second = randomUUID();
     const again = await read(page.id);
-    again.share(second);
+    again.share(second, new Date());
     expect(await artifacts.saveShare(again, second)).toBe(true);
     const reshared = await read(page.id);
     reshared.unshare();
@@ -142,7 +142,7 @@ describe('Artifact share (integration)', () => {
     // The first approval's job runs again, from a fresh read and from a stale one.
     const fresh = await read(page.id);
     expect(fresh.spentBy(first)).toBe(true);
-    stale.share(first);
+    stale.share(first, new Date());
     expect(await artifacts.saveShare(stale, first)).toBe(false);
     expect((await read(page.id)).shareSlug).toBeNull();
   });
@@ -150,7 +150,7 @@ describe('Artifact share (integration)', () => {
   it('keeps spent an approval that only got back the link already open', async () => {
     const approvalId = randomUUID();
     const page = await published();
-    page.share(null);
+    page.share(null, new Date());
     expect(await artifacts.saveShare(page, null)).toBe(true);
     const open = await read(page.id);
     expect(await artifacts.saveShareApproval(open, approvalId)).toBe(true);

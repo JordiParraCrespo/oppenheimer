@@ -79,6 +79,14 @@ describe('the analytics window', () => {
     expect(daysOf(window)).toEqual(['2026-12-06']);
   });
 
+  it('starts at local midnight a day whose clocks change after it, east of UTC', () => {
+    // Auckland goes from UTC+12 to UTC+13 at 02:00 on Sep 27 2026: at UTC's midnight
+    // the change is done, and at the local one, twelve hours before, it is not.
+    const window = analyticsWindow('today', new Date('2026-09-27T03:00:00Z'), 'Pacific/Auckland');
+    expect(window.from.toISOString()).toBe('2026-09-26T12:00:00.000Z');
+    expect(daysOf(window)).toEqual(['2026-09-27']);
+  });
+
   it('starts a day whose midnight the clocks skip at its first instant, not the evening before', () => {
     // Santiago jumps from 00:00 to 01:00 on Sep 6 2026 (UTC-4 to UTC-3), so
     // the day begins at 01:00 local, 04:00Z. Midnight read naively is 03:00Z,
