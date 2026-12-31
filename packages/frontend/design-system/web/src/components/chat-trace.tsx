@@ -64,6 +64,9 @@ const UNDER_WORDS = 'pl-5.5';
 /** Whether a step hangs on a group's rail, where the group's line already announces the work. */
 const OnRail = React.createContext(false);
 
+/** A note of more characters than fit in 96px keeps that much; a shorter one is as wide as it reads. */
+const NOTE_FLOOR_CHARS = 13;
+
 /** What a line says of its call, whether a step's or a group's. */
 type TraceFacts = {
   /** The line's glyph, drawn at 14px. */
@@ -82,8 +85,8 @@ type TraceFacts = {
  * A line's glyph, its words and its mono facts, on one baseline: mono a pixel
  * under the words reads as tall as them. The `meta` keeps its width beside a
  * long command. The `note` stops at 320px, its whole text the tooltip, and in
- * a narrower column gives way before the words do, down to its first few, so
- * it never pushes the line past its column or the words out of it. The cap is a length, not a share
+ * a narrower column shrinks well ahead of the words, down to 96px, so it never
+ * pushes the line past its column or the words out of it. The cap is a length, not a share
  * of the line: the line is as wide as its content, so a share would cut a
  * note that fits. A live line's words are a `status`, the clock outside it, so
  * a screen reader hears what started and not every second, and hears a group
@@ -102,7 +105,7 @@ function TraceLine({ icon, live = false, failed, meta, note, children }: TraceFa
         </span>
         {failed ? <span className="shrink-0 font-mono text-xs text-danger">{failed}</span> : null}
         {note ? (
-          <span title={note} className="min-w-24 max-w-80 shrink-9 truncate font-mono text-xs">
+          <span title={note} className={cn('max-w-80 shrink-9 truncate font-mono text-xs', note.length > NOTE_FLOOR_CHARS && 'min-w-24')}>
             {note}
           </span>
         ) : null}

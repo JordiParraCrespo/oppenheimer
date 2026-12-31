@@ -193,6 +193,21 @@ test('keeps Open session inside the chat beside a long task and a long reason', 
       allowedBy: REASON,
     },
   ]);
+  await insertBotActivity(bot.id, [
+    {
+      callId: 'b',
+      name: 'update_task',
+      input: {},
+      output: 'ok',
+      isError: false,
+      rateLimit: null,
+      outcome: null,
+      sessionId: null,
+      subagents: null,
+      mailDraft: null,
+      allowedBy: 'By you',
+    },
+  ]);
 
   await signInAs(page, owner.user);
   await page.goto(`/bots/${bot.id}`);
@@ -210,4 +225,9 @@ test('keeps Open session inside the chat beside a long task and a long reason', 
     return box ? box.scrollWidth - box.clientWidth : -1;
   });
   expect(wider).toBe(0);
+
+  // A short note is as wide as it reads: a gap after it would push its clock away.
+  const short = await page.getByTitle('By you', { exact: true }).boundingBox();
+  expect(short?.width ?? 0).toBeGreaterThan(20);
+  expect(short?.width ?? 0).toBeLessThan(60);
 });
