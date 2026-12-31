@@ -150,8 +150,8 @@ describe('SaveBotRoutineCommandHandler', () => {
     // names the account in small letters, never fired it.
     it('reads the accounts once for all its triggers, and stores an id typed in capitals as the mail read names it', async () => {
       const { routine, save, saveWith, execute } = setup(async () => [
-        { id: HELD, isActive: true },
-        { id: OTHER, isActive: true },
+        { connection: { id: HELD, isActive: true } },
+        { connection: { id: OTHER, isActive: true } },
       ]);
       await saveWith(gmail(HELD.toUpperCase(), OTHER), null);
       expect(execute).toHaveBeenCalledTimes(1);
@@ -165,10 +165,10 @@ describe('SaveBotRoutineCommandHandler', () => {
 
     it('refuses an account the owner does not hold, or one disconnected, and saves nothing', async () => {
       for (const own of [
-        [{ id: HELD, isActive: true }],
+        [{ connection: { id: HELD, isActive: true } }],
         [
-          { id: HELD, isActive: true },
-          { id: OTHER, isActive: false },
+          { connection: { id: HELD, isActive: true } },
+          { connection: { id: OTHER, isActive: false } },
         ],
       ]) {
         const { save, saveWith } = setup(async () => own);
