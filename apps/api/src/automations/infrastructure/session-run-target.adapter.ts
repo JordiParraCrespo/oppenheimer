@@ -147,7 +147,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     // The counts above are a moment old, and the queue dispatches four runs at
     // once: every one of them read the same counts and every one passed, so a
     // cap of one live run per automation launched four. The slot is taken here
-    // instead, under the host's lock and against counts read inside it, and the
+    // instead, under a lock and against counts read inside it, and the
     // run counts as live from that moment — so the workers that lose the race
     // see it and wait their turn.
     const claimed = await this.runs.claimSlot({
@@ -156,7 +156,6 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
       revisionId: automation.revision.id,
       hostId,
       liveRunsPerHost: limits.liveRunsPerHost,
-      overlap: limits.overlap,
       liveSince,
       // A claim is only honoured while it is fresher than the run limit, so a
       // process that died between claiming and launching frees its slot.
