@@ -1,6 +1,7 @@
 import { Button, FileEditorNote } from '@oppenheimer/design-system-web';
 import { TriangleAlert } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
+import type { MemoryAnswer } from '../../lib/memory-draft';
 
 /** A save refused because some of the same facts changed meanwhile, by the bot or from another tab: whose words stay is the person's to say. */
 export function BotMemoryConflict({
@@ -12,7 +13,7 @@ export function BotMemoryConflict({
   /** 0 until the facts are read again. */
   count: number;
   /** The answer that is on its way. */
-  settling: 'mine' | 'new' | null;
+  settling: MemoryAnswer | null;
   /** Absent while a line is too long to be saved. */
   onKeepMine?: () => void;
   onTakeNew: () => void;
@@ -29,6 +30,7 @@ export function BotMemoryConflict({
             variant="secondary"
             size="sm"
             pending={settling === 'mine'}
+            pendingLabel={t('bots.settings.instructions.saving')}
             disabled={settling !== null || !onKeepMine}
             onClick={onKeepMine}
           >
@@ -38,6 +40,7 @@ export function BotMemoryConflict({
             variant="ghost"
             size="sm"
             pending={settling === 'new'}
+            pendingLabel={t('bots.chat.file.memory.takingNew')}
             disabled={settling !== null}
             onClick={onTakeNew}
           >

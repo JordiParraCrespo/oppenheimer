@@ -255,15 +255,19 @@ export function removedAsLines(
   return { ...draft, changed, removed };
 }
 
+/** Whose words stay after a refused save: the person's, or those the facts have now. */
+export type MemoryAnswer = 'mine' | 'new';
+
 /** Whether a line of `ids` has a fact that says something else than the person was shown. */
 export function readsAnew(
   ids: readonly string[],
   shown: readonly BotMemoryFactEntity[],
   now: readonly BotMemoryFactEntity[],
 ): boolean {
-  return ids.some(
-    (id) => !isFactAsRead(factOf(now, id), factOf(shown, id)?.updatedAt.toISOString()),
-  );
+  return ids.some((id) => {
+    const [was, is] = [factOf(shown, id), factOf(now, id)];
+    return was ? !isFactAsRead(is, was.updatedAt.toISOString()) : is !== null;
+  });
 }
 
 /** Those lines given up for what the bot remembers now. */

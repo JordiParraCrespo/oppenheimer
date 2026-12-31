@@ -2620,7 +2620,8 @@
           "notSaved": "Nothing was saved yet",
           "readsNow": "Now reads: “{{content}}”",
           "gone": "No longer in the memory",
-          "tidyOnceSaved": "Save your changes to tidy"
+          "tidyOnceSaved": "Save your changes to tidy",
+          "takingNew": "Reading…"
         }
       }
     },

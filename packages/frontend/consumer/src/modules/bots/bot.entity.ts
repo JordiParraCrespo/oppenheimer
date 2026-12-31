@@ -325,10 +325,7 @@ export function documentConflictRevision(error: unknown): number | null {
 const MEMORY_CONFLICT = 'BOTS_057';
 
 /** Whether a fact is still what it was at `seenAt`, its `updatedAt` then; one that is gone is not. */
-export function isFactAsRead(
-  fact: BotMemoryFactEntity | null,
-  seenAt: string | undefined,
-): boolean {
+export function isFactAsRead(fact: BotMemoryFactEntity | null, seenAt: string): boolean {
   return fact?.updatedAt.toISOString() === seenAt;
 }
 

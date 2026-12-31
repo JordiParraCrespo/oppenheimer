@@ -26,7 +26,7 @@ export function BotMemoryPaper({
   botId: string;
   botName: string;
   rows: MemoryRows;
-  /** The lines a save was refused for. */
+  /** After a refused save, the lines whose facts read differently now or are gone. */
   outdated: readonly string[];
   lines: ReturnType<typeof useMemoryLines>;
 }) {

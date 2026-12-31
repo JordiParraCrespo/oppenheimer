@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 import {
   isUnsaved,
   keptMemoryDraft,
+  type MemoryAnswer,
   type MemoryDraft,
   type MemoryPage,
   type MemoryPlace,
@@ -48,10 +49,13 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const sending = useRef(false);
   /** Where the lines saved from here stand, so that a save moves none. */
   const [settled, setSettled] = useState<readonly MemoryPlace[]>([]);
-  /** A save was refused, and whether the facts were read since: only then is it known which stood in its way. */
-  const [refusal, setRefusal] = useState<'unread' | 'read' | null>(null);
+  /**
+   * The facts a save was refused over, while the file is open. Until they are
+   * read again it is not known which of the lines stood in its way.
+   */
+  const [refusal, setRefusal] = useState<readonly BotMemoryFactEntity[] | null>(null);
   /** The answer to it that is on its way. */
-  const [settling, setSettling] = useState<'mine' | 'new' | null>(null);
+  const [settling, setSettling] = useState<MemoryAnswer | null>(null);
   /** The lines as they are drawn: while a save is refused, one that was taken out and says something else now is there again. */
   const drawn = (text: string) => {
     const lines = readMemoryDraft(text);
@@ -60,9 +64,10 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
   const draft = drawn(kept);
   const rows = memoryRows(facts, draft, [...settled, ...draft.placed]);
   const dirty = isUnsaved(draft, facts);
-  // It ends with the last line in question, taken back or answered.
   const outdated = refusal === null ? [] : outdatedLines(draft, facts);
-  const refused = refusal === 'unread' ? dirty : outdated.length > 0;
+  const refused = refusal === facts ? dirty : outdated.length > 0;
+  // It ends with the last line in question, taken back or answered.
+  if (refusal !== null && !refused) setRefusal(null);
 
   // A handler reads the document at its call: drawn earlier, it goes on being
   // the same function while the person types.
@@ -86,7 +91,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     sending.current = true;
     const settle = memoryDrafts.setter(botId);
     const ids = [...sent.changed, ...sent.added, ...sent.removed].map((line) => line.id);
-    // Settled though the editor closed meanwhile; a refusal is in `error`.
+    // Settled though the editor closed meanwhile; a conflict is in `refusal`, any other failure in `error`.
     save.mutateAsync({ id: botId, save: sent }).then(
       (saved) => {
         sending.current = false;
@@ -103,34 +108,32 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
       (error) => {
         sending.current = false;
         if (!isMemoryConflict(error)) return;
-        setRefusal('unread');
+        setRefusal(over);
         // The list says when they could not be read.
-        reload(botId).then(
-          () => setRefusal('read'),
-          () => {},
-        );
+        reload(botId).catch(() => {});
       },
     );
   };
 
   /**
    * The refusal answered. The facts are read once more, and when one under the
-   * person's lines says something they were not shown, or is gone, nothing is
-   * settled: it is drawn, for them to answer that.
+   * person's lines says something they were not shown, or has gone since,
+   * nothing is settled: it is drawn, for them to answer that.
    */
   const settleRefusal = async (
-    whose: 'mine' | 'new',
+    whose: MemoryAnswer,
     answer: (draft: MemoryDraft, now: readonly BotMemoryFactEntity[]) => MemoryDraft,
   ) => {
-    if (settling) return null;
+    if (settling || saving) return null;
     setSettling(whose);
     const now = await reload(botId).catch(() => null);
     setSettling(null);
     if (!now) return null;
-    setRefusal('read');
     // What was typed while they were read is in it.
     const left = removedAsLines(readMemoryDraft(memoryDrafts.read(botId)), now);
-    if (readsAnew(outdatedLines(left, now), facts, now)) return null;
+    // One they took out that is gone by now is as they want it.
+    const asked = outdatedLines(left, now).filter((id) => !(id in left.removed));
+    if (readsAnew(asked, facts, now)) return null;
     steps.change(answer(left, now));
     endRefusal();
     return now;
@@ -147,7 +150,9 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
     tooLong: isTooLong(rows),
     saving,
     /** `typing` is the line the caret is in: a space at its end is on the way to a word. */
-    save: (typing: string | null) => send(facts, typing),
+    save: (typing: string | null) => {
+      if (!settling) send(facts, typing);
+    },
     /** Why the last save did not land, other than what changed meanwhile. */
     error: isMemoryConflict(save.error) ? null : save.error,
     refused,

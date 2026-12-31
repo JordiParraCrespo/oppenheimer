@@ -150,6 +150,8 @@ describe('the memory as a document', () => {
     expect(readsAnew(['a', 'b'], facts, now)).toBe(true);
     expect(readsAnew(['a', 'c'], facts, now)).toBe(true);
     expect(readsAnew(['a'], facts, now)).toBe(false);
+    // Gone when it was shown, and gone still.
+    expect(readsAnew(['c'], now, now)).toBe(false);
   });
 
   // What breaks this: a fact somebody moved meanwhile, moved back by a save of its words.
@@ -163,6 +165,13 @@ describe('the memory as a document', () => {
       content: 'Three',
       tier: 'profile',
     });
+  });
+
+  it('keeps where the person moved a line while its fact is gone', () => {
+    const moved = movedLine(over(NO_DRAFT), 'c', 'profile', null);
+    const worded = typedLine(over(moved), 'c', 'Mine');
+    const typed = typedLine({ facts: facts.slice(0, 2), draft: worded }, 'c', 'Mine still');
+    expect(memorySave(typed, facts).changed[0]?.tier).toBe('profile');
   });
 
   it('adds new lines in the order they are read in', () => {

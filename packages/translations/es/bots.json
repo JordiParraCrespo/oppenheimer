@@ -604,7 +604,8 @@
         "notSaved": "Aún no se ha guardado nada",
         "readsNow": "Ahora dice: «{{content}}»",
         "gone": "Ya no está en la memoria",
-        "tidyOnceSaved": "Guarda los cambios para ordenar"
+        "tidyOnceSaved": "Guarda los cambios para ordenar",
+        "takingNew": "Leyendo…"
       }
     }
   },

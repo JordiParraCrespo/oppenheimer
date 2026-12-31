@@ -289,7 +289,6 @@ describe('BotMemoryEditor', () => {
     expect(texts().slice(0, 3)).toEqual(['One', 'Two', 'Three']);
     fireEvent.keyDown(line('One'), { key: 'z', ctrlKey: true });
     type('Likes tea', 'One\nTwo\nLikes tea');
-    expect(texts().slice(0, 3)).toEqual(['One', 'Two', 'Likes tea']);
     fireEvent.keyDown(line('One'), { key: 'z', ctrlKey: true });
     type('Likes tea', 'Likes\n tea');
     // At its start the fact goes on being the one it was, as with the key.
@@ -320,6 +319,19 @@ describe('BotMemoryEditor', () => {
     expect(stops()).toEqual([0, -1, -1]);
     caret('Ships on Fridays', 0);
     expect(stops()).toEqual([-1, 0, -1]);
+  });
+
+  it('leaves a fact the one it was under lines a phone’s keyboard puts in front of it', async () => {
+    await open();
+    type('Likes tea', 'One\nTwo\nLikes tea');
+    expect(texts().slice(0, 3)).toEqual(['One', 'Two', 'Likes tea']);
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(idsOf(saved.mock.calls[0]?.[0])).toEqual({
+      changed: [],
+      added: ['One', 'Two'],
+      removed: [],
+    });
   });
 
   it('keeps a fact of two rows one fact while it is typed in', async () => {
@@ -526,8 +538,11 @@ describe('BotMemoryEditor', () => {
         read = resolve;
       });
       press('bots.chat.file.memory.keepMine');
-      expect(button('bots.chat.file.memory.keepMine').disabled).toBe(true);
+      expect(button('bots.settings.instructions.saving').disabled).toBe(true);
       expect(button('bots.chat.file.memory.takeNew').disabled).toBe(true);
+      // Another save now would go out over what is being answered.
+      expect(button(SAVE).disabled).toBe(true);
+      fireEvent.keyDown(line('Likes green tea'), { key: 's', ctrlKey: true });
       type('Fixed the pager', 'Fixed the pager twice');
       await act(async () => read());
       await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
@@ -552,6 +567,45 @@ describe('BotMemoryEditor', () => {
       await refused();
       type('Likes green tea', 'x'.repeat(BOT_MEMORY_FACT_MAX + 1));
       expect(button('bots.chat.file.memory.keepMine').disabled).toBe(true);
+      press('bots.chat.file.memory.takeNew');
+      await waitFor(() => expect(texts()[0]).toBe('Likes black tea'));
+    });
+
+    it('says so before the facts could be read again, and marks the line once they are', async () => {
+      await open();
+      type('Likes tea', 'Likes green tea');
+      type('Ships on Fridays', 'Ships on Mondays');
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      refuse = conflict;
+      readFails = true;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.conflict 0');
+      readFails = false;
+      await act(() => queryClient.invalidateQueries());
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+      type('Likes green tea', 'Likes black tea');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('does not ask again for a fact the person did not touch', async () => {
+      await refused();
+      facts = [fact('d', 'Has a cat'), ...facts].map((each) =>
+        each.id === 'c' ? fact('c', 'Newer', 'log', LATER) : each,
+      );
+      press('bots.chat.file.memory.keepMine');
+      await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+    });
+
+    it('says nothing of a changed fact when no save was refused', async () => {
+      await refused();
+      press('bots.chat.file.more');
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.chat.file.discard' }));
+      type('Likes black tea', 'Likes green tea');
+      facts = [fact('a', 'Likes no tea', 'profile', new Date('2027-01-01')), ...facts.slice(1)];
+      facts = [fact('d', 'Has a cat'), ...facts];
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(texts()[0]).toBe('Has a cat'));
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     // What breaks this: a line that was taken out, whose fact a turn that ended
@@ -598,6 +652,9 @@ describe('BotMemoryEditor', () => {
       press(SAVE);
       await screen.findByText('bots.chat.file.memory.readsNow Likes black tea');
       expect(texts()).toEqual(['', 'Ships on Fridays', 'Fixed the pager']);
+      type('', 'Likes');
+      expect(texts()[0]).toBe('Likes');
+      type('Likes', '');
       refuse = null;
       press('bots.chat.file.memory.keepMine');
       await waitFor(() => expect(texts()).toEqual(['Ships on Fridays', 'Fixed the pager']));

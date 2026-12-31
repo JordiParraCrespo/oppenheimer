@@ -10,7 +10,7 @@ export interface NoteFor {
   now: number;
   locale: string;
   t: TFunction;
-  /** The lines a save was refused for. */
+  /** After a refused save, the lines whose facts read differently now or are gone. */
   outdated: readonly string[];
 }
 
