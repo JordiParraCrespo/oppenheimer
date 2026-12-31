@@ -8,7 +8,7 @@ import {
 } from '../../application/project-errors.factory';
 import { ProjectSettingsResolver } from '../../application/project-settings.resolver';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
-import { isReservedProjectName, type ProjectEntity } from '../../domain/project.entity';
+import { isReservedProjectName } from '../../domain/project.entity';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { UpdateProjectCommand } from './update-project.command';
 
@@ -17,13 +17,10 @@ import { UpdateProjectCommand } from './update-project.command';
  * slug, the project's stable handle, and never the Unassigned project's name
  * (`PROJECTS_008`), nor another project's name to the Unassigned project's
  * (`PROJECTS_009`). A session's checkout rows are its own, so an edit never reaches
- * one. Returns the aggregate the scoped write read back, sparing the controller a
- * second scoped read.
+ * one.
  */
 @CommandHandler(UpdateProjectCommand)
-export class UpdateProjectCommandHandler
-  implements ICommandHandler<UpdateProjectCommand, ProjectEntity>
-{
+export class UpdateProjectCommandHandler implements ICommandHandler<UpdateProjectCommand, void> {
   constructor(
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
@@ -31,7 +28,7 @@ export class UpdateProjectCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute({ scope, projectId, changes }: UpdateProjectCommand): Promise<ProjectEntity> {
+  async execute({ scope, projectId, changes }: UpdateProjectCommand): Promise<void> {
     const found = await this.projects.findOneById(scope, projectId);
     if (found.isNone()) {
       throw new ProjectNotFoundError({ detail: `No project with id ${projectId}` });
@@ -74,6 +71,5 @@ export class UpdateProjectCommandHandler
     if (saved.isNone()) {
       throw new ProjectNotFoundError({ detail: `No active project with id ${projectId}` });
     }
-    return saved.unwrap();
   }
 }

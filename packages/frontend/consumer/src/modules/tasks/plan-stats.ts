@@ -1,3 +1,5 @@
+import type { PlanTokensMeasured } from '@oppenheimer/shared/schemas/plan-stats';
+
 /** One model's tokens over a period, and per week. `null` is a turn whose model was not reported. */
 export interface PlanStatsModelTokens {
   model: string | null;
@@ -29,7 +31,7 @@ export interface PlanStats {
     costByWeek: number[] | null;
   };
   previous: PlanStatsTotals | null;
-  tokensMeasured: 'headless' | 'none';
+  tokensMeasured: PlanTokensMeasured;
 }
 
 /** What a stats read asks for: days in the reader's calendar and their timezone. */

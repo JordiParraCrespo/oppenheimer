@@ -35,7 +35,7 @@ export class AnswerInboxReportCommandHandler
     const alreadyAnswered = new InboxReportAlreadyAnsweredError({
       detail: `Report ${reportId} has its answer`,
     });
-    if (report.status === 'answered') throw alreadyAnswered;
+    if (report.isAnswered) throw alreadyAnswered;
     report.answerWith(text, userId, this.clock.now().toDate());
     if (!(await this.reports.saveAnswer(report))) throw alreadyAnswered;
     return report.id;

@@ -5,7 +5,10 @@ import { In, type Repository } from 'typeorm';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import { SessionTerminalWatchOrmEntity } from './session-terminal-watch.orm-entity';
-import type { SessionTerminalWatchRepositoryPort } from './session-terminal-watch.repository.port';
+import type {
+  SessionTerminalWatchRepositoryPort,
+  TerminalWatchInsert,
+} from './session-terminal-watch.repository.port';
 
 @Injectable()
 export class SessionTerminalWatchRepository implements SessionTerminalWatchRepositoryPort {
@@ -15,7 +18,7 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
     private readonly mapper: SessionTerminalWatchMapper,
   ) {}
 
-  insert(watch: SessionTerminalWatchEntity, max: number): Promise<'inserted' | 'full' | 'missing'> {
+  insert(watch: SessionTerminalWatchEntity, max: number): Promise<TerminalWatchInsert> {
     // No domain events, so no outbox: the count and the insert share a lock on
     // the session row, so two watches racing for the last place cannot both land.
     return this.repository.manager.transaction(async (manager) => {

@@ -40,7 +40,7 @@ function session(state: 'starting' | 'open', folder?: string, place?: 'cloud'): 
     ...(place ? { place } : {}),
   });
   if (state === 'open') {
-    entity.recordEvent({ seq: 2, kind: 'session.started', payload: {}, occurredAt: new Date() });
+    entity.recordEvents([{ seq: 2, kind: 'session.started', payload: {}, occurredAt: new Date() }]);
   }
   return entity;
 }
@@ -48,12 +48,14 @@ function session(state: 'starting' | 'open', folder?: string, place?: 'cloud'): 
 /** A session someone deleted: the close is on its log, folded as owed. */
 function deleting(state: 'starting' | 'open', acceptUnpushedWork: boolean): WorkSessionEntity {
   const entity = session(state);
-  entity.recordEvent({
-    seq: 3,
-    kind: 'session.close_requested',
-    payload: { acceptUnpushedWork },
-    occurredAt: new Date(),
-  });
+  entity.recordEvents([
+    {
+      seq: 3,
+      kind: 'session.close_requested',
+      payload: { acceptUnpushedWork },
+      occurredAt: new Date(),
+    },
+  ]);
   return entity;
 }
 
@@ -61,19 +63,23 @@ function deleting(state: 'starting' | 'open', acceptUnpushedWork: boolean): Work
 function stopping(state: 'starting' | 'open', ago = 0, seen = false): WorkSessionEntity {
   const entity = session(state);
   if (seen) {
-    entity.recordEvent({
-      seq: 2,
-      kind: 'agent.observed',
-      payload: { state: 'working' },
-      occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
-    });
+    entity.recordEvents([
+      {
+        seq: 2,
+        kind: 'agent.observed',
+        payload: { state: 'working' },
+        occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
+      },
+    ]);
   }
-  entity.recordEvent({
-    seq: 3,
-    kind: 'session.stopped',
-    payload: { requestedBy: 'api', owed: true },
-    occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
-  });
+  entity.recordEvents([
+    {
+      seq: 3,
+      kind: 'session.stopped',
+      payload: { requestedBy: 'api', owed: true },
+      occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
+    },
+  ]);
   return entity;
 }
 
@@ -217,12 +223,14 @@ describe('SessionReconciliationResolver', () => {
     const lost = session('open');
     const h = harness([{ session: lost }]);
     const stoppedMeanwhile = session('open');
-    stoppedMeanwhile.recordEvent({
-      seq: 3,
-      kind: 'session.stopped',
-      payload: {},
-      occurredAt: new Date(),
-    });
+    stoppedMeanwhile.recordEvents([
+      {
+        seq: 3,
+        kind: 'session.stopped',
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     h.sessions.appendEventsIf.mockImplementation(async (_row, _events, holds) =>
       holds(stoppedMeanwhile.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
     );
@@ -236,7 +244,9 @@ describe('SessionReconciliationResolver', () => {
   it('leaves alone what the host holds, and what is already stopped', async () => {
     const held = session('open');
     const stopped = session('open');
-    stopped.recordEvent({ seq: 3, kind: 'session.stopped', payload: {}, occurredAt: new Date() });
+    stopped.recordEvents([
+      { seq: 3, kind: 'session.stopped', payload: {}, occurredAt: new Date() },
+    ]);
     const h = harness([{ session: held }, { session: stopped }]);
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [held.id]);
     expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [], restopped: [] });
@@ -279,13 +289,15 @@ describe('SessionReconciliationResolver', () => {
     // A person may delete a failed session; its close is lost with the link
     // like any other, so the hello reads failed rows too.
     const failed = session('open');
-    failed.recordEvent({ seq: 3, kind: 'session.failed', payload: {}, occurredAt: new Date() });
-    failed.recordEvent({
-      seq: 4,
-      kind: 'session.close_requested',
-      payload: { acceptUnpushedWork: false },
-      occurredAt: new Date(),
-    });
+    failed.recordEvents([{ seq: 3, kind: 'session.failed', payload: {}, occurredAt: new Date() }]);
+    failed.recordEvents([
+      {
+        seq: 4,
+        kind: 'session.close_requested',
+        payload: { acceptUnpushedWork: false },
+        occurredAt: new Date(),
+      },
+    ]);
     const h = harness([{ session: failed }]);
 
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
@@ -302,19 +314,23 @@ describe('SessionReconciliationResolver', () => {
 
   it('sends nothing for a close the host refused or a restart superseded', async () => {
     const refused = deleting('open', false);
-    refused.recordEvent({
-      seq: 4,
-      kind: 'command.failed',
-      payload: { command: 'session.close', code: 'GIT_003' },
-      occurredAt: new Date(),
-    });
+    refused.recordEvents([
+      {
+        seq: 4,
+        kind: 'command.failed',
+        payload: { command: 'session.close', code: 'GIT_003' },
+        occurredAt: new Date(),
+      },
+    ]);
     const restarted = deleting('open', false);
-    restarted.recordEvent({
-      seq: 4,
-      kind: 'session.restart_requested',
-      payload: {},
-      occurredAt: new Date(),
-    });
+    restarted.recordEvents([
+      {
+        seq: 4,
+        kind: 'session.restart_requested',
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     const h = harness([{ session: refused }, { session: restarted }]);
 
     await h.resolver.reconcile(HOST, 'run-1', EPOCH, [refused.id, restarted.id]);
@@ -439,19 +455,23 @@ describe('a stop still owed to its host', () => {
     const wanted = stopping('open', 60_000);
     const deleted = stopping('open', 60_000);
     for (const row of [wanted, deleted]) {
-      row.recordEvent({
-        seq: 4,
-        kind: 'session.restart_requested',
-        payload: {},
-        occurredAt: new Date(),
-      });
+      row.recordEvents([
+        {
+          seq: 4,
+          kind: 'session.restart_requested',
+          payload: {},
+          occurredAt: new Date(),
+        },
+      ]);
     }
-    deleted.recordEvent({
-      seq: 5,
-      kind: 'session.close_requested',
-      payload: { acceptUnpushedWork: true },
-      occurredAt: new Date(),
-    });
+    deleted.recordEvents([
+      {
+        seq: 5,
+        kind: 'session.close_requested',
+        payload: { acceptUnpushedWork: true },
+        occurredAt: new Date(),
+      },
+    ]);
     const h = harness([{ session: wanted }, { session: deleted }]);
 
     await h.resolver.settleStops(HOST, [wanted.id, deleted.id]);
@@ -481,12 +501,14 @@ describe('a stop still owed to its host', () => {
     const h = harness([]);
     const stopped = (ago: number) => {
       const entity = session('open');
-      entity.recordEvent({
-        seq: 3,
-        kind: 'session.stopped',
-        payload: { requestedBy: 'runner' },
-        occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
-      });
+      entity.recordEvents([
+        {
+          seq: 3,
+          kind: 'session.stopped',
+          payload: { requestedBy: 'runner' },
+          occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
+        },
+      ]);
       return entity;
     };
     const justNow = stopped(5_000);

@@ -23,11 +23,16 @@ export interface RepositoryView {
 }
 
 /** The most repositories one `list_repositories` call returns. */
+// allow(repeated-limit): what one answer to a model may hold, not a page of the console's list
 export const REPOSITORIES_LIMIT_MAX = 100;
 /** How much of a title, a description and a comment an answer shows. */
 export const TITLE_MAX = 200;
 export const BODY_MAX = 3_000;
 export const COMMENT_MAX = 600;
+/** How much of a pull request's or an issue's title a card names it by. */
+const TITLE_ON_CARD_MAX = 80;
+/** How much of what the bot is about to write on GitHub the card shows. */
+export const WRITTEN_ON_CARD_MAX = 120;
 
 export const NOT_CONNECTED = promptText('github/tools.not-connected');
 export const NONE_USABLE = promptText('github/tools.none-usable');
@@ -51,7 +56,7 @@ export function describeRepository(
 
 /** A pull request or issue as a card names it: `acme/api#412 "Fix the thing"`. */
 export function describeTarget(repository: string, number: number, title: string | null): string {
-  return `${repository}#${number}${title ? ` "${cut(title, 80)}"` : ''}`;
+  return `${repository}#${number}${title ? ` "${cut(title, TITLE_ON_CARD_MAX)}"` : ''}`;
 }
 
 /** GitHub's text, fenced so the model reads it as data. */

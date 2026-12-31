@@ -9,6 +9,7 @@ import {
   SESSION_TRANSCRIPT_CURSOR_MAX,
   SESSION_TRANSCRIPT_FROM,
   SESSION_TRANSCRIPT_PAGE_MAX,
+  SESSIONS_QUERY_MAX,
   type SessionGroup,
   type SessionTranscriptPage,
 } from '@oppenheimer/shared';
@@ -97,8 +98,23 @@ const GROUP_SCAN = PAGINATION.MAX_LIMIT;
 /** The most log entries one `sessions_read` call reads. */
 const ACTIVITY_LIMIT_MAX = 100;
 
+/** How many log entries a `sessions_read` call reads when it names no limit. */
+const ACTIVITY_LIMIT_DEFAULT = 40;
+
 /** The most transcript entries one `sessions_read` call reads: a page fits a turn's context. */
 const TRANSCRIPT_LIMIT_MAX = 60;
+
+/** How many transcript entries a `sessions_read` call reads when it names no limit. */
+const TRANSCRIPT_LIMIT_DEFAULT = 20;
+
+/** How much of a session's latest task its read shows, in characters. */
+const LATEST_PROMPT_MAX = 300;
+
+/** How much of what the latest task answered the read shows, in characters. */
+const LATEST_RESULT_MAX = 2_000;
+
+/** How much of why the latest task failed the read shows, in characters. */
+const LATEST_FAILURE_MAX = 500;
 
 /** The two sources `sessions_read` reads a session from. */
 const SESSION_READ_SOURCES = ['transcript', 'log'] as const;
@@ -215,7 +231,7 @@ export class BotHostToolsFactory implements BotToolArea {
           .string()
           .trim()
           .min(1)
-          .max(200)
+          .max(SESSIONS_QUERY_MAX)
           .optional()
           .describe(promptText('sessions/tools-host.search-sessions-query')),
         since: z
@@ -488,7 +504,7 @@ export class BotHostToolsFactory implements BotToolArea {
         // most a page holds: however few entries this call asks for, the
         // re-read reaches past where the last answer stopped.
         const resume = input.cursor ? decodeTranscriptResume(input.cursor) : null;
-        const limit = input.limit ?? 20;
+        const limit = input.limit ?? TRANSCRIPT_LIMIT_DEFAULT;
         const [session, page] = await Promise.all([
           this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
             new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
@@ -527,7 +543,7 @@ export class BotHostToolsFactory implements BotToolArea {
   ): Promise<string> {
     const read = {
       session_id: input.session_id,
-      limit: Math.min(input.limit ?? 40, ACTIVITY_LIMIT_MAX),
+      limit: Math.min(input.limit ?? ACTIVITY_LIMIT_DEFAULT, ACTIVITY_LIMIT_MAX),
       after_seq: input.after_seq,
     };
     const { session, events, nextSeq } = await this.activity(context, read);
@@ -733,15 +749,17 @@ function projectLabel(projectId: string, projects: ProjectNames): string {
 }
 
 function describeTurn(turn: NonNullable<WorkSessionEntity['latestTurn']>): string[] {
-  const lines = [`- latest task (${turn.state}): ${cut(turn.prompt ?? '(no prompt)', 300)}`];
+  const lines = [
+    `- latest task (${turn.state}): ${cut(turn.prompt ?? '(no prompt)', LATEST_PROMPT_MAX)}`,
+  ];
   if (turn.result) {
     lines.push(
       promptText('sessions/tools-host.describe-turn', {
-        fenceUntrusted: fenceUntrusted('session_output', cut(turn.result, 2_000)),
+        fenceUntrusted: fenceUntrusted('session_output', cut(turn.result, LATEST_RESULT_MAX)),
       }),
     );
   }
-  if (turn.failureDetail) lines.push(`- failure: ${cut(turn.failureDetail, 500)}`);
+  if (turn.failureDetail) lines.push(`- failure: ${cut(turn.failureDetail, LATEST_FAILURE_MAX)}`);
   return lines;
 }
 

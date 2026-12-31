@@ -1,5 +1,7 @@
 import { ConfigService } from '@nestjs/config';
+import type { CacheService } from '@oppenheimer/backend-cache';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import { CursorCloudAgentsGateway } from '../cursor-cloud-agents.gateway';
 
 /**
@@ -17,9 +19,9 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function gateway(): CursorCloudAgentsGateway {
+function gateway(cache?: CacheService): CursorCloudAgentsGateway {
   const config = new ConfigService({ 'cloudAgents.cursorApiUrl': 'https://cursor.test/' });
-  return new CursorCloudAgentsGateway(config);
+  return new CursorCloudAgentsGateway(config, cache);
 }
 
 function stubFetch(...answers: Response[]) {
@@ -32,6 +34,19 @@ function stubFetch(...answers: Response[]) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('CursorCloudAgentsGateway', () => {
+  // Cursor lets a key list its repositories once a minute: the picker asks more often.
+  it('asks Cursor for the repositories once, and keeps the answer ten minutes', async () => {
+    const fetch = stubFetch(json(200, { items: [{ url: 'https://github.com/acme/api' }] }));
+    const cache = memoryCacheFake();
+    const cursor = gateway(cache);
+
+    const listed = await cursor.repositories(ACCESS);
+
+    expect(await cursor.repositories(ACCESS)).toEqual(listed);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(cache.getOrSet).toHaveBeenCalledWith(expect.anything(), 600, expect.anything());
+  });
+
   it('launches on the person’s key, naming the agent with our id, and reads back its first run', async () => {
     const fetch = stubFetch(
       json(201, {

@@ -37,20 +37,35 @@ export const limitPaceSchema = z
     status: z.enum(PACE_STATUSES),
     gap: z.enum(PACE_GAPS).nullable().optional().meta({
       description:
-        'Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.',
+        'Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, under an hour into it, or a last reading so old that the pace would have used it all up by now. Null unless `status` is `notMeasured`.',
     }),
-    usedPercent: z.number().nullable().optional(),
-    observedAt: z.number().nullable().optional().meta({ description: 'Epoch milliseconds.' }),
-    windowStartsAt: z.number().nullable().optional().meta({ description: 'Epoch milliseconds.' }),
-    resetsAt: z.number().nullable().optional().meta({ description: 'Epoch milliseconds.' }),
-    perDay: z.number().nullable().optional().meta({ description: 'Percentage points a day.' }),
-    projectedPercent: z
+    usedPercent: z.number().nullable().optional().meta({
+      description: 'Percent of the window used at the last reading; null with no reading.',
+    }),
+    observedAt: z
       .number()
       .nullable()
       .optional()
-      .meta({ description: 'The use at the reset at this pace.' }),
+      .meta({ description: 'When it was last read, epoch milliseconds; null with no reading.' }),
+    windowStartsAt: z.number().nullable().optional().meta({
+      description:
+        'Epoch milliseconds; null with no reading, with no reset time from the agent, and once the window has ended.',
+    }),
+    resetsAt: z.number().nullable().optional().meta({
+      description:
+        'Epoch milliseconds; null with no reading, and with no reset time from the agent.',
+    }),
+    perDay: z.number().nullable().optional().meta({
+      description:
+        'Percentage points a day; null when there is no pace, and once the window is used up.',
+    }),
+    projectedPercent: z.number().nullable().optional().meta({
+      description:
+        'The use at the reset at this pace; null when there is no pace, and once the window is used up.',
+    }),
     runsOutAt: z.number().nullable().optional().meta({
-      description: 'When it reaches 100% at this pace, or when it did; epoch milliseconds.',
+      description:
+        'When it reaches 100% at this pace, or when it did; epoch milliseconds. Null when there is no pace, and when it lasts until the reset.',
     }),
   })
   .meta({ id: 'LimitPaceDto' });

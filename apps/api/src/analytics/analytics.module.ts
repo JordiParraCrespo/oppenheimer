@@ -10,6 +10,7 @@ import { AnalyticsSourcesResolver } from './application/analytics-sources.resolv
 import { SessionTabSourcesResolver } from './application/session-tab-sources.resolver';
 import { ToolSourcesResolver } from './application/tool-sources.resolver';
 import { AnalyticsResponseMapper } from './dtos/analytics-response.mapper';
+import { BotAnalyticsResponseMapper } from './dtos/bot-analytics-response.mapper';
 import { ToolAnalyticsResponseMapper } from './dtos/tool-analytics-response.mapper';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
@@ -70,6 +71,7 @@ import { FindToolAnalyticsBreakdownQueryHandler } from './queries/find-tool-anal
     FindLimitAnalyticsQueryHandler,
     FindBotAnalyticsQueryHandler,
     AnalyticsResponseMapper,
+    BotAnalyticsResponseMapper,
     ToolAnalyticsResponseMapper,
   ],
 })

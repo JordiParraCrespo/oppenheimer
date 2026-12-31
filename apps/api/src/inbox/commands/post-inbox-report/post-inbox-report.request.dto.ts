@@ -1,4 +1,11 @@
-import { createInboxReportSchema } from '@oppenheimer/shared';
+import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import {
+  createInboxReportSchema,
+  INBOX_REPORT_BODY_MAX,
+  INBOX_REPORT_IMAGES_MAX,
+  INBOX_REPORT_SOURCE_MAX,
+  INBOX_REPORT_TITLE_MAX,
+} from '@oppenheimer/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -15,3 +22,24 @@ const postInboxReportFormSchema = z.preprocess((form) => {
 }, createInboxReportSchema);
 
 export class PostInboxReportRequest extends createZodDto(postInboxReportFormSchema) {}
+
+/** The form a report is sent as: the fields above, and its pictures beside them. */
+export const INBOX_REPORT_FORM: SchemaObject = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', maxLength: INBOX_REPORT_TITLE_MAX },
+    body: { type: 'string', maxLength: INBOX_REPORT_BODY_MAX },
+    source: {
+      type: 'string',
+      maxLength: INBOX_REPORT_SOURCE_MAX,
+      description: 'Who is sending it.',
+    },
+    link: { type: 'string', format: 'uri', description: 'Where the problem can be seen.' },
+    images: {
+      type: 'array',
+      maxItems: INBOX_REPORT_IMAGES_MAX,
+      items: { type: 'string', format: 'binary' },
+    },
+  },
+  required: ['title'],
+};

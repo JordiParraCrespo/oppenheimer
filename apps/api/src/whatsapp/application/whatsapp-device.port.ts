@@ -1,5 +1,4 @@
-/** Whether a host can be asked anything about its WhatsApp device now. */
-export type WhatsappDeviceReach = 'online' | 'offline' | 'unsupported';
+import type { LinkReach } from '../../links/application/link-registry.port';
 
 /** The message a send quotes. */
 export interface WhatsappQuote {
@@ -36,7 +35,8 @@ export type WhatsappVoiceNoteOutcome = WhatsappMediaOutcome;
  * `whatsapp.state` the host reports; a send waits for its answer.
  */
 export interface WhatsappDevicePort {
-  reach(hostId: string): WhatsappDeviceReach;
+  /** Whether the host can be asked anything about its WhatsApp device now. */
+  reach(hostId: string): LinkReach;
   /** Ask the host to pair a new device; false when the link would not take the frame. */
   link(hostId: string): boolean;
   /** Ask the host to log its device out and delete its keys; false when nothing reached it. */

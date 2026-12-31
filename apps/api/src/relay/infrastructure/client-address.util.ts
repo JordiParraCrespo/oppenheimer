@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import { unmappedIpAddress } from '@oppenheimer/backend-core';
 
 /**
  * The address a runner's link came from, by Express's `request.ip` rule for
@@ -19,10 +20,5 @@ export function clientAddressOf(request: IncomingMessage, trustedHops: number): 
   const addresses = [peer, ...chain].filter((entry): entry is string => Boolean(entry));
   if (addresses.length === 0) return null;
   const chosen = addresses[Math.min(Math.max(trustedHops, 0), addresses.length - 1)];
-  return unmapped(chosen);
-}
-
-function unmapped(address: string): string {
-  const match = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  return match ? match[1] : address;
+  return unmappedIpAddress(chosen);
 }

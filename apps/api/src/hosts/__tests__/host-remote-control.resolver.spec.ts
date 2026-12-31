@@ -7,9 +7,7 @@
 
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { userSettingsRepositoryFake } from '../../profile/__tests__/profile-ports.spec-support';
-import type { UserSettingsRepositoryPort } from '../../profile/database/user-settings.repository.port';
-import { UserSettingsEntity } from '../../profile/domain/user-settings.entity';
+import { claudeRemoteControlLookupFake } from '../../profile/__tests__/profile-ports.spec-support';
 import { HostRemoteControlResolver } from '../application/settings/host-remote-control.resolver';
 import type { HostSettingsPort } from '../application/settings/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
@@ -27,22 +25,14 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     }),
     findOwnedBySystem: vi.fn(async () => options.hosts),
   };
-  const settings: Pick<UserSettingsRepositoryPort, 'findOneById'> = {
-    findOneById: vi.fn(async (userId: string) => {
-      if (options.remoteControl === null) return None;
-      const saved = UserSettingsEntity.createDefault(userId);
-      saved.setClaudeRemoteControl(options.remoteControl, new Date());
-      return Some(saved);
-    }),
-  };
+  const switches = claudeRemoteControlLookupFake({
+    findClaudeRemoteControl: async () =>
+      options.remoteControl === null ? None : Some(options.remoteControl),
+  });
   const hostSettings: HostSettingsPort = {
     set: vi.fn(async () => ({ kind: 'host_offline' as const })),
   };
-  const resolver = new HostRemoteControlResolver(
-    hostRepositoryFake(hosts),
-    userSettingsRepositoryFake(settings),
-    hostSettings,
-  );
+  const resolver = new HostRemoteControlResolver(hostRepositoryFake(hosts), switches, hostSettings);
   return { resolver, hostSettings };
 }
 

@@ -12,7 +12,7 @@ import { RestoreProjectCommandHandler } from '../restore-project.command-handler
 const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
- * Restoring answers the project whether it was archived or already active, so
+ * Restoring succeeds whether the project was archived or already active, so
  * a retry is not a conflict, and a project the caller's scope does not reach
  * is not found. The lock and the write are the repository's
  * (`projects.integration.spec.ts`).
@@ -45,20 +45,17 @@ describe('RestoreProjectCommandHandler', () => {
   it.each([
     ['restored', true],
     ['active', false],
-  ] as const)(
-    'answers the project when it is %s, and whether it restored it',
-    async (result, restored) => {
-      const found = project();
-      const { projects, handler } = handlerAnswering({ result, project: found });
+  ] as const)('answers whether it restored a project that was %s', async (result, restored) => {
+    const found = project();
+    const { projects, handler } = handlerAnswering({ result, project: found });
 
-      const answer = await handler.execute(
-        new RestoreProjectCommand({ scope: SCOPE, projectId: found.id }),
-      );
+    const answer = await handler.execute(
+      new RestoreProjectCommand({ scope: SCOPE, projectId: found.id }),
+    );
 
-      expect(answer).toEqual({ project: found, restored });
-      expect(projects.restoreIfArchived).toHaveBeenCalledWith(SCOPE, found.id, NOW);
-    },
-  );
+    expect(answer).toEqual({ restored });
+    expect(projects.restoreIfArchived).toHaveBeenCalledWith(SCOPE, found.id, NOW);
+  });
 
   it('refuses a project the scope does not reach with PROJECTS_001', async () => {
     const { handler } = handlerAnswering({ result: 'not-found' });

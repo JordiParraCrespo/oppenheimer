@@ -12,10 +12,10 @@ export const whatsappChatGrantResponseSchema = z
       example: '120363000000000000@g.us',
     }),
     chatKind: z.enum(WHATSAPP_CHAT_KINDS),
-    chatName: z
-      .string()
-      .nullable()
-      .meta({ description: 'The group’s or person’s name as the number last saw it.' }),
+    chatName: z.string().nullable().meta({
+      description:
+        'The group’s or person’s name as the number last saw it. Null when it has seen none.',
+    }),
     botId: uuidSchema.nullable().meta({
       description: 'The bot that answers in this chat; null for the number’s default bot.',
     }),

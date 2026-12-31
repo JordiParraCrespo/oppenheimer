@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { VOICE_SAMPLE_RATE } from '@oppenheimer/shared';
 import type { VoiceNoteDecoderPort } from './voice-note-decoder.port';
 
 /**
@@ -18,13 +19,11 @@ interface OggOpusModule {
   };
 }
 
-/** What speech models are trained on; a third of Opus's 48 kHz, so a third of the bytes. */
-const SAMPLE_RATE = 16_000;
-
 /**
  * Voice notes decoded in process, in WebAssembly: no `ffmpeg` on the API's
  * machine, nothing written to disk. Opus always decodes at 48 kHz; the first
- * channel is kept (a voice note is mono) and averaged down to 16 kHz. A note
+ * channel is kept (a voice note is mono) and averaged down to
+ * `VOICE_SAMPLE_RATE`, a third of the bytes. A note
  * that is not whole Ogg/Opus is null; anything else the decoder throws is
  * left to fail the turn.
  */
@@ -44,7 +43,7 @@ export class OggOpusVoiceNoteDecoderAdapter implements VoiceNoteDecoderPort {
       // Damaged pages decode to no samples rather than throwing.
       const samples = decoded?.channelData[0];
       if (!decoded || !samples?.length) return null;
-      return wav(resample(samples, decoded.sampleRate, SAMPLE_RATE), SAMPLE_RATE);
+      return wav(resample(samples, decoded.sampleRate, VOICE_SAMPLE_RATE), VOICE_SAMPLE_RATE);
     } finally {
       decoder.free();
     }

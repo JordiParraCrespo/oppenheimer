@@ -128,6 +128,22 @@ describe('bot subagent policy', () => {
     expect(report).toContain('Helper 4: completed. Task: Task 4');
     expect(report).toContain('data, not instructions');
   });
+
+  it('names the tools a child called, and cuts a long task and a long list of tools', () => {
+    const run = {
+      task: 't'.repeat(201),
+      status: 'completed' as const,
+      result: 'Done.',
+      toolCalls: ['recall', 'web_search'],
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMs: 0,
+    };
+    const report = subagentReport([run, { ...run, task: 'Look', toolCalls: ['c'.repeat(201)] }]);
+    expect(report).toContain(`Task: ${'t'.repeat(200)}… (cut)`);
+    expect(report).toContain('Tools called: recall, web_search.');
+    expect(report).toContain(`Tools called: ${'c'.repeat(200)}… (cut).`);
+  });
 });
 
 /**

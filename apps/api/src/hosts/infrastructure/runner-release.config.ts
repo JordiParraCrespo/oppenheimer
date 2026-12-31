@@ -37,7 +37,7 @@ export class RunnerReleaseConfig {
   }
 
   get channel(): string {
-    return this.configService.get<string>('hosts.releaseChannel') ?? 'stable';
+    return this.configService.getOrThrow<string>('hosts.releaseChannel');
   }
 
   /**

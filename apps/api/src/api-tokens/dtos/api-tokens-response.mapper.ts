@@ -5,11 +5,11 @@ import { toListPageResponse } from '../../config/list-page.dto';
 import { apiTokenCursor } from '../application/api-token-cursor.policy';
 import type { ApiTokenEntity } from '../domain/api-token.entity';
 import type { ApiTokenPageResponseDto } from './api-token.response.dto';
-import { ApiTokenResponseDto } from './api-token.response.dto';
+import { ApiTokenResponseDto, type CreatedApiTokenResponseDto } from './api-token.response.dto';
 
 /**
  * A token as it is listed. `toResponse` deliberately has no way to emit the secret: only
- * the create handler ever holds one, and it attaches it to its own response.
+ * a mint ever holds one, and its answer is `toCreatedResponse`.
  */
 @Injectable()
 export class ApiTokenResponseMapper implements ResponseMapper<ApiTokenEntity, ApiTokenResponseDto> {
@@ -26,6 +26,11 @@ export class ApiTokenResponseMapper implements ResponseMapper<ApiTokenEntity, Ap
     dto.revokedAt = entity.revokedAt?.toISOString() ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     return dto;
+  }
+
+  /** A token just minted, with its secret: the one answer that shows it. */
+  toCreatedResponse(entity: ApiTokenEntity, secret: string): CreatedApiTokenResponseDto {
+    return { ...this.toResponse(entity), token: secret };
   }
 
   toPageResponse(page: ListPage<ApiTokenEntity>, limit: number): ApiTokenPageResponseDto {

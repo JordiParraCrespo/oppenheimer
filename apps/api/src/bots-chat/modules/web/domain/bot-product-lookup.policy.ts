@@ -1,3 +1,4 @@
+import { CALENDAR_DAY_PARTS_PATTERN } from '@oppenheimer/shared/automations';
 import { minorUnits, roundHalfUp, sumExact, toFixedExact } from '@oppenheimer/shared/decimal';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import type { BotStepCause } from '../../../domain/messages/bot-step-cause.policy';
@@ -703,7 +704,7 @@ function shippingTo(
  */
 function endOf(until: string, market: Market): Date | null {
   const trimmed = until.trim();
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const day = CALENDAR_DAY_PARTS_PATTERN.exec(trimmed);
   if (!day) {
     const at = new Date(trimmed);
     return Number.isNaN(at.getTime()) ? null : at;

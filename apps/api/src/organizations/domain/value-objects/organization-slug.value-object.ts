@@ -5,6 +5,7 @@ import { ArgumentInvalidException, ValueObject } from '@oppenheimer/backend-ddd/
 const MAX_READABLE_LENGTH = 32;
 
 /** What survives slugification, plus the `-xxxxxxxx` suffix `derive` appends. */
+// allow(repeated-pattern): a project's slug is a rule of its own (another length, unique in its workspace), so either may change alone
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**

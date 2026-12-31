@@ -1,5 +1,6 @@
 export { LOOP_GUARD_DATA_KEY } from '@oppenheimer/agents-sdk';
 export {
+  BOT_ENGINE_END_REASONS,
   BOT_ENGINE_FAILURES,
   type BotCompletion,
   BotCompletionError,

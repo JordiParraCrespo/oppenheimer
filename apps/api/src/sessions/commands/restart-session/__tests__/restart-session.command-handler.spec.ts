@@ -75,7 +75,7 @@ describe('RestartSessionCommandHandler', () => {
 
   beforeEach(() => {
     work = session();
-    work.recordEvent({ seq: 1, kind: 'session.started', payload: {}, occurredAt: new Date() });
+    work.recordEvents([{ seq: 1, kind: 'session.started', payload: {}, occurredAt: new Date() }]);
     sessions = workSessionRepositoryFake({
       findOneById: async () => Some(work),
       appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),

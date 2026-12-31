@@ -129,24 +129,26 @@ function blockedSession(): WorkSessionEntity {
 /** A running session whose agent asks to delete a folder recursively. */
 function destructiveSession(): WorkSessionEntity {
   const session = blockedSession();
-  session.recordEvent({
-    seq: 4,
-    kind: SESSION_EVENT_KINDS.AGENT_DECISION,
-    payload: {
-      decision: {
-        kind: 'permission',
-        id: 'perm-2',
-        title: 'Do you want to proceed?',
-        detail: 'Bash command\n  rm -rf ./node_modules ../shared',
-        options: [
-          { label: 'Yes' },
-          { label: "Yes, and don't ask again for rm commands" },
-          { label: 'No, and tell Claude what to do differently (esc)' },
-        ],
+  session.recordEvents([
+    {
+      seq: 4,
+      kind: SESSION_EVENT_KINDS.AGENT_DECISION,
+      payload: {
+        decision: {
+          kind: 'permission',
+          id: 'perm-2',
+          title: 'Do you want to proceed?',
+          detail: 'Bash command\n  rm -rf ./node_modules ../shared',
+          options: [
+            { label: 'Yes' },
+            { label: "Yes, and don't ask again for rm commands" },
+            { label: 'No, and tell Claude what to do differently (esc)' },
+          ],
+        },
       },
+      occurredAt: new Date(),
     },
-    occurredAt: new Date(),
-  });
+  ]);
   return session;
 }
 
@@ -163,12 +165,14 @@ function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
     origin: 'bot',
     botId,
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.FAILED,
-    payload: { reason: 'worktree_failed' },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.FAILED,
+      payload: { reason: 'worktree_failed' },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 
@@ -220,12 +224,14 @@ function cloudSession(
     ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
   });
   if (cloudSessionId) {
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STARTED,
-      payload: { agentSessionId: cloudSessionId, checkouts: [] },
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STARTED,
+        payload: { agentSessionId: cloudSessionId, checkouts: [] },
+        occurredAt: new Date(),
+      },
+    ]);
   }
   return session;
 }
@@ -1461,12 +1467,14 @@ describe('BotSessionToolsFactory', () => {
       if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: false };
       return query instanceof FindSessionQuery ? session : null;
     });
-    session.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.STOPPED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     commandBus.execute.mockResolvedValueOnce({ sessionId: session.id, hints: ['host_offline'] });
     const { data } = await call('restart_session', { session_id: session.id });
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
@@ -1476,12 +1484,14 @@ describe('BotSessionToolsFactory', () => {
   // person opening it in the console, so a bot that followed it stalled there.
   it('restarts a stopped session through the sessions’ own command, and says to prompt once it is back', async () => {
     const { commandBus, call, session } = setup('full');
-    session.recordEvent({
-      seq: 5,
-      kind: SESSION_EVENT_KINDS.STOPPED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 5,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     const result = await call('restart_session', { session_id: session.id });
     expect(commandBus.execute).toHaveBeenCalledWith(expect.any(RestartSessionCommand));
     expect(commandBus.execute.mock.calls[0][0]).toMatchObject({
@@ -1494,12 +1504,14 @@ describe('BotSessionToolsFactory', () => {
 
   it('turns a prompt to a stopped session away with the way back, before any card', async () => {
     const { commandBus, approvals, call, session } = setup('auto');
-    session.recordEvent({
-      seq: 5,
-      kind: SESSION_EVENT_KINDS.STOPPED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    session.recordEvents([
+      {
+        seq: 5,
+        kind: SESSION_EVENT_KINDS.STOPPED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
     const result = await call('send_to_session', { session_id: session.id, text: 'Go on' });
     expect(result.isError).toBe(true);
     expect(result.content).toContain('Call restart_session to bring it back');

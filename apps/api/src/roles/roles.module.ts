@@ -34,7 +34,12 @@ import { FindUserRolesHttpController } from './queries/find-user-roles/find-user
 import { FindUserRolesQueryHandler } from './queries/find-user-roles/find-user-roles.query-handler';
 import { FindUserRolesPageHttpController } from './queries/find-user-roles-page/find-user-roles-page.http.controller';
 import { FindUserRolesPageQueryHandler } from './queries/find-user-roles-page/find-user-roles-page.query-handler';
-import { AUTHZ_VERSION_REPOSITORY, ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from './roles.di-tokens';
+import {
+  AUTHZ_VERSION_REPOSITORY,
+  ROLE_BY_NAME_READER,
+  ROLE_REPOSITORY,
+  USER_ROLE_REPOSITORY,
+} from './roles.di-tokens';
 
 // Register list/static routes before parameterized ones.
 const httpControllers = [
@@ -69,6 +74,7 @@ const mappers: Provider[] = [RoleMapper, RoleResponseMapper];
 
 const repositories: Provider[] = [
   { provide: ROLE_REPOSITORY, useClass: RoleRepository },
+  { provide: ROLE_BY_NAME_READER, useExisting: ROLE_REPOSITORY },
   { provide: USER_ROLE_REPOSITORY, useClass: UserRoleRepository },
   { provide: AUTHZ_VERSION_REPOSITORY, useClass: AuthzVersionRepository },
 ];
@@ -104,6 +110,7 @@ const repositories: Provider[] = [
   ],
   exports: [
     ROLE_REPOSITORY,
+    ROLE_BY_NAME_READER,
     USER_ROLE_REPOSITORY,
     AbilityFactory,
     ABILITY,

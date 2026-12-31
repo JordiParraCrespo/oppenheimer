@@ -18,13 +18,19 @@ export const apiTokenResponseSchema = z
       description:
         'Organizations this token is restricted to. Null means it follows the owner’s memberships.',
     }),
-    ipAllowlist: z
-      .array(z.string())
+    ipAllowlist: z.array(z.string()).nullable().meta({
+      description:
+        'Source addresses or CIDR blocks the token may be used from. Null for any address.',
+    }),
+    expiresAt: instantSchema
       .nullable()
-      .meta({ description: 'Source addresses or CIDR blocks the token may be used from.' }),
-    expiresAt: instantSchema.nullable(),
-    lastUsedAt: instantSchema.nullable(),
-    revokedAt: instantSchema.nullable(),
+      .meta({ description: 'When it stops working; null for a token that never expires.' }),
+    lastUsedAt: instantSchema.nullable().meta({
+      description: 'When it last made a request, to the minute; null until it makes one.',
+    }),
+    revokedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it was revoked; null while it is not.' }),
     createdAt: instantSchema,
   })
   .meta({ id: 'ApiTokenResponseDto' });

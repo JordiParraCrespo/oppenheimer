@@ -65,9 +65,6 @@ export class FindSessionEventsHttpController {
     const page = await this.queryBus.execute<FindSessionEventsQuery, SessionEventPage>(
       new FindSessionEventsQuery({ scope, sessionId: id, ...query }),
     );
-    return {
-      data: page.events.map((event) => WorkSessionEventResponseMapper.toResponse(event)),
-      nextSeq: page.nextSeq,
-    };
+    return WorkSessionEventResponseMapper.toPageResponse(page);
   }
 }

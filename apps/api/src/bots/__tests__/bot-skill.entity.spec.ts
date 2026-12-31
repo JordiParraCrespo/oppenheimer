@@ -1,3 +1,4 @@
+import { storedAuthorOf } from '../domain/bot.types';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { NOW } from './bot-clock.spec-support';
 
@@ -147,5 +148,13 @@ describe('BotSkillEntity', () => {
       props: { ...saved.getProps(), revision: 7, lastUsedAt: new Date() },
     });
     expect(worn.copyFor('other')).toMatchObject({ botId: 'other', revision: 1, lastUsedAt: null });
+  });
+});
+
+describe('storedAuthorOf', () => {
+  // What breaks this: the curator merging away a skill it cannot say the bot wrote.
+  it('reads who wrote a stored skill, and an author this build does not know as a person', () => {
+    expect(storedAuthorOf('bot')).toBe('bot');
+    expect(storedAuthorOf('curator')).toBe('user');
   });
 });

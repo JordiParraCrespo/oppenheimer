@@ -41,6 +41,7 @@ describe('MintPairingTokenCommandHandler', () => {
       new ConfigService({
         'hosts.installUrl': 'https://get.example.com/install.sh',
         'hosts.releaseBaseUrl': 'https://get.example.com/releases',
+        'hosts.releaseChannel': 'stable',
         'hosts.signingKeyFingerprint': 'f'.repeat(64),
         'hosts.installSha256': 'ab'.repeat(32),
       }),

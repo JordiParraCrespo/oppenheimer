@@ -8,6 +8,7 @@ import {
   hostFactsSchema as dtoHostFactsSchema,
   promptSchema as dtoPromptSchema,
   FIELD_BOUNDS,
+  HOST_FACT_MAX_CHARS,
   promptByteLength,
 } from '../schemas/primitives.js';
 
@@ -72,6 +73,14 @@ const invalidFacts: [string, unknown][] = [
   ['a fractional CPU count', { ...validFacts, cpus: 1.5 }],
   ['a boot time that is not a timestamp', { ...validFacts, bootedAt: 'last tuesday' }],
   ['a zero memory total, which Go omits rather than sends', { ...validFacts, memoryTotalBytes: 0 }],
+  [
+    'an OS name too long to keep',
+    { ...validFacts, osName: 'x'.repeat(HOST_FACT_MAX_CHARS.osName + 1) },
+  ],
+  [
+    'a kernel version too long to keep',
+    { ...validFacts, kernelVersion: 'x'.repeat(HOST_FACT_MAX_CHARS.kernelVersion + 1) },
+  ],
   ['a tool with no name', { ...validFacts, tools: [{ path: '/usr/bin/git', required: true }] }],
   ['a tool with no required flag', { ...validFacts, tools: [{ name: 'git' }] }],
   ['tools as the old version map', { ...validFacts, tools: { git: '2.45.0' } }],

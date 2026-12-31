@@ -50,4 +50,13 @@ describe('BotSubscriptionEntity', () => {
       wakes: 2,
     });
   });
+  // What breaks this: a second write of the same instance conditioned on the row before its first.
+  it('is one version on once its write landed, however many it makes', () => {
+    const subscription = subscribe();
+    const loaded = subscription.versionAtLoad;
+    subscription.markPersisted();
+    subscription.recordWake(1, 'completed');
+    subscription.markPersisted();
+    expect(subscription.versionAtLoad).toBe(loaded + 2);
+  });
 });

@@ -20,8 +20,14 @@ export const analyticsFigureSchema = z
 /** A median in hours, this period and the one before; null when nothing was measured. */
 export const analyticsMedianSchema = z
   .object({
-    value: z.number().nullable().optional(),
-    previous: z.number().nullable().optional(),
+    value: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null when nothing was measured in the period.' }),
+    previous: z.number().nullable().optional().meta({
+      description: 'The same for the period before; null when nothing was measured in it.',
+    }),
   })
   .meta({ id: 'AnalyticsMedianDto' });
 
@@ -45,11 +51,10 @@ export const analyticsWaitingSchema = z
   .object({
     reason: z.enum(PULL_REQUEST_MERGE_BLOCKERS),
     value: z.number().meta({ description: 'Open pull requests held by it now.' }),
-    medianHours: z
-      .number()
-      .nullable()
-      .optional()
-      .meta({ description: 'Median hours they have been open.' }),
+    medianHours: z.number().nullable().optional().meta({
+      description:
+        'Median hours they have been open. Null if nothing is held by it, and such a reason is not listed.',
+    }),
   })
   .meta({ id: 'AnalyticsWaitingDto' });
 
@@ -179,8 +184,16 @@ export const analyticsReviewSessionsSchema = z
       .number()
       .meta({ description: 'Of those, the ones that stopped or closed: the ones measured.' }),
     open: z.number().meta({ description: 'Still open: counted, never measured.' }),
-    medianHours: z.number().nullable().optional().meta({ description: 'In hours.' }),
-    p75Hours: z.number().nullable().optional().meta({ description: 'In hours.' }),
+    medianHours: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'In hours. Null when none finished.' }),
+    p75Hours: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'In hours. Null when none finished.' }),
     latest: z
       .array(analyticsReviewSessionSchema)
       .meta({ description: 'The newest ten; `started` says how many there are in all.' }),

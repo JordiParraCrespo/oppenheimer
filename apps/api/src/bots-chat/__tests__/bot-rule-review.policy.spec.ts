@@ -67,4 +67,13 @@ describe('composeRuleReview', () => {
     expect(message).toContain('2. ASK: Ask before anything mentioning payments');
     expect(message).toMatch(/<action>\ntool: comment_on_pull_request\n[\s\S]*<\/action>$/);
   });
+
+  it('hands the reviewer the first 4,000 characters of a long call, and no more', () => {
+    const message = composeRuleReview(
+      { tool: 'save_note', summary: 'Save a note', input: { text: 'z'.repeat(5_000) } },
+      rules,
+    );
+    // `{"text":"` comes first.
+    expect(message.match(/z{100,}/)?.[0]).toHaveLength(4_000 - '{"text":"'.length);
+  });
 });

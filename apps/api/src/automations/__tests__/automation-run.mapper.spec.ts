@@ -70,6 +70,7 @@ function bareRow(): Record<string, unknown> {
     outcome: 'skipped',
     skipReason: 'paused',
     cause: 'manual',
+    revisionNumber: '1',
     createdAt: '2026-12-01T09:00:00.000Z',
   };
 }
@@ -415,5 +416,47 @@ describe('what the console reads of a run', () => {
     expect(JSON.stringify(responses().toRoutineRun(fullRun({ status: 'completed' })))).toBe(
       '{"id":"run-1","status":"completed","skipReason":null,"cause":"event","report":"replied","notice":"sent","createdAt":"2026-12-01T08:00:00.000Z"}',
     );
+  });
+});
+
+describe('the answers runs are listed in', () => {
+  it('pages the runs with each tab’s count', () => {
+    const counts = { all: 41, completed: 30, failed: 10, running: 1 };
+    const row = mapper().readModelOf(fullRow());
+    expect(
+      wire(responses().toPageResponse({ items: [row], total: 41, counts }, { page: 2, limit: 20 })),
+    ).toBe(
+      wire({
+        data: [responses().toResponse(row)],
+        meta: { total: 41, page: 2, limit: 20, totalPages: 3 },
+        counts,
+      }),
+    );
+  });
+
+  it('adds the history’s days up', () => {
+    const days = [
+      { date: '2026-12-01', succeeded: 2, failed: 1 },
+      { date: '2026-12-02', succeeded: 3, failed: 0 },
+    ];
+    expect(responses().toHistoryResponse({ days, timezone: 'UTC' })).toStrictEqual({
+      days,
+      timezone: 'UTC',
+      succeeded: 5,
+      failed: 1,
+      total: 6,
+    });
+    expect(responses().toHistoryResponse({ days: [], timezone: 'UTC' })).toMatchObject({
+      total: 0,
+    });
+  });
+
+  it('lists what a trigger would have fired on, without the bodies', () => {
+    const event = storedEvent();
+    expect(responses().toPreviewResponse({ count: 9, days: 7, matches: [event] })).toStrictEqual({
+      count: 9,
+      days: 7,
+      matches: [responses().toPreviewMatch(event)],
+    });
   });
 });

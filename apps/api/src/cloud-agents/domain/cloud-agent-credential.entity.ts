@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
 import type { CloudAgentProviderId } from '@oppenheimer/shared';
 
+/** The longest name of a key that is kept; a vendor may give a longer one, which is cut. */
+export const CLOUD_AGENT_KEY_NAME_MAX = 100;
+
 export interface CloudAgentCredentialProps {
   organizationId: string;
   /** Whose key it is. Only they read it, and only their agents run on it. */

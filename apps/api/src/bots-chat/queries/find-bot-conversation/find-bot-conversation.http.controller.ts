@@ -19,9 +19,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { BotConversationResponseMapper } from '../../dtos/bot-conversation-response.mapper';
 import { BotConversationResponseDto } from '../../dtos/bot-message.response.dto';
-import { BotMessageResponseMapper } from '../../dtos/bot-message-response.mapper';
-import { BotTurnResponseMapper } from '../../dtos/bot-turn-response.mapper';
 import { FindBotConversationQuery } from './find-bot-conversation.query';
 import type { BotConversation } from './find-bot-conversation.query-handler';
 import { FindBotConversationRequest } from './find-bot-conversation.request.dto';
@@ -35,8 +34,7 @@ import { FindBotConversationRequest } from './find-bot-conversation.request.dto'
 export class FindBotConversationHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly messages: BotMessageResponseMapper,
-    private readonly turns: BotTurnResponseMapper,
+    private readonly mapper: BotConversationResponseMapper,
   ) {}
 
   @Get(':id/conversation')
@@ -74,12 +72,6 @@ export class FindBotConversationHttpController {
     const conversation = await this.queryBus.execute<FindBotConversationQuery, BotConversation>(
       new FindBotConversationQuery(scope, botId, query.limit, query.before ?? null),
     );
-    return {
-      messages: conversation.messages.map((message) => this.messages.toResponse(message)),
-      hasOlder: conversation.hasOlder,
-      turns: conversation.turns.map((turn) => this.turns.toResponse(turn)),
-      messageCount: conversation.messageCount,
-      storedTextBlocks: Object.fromEntries(conversation.storedTextBlocks),
-    };
+    return this.mapper.toResponse(conversation);
   }
 }

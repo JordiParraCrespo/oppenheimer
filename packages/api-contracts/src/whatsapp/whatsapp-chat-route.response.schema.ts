@@ -12,10 +12,10 @@ export const whatsappChatRouteResponseSchema = z
       example: '120363000000000000@g.us',
     }),
     chatKind: z.enum(WHATSAPP_CHAT_KINDS),
-    chatName: z
-      .string()
-      .nullable()
-      .meta({ description: 'The group’s or person’s name as the number last saw it.' }),
+    chatName: z.string().nullable().meta({
+      description:
+        'The group’s or person’s name as the number last saw it. Null when it has seen none.',
+    }),
     messageCount: z.number().meta({ description: 'How many of its messages the number keeps.' }),
     lastAt: instantSchema.nullable().meta({
       description: 'When the number last saw a message in it; null for a chat allowed before any.',

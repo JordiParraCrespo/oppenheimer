@@ -8,6 +8,7 @@ import {
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
+  BOT_SKILL_NAME_MAX,
   BOT_SKILL_NAME_PATTERN,
   BOT_SKILL_RESERVED_NAMES,
   BOT_SKILL_WORDS,
@@ -287,7 +288,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     }
     if (!BOT_SKILL_NAME_PATTERN.test(this.props.name)) {
       throw new ArgumentInvalidException(
-        'A skill is named in lowercase letters, digits and hyphens, at most 32',
+        `A skill is named in lowercase letters, digits and hyphens, at most ${BOT_SKILL_NAME_MAX}`,
       );
     }
     if (!this.props.description || this.props.description.length > BOT_SKILL_DESCRIPTION_MAX) {

@@ -6,6 +6,7 @@ import {
   TASK_STATUSES,
   TASK_TITLE_MAX,
   type TaskStatus,
+  TIME_OF_DAY_PATTERN,
 } from '@oppenheimer/shared';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
 import { z } from 'zod';
@@ -36,10 +37,13 @@ export const COLUMN_NAMES: Record<TaskStatus, string> = {
 /** The most tasks one `list_tasks` call returns. */
 export const TASKS_LIMIT_MAX = 50;
 
+/** How much of a task's notes a read of it shows, in characters. */
+const TASK_NOTES_SHOWN_MAX = 2_000;
+
 /** A calendar day, `YYYY-MM-DD`, that exists. */
 export const calendarDate = z.iso.date();
 /** A time of day, `HH:MM`, 24-hour. */
-export const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM, 24-hour');
+export const timeOfDay = z.string().regex(TIME_OF_DAY_PATTERN, 'expected HH:MM, 24-hour');
 
 /** How many tasks a `list_tasks` call returns when it names no limit. */
 export const TASKS_LIMIT_DEFAULT = 25;
@@ -150,7 +154,7 @@ export function describeTaskInFull(task: TaskEntity, context: BotToolCallContext
     sessions.length
       ? `- sessions (${sessions.length}):\n${sessions.join('\n')}`
       : '- sessions: none',
-    task.notes ? `- notes:\n${cut(task.notes, 2_000)}` : '- notes: none',
+    task.notes ? `- notes:\n${cut(task.notes, TASK_NOTES_SHOWN_MAX)}` : '- notes: none',
   ].join('\n');
 }
 

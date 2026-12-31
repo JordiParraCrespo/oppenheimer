@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -52,17 +52,6 @@ export class FindRoutinesHttpController {
     const listing = await this.queryBus.execute<FindRoutinesQuery, AutomationPage>(
       new FindRoutinesQuery({ scope, filter: { botId, status, trigger, q }, page, limit }),
     );
-    return {
-      data: listing.automations.map((routine) =>
-        this.mapper.toRoutineResponse(
-          routine,
-          listing.digests.get(routine.id),
-          listing.webhooks?.get(routine.id) ?? null,
-        ),
-      ),
-      meta: toPageMeta({ count: listing.total, page, limit }),
-      counts: listing.counts,
-      facets: listing.facets,
-    };
+    return this.mapper.toRoutinePageResponse(listing, { page, limit });
   }
 }

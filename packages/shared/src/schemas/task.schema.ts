@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
 import { timeZoneSchema } from './automation.schema.js';
+import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
 
@@ -64,7 +65,8 @@ export const expectedVersionSchema = z.number().int().min(1);
 export { calendarDateSchema };
 
 /** A time of day, `HH:MM`, 24-hour. */
-export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const TIME_OF_DAY_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const timeOfDaySchema = z.string().regex(TIME_OF_DAY_PATTERN);
 
 const taskTitleSchema = z.string().trim().min(1).max(TASK_TITLE_MAX);
 const taskNotesSchema = z.string().max(TASK_NOTES_MAX);
@@ -253,7 +255,7 @@ export const listTasksQuerySchema = z
       .min(1)
       .max(TASK_LIST_PAGE_MAX)
       .default(TASK_LIST_PAGE_DEFAULT),
-    cursor: z.string().min(1).max(512).optional(),
+    cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   })
   .refine((query) => !query.dueFrom || !query.dueTo || query.dueFrom <= query.dueTo, {
     path: ['dueTo'],
@@ -293,7 +295,7 @@ export const findTaskColumnQuerySchema = z.object({
     .min(1)
     .max(TASK_COLUMN_PAGE_MAX)
     .default(TASK_COLUMN_PAGE_DEFAULT),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
 });
 
 export type FindTaskColumnQueryDto = z.infer<typeof findTaskColumnQuerySchema>;
@@ -375,7 +377,7 @@ export const listMilestonesQuerySchema = z.object({
     .transform((value) => value.replaceAll('\u0000', ''))
     .pipe(z.string().trim().max(MILESTONES_QUERY_MAX))
     .optional(),
-  cursor: z.string().min(1).max(512).optional(),
+  cursor: z.string().min(1).max(SHORT_LIST_CURSOR_MAX).optional(),
   limit: z.coerce
     .number<number>()
     .int()

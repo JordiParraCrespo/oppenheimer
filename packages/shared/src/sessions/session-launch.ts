@@ -1,4 +1,4 @@
-import type { CodingAgentId } from '../agents/catalog.js';
+import type { CodingAgentId, SessionPermission } from '../agents/catalog.js';
 
 /**
  * The body of `POST /sessions` a client of the API builds from what a person
@@ -56,7 +56,7 @@ export interface SessionLaunchInput {
   agent?: CodingAgentId;
   projectId?: string;
   name?: string;
-  permission?: 'ask' | 'auto' | 'full';
+  permission?: SessionPermission;
   model?: string;
   /** Start it hidden from the console's sidebar. */
   hidden?: boolean;

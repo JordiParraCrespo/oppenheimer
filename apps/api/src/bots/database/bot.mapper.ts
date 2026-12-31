@@ -1,29 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import {
-  BOT_RUNTIMES,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
-  type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { oneOf } from '@oppenheimer/shared/json';
 import { BotEntity } from '../domain/bot.entity';
+import { botRuntimeOf } from '../domain/bot-launch.policy';
 import { BotOrmEntity } from './bot.orm-entity';
 
 /** A stored channel the catalog still has; one it dropped reads as the Inbox alone. */
 function urgentChannelOf(stored: string | null): BotUrgentChannel | null {
   return oneOf(BOT_URGENT_CHANNELS, stored);
-}
-
-/** A stored runtime, or `oppenheimer` for one this build does not know. */
-function runtimeOf(stored: string): BotRuntime {
-  return BOT_RUNTIMES.find((runtime) => runtime === stored) ?? 'oppenheimer';
 }
 
 /** The `CHECK`s on `bot` hold the unions, so a stored value is read as one. */
@@ -76,7 +70,7 @@ export class BotMapper implements PersistenceMapper<BotEntity, BotOrmEntity> {
         effort: (record.effort ?? null) as SessionEffort | null,
         permission: record.permission as BotPermission,
         learnAutomatically: record.learnAutomatically,
-        runtime: runtimeOf(record.runtime),
+        runtime: botRuntimeOf(record.runtime),
         urgentNoticesTo: urgentChannelOf(record.urgentNoticesTo),
         sections: (record.sections ?? []) as BotSection[],
         lastMessageAt: record.lastMessageAt ?? null,

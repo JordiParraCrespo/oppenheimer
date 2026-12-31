@@ -205,6 +205,22 @@ describe('BotMailWriteToolsFactory', () => {
     expect(commands).not.toHaveBeenCalled();
   });
 
+  // What breaks this: the plan's own kinds offered whole, so the model plans a
+  // draft from a body and no draft is behind the card.
+  it('refuses a message of kind draft as bad input, raising no card and planning nothing', async () => {
+    const { context, request, commands, definition, queries } = setup('auto');
+
+    const result = await definition('mail_send')
+      .bind(context)
+      .run({ ...SEND, kind: 'draft' }, { signal });
+
+    expect(result.isError).toBe(true);
+    expect(result.content).toMatch(/^Invalid input: .*kind/);
+    expect(queries).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+    expect(commands).not.toHaveBeenCalled();
+  });
+
   it('still asks before sending when the send is set to Allow, on a card that decides only this call', async () => {
     const allowed: BotPermissions = {
       ...NO_PERMISSIONS,

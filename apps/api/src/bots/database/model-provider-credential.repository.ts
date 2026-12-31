@@ -48,14 +48,10 @@ export class ModelProviderCredentialRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findOne(
-    scope: AccessScope,
-    provider: ModelProvider,
-  ): Promise<Option<ModelProviderCredentialEntity>> {
-    const records = await this.scopedQuery(scope)
+  async hasKey(scope: AccessScope, provider: ModelProvider): Promise<boolean> {
+    return this.scopedQuery(scope)
       .andWhere('credential.provider = :provider', { provider })
-      .getMany();
-    return firstOf(keysInTurnOrder(records.map((record) => this.mapper.toDomain(record))));
+      .getExists();
   }
 
   async findForRun(

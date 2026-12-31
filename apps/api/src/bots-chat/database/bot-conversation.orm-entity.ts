@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_JID_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -80,7 +81,7 @@ export class BotConversationOrmEntity {
   slackAccountId!: string | null;
 
   /** The chat's id on its channel: Telegram's number, WhatsApp's JID, or a Slack `<channel>:<thread ts>`. */
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: WHATSAPP_JID_MAX, nullable: true })
   chatId!: string | null;
 
   /**

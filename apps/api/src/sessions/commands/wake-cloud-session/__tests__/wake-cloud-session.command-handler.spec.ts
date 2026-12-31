@@ -39,12 +39,14 @@ function cloudSession(overrides: Partial<Parameters<typeof WorkSessionEntity.req
     place: 'cloud',
     ...overrides,
   });
-  session.recordEvent({
-    seq: 1,
-    kind: SESSION_EVENT_KINDS.STARTED,
-    payload: { agentSessionId: CLOUD_ID, checkouts: [] },
-    occurredAt: new Date(),
-  });
+  session.recordEvents([
+    {
+      seq: 1,
+      kind: SESSION_EVENT_KINDS.STARTED,
+      payload: { agentSessionId: CLOUD_ID, checkouts: [] },
+      occurredAt: new Date(),
+    },
+  ]);
   return session;
 }
 

@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_PERMISSION_RULES_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -46,8 +47,7 @@ export class CreateBotPermissionRuleHttpController {
   @RequireScopes('bots:write')
   @ApiOperation({
     summary: 'Add a permission rule to a bot',
-    description:
-      'A sentence a reviewer reads before the bot’s asking calls: `allow` lets a matching call run without a card, `ask` makes one ask; when both match, `ask` wins. At most 20 per bot. Answers the bot’s permissions as they now stand.',
+    description: `A sentence a reviewer reads before the bot’s asking calls: \`allow\` lets a matching call run without a card, \`ask\` makes one ask; when both match, \`ask\` wins. At most ${BOT_PERMISSION_RULES_MAX} per bot. Answers the bot’s permissions as they now stand.`,
   })
   @ApiResponse({ status: 201, type: BotPermissionsResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

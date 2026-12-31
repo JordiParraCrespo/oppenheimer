@@ -310,6 +310,9 @@ function readable(text: string): string {
     .replace(/İ/g, 'I');
 }
 
+/** How many lines a trailing backslash may join into one; past them the next is read by itself. */
+const CONTINUED_LINES_MAX = 20;
+
 /** Lines with a shell continuation (a trailing backslash) joined to the next, as a shell reads them. */
 function logicalLines(lines: readonly string[]): { start: number; text: string }[] {
   const joined: { start: number; text: string }[] = [];
@@ -317,7 +320,7 @@ function logicalLines(lines: readonly string[]): { start: number; text: string }
   let parts: string[] = [];
   lines.forEach((line, index) => {
     if (parts.length === 0) start = index;
-    if (line.endsWith('\\') && index < lines.length - 1 && parts.length < 20) {
+    if (line.endsWith('\\') && index < lines.length - 1 && parts.length < CONTINUED_LINES_MAX) {
       parts.push(line.slice(0, -1));
       return;
     }

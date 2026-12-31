@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Duration } from '@oppenheimer/backend-core';
+import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import {
   attachmentName,
   BOT_ATTACHMENT_SEND_WINDOW_MS,
   BOT_ATTACHMENT_UNSENT_TTL_MS,
   BotAttachmentEntity,
+  isImageTooLarge,
 } from '../domain/messages/bot-attachment.entity';
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
@@ -95,5 +97,12 @@ describe('BotMessageEntity with images', () => {
       message({ role: 'activity', content: '', steps: [], attachments: [image] }),
     ).toThrow(INVALID);
     expect(() => message({ attachments: [1, 2, 3, 4, 5].map(() => image) })).toThrow(INVALID);
+  });
+});
+
+describe('isImageTooLarge', () => {
+  it('takes an image of the limit and refuses one byte more', () => {
+    expect(isImageTooLarge(BOT_IMAGE_MAX_BYTES)).toBe(false);
+    expect(isImageTooLarge(BOT_IMAGE_MAX_BYTES + 1)).toBe(true);
   });
 });

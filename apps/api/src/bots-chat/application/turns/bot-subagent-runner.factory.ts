@@ -16,6 +16,7 @@ import {
   subagentStatusOf,
   toQueuedSubagentProgress,
 } from '../../domain/turns/bot-subagent.policy';
+import type { EngineEndReason } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import type { BotSubagentRunner, BotSubagentTask } from '../tools/bot-tool.factory';
 
@@ -112,7 +113,7 @@ export class BotSubagentRunnerFactory {
     progress.started(this.clock.now());
     const clock = AbortSignal.timeout(SUBAGENT_TIME_LIMIT_MS);
     const signal = AbortSignal.any([turn, clock]);
-    let reason: 'completed' | 'cancelled' | 'max_steps' | 'failed' = 'failed';
+    let reason: EngineEndReason = 'failed';
     let error: string | null = null;
     let started = true;
     let scratchDir: string | undefined;

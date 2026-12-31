@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { turnEndedPayloadSchema } from '../turn-event.js';
+import { AGENT_SESSION_ID_MAX_LENGTH, turnEndedPayloadSchema } from '../turn-event.js';
 
 const require = createRequire(import.meta.url);
 
@@ -29,6 +29,14 @@ describe('turn.ended', () => {
       cacheWriteTokens: 20,
     };
     expect(turnEndedPayloadSchema.parse(payload)).toEqual(payload);
+  });
+
+  it('takes an agent’s session id up to its bound, and never an empty one', () => {
+    const withId = (agentSessionId: string) =>
+      turnEndedPayloadSchema.safeParse({ exitCode: 0, agentSessionId }).success;
+    expect(withId('s'.repeat(AGENT_SESSION_ID_MAX_LENGTH))).toBe(true);
+    expect(withId('s'.repeat(AGENT_SESSION_ID_MAX_LENGTH + 1))).toBe(false);
+    expect(withId('')).toBe(false);
   });
 
   it('refuses a negative or fractional token count, and a model id the column cannot hold', () => {

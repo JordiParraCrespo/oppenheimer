@@ -209,6 +209,7 @@ describe('FindPullRequestAnalyticsQueryHandler, narrowed to a project', () => {
 
     const answer = await handler.execute(query(PROJECT_ID));
 
+    expect(answer.range).toBe('week');
     expect(answer.project).toEqual({ repositories: 0, watched: 0 });
     expect(answer.created).toEqual({ value: 0, previous: 0 });
     expect(listings.readBudget).not.toHaveBeenCalled();

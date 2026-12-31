@@ -1,5 +1,6 @@
 import { type BotFormSpec, botFormSpecSchema } from '@oppenheimer/shared';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { formStatusOf } from '../domain/questions/bot-form.policy';
 import { formSpecProblem } from '../domain/questions/bot-form-values.policy';
 
 /**
@@ -109,5 +110,16 @@ describe('BotFormEntity', () => {
     expect(() =>
       ask(field({ id: 'n', kind: 'number', label: 'N', min: 1, max: 3, default: 7 })),
     ).toThrow('"N" default does not fit');
+  });
+});
+
+describe('a stored form', () => {
+  it('waits only while pending, and a status this build does not know is expired', () => {
+    const form = ask();
+    expect(form.isPending).toBe(true);
+    form.dismiss('owner-1', NOW, null);
+    expect(form.isPending).toBe(false);
+    expect(formStatusOf('pending')).toBe('pending');
+    expect(formStatusOf('paused')).toBe('expired');
   });
 });

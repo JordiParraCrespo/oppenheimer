@@ -112,6 +112,7 @@ export function costOf({ model, tokens, reportedCostUsd }: CostInput): number | 
 export function costWeightOf(model: string, tokens: TokenCounts): number | null {
   const price = priceOf(model);
   if (!price) return null;
+  // allow(float-money): a weight, not an amount: it only splits a percent, which is itself a float.
   return (
     (tokens.inputTokens * price.input +
       tokens.outputTokens * price.output +

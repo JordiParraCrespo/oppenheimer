@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { CALENDAR_RANGE_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -34,7 +35,7 @@ export class FindCalendarEventsHttpController {
   @RequireScopes('calendar:read')
   @ApiOperation({
     summary: 'List the workspace’s own events between two days',
-    description: 'Both days included, at most 62 of them; by day, all-day first, then by start.',
+    description: `Both days included, at most ${CALENDAR_RANGE_MAX_DAYS} of them; by day, all-day first, then by start.`,
   })
   @ApiDayRangeQuery()
   @ApiResponse({ status: 200, type: [CalendarEventResponseDto] })

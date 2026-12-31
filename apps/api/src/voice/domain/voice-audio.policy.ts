@@ -1,3 +1,6 @@
+/** The smallest header of a WAV file, in bytes: RIFF, `fmt ` and the start of `data`. */
+const WAV_HEADER_BYTES = 44;
+
 /**
  * Whether `data` is a WAV file a speech model can take as it is: RIFF/WAVE,
  * an uncompressed PCM `fmt ` chunk at 16 bits, mono or stereo, and a `data`
@@ -9,7 +12,7 @@
  * encodes its recording itself, so it costs the person nothing.
  */
 export function isPcmWav(data: Buffer): boolean {
-  if (data.length < 44) return false;
+  if (data.length < WAV_HEADER_BYTES) return false;
   if (data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WAVE') {
     return false;
   }

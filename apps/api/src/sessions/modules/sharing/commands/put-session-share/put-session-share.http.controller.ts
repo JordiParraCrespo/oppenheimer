@@ -21,6 +21,7 @@ import { PoliciesGuard } from '../../../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../../../authz/interceptors/access-scope.interceptor';
 import { SessionShareNotFoundError } from '../../application/sharing-errors.factory';
+import { WRITE_SHARE_MAX_HOURS } from '../../domain/session-share.entity';
 import { SessionShareResponseDto } from '../../dtos/session-share.response.dto';
 import { SessionShareResponseMapper } from '../../dtos/session-share-response.mapper';
 import {
@@ -51,8 +52,7 @@ export class PutSessionShareHttpController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Share this session’s terminal',
-    description:
-      'Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.',
+    description: `Named people, or anyone signed in with the address. \`read\` watches; \`write\` types, as you, for named people only and for ${WRITE_SHARE_MAX_HOURS} hours at most. Sharing again replaces the settings and keeps the address.`,
   })
   @ApiResponse({ status: 200, type: SessionShareResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })

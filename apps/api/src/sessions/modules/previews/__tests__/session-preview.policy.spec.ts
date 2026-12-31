@@ -4,6 +4,7 @@
  * deployment's preview domain. The proxy that serves them is the relay's
  * (`relay/__tests__/preview-proxy.spec.ts`).
  */
+import { SESSION_PREVIEW_PATH_MAX } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import {
   previewAddressOf,
@@ -58,7 +59,9 @@ describe('session preview addresses', () => {
     for (const away of ['//evil.test', '/\\evil.test', '/\t/evil.test', undefined, null, '']) {
       expect(safePreviewPath(away)).toBe('/');
     }
-    expect(safePreviewPath(`/${'a'.repeat(2048)}`)).toBe('/');
+    const longest = `/${'a'.repeat(SESSION_PREVIEW_PATH_MAX - 1)}`;
+    expect(safePreviewPath(longest)).toBe(longest);
+    expect(safePreviewPath(`${longest}a`)).toBe('/');
     expect(safePreviewPath('/docs/%09')).toBe('/docs/%09');
   });
 });

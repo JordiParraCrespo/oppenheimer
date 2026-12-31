@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { UserSettingsRepositoryPort } from '../../../profile/database/user-settings.repository.port';
-import { USER_SETTINGS_REPOSITORY } from '../../../profile/profile.di-tokens';
+import type { ClaudeRemoteControlLookupPort } from '../../../profile/application/claude-remote-control-lookup.port';
+import { CLAUDE_REMOTE_CONTROL_LOOKUP } from '../../../profile/profile.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY, HOST_SETTINGS } from '../../hosts.di-tokens';
 import type { HostRemoteControlPort } from './host-remote-control.port';
@@ -14,8 +14,8 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
-    @Inject(USER_SETTINGS_REPOSITORY)
-    private readonly settings: UserSettingsRepositoryPort,
+    @Inject(CLAUDE_REMOTE_CONTROL_LOOKUP)
+    private readonly switches: ClaudeRemoteControlLookupPort,
     @Inject(HOST_SETTINGS)
     private readonly hostSettings: HostSettingsPort,
   ) {}
@@ -38,8 +38,8 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
 
   /** The owner's switch as saved now; off for an account that never saved its settings. */
   private async switchOf(ownerUserId: string): Promise<boolean> {
-    const settings = await this.settings.findOneById(ownerUserId);
-    return settings.isSome() && settings.unwrap().claudeRemoteControl;
+    const saved = await this.switches.findClaudeRemoteControl(ownerUserId);
+    return saved.unwrapOr(false);
   }
 
   private async send(hostId: string, enabled: boolean): Promise<void> {

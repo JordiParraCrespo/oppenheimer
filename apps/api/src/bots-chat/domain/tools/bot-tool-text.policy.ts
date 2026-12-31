@@ -97,7 +97,7 @@ export function cut(text: string, max: number): string {
 }
 
 /** How much of a task, a prompt or an answer a Needs input card shows. */
-const WORDS_ON_CARD_MAX = 200;
+export const WORDS_ON_CARD_MAX = 200;
 
 /** Someone's words in one line, cut to fit a Needs input card, the mark among what is kept. */
 export function clippedForCard(text: string): string {

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { IDEMPOTENCY_KEY_MAX, MILESTONE_NAME_MAX } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -38,7 +39,7 @@ export class MilestoneOrmEntity {
   @Column({ type: 'uuid' })
   projectId!: string;
 
-  @Column({ type: 'varchar', length: 200 })
+  @Column({ type: 'varchar', length: MILESTONE_NAME_MAX })
   name!: string;
 
   @Column({ type: 'date', nullable: true })
@@ -54,7 +55,7 @@ export class MilestoneOrmEntity {
   @Column({ type: 'integer', default: 1 })
   version!: number;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: IDEMPOTENCY_KEY_MAX, nullable: true })
   idempotencyKey!: string | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })

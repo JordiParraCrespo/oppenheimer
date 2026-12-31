@@ -123,9 +123,9 @@ export class GithubRestAdapter implements GithubAppPort {
   }
 
   private get oauthTokenUrl(): string {
-    const base = (
-      this.configService.get<string>('githubApp.oauthBaseUrl') ?? 'https://github.com'
-    ).replace(/\/+$/, '');
+    const base = this.configService
+      .getOrThrow<string>('githubApp.oauthBaseUrl')
+      .replace(/\/+$/, '');
     return `${base}${OAUTH_TOKEN_PATH}`;
   }
 

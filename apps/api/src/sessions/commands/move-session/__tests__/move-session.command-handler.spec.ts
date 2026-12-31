@@ -121,12 +121,14 @@ describe('MoveSessionCommandHandler', () => {
   });
 
   it('refuses a closed session', async () => {
-    work.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.CLOSED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    work.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.CLOSED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
 
     await expect(move('wide')).rejects.toMatchObject({ code: 'SESSIONS_005' });
   });

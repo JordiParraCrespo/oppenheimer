@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { MAIL_SUBJECT_MAX } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import {
   MailScheduleFilesRefusedError,
@@ -57,7 +58,7 @@ export class ScheduleMailCommandHandler
         kind: plan.kind,
         accountEmail: connection.accountEmail,
         recipients: [...plan.to, ...plan.cc, ...plan.bcc],
-        subject: plan.subject.slice(0, 998),
+        subject: plan.subject.slice(0, MAIL_SUBJECT_MAX),
       },
       plan,
       sendAt,

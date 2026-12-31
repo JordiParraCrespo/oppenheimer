@@ -1,6 +1,13 @@
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
-import { type BotProvider, botEffortLevelFor, botModelOf } from '@oppenheimer/shared';
+import {
+  BOT_RUNTIMES,
+  type BotProvider,
+  type BotRuntime,
+  botEffortLevelFor,
+  botModelOf,
+} from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { oneOf } from '@oppenheimer/shared/json';
 
 /** What runs a bot's turns: who answers it, on which model, at which effort. */
 export interface BotEngine {
@@ -36,4 +43,9 @@ export function resolveBotEngine(current: BotEngine, edit: BotEngineEdit): BotEn
   }
   const effort = edit.effort !== undefined ? edit.effort : sameProvider ? current.effort : null;
   return { provider, model, effort: botEffortLevelFor(provider, model, effort) };
+}
+
+/** Where a stored bot's turns run; a runtime this build does not know is this one, never somebody's machine. */
+export function botRuntimeOf(stored: string): BotRuntime {
+  return oneOf(BOT_RUNTIMES, stored) ?? 'oppenheimer';
 }

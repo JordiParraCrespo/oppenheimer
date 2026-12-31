@@ -47,6 +47,12 @@ export interface HostVitals {
   diskFreeBytes: number | null;
 }
 
+/** The longest region or city kept of a network, in characters. */
+export const HOST_NETWORK_PLACE_MAX = 64;
+
+/** The longest name kept of the operator that announces a network's address. */
+export const HOST_NETWORK_OPERATOR_MAX = 128;
+
 /** A public address a host connected from, and where it is: `host_network`. */
 export interface HostNetwork {
   id: string;

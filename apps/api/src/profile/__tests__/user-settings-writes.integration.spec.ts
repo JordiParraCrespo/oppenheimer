@@ -96,6 +96,19 @@ describe('writes to a user’s settings (integration)', () => {
     await writes.rival.query(`INSERT INTO "user_settings" ("userId") VALUES ($1)`, [userId]);
   }
 
+  // What the hosts are told: a wrong answer shows a person's sessions in the
+  // Claude app after they said no.
+  it('reads the Claude app switch as saved, and as none before a first save', async () => {
+    const settings = settingsOn(writes.subject);
+    expect((await settings.findClaudeRemoteControl(userId)).isNone()).toBe(true);
+
+    await setRemoteControl(writes.subject);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(true);
+
+    await setRemoteControl(writes.subject, false);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(false);
+  });
+
   describe.each([
     { at: 'on an account with settings', hasRow: true, skip: 0 },
     { at: 'on an account with settings, one statement later', hasRow: true, skip: 1 },

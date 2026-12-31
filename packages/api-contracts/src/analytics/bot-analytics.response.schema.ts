@@ -48,7 +48,11 @@ export const botAnalyticsTotalsSchema = z
     decideMedianMs: z.number().nullable().optional().meta({
       description: 'Median milliseconds from a card asked to your answer; null when none decided.',
     }),
-    decideP75Ms: z.number().nullable().optional().meta({ description: 'The 75th percentile.' }),
+    decideP75Ms: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The 75th percentile. Null when none was decided.' }),
     goalsEnded: z
       .number()
       .meta({ description: 'Goals that ended in the range, however they ended.' }),
@@ -74,7 +78,11 @@ export const botAnalyticsWokeSchema = z
 export const botAnalyticsEndingSchema = z
   .object({
     status: z.enum(BOT_TURN_STATUSES).exclude(BOT_ACTIVE_TURN_STATUSES),
-    failure: z.enum(BOT_TURN_FAILURES).nullable().optional(),
+    failure: z
+      .enum(BOT_TURN_FAILURES)
+      .nullable()
+      .optional()
+      .meta({ description: 'Why the turns failed; null for any status but `failed`.' }),
     turns: z.number(),
   })
   .meta({ id: 'BotAnalyticsEndingDto' });
@@ -82,7 +90,11 @@ export const botAnalyticsEndingSchema = z
 export const botAnalyticsWaitingSchema = z
   .object({
     botId: uuidSchema,
-    botName: z.string().nullable().optional(),
+    botName: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ description: 'Null for a bot the workspace no longer has.' }),
     kind: z.enum(BOT_DECISION_KINDS),
     tool: z
       .string()
@@ -90,8 +102,15 @@ export const botAnalyticsWaitingSchema = z
     asked: z.number(),
     approved: z.number(),
     decided: z.number(),
-    medianDecideMs: z.number().nullable().optional(),
-    p75DecideMs: z.number().nullable().optional(),
+    medianDecideMs: z.number().nullable().optional().meta({
+      description:
+        'Median milliseconds from a card asked to your answer; null when none was decided.',
+    }),
+    p75DecideMs: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The 75th percentile of the same; null when none was decided.' }),
     alwaysApproved: z.boolean().meta({
       description:
         'A permission approved every time, often enough to be a candidate for "auto", of a tool the person can allow (never one decided call by call).',
@@ -119,7 +138,10 @@ export const botAnalyticsAutomationSchema = z
     automationId: uuidSchema,
     name: z.string(),
     target: z.enum(['bot', 'session']),
-    botId: uuidSchema.nullable().optional(),
+    botId: uuidSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The bot it wakes; null for an automation that starts sessions.' }),
     deleted: z.boolean(),
     dispatched: z.number(),
     skipped: z.number(),
@@ -140,9 +162,15 @@ export const botAnalyticsRowSchema = z
       .meta({ description: 'Null for a bot the workspace no longer has.' }),
     turns: z.number(),
     completed: z.number(),
-    endedWell: z.number().nullable().optional(),
+    endedWell: z.number().nullable().optional().meta({
+      description: 'Completed turns over every turn that ended, 0 to 1; null when none ended.',
+    }),
     tokens: z.number(),
-    costUsd: z.number().nullable().optional(),
+    costUsd: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'At API prices; null when none of its tokens has a price.' }),
     unpricedTokens: z.number(),
     toolCalls: z.number(),
     asked: z
@@ -153,7 +181,11 @@ export const botAnalyticsRowSchema = z
       .nullable()
       .optional()
       .meta({ description: 'Median milliseconds its turns ran; null when none ran.' }),
-    turnP75Ms: z.number().nullable().optional(),
+    turnP75Ms: z
+      .number()
+      .nullable()
+      .optional()
+      .meta({ description: 'The 75th percentile of the same; null when none ran.' }),
   })
   .meta({ id: 'BotAnalyticsRowDto' });
 

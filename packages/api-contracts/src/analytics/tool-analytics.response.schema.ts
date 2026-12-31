@@ -34,7 +34,9 @@ export const toolCallsBySourceSchema = z
 export const toolCallsByDaySchema = z
   .object({
     sessions: z.array(z.number()),
-    bots: z.array(z.number()).nullable().optional(),
+    bots: z.array(z.number()).nullable().optional().meta({
+      description: 'The bots’ calls; null when a project is picked, since a bot has none.',
+    }),
   })
   .meta({ id: 'ToolCallsByDayDto' });
 
@@ -93,7 +95,10 @@ export const toolAnalyticsResponseSchema = z
     from: calendarDateSchema,
     to: calendarDateSchema,
     timeZone: z.string(),
-    projectId: uuidSchema.nullable().optional(),
+    projectId: uuidSchema
+      .nullable()
+      .optional()
+      .meta({ description: 'The project the read was narrowed to; null for every project.' }),
     previousFrom: calendarDateSchema.meta({ description: 'The range before starts here.' }),
     previousTo: calendarDateSchema,
     botsLeftOut: z

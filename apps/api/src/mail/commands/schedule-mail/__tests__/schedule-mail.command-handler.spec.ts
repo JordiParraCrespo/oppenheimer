@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import type { MailPlan } from '@oppenheimer/shared';
+import { MAIL_SUBJECT_MAX, type MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import { mailSendRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
@@ -78,6 +78,16 @@ describe('ScheduleMailCommandHandler', () => {
 
     const [send] = sends.claim.mock.calls[0];
     expect(send).toMatchObject({ id, status: 'scheduled', scheduledFor: at, plan: PLAN });
+  });
+
+  // What breaks it: a subject longer than its column, refused by the database after the approval.
+  it('records the subject up to the 998 characters its column holds', async () => {
+    const { schedule, sends } = setup();
+
+    await schedule(inAnHour(), { ...PLAN, subject: 's'.repeat(MAIL_SUBJECT_MAX + 1) });
+
+    const [send] = sends.claim.mock.calls[0];
+    expect(send.subject).toBe('s'.repeat(998));
   });
 
   it('answers a retried approval with the send it already scheduled', async () => {

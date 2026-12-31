@@ -17,14 +17,14 @@ const sample = (iso: string, usedPercent: number, over: Partial<PlanSample> = {}
 const work = (
   sessionId: string,
   hourIso: string,
-  costUsd: number | null,
+  costWeight: number | null,
   over: Partial<HourlyWork> = {},
 ): HourlyWork => ({
   sessionId,
   hostId: 'host-a',
   agent: 'claude',
   hourStart: at(hourIso),
-  costUsd,
+  costWeight,
   tokens: 1000,
   ...over,
 });

@@ -15,7 +15,7 @@ import { OpenAiCompatibleSpeechSynthesisGateway } from '../openai-compatible-spe
 const MiB = 1024 * 1024;
 
 function config(values: Record<string, string>): ConfigService {
-  return new ConfigService(values);
+  return new ConfigService({ 'voice.ttsVoice': 'alloy', ...values });
 }
 
 interface Direction {

@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_ANALYTICS_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -30,8 +31,7 @@ export class FindBotAnalyticsHttpController {
   @RequireScopes('bots:read', 'automations:read', 'artifacts:read')
   @ApiOperation({
     summary: 'Bot analytics for a range',
-    description:
-      'What the bots did from `from` to `to` (included, at most 90 days) in `timeZone`, from their ledger, which clearing a chat leaves whole: turns per day by what woke them, how they ended (failed ones by reason), tokens and their cost at API prices, tool calls, the cards they put to you by tool with the share approved and your median and p75 time to decide, goals met, every automation’s runs per day (dispatched, skipped with the reason, failed), the artifacts made that are still kept, and each bot’s figures.',
+    description: `What the bots did from \`from\` to \`to\` (included, at most ${BOT_ANALYTICS_MAX_DAYS} days) in \`timeZone\`, from their ledger, which clearing a chat leaves whole: turns per day by what woke them, how they ended (failed ones by reason), tokens and their cost at API prices, tool calls, the cards they put to you by tool with the share approved and your median and p75 time to decide, goals met, every automation’s runs per day (dispatched, skipped with the reason, failed), the artifacts made that are still kept, and each bot’s figures.`,
   })
   @ApiQuery({ name: 'from', required: true, type: String, format: 'date', example: '2026-11-05' })
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })

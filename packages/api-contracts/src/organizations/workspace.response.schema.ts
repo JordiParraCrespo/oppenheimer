@@ -9,7 +9,9 @@ export const workspaceResponseSchema = z
     name: z.string(),
     organizationId: z.string(),
     createdAt: instantSchema,
-    updatedAt: instantSchema.nullable(),
+    updatedAt: instantSchema
+      .nullable()
+      .meta({ description: 'When it last changed; null when no change was recorded.' }),
   })
   .meta({ id: 'WorkspaceResponseDto' });
 

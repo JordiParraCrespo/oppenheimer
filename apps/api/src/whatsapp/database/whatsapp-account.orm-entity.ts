@@ -1,5 +1,11 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { WhatsappAccountStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  WHATSAPP_ACCOUNT_STATUSES,
+  WHATSAPP_LABEL_MAX,
+  WHATSAPP_OWNER_CODE_ATTEMPTS_MAX,
+  type WhatsappAccountStatus,
+} from '@oppenheimer/shared';
+import { WHATSAPP_QR_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import {
   Check,
   Column,
@@ -27,11 +33,11 @@ import {
   'CHK_whatsapp_account_owner_code',
   `num_nonnulls("ownerPendingPhone", "ownerCodeHash", "ownerCodeExpiresAt") IN (0, 3)`,
 )
-@Check('CHK_whatsapp_account_owner_code_attempts', `"ownerCodeAttempts" BETWEEN 0 AND 5`)
 @Check(
-  'CHK_whatsapp_account_status',
-  `"status" IN ('pairing', 'connecting', 'connected', 'logged_out', 'unlinked')`,
+  'CHK_whatsapp_account_owner_code_attempts',
+  `"ownerCodeAttempts" BETWEEN 0 AND ${WHATSAPP_OWNER_CODE_ATTEMPTS_MAX}`,
 )
+@Check('CHK_whatsapp_account_status', `"status" IN (${sqlList(WHATSAPP_ACCOUNT_STATUSES)})`)
 export class WhatsappAccountOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -45,7 +51,7 @@ export class WhatsappAccountOrmEntity {
   @Column({ type: 'uuid' })
   hostId!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: WHATSAPP_LABEL_MAX })
   label!: string;
 
   @Column({ type: 'varchar', length: 16, default: 'pairing' })
@@ -57,7 +63,7 @@ export class WhatsappAccountOrmEntity {
   @Column({ type: 'varchar', length: 200, nullable: true })
   displayName!: string | null;
 
-  @Column({ type: 'varchar', length: 1024, nullable: true })
+  @Column({ type: 'varchar', length: WHATSAPP_QR_MAX_CHARS, nullable: true })
   qr!: string | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })

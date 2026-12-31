@@ -1,3 +1,5 @@
+import type { GoogleCalendarAccountReadStatus } from '@oppenheimer/shared';
+
 /**
  * An event on Plan's calendar: the workspace's own (`personal`, editable) or
  * one of the viewer's Google Calendar (`google`, read-only). Wall-clock: a day,
@@ -49,7 +51,7 @@ export class GoogleCalendarConnectionEntity {
 }
 
 /** How one account's read went: `revoked` asks to reconnect, `error` to retry. */
-export type GoogleAccountReadStatus = 'ok' | 'revoked' | 'error';
+export type GoogleAccountReadStatus = GoogleCalendarAccountReadStatus;
 
 /** Every account's events for the days on screen, each meeting once, and how each account went. */
 export interface GoogleCalendarRead {

@@ -47,6 +47,30 @@ export const REVIEW_VERDICTS = [
 ] as const;
 export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
 
+/** How a pull request's checks stand. `unavailable`: GitHub would not show them, unlike a commit with none. */
+export const PULL_REQUEST_CHECK_STATES = [
+  'passing',
+  'failing',
+  'running',
+  'none',
+  'unavailable',
+] as const;
+export type PullRequestCheckState = (typeof PULL_REQUEST_CHECK_STATES)[number];
+
+/** Why GitHub did not answer a read: no access, gone, asked to wait, or no answer. */
+export const GITHUB_REFUSALS = ['forbidden', 'not_found', 'rate_limited', 'failed'] as const;
+export type GithubRefusal = (typeof GITHUB_REFUSALS)[number];
+
+/** What of a repository a read of its pull requests can be refused: all of it, or one part. */
+export const PULL_REQUEST_READ_PARTS = [
+  'repository',
+  'pull_requests',
+  'files',
+  'checks',
+  'reviews',
+] as const;
+export type PullRequestReadPart = (typeof PULL_REQUEST_READ_PARTS)[number];
+
 export const MERGE_METHODS = ['squash', 'merge', 'rebase'] as const;
 export type MergeMethod = (typeof MERGE_METHODS)[number];
 
@@ -58,6 +82,8 @@ export const PULL_REQUEST_ANALYTICS_RANGES = ['today', 'week', 'month', 'quarter
 export type PullRequestAnalyticsRange = (typeof PULL_REQUEST_ANALYTICS_RANGES)[number];
 
 export const REVIEW_COMMENT_MAX = 65_000;
+/** The longest path of a file that a review's comment names. */
+export const REVIEW_COMMENT_PATH_MAX = 4_096;
 
 /** The pull requests a page of `GET /pulls` lists unless it asks for another number. */
 export const PULL_REQUESTS_PAGE_SIZE = 25;
@@ -95,7 +121,7 @@ const commentBodySchema = z.string().trim().min(1).max(REVIEW_COMMENT_MAX);
 
 /** A comment on one line of the diff: the side is GitHub's (`RIGHT` is the new file). */
 export const reviewLineCommentSchema = z.object({
-  path: z.string().min(1).max(4096),
+  path: z.string().min(1).max(REVIEW_COMMENT_PATH_MAX),
   line: z.number().int().positive(),
   side: z.enum(['LEFT', 'RIGHT']).default('RIGHT'),
   body: commentBodySchema,

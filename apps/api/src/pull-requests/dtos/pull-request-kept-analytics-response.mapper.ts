@@ -21,7 +21,7 @@ import type {
 /** How many checks the CI panel names; the rest are counted. */
 const CI_CHECKS_SHOWN = 8;
 
-type KeptPullRequestAnalytics = Pick<
+export type KeptPullRequestAnalytics = Pick<
   PullRequestAnalyticsResponseDto,
   'ci' | 'agentFunnel' | 'reviewSessions'
 >;

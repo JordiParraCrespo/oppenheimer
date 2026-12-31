@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { ResponseMapper } from '@oppenheimer/backend-ddd';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated, ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { UserEntity } from '../domain/user.entity';
+import type { PaginatedUsersResponseDto } from './paginated-users.response.dto';
 import { UserResponseDto } from './user.response.dto';
 
 @Injectable()
@@ -17,5 +19,9 @@ export class UserResponseMapper implements ResponseMapper<UserEntity, UserRespon
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
+  }
+
+  toPageResponse(page: Paginated<UserEntity>): PaginatedUsersResponseDto {
+    return { data: page.data.map((row) => this.toResponse(row)), meta: toPageMeta(page) };
   }
 }

@@ -15,6 +15,7 @@ import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
 import type { BotMemoryDreamOrmEntity } from './bot-memory-dream.orm-entity';
 import type {
   BotMemoryDreamRepositoryPort,
+  DreamApplyOutcome,
   DreamWeight,
   DreamWrite,
 } from './bot-memory-dream.repository.port';
@@ -94,7 +95,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     };
   }
 
-  async apply(dream: DreamWrite, max: number): Promise<'applied' | 'changed' | 'missing'> {
+  async apply(dream: DreamWrite, max: number): Promise<DreamApplyOutcome> {
     return this.outbox.transaction(async (manager) => {
       if (!(await this.lockBot(manager, dream.organizationId, dream.botId))) {
         return 'missing' as const;

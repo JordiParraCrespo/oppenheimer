@@ -19,3 +19,15 @@ describe.each([
     expect(schema.safeParse({ from: '2026-01-01', to: '2026-04-01' }).success).toBe(false);
   });
 });
+
+// The reference promises both; nothing else notices a window or a chart of another length.
+it('reads thirty days of runs when no window and no days are named', () => {
+  expect(listAutomationRunsQuerySchema.parse({}).window).toBe('30d');
+  expect(runHistoryQuerySchema.parse({}).days).toBe(30);
+});
+
+it('takes a history of ninety days and refuses ninety-one, or none', () => {
+  expect(runHistoryQuerySchema.safeParse({ days: '90' }).success).toBe(true);
+  expect(runHistoryQuerySchema.safeParse({ days: '91' }).success).toBe(false);
+  expect(runHistoryQuerySchema.safeParse({ days: '0' }).success).toBe(false);
+});

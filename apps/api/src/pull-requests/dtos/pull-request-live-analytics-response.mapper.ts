@@ -29,6 +29,7 @@ import type {
   PullRequestAnalyticsProjectDto,
   PullRequestAnalyticsResponseDto,
 } from './pull-request-analytics.response.dto';
+import type { KeptPullRequestAnalytics } from './pull-request-kept-analytics-response.mapper';
 
 /** The period as GitHub's own answers draw it; what our own rows add is the kept analytics mapper's. */
 export type LivePullRequestAnalytics = Omit<
@@ -59,6 +60,14 @@ export class PullRequestLiveAnalyticsResponseMapper {
       }
     }
     return [...gaps.values()];
+  }
+
+  /** The whole answer: what GitHub said of the period, and beside it what we keep. */
+  toResponse(
+    live: LivePullRequestAnalytics,
+    kept: KeptPullRequestAnalytics,
+  ): PullRequestAnalyticsResponseDto {
+    return { ...live, ...kept };
   }
 
   /** A period over no repository: nothing was read, so nothing is missing. */

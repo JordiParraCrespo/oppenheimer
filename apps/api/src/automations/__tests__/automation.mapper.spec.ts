@@ -525,3 +525,54 @@ describe('what the console reads of an automation', () => {
     );
   });
 });
+
+describe('the pages automations are listed in', () => {
+  const digest = { running: true, runCount: 4, lastRuns: [run()] };
+  const listed = {
+    total: 21,
+    counts: { all: 21, active: 20, paused: 1 },
+    facets: { owners: ['o-1'], sources: ['schedule' as const] },
+  };
+  const meta = { total: 21, page: 2, limit: 20, totalPages: 2 };
+  const asked = { page: 2, limit: 20 };
+
+  it('list each automation as its viewer reads it, with its own digest', () => {
+    const [one, other] = [sessionAutomation({}, 'a-1'), sessionAutomation({}, 'a-2')];
+    const listing = { ...listed, automations: [one, other], digests: new Map([['a-2', digest]]) };
+    expect(wire(responses().toPageResponse(listing, 'user-1', asked))).toBe(
+      wire({
+        data: [
+          responses().toResponse(one, 'user-1', undefined),
+          responses().toResponse(other, 'user-1', digest),
+        ],
+        meta,
+        counts: listed.counts,
+        facets: listed.facets,
+      }),
+    );
+  });
+
+  it('list each routine with its webhook, null when it has none', () => {
+    const one = routine();
+    const digests = new Map([[one.id, digest]]);
+    const page = (webhooks?: Map<string, ReturnType<typeof webhookView>>) => ({
+      ...listed,
+      automations: [one],
+      digests,
+      ...(webhooks ? { webhooks } : {}),
+    });
+    const view = webhookView();
+    const withUrl = [responses().toRoutineResponse(one, digest, view)];
+
+    expect(wire(responses().toRoutinePageResponse(page(new Map([[one.id, view]])), asked))).toBe(
+      wire({ data: withUrl, meta, counts: listed.counts, facets: listed.facets }),
+    );
+    // One bot's own page has no pills and no facets.
+    expect(wire(responses().toBotRoutinePageResponse(page(new Map([[one.id, view]])), asked))).toBe(
+      wire({ data: withUrl, meta }),
+    );
+    expect(responses().toBotRoutinePageResponse(page(), asked).data).toStrictEqual([
+      responses().toRoutineResponse(one, digest, null),
+    ]);
+  });
+});

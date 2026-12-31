@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
-import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
+import { BOT_NAME_READER } from '../../../bots/bots.di-tokens';
+import type { BotNameReader } from '../../../bots/database/bot.repository.port';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import {
@@ -26,7 +26,7 @@ export class FindWorkspaceBotApprovalsQueryHandler
   implements IQueryHandler<FindWorkspaceBotApprovalsQuery, WorkspaceBotApproval[]>
 {
   constructor(
-    @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
+    @Inject(BOT_NAME_READER) private readonly bots: BotNameReader,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
   ) {}
 
@@ -34,15 +34,14 @@ export class FindWorkspaceBotApprovalsQueryHandler
     scope,
     status,
   }: FindWorkspaceBotApprovalsQuery): Promise<WorkspaceBotApproval[]> {
-    const [approvals, bots] = await Promise.all([
+    const [approvals, names] = await Promise.all([
       this.approvals.findInWorkspace(
         scope,
         status,
         status === 'pending' ? null : WORKSPACE_BOT_APPROVALS_MAX,
       ),
-      this.bots.findAll(scope),
+      this.bots.namesById(scope),
     ]);
-    const names = new Map(bots.map((bot) => [bot.id, bot.name]));
     return approvals.flatMap((approval) => {
       const botName = names.get(approval.botId);
       return botName === undefined ? [] : [{ approval, botName }];

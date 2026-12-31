@@ -4,10 +4,14 @@ import {
   type ResourceDefinition,
   type ResourceRegistry,
 } from '@oppenheimer/backend-authz';
-import type { ResponseMapper } from '@oppenheimer/backend-ddd';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated, ResponseMapper } from '@oppenheimer/backend-ddd';
 import type { AbilityContext, AppAbility } from '@oppenheimer/shared';
 import type { AccessGrantEntity } from '../domain/access-grant.entity';
-import { AccessGrantResponseDto } from './access-grant.response.dto';
+import {
+  AccessGrantResponseDto,
+  type PaginatedAccessGrantsResponseDto,
+} from './access-grant.response.dto';
 import type {
   AuthzCatalogResponseDto,
   AuthzResourceDto,
@@ -71,5 +75,9 @@ export class AccessGrantResponseMapper
     dto.expiresAt = entity.expiresAt?.toISOString() ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     return dto;
+  }
+
+  toPageResponse(page: Paginated<AccessGrantEntity>): PaginatedAccessGrantsResponseDto {
+    return { data: page.data.map((row) => this.toResponse(row)), meta: toPageMeta(page) };
   }
 }

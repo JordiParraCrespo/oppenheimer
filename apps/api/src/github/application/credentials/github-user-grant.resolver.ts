@@ -21,6 +21,8 @@ import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer
 const REFRESH_MARGIN = Duration.minutes(5);
 /** One refresh per person at a time: GitHub rotates the refresh token on every use. */
 const REFRESH_LOCK_SECONDS = 30;
+/** How long a request that found the refresh taken waits before it reads what that one stored. */
+const OTHER_REFRESH_WAIT = Duration.seconds(1);
 
 /** A usable user token and the account it acts as. A live credential: never logged. */
 export interface GithubActor {
@@ -96,7 +98,7 @@ export class GithubUserGrantResolver {
     }
     if (!lock) {
       // Another request holds the refresh: read what it stored, and never drop the grant over a race.
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await new Promise((resolve) => setTimeout(resolve, OTHER_REFRESH_WAIT.toMilliseconds()));
       const stored = await this.grants.findByUserId(userId);
       if (stored.isNone()) return null;
       const after = stored.unwrap();

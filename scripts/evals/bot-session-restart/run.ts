@@ -120,12 +120,14 @@ function onCommand(command: unknown, sessions: readonly WorkSessionEntity[]): un
   const session = sessions.find((candidate) => candidate.id === SESSION_ID) as WorkSessionEntity;
   if (command instanceof RestartSessionCommand) {
     // The host brings window 0 back at once.
-    session.recordEvent({
-      seq: 100,
-      kind: 'session.restarted',
-      payload: {},
-      occurredAt: new Date('2026-11-24T20:11:30Z'),
-    });
+    session.recordEvents([
+      {
+        seq: 100,
+        kind: 'session.restarted',
+        payload: {},
+        occurredAt: new Date('2026-11-24T20:11:30Z'),
+      },
+    ]);
     return { sessionId: session.id, hints: [] };
   }
   if (command instanceof SendSessionPromptCommand) {

@@ -14,8 +14,13 @@ export const deviceAccountResponseSchema = z
     userId: uuidSchema,
     name: z.string(),
     email: z.string(),
-    image: z.string().nullable(),
-    workspace: deviceAccountWorkspaceResponseSchema.nullable(),
+    image: z
+      .string()
+      .nullable()
+      .meta({ description: 'The account’s picture; null when it has none.' }),
+    workspace: deviceAccountWorkspaceResponseSchema
+      .nullable()
+      .meta({ description: 'The workspace its session is in; null when it is in none.' }),
     isDefault: z.boolean().meta({
       description:
         'The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).',

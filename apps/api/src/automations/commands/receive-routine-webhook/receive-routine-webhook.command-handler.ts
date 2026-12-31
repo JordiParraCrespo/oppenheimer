@@ -17,8 +17,8 @@ import { rateGuard } from '../../domain/runs/fire-guard.policy';
 import { webhookCauseSummary } from '../../domain/runs/run-launch.policy';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';
 
-/** The longest `Idempotency-Key` kept as part of a run's cause key. */
-const IDEMPOTENCY_KEY_MAX = 128;
+/** How much of a sender's `Idempotency-Key` goes in a run's cause key; a longer one is cut, not refused. */
+const SENDER_KEY_KEPT_CHARS = 128;
 
 /**
  * A POST to a routine's URL becomes one run of that routine, answered at once
@@ -90,5 +90,5 @@ export class ReceiveRoutineWebhookCommandHandler
 /** The sender's key when it gave one, so a retry is the same run; else this request alone. */
 function causeKeyOf(command: ReceiveRoutineWebhookCommand): string {
   const key = command.idempotencyKey?.trim();
-  return key ? `key:${key.slice(0, IDEMPOTENCY_KEY_MAX)}` : `request:${command.id}`;
+  return key ? `key:${key.slice(0, SENDER_KEY_KEPT_CHARS)}` : `request:${command.id}`;
 }

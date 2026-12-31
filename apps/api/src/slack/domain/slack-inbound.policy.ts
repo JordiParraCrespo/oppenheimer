@@ -257,10 +257,13 @@ export function slackPayloadOf(body: Buffer): Record<string, unknown> {
   return parsedRecordOf(body.toString('utf8'));
 }
 
-/** Slack's `url_verification`, answered with its challenge, cut to 200 characters. */
+/** The most characters of a challenge Slack is answered with: it is echoed to whoever sent it. */
+const SLACK_CHALLENGE_MAX = 200;
+
+/** Slack's `url_verification`, answered with its challenge, cut to `SLACK_CHALLENGE_MAX`. */
 export function slackChallengeOf(payload: Record<string, unknown>): { challenge?: string } {
   return payload.type === 'url_verification' && typeof payload.challenge === 'string'
-    ? { challenge: payload.challenge.slice(0, 200) }
+    ? { challenge: payload.challenge.slice(0, SLACK_CHALLENGE_MAX) }
     : {};
 }
 

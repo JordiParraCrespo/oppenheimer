@@ -1,4 +1,4 @@
-import type { WhatsappChatHealth, WhatsappChatRoute } from '@oppenheimer/shared';
+import type { WhatsappChatHealth, WhatsappChatKind, WhatsappChatRoute } from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import type { WhatsappKnownChat } from './whatsapp-message.types';
 import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.policy';
@@ -6,7 +6,7 @@ import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.p
 /** One chat of a number as Settings lists it: what the number saw of it, and who answers it. */
 export interface WhatsappChatRouteRow {
   chatId: string;
-  chatKind: 'direct' | 'group';
+  chatKind: WhatsappChatKind;
   chatName: string | null;
   messageCount: number;
   /** When the number last saw a message in it; null for a chat allowed before any message. */
@@ -103,7 +103,7 @@ export function unroutableWhatsappNumbers(account: {
  */
 export function whatsappKnownChats(
   account: WhatsappRouteAccount,
-  reported: readonly { chatId: string; chatKind: 'direct' | 'group'; chatName?: string }[],
+  reported: readonly { chatId: string; chatKind: WhatsappChatKind; chatName?: string }[],
 ): WhatsappKnownChat[] {
   const byId = new Map<string, WhatsappKnownChat>();
   for (const chat of reported) {
@@ -196,7 +196,7 @@ export function whatsappRouteChanges(
   return changes;
 }
 
-function routable(account: WhatsappRouteAccount, chatId: string, kind: 'direct' | 'group') {
+function routable(account: WhatsappRouteAccount, chatId: string, kind: WhatsappChatKind) {
   if (kind === 'group') return true;
   if (account.isOwner(chatId)) return false;
   return account.phone === null || !sameWhatsappNumber(account.phone, chatId);

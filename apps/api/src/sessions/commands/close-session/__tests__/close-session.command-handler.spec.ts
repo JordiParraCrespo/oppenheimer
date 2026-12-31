@@ -84,12 +84,14 @@ describe('CloseSessionCommandHandler', () => {
     sessions.findOneById.mockResolvedValue(Some(cloud));
     sessions.appendEvents.mockImplementation(async (target, events) => {
       for (const [index, event] of events.entries()) {
-        target.recordEvent({
-          seq: index + 1,
-          kind: event.kind,
-          payload: event.payload,
-          occurredAt: new Date(),
-        });
+        target.recordEvents([
+          {
+            seq: index + 1,
+            kind: event.kind,
+            payload: event.payload,
+            occurredAt: new Date(),
+          },
+        ]);
       }
       return APPENDED;
     });
@@ -108,12 +110,14 @@ describe('CloseSessionCommandHandler', () => {
   });
 
   it('is a no-op on a session that is already closed', async () => {
-    work.recordEvent({
-      seq: 1,
-      kind: SESSION_EVENT_KINDS.CLOSED,
-      payload: {},
-      occurredAt: new Date(),
-    });
+    work.recordEvents([
+      {
+        seq: 1,
+        kind: SESSION_EVENT_KINDS.CLOSED,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    ]);
 
     await expect(handler.execute(command())).resolves.toEqual({ sessionId: work.id, hints: [] });
     expect(sessions.appendEvents).not.toHaveBeenCalled();

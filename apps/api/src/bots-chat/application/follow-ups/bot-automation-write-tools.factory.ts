@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
+  AUTOMATION_RUNS_PER_HOUR_MAX,
   CLOUD_AGENT_IDS,
   type CreateAutomationDto,
   createAutomationSchema,
@@ -9,6 +10,7 @@ import {
   fitsPromptBound,
   MAX_AUTOMATION_REPOSITORIES,
   MAX_AUTOMATION_TRIGGERS,
+  MODEL_ID_MAX,
 } from '@oppenheimer/shared';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 import {
@@ -37,6 +39,9 @@ import { toCreateAutomationInput } from './bot-automation-input.factory';
 import { describePlace, describeState, describeTrigger } from './bot-automation-tools.factory';
 import { automationTriggerSchema } from './bot-routine-tools.factory';
 import { routineTriggers } from './bot-routine-triggers.factory';
+
+/** How much of an automation's prompt the card that saves it shows, in characters. */
+const PROMPT_ON_CARD_MAX = 300;
 
 const NAME_MAX = 200;
 
@@ -72,7 +77,7 @@ const createInput = z.object({
     .string()
     .trim()
     .min(1)
-    .max(128)
+    .max(MODEL_ID_MAX)
     .optional()
     .describe(promptText('routines/tools-automation-write.automations-create-model')),
   place: z
@@ -109,7 +114,7 @@ const createInput = z.object({
     .number()
     .int()
     .min(1)
-    .max(1000)
+    .max(AUTOMATION_RUNS_PER_HOUR_MAX)
     .optional()
     .describe(promptText('routines/tools-automation-write.automations-create-max-runs-per-hour')),
 });
@@ -159,7 +164,7 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
       summarize: (call) => {
         const where = describePlace({ place: call.place, hostId: call.host_id ?? null });
         const full = call.permission === 'full' ? ', at full permission' : '';
-        return `Save automation "${call.name}": ${call.agent} runs ${where}${full}: ${cut(call.prompt, 300)}`;
+        return `Save automation "${call.name}": ${call.agent} runs ${where}${full}: ${cut(call.prompt, PROMPT_ON_CARD_MAX)}`;
       },
       run: async (call, context) => {
         const input = await this.planned(call, context);

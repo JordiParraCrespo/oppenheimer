@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { escapeLike } from '@oppenheimer/backend-core';
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import type { WhatsappChatFacets } from '../domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
@@ -138,13 +139,13 @@ const ROW_COLUMNS = `"chatId", kind, name, "messageCount", "lastAt", "isOwner", 
 
 interface ChatRow {
   chatId: string;
-  kind: 'direct' | 'group';
+  kind: WhatsappChatKind;
   name: string | null;
   messageCount: number;
   lastAt: Date | null;
   isOwner: boolean;
   grantId: string | null;
-  grantKind: 'direct' | 'group' | null;
+  grantKind: WhatsappChatKind | null;
   grantName: string | null;
   botId: string | null;
   grantedByBotId: string | null;

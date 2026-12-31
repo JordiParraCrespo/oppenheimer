@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { AUTOMATION_RUN_REPOSITORY } from '../../../automations/automations.di-tokens';
-import type { AutomationRunRepositoryPort } from '../../../automations/database/automation-run.repository.port';
+import { SESSION_RUN_READER } from '../../../automations/automations.di-tokens';
+import type { SessionRunReader } from '../../../automations/database/automation-run.repository.port';
 import { AutomationRunChangedDomainEvent } from '../../../automations/domain/events/automation-run-changed.domain-event';
 import { SessionUpdatedDomainEvent } from '../../../sessions/domain/events/session-updated.domain-event';
 import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
@@ -18,8 +18,8 @@ export class AutomationRunChangesDomainEventHandler {
   constructor(
     @Inject(WORKSPACE_EVENT_BUS)
     private readonly bus: WorkspaceEventBusPort,
-    @Inject(AUTOMATION_RUN_REPOSITORY)
-    private readonly runs: AutomationRunRepositoryPort,
+    @Inject(SESSION_RUN_READER)
+    private readonly runs: SessionRunReader,
   ) {}
 
   @OnEvent(AutomationRunChangedDomainEvent.name, { suppressErrors: false })

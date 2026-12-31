@@ -85,6 +85,6 @@ export class OpenAiCompatibleSpeechSynthesisGateway implements SpeechSynthesisPo
   }
 
   private get voice(): string {
-    return this.config.get<string>('voice.ttsVoice') ?? 'alloy';
+    return this.config.getOrThrow<string>('voice.ttsVoice');
   }
 }

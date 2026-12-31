@@ -19,10 +19,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TimelinePage } from '../../database/host-metadata.repository.port';
-import {
-  decodeTimelineCursor,
-  encodeTimelineCursor,
-} from '../../domain/host-timeline-cursor.policy';
+import { decodeTimelineCursor } from '../../domain/host-timeline-cursor.policy';
 import { HostTimelinePageResponseDto } from '../../dtos/host-metadata.response.dto';
 import { HostMetadataResponseMapper } from '../../dtos/host-metadata-response.mapper';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
@@ -61,9 +58,6 @@ export class FindHostTimelineHttpController {
         limit: query.limit,
       }),
     );
-    return {
-      entries: page.entries.map((entry) => HostMetadataResponseMapper.toTimelineResponse(entry)),
-      next: encodeTimelineCursor(page.next),
-    };
+    return HostMetadataResponseMapper.toTimelinePageResponse(page);
   }
 }

@@ -10,6 +10,7 @@ import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 
 /** A turn's vocabulary is the SDK's; this file adds what the engines on an agent SDK and on a host take. */
 export {
+  BOT_ENGINE_END_REASONS,
   BOT_ENGINE_FAILURES,
   type BotEffort,
   type BotEngineEvent,

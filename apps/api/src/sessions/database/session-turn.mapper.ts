@@ -2,12 +2,9 @@ import { storableJson } from '@oppenheimer/backend-core';
 import { SafeMath } from '@oppenheimer/math';
 import {
   type SessionTurnFold,
-  TURN_DRIVES,
-  TURN_ORIGINS,
-  TURN_STATES,
-  type TurnDrive,
-  type TurnOrigin,
-  type TurnState,
+  storedTurnDriveOf,
+  storedTurnOriginOf,
+  storedTurnStateOf,
 } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { SessionTurnOrmEntity } from './session-turn.orm-entity';
@@ -74,15 +71,9 @@ export class SessionTurnMapper {
   static toDomain(record: SessionTurnOrmEntity): SessionTurnFold {
     return {
       seq: record.seq,
-      origin: (TURN_ORIGINS as readonly string[]).includes(record.origin)
-        ? (record.origin as TurnOrigin)
-        : 'person',
-      drive: (TURN_DRIVES as readonly string[]).includes(record.drive)
-        ? (record.drive as TurnDrive)
-        : 'interactive',
-      state: (TURN_STATES as readonly string[]).includes(record.state)
-        ? (record.state as TurnState)
-        : 'queued',
+      origin: storedTurnOriginOf(record.origin),
+      drive: storedTurnDriveOf(record.drive),
+      state: storedTurnStateOf(record.state),
       prompt: record.prompt,
       observedWorking: record.observedWorking,
       startedAt: record.startedAt ? new Date(record.startedAt) : null,

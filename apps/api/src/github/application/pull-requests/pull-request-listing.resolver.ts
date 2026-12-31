@@ -2,12 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheKey } from '@oppenheimer/backend-cache';
 import { Duration } from '@oppenheimer/backend-core';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import { planClosedReads } from '../../domain/closed-read.policy';
 import type {
   GithubCredential,
   GithubPullRequestDetail,
   GithubPullRequestSummary,
-  GithubRefusal,
 } from '../../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,
