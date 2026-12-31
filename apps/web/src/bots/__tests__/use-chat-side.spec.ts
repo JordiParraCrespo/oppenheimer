@@ -50,4 +50,21 @@ describe('useChatSide', () => {
     await nextFrame();
     expect(document.activeElement).toBe(feedOpener);
   });
+
+  it('goes back to the row of the file that was opened, whichever file is open by then', async () => {
+    const { result } = renderHook(() => useChatSide());
+    const row = button();
+    row.focus();
+    act(() => result.current.openFile('soul'));
+    act(() => result.current.setFull(true));
+    button().focus();
+    act(() => result.current.switchFile('instructions'));
+    expect(result.current.view).toEqual({ kind: 'file', file: 'instructions', full: true });
+    act(() => result.current.close());
+    await nextFrame();
+    expect(document.activeElement).toBe(row);
+    // The next file opens beside the chat again, not over it.
+    act(() => result.current.openFile('soul'));
+    expect(result.current.view).toMatchObject({ full: false });
+  });
 });

@@ -80,7 +80,7 @@ A watch can also wake on a line the terminal prints that matches a pattern; the 
 
 Ask a bot "what are you watching?" and it lists its watches. What it promised to check back on is under Watching in the Activity tab of the chat's panel (the bot's face over the chat shows or hides it). A wake draws no line in the chat: the bot's words about it are what you read, a wake it had nothing to say about leaves nothing, and every wake is listed with what came of it (the panel shows the latest, **See all activity** the rest). Turn the wrench on to see the lines in the chat too.
 
-A small line over an answer names the session behind it (several fold into one). Press it, or the session in the panel, and it opens beside the chat, over it in a narrow window: read it, write to its agent or switch to its terminal. The panel's other tabs show the bot's permissions, memory and skills, each with a link to change them.
+A small line over an answer names the session behind it (several fold into one). Press it, or the session in the panel, and it opens beside the chat, over it in a narrow window: read it, write to its agent or switch to its terminal. The panel's other tabs show the bot's permissions and its files: SOUL.md and INSTRUCTIONS.md open in an editor beside the chat, and its memory and skills lead to where they are changed.
 
 ## Everything that wakes a bot
 

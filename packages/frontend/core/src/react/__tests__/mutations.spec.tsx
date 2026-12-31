@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -135,5 +135,27 @@ describe('defineMutation', () => {
     act(() => land?.());
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(order).toEqual(['refetched', 'caller']);
+  });
+
+  it('waits for the connection, unless the write says it does not', async () => {
+    const { wrapper } = setup();
+    const run = vi.fn(async (_app: unknown, id: string) => id);
+    const useWaiting = mutation({ run });
+    const useAtOnce = mutation({ run, networkMode: 'always' });
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderHook(() => ({ waiting: useWaiting(), atOnce: useAtOnce() }), {
+        wrapper,
+      });
+      act(() => {
+        result.current.waiting.mutate('later');
+        result.current.atOnce.mutate('now');
+      });
+      await waitFor(() => expect(result.current.atOnce.isSuccess).toBe(true));
+      expect(result.current.waiting.isPaused).toBe(true);
+      expect(run.mock.calls.map(([, id]) => id)).toEqual(['now']);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

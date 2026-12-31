@@ -6,7 +6,7 @@ import type { BotDocumentRepositoryPort } from '../../database/bot-document.repo
 import type { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { FindBotDocumentsQuery } from './find-bot-documents.query';
 
-/** Settings → Instructions: the soul and the instructions, each at its current revision. */
+/** The soul and the instructions, each at its current revision, for the bot's settings and the files beside its chat. */
 @QueryHandler(FindBotDocumentsQuery)
 export class FindBotDocumentsQueryHandler
   implements IQueryHandler<FindBotDocumentsQuery, BotDocumentEntity[]>

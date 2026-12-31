@@ -2543,8 +2543,7 @@
           "label": "What to show about the bot",
           "activity": "Activity",
           "permissions": "Permissions",
-          "memory": "Memory",
-          "skills": "Skills"
+          "files": "Files"
         },
         "state": {
           "working": "Working",
@@ -2557,12 +2556,6 @@
         "latest": "Latest",
         "allActivity": "See all activity",
         "changePermissions": "Change permissions",
-        "facts_one": "{{count}} thing it remembers",
-        "facts_other": "{{count}} things it remembers",
-        "noFacts": "Nothing yet. Tell it something to remember in the chat.",
-        "addedByYou": "Added by you",
-        "learned": "Learned by the bot",
-        "openMemory": "Open memory",
         "skills_one": "{{count}} skill",
         "skills_other": "{{count}} skills",
         "noSkills": "None yet. Ask it to save how it did something as a skill.",
@@ -2576,6 +2569,42 @@
         "back": "Back to activity",
         "close": "Close session",
         "openFull": "Open on its own page"
+      },
+      "file": {
+        "title": "Files",
+        "instructionsNote": "Rules for every task · revision {{revision}}",
+        "loadFailed": "Could not load the bot's files.",
+        "about": {
+          "title": "About this file",
+          "soul": "Who {{name}} is and how it speaks. It reads this before every answer. This note is not part of the file.",
+          "instructions": "The rules {{name}} follows on every task. This note is not part of the file."
+        },
+        "save": "Save",
+        "more": "More about this file",
+        "discard": "Discard changes",
+        "close": "Close the file",
+        "hideChat": "Hide the chat",
+        "showChat": "Show the chat",
+        "revisions": "Revisions",
+        "now": "Now",
+        "revision": "Revision {{revision}}",
+        "by": "{{who}} · {{when}}",
+        "revert": "Revert to this revision",
+        "back": "Back to the file",
+        "revertDirty": "Go back to the file and save or discard your changes before you revert.",
+        "tooLong_one": "Remove {{count}} character to save the file.",
+        "tooLong_other": "Remove {{count}} characters to save the file.",
+        "style": {
+          "label": "Text style",
+          "bold": "Bold",
+          "italic": "Italic",
+          "h1": "Heading 1",
+          "h2": "Heading 2",
+          "h3": "Heading 3",
+          "text": "Plain text",
+          "bullets": "Bulleted list",
+          "numbers": "Numbered list"
+        }
       }
     },
     "settings": {

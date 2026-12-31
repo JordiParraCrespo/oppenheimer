@@ -144,6 +144,7 @@ export {
   useAddBotFact,
   useBot,
   useBotComputerFile,
+  useBotDocumentSave,
   useBotDocuments,
   useBotGroups,
   useBotOptions,

@@ -14,8 +14,8 @@ import { userActor } from '../../domain/bot.types';
 import { UpdateBotDocumentCommand } from './update-bot-document.command';
 
 /**
- * Save a document from Settings → Instructions. It lands only over the
- * revision the editor loaded: a stale save is refused with the revision that is
+ * Save a document the person edited, in Settings → Instructions or beside the
+ * chat. It lands only over the revision it was typed over: a stale save is refused with the revision that is
  * current now, never merged and never silently winning. Saving what is already
  * there makes no revision. For a bot that works on its host the document is
  * written into its home there first, and saved here only once the host took
