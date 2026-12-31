@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { Eye } from '@oppenheimer/design-system-web/icons';
 import type { BotCheckBackEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +11,6 @@ import { useTranslation } from 'react-i18next';
 export function CheckBackEventLine({ event }: { event: BotCheckBackEvent }) {
   const { t } = useTranslation();
   return (
-    <TranscriptDivider icon={<Eye />}>
-      <span className="max-w-xl truncate" title={event.about}>
-        {t('bots.chat.event.checkBack', { about: event.about })}
-      </span>
-    </TranscriptDivider>
+    <TraceEvent icon={<Eye />} title={t('bots.chat.event.checkBack', { about: event.about })} />
   );
 }

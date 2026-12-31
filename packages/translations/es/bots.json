@@ -209,10 +209,12 @@
     },
     "form": {
       "label": "Formulario",
+      "asks": "{{name}} pregunta",
       "submit": "Enviar",
       "sending": "Enviando…",
       "sent": "Enviado",
       "dismiss": "Ahora no",
+      "dismissing": "Descartando…",
       "required": "Obligatorio",
       "optional": "Opcional",
       "choose": "Elige una opción",
@@ -220,6 +222,7 @@
       "dismissed": "Descartaste: {{title}}",
       "blank": "En blanco",
       "failed": "No se pudo enviar el formulario.",
+      "dismissFailed": "No se pudo descartar el formulario.",
       "fixFields": "Revisa los campos marcados.",
       "loadFailed": "No se ha podido leer el formulario que espera este bot."
     },
@@ -260,6 +263,7 @@
       "routinePausedBecause": "Rutina en pausa: “{{name}}”, porque {{reason}}",
       "routineResumed": "Rutina reanudada: “{{name}}”",
       "routineDeleted": "Rutina eliminada: “{{name}}”",
+      "routineDidNotRun": "La rutina “{{name}}” no se ejecutó",
       "routineFailed": "La rutina “{{name}}” no se ejecutó: {{reason}}",
       "openRoutines": "Abrir rutinas",
       "peerMessage": "De <bot>{{name}}</bot>",

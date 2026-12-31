@@ -22,8 +22,12 @@ describe('DbipGeolocationAdapter', () => {
       expect(await adapter.lookup(ip)).toMatchObject({ countryCode: null, asn: null });
     }
 
-    expect(warn.mock.calls.map(([entry]) => entry)).toEqual(
-      ['city', 'asn'].map((database) => ({
+    // The two are opened at once, so either may fail first.
+    const logged = warn.mock.calls
+      .map(([entry]) => entry as { database: string })
+      .sort((one, other) => one.database.localeCompare(other.database));
+    expect(logged).toEqual(
+      ['asn', 'city'].map((database) => ({
         message: 'An IP database could not be opened; networks are recorded without it',
         database,
         error: expect.anything(),

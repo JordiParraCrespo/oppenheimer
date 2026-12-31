@@ -1,3 +1,4 @@
+import { cn } from '@oppenheimer/design-system-web';
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useBotDocuments, useUpdateBotOptimistically } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
@@ -93,10 +94,18 @@ export function BotChatBody({
         </BotChatScroller>
       </ToolCallsShownContext>
       {/* The scroller's gutter and measure, so the box's edges are the
-          conversation's, on the page and beside a session alike. */}
+          conversation's, on the page and beside a session alike. Where the
+          bot's face is over the chat (`head`), a card has less
+          room: the face, and a box of a line or two under the card. A long
+          draft in the box takes more, and a tall card's top then goes under it. */}
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
-          <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+          <div
+            className={cn(
+              'mx-auto flex w-full max-w-190 flex-col gap-2',
+              head && '[--decision-around:22rem]',
+            )}
+          >
             <BotApprovalCard
               botId={bot.id}
               name={bot.name}

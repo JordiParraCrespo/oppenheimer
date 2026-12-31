@@ -42,6 +42,11 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/domain/approvals/bot-approval.policy.ts',
+    starts: 'is limiting requests',
+    why: "why a call did not finish, for the person's chat; the model reads the call's own answer",
+  },
+  {
     file: 'bots-chat/application/skills/bot-skill-curation-log.factory.ts',
     starts: 'A skill curation write was refused',
     why: "a log record's message, for whoever reads the API's log",

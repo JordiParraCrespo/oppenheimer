@@ -12,7 +12,9 @@ import {
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../messages/bot-message.entity';
+import { type BotStepOutcome, failedBecause } from '../messages/bot-step-outcome.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
 import { BotTurnEntity } from '../turns/bot-turn.entity';
 import type { BotApprovalEntity } from './bot-approval.entity';
 
@@ -72,15 +74,46 @@ export function approvalStartedWords(approval: BotApprovalEntity, by: string): s
   return promptText('core/wake-approval.started', { who: who(by), summary: approval.summary });
 }
 
-/** The words that open the turn reporting an approved call: what it was, and its answer. */
-export function approvalFinishedWords(approval: BotApprovalEntity, by: string): string {
+/** What an approved call answered: its words, and what became of it. */
+export interface ApprovedCallAnswer {
+  content: string;
+  isError: boolean;
+  outcome?: BotStepOutcome;
+  /** The limit of a system it called, met before it was done; maybe after part of it. */
+  rateLimit?: BotRateLimit;
+}
+
+/**
+ * Why an approved call did not do its work, on one line, or null when it did.
+ * A command that ended with an error, or a host that refused, answers like any
+ * other call: its outcome says so, as it does for a call nobody was asked
+ * about. A limit is named by its system: the answer's own words are advice to
+ * the model.
+ */
+export function approvedCallFailure(answer: ApprovedCallAnswer): string | null {
+  if (answer.rateLimit) {
+    return `${answer.rateLimit.system} is limiting requests, so some of it may not be done.`;
+  }
+  if (answer.isError) return failedBecause(answer.content).reason;
+  return answer.outcome?.kind === 'failed' ? (answer.outcome.reason ?? '') : null;
+}
+
+/**
+ * The words that open the turn reporting an approved call: what it was, and
+ * its answer. "It ran and failed" is only of a call that errored. One that
+ * answered why it did not do its work says it itself, and some of those may
+ * have gone through.
+ */
+export function approvalFinishedWords(
+  approval: BotApprovalEntity,
+  by: string,
+  { isError }: Pick<ApprovedCallAnswer, 'isError'>,
+): string {
   return promptText('core/wake-approval.finished', {
     who: who(by),
     summary: approval.summary,
     answer: promptText(
-      approval.status === 'failed'
-        ? 'core/wake-approval.it-ran-and-failed'
-        : 'core/wake-approval.it-ran',
+      isError ? 'core/wake-approval.it-ran-and-failed' : 'core/wake-approval.it-ran',
     ),
     result: approval.result ?? '',
   });
@@ -253,10 +286,17 @@ export function approvalStartedTurn(props: TurnProps, approval: BotApprovalEntit
   });
 }
 
-/** The turn that reports how an approved call went, once it ran. */
-export function approvalFinishedTurn(props: TurnProps, approval: BotApprovalEntity, by: string) {
-  return eventTurn(props, approvalFinishedWords(approval, by), {
+/** The turn that reports how an approved call went, once it ran, and why when it did not do its work. */
+export function approvalFinishedTurn(
+  props: TurnProps,
+  approval: BotApprovalEntity,
+  by: string,
+  answer: ApprovedCallAnswer,
+) {
+  const reason = approvedCallFailure(answer);
+  return eventTurn(props, approvalFinishedWords(approval, by, answer), {
     ...approvalEventOf(approval),
+    ...(reason ? { reason } : {}),
     stage: 'finished',
   });
 }

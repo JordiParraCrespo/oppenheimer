@@ -174,7 +174,7 @@ describe('BotChatNavigator', () => {
         line('t3', 'assistant', 'On it.'),
       ],
     );
-    expect(chat.container.querySelector('[data-slot="bot-exchange"]')).toBeTruthy();
+    expect(chat.container.querySelector('[data-slot="trace-event"]')).toBeTruthy();
     const box = chat.container.querySelector<HTMLElement>('.overflow-y-auto');
     if (!box) throw new Error('the chat has no scroller');
     // Far from its end, with every message at the top line.

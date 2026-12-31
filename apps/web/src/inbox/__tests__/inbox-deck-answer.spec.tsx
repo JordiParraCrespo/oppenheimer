@@ -1,11 +1,12 @@
 import {
+  ApprovalPanel,
+  DecisionChoices,
   InboxDeck,
   InboxMessageActions,
-  InboxMessageChoices,
   inboxDeckAnswer,
 } from '@oppenheimer/design-system-web';
 import { cleanup, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
@@ -15,6 +16,8 @@ import { afterEach, describe, expect, it } from 'vitest';
  * Open session comes after them. A disabled answer takes no press.
  */
 afterEach(cleanup);
+
+const Session = (props: ComponentProps<'a'>) => <a {...props} href="/s" />;
 
 const deck = (body: ReactNode) =>
   render(<InboxDeck data-testid="deck">{body}</InboxDeck>).getByTestId('deck');
@@ -34,20 +37,34 @@ describe('inboxDeckAnswer', () => {
 
   it("numbers a session's choices in the agent's order, then Open session", () => {
     const root = deck(
+      <DecisionChoices
+        choices={[{ label: 'Yes' }, { label: 'No' }, { label: 'Open', render: <Session /> }]}
+        onChoose={() => {}}
+      />,
+    );
+    expect(inboxDeckAnswer(root, 1)?.textContent).toBe('1Yes');
+    expect(inboxDeckAnswer(root, 2)?.textContent).toBe('2No');
+    expect(inboxDeckAnswer(root, 3)?.textContent).toBe('3Open');
+    expect(inboxDeckAnswer(root, 4)).toBeNull();
+  });
+
+  // What breaks this: a digit pressed over a chat opened on the card approves a call there,
+  // under a row that says Y.
+  it('leaves out the answers of a chat opened on the card', () => {
+    const root = deck(
       <>
-        <InboxMessageChoices>
-          <button type="button">Yes</button>
-          <button type="button">No</button>
-        </InboxMessageChoices>
         <InboxMessageActions>
-          <button type="button">Open session</button>
+          <button type="button">Hide chat</button>
         </InboxMessageActions>
+        <ApprovalPanel
+          title="Run it?"
+          choices={[{ label: 'Approve', shortcut: 'Y' }]}
+          onChoose={() => {}}
+        />
       </>,
     );
-    expect(inboxDeckAnswer(root, 1)?.textContent).toBe('Yes');
-    expect(inboxDeckAnswer(root, 2)?.textContent).toBe('No');
-    expect(inboxDeckAnswer(root, 3)?.textContent).toBe('Open session');
-    expect(inboxDeckAnswer(root, 4)).toBeNull();
+    expect(inboxDeckAnswer(root, 1)?.textContent).toBe('Hide chat');
+    expect(inboxDeckAnswer(root, 2)).toBeNull();
   });
 
   it('presses nothing for a disabled answer', () => {

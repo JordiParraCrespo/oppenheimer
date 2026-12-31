@@ -884,7 +884,7 @@ export interface BotApprovalEvent {
   tool: string;
   /** The card's line: what the call does, in words. */
   summary: string;
-  /** The session the approved call started, wrote to or answered, for the chat to link to; null when it reached none, and until it has run. */
+  /** The session the approved call started, wrote to or answered, or may have when it `failed` unconfirmed, for the chat to link to; null when it reached none, and until it has run. */
   sessionId: string | null;
   /**
    * The card it decided, so a chat that drew the decision early (from the
@@ -892,6 +892,8 @@ export interface BotApprovalEvent {
    * Absent on lines written before it was kept.
    */
   approvalId?: string;
+  /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
+  reason?: string;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call
@@ -1763,8 +1765,8 @@ export type IssueRoutineWebhookDto = z.infer<typeof issueRoutineWebhookSchema>;
 
 /**
  * A Needs input card: one call of an asking tool, waiting for the owner.
- * `pending` until they decide; `approved` once the call ran on their yes,
- * `failed` when it ran and failed; `denied`; `expired` when they wrote to the
+ * `pending` until they decide; `approved` once the call did its work on their
+ * yes, `failed` when it did not or nothing confirmed that it did; `denied`; `expired` when they wrote to the
  * bot instead of answering.
  */
 export const BOT_APPROVAL_STATUSES = [

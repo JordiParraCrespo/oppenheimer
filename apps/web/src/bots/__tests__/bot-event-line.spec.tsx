@@ -1,29 +1,36 @@
 import {
   botMessage,
+  checkBackEvent,
+  dreamEvent,
   goalEvent,
+  loopEvent,
+  pullRequestEvent,
   routineEvent,
   sessionEvent,
+  taskEvent,
 } from '@oppenheimer/frontend-consumer/testing';
-import type { BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
+import type { BotMessageEvent, BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotEventLine } from '../bot-transcript/bot-event-line/bot-event-line';
 
 /**
- * A decided approval's trace line, a routine's notice, a followed session's, and
- * another bot's message or answer as a card naming the bot Oppenheimer
+ * A decided approval's trace line, a routine's, a followed session's, and
+ * another bot's message or answer naming the bot Oppenheimer
  * recorded. What breaks this:
  * the line read from the event's words (which are the bot's, in English, and
  * may change), so a denial draws as an approval, a routine as an approval, or
- * a translated line never appears; or a bot's message drawn as a trace line
+ * a translated line never appears; or a bot's message drawn as a line
  * that hides what it said.
  */
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, values?: { summary?: string; name?: string; reason?: string }) =>
-      [key, values?.summary ?? values?.name ?? '', values?.reason].filter(Boolean).join('|'),
+    t: (key: string, values: Record<string, string | undefined> = {}) => {
+      const { summary, name, objective, prompt, reason } = values;
+      return [key, summary ?? name ?? objective ?? prompt, reason].filter(Boolean).join('|');
+    },
     i18n: { resolvedLanguage: 'en' },
   }),
   Trans: ({ i18nKey, values }: { i18nKey: string; values?: { name?: string } }) =>
@@ -31,6 +38,9 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }));
 
 afterEach(cleanup);
+
+/** The colour of the line's glyph. */
+const tone = () => document.querySelector('[data-slot="trace-event"]')?.getAttribute('data-tone');
 
 const event = (
   outcome: 'approved' | 'denied' | 'failed',
@@ -47,12 +57,39 @@ const event = (
 describe('BotEventLine', () => {
   it('says what was decided from the event’s fields, whatever its words say', () => {
     render(<BotEventLine message={event('denied', 'Ana approved: something else')} />);
-    expect(screen.getByText('bots.chat.event.denied|Start it')).toBeTruthy();
+    expect(screen.getByText('bots.chat.event.denied|Start it').title).toBe(
+      'bots.chat.event.denied|Start it',
+    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('draws a failed call apart from one that ran', () => {
     render(<BotEventLine message={event('failed')} />);
     expect(screen.getByText('bots.chat.event.failed|Start it')).toBeTruthy();
+  });
+
+  // What breaks this: "It failed" alone, and the reason only in the bot's own words, if it says it.
+  it('says why an approved call failed', () => {
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'e1',
+          role: 'event',
+          content: 'Ana approved a call, and it finished: Run pnpm test',
+          event: {
+            kind: 'approval',
+            outcome: 'failed',
+            tool: 'run_on_host',
+            summary: 'Run pnpm test',
+            sessionId: null,
+            stage: 'finished',
+            reason: 'Exit code 1',
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('bots.chat.event.finishedFailed|Run pnpm test')).toBeTruthy();
+    expect(screen.getByText('Exit code 1')).toBeTruthy();
   });
 
   it('draws answered questions with each answer under the line, and a dismissal as dismissed', () => {
@@ -149,7 +186,7 @@ describe('BotEventLine', () => {
   // What breaks this: a pause the owner made, or a routine's run, drawn as a
   // line in the middle of the chat; or a pause the owner must fix, or a run
   // that never happened, drawn as nothing.
-  it('draws nothing for what the owner did or a run, and a notice that says why for what needs them', () => {
+  it('draws nothing for what the owner did or a run, and a line that says why for what needs them', () => {
     for (const activity of ['ran', 'saved', 'changed', 'resumed', 'deleted'] as const) {
       const { container } = render(<BotEventLine message={routine(activity, null)} />);
       expect(container.textContent).toBe('');
@@ -167,22 +204,16 @@ describe('BotEventLine', () => {
         action={<a href="/x">open</a>}
       />,
     );
-    expect(screen.getByRole('status').getAttribute('data-tone')).toBe('warning');
-    expect(
-      screen.getByText(
-        'bots.chat.event.routinePausedBecause|Morning PR digest|bots.chat.routineReason.bot_provider_missing',
-      ),
-    ).toBeTruthy();
+    expect(tone()).toBe('warning');
+    expect(screen.getByText('bots.chat.event.routinePaused|Morning PR digest')).toBeTruthy();
+    expect(screen.getByText('bots.chat.routineReason.bot_provider_missing')).toBeTruthy();
     expect(screen.getByText('open')).toBeTruthy();
     cleanup();
 
     render(<BotEventLine message={routine('failed', 'something-new')} />);
-    expect(screen.getByRole('status').getAttribute('data-tone')).toBe('danger');
-    expect(
-      screen.getByText(
-        'bots.chat.event.routineFailed|Morning PR digest|bots.chat.routineReason.unknown',
-      ),
-    ).toBeTruthy();
+    expect(tone()).toBe('danger');
+    expect(screen.getByText('bots.chat.event.routineDidNotRun|Morning PR digest')).toBeTruthy();
+    expect(screen.getByText('bots.chat.routineReason.unknown')).toBeTruthy();
   });
 
   it('links the session an approved call started, in a new tab', () => {
@@ -215,7 +246,7 @@ describe('BotEventLine', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('draws another bot’s ask as a card naming the recorded sender, with what it asked', () => {
+  it('draws another bot’s ask on a line naming the recorded sender, open to what it asked', () => {
     const asked = botMessage({
       id: 'e2',
       role: 'event',
@@ -225,7 +256,12 @@ describe('BotEventLine', () => {
     const { container } = render(<BotEventLine message={asked} />);
     expect(screen.getByText('bots.chat.event.peerAsk|Ada')).toBeTruthy();
     expect(container.textContent).toContain('Which task is PR 412?\nThanks.');
-    expect(container.querySelector('[data-slot="bot-exchange"]')).toBeTruthy();
+    expect(container.querySelector('[data-message-id="e2"]')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /bots\.chat\.event\.peerAsk\|Ada/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
   });
 
   it('draws an answer by how it came back: replied, or could not answer', () => {
@@ -330,6 +366,117 @@ describe('BotEventLine', () => {
     expect(screen.getByText(/^bots\.chat\.event\.goal\.met/)).toBeTruthy();
     expect(screen.getByText(/CI is green on main/)).toBeTruthy();
     render(<BotEventLine message={goal('stopped', 'failed')} />);
-    expect(screen.queryByText(/· failed/)).toBeNull();
+    expect(screen.queryByText('failed')).toBeNull();
+  });
+
+  const JOB: Omit<Extract<BotMessageEvent, { kind: 'job' }>, 'state'> = {
+    kind: 'job',
+    jobId: 'j-1',
+    name: 'build',
+    command: 'pnpm build',
+    exitCode: 1,
+    durationMs: 7_000,
+    published: [],
+  };
+  const APPROVAL = {
+    kind: 'approval',
+    tool: 'sessions_start',
+    summary: 'Start it',
+    sessionId: null,
+  } as const;
+  const ASK = {
+    kind: 'github_ask',
+    installationId: 'i-1',
+    githubRepoId: '1',
+    repository: 'acme/app',
+    number: 128,
+    isPullRequest: true,
+    actorLogin: 'ana',
+  } as const;
+
+  // What breaks this: a failure in the quiet ink of what went well, or what went well in red.
+  it.each<[string, BotMessageEvent, string]>([
+    ['approved', { ...APPROVAL, outcome: 'approved' }, 'default'],
+    ['denied', { ...APPROVAL, outcome: 'denied' }, 'danger'],
+    ['failed', { ...APPROVAL, outcome: 'failed' }, 'danger'],
+    ['checkBack', checkBackEvent(), 'default'],
+    ['dream', dreamEvent(), 'default'],
+    ['loop', loopEvent({ activity: 'ran' }), 'default'],
+    ['loop', loopEvent({ activity: 'stopped' }), 'danger'],
+    ['pullRequest', pullRequestEvent({ event: 'review' }), 'default'],
+    ['pullRequest', pullRequestEvent({ event: 'check_failed' }), 'danger'],
+    ['task', taskEvent({ event: 'completed' }), 'default'],
+    ['task', taskEvent({ event: 'blocked' }), 'danger'],
+    ['job', { ...JOB, state: 'succeeded', exitCode: 0 }, 'default'],
+    ['job', { ...JOB, state: 'failed' }, 'danger'],
+    [
+      'peerFailed',
+      { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Ada', outcome: 'failed' },
+      'danger',
+    ],
+    [
+      'peerAnswered',
+      { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Ada', outcome: 'answered' },
+      'default',
+    ],
+    [
+      'peerMessage',
+      { kind: 'bot_message', fromBotId: 'b2', fromBotName: 'Ada', expectsReply: false },
+      'default',
+    ],
+    ['githubAsk', { ...ASK, via: 'label', url: null }, 'default'],
+  ])('draws %s from its event, red only for a failure', (kind, woke, colour) => {
+    const { container } = render(
+      <BotEventLine message={botMessage({ id: 'w', role: 'event', content: 'x', event: woke })} />,
+    );
+    expect(container.textContent).toContain(`bots.chat.event.${kind}`);
+    expect(tone()).toBe(colour);
+  });
+
+  // What breaks this: a loop's line that says it ran, and what it runs nowhere.
+  // Or a long goal that stopped, its own words three lines long and in the tooltip too, and
+  // that it stopped nowhere.
+  it.each<[string, BotMessageEvent, string | RegExp]>([
+    ['a loop that ran', loopEvent({ activity: 'ran', prompt: 'Check it' }), 'Check it'],
+    ['a loop that ended', loopEvent({ activity: 'expired' }), /event\.loop\.expired/],
+    ['a goal', goalEvent({ activity: 'continued', objective: 'Ship it' }), 'Ship it'],
+    ['a stopped goal', goalEvent({ activity: 'stopped' }), /event\.goal\.stopped/],
+    ['a job', { ...JOB, state: 'succeeded' }, 'pnpm build'],
+  ])('says in the tooltip of %s what its line cannot', (_what, woke, says) => {
+    render(<BotEventLine message={botMessage({ id: 'w', role: 'event', event: woke })} />);
+    expect(screen.getByTitle(says)).toBeTruthy();
+  });
+
+  // What breaks this: a goal of 2,000 characters whose line is three lines of it, and what
+  // happened to it only in a tooltip, which a phone does not have.
+  it.each<[string, BotMessageEvent]>([
+    ['goal', goalEvent({ activity: 'stopped', objective: 'word '.repeat(400) })],
+    ['loop', loopEvent({ activity: 'ended', prompt: 'word '.repeat(400) })],
+  ])('quotes only the start of a long %s, and the whole of it in the tooltip', (_what, woke) => {
+    render(<BotEventLine message={botMessage({ id: 'w', role: 'event', event: woke })} />);
+    const line = screen.getByTitle(/(word ){300}/);
+    expect(line.textContent).toMatch(/word…/);
+    expect(line.textContent?.length).toBeLessThan(300);
+  });
+
+  it('links an ask on GitHub to where it was asked, and to nowhere when it is unknown', () => {
+    const url = 'https://github.com/acme/app/pull/128#c1';
+    render(
+      <BotEventLine
+        message={botMessage({ id: 'w', role: 'event', event: { ...ASK, via: 'mention', url } })}
+      />,
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe(url);
+    cleanup();
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'w',
+          role: 'event',
+          event: { ...ASK, via: 'mention', url: null },
+        })}
+      />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

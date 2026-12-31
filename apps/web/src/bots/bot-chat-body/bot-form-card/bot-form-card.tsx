@@ -1,5 +1,4 @@
 import { Button, Card, SuccessMark } from '@oppenheimer/design-system-web';
-import { ClipboardList } from '@oppenheimer/design-system-web/icons';
 import {
   useBotPendingForm,
   useDismissBotForm,
@@ -59,42 +58,31 @@ export function BotFormCard({ botId, name }: { botId: string; name: string }) {
   }
   if (!form) return null;
   const failed = submit.error ?? dismiss.error;
+  const dismissing = dismiss.isPending ? 'dismiss' : null;
+  const inFlight = submit.isPending ? 'submit' : dismissing;
   return (
-    <Card
-      key={form.id}
-      padded
-      role="group"
-      aria-label={form.title}
-      className="motion-safe:animate-appear"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-2.5">
-          <ClipboardList aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="font-medium text-fg">{form.title}</span>
-            {form.spec.description ? (
-              <p className="m-0 text-sm whitespace-pre-wrap break-words text-fg-muted">
-                {form.spec.description}
-              </p>
-            ) : null}
-          </div>
-          <span className="shrink-0 text-xs text-fg-subtle">{name}</span>
-        </div>
-        <BotFormFill
-          spec={form.spec}
-          isPending={submit.isPending || dismiss.isPending}
-          onSubmit={(values) => submit.mutate({ id: botId, formId: form.id, values })}
-          onDismiss={() => dismiss.mutate({ id: botId, formId: form.id })}
-        />
-        <ErrorAlert
-          error={failed}
-          fallback={t('bots.chat.form.failed')}
-          onDismiss={() => {
-            submit.reset();
-            dismiss.reset();
-          }}
-        />
-      </div>
-    </Card>
+    <div key={form.id} className="flex flex-col gap-2 motion-safe:animate-appear">
+      <BotFormFill
+        name={name}
+        spec={form.spec}
+        inFlight={inFlight}
+        onSubmit={(values) => {
+          dismiss.reset();
+          submit.mutate({ id: botId, formId: form.id, values });
+        }}
+        onDismiss={() => {
+          submit.reset();
+          dismiss.mutate({ id: botId, formId: form.id });
+        }}
+      />
+      <ErrorAlert
+        error={failed}
+        fallback={t(submit.error ? 'bots.chat.form.failed' : 'bots.chat.form.dismissFailed')}
+        onDismiss={() => {
+          submit.reset();
+          dismiss.reset();
+        }}
+      />
+    </div>
   );
 }

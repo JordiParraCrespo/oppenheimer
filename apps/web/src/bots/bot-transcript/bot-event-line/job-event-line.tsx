@@ -1,4 +1,4 @@
-import { TranscriptDivider } from '@oppenheimer/design-system-web';
+import { TraceEvent } from '@oppenheimer/design-system-web';
 import { CircleAlert, Terminal } from '@oppenheimer/design-system-web/icons';
 import { isJobFailure } from '@oppenheimer/frontend-consumer';
 import { formatTimeAway, useLocale } from '@oppenheimer/frontend-web';
@@ -14,10 +14,11 @@ export function JobEventLine({ event }: { event: BotJobEvent }) {
   const { t } = useTranslation();
   const locale = useLocale();
   return (
-    <TranscriptDivider icon={isJobFailure(event) ? <CircleAlert /> : <Terminal />}>
-      <span className="max-w-xl truncate" title={event.command}>
-        {jobEventText(event, formatTimeAway(event.durationMs, locale), t)}
-      </span>
-    </TranscriptDivider>
+    <TraceEvent
+      icon={isJobFailure(event) ? <CircleAlert /> : <Terminal />}
+      tone={isJobFailure(event) ? 'danger' : 'default'}
+      title={jobEventText(event, formatTimeAway(event.durationMs, locale), t)}
+      tooltip={event.command}
+    />
   );
 }

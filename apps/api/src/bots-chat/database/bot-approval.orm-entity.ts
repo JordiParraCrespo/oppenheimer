@@ -73,7 +73,7 @@ export class BotApprovalOrmEntity {
   @Column({ type: 'varchar', length: BOT_APPROVAL_RESULT_MAX, nullable: true })
   result!: string | null;
 
-  /** The session the call started, wrote to or answered when it ran on the yes; null when it reached none. */
+  /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   @Column({ type: 'uuid', nullable: true })
   sessionId!: string | null;
 

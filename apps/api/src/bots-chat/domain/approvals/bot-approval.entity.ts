@@ -43,7 +43,7 @@ export interface BotApprovalProps {
   status: BotApprovalStatus;
   /** The tool's answer once it ran on a yes; null before, and for a no. */
   result: string | null;
-  /** The session the call started, wrote to or answered when it ran on the yes; null when it reached none. */
+  /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
   sessionId: string | null;
   /** The person's note with a no. */
   note: string | null;
@@ -70,10 +70,10 @@ export const BOT_APPROVAL_REVIEW_NOTE_MAX = 400;
 /**
  * One call of an asking tool waiting for the bot's owner (the Needs input
  * card). It is decided once: `pending` moves to `approved`,
- * `denied` or `expired`, and an approved call that failed when it ran ends
- * `failed`. Approved with no result yet is a call running. The status it was loaded in is what its next write is
- * conditioned on, so two clicks, or a click and a new message, never both
- * decide it.
+ * `denied` or `expired`, and an approved call that did not do its work, or that
+ * nothing confirmed did, ends `failed`. Approved with no result yet is a call
+ * running. The status it was loaded in is what its next write is conditioned
+ * on, so two clicks, or a click and a new message, never both decide it.
  */
 export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   private loadedStatus: BotApprovalStatus;
@@ -272,14 +272,16 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
 
   /**
    * What the call answered when it ran on the yes, and the session it
-   * reached; an error ends it `failed`, having reached none. Once.
+   * reached. One that did not do its work (`approvedCallFailure`) ends it
+   * `failed`, and keeps its session: text the host never confirmed may be in
+   * that terminal, and the person has to look. Once.
    */
   recordResult(result: string, failed: boolean, sessionId: string | null = null): void {
     if (!this.running) {
       throw new ArgumentInvalidException(`A ${this.props.status} approval has nothing running`);
     }
     this.props.result = clipped(result, BOT_APPROVAL_RESULT_MAX);
-    this.props.sessionId = failed ? null : sessionId;
+    this.props.sessionId = sessionId;
     if (failed) this.props.status = 'failed';
     this.announce(failed ? 'its call failed' : 'its call ran');
   }

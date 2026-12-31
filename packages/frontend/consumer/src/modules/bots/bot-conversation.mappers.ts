@@ -98,6 +98,7 @@ function toEvent(dto: NonNullable<BotMessageResponseDto['event']>): BotMessageEv
             summary: dto.summary,
             sessionId: dto.sessionId ?? null,
             ...(dto.approvalId && { approvalId: dto.approvalId }),
+            ...(dto.reason && { reason: dto.reason }),
             ...(dto.stage && { stage: dto.stage }),
           }
         : null;

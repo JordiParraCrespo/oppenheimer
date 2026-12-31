@@ -24,6 +24,7 @@ import {
   type BotToolArea,
   type BotToolCallContext,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
@@ -56,6 +57,10 @@ function setup(
     fails?: boolean;
     /** The host refuses the call over a switch another tool turns on. */
     blocked?: boolean;
+    /** The call answers, and says it did not do its work. */
+    notDone?: boolean;
+    /** A system's limit stops the call after part of it. */
+    limited?: boolean;
     tool?: string;
   } = {},
 ) {
@@ -99,6 +104,13 @@ function setup(
         fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
       };
     }
+    if (options.limited) {
+      return {
+        content: 'Archived 3 of 10.',
+        rateLimit: { system: 'Gmail', resetAt: new Date() },
+      };
+    }
+    if (options.notDone) return notDone('It ran.\nExit code 1', 'Exit code 1');
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const changeHost = vi.fn(async () => 'on');
@@ -273,9 +285,40 @@ describe('RunApprovedCallCommandHandler', () => {
   });
 
   it('ends failed, and says so, when the call throws', async () => {
-    const { approval, execute } = setup({ fails: true });
+    const { approval, execute, effects } = setup({ fails: true });
     await execute();
     expect(approval.status).toBe('failed');
+    const opening = effects().continuation?.opening;
+    expect(opening?.event).toMatchObject({ outcome: 'failed', reason: expect.any(String) });
+    expect(opening?.content).toContain('It ran and failed');
+  });
+
+  // What breaks this: a mailbox half archived, told as done.
+  it('ends failed, naming the system, when a limit stopped the call partway', async () => {
+    const { approval, execute, effects } = setup({ limited: true });
+    await execute();
+    expect(approval.status).toBe('failed');
+    expect(effects().continuation?.opening.event).toMatchObject({
+      outcome: 'failed',
+      reason: expect.stringContaining('Gmail'),
+    });
+  });
+
+  // What breaks this: the chat says "Done: Run pnpm test" over tests that failed.
+  it('ends failed, and tells the chat why, when the call answered that it did not do its work', async () => {
+    const { approval, execute, effects } = setup({ notDone: true });
+    await execute();
+    expect(approval.status).toBe('failed');
+    expect(effects().continuation?.opening).toMatchObject({
+      event: { outcome: 'failed', stage: 'finished', reason: 'Exit code 1' },
+      content: expect.stringContaining('It ran: It ran.\nExit code 1'),
+    });
+  });
+
+  it('gives a call that did its work no reason', async () => {
+    const { execute, effects } = setup();
+    await execute();
+    expect(effects().continuation?.opening.event).not.toHaveProperty('reason');
   });
 
   it('does nothing when the job is retried after the result landed', async () => {
