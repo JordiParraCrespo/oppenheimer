@@ -1,6 +1,6 @@
-// Which files a branch counts as changed. The command runs in a small
-// repository, and Turborepo is a stub there that knows no package: what is left
-// are the files outside every package.
+// Which files a branch counts as changed, and whether the tests of our tools run
+// for them. The command runs in a small repository, and Turborepo is a stub there
+// that knows no package: what is left are the files outside every package.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -62,14 +62,17 @@ test('a file that moved counts at the path that it left', () => {
 
 // Regression: a branch that changed a workflow waited for the tests of tools that read none.
 test('the tests of the tools are left out for a workflow, and neither for a script that they load nor without a base', () => {
+  const SKIPPED = /\*\*Tests of our tools:\*\* skipped/;
   git('checkout', '--quiet', '-b', 'workflow', 'main');
   write('.github/workflows/ci.yml', 'name: CI\n');
   git('add', '.');
   git('commit', '--quiet', '--message=workflow');
   assert.equal(toolTests(), 'false');
+  assert.match(affected(), SKIPPED);
   assert.equal(toolTests([]), 'true', 'the scheduled run on main');
   write('scripts/lib/check.mjs', 'one\n');
   git('add', '.');
   git('commit', '--quiet', '--message=check');
   assert.equal(toolTests(), 'true');
+  assert.doesNotMatch(affected(), SKIPPED);
 });

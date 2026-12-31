@@ -283,22 +283,42 @@ test('the tests of the tools are needed for a tool, and for what they may read o
   assert.equal(needed('scripts/new/tool.mjs'), true);
 });
 
-// A name that one side misspells would read as "run it", and every branch would wait again.
-test('what the selection left out reaches the plan, and what it did not say is run', () => {
-  const written =
-    'scope=affected\npackages=["@oppenheimer/web"]\nfilters=--filter=@oppenheimer/web\n';
-  const said = {
+// A name that one side misspells would read as its default: a step that runs for nothing, or one that never runs.
+test('what the selection wrote reaches the plan, and a step that it says nothing of runs', () => {
+  const written = 'scope=affected\npackages=["@oppenheimer/web"]\nfilters=\n';
+  assert.deepEqual(selectionIn(written), {
     scope: 'affected',
     packages: ['@oppenheimer/web'],
-    filters: ['--filter=@oppenheimer/web'],
+    filters: [],
     lintOnly: [],
+    apiSuites: true,
+    toolTests: true,
+    go: true,
+    auditEval: true,
     consoleFiles: null,
-  };
-  const all = { apiSuites: true, toolTests: true, go: true, auditEval: true };
-  assert.deepEqual(selectionIn(written), { ...said, ...all });
-  const none = 'api_suites=false\ntool_tests=false\ngo=false\naudit_eval=false\n';
-  const leftOut = { apiSuites: false, toolTests: false, go: false, auditEval: false };
-  assert.deepEqual(selectionIn(`${written}${none}`), { ...said, ...leftOut });
+  });
+  const lines = [
+    'scope=affected',
+    'packages=["@oppenheimer/docs","@oppenheimer/web"]',
+    'filters=--filter=@oppenheimer/docs --filter=@oppenheimer/web',
+    'lint_only=["scripts/checks/api/structure.mjs"]',
+    'api_suites=false',
+    'tool_tests=false',
+    'go=false',
+    'audit_eval=false',
+    'console_files=["apps/web/src/main.tsx"]',
+  ];
+  assert.deepEqual(selectionIn(lines.join('\n')), {
+    scope: 'affected',
+    packages: ['@oppenheimer/docs', '@oppenheimer/web'],
+    filters: ['--filter=@oppenheimer/docs', '--filter=@oppenheimer/web'],
+    lintOnly: ['scripts/checks/api/structure.mjs'],
+    apiSuites: false,
+    toolTests: false,
+    go: false,
+    auditEval: false,
+    consoleFiles: ['apps/web/src/main.tsx'],
+  });
 });
 
 test("a package's own file is left to Turborepo", () => {
