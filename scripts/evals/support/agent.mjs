@@ -28,14 +28,24 @@ const OUR_SESSION = Object.fromEntries(
   ].map((name) => [name, undefined]),
 );
 
-/** The answer of `claude --output-format json`: its last line, as a hook may print before it. */
-function answerIn(stdout) {
-  const line = stdout.trimEnd().split('\n').at(-1);
-  try {
-    return JSON.parse(line);
-  } catch {
-    return null;
-  }
+/** What `claude --output-format stream-json` says, a line for each event; a hook may print between them. */
+function eventsIn(stdout) {
+  return stdout.split('\n').flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Each use of a tool, in order: its name and what it was given. */
+function toolsUsed(events) {
+  return events
+    .filter(({ type }) => type === 'assistant')
+    .flatMap(({ message }) => message?.content ?? [])
+    .filter(({ type }) => type === 'tool_use')
+    .map(({ name, input }) => ({ name, input }));
 }
 
 /**
@@ -44,16 +54,19 @@ function answerIn(stdout) {
  */
 export function askAgent(dir, prompt, { model, tools, timeoutMinutes }) {
   const started = performance.now();
-  const args = ['-p', prompt, '--output-format', 'json', '--model', model];
+  const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model];
+  const mayEdit = tools.includes('Edit') ? ['--permission-mode', 'acceptEdits'] : [];
   const { ok, stdout, tail } = run(
     'claude',
-    [...args, '--permission-mode', 'acceptEdits', '--allowedTools', tools.join(',')],
+    [...args, ...mayEdit, '--allowedTools', tools.join(',')],
     dir,
     { timeoutMs: timeoutMinutes * 60_000, env: OUR_SESSION },
   );
   const seconds = Math.round((performance.now() - started) / 1000);
-  const answer = answerIn(stdout);
-  if (!answer && seconds >= timeoutMinutes * 60) return { ok, seconds, output: tail };
+  const events = eventsIn(stdout);
+  const answer = events.findLast((event) => event?.type === 'result');
+  const used = toolsUsed(events);
+  if (!answer && seconds >= timeoutMinutes * 60) return { ok, seconds, used, output: tail };
   if (!answer || (answer.is_error && !answer.total_cost_usd))
     throw new Error(`no agent worked: ${answer?.result ?? tail}`);
   return {
@@ -62,5 +75,6 @@ export function askAgent(dir, prompt, { model, tools, timeoutMinutes }) {
     costUsd: answer.total_cost_usd,
     turns: answer.num_turns,
     result: answer.result,
+    used,
   };
 }

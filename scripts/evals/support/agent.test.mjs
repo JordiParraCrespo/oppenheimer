@@ -18,7 +18,7 @@ function ask(t, script, timeoutMinutes = 1) {
   process.env.PATH = `${bin}:${PATH}`;
   return askAgent(bin, 'Do it.', { model: 'a-model', tools: ['Read'], timeoutMinutes });
 }
-const ANSWER = `echo '{"total_cost_usd":0.5,"num_turns":3,"result":"'"$SAID"'"}'`;
+const ANSWER = `echo '{"type":"result","total_cost_usd":0.5,"num_turns":3,"result":"'"$SAID"'"}'`;
 
 test('its answer is the last line, whatever a hook printed before', (t) => {
   const { costUsd, turns, result } = ask(t, `SAID=done; echo 'a hook: {}'; ${ANSWER}`);
@@ -42,12 +42,15 @@ test('it is not told which session runs the eval', (t) => {
 });
 
 test('one that ended in an error after it worked is graded', (t) => {
-  const { ok, costUsd } = ask(t, `echo '{"is_error":true,"total_cost_usd":0.5}'; exit 1`);
+  const { ok, costUsd } = ask(
+    t,
+    `echo '{"type":"result","is_error":true,"total_cost_usd":0.5}'; exit 1`,
+  );
   assert.deepEqual({ ok, costUsd }, { ok: false, costUsd: 0.5 });
 });
 
 test('an agent that never worked is an error, with the reason', (t) => {
-  const refused = `echo '{"is_error":true,"total_cost_usd":0,"result":"Invalid API key"}'; exit 1`;
+  const refused = `echo '{"type":"result","is_error":true,"total_cost_usd":0,"result":"Invalid API key"}'; exit 1`;
   assert.throws(() => ask(t, refused), /no agent worked: Invalid API key/);
   assert.throws(() => ask(t, 'echo broken >&2; exit 1'), /no agent worked: broken/);
 });

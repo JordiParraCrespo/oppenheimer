@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -111,4 +111,33 @@ it('takes the name of a case that the eval calls otherwise', async () => {
     grade: () => [{ name: 'ran', answer: 'right' }],
   });
   expect(ran).toEqual(['one']);
+});
+
+it('has each run in the report before the next one ends, so one that is stopped leaves them', async () => {
+  process.argv = ['node', 'run.ts'];
+  const reportNow = () => {
+    const files = readdirSync(join(dir, 'reports'));
+    expect(files).toHaveLength(1);
+    return JSON.parse(readFileSync(join(dir, 'reports', files[0] as string), 'utf8'));
+  };
+  await evalCommand({
+    dir,
+    about: { model: 'test-model' },
+    cases: [{ id: 'one' }, { id: 'two' }],
+    variants: { only: null },
+    runs: 1,
+    parallel: 1,
+    turn: async ({ id }) => {
+      if (id === 'two')
+        expect(reportNow()).toMatchObject({
+          model: 'test-model',
+          verdict: 'unfinished',
+          results: [{ caseId: 'one', turn: 'did one' }],
+        });
+      return `did ${id}`;
+    },
+    grade: () => [{ name: 'answer', answer: 'right' }],
+  });
+  expect(process.exitCode).toBe(0);
+  expect(reportNow()).toMatchObject({ verdict: 'pass', results: [{}, { turn: 'did two' }] });
 });
