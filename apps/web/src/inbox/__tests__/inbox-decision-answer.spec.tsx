@@ -171,4 +171,29 @@ describe('InboxPermissionAnswer', () => {
     fireEvent.click(option("Yes, and don't ask again for pnpm commands"));
     expect(onChoose).toHaveBeenCalledWith(1);
   });
+
+  // What breaks this: the pressed option reading as nothing happened, or a second one pressed over it.
+  it('says the option pressed is on its way, and holds the others', () => {
+    const card = (pending: boolean) => (
+      <InboxPermissionAnswer
+        sessionId="s-1"
+        decision={PERMISSION}
+        pending={pending}
+        onChoose={vi.fn()}
+      />
+    );
+    const { rerender } = render(card(false));
+    fireEvent.click(option('Yes'));
+    rerender(card(true));
+    const rows = screen.getAllByRole('button');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '1inbox.session.sending',
+      "2Yes, and don't ask again for pnpm commands",
+      '3No, and tell Claude what to do differently (esc)',
+    ]);
+    expect(rows.every((row) => row.hasAttribute('disabled'))).toBe(true);
+    // Refused: every option is offered again under its own name.
+    rerender(card(false));
+    expect(option('Yes').getAttribute('aria-pressed')).toBe('false');
+  });
 });

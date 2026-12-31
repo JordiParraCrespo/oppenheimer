@@ -29,11 +29,12 @@ export function PeerEventLine({
   messageId: string;
   content: string;
 }) {
+  const failed = event.kind === 'bot_reply' && event.outcome === 'failed';
   return (
     <TraceEvent
       data-message-id={messageId}
       icon={<BotMessageSquare />}
-      tone={event.kind === 'bot_reply' && event.outcome === 'failed' ? 'danger' : 'default'}
+      tone={failed ? 'danger' : 'default'}
       title={
         <Trans
           i18nKey={leadKey(event)}

@@ -1,10 +1,15 @@
 import {
   botMessage,
+  checkBackEvent,
+  dreamEvent,
   goalEvent,
+  loopEvent,
+  pullRequestEvent,
   routineEvent,
   sessionEvent,
+  taskEvent,
 } from '@oppenheimer/frontend-consumer/testing';
-import type { BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
+import type { BotMessageEvent, BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotEventLine } from '../bot-transcript/bot-event-line/bot-event-line';
@@ -362,5 +367,65 @@ describe('BotEventLine', () => {
     expect(screen.getByText(/CI is green on main/)).toBeTruthy();
     render(<BotEventLine message={goal('stopped', 'failed')} />);
     expect(screen.queryByText(/· failed/)).toBeNull();
+  });
+
+  const JOB: Omit<Extract<BotMessageEvent, { kind: 'job' }>, 'state'> = {
+    kind: 'job',
+    jobId: 'j-1',
+    name: 'build',
+    command: 'pnpm build',
+    exitCode: 1,
+    durationMs: 7_000,
+    published: [],
+  };
+  const ASK = {
+    kind: 'github_ask',
+    installationId: 'i-1',
+    githubRepoId: '1',
+    repository: 'acme/app',
+    number: 128,
+    isPullRequest: true,
+    actorLogin: 'ana',
+  } as const;
+
+  // What breaks this: a failure in the quiet ink of what went well, or what went well in red.
+  it.each<[string, BotMessageEvent, string]>([
+    ['checkBack', checkBackEvent(), 'default'],
+    ['dream', dreamEvent(), 'default'],
+    ['loop', loopEvent({ activity: 'ran' }), 'default'],
+    ['loop', loopEvent({ activity: 'stopped' }), 'danger'],
+    ['pullRequest', pullRequestEvent({ event: 'review' }), 'default'],
+    ['pullRequest', pullRequestEvent({ event: 'check_failed' }), 'danger'],
+    ['task', taskEvent({ event: 'completed' }), 'default'],
+    ['task', taskEvent({ event: 'blocked' }), 'danger'],
+    ['job', { ...JOB, state: 'succeeded', exitCode: 0 }, 'default'],
+    ['job', { ...JOB, state: 'failed' }, 'danger'],
+    [
+      'peerFailed',
+      { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Ada', outcome: 'failed' },
+      'danger',
+    ],
+    [
+      'peerMessage',
+      { kind: 'bot_message', fromBotId: 'b2', fromBotName: 'Ada', expectsReply: false },
+      'default',
+    ],
+    ['githubAsk', { ...ASK, via: 'label', url: null }, 'default'],
+  ])('draws %s from its event, red only for a failure', (kind, woke, colour) => {
+    const { container } = render(
+      <BotEventLine message={botMessage({ id: 'w', role: 'event', content: 'x', event: woke })} />,
+    );
+    expect(container.textContent).toContain(`bots.chat.event.${kind}`);
+    expect(tone()).toBe(colour);
+  });
+
+  it('links an ask on GitHub to where it was asked', () => {
+    const url = 'https://github.com/acme/app/pull/128#c1';
+    render(
+      <BotEventLine
+        message={botMessage({ id: 'w', role: 'event', event: { ...ASK, via: 'mention', url } })}
+      />,
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe(url);
   });
 });

@@ -13,7 +13,9 @@ import { BotFormFill } from '../bot-chat-body/bot-form-card/bot-form-fill';
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, values?: { name?: string }) => [key, values?.name].filter(Boolean).join('|'),
+  }),
 }));
 
 const SPEC = botFormSpecSchema.parse({
@@ -36,6 +38,26 @@ function fill(label: string, value: string) {
 }
 
 describe('BotFormFill', () => {
+  it('says who asks, and which fields may be left blank', () => {
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={SPEC}
+        isPending={false}
+        onSubmit={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('bots.chat.form.asks|Release Bot')).toBeTruthy();
+    const optional = 'bots.chat.form.optional';
+    expect(
+      screen.getByLabelText<HTMLInputElement>(/^Version/).labels?.[0].textContent,
+    ).not.toContain(optional);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Replicas/).labels?.[0].textContent).toContain(
+      optional,
+    );
+  });
+
   it('says what is wrong where it is, in translated words, and sends nothing', async () => {
     const onSubmit = vi.fn();
     render(
