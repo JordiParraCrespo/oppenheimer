@@ -26,6 +26,7 @@ import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { causeOf } from '../../../apps/api/src/bots-chat/domain/messages/bot-step-cause.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
@@ -95,7 +96,12 @@ function productLookup(): EvalTool {
   const web = {
     fetch: async (url: string): Promise<WebPageResult> => {
       const html = PAGES[url];
-      if (!html) return { kind: 'failed', reason: 'The address answered 404.' };
+      if (!html)
+        return {
+          kind: 'failed',
+          reason: 'The address answered 404.',
+          cause: causeOf('addressAnswered', { status: '404' }),
+        };
       return {
         kind: 'page',
         page: {
@@ -111,7 +117,11 @@ function productLookup(): EvalTool {
         },
       };
     },
-    fetchImage: async () => ({ kind: 'failed' as const, reason: 'unused' }),
+    fetchImage: async () => ({
+      kind: 'failed' as const,
+      reason: 'unused',
+      cause: causeOf('connectionFailed'),
+    }),
   };
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
