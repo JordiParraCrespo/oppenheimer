@@ -34,6 +34,7 @@ vi.mock('@oppenheimer/design-system-web', async (importOriginal) => {
 const saving = vi.hoisted(() => ({
   save: { error: null, reset: () => {}, mutateAsync: async () => [] },
   saving: false,
+  lastRead: () => undefined,
 }));
 const reload = vi.hoisted(() => async () => []);
 

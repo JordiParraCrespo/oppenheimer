@@ -72,6 +72,7 @@ export function BotMemoryEditor({
       {memory.refused ? (
         <BotMemoryConflict
           count={memory.outdated.length}
+          saving={memory.saving}
           settling={memory.settling}
           onKeepMine={memory.tooLong ? undefined : () => void memory.keepMine()}
           onTakeNew={() => void memory.takeNew()}

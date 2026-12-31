@@ -667,6 +667,55 @@ describe('BotMemoryEditor', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       type('Ships on Mondays', 'Ships on Sundays');
       expect(screen.queryByRole('alert')).toBeNull();
+      // Nor does it come back for a line no save was refused over.
+      facts = [
+        fact('d', 'Has a cat'),
+        facts[0] as BotMemoryFactEntity,
+        fact('b', 'New', 'profile', LATER),
+      ];
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(texts()[0]).toBe('Has a cat'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('stays though the list was read again while the save was on its way', async () => {
+      let answer = () => {};
+      answers = new Promise((resolve) => {
+        answer = resolve;
+      });
+      await open();
+      type('Likes tea', 'Likes green tea');
+      press(SAVE);
+      await waitFor(() => expect(saved).toHaveBeenCalled());
+      facts = [...facts];
+      await act(() => queryClient.invalidateQueries());
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      refuse = conflict;
+      await act(async () => answer());
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+    });
+
+    it('takes no answer while another save is on its way', async () => {
+      await refused();
+      answers = new Promise(() => {});
+      press(SAVE);
+      await waitFor(() => expect(button('bots.chat.file.memory.keepMine').disabled).toBe(true));
+      expect(button('bots.chat.file.memory.takeNew').disabled).toBe(true);
+    });
+
+    it('does not ask about a line taken out whose fact is gone too', async () => {
+      await open();
+      remove('Ships on Fridays');
+      type('Likes tea', 'Likes green tea');
+      facts = [fact('a', 'Likes black tea', 'profile', LATER), ...facts.slice(1)];
+      refuse = conflict;
+      press(SAVE);
+      await screen.findByText('bots.chat.file.memory.conflict 1');
+      facts = facts.filter(({ id }) => id !== 'b');
+      refuse = null;
+      press('bots.chat.file.memory.keepMine');
+      await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+      expect(idsOf(saved.mock.calls[1]?.[0])).toEqual({ changed: ['a'], added: [], removed: [] });
     });
 
     it('is over once everything is forgotten, with a line still to add', async () => {

@@ -143,10 +143,13 @@ describe('memoryWritesOf', () => {
     const added = kept('Always squash');
     expect(
       memoryWritesOf(
-        save({ added: [{ id: added.id, content: 'Always squash merge.', tier: 'profile' }] }),
+        save({ added: [{ id: added.id, content: 'Always squash merge.', tier: 'log' }] }),
         [added],
         by,
       ),
-    ).toMatchObject({ added: [], edited: [{ id: added.id, content: 'Always squash merge.' }] });
+    ).toMatchObject({
+      added: [],
+      edited: [{ id: added.id, content: 'Always squash merge.', tier: 'log' }],
+    });
   });
 });

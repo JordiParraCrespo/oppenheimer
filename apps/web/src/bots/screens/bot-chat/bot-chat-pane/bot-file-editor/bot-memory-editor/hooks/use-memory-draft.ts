@@ -42,7 +42,7 @@ const isTooLong = ({ profile, log }: MemoryRows) =>
  */
 export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntity[]) {
   const kept = useStoredText(memoryDrafts, botId);
-  const { save, saving } = useBotMemorySave(botId);
+  const { save, saving, lastRead } = useBotMemorySave(botId);
   const reload = useReloadBotMemory();
   const steps = useMemorySteps(botId);
   // From the press, before `saving` has been drawn: a second one sends nothing.
@@ -108,7 +108,7 @@ export function useMemoryDraft(botId: string, facts: readonly BotMemoryFactEntit
       (error) => {
         sending.current = false;
         if (!isMemoryConflict(error)) return;
-        setRefusal(over);
+        setRefusal(lastRead() ?? over);
         // The list says when they could not be read.
         reload(botId).catch(() => {});
       },

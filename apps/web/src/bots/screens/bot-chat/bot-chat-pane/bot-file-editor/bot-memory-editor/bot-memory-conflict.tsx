@@ -6,12 +6,15 @@ import type { MemoryAnswer } from '../../lib/memory-draft';
 /** A save refused because some of the same facts changed meanwhile, by the bot or from another tab: whose words stay is the person's to say. */
 export function BotMemoryConflict({
   count,
+  saving,
   settling,
   onKeepMine,
   onTakeNew,
 }: {
   /** 0 until the facts are read again. */
   count: number;
+  /** Another save is on its way, which an answer waits for. */
+  saving: boolean;
   /** The answer that is on its way. */
   settling: MemoryAnswer | null;
   /** Absent while a line is too long to be saved. */
@@ -19,6 +22,7 @@ export function BotMemoryConflict({
   onTakeNew: () => void;
 }) {
   const { t } = useTranslation();
+  const waits = saving || settling !== null;
   return (
     <FileEditorNote
       role="alert"
@@ -31,7 +35,7 @@ export function BotMemoryConflict({
             size="sm"
             pending={settling === 'mine'}
             pendingLabel={t('bots.settings.instructions.saving')}
-            disabled={settling !== null || !onKeepMine}
+            disabled={waits || !onKeepMine}
             onClick={onKeepMine}
           >
             {t('bots.chat.file.memory.keepMine')}
@@ -41,7 +45,7 @@ export function BotMemoryConflict({
             size="sm"
             pending={settling === 'new'}
             pendingLabel={t('bots.chat.file.memory.takingNew')}
-            disabled={settling !== null}
+            disabled={waits}
             onClick={onTakeNew}
           >
             {t('bots.chat.file.memory.takeNew')}

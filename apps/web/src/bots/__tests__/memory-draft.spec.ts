@@ -152,6 +152,8 @@ describe('the memory as a document', () => {
     expect(readsAnew(['a'], facts, now)).toBe(false);
     // Gone when it was shown, and gone still.
     expect(readsAnew(['c'], now, now)).toBe(false);
+    // Gone when it was shown, and there again, as a tidy-up taken back leaves it.
+    expect(readsAnew(['c'], now, facts)).toBe(true);
   });
 
   // What breaks this: a fact somebody moved meanwhile, moved back by a save of its words.

@@ -811,7 +811,10 @@ export function useBotMemorySave(id: string) {
   const mutationKey = botsKeys.memorySave(id);
   const save = useSaveBotMemory({ mutationKey });
   const saving = useIsMutating({ mutationKey }) > 0;
-  return { save, saving };
+  const queryClient = useQueryClient();
+  /** The facts as last read, which a list read while the save was on its way has replaced. */
+  const lastRead = () => queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id));
+  return { save, saving, lastRead };
 }
 
 /** What the bot remembers now, after a save that was refused; rejects when it could not be read. */
