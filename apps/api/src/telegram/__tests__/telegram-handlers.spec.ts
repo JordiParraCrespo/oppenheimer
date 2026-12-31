@@ -11,7 +11,7 @@ import { telegramReplyResolverFake } from './telegram-collaborators.spec-support
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -390,6 +390,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(),
+      systemClock,
     );
 
     const keys = await handler.execute(
@@ -431,6 +432,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(),
+      systemClock,
     );
 
     await handler.execute(
@@ -474,6 +476,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       answers,
+      systemClock,
     );
     const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
     const first = { ...inbound, key: '123456789/40', id: '40', sentAt: hourAgo, text: 'deploy it' };
@@ -537,6 +540,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts([linked]).repository,
       messages,
       fakeAnswers(fakeAccounts([linked]).repository, messages),
+      systemClock,
     ).execute(
       new ReceiveTelegramMessagesCommand({
         hostId: HOST,
@@ -579,6 +583,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       repository,
       messages,
       fakeAnswers(repository, messages),
+      systemClock,
     );
     const start = { ...inbound, key: '123456789/41', id: '41', text: `/start ${code}` };
 
@@ -599,6 +604,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
       fakeAccounts().repository,
       messages,
       fakeAnswers(),
+      systemClock,
     );
     await expect(
       handler.execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [inbound] })),
@@ -608,6 +614,7 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
 });
 
 describe('the fixed lines a batch is owed', () => {
+  const NOW = new Date('2026-04-01T09:00:00.000Z');
   const from = (chatId: string, id: string) =>
     receivedDraftOf(account(), {
       ...inbound,
@@ -635,12 +642,12 @@ describe('the fixed lines a batch is owed', () => {
     const linked = account({ status: 'connected' });
     const batch = [from('555', '1'), from('555', '2'), from('666', '3'), from('777', '4')];
 
-    await answers.answer(linked, batch, () => ({ kind: 'stranger' }));
+    await answers.answer(linked, batch, () => ({ kind: 'stranger' }), NOW);
 
     expect(messages.chatsWrittenInSince).toHaveBeenCalledExactlyOnceWith(
       { organizationId: ORG, accountId: linked.id },
       ['555', '666', '777'],
-      expect.any(Date),
+      new Date('2026-03-31T09:00:00.000Z'),
     );
     expect(send.mock.calls).toEqual(
       ['555', '666'].map((chatId) => [
@@ -669,6 +676,7 @@ describe('the fixed lines a batch is owed', () => {
       account(),
       batch,
       (draft) => owed.get(draft.externalId) ?? { kind: 'stranger' },
+      NOW,
     );
 
     const linesSent = send.mock.calls.map(([, target, text]) => [target.replyToId, text]);
@@ -691,9 +699,12 @@ describe('the fixed lines a batch is owed', () => {
     const send = vi.fn(async () => 0);
     const { answers } = answering(send);
 
-    await answers.answer(account(), [from('555', '1'), from('555', '2')], () => ({
-      kind: 'stranger',
-    }));
+    await answers.answer(
+      account(),
+      [from('555', '1'), from('555', '2')],
+      () => ({ kind: 'stranger' }),
+      NOW,
+    );
 
     expect(send).toHaveBeenCalledTimes(2);
   });

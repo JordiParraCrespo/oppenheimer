@@ -1,5 +1,5 @@
 import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@nestjs/common';
-import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
@@ -9,14 +9,11 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { RecordGoogleCalendarFindingsCommand } from '../../commands/record-google-calendar-findings/record-google-calendar-findings.command';
+import type { GoogleCalendarEvents } from '../../application/google-calendar-read.resolver';
 import { ApiDayRangeQuery } from '../../decorators/api-day-range-query.decorator';
 import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { GoogleCalendarEventsResponseDto } from '../../dtos/google-calendar-events.response.dto';
-import {
-  FindGoogleCalendarEventsQuery,
-  type GoogleCalendarEventsRead,
-} from './find-google-calendar-events.query';
+import { FindGoogleCalendarEventsCommand } from './find-google-calendar-events.command';
 import { FindGoogleCalendarEventsRequest } from './find-google-calendar-events.request.dto';
 
 @ApiTags('Calendar')
@@ -27,7 +24,6 @@ import { FindGoogleCalendarEventsRequest } from './find-google-calendar-events.r
 @Controller('calendar')
 export class FindGoogleCalendarEventsHttpController {
   constructor(
-    private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
     private readonly mapper: CalendarEventResponseMapper,
   ) {}
@@ -60,16 +56,10 @@ export class FindGoogleCalendarEventsHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindGoogleCalendarEventsRequest,
   ): Promise<GoogleCalendarEventsResponseDto> {
-    const read = await this.queryBus.execute<
-      FindGoogleCalendarEventsQuery,
-      GoogleCalendarEventsRead
-    >(new FindGoogleCalendarEventsQuery({ scope, range: query }));
-    if (read.findings.length > 0) {
-      await this.commandBus.execute(
-        new RecordGoogleCalendarFindingsCommand({ findings: read.findings }),
-      );
-    }
-    if (read.limited) throw read.limited;
+    const read = await this.commandBus.execute<
+      FindGoogleCalendarEventsCommand,
+      GoogleCalendarEvents
+    >(new FindGoogleCalendarEventsCommand({ scope, range: query }));
     return this.mapper.toGoogleResponse(read);
   }
 }

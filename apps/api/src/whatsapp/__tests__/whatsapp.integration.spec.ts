@@ -5,7 +5,7 @@ import { WHATSAPP_ACCOUNTS_MAX, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/sh
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
-import { answerAfterUncommitted } from '../../telegram/__tests__/uncommitted-write.spec-support';
+import { answerAfterUncommitted } from '../../__tests__/uncommitted-write.spec-support';
 import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
