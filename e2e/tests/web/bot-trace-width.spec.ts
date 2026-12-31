@@ -157,11 +157,57 @@ test('says what became of a command and a subagent that failed, and opens a sear
   await page.getByRole('button', { name: /^Ran 1 subagent/ }).click();
   await expect(page.getByText('Stopped after 90 seconds, its limit.')).toBeVisible();
   await page.getByRole('button', { name: /Check the pull request/ }).click();
-  await expect(page.getByText(/Read session, 1000 tokens/)).toBeVisible();
+  await expect(page.getByText('90s · 1K tokens')).toBeVisible();
+  await expect(page.getByText('Read session', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /Searched the web for “bun”/ }).click();
   await expect(page.getByRole('link', { name: /Bun docs/ })).toHaveAttribute(
     'href',
     'https://bun.sh/docs',
   );
+});
+
+// What breaks this: a line that does not give way to its Open session, so a
+// long task pushes the button out of the chat and the chat scrolls sideways.
+test('keeps Open session inside the chat beside a long task and a long reason', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = await provisionedUser('bottraceopen');
+  await owner.api.put('/api/v1/model-providers/glm', { data: { apiKey: 'e2e-placeholder' } });
+  const bot = (await (
+    await owner.api.post('/api/v1/bots', { data: { name: 'Jango', provider: 'glm' } })
+  ).json()) as { id: string };
+  await insertBotActivity(bot.id, [
+    {
+      callId: 'a',
+      name: 'sessions_start',
+      input: { prompt: 'Fix the login redirect that drops the session cookie, and add a test' },
+      output: 'Started.',
+      isError: false,
+      rateLimit: null,
+      outcome: null,
+      sessionId: '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c',
+      subagents: null,
+      mailDraft: null,
+      allowedBy: REASON,
+    },
+  ]);
+
+  await signInAs(page, owner.user);
+  await page.goto(`/bots/${bot.id}`);
+  await page.getByRole('button', { name: /^Show the bot’s work/ }).click();
+  const step = page.getByRole('listitem').filter({ hasText: 'Start session' });
+  await expect(step.getByRole('link', { name: /Open session/ })).toBeInViewport({ ratio: 1 });
+  const words = await step
+    .getByText(/^Start session/)
+    .first()
+    .boundingBox();
+  expect(words?.width ?? 0).toBeGreaterThan(20);
+  const wider = await step.evaluate((el) => {
+    let box: Element | null = el;
+    while (box && getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
+    return box ? box.scrollWidth - box.clientWidth : -1;
+  });
+  expect(wider).toBe(0);
 });

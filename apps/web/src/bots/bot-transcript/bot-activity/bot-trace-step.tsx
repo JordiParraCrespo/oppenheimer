@@ -47,7 +47,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
         time: dateFormatter(locale, { timeStyle: 'short' }).format(step.rateLimit.resetAt),
       });
     }
-    return failure ? undefined : (step.allowedBy ?? undefined);
+    return step.isError ? undefined : (step.allowedBy ?? undefined);
   }
 
   return (

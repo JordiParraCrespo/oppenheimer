@@ -47,7 +47,7 @@ function Trace({ className, ...props }: React.ComponentProps<'div'>) {
  * this line.
  */
 const TRACE_LINE =
-  '-ml-2 inline-flex min-h-7 max-w-full items-center gap-2 self-start rounded-sm px-2 text-sm text-fg-subtle';
+  'min-w-0 -ml-2 inline-flex min-h-7 max-w-full items-center gap-2 self-start rounded-sm px-2 text-sm text-fg-subtle';
 
 /** The line as a fold's trigger. */
 const TRACE_TRIGGER = cn(TRACE_LINE, 'transition-colors duration-instant hover:text-fg-muted');
@@ -81,9 +81,9 @@ type TraceFacts = {
 /**
  * A line's glyph, its words and its mono facts, on one baseline: mono a pixel
  * under the words reads as tall as them. The `meta` keeps its width beside a
- * long command. The `note` stops at 320px, its whole text the tooltip, and
- * shrinks with the words in a narrower column, so it never pushes the line
- * past its column or the words out of it. The cap is a length, not a share
+ * long command. The `note` stops at 320px, its whole text the tooltip, and in
+ * a narrower column gives way before the words do, down to its first few, so
+ * it never pushes the line past its column or the words out of it. The cap is a length, not a share
  * of the line: the line is as wide as its content, so a share would cut a
  * note that fits. A live line's words are a `status`, the clock outside it, so
  * a screen reader hears what started and not every second, and hears a group
@@ -102,7 +102,7 @@ function TraceLine({ icon, live = false, failed, meta, note, children }: TraceFa
         </span>
         {failed ? <span className="shrink-0 font-mono text-xs text-danger">{failed}</span> : null}
         {note ? (
-          <span title={note} className="min-w-0 max-w-80 truncate font-mono text-xs">
+          <span title={note} className="min-w-24 max-w-80 shrink-9 truncate font-mono text-xs">
             {note}
           </span>
         ) : null}

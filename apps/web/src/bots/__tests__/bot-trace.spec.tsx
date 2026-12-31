@@ -391,6 +391,15 @@ describe('BotTrace', () => {
     expect(screen.queryByText('Always allowed for ana')).toBeNull();
   });
 
+  // What breaks this: a command that ran without its card and ended with an
+  // exit code no longer saying who let it run.
+  it('says why it ran without asking beside a call that ran and did not do its work', () => {
+    const outcome = { kind: 'failed' as const, reason: 'Exit code 2' };
+    render(<BotTrace steps={[step('a', { outcome, allowedBy: 'Always allowed for ana' })]} />);
+    expect(screen.getByText('Exit code 2')).toBeTruthy();
+    expect(screen.getByText('Always allowed for ana')).toBeTruthy();
+  });
+
   it('offers no link for a call that recorded no session, whatever its words say', () => {
     render(<BotTrace steps={[step('a', { output: `Started session ${SESSION} on host h-1.` })]} />);
     expect(screen.queryByRole('link')).toBeNull();
