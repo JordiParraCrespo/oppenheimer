@@ -1,7 +1,6 @@
 import { ApprovalCommand, DecisionChoices } from '@oppenheimer/design-system-web';
 import type { SessionPermissionDecision } from '@oppenheimer/shared/schemas/session-decision';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -11,12 +10,13 @@ import { useTranslation } from 'react-i18next';
  * The one pressed shows the answer in flight; the rest wait.
  */
 export function InboxPermissionAnswer({
-  sessionId,
+  sessionLink,
   decision,
   pending,
   onChoose,
 }: {
-  sessionId: string;
+  /** Where Open session, the last row, goes. */
+  sessionLink: ReactElement;
   decision: SessionPermissionDecision;
   pending: boolean;
   onChoose: (option: number) => void;
@@ -36,7 +36,7 @@ export function InboxPermissionAnswer({
           })),
           {
             label: t('inbox.session.open'),
-            render: <Link to="/sessions/$sessionId" params={{ sessionId }} />,
+            render: sessionLink,
           },
         ]}
         picked={pending ? chosen : -1}

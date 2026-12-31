@@ -3,7 +3,6 @@ import type {
   SessionQuestionDecision,
 } from '@oppenheimer/shared/schemas/session-decision';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InboxPermissionAnswer } from '../screens/inbox/inbox-reader/inbox-item-message/inbox-session-card/inbox-permission-answer';
 import { InboxQuestionAnswer } from '../screens/inbox/inbox-reader/inbox-item-message/inbox-session-card/inbox-question-answer';
@@ -20,19 +19,6 @@ import {
  * permission answered by anything but the index of the option pressed, in
  * the dialog's own order.
  */
-
-vi.mock('@tanstack/react-router', () => ({
-  Link: ({
-    children,
-    to,
-    params,
-    ...props
-  }: ComponentProps<'a'> & { to: string; params: { sessionId: string } }) => (
-    <a {...props} href={to.replace('$sessionId', params.sessionId)}>
-      {children}
-    </a>
-  ),
-}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -162,7 +148,7 @@ describe('InboxPermissionAnswer', () => {
     const onChoose = vi.fn();
     render(
       <InboxPermissionAnswer
-        sessionId="s-1"
+        sessionLink={<a href="/sessions/s-1">open</a>}
         decision={PERMISSION}
         pending={false}
         onChoose={onChoose}
@@ -181,7 +167,7 @@ describe('InboxPermissionAnswer', () => {
   it('says the option pressed is on its way, and holds the others', () => {
     const card = (pending: boolean) => (
       <InboxPermissionAnswer
-        sessionId="s-1"
+        sessionLink={<a href="/sessions/s-1">open</a>}
         decision={PERMISSION}
         pending={pending}
         onChoose={vi.fn()}

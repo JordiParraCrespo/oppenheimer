@@ -1,6 +1,6 @@
 import { InboxMessageActions } from '@oppenheimer/design-system-web';
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { useAnswerDecision } from './hooks/use-answer-decision';
 import { InboxPermissionAnswer } from './inbox-permission-answer';
 import { InboxQuestionAnswer } from './inbox-question-answer';
@@ -14,13 +14,13 @@ import { toAnswers } from './lib/inbox-answer';
  * link, which a permission has as its last row.
  */
 export function InboxSessionAnswer({
-  sessionId,
+  sessionLink,
   decision,
   answer,
   alert,
   open,
 }: {
-  sessionId: string;
+  sessionLink: ReactElement;
   decision: Extract<InboxItem, { kind: 'session' }>['session']['decision'];
   answer: ReturnType<typeof useAnswerDecision>;
   alert: ReactNode;
@@ -32,7 +32,7 @@ export function InboxSessionAnswer({
         {alert}
         <InboxPermissionAnswer
           key={decision.id}
-          sessionId={sessionId}
+          sessionLink={sessionLink}
           decision={decision}
           pending={answer.pending}
           onChoose={(option) => answer.send({ id: decision.id, option })}

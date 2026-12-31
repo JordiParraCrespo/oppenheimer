@@ -229,7 +229,7 @@ function TraceEvent({
   icon,
   tone = 'default',
   title,
-  tooltip = typeof title === 'string' ? title : undefined,
+  tooltip,
   detail,
   action,
   defaultOpen = false,
@@ -251,12 +251,13 @@ function TraceEvent({
   /** What was said, in a `TraceNote`; present, the line opens to it. */
   children?: React.ReactNode;
 }) {
+  const whole = tooltip ?? (typeof title === 'string' ? title : undefined);
   const words = (
     <>
       <span aria-hidden className={cn('flex h-5 shrink-0 items-center [&_svg]:size-3.5', EVENT_GLYPH[tone])}>
         {icon}
       </span>
-      <span title={tooltip} className="line-clamp-3 min-w-0 text-left leading-5 break-words [&_strong]:font-medium [&_strong]:text-fg-muted">
+      <span title={whole} className="line-clamp-3 min-w-0 text-left leading-5 break-words [&_strong]:font-medium [&_strong]:text-fg-muted">
         {title}
       </span>
     </>

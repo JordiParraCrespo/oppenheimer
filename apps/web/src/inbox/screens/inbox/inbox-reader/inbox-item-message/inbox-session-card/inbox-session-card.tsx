@@ -82,7 +82,7 @@ export function InboxSessionCard({
         ) : null}
       </InboxMessageFacts>
       <InboxSessionAnswer
-        sessionId={session.id}
+        sessionLink={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}
         decision={decision}
         answer={answer}
         alert={alert}
