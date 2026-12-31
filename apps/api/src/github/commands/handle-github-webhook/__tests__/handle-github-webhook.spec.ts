@@ -1,11 +1,13 @@
 import { createHash, createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
-import { githubInstallationRepositoryFake } from '../../../__tests__/github-ports.spec-support';
+import {
+  githubInstallationRepositoryFake,
+  pullRequestTouchesFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type {
   GithubInstallationRepositoryPort,
   InstallationStatusChangeResult,
@@ -37,18 +39,17 @@ function build(result: InstallationStatusChangeResult = 'applied') {
   const configService = new ConfigService({ 'githubApp.webhookSecret': SECRET });
 
   const commandBus = { execute: vi.fn().mockResolvedValue('stored') };
-  const emitter = new EventEmitter2();
-  const events = { emitAsync: vi.spyOn(emitter, 'emitAsync').mockResolvedValue([]) };
+  const touches = pullRequestTouchesFake({ announce: async () => undefined });
 
   const handler = new HandleGithubWebhookCommandHandler(
     githubInstallationRepositoryFake(installations),
     configService,
     commandBusFake(commandBus.execute),
-    emitter,
+    touches,
     new FakeClock(Time.fromDate(NOW)),
   );
 
-  return { handler, installations, commandBus, events };
+  return { handler, installations, commandBus, touches };
 }
 
 function delivery(action: string, event = 'installation') {
@@ -245,8 +246,8 @@ describe('installation webhook', () => {
     );
 
     expect(subject.commandBus.execute).toHaveBeenCalledTimes(1);
-    const [name, event] = subject.events.emitAsync.mock.calls[0];
-    expect(name).toBe(PullRequestTouchedDomainEvent.name);
+    const [event] = subject.touches.announce.mock.calls[0];
+    expect(event).toBeInstanceOf(PullRequestTouchedDomainEvent);
     expect(event).toMatchObject({
       aggregateId: '42',
       githubRepoId: 42,
@@ -262,6 +263,6 @@ describe('installation webhook', () => {
     await subject.handler.execute(delivery('created', 'issue_comment'));
 
     expect(subject.commandBus.execute).toHaveBeenCalledTimes(1);
-    expect(subject.events.emitAsync).not.toHaveBeenCalled();
+    expect(subject.touches.announce).not.toHaveBeenCalled();
   });
 });

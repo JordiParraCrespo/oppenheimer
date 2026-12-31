@@ -5,6 +5,7 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { GmailWatchFailure } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { In, IsNull, Repository } from 'typeorm';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import { MailResource } from '../mail.resource';
 import { GmailConnectionMapper } from './gmail-connection.mapper';
@@ -42,8 +43,20 @@ export class GmailConnectionRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(connection: GmailConnectionEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(connection));
+  async insert(connection: GmailConnectionEntity, limit: number): Promise<CappedInsertOutcome> {
+    const { organizationId, userId, googleSubject } = connection;
+    return this.outbox.transaction(async (manager) => {
+      // One new account per person at a time: a second waits here, then counts the first.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `gmail_connection:${organizationId}:${userId}`,
+      ]);
+      const repository = manager.getRepository(GmailConnectionOrmEntity);
+      if (await repository.existsBy({ organizationId, userId, googleSubject })) return 'taken';
+      const held = await repository.countBy({ organizationId, userId });
+      if (held >= limit) return 'limit_reached';
+      await repository.insert(this.mapper.toPersistence(connection));
+      return 'inserted';
+    });
   }
 
   async saveGrant(connection: GmailConnectionEntity): Promise<void> {

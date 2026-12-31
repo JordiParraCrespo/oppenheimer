@@ -7,7 +7,6 @@
   "apps/api/src/bots/domain/skills/bot-skill-package.policy.ts": 1,
   "apps/api/src/pull-requests/domain/pull-request-sync.policy.ts": 1,
   "apps/api/src/sessions/domain/session-log-entry.factory.ts": 3,
-  "apps/api/src/sessions/domain/work-session.entity.ts": 1,
   "apps/api/src/tasks/domain/task.entity.ts": 1,
   "apps/api/src/voice/domain/voice-preference.policy.ts": 1,
   "packages/shared/src/feature-flags/schema.ts": 1,

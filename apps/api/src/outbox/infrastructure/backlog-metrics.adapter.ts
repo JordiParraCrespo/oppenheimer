@@ -120,6 +120,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
   private async loop(): Promise<void> {
     await this.sample();
     if (this.stopped) return;
+    // allow(recurring-work): each replica exports its own gauges, so each samples for itself
     this.timer = setTimeout(() => void this.loop(), this.intervalMs);
     this.timer.unref();
   }
@@ -132,6 +133,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
     } catch (error) {
       throw new Error(
         `Backlog metrics: queue "${name}" is not registered in QueueModule (${describeError(error)})`,
+        { cause: error },
       );
     }
   }

@@ -23,7 +23,7 @@ export interface EarlyFrame {
 const MAX_EARLY_FRAMES = 8;
 
 export interface TicketSocketOptions {
-  /** What the logs call this socket ("attach", "desktop"). */
+  /** What the logs name this socket by, in `socket` ("attach", "desktop"). */
   name: string;
   /** The largest frame the browser may send. */
   maxPayload: number;
@@ -85,7 +85,8 @@ export class TicketSocket {
       // process with it, and this socket is not authenticated yet.
       ws.on('error', (error) => {
         this.options.logger.warn({
-          message: `${this.options.name} socket error`,
+          message: 'Ticket socket error',
+          socket: this.options.name,
           error: loggedError(error),
         });
       });
@@ -94,7 +95,8 @@ export class TicketSocket {
       keepSocketAlive(ws, this.options.pingIntervalMs());
       void this.hold(ws, ticket).catch((error: unknown) => {
         this.options.logger.error({
-          message: `${this.options.name} ticket could not be judged`,
+          message: 'Socket ticket could not be judged',
+          socket: this.options.name,
           error: loggedError(error),
         });
         if (ws.readyState === ws.OPEN) ws.close(1011, 'try again');

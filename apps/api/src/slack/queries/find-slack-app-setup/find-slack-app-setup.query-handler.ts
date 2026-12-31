@@ -32,10 +32,14 @@ export class FindSlackAppSetupQueryHandler
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
       new FindBotQuery({ scope, botId }),
     );
-    const origin =
+    return this.mapper.toSetupResponse(bot, this.eventsOrigin);
+  }
+
+  /** The public origin Slack posts a bot's events to. */
+  private get eventsOrigin(): string {
+    return (
       this.config.get<string>('slack.eventsBaseUrl') ??
-      this.config.get<string>('app.betterAuthUrl') ??
-      'http://localhost:3001';
-    return this.mapper.toSetupResponse(bot, origin);
+      this.config.getOrThrow<string>('app.betterAuthUrl')
+    );
   }
 }

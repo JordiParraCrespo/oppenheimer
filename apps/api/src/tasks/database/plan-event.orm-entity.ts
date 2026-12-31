@@ -1,4 +1,4 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
   PLAN_MILESTONE_EVENT_KINDS,
   PLAN_TASK_EVENT_KINDS,
@@ -22,7 +22,7 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Index('IDX_plan_event_actor_user', ['actorUserId'], { where: '"actorUserId" IS NOT NULL' })
 @Check(
   'CHK_plan_event_kind',
-  `"kind" IN (${[...PLAN_TASK_EVENT_KINDS, ...PLAN_MILESTONE_EVENT_KINDS].map((kind) => `'${kind}'`).join(', ')})`,
+  `"kind" IN (${sqlList([...PLAN_TASK_EVENT_KINDS, ...PLAN_MILESTONE_EVENT_KINDS])})`,
 )
 @Check(
   'CHK_plan_event_kind_subject',

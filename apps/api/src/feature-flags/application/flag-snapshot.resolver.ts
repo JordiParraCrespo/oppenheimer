@@ -88,6 +88,7 @@ export class FlagSnapshotResolver
 
   async onApplicationBootstrap(): Promise<void> {
     await this.refresh();
+    // allow(recurring-work): it refreshes the snapshot this replica holds in memory
     this.timer = setInterval(() => void this.reloadIfStale(), SNAPSHOT_POLL_INTERVAL_MS);
     // Never the reason a process stays alive.
     this.timer.unref?.();

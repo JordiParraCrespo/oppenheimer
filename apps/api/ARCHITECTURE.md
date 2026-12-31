@@ -262,7 +262,7 @@ ORM entity and the domain entity. It maps via the mapper and stages the
 aggregate's domain events on the outbox, atomically with the write. Which base
 it extends depends on the aggregate:
 
-- **Non-tenant** (users, feature flags, user settings): extend
+- **Non-tenant** (users, user settings): extend
   `TypeOrmRepositoryBase<Aggregate, Orm>` from `@oppenheimer/backend-ddd`. It
   owns `insert`, `save`, `findOneById` and `delete` (map, write through
   `OutboxService`, map back); the adapter injects the ORM
@@ -273,6 +273,8 @@ it extends depends on the aggregate:
   `idColumn = 'userId'`). The inherited `save` writes every column of the copy
   it is handed: which write to use instead is
   [`CONTRIBUTING.md`, section 4](./CONTRIBUTING.md#4-insert-and-update-boundaries).
+  Feature flags and their segments do not extend it: every write of theirs takes
+  the manager that `FeatureFlagRepository.serialized` hands out under its lock.
 - **Tenant-scoped** (projects, sessions, hosts, automations): extend
   `ScopedRepositoryBase` from `@oppenheimer/backend-authz`, whose reads all
   take an `AccessScope`. The port does not extend `RepositoryPort`.

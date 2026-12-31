@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatRoutesResolver } from '../../application/whatsapp-chat-routes.resolver';
 import {
@@ -45,10 +46,10 @@ export class RouteWhatsappChatsCommandHandler
     if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (route === 'bot' && botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const of = { organizationId: account.organizationId, accountId: account.id };
-    const allowed = await this.grants.count(of);
-    const changes = whatsappRouteChanges(account, rows, command.chatIds, route, botId, allowed);
+    const changes = whatsappRouteChanges(account, rows, command.chatIds, route, botId);
     if ('kind' in changes) throw refusalOf(changes);
-    await this.grants.route(of, changes);
+    const outcome = await this.grants.route(of, changes, WHATSAPP_CHAT_GRANTS_MAX);
+    if (outcome === 'limit_reached') throw new WhatsappGrantLimitReachedError();
   }
 }
 
@@ -63,7 +64,5 @@ function refusalOf(refusal: WhatsappRouteRefusal): AppError {
         detail:
           'Your own chat with the number is always yours, and the number cannot talk to itself.',
       });
-    case 'limit':
-      return new WhatsappGrantLimitReachedError();
   }
 }

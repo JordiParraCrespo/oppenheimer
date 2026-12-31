@@ -8332,7 +8332,7 @@
     },
     "/api/v1/hosts/{id}/timeline": {
       "get": {
-        "description": "Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept for 180 days.",
+        "description": "Paired, renamed, unpaired, what changed about the machine, the networks it moved between and its runner updates. Kept `RETENTION_HOST_TIMELINE_DAYS` (180 by default); an IP address leaves its entry `RETENTION_HOST_NETWORK_DAYS` (90 by default) after the host was last seen on it.",
         "operationId": "findHostTimeline",
         "parameters": [
           {
@@ -15321,6 +15321,16 @@
           },
           "404": {
             "description": "BOTS_001 — No such bot works on this host",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "GENERIC.PAYLOAD_TOO_LARGE — The bundle is over the size limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38536,7 +38546,7 @@
           "payload": {
             "type": "object",
             "additionalProperties": {},
-            "description": "`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks. `runner_updated`: `{ from, to }` versions."
+            "description": "`renamed`: `{ from, to }`. `facts_changed`: `{ changed: { field: [before, after] } }`. `network_changed`: `{ from, to }` networks, each without its `ip` once the host has not been seen on it for `RETENTION_HOST_NETWORK_DAYS` (90 by default). `runner_updated`: `{ from, to }` versions."
           },
           "occurredAt": {
             "type": "string",

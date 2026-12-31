@@ -42,7 +42,6 @@
   "apps/api/src/bots-chat/commands/wake-on-follow-up/__tests__/wake-on-follow-up.command-handler.spec.ts": 4,
   "apps/api/src/bots-chat/domain/memory/bot-summary.policy.ts": 1,
   "apps/api/src/bots-chat/domain/turns/bot-turn-context.policy.ts": 1,
-  "apps/api/src/bots-chat/infrastructure/__tests__/bot-attachment-retention.processor.spec.ts": 4,
   "apps/api/src/bots-chat/infrastructure/__tests__/bot-routine-target.adapter.spec.ts": 2,
   "apps/api/src/bots-chat/infrastructure/__tests__/bot-summaries.processor.spec.ts": 2,
   "apps/api/src/bots-chat/infrastructure/__tests__/own-loop-bot-engine.adapter.spec.ts": 1,

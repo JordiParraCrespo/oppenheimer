@@ -15,8 +15,9 @@ export type HostEventKind = (typeof HOST_EVENT_KINDS)[number];
 
 /**
  * Persistence model for `host_event`: what changed about a host, and when.
- * Append-only — no `updatedAt` — and kept 180 days by default. It grows with changes, not
- * heartbeats. The key is an identity, so inserts append to the end of the
+ * Append-only — no `updatedAt` — and kept 180 days by default. The one later write is
+ * retention's: an address unseen for 90 days leaves the entry that names it
+ * (`clearTimelineAddressesUnseenSince`). It grows with changes, not heartbeats. The key is an identity, so inserts append to the end of the
  * primary key rather than scattering across it.
  */
 @Entity('host_event')

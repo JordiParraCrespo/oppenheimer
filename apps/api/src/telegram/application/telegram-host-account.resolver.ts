@@ -36,18 +36,19 @@ export class TelegramHostAccountResolver {
   ): Promise<LinkedAccount> {
     const held = await this.heldBy(scope, hostId, label);
     if (held) return held;
-    if ((await this.accounts.findAllOwn(scope)).length >= TELEGRAM_ACCOUNTS_MAX) {
-      throw new TelegramAccountLimitReachedError({
-        detail: `A person connects at most ${TELEGRAM_ACCOUNTS_MAX} Telegram bots.`,
-      });
-    }
     const account = TelegramAccountEntity.link({
       organizationId,
       userId: scope.userId,
       hostId,
       label: label ?? '',
     });
-    if (await this.accounts.insert(account)) return { account, statusBefore: 'unlinked' };
+    const outcome = await this.accounts.insert(account, TELEGRAM_ACCOUNTS_MAX);
+    if (outcome === 'inserted') return { account, statusBefore: 'unlinked' };
+    if (outcome === 'limit_reached') {
+      throw new TelegramAccountLimitReachedError({
+        detail: `A person connects at most ${TELEGRAM_ACCOUNTS_MAX} Telegram bots.`,
+      });
+    }
     const first = await this.heldBy(scope, hostId, label);
     if (!first) throw new TelegramAccountNotFoundError({ extensions: { hostId } });
     return first;

@@ -52,14 +52,14 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     token: Omit<GithubTokenRecord, 'id' | 'createdAt' | 'refusedAt'>,
   ): Promise<{ id: string } | 'label_taken'> {
     try {
-      const saved = await this.tokens.save(
-        this.tokens.create({
-          ...token,
-          githubUserId: String(token.githubUserId),
-          refusedAt: null,
-        }),
-      );
-      return { id: saved.id };
+      const record = this.tokens.create({
+        ...token,
+        githubUserId: String(token.githubUserId),
+        refusedAt: null,
+      });
+      // The insert writes the id the database gave back into the record.
+      await this.tokens.insert(record);
+      return { id: record.id };
     } catch (error) {
       if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;

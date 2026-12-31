@@ -107,6 +107,61 @@ describe('Deleting an organization (integration)', () => {
     });
   });
 
+  // Regression: the token answered nothing any more, and stayed listed as active
+  // and counted against its owner's limit.
+  it('revokes the tokens pinned to it, and leaves the others', async () => {
+    const owner = await ownerOf('pins-a-token@example.com');
+    const mint = async (name: string, organizationIds?: string[]) => {
+      const minted = await call('/api/v1/tokens', {
+        method: 'POST',
+        token: owner.sessionToken,
+        body: { name, scopes: ['tokens:read'], organizationIds },
+      });
+      expect(minted.status, JSON.stringify(minted.body)).toBe(201);
+      return minted.body as { id: string; token: string };
+    };
+    const pinned = await mint('pinned', [owner.organizationId]);
+    const free = await mint('free');
+    const use = (token: string) => call('/api/v1/tokens', { token });
+    expect((await use(pinned.token)).status).toBe(200);
+
+    expect((await remove(owner.organizationId, owner.sessionToken)).status).toBe(200);
+
+    expect(await use(pinned.token)).toMatchObject({ status: 401, body: { code: 'TOKEN_003' } });
+    await vi.waitFor(
+      async () => {
+        const live = await api.dataSource.query(
+          `SELECT "id" FROM "api_token" WHERE "userId" = $1 AND "revokedAt" IS NULL`,
+          [owner.id],
+        );
+        expect(live).toEqual([{ id: free.id }]);
+      },
+      { timeout: 20_000, interval: 200 },
+    );
+    expect((await use(free.token)).status).toBe(200);
+  });
+
+  // Regression: the event was staged after the organization was gone, so a
+  // process that stopped in between left the tokens pinned to it listed.
+  it('stays, still open, when what it owes cannot be staged with it', async () => {
+    const owner = await ownerOf('cannot-announce@example.com');
+    const before = await stateOf(owner.organizationId, owner.id);
+
+    await api.dataSource.query(
+      `ALTER TABLE "outbox_message" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`,
+    );
+    try {
+      expect(await remove(owner.organizationId, owner.sessionToken)).toMatchObject({
+        status: 502,
+        body: { code: 'ORG_016' },
+      });
+    } finally {
+      await api.dataSource.query(`ALTER TABLE "outbox_message" DROP CONSTRAINT "refuse_all"`);
+    }
+
+    expect(await stateOf(owner.organizationId, owner.id)).toEqual(before);
+  });
+
   // Regression: the grant holds its bot, and was only deleted with its number,
   // after the bot had been checked.
   it('takes a WhatsApp chat allowed for one bot with it', async () => {

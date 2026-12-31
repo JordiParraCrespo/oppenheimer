@@ -65,12 +65,13 @@ export class ReadinessIndicator {
   private failed(dependency: string, error: unknown): DependencyStatusDto {
     if (error instanceof DependencyTimeoutError) {
       this.logger.error({
-        message: `Readiness: ${dependency} timed out`,
+        message: 'Readiness check timed out',
+        dependency,
         timeoutMs: error.timeoutMs,
       });
     } else {
       this.logger.error(
-        { message: `Readiness: ${dependency} failed`, error: loggedError(error) },
+        { message: 'Readiness check failed', dependency, error: loggedError(error) },
         loggedStack(error),
       );
     }

@@ -30,6 +30,7 @@ export {
   type ErrorDefinition,
   ExceptionBase,
   NotFoundException,
+  PayloadTooLargeException,
   VersionConflictException,
 } from './exceptions';
 export {

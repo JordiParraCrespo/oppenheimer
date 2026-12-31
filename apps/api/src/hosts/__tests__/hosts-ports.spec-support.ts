@@ -63,6 +63,10 @@ export function hostMetadataRepositoryFake(
     deleteNetworksUnseenSince: vi.fn(
       answers.deleteNetworksUnseenSince ?? fake.unexpected('deleteNetworksUnseenSince'),
     ),
+    clearTimelineAddressesUnseenSince: vi.fn(
+      answers.clearTimelineAddressesUnseenSince ??
+        fake.unexpected('clearTimelineAddressesUnseenSince'),
+    ),
     deleteTimelineBefore: vi.fn(
       answers.deleteTimelineBefore ?? fake.unexpected('deleteTimelineBefore'),
     ),

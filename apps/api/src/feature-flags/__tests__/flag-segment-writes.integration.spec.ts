@@ -2,6 +2,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { FlagCondition, FlagRule } from '@oppenheimer/shared/feature-flags';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
+import { sessionsWaitingForALock } from '../../__tests__/uncommitted-write.spec-support';
 import { CreateFlagSegmentCommand } from '../commands/create-flag-segment/create-flag-segment.command';
 import { CreateFlagSegmentCommandHandler } from '../commands/create-flag-segment/create-flag-segment.command-handler';
 import { DeleteFlagSegmentCommand } from '../commands/delete-flag-segment/delete-flag-segment.command';
@@ -16,6 +17,7 @@ import { FeatureFlagRepository } from '../database/feature-flag.repository';
 import { FlagSegmentMapper } from '../database/flag-segment.mapper';
 import { FlagSegmentOrmEntity } from '../database/flag-segment.orm-entity';
 import { FlagSegmentRepository } from '../database/flag-segment.repository';
+import { FeatureFlagEntity } from '../domain/feature-flag.entity';
 
 /**
  * The flag and segment repositories on the migrated schema, driven by the commands that
@@ -71,11 +73,7 @@ describe('flag segment writes (integration)', () => {
       });
     const deadline = Date.now() + 5_000;
     while (!settled && Date.now() < deadline) {
-      const [{ waiting }] = await dataSource.query(
-        `SELECT count(*)::int AS waiting FROM pg_locks l JOIN pg_stat_activity a USING (pid)
-          WHERE NOT l.granted AND a.datname = current_database()`,
-      );
-      if (waiting > 0) break;
+      if ((await sessionsWaitingForALock(dataSource)) > 0) break;
     }
     return { answer };
   }
@@ -128,6 +126,24 @@ describe('flag segment writes (integration)', () => {
       before: { name: 'Beta', conditions: mailAt('@globex.test') },
       after: { name: 'Renamed', conditions: mailAt('@globex.test') },
     });
+  });
+
+  // Breaks when the key is not in the query: an edit then lands on whichever row comes first.
+  it('finds a segment and a flag by its own key', async () => {
+    await create('beta');
+    await create('gamma');
+    await update({ key: 'gamma', name: 'Second' });
+    await flags.serialized(async (manager) => {
+      await flags.save(FeatureFlagEntity.createFor('api_token_creation', true), manager);
+    });
+
+    expect(await stored('beta')).toMatchObject({ name: 'Beta' });
+    expect(await stored('gamma')).toMatchObject({ name: 'Second' });
+    expect(await stored('delta')).toBeNull();
+    expect((await flags.findOneByKey('api_token_creation')).unwrap().key).toBe(
+      'api_token_creation',
+    );
+    expect((await flags.findOneByKey('another_flag')).isNone()).toBe(true);
   });
 
   it('does not bring back a segment deleted while an edit was on its way', async () => {

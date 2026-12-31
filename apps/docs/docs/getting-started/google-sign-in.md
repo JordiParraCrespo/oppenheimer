@@ -136,7 +136,7 @@ pnpm dev
 Two ways to confirm it took:
 
 ```text
-[Capabilities] Deployment capabilities: google_oauth=on, github_oauth=off, ...
+[Capabilities] Deployment capabilities   capabilities: "google_oauth=on, github_oauth=off, ..."
 ```
 
 ```bash

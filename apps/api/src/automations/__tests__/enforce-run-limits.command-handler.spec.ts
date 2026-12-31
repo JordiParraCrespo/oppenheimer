@@ -1,10 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { emptyScope } from '@oppenheimer/backend-authz';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { StopSessionCommand } from '../../sessions/commands/stop-session/stop-session.command';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
@@ -23,6 +23,7 @@ import {
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR = 60 * 60 * 1000;
+const OWNER_SCOPE = emptyScope('user-1', 'org-1');
 
 function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
   return {
@@ -39,10 +40,10 @@ function setup(candidates: LiveRun[]) {
     async () => candidates,
   );
   const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
-  const findOneByIdForSystem = vi.fn(async (id: string) =>
-    id === 'gone' ? None : Some(sessionAutomation({}, id)),
+  const findManyByIdForSystem = vi.fn(async (ids: readonly string[]) =>
+    ids.filter((id) => id !== 'gone').map((id) => sessionAutomation({}, id)),
   );
-  const automations = automationRepositoryFake({ findOneByIdForSystem });
+  const automations = automationRepositoryFake({ findManyByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
     findMany: vi.fn(
@@ -51,9 +52,11 @@ function setup(candidates: LiveRun[]) {
     upsert: vi.fn(),
   };
   const config = new ConfigService({});
-  const resolve = vi.fn(async () => emptyScope('user-1', 'org-1'));
+  const resolve = vi.fn(async (_organizationId: string, _userId: string) =>
+    Promise.resolve<AccessScope | null>(OWNER_SCOPE),
+  );
   const owners = ownerScopeResolverFake({ resolve });
-  const execute = vi.fn(async () => undefined);
+  const execute = vi.fn(async (_command: unknown): Promise<unknown> => undefined);
   const commandBus = commandBusFake(execute);
   const handler = new EnforceRunLimitsCommandHandler(
     runs,
@@ -62,7 +65,7 @@ function setup(candidates: LiveRun[]) {
     owners,
     commandBus,
   );
-  return { handler, settings, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
+  return { handler, settings, findLiveDispatchedBefore, findManyByIdForSystem, resolve, execute };
 }
 
 describe('EnforceRunLimitsCommandHandler', () => {
@@ -76,8 +79,8 @@ describe('EnforceRunLimitsCommandHandler', () => {
     expect(batch).toBe(200);
   });
 
-  it('loads each automation and owner scope once, however many of its runs are over', async () => {
-    const { handler, findOneByIdForSystem, resolve, execute } = setup([
+  it('loads the automations in one read and each owner scope once, however many of its runs are over', async () => {
+    const { handler, findManyByIdForSystem, resolve, execute } = setup([
       live('run-1', 'automation-1', 2),
       live('run-2', 'automation-1', 3),
       live('run-3', 'gone', 2),
@@ -85,8 +88,34 @@ describe('EnforceRunLimitsCommandHandler', () => {
       live('run-5', 'automation-1', 0.5), // within its limit
     ]);
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
-    expect(findOneByIdForSystem).toHaveBeenCalledTimes(2);
-    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(findManyByIdForSystem.mock.calls).toEqual([[['automation-1', 'gone']]]);
+    expect(resolve.mock.calls).toEqual([['org-1', sessionAutomation().ownerUserId]]);
+    // Each its own session, stopped as the owner.
+    expect(execute.mock.calls.map(([command]) => command)).toEqual(
+      ['session-run-1', 'session-run-2'].map((sessionId) =>
+        expect.objectContaining({ sessionId, scope: OWNER_SCOPE }),
+      ),
+    );
+    expect(execute.mock.calls[0]?.[0]).toBeInstanceOf(StopSessionCommand);
+  });
+
+  it('leaves a run that is at its limit and not past it', async () => {
+    const { handler, execute } = setup([live('run-1', 'automation-1', 1)]);
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(0);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  // Regression: a stop that failed for any reason but a refusal ended the sweep.
+  it('stops the runs after one that fails, then throws that failure', async () => {
+    const { handler, execute } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'automation-1', 3),
+    ]);
+    execute.mockRejectedValueOnce(new Error('the relay went away'));
+
+    await expect(handler.execute(new EnforceRunLimitsCommand({ now }))).rejects.toThrow(
+      'the relay went away',
+    );
     expect(execute).toHaveBeenCalledTimes(2);
   });
 });
@@ -151,12 +180,54 @@ describe('what enforcing run limits logs', () => {
     expect(logs.error).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a run left running past its limit with nothing to say so.
+  it('names each run it leaves running and why', async () => {
+    const logs = spyOnLogs();
+    const { handler, resolve, execute } = setup([
+      live('run-1', 'gone', 2),
+      live('run-2', 'automation-1', 2),
+    ]);
+    resolve.mockResolvedValue(null);
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(0);
+
+    expect(execute).not.toHaveBeenCalled();
+    expect(logs.warn.mock.calls).toEqual([
+      [
+        {
+          message: 'A run past its limit was left running',
+          runId: 'run-1',
+          reason: 'automation_gone',
+        },
+      ],
+      [{ message: 'A run past its limit was left running', runId: 'run-2', reason: 'owner_left' }],
+    ]);
+  });
+
+  it('logs every failure with its run, though it throws only the first', async () => {
+    const logs = spyOnLogs();
+    const { handler, execute } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'automation-1', 3),
+    ]);
+    execute.mockRejectedValue(new Error('the relay went away'));
+
+    await expect(handler.execute(new EnforceRunLimitsCommand({ now }))).rejects.toThrow();
+
+    expect(logs.error.mock.calls.map(([entry]) => entry)).toEqual(
+      ['run-1', 'run-2'].map((runId) => ({
+        message: 'Stopping a run past its limit failed',
+        runId,
+        error: expect.anything(),
+      })),
+    );
+  });
+
   it('logs nothing for runs it stopped or did not weigh', async () => {
     const logs = spyOnLogs();
     const { handler } = setup([
       live('run-1', 'automation-1', 2),
-      live('run-2', 'gone', 2),
-      live('run-3', 'automation-1', 0.5),
+      live('run-2', 'automation-1', 0.5),
     ]);
 
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);

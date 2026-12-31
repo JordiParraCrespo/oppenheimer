@@ -279,6 +279,13 @@ export class AutomationRepository
     return this.one(await this.repository.findOneBy({ id }));
   }
 
+  async findManyByIdForSystem(ids: readonly string[]): Promise<AutomationEntity[]> {
+    if (ids.length === 0) return [];
+    // allow(unscoped-read): the run-limit sweep asks for the runs it found live, of every workspace at once
+    const records = await this.repository.findBy({ id: In([...ids]) });
+    return this.assemble(this.dataSource.manager, records);
+  }
+
   async findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>> {
     const [run]: { automationId: string; revisionId: string }[] = await this.repository.query(
       `SELECT "automationId", "revisionId" FROM "automation_run"

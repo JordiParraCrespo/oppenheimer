@@ -54,7 +54,7 @@ function setup(props: Partial<HostProps> | null) {
     // that is still paired is the only one it writes for.
     recordVitalsIfPaired: vi.fn().mockResolvedValue(host !== null && !host.isUnpaired),
     recordInventory: vi.fn().mockResolvedValue([]),
-    recordNetwork: async () => ({ network: networkIn('ES', 3352), movedFrom: null }),
+    recordNetwork: async () => Some({ network: networkIn('ES', 3352), movedFrom: null }),
   });
   const geolocation = {
     lookup: vi.fn<IpGeolocationPort['lookup']>().mockResolvedValue({

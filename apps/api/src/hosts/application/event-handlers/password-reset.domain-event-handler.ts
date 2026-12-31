@@ -25,7 +25,8 @@ type PasswordReset = Pick<PasswordResetDomainEvent, 'userId' | 'resetAt'>;
  *
  * Only what was minted up to the reset: the event is delivered at least once,
  * and a redelivery must not take a machine the owner paired afterwards.
- * Nothing is caught: a failure throws, and the outbox delivers the event again.
+ * A host that cannot be unpaired does not leave the others paired: its failure
+ * is thrown after them, and the outbox delivers the event again.
  */
 @Injectable()
 export class PasswordResetUnpairsHostsDomainEventHandler {
@@ -51,16 +52,21 @@ export class PasswordResetUnpairsHostsDomainEventHandler {
     );
 
     let unpaired = 0;
+    const failures: unknown[] = [];
     for (const listed of await this.hosts.findPairedIssuedUnverifiedBySystem(
       event.userId,
       resetAt,
     )) {
-      // Each try reads the host afresh, so one another writer changed since
-      // the list was read is unpaired from what it is now.
-      const outcome = await unpairHost(this.hosts, this.clock, listed.id, () =>
-        this.hosts.findOneByIdForMachine(listed.id),
-      );
-      if (outcome === 'unpaired') unpaired += 1;
+      try {
+        // Each try reads the host afresh, so one another writer changed since
+        // the list was read is unpaired from what it is now.
+        const outcome = await unpairHost(this.hosts, this.clock, listed.id, () =>
+          this.hosts.findOneByIdForMachine(listed.id),
+        );
+        if (outcome === 'unpaired') unpaired += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
 
     if (revokedTokens > 0 || unpaired > 0) {
@@ -71,5 +77,6 @@ export class PasswordResetUnpairsHostsDomainEventHandler {
         unpaired,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }

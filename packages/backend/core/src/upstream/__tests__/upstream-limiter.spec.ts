@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { ErrorDefinition } from '../../errors/app.error';
 import { UpstreamLimiter } from '../upstream-limiter';
@@ -87,6 +88,7 @@ describe('UpstreamLimiter', () => {
 
     await expect(limiter.exchange('app', async () => answer(200))).rejects.toMatchObject({
       code: 'X_001',
+      cause: expect.any(Error),
     });
     release(answer(200));
     await busy;
@@ -142,6 +144,36 @@ describe('UpstreamLimiter', () => {
       ),
     ).rejects.toMatchObject({ code: 'X_001' });
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts in this process, and says for which system, when the store cannot count', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const store = {
+      get: async () => undefined,
+      setMax: async (_key: string, value: number) => value,
+      incrementBy: async () => {
+        throw new Error('redis down');
+      },
+    };
+    const limiter = new UpstreamLimiter('Example', LIMITED, store, {
+      ...OPTIONS,
+      budget: { units: 10, windowMs: 3_600_000 },
+    });
+    const send = vi.fn().mockResolvedValue(answer(200));
+
+    await limiter.exchange('user:1', send, undefined, 6);
+    await expect(limiter.exchange('user:1', send, undefined, 6)).rejects.toMatchObject({
+      code: 'X_001',
+    });
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Could not count a shared upstream budget; counting in this process only',
+        system: 'Example',
+        bucket: 'user:1',
+      }),
+    );
+    warn.mockRestore();
   });
 
   // What breaks this: a stopped turn's calls still taking a place in the queue and units of the budget.

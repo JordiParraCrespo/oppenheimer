@@ -15,6 +15,7 @@ import { AuthzVersionRepository } from '../database/authz-version.repository';
 import { RoleOrmEntity } from '../database/role.orm-entity';
 import { RoleRepository } from '../database/role.repository';
 import { RoleMapper } from '../database/roles.mapper';
+import { RoleEntity } from '../domain/role.entity';
 import { roleGrantPolicyFake } from './roles-collaborators.spec-support';
 
 /**
@@ -113,6 +114,36 @@ describe('writes to a role (integration)', () => {
   const versions = () => new AuthzVersionRepository(writes.rival).read(null, organizationId);
   const bumpsSince = async (before: string | null) =>
     Number((await versions()).organization) - Number(before);
+
+  // Breaks when the write goes by id alone: a caller handed the wrong scope
+  // would change or remove another organization's role.
+  it.each([null, randomUUID()])(
+    'touches no role outside the scope it is handed (%s)',
+    async (elsewhere) => {
+      const roles = new RoleRepository(
+        writes.subject.getRepository(RoleOrmEntity),
+        new RoleMapper(),
+        new OutboxService(writes.subject),
+      );
+      const before = await row();
+      const found = (await roles.findOneById(roleId)).unwrap();
+      const misplaced = RoleEntity.create({
+        id: roleId,
+        props: { ...found.getProps(), organizationId: elsewhere },
+      });
+
+      expect(
+        (
+          await roles.edit({ id: roleId, organizationId: elsewhere }, () => {
+            throw new Error('it was read');
+          })
+        ).isNone(),
+      ).toBe(true);
+      expect(await roles.delete(misplaced)).toBe(false);
+
+      expect(await row()).toEqual(before);
+    },
+  );
 
   // After its first read, and after the read its write is decided on.
   describe.each([0, 1])('with the other edit after %i more read(s)', (skip) => {

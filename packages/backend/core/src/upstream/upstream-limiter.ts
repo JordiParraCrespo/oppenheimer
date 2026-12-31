@@ -104,13 +104,15 @@ export class UpstreamLimiter {
     } catch (error) {
       if (!(error instanceof ConcurrencyLimitSaturatedError)) throw error;
       this.logger.warn({
-        message: `Too many ${this.system} calls waiting; refusing`,
+        message: 'Too many upstream calls waiting; refusing',
+        system: this.system,
         buckets: list,
       });
       throw upstreamRateLimited(this.error, {
         system: this.system,
         resetAt: Time.now().add(Duration.milliseconds(this.options.maxWaitMs)).toDate(),
         detail: `Too many ${this.system} requests at once; try again shortly.`,
+        cause: error,
       });
     }
   }
@@ -140,7 +142,8 @@ export class UpstreamLimiter {
       const bucket = read?.bucket ?? buckets[0];
       const resetAt = await this.pauses.pause(bucket, rate.resetAt);
       this.logger.warn({
-        message: `${this.system} rate limit reached; pausing calls`,
+        message: 'Upstream rate limit reached; pausing calls',
+        system: this.system,
         bucket,
         status: response.status,
         resetAt: resetAt.toISOString(),
@@ -162,7 +165,8 @@ export class UpstreamLimiter {
     if (!windowEnds) return;
     const resetAt = await this.pauses.pause(bucket, windowEnds);
     this.logger.warn({
-      message: `${this.system} budget spent; pausing calls before the provider refuses them`,
+      message: 'Upstream budget spent; pausing calls before the provider refuses them',
+      system: this.system,
       bucket,
       resetAt: resetAt.toISOString(),
     });

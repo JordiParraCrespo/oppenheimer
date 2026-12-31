@@ -85,7 +85,7 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
     if (!found) throw new Error(`no tool ${name}`);
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
-  return { call, request, commandBus };
+  return { call, request, commandBus, queryBus, factory, context };
 }
 
 describe('automations_create', () => {
@@ -198,5 +198,17 @@ describe('automations_run', () => {
     expect(result.content).toContain(`No automation has the id ${AUTOMATION}`);
     expect(request).not.toHaveBeenCalled();
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  // The bot reads the same words whatever failed; the cause is for whoever debugs it.
+  it('keeps why the automation could not be read under its refusal', async () => {
+    const { factory, queryBus, context } = setup('auto');
+    const failure = new Error('connection terminated');
+    queryBus.execute.mockRejectedValue(failure);
+    const run = factory.definitions().find((definition) => definition.name === 'automations_run');
+    const raised = await run
+      ?.ask({ automation_id: AUTOMATION }, context, 'a fix')
+      .catch((error: unknown) => error);
+    expect(raised).toHaveProperty('cause', failure);
   });
 });

@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
-import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
+import type {
+  TelegramMessageRef,
+  TelegramMessageRepositoryPort,
+} from '../database/telegram-message.repository.port';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import {
   TELEGRAM_LATE_LINE,
@@ -43,8 +46,8 @@ export class TelegramAnswerResolver {
   async decide(
     account: TelegramAccountEntity,
     drafts: readonly TelegramMessageDraft[],
+    now: Date,
   ): Promise<Map<string, TelegramInboundAction>> {
-    const now = new Date();
     const actions = new Map<string, TelegramInboundAction>();
     for (const draft of drafts) {
       const action = telegramInboundAction(account, draft, now);
@@ -54,7 +57,7 @@ export class TelegramAnswerResolver {
           : (await this.claim(account, action.code, draft, now))
             ? { kind: 'reply', text: TELEGRAM_LINKED_LINE }
             : { kind: 'stranger' };
-      actions.set(`${draft.chatId}/${draft.externalId}`, decided);
+      actions.set(messageKey(draft), decided);
     }
     return actions;
   }
@@ -64,50 +67,37 @@ export class TelegramAnswerResolver {
     account: TelegramAccountEntity,
     inserted: readonly TelegramMessageDraft[],
     actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
+    now: Date,
   ): Promise<void> {
-    const now = new Date();
+    const since = Time.fromDate(now).subtract(Duration.days(1)).toDate();
+    const strangerChats = inserted
+      .filter((draft) => actionOf(draft).kind === 'stranger')
+      .map((draft) => draft.chatId);
+    const written = await this.messages.chatsWrittenInSince(
+      { organizationId: account.organizationId, accountId: account.id },
+      [...new Set(strangerChats)],
+      since,
+    );
+    const say = async (draft: TelegramMessageDraft, text: string, replyToId: string | null) => {
+      const target = { chatId: draft.chatId, chatName: draft.chatName, replyToId };
+      const sentParts = await this.replies.send(account, target, text, null);
+      if (sentParts > 0) written.add(draft.chatId);
+    };
     let late: TelegramMessageDraft | null = null;
     for (const draft of inserted) {
-      const target = {
-        chatId: draft.chatId,
-        chatName: draft.chatName,
-        replyToId: draft.externalId,
-      };
       const action = actionOf(draft);
       if (action.kind === 'late') {
         late = draft;
       } else if (action.kind === 'stranger') {
-        const ref = { organizationId: account.organizationId, accountId: account.id };
-        if (
-          await this.messages.wroteInChatSince(
-            ref,
-            draft.chatId,
-            Time.fromDate(now).subtract(Duration.days(1)).toDate(),
-          )
-        ) {
-          continue;
-        }
-        await this.replies.send(
-          account,
-          { ...target, replyToId: null },
-          TELEGRAM_STRANGER_LINE,
-          null,
-        );
+        if (!written.has(draft.chatId)) await say(draft, TELEGRAM_STRANGER_LINE, null);
       } else if (action.kind === 'reply') {
-        await this.replies.send(account, target, action.text, null);
+        await say(draft, action.text, draft.externalId);
       } else if (action.kind === 'owner' && action.command !== 'message') {
         const line = action.command === 'new' ? TELEGRAM_NEW_LINE : TELEGRAM_STOP_LINE;
-        await this.replies.send(account, target, line, null);
+        await say(draft, line, draft.externalId);
       }
     }
-    if (late) {
-      await this.replies.send(
-        account,
-        { chatId: late.chatId, chatName: late.chatName, replyToId: late.externalId },
-        TELEGRAM_LATE_LINE,
-        null,
-      );
-    }
+    if (late) await say(late, TELEGRAM_LATE_LINE, late.externalId);
   }
 
   /** Whether `/start <code>` recorded its sender as the owner. */
@@ -132,18 +122,28 @@ export class TelegramAnswerResolver {
     drafts: readonly TelegramMessageDraft[],
     actionOf: (draft: TelegramMessageDraft) => TelegramInboundAction,
   ): Promise<Map<TelegramMessageDraft, string>> {
-    const ref = { organizationId: account.organizationId, accountId: account.id };
-    const quoted = new Map<TelegramMessageDraft, string>();
-    for (const draft of drafts) {
+    const quoting = drafts.flatMap((draft) => {
       const action = actionOf(draft);
-      if (action.kind !== 'owner' || action.command !== 'message' || !draft.replyToId) continue;
-      // The batch first: a message and a reply to it can arrive together.
-      const found =
-        drafts.find(
-          (each) => each.chatId === draft.chatId && each.externalId === draft.replyToId,
-        ) ?? (await this.messages.findByExternalId(ref, draft.chatId, draft.replyToId));
-      if (found?.text.trim()) quoted.set(draft, found.text.trim());
-    }
-    return quoted;
+      if (action.kind !== 'owner' || action.command !== 'message' || !draft.replyToId) return [];
+      return [{ draft, chatId: draft.chatId, externalId: draft.replyToId }];
+    });
+    // The batch first: a message and a reply to it can arrive together.
+    const texts = new Map(drafts.map((draft) => [messageKey(draft), draft.text]));
+    const stored = await this.messages.findByExternalIds(
+      { organizationId: account.organizationId, accountId: account.id },
+      quoting
+        .filter((ref) => !texts.has(messageKey(ref)))
+        .map(({ chatId, externalId }) => ({ chatId, externalId })),
+    );
+    for (const message of stored) texts.set(messageKey(message), message.text);
+    return new Map(
+      quoting.flatMap(({ draft, ...ref }) => {
+        const words = texts.get(messageKey(ref))?.trim();
+        return words ? [[draft, words] as const] : [];
+      }),
+    );
   }
 }
+
+/** A message's id is its chat's own, so the two name it together. */
+const messageKey = ({ chatId, externalId }: TelegramMessageRef) => `${chatId}/${externalId}`;

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import { CalendarResource } from '../calendar.resource';
 import type { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
 import { CalendarConnectionMapper } from './calendar-connection.mapper';
@@ -38,8 +39,22 @@ export class CalendarConnectionRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(connection: CalendarConnectionEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(connection));
+  async insert(connection: CalendarConnectionEntity, limit: number): Promise<CappedInsertOutcome> {
+    const { organizationId, userId, provider } = connection;
+    return this.repository.manager.transaction(async (manager) => {
+      // One new account per person at a time: a second waits here, then reads the first.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `calendar_connection:${organizationId}:${userId}`,
+      ]);
+      const repository = manager.getRepository(CalendarConnectionOrmEntity);
+      const records = await repository.findBy({ organizationId, userId, provider });
+      const held = records.map((record) => this.mapper.toDomain(record));
+      if (held.some((row) => row.isAccountOf(connection))) return 'taken';
+      if (held.length >= limit) return 'limit_reached';
+      if (held.some((row) => row.colorIndex === connection.colorIndex)) return 'taken';
+      await repository.insert(this.mapper.toPersistence(connection));
+      return 'inserted';
+    });
   }
 
   async saveGrant(connection: CalendarConnectionEntity): Promise<void> {

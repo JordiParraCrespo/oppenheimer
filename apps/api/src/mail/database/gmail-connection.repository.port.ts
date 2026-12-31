@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GmailWatchFailure } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 
 /**
@@ -12,7 +13,12 @@ export interface GmailConnectionRepositoryPort {
   findAllOwn(scope: AccessScope): Promise<GmailConnectionEntity[]>;
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<GmailConnectionEntity>>;
-  insert(connection: GmailConnectionEntity): Promise<void>;
+  /**
+   * Adds an account while the person holds fewer than `limit` in the workspace.
+   * Their accounts are added one at a time, so two at once never both take the
+   * last place. `taken` when they already hold this one.
+   */
+  insert(connection: GmailConnectionEntity, limit: number): Promise<CappedInsertOutcome>;
   /** Writes a reconnect: the new grant, its account and the status (with when it was lost), nothing else. */
   saveGrant(connection: GmailConnectionEntity): Promise<void>;
   /** Writes a rename: the label, nothing else. */

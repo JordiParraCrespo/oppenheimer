@@ -29,8 +29,8 @@ import {
  * property is what the first version of this fix broke, and what the API's own
  * e2e caught.
  *
- * These pin the SQL, because the whole fix is which rows the guards count and
- * under what lock; a unit test of the entity would pass either way.
+ * Which rows the guards count is pinned here in the SQL; the locks it counts
+ * under, and who waits for whom, are `automations.integration.spec.ts`.
  */
 const repository = readFileSync(
   fileURLToPath(new URL('../database/automation-run.repository.ts', import.meta.url)),
@@ -69,15 +69,6 @@ function firedRun(automationId: string, now: Date): AutomationRunEntity {
 describe('reserving an automation run’s slot', () => {
   it('counts a fresh claim towards the guards, while the run is still pending', () => {
     expect(repository).toContain(`run."outcome" = 'pending' AND run."claimedAt" >= $5`);
-  });
-
-  it('takes the host lock before it counts, so two dispatches cannot both pass', () => {
-    const claim = repository.slice(repository.indexOf('async claimSlot'));
-    const lock = claim.indexOf('lockHostDispatch');
-    const count = claim.indexOf('SELECT\n           count(*)');
-    expect(lock).toBeGreaterThan(-1);
-    expect(count).toBeGreaterThan(-1);
-    expect(lock).toBeLessThan(count);
   });
 
   it('writes the claim only while the run is still pending', () => {
@@ -155,8 +146,4 @@ describe('reserving an automation run’s slot', () => {
       ).resolves.toBeNull();
     },
   );
-
-  it('is namespaced per host, so other hosts dispatch in parallel', () => {
-    expect(repository).toContain(`hashtext('automation-dispatch:' || $1::text)`);
-  });
 });

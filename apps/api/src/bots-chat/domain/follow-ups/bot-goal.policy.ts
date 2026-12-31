@@ -13,7 +13,7 @@ import {
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { BotTurnEntity, isTurnLimitFailure } from '../turns/bot-turn.entity';
-import { BotGoalEntity, goalKeyPrefix } from './bot-goal.entity';
+import { BotGoalEntity, GOAL_KEY_PREFIX, goalKeyPrefix } from './bot-goal.entity';
 import type { BotGoalVerdict } from './bot-goal-review.policy';
 
 /**
@@ -117,6 +117,37 @@ export function isGoalTurn(
 ): boolean {
   return (
     turn.id === goal.originTurnId || Boolean(turn.sourceKey?.startsWith(goalKeyPrefix(goal.id)))
+  );
+}
+
+/** The turn a goal tool is called from, and when it and the goal were asked for. */
+export interface GoalCaller {
+  id: string;
+  sourceKey: string | null;
+  queuedAt: Date;
+  /** When the newest of the person's messages in it was said, however late the turn took it; null when it has none. */
+  toldAt: Date | null;
+  goalAskedAt: Date;
+}
+
+/**
+ * Whether a turn's tool call may act on the goal the bot has now: one of its
+ * turns, or one that was asked, or heard from the person, after the goal was
+ * asked for. Compared with when the goal was asked for, not when it was stored:
+ * a "stop" sent while the bot works out its own goal is about that goal, and a
+ * message that was already waiting when the person typed `/goal` is not, however
+ * late its turn begins. A continuation of a goal this one replaced was queued by
+ * the old goal, so only what the person told it since counts.
+ */
+export function mayActOnGoal(
+  goal: Pick<BotGoalEntity, 'id' | 'originTurnId'>,
+  caller: GoalCaller,
+): boolean {
+  if (isGoalTurn(goal, caller)) return true;
+  const isContinuation = caller.sourceKey?.startsWith(GOAL_KEY_PREFIX) ?? false;
+  return (
+    (!isContinuation && caller.queuedAt > caller.goalAskedAt) ||
+    (caller.toldAt !== null && caller.toldAt > caller.goalAskedAt)
   );
 }
 

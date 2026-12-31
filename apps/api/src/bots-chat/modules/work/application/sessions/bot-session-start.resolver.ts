@@ -111,13 +111,20 @@ export class BotSessionStartResolver {
     context: BotToolCallContext,
   ): Promise<string> {
     const planned = await this.planCloudBatch(entries, context);
-    const items: CloudSessionsItem[] = await Promise.all(
-      planned.map(async ({ input: entry, project, plan }) => ({
-        input: entry,
-        project,
-        hostName: plan.kind === 'host' ? await this.hostName(context, plan.hostId) : null,
-      })),
+    const hostIds = new Set(
+      planned.flatMap(({ plan }) => (plan.kind === 'host' ? [plan.hostId] : [])),
     );
+    const names = new Map(
+      await Promise.all(
+        // allow(read-per-row): each host once, at most CLOUD_SESSIONS_MAX of them and one as a rule; the hosts module answers a name by id for one host only
+        [...hostIds].map(async (id) => [id, await this.hostName(context, id)] as const),
+      ),
+    );
+    const items: CloudSessionsItem[] = planned.map(({ input: entry, project, plan }) => ({
+      input: entry,
+      project,
+      hostName: plan.kind === 'host' ? (names.get(plan.hostId) ?? null) : null,
+    }));
     return cloudSessionsSummary(items, BOT_APPROVAL_SUMMARY_MAX);
   }
 
@@ -130,6 +137,7 @@ export class BotSessionStartResolver {
           taskId,
           reason: describeToolFailure(error, context),
         }),
+        { cause: error },
       );
     });
   }
@@ -202,18 +210,19 @@ export class BotSessionStartResolver {
     };
     const planned = [];
     for (const [index, input] of entries.entries()) {
-      const refused = (refusal: string) =>
+      const refused = (refusal: string, cause?: unknown) =>
         new BotToolRefusal(
           promptText('sessions/tools.sessions-start-batch-refused', {
             number: String(index + 1),
             label: cloudSessionsItemLabel(input),
             refusal,
           }),
+          { cause },
         );
       const misfit = cloudFieldRefusal(input);
       if (misfit) throw refused(misfit);
       const project = await projectOf(input.project_id).catch((error: unknown) => {
-        throw refused(describeToolFailure(error, context));
+        throw refused(describeToolFailure(error, context), error);
       });
       const plan = planCloudSession(input, project, context.homeHostId);
       if ('refusal' in plan) throw refused(plan.refusal);

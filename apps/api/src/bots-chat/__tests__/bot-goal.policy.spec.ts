@@ -21,6 +21,7 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
+  mayActOnGoal,
 } from '../domain/follow-ups/bot-goal.policy';
 import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 
@@ -448,5 +449,31 @@ describe('a goal waiting out a rate limit', () => {
     expect(heldBy(limit, before)).toEqual(limit);
     expect(heldBy(limit, after)).toBeNull();
     expect(heldBy(null, before)).toBeNull();
+  });
+});
+
+// What breaks this: a turn of the goal a new one replaced, still working,
+// ending or pausing the goal the person just set; or the person's own later
+// "stop the goal" refused because the turn that hears it is older than the goal.
+describe('mayActOnGoal', () => {
+  const askedAt = new Date('2026-12-02T10:00:00.000Z');
+  const later = new Date('2026-12-02T10:00:00.001Z');
+  const earlier = new Date('2026-12-02T09:59:59.999Z');
+  const set = goal();
+  const mine = `goal:${set.id}:1`;
+  const other = 'goal:goal-0:1';
+
+  it.each([
+    ['the turn that set it', 'turn-0', null, askedAt, null, true],
+    ['its continuation', 'a', mine, earlier, null, true],
+    ['a turn asked since', 'a', null, later, null, true],
+    ['a turn asked before it that the person told more since', 'a', null, earlier, later, true],
+    ['a turn asked before it, and told nothing since', 'a', null, earlier, earlier, false],
+    ['a turn asked as it was', 'a', null, askedAt, askedAt, false],
+    ['another goal’s turn, queued since by that goal', 'a', other, later, null, false],
+    ['another goal’s turn the person told more since', 'a', other, earlier, later, true],
+  ])('%s', (_name, id, sourceKey, queuedAt, toldAt, may) => {
+    const caller = { id, sourceKey, queuedAt, toldAt, goalAskedAt: askedAt };
+    expect(mayActOnGoal(set, caller)).toBe(may);
   });
 });

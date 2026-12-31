@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { memoryClears } from '../../bots-chat/__tests__/bot-rows.spec-support';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
 import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
@@ -24,6 +25,7 @@ import { DeleteModelProviderCredentialCommandHandler } from '../commands/delete-
 import { BotMapper } from '../database/bot.mapper';
 import { BotOrmEntity } from '../database/bot.orm-entity';
 import { BotRepository } from '../database/bot.repository';
+import { BotChatStateRepository } from '../database/bot-chat-state.repository';
 import { BotDocumentMapper } from '../database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../database/bot-document.repository';
@@ -133,6 +135,7 @@ describe('bots (integration)', () => {
       dataSource.getRepository(BotMemoryFactOrmEntity),
       dataSource,
       new BotMemoryFactMapper(),
+      memoryClears(),
     );
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
@@ -220,6 +223,51 @@ describe('bots (integration)', () => {
     (await bots.findAll(scope()))
       .filter((bot) => bot.groupId === groupId)
       .map((bot) => [bot.name, bot.position]);
+
+  it('stores a bot that comes with no documents', async () => {
+    const bot = BotEntity.createNew({
+      organizationId,
+      createdByUserId: userId,
+      name: 'Ada',
+      description: '',
+      avatarColor: 'mint',
+      groupId: null,
+      homeHostId: null,
+      provider: 'anthropic',
+    });
+    expect(await bots.insert(bot, [])).toBe('saved');
+    expect(await documents.findAll(scope(), bot.id)).toEqual([]);
+  });
+
+  // What breaks this: a write of the sidebar's line that names the workspace
+  // or the bot, not both, so one bot's words show on another's row.
+  it('writes the sidebar’s line on the one bot of the one workspace it is asked for', async () => {
+    const [ada, grace] = [await create('Ada'), await create('Grace')];
+    const state = new BotChatStateRepository();
+    const lines = async () =>
+      (await bots.findAll(scope())).map((bot) => [bot.name, bot.lastMessagePreview]);
+    const said = { role: 'user', content: 'Ship it' } as const;
+    const manager = dataSource.manager;
+
+    await state.recordWordsWithin(manager, { organizationId, botId: ada.id }, said);
+    await state.recordWordsWithin(manager, { organizationId: randomUUID(), botId: grace.id }, said);
+    expect(await lines()).toEqual([
+      ['Ada', 'Ship it'],
+      ['Grace', null],
+    ]);
+
+    await state.clearWordsWithin(manager, { organizationId, botId: grace.id });
+    await state.clearWordsWithin(manager, { organizationId: randomUUID(), botId: ada.id });
+    await state.replaceWordsWithin(
+      manager,
+      { organizationId: randomUUID(), botId: ada.id },
+      { last: null, lastReplyAt: null },
+    );
+    expect(await lines()).toEqual([
+      ['Ada', 'Ship it'],
+      ['Grace', null],
+    ]);
+  });
 
   it('creates a bot last in its group, with both documents and their first revisions', async () => {
     await create('Ana');

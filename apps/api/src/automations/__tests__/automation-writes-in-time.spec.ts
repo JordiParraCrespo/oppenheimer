@@ -23,6 +23,8 @@ import { DuplicateAutomationCommand } from '../commands/duplicate-automation/dup
 import { DuplicateAutomationCommandHandler } from '../commands/duplicate-automation/duplicate-automation.command-handler';
 import { PauseAutomationCommand } from '../commands/pause-automation/pause-automation.command';
 import { PauseAutomationCommandHandler } from '../commands/pause-automation/pause-automation.command-handler';
+import { RestageStalledRunsCommand } from '../commands/restage-stalled-runs/restage-stalled-runs.command';
+import { RestageStalledRunsCommandHandler } from '../commands/restage-stalled-runs/restage-stalled-runs.command-handler';
 import { RunAutomationCommand } from '../commands/run-automation/run-automation.command';
 import { RunAutomationCommandHandler } from '../commands/run-automation/run-automation.command-handler';
 import { RunBotRoutineCommand } from '../commands/run-bot-routine/run-bot-routine.command';
@@ -244,8 +246,12 @@ describe('a handler hands on the instant it read', () => {
       instants.push((command as unknown as { now: Date }).now);
       return 0;
     });
-    await new AutomationSchedulesProcessor(bus, runs, queueFake({}), clock).process();
-    expect(instants).toEqual([NOW, NOW]);
+    await new AutomationSchedulesProcessor(bus, queueFake({}), clock).process();
+    expect(instants).toEqual([NOW, NOW, NOW]);
+
+    await new RestageStalledRunsCommandHandler(runs).execute(
+      new RestageStalledRunsCommand({ now: NOW }),
+    );
     expect(restageStalled).toHaveBeenCalledWith({
       staleBefore: new Date('2026-12-02T09:50:00.000Z'),
       now: NOW,

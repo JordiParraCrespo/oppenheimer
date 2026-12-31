@@ -175,8 +175,8 @@ the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
 The same shape carries credential kinds (`AuthModule.contributeCredentials`),
 account erasure, host usage, the bots' tools of a submodule
 (`BotsChatModule.contributeTools`), inbound event sources, the subjects routines watch
-(`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
-bot copies.
+(`InboundEventsModule.contributeWatchedSubjects`), automation run targets,
+bot copies and what goes with a bot's cleared memory (`BotsModule.contributeMemoryClear`).
 
 **A trigger records why it fired, and the owner of the work runs it.**
 `automations/` keeps the firing: the cause, what its guards decided, and the id
@@ -201,8 +201,8 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 > `foreign-table-write` and `whole-repository-for-a-fact`.
 > **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
 > `authz`) are not in the graph, so its cycles with some features are not caught.
-> The modules that already write another's table or take its whole repository
-> port are in the two ledgers.
+> The modules that already take another's whole repository port are in that
+> practice's ledger. The one write to another's table that stays says why above it.
 
 ## 3. Query boundaries
 
@@ -698,7 +698,7 @@ A metric is a `ModuleMetrics` constant, registered with
 > `log-shape`: a fixed message, an error through `loggedError` or `loggedStack`, no
 > field named for a person's words, address or credential, no `url` or `query` of a
 > request, and no `console.*`. No check requires a builder.
-> **Status:** shipped; the few older calls that break the shape are in the ledger. Of
+> **Status:** shipped; the one call that breaks the shape says why above it. Of
 > the jobs that fail for good only a refused email is logged:
 > `job-failure-reporting.adapter.ts` tells the error tracker, where there is one.
 > Rules: [`api-config.md`](../../.agents/rules/api-config.md) ("Logging").

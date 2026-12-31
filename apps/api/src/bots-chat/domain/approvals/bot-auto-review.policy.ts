@@ -135,8 +135,8 @@ export function composeAutoReview(call: BotReviewedCall, context: BotAutoReviewC
   let input: string;
   try {
     input = JSON.stringify(call.input ?? {});
-  } catch {
-    throw new AutoReviewIncompleteError();
+  } catch (error) {
+    throw new AutoReviewIncompleteError({ cause: error });
   }
   // A verdict on part of a call would let the rest run unseen (a long
   // command with its harm past the cut): a call that does not fit whole is
@@ -206,8 +206,8 @@ export function autoPausedNote(reason: string): string {
 
 /** A call too long for the reviewer to read whole: it asks, never reviewed in part. */
 export class AutoReviewIncompleteError extends Error {
-  constructor() {
-    super('Too long to review');
+  constructor(options?: ErrorOptions) {
+    super('Too long to review', options);
   }
 }
 

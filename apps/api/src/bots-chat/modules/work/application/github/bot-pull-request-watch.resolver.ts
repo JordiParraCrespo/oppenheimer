@@ -76,12 +76,20 @@ export class BotPullRequestWatchResolver {
       repository: found.repository.fullName,
       number,
     };
-    await this.assertRoom(context, ref);
+    // The limit is one for sessions and pull requests together.
     const subscription = await this.subscriptions.subscribe(
       BotSubscriptionEntity.subscribeToPullRequest(
         pullRequestSubscribePropsOf(context, ref, purpose),
       ),
+      BOT_SUBSCRIPTIONS_PER_BOT,
     );
+    if (subscription === 'full') {
+      throw new BotToolRefusal(
+        promptText('github/tools-pull-request-watch.assert-room', {
+          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+        }),
+      );
+    }
     return { subscription, pull };
   }
 
@@ -108,30 +116,6 @@ export class BotPullRequestWatchResolver {
       context.botId,
       followed,
     );
-  }
-
-  /** The limit is one for sessions and pull requests together; watching one again is not a new one. */
-  private async assertRoom(
-    context: BotToolCallContext,
-    ref: { githubRepoId: string; number: number },
-  ): Promise<void> {
-    const existing = await this.subscriptions.findForBot(
-      context.organizationId,
-      context.botId,
-      BOT_SUBSCRIPTIONS_PER_BOT,
-    );
-    const already = existing.some(
-      (subscription) =>
-        subscription.pullRequest?.githubRepoId === ref.githubRepoId &&
-        subscription.pullRequest.number === ref.number,
-    );
-    if (!already && existing.length >= BOT_SUBSCRIPTIONS_PER_BOT) {
-      throw new BotToolRefusal(
-        promptText('github/tools-pull-request-watch.assert-room', {
-          subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
-        }),
-      );
-    }
   }
 
   /**
