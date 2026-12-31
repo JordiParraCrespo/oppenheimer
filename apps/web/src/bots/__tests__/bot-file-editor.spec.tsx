@@ -284,7 +284,6 @@ describe('BotFileEditor', () => {
     expect(screen.getByText(UNSAVED)).toBeTruthy();
   });
 
-  // What breaks this: the text just taken back returns as the answer lands.
   // What breaks this: a read that only waits for the connection taken for one that came.
   it('keeps what was typed when the connection is down as the file is read again', async () => {
     saveDocument = async () => {
@@ -322,6 +321,7 @@ describe('BotFileEditor', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('revertFailed');
   });
 
+  // What breaks this: the text just taken back returns as the answer lands.
   it('keeps an undo made while the save was on its way', async () => {
     const answer = holdTheSave();
     await open();

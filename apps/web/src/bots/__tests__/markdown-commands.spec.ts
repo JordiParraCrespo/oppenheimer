@@ -208,6 +208,7 @@ describe('beside a block drawn as typed', () => {
   it('keeps the one empty line between a table and the words under it', () => {
     expect(run(`${table}\n|\ntwo`, deleteBackward)).toBe(`${table}|\n\ntwo`);
     expect(leftAlone(`${table}\n|\ntwo`, deleteForward)).toBe(true);
+    expect(leftAlone('one\n|\n    code', deleteForward)).toBe(true);
     expect(run(`${table}\n\n\n|two`, deleteBackward)).toBe(`${table}\n\n|two`);
   });
 
@@ -215,6 +216,7 @@ describe('beside a block drawn as typed', () => {
     expect(leftToTheEditor('```\na\n``|`\n\ntwo', deleteForward)).toBe(true);
     expect(leftToTheEditor('```\na|\nb\n```', deleteForward)).toBe(true);
     expect(leftToTheEditor(`${fence}|`, deleteForward)).toBe(true);
+    expect(leftToTheEditor('one\n\n|    code', deleteBackward)).toBe(true);
     expect(leftToTheEditor(`${fence}\n\nt|wo`, deleteBackward)).toBe(true);
   });
 });
@@ -314,6 +316,7 @@ describe('the text styles', () => {
     expect(run('1. one\n   1. t|wo', setBlock('bullets'))).toBe('1. one\n   - t|wo');
     expect(run('- one\n  - t|wo', setBlock('numbers'))).toBe('- one\n  1. t|wo');
     expect(run('## T|\ntext', setBlock('bullets'))).toBe('- T|\n\ntext');
+    expect(run('- o|ne\n1. two', setBlock('numbers'))).toBe('1. o|ne\n1. two');
     expect(run('⟦## T\ntext⟧', setBlock('bullets'))).toBe('⟦- T\n- text⟧');
   });
 

@@ -260,12 +260,14 @@ export function useSuspenseBotAndHosts(id: string) {
 /**
  * Both documents. With the connection down the read fails rather than waits:
  * a Reload that only waited would count as done, and what was typed be given up
- * for a file nobody has read.
+ * for a file nobody has read. A read that never waits is not sent again on its
+ * own as the connection returns, so that is asked for.
  */
 const documentsQuery = (app: ReturnType<typeof useConsumerApp>, id: string) => ({
   queryKey: botsKeys.documentList(id),
   queryFn: () => app.bots.findDocuments(id),
   networkMode: 'always' as const,
+  refetchOnReconnect: true,
 });
 
 /** Both documents, soul first, for a reader that draws nothing while they load. */

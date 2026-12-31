@@ -246,6 +246,22 @@ describe('a bot’s files, saved and reverted', () => {
     expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
   });
 
+  it('reads the files again as the connection returns, after a read that failed without it', async () => {
+    const findDocuments = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([file('soul', 'New', 4)]);
+    const { queryClient, wrapper } = setupFiles({ findDocuments });
+    const { result } = renderHook(() => useSuspenseBotDocuments('bot-1'), { wrapper });
+    onlineManager.setOnline(false);
+    await act(() => queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.data[0]?.content).toBe('New'));
+    expect(result.current.error).toBeNull();
+  });
+
   // What breaks this: a write that waits, said to be on its way, and sent later over newer words.
   it('fails at once with the connection down, saving or reverting', async () => {
     onlineManager.setOnline(false);

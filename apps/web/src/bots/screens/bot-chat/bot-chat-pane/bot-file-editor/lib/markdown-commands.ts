@@ -305,6 +305,7 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
   if (!main.empty || inTypedBlock(state, main.head)) return false;
   const line = state.doc.lineAt(main.head);
+  if (line.length > 0 && typedLine(state, line)) return false;
   const { hidden } = state.field(formattedMarkdown);
   const { indent, sign } = openingOf(line);
   if (sign && main.head === line.from + indent.length + sign.length) {
