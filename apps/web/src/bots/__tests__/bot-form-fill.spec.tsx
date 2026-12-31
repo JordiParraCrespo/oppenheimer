@@ -85,7 +85,7 @@ describe('BotFormFill', () => {
       />
     );
     const { rerender } = render(card('dismiss'));
-    const dismiss = screen.getByRole('button', { name: 'bots.chat.form.dismiss' });
+    const dismiss = screen.getByRole('button', { name: 'bots.chat.form.dismissing' });
     expect(dismiss.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByRole('button', { name: 'Cut it' }).hasAttribute('disabled')).toBe(true);
     rerender(card('submit'));

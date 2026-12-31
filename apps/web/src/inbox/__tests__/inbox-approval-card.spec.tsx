@@ -105,14 +105,18 @@ describe('InboxApprovalCard', () => {
     expect(screen.getByRole('link').hasAttribute('disabled')).toBe(false);
   });
 
-  // What breaks this: a refusal that reads as an answer taken, with no way to give it again.
+  // What breaks this: a refusal that reads as an answer taken, with no way to give it again,
+  // or one drawn over a long request, off the screen of whoever pressed the row under it.
   it('says a refused answer was not taken, and offers both rows again', async () => {
     decideApproval.mockRejectedValue(
       new AppError({ code: '', message: 'refused' }, { status: 500 }),
     );
     renderCard();
     fireEvent.click(row('inbox.approval.approve'));
-    expect((await screen.findByRole('alert')).textContent).toContain('inbox.card.answerFailed');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('inbox.card.answerFailed');
+    const request = screen.getByText('repository: acme/web');
+    expect(request.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(row('inbox.approval.approve').hasAttribute('disabled')).toBe(false);
     expect(row('inbox.approval.deny').hasAttribute('disabled')).toBe(false);
   });

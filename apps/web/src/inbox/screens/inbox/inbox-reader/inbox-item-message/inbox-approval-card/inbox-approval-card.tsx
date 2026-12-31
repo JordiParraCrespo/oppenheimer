@@ -54,15 +54,16 @@ export function InboxApprovalCard({
       title={<span className="whitespace-pre-wrap">{copy.body}</span>}
       age={age}
     >
+      <InboxApprovalRequest approval={approval} />
       {decide.error ? (
         <ErrorAlert
-          className="-mx-2.5"
+          // The edge of the box over it: a letter's is the words', a call's stands out.
+          className={approval.mail ? undefined : '-mx-2.5'}
           error={decide.error}
           fallback={t('inbox.card.answerFailed')}
           onDismiss={decide.reset}
         />
       ) : null}
-      <InboxApprovalRequest approval={approval} />
       <DecisionChoices
         choices={[
           {

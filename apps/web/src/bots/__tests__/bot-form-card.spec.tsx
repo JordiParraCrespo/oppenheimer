@@ -127,9 +127,9 @@ describe('BotFormCard', () => {
 
   // What breaks this: a slow send that reads as nothing pressed, or a decline sent over it.
   it.each([
-    ['submitForm', 'bots.chat.form.submit', 'bots.chat.form.dismiss'],
-    ['dismissForm', 'bots.chat.form.dismiss', 'bots.chat.form.submit'],
-  ] as const)('holds the form while %s is on its way', async (call, pressed, other) => {
+    ['submitForm', 'bots.chat.form.submit', 'bots.chat.form.sending', 'bots.chat.form.dismiss'],
+    ['dismissForm', 'bots.chat.form.dismiss', 'bots.chat.form.dismissing', 'bots.chat.form.submit'],
+  ] as const)('holds the form while %s is on its way', async (call, pressed, says, other) => {
     api[call].mockReturnValue(new Promise(() => {}));
     open();
     const input = await city();
@@ -137,6 +137,7 @@ describe('BotFormCard', () => {
     const button = screen.getByRole('button', { name: pressed });
     fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+    expect(button.textContent).toContain(says);
     expect(screen.getByRole('button', { name: other }).hasAttribute('disabled')).toBe(true);
     expect(input.disabled).toBe(true);
   });

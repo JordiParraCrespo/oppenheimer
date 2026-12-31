@@ -55,6 +55,7 @@ export function BotFormFill({
               onClick={onDismiss}
               pending={inFlight === 'dismiss'}
               disabled={inFlight === 'submit'}
+              pendingLabel={t('bots.chat.form.dismissing')}
             >
               {t('bots.chat.form.dismiss')}
             </Button>

@@ -2,6 +2,7 @@ import { TraceEvent } from '@oppenheimer/design-system-web';
 import { CircleStop, Hourglass, Repeat, TriangleAlert } from '@oppenheimer/design-system-web/icons';
 import type { BotLoopEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import { ownWords } from './lib/own-words';
 
 const LOOP_KEYS = {
   ran: 'bots.chat.event.loop.ran',
@@ -27,12 +28,13 @@ const LOOP_ICONS = {
  */
 export function LoopEventLine({ event }: { event: BotLoopEvent }) {
   const { t } = useTranslation();
+  const line = (prompt: string) => t(LOOP_KEYS[event.activity], { prompt, run: event.run });
   return (
     <TraceEvent
       icon={LOOP_ICONS[event.activity]}
       tone={event.activity === 'stopped' ? 'danger' : 'default'}
-      tooltip={event.activity === 'ran' ? event.prompt : undefined}
-      title={t(LOOP_KEYS[event.activity], { prompt: event.prompt, run: event.run })}
+      tooltip={event.activity === 'ran' ? event.prompt : line(event.prompt)}
+      title={line(ownWords(event.prompt))}
     />
   );
 }

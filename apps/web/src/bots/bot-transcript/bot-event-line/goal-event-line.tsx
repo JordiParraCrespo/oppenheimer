@@ -11,6 +11,7 @@ import {
 import { BOT_GOAL_PAUSE_REASONS, type BotGoalEvent } from '@oppenheimer/shared/schemas/bot';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { ownWords } from './lib/own-words';
 
 const GOAL_KEYS = {
   continued: 'bots.chat.event.goal.continued',
@@ -60,17 +61,19 @@ export function GoalEventLine({ event }: { event: BotGoalEvent }) {
   const { t } = useTranslation();
   const coded = event.activity === 'stopped' || event.activity === 'paused';
   const reason = coded ? null : event.reason;
+  const line = (objective: string) =>
+    t(keyOf(event), {
+      objective,
+      step: event.step,
+      limit: event.limit,
+      why: pauseWords(event, t),
+    });
   return (
     <TraceEvent
       icon={GOAL_ICONS[event.activity]}
       tone={event.activity === 'stopped' ? 'danger' : 'default'}
-      title={t(keyOf(event), {
-        objective: event.objective,
-        step: event.step,
-        limit: event.limit,
-        why: pauseWords(event, t),
-      })}
-      tooltip={event.activity === 'continued' ? event.objective : undefined}
+      title={line(ownWords(event.objective))}
+      tooltip={event.activity === 'continued' ? event.objective : line(event.objective)}
       detail={reason}
     />
   );

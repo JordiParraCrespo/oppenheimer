@@ -152,9 +152,14 @@ describe('InboxPermissionAnswer', () => {
         decision={PERMISSION}
         pending={false}
         onChoose={onChoose}
+        alert={<p>refused</p>}
       />,
     );
-    expect(screen.getByText(/pnpm generate:api-client/)).toBeTruthy();
+    // A refused answer stands under the command, by the options it was pressed on.
+    const command = screen.getByText(/pnpm generate:api-client/);
+    expect(command.compareDocumentPosition(screen.getByText('refused'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     const rows = screen.getAllByRole('button').map((button) => button.textContent);
     expect(rows).toEqual(PERMISSION.options.map((each, index) => `${index + 1}${each.label}`));
 
@@ -171,6 +176,7 @@ describe('InboxPermissionAnswer', () => {
         decision={PERMISSION}
         pending={pending}
         onChoose={vi.fn()}
+        alert={null}
       />
     );
     const { rerender } = render(card(false));

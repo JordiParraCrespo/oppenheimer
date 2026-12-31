@@ -28,16 +28,14 @@ export function InboxSessionAnswer({
 }) {
   if (decision?.kind === 'permission') {
     return (
-      <>
-        {alert}
-        <InboxPermissionAnswer
-          key={decision.id}
-          sessionLink={sessionLink}
-          decision={decision}
-          pending={answer.pending}
-          onChoose={(option) => answer.send({ id: decision.id, option })}
-        />
-      </>
+      <InboxPermissionAnswer
+        key={decision.id}
+        sessionLink={sessionLink}
+        decision={decision}
+        pending={answer.pending}
+        onChoose={(option) => answer.send({ id: decision.id, option })}
+        alert={alert}
+      />
     );
   }
   if (decision?.kind === 'question') {

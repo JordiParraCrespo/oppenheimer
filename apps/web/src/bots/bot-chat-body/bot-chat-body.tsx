@@ -95,7 +95,9 @@ export function BotChatBody({
       </ToolCallsShownContext>
       {/* The scroller's gutter and measure, so the box's edges are the
           conversation's, on the page and beside a session alike. Where the
-          bot's face is over the chat (`head`), a card has less room. */}
+          bot's face is over the chat (`head`), a card has less
+          room: the face, and a box of a line or two under the card. A long
+          draft in the box takes more, and a tall card's top then goes under it. */}
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div

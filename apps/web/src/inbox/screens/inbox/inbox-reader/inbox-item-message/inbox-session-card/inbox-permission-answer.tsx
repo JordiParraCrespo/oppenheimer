@@ -1,6 +1,6 @@
 import { ApprovalCommand, DecisionChoices } from '@oppenheimer/design-system-web';
 import type { SessionPermissionDecision } from '@oppenheimer/shared/schemas/session-decision';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -14,12 +14,15 @@ export function InboxPermissionAnswer({
   decision,
   pending,
   onChoose,
+  alert,
 }: {
   /** Where Open session, the last row, goes. */
   sessionLink: ReactElement;
   decision: SessionPermissionDecision;
   pending: boolean;
   onChoose: (option: number) => void;
+  /** A refused answer, over the options: a long command would hide it above itself. */
+  alert: ReactNode;
 }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState(-1);
@@ -29,6 +32,7 @@ export function InboxPermissionAnswer({
       {decision.detail ? (
         <ApprovalCommand className="-mx-2.5 px-2.5">{decision.detail}</ApprovalCommand>
       ) : null}
+      {alert}
       <DecisionChoices
         choices={[
           ...decision.options.map(({ label }, index) => ({

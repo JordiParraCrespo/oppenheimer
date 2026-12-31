@@ -27,8 +27,10 @@ import { BotEventLine } from '../bot-transcript/bot-event-line/bot-event-line';
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, values?: { summary?: string; name?: string; reason?: string }) =>
-      [key, values?.summary ?? values?.name ?? '', values?.reason].filter(Boolean).join('|'),
+    t: (key: string, values: Record<string, string | undefined> = {}) => {
+      const { summary, name, objective, prompt, reason } = values;
+      return [key, summary ?? name ?? objective ?? prompt, reason].filter(Boolean).join('|');
+    },
     i18n: { resolvedLanguage: 'en' },
   }),
   Trans: ({ i18nKey, values }: { i18nKey: string; values?: { name?: string } }) =>
@@ -443,6 +445,18 @@ describe('BotEventLine', () => {
   ])('says in the tooltip of %s what its line cannot', (_what, woke, says) => {
     render(<BotEventLine message={botMessage({ id: 'w', role: 'event', event: woke })} />);
     expect(screen.getByTitle(says)).toBeTruthy();
+  });
+
+  // What breaks this: a goal of 2,000 characters whose line is three lines of it, and what
+  // happened to it only in a tooltip, which a phone does not have.
+  it.each<[string, BotMessageEvent]>([
+    ['goal', goalEvent({ activity: 'stopped', objective: 'word '.repeat(400) })],
+    ['loop', loopEvent({ activity: 'ended', prompt: 'word '.repeat(400) })],
+  ])('quotes only the start of a long %s, and the whole of it in the tooltip', (_what, woke) => {
+    render(<BotEventLine message={botMessage({ id: 'w', role: 'event', event: woke })} />);
+    const line = screen.getByTitle(/(word ){300}/);
+    expect(line.textContent).toMatch(/word…/);
+    expect(line.textContent?.length).toBeLessThan(300);
   });
 
   it('links an ask on GitHub to where it was asked, and to nowhere when it is unknown', () => {
