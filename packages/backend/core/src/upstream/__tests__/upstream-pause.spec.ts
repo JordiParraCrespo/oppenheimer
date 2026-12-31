@@ -1,9 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { Duration } from '../../time/duration';
+import { Time } from '../../time/time';
 import { UpstreamPause, type UpstreamPauseStore } from '../upstream-pause';
 
 const STORE_DOWN = 'Could not reach a shared rate-limit pause; holding it in this process only';
-const NOW = Date.parse('2026-10-06T12:00:00.000Z');
+const NOW = Time.fromDate(new Date('2026-10-06T12:00:00.000Z'));
+const inSeconds = (seconds: number) => NOW.add(Duration.seconds(seconds));
 
 function memoryStore(): UpstreamPauseStore & { values: Map<string, number> } {
   const values = new Map<string, number>();
@@ -21,32 +24,34 @@ function memoryStore(): UpstreamPauseStore & { values: Map<string, number> } {
 describe('UpstreamPause', () => {
   it('holds a bucket until the reset the provider gave, and only that bucket', async () => {
     const pause = new UpstreamPause('github');
-    await pause.pause('installation:1', new Date(NOW + 30_000), NOW);
+    await pause.pause('installation:1', inSeconds(30).toDate(), NOW);
 
-    expect(await pause.pausedUntil('installation:1', NOW + 29_000)).toEqual(new Date(NOW + 30_000));
+    expect(await pause.pausedUntil('installation:1', inSeconds(29))).toEqual(
+      inSeconds(30).toDate(),
+    );
     expect(await pause.pausedUntil('installation:2', NOW)).toBeNull();
-    expect(await pause.pausedUntil('installation:1', NOW + 30_000)).toBeNull();
+    expect(await pause.pausedUntil('installation:1', inSeconds(30))).toBeNull();
   });
 
   it('shares a pause through the store, so another replica stops too', async () => {
     const store = memoryStore();
-    await new UpstreamPause('github', store).pause('app', new Date(NOW + 60_000), NOW);
+    await new UpstreamPause('github', store).pause('app', inSeconds(60).toDate(), NOW);
 
     expect(await new UpstreamPause('github', store).pausedUntil('app', NOW)).toEqual(
-      new Date(NOW + 60_000),
+      inSeconds(60).toDate(),
     );
   });
 
   it('never lets a replica that learned a shorter reset cut another’s pause short', async () => {
     const store = memoryStore();
-    await new UpstreamPause('github', store).pause('installation:1', new Date(NOW + 60_000), NOW);
+    await new UpstreamPause('github', store).pause('installation:1', inSeconds(60).toDate(), NOW);
 
     // Replica B saw no reset header and pauses for the floor; the pause it reports is the shared one.
     const b = new UpstreamPause('github', store, { defaultPauseMs: 1_000 });
-    expect(await b.pause('installation:1', null, NOW)).toEqual(new Date(NOW + 60_000));
+    expect(await b.pause('installation:1', null, NOW)).toEqual(inSeconds(60).toDate());
     expect(
-      await new UpstreamPause('github', store).pausedUntil('installation:1', NOW + 2_000),
-    ).toEqual(new Date(NOW + 60_000));
+      await new UpstreamPause('github', store).pausedUntil('installation:1', inSeconds(2)),
+    ).toEqual(inSeconds(60).toDate());
   });
 
   it('pauses for the default when the provider gave no reset, and never past the cap', async () => {
@@ -55,8 +60,8 @@ describe('UpstreamPause', () => {
       maxPauseMs: 60_000,
     });
 
-    expect(await pause.pause('a', null, NOW)).toEqual(new Date(NOW + 5_000));
-    expect(await pause.pause('b', new Date(NOW + 86_400_000), NOW)).toEqual(new Date(NOW + 60_000));
+    expect(await pause.pause('a', null, NOW)).toEqual(inSeconds(5).toDate());
+    expect(await pause.pause('b', inSeconds(86_400).toDate(), NOW)).toEqual(inSeconds(60).toDate());
   });
 
   it('keeps working on what this process knows when the store is down', async () => {
@@ -66,9 +71,9 @@ describe('UpstreamPause', () => {
       setMax: vi.fn().mockRejectedValue(new Error('redis down')),
     };
     const pause = new UpstreamPause('github', broken);
-    await pause.pause('app', new Date(NOW + 10_000), NOW);
+    await pause.pause('app', inSeconds(10).toDate(), NOW);
 
-    expect(await pause.pausedUntil('app', NOW)).toEqual(new Date(NOW + 10_000));
+    expect(await pause.pausedUntil('app', NOW)).toEqual(inSeconds(10).toDate());
     // One message for every system, so the log groups them; which one is a field.
     expect(warn.mock.calls.map(([line]) => line)).toEqual([
       expect.objectContaining({ message: STORE_DOWN, system: 'github', action: 'write' }),

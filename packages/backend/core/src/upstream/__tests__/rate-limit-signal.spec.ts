@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Duration } from '../../time/duration';
+import { Time } from '../../time/time';
 import { readRateLimit } from '../rate-limit-signal';
 
 /**
@@ -7,6 +9,8 @@ import { readRateLimit } from '../rate-limit-signal';
  */
 
 const NOW = Date.parse('2026-10-06T12:00:00.000Z');
+const later = (seconds: number) =>
+  Time.fromEpochMilliseconds(NOW).add(Duration.seconds(seconds)).toDate();
 
 function answer(status: number, headers: Record<string, string> = {}) {
   const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
@@ -39,18 +43,18 @@ describe('readRateLimit', () => {
       now: NOW,
     });
 
-    expect(inSeconds.resetAt).toEqual(new Date(NOW + 30_000));
+    expect(inSeconds.resetAt).toEqual(later(30));
     expect(asDate.resetAt).toEqual(new Date('2026-10-06T12:02:00.000Z'));
   });
 
   it('reads a reset that is seconds from now, and the IETF draft’s structured field', () => {
     expect(readRateLimit(answer(429, { 'x-ratelimit-reset': '12' }), { now: NOW }).resetAt).toEqual(
-      new Date(NOW + 12_000),
+      later(12),
     );
     expect(readRateLimit(answer(200, { ratelimit: '"default";r=0;t=30' }), { now: NOW })).toEqual({
       limited: false,
       remaining: 0,
-      resetAt: new Date(NOW + 30_000),
+      resetAt: later(30),
     });
   });
 
@@ -58,7 +62,7 @@ describe('readRateLimit', () => {
     // A provider that sent epoch seconds here would pause for ~56 years and be
     // capped by the pause; this pins the unit, so changing it fails a test.
     expect(readRateLimit(answer(429, { 'ratelimit-reset': '45' }), { now: NOW }).resetAt).toEqual(
-      new Date(NOW + 45_000),
+      later(45),
     );
   });
 
