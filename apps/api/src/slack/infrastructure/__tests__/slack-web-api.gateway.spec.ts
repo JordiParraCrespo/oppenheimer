@@ -53,3 +53,19 @@ describe('what a failed Slack call says', () => {
     });
   });
 });
+
+describe('connecting an app Slack has not named yet', () => {
+  // What breaks this: one bucket for tokens that end alike, so one person's limit stops another's connect.
+  it('pauses a token Slack limited, and not another one', async () => {
+    const identity = { ok: true, team_id: 'T1', user_id: 'U1', bot_id: 'B1' };
+    const fetch = vi
+      .fn(async () => new Response(JSON.stringify(identity)))
+      .mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'retry-after': '30' } }));
+    vi.stubGlobal('fetch', fetch);
+    const slack = gateway();
+    await expect(slack.identify('xoxb-one-same')).rejects.toMatchObject({ code: 'SLACK_007' });
+    await expect(slack.identify('xoxb-one-same')).rejects.toMatchObject({ code: 'SLACK_007' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await expect(slack.identify('xoxb-two-same')).resolves.toMatchObject({ teamId: 'T1' });
+  });
+});
