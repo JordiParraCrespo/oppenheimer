@@ -3,6 +3,7 @@ import { SessionCheckoutMapper } from '../database/session-checkout.mapper';
 import { WorkSessionMapper } from '../database/work-session.mapper';
 import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { storedSession } from './session-rows.spec-support';
 
 /** A session as its row and its checkouts' rows hold it: reading one is no change to it. */
 describe('a session loaded from its rows', () => {
@@ -38,5 +39,14 @@ describe('a session loaded from its rows', () => {
 
     expect(loaded.checkouts).toHaveLength(1);
     expect(loaded.updatedAt).toEqual(changedAt);
+  });
+});
+
+describe('the origin of a stored session', () => {
+  // Read as a person's, an automation's session would wait on somebody.
+  it('is the one its row names', () => {
+    const mapper = new WorkSessionMapper();
+    const record = mapper.toPersistence(storedSession('session-1', { origin: 'automation' }));
+    expect(mapper.toDomain(record, []).origin).toBe('automation');
   });
 });

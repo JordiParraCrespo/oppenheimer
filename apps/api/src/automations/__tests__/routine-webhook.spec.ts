@@ -220,6 +220,7 @@ describe("a routine's webhook", () => {
     const issued = await issueUrl();
     expect(getStored()?.issuedAt).toEqual(NOW);
     expect(issued.token).toMatch(/^owh_/);
+    expect(issued.view).toMatchObject({ signed: false });
     expect(getStored()?.tokenHash).not.toContain(issued.token);
     expect(issued.signingSecret).toBeNull();
 
@@ -474,8 +475,16 @@ describe("a routine's webhook", () => {
     const retry = await post(token, '{}', { idempotencyKey: 'deploy-42' });
     expect(retry).toEqual({ runId: first.runId, status: 'duplicate', skipReason: null });
 
+    // A sender's key is kept to its first 128 characters.
+    const long = 'k'.repeat(128);
+    const kept = await post(token, '{}', { idempotencyKey: `${long}a` });
+    expect(await post(token, '{}', { idempotencyKey: `${long}b` })).toMatchObject({
+      runId: kept.runId,
+      status: 'duplicate',
+    });
+
     const over = await post(token, '{}', { idempotencyKey: 'deploy-43' });
     expect(over).toMatchObject({ status: 'skipped', skipReason: 'automation_rate_limited' });
-    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped']);
+    expect(fired.map((run) => run.outcome)).toEqual(['pending', 'skipped', 'skipped']);
   });
 });
