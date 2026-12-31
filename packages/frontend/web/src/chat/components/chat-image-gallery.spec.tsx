@@ -61,6 +61,10 @@ describe('ChatImageGallery', () => {
     );
     fireEvent.click(within(viewer).getByRole('button', { name: 'common.retry' }));
     expect(onRetry).toHaveBeenCalledOnce();
+    // The tile names the image it would load again, in one translated phrase.
+    expect(
+      screen.getAllByRole('button', { name: 'common.chat.images.retry', hidden: true }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('offers the open image to save, under its own name', () => {

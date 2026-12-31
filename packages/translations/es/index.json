@@ -88,6 +88,7 @@
       "images": {
         "open": "Abrir {{name}}",
         "unavailable": "No se ha podido cargar esta imagen.",
+        "retry": "Reintentar cargar {{name}}",
         "previous": "Imagen anterior",
         "next": "Imagen siguiente",
         "download": "Descargar",
