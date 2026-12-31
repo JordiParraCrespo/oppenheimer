@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import type { BotFollowUpNotify, BotFollowUpOutcome } from '@oppenheimer/shared';
+import {
+  BOT_FOLLOW_UP_NOTIFY,
+  BOT_FOLLOW_UP_STATUSES,
+  type BotFollowUpNotify,
+  type BotFollowUpOutcome,
+  type BotFollowUpStatus,
+} from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   BOT_CHECK_BACK_HORIZON_MS,
@@ -170,4 +177,14 @@ export function followUpExpiryIsHeard(notify: BotFollowUpNotify): boolean {
 /** Where every turn of one follow-up's checks is keyed: `check_back:<id>:`. */
 export function followUpKeyPrefix(followUpId: string): string {
   return `${CHECK_BACK_KEY_PREFIX}${followUpId}:`;
+}
+
+/** What a stored follow-up tells the person of; one this build does not know tells of changes. */
+export function followUpNotifyOf(stored: string): BotFollowUpNotify {
+  return oneOf(BOT_FOLLOW_UP_NOTIFY, stored) ?? 'changes';
+}
+
+/** The status of a stored follow-up; one this build does not know is over, never still checked. */
+export function followUpStatusOf(stored: string): BotFollowUpStatus {
+  return oneOf(BOT_FOLLOW_UP_STATUSES, stored) ?? 'cancelled';
 }

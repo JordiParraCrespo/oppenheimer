@@ -1,4 +1,10 @@
-import { oggOpusSeconds } from '../domain/voice-synthesis.policy';
+import {
+  isSpeakableText,
+  oggOpusSeconds,
+  runsTooLong,
+  SPEECH_MAX_SECONDS,
+  SPEECH_TEXT_MAX_CHARS,
+} from '../domain/voice-synthesis.policy';
 import { oggOpus, oggPage } from './ogg-opus.spec-support';
 
 /**
@@ -25,5 +31,18 @@ describe('oggOpusSeconds', () => {
     // No sound past the lead-in.
     expect(oggOpusSeconds(oggOpus(312))).toBeNull();
     expect(oggOpusSeconds(Buffer.alloc(0))).toBeNull();
+  });
+});
+
+describe('what a voice note takes', () => {
+  it('speaks a text that says something, up to its limit', () => {
+    expect(isSpeakableText('')).toBe(false);
+    expect(isSpeakableText('a'.repeat(SPEECH_TEXT_MAX_CHARS))).toBe(true);
+    expect(isSpeakableText('a'.repeat(SPEECH_TEXT_MAX_CHARS + 1))).toBe(false);
+  });
+
+  it('runs its longest and not a second more', () => {
+    expect(runsTooLong(SPEECH_MAX_SECONDS)).toBe(false);
+    expect(runsTooLong(SPEECH_MAX_SECONDS + 1)).toBe(true);
   });
 });

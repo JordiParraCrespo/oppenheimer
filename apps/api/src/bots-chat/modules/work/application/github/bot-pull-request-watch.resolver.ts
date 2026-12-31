@@ -10,6 +10,7 @@ import {
 } from '../../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
+import { isOpenPull } from '../../domain/github/bot-pull-request.policy';
 import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/subscriptions/bot-subscription.policy';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../work.di-tokens';
@@ -62,7 +63,7 @@ export class BotPullRequestWatchResolver {
         },
       }),
     );
-    if (pull.state !== 'open') {
+    if (!isOpenPull(pull)) {
       throw new BotToolRefusal(
         promptText('github/tools-pull-request-watch.watch', {
           number: String(number),

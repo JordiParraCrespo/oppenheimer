@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
-import {
-  BOT_FOLLOW_UP_NOTIFY,
-  BOT_FOLLOW_UP_OUTCOMES,
-  BOT_FOLLOW_UP_STATUSES,
-  knownScopes,
-} from '@oppenheimer/shared';
+import { BOT_FOLLOW_UP_OUTCOMES, knownScopes } from '@oppenheimer/shared';
 import { oneOf, recordOf } from '@oppenheimer/shared/json';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
-import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
+import {
+  type FollowUpJob,
+  followUpNotifyOf,
+  followUpStatusOf,
+} from '../domain/follow-ups/bot-follow-up.policy';
 import { BotFollowUpOrmEntity } from './bot-follow-up.orm-entity';
 
 @Injectable()
@@ -57,8 +56,8 @@ export class BotFollowUpMapper {
         target: record.target,
         condition: record.condition,
         conditionKey: record.conditionKey,
-        notify: oneOf(BOT_FOLLOW_UP_NOTIFY, record.notify) ?? 'changes',
-        status: oneOf(BOT_FOLLOW_UP_STATUSES, record.status) ?? 'cancelled',
+        notify: followUpNotifyOf(record.notify),
+        status: followUpStatusOf(record.status),
         looks: record.looks,
         nextCheckAt: record.nextCheckAt,
         deadlineAt: record.deadlineAt,

@@ -95,6 +95,10 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   get status(): BotQuestionStatus {
     return this.props.status;
   }
+  /** Whether it still waits for its answer: one already decided, or put away, takes none. */
+  get isPending(): boolean {
+    return this.props.status === 'pending';
+  }
   get statusAtLoad(): BotQuestionStatus {
     return this.loadedStatus;
   }
@@ -193,7 +197,7 @@ export class BotQuestionEntity extends AggregateRoot<BotQuestionProps> {
   }
 
   private requirePending(): void {
-    if (this.props.status !== 'pending') {
+    if (!this.isPending) {
       throw new ArgumentInvalidException(`The card is already ${this.props.status}`);
     }
   }

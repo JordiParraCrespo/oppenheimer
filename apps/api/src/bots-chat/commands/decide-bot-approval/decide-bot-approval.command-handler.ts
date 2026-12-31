@@ -47,7 +47,7 @@ export class DecideBotApprovalCommandHandler
       await this.approvals.findOne(scope, bot.id, approvalId),
       BotsChatApprovalNotFoundError,
     );
-    if (approval.status !== 'pending') throw new BotsChatApprovalDecidedError();
+    if (!approval.isPending) throw new BotsChatApprovalDecidedError();
     const offered = approval.availableDecisions;
     if (!offered.includes(decision)) {
       throw new BotsChatToolPerCallError({

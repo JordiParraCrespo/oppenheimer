@@ -1,4 +1,5 @@
-import type { BotMessageEvent } from '@oppenheimer/shared';
+import { BOT_FORM_STATUSES, type BotFormStatus, type BotMessageEvent } from '@oppenheimer/shared';
+import { oneOf } from '@oppenheimer/shared/json';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { fenceUntrusted } from '../tools/bot-tool-text.policy';
@@ -91,4 +92,9 @@ export function formTurn(
     position: 0,
   });
   return { turn, opening };
+}
+
+/** The status of a stored form; one this build does not know is expired, never waiting. */
+export function formStatusOf(stored: string): BotFormStatus {
+  return oneOf(BOT_FORM_STATUSES, stored) ?? 'expired';
 }

@@ -41,6 +41,7 @@ import { NOT_ON_A_GITHUB_ASK } from '../../../../domain/channels/bot-github-answ
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../../../domain/tools/bot-tool-idempotency.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
+import { isOpenPull } from '../../domain/github/bot-pull-request.policy';
 import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
 import { postGithubComment } from './bot-github-comment.policy';
 import { describeTarget, WRITTEN_ON_CARD_MAX } from './bot-github-text.policy';
@@ -388,7 +389,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       // The card is pinned to the head it was raised on, so a yes merges what the card showed.
       normalize: async (input, context) => {
         const pull = await this.pull(context, input);
-        if (pull.state !== 'open') {
+        if (!isOpenPull(pull)) {
           throw new BotToolRefusal(
             promptText('github/tools-pull-request.merge-nothing-to-merge', {
               number: String(input.number),
