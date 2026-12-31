@@ -91,7 +91,6 @@ function RepositorySelect({
   branchesMore,
   failed,
   variant,
-  disabled,
   className,
   'aria-label': ariaLabel = 'Repositories',
 }: {
@@ -132,7 +131,6 @@ function RepositorySelect({
   /** The caller's read failed: what failed and the way to try again, under the rows. */
   failed?: React.ReactNode;
   variant?: ChipSelectTriggerVariant;
-  disabled?: boolean;
   className?: string;
   'aria-label'?: string;
 }) {
@@ -229,7 +227,6 @@ function RepositorySelect({
             variant={variant}
             placeholder={placeholder}
             aria-label={ariaLabel}
-            disabled={disabled}
             className={className}
           >
             {label}

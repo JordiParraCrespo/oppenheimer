@@ -12,11 +12,9 @@ import { useTranslation } from 'react-i18next';
 export function PermissionSelect({
   value,
   onValueChange,
-  disabled,
 }: {
   value: PermissionLevel;
   onValueChange: (value: PermissionLevel) => void;
-  disabled?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -24,7 +22,6 @@ export function PermissionSelect({
     <PermissionMenu
       value={value}
       onValueChange={onValueChange}
-      disabled={disabled}
       aria-label={t('common.launch.permission.label')}
       options={[
         {

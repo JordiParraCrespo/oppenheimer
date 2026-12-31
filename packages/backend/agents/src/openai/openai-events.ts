@@ -1,3 +1,4 @@
+import { failureOfKind, namedKindOf } from '@oppenheimer/agents-sdk/adapter';
 import type { BotEngineEvent, BotEngineFailure, BotPlanLimits } from '../bot-engine';
 import { describeError, failed, failureOf, resetFromHeaders, type ToolCallData } from '../turn';
 
@@ -198,8 +199,11 @@ export class OpenAiEventTranslator {
     } else {
       const failure = openAiFailureOf(error);
       // A spent quota is a 429 too, but waiting for Retry-After does not bring it back.
-      const rateLimit = failure === 'rate_limit' ? rateLimitOf(error) : null;
-      events.push(failed(describeError(error), failure, rateLimit ?? undefined));
+      events.push(
+        failure === 'rate_limit'
+          ? failed(describeError(error), failure, rateLimitOf(error))
+          : failed(describeError(error), failure),
+      );
     }
     return events;
   }
@@ -211,37 +215,31 @@ export class OpenAiEventTranslator {
  * `error` event) or `type` (a Chat Completions-shaped one) says whose
  * failure it was.
  */
-function openAiFailureOf(error: unknown): BotEngineFailure {
-  const { code, type } = (error ?? {}) as { code?: unknown; type?: unknown };
-  if (PROVIDER_SIDE.has(code) || PROVIDER_SIDE.has(type)) return 'unavailable';
-  return failureOf(error);
+function openAiFailureOf(error: NonNullable<unknown>): BotEngineFailure {
+  const named = namedKindOf(error);
+  return named ? failureOfKind(named) : failureOf(error);
 }
 
-/**
- * The codes that say the failure was on the provider's side: the public
- * API's `server_error`, and `server_is_overloaded`, which ChatGPT's Codex
- * backend fails a response with when it is overloaded (the Codex CLI reads
- * it as overloaded too).
- */
-const PROVIDER_SIDE: ReadonlySet<unknown> = new Set(['server_error', 'server_is_overloaded']);
-
-/** A `response.failed`'s error as the error the run ended with: OpenAI's words, and its code. */
+/** A `response.failed`'s error as the error the run ended with: OpenAI's words, its code and its type. */
 function responseError(raw: unknown): Error {
-  const { code, message } = (raw ?? {}) as { code?: unknown; message?: unknown };
+  const { code, type, message } = (raw ?? {}) as {
+    code?: unknown;
+    type?: unknown;
+    message?: unknown;
+  };
   const error = new Error(
     typeof message === 'string' && message ? message : 'OpenAI failed the response.',
   );
-  return Object.assign(error, { code });
+  return Object.assign(error, { code, type });
 }
 
 /**
- * A refusal for rate or quota: the OpenAI client's error for a `429`, with
- * when the provider may be called again from its `Retry-After` headers.
+ * When the provider may be called again after a rate limit, from the
+ * `Retry-After` headers of the OpenAI client's error, whatever its status; null
+ * when they name none, as for one that ended a stream.
  */
-function rateLimitOf(error: unknown): { resetAt: Date | null } | null {
-  const refused = error as { status?: unknown; headers?: unknown } | null;
-  if (!refused || typeof refused !== 'object' || refused.status !== 429) return null;
-  const headers = refused.headers;
+function rateLimitOf(error: NonNullable<unknown>): { resetAt: Date | null } {
+  const { headers } = error as { headers?: unknown };
   const read = (name: string): string | null => {
     if (headers instanceof Headers) return headers.get(name);
     if (headers && typeof headers === 'object') {

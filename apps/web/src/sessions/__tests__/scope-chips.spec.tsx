@@ -176,27 +176,4 @@ describe('the scope chips', () => {
     expect(options.map((option) => option.textContent)).toEqual(['release-9', 'main', 'develop']);
     expect(within(popup).getByText('common.repositoryPicker.branchesMore')).toBeDefined();
   });
-
-  it('is greyed out only when the screen says so', () => {
-    render(
-      <PlaceSelect
-        hosts={[]}
-        hostId={null}
-        place="worktree"
-        cloudAgent={null}
-        hostClouds={[]}
-        onHostChange={vi.fn()}
-        onPlaceChange={vi.fn()}
-        onHostCloudChange={vi.fn()}
-        clouds={[]}
-        cloud={null}
-        onCloudChange={vi.fn()}
-        onConnectCloud={vi.fn()}
-        onAddHost={vi.fn()}
-        disabled
-      />,
-    );
-
-    expect(chip('sessions.new.host.label').disabled).toBe(true);
-  });
 });

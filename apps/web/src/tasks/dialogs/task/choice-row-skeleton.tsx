@@ -1,24 +1,21 @@
-import { Chip, Skeleton } from '@oppenheimer/design-system-web';
+import { Chip } from '@oppenheimer/design-system-web';
 import type { ReactNode } from 'react';
 
 /**
  * A `ChoiceRow` before its choices answer: the label written in the left
- * column at the field height, the choices that need no data written as
- * unpicked pills (`written`), and a pill bar for each one the read answers.
- * It owns the task form's row frame, the 96px label column and its gap, so a
- * row whose answer is not a choice (Sessions, Due) passes its bars as
+ * column at the field height, and the choices that need no data written as
+ * unpicked pills (`written`). It owns the task form's row frame, the 96px
+ * label column and its gap, so a row whose answer is read passes its bars as
  * `children` instead of copying the grid; `align` centres a one-line row.
  */
 export function ChoiceRowSkeleton({
   label,
   written = [],
-  widths = [],
   align = 'start',
   children,
 }: {
   label: string;
   written?: readonly string[];
-  widths?: readonly string[];
   align?: 'start' | 'center';
   children?: ReactNode;
 }) {
@@ -33,14 +30,6 @@ export function ChoiceRowSkeleton({
           <Chip key={choice} variant="solid" size="md">
             {choice}
           </Chip>
-        ))}
-        {widths.map((width, index) => (
-          <Skeleton
-            // biome-ignore lint/suspicious/noArrayIndexKey: a pill's place is its identity.
-            key={index}
-            shape="pill"
-            className={`h-(--control-h-md) ${width}`}
-          />
         ))}
       </div>
     </div>
