@@ -1,4 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotsChatAnswersInvalidError } from '../../application/bots-chat-errors.factory';
 import { BotQuestionDecisionResolver } from '../../application/questions/bot-question-decision.resolver';
 import { AnswerBotQuestionCommand } from './answer-bot-question.command';
@@ -12,7 +13,10 @@ import { AnswerBotQuestionCommand } from './answer-bot-question.command';
 export class AnswerBotQuestionCommandHandler
   implements ICommandHandler<AnswerBotQuestionCommand, string>
 {
-  constructor(private readonly decisions: BotQuestionDecisionResolver) {}
+  constructor(
+    private readonly decisions: BotQuestionDecisionResolver,
+    private readonly clock: Clock,
+  ) {}
 
   execute(command: AnswerBotQuestionCommand): Promise<string> {
     const { scope, botId, questionId, answers, deciderName, credentialScopes } = command;
@@ -28,7 +32,7 @@ export class AnswerBotQuestionCommandHandler
       (question) => {
         const problem = question.answersProblem(answers);
         if (problem) throw new BotsChatAnswersInvalidError({ detail: problem });
-        question.answer(scope.userId, new Date(), answers, credentialScopes);
+        question.answer(scope.userId, this.clock.now().toDate(), answers, credentialScopes);
       },
     );
   }

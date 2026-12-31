@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { loggedStack } from '@oppenheimer/backend-core';
+import { Clock, loggedStack } from '@oppenheimer/backend-core';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import { reviewEffort } from '../../domain/approvals/bot-review-effort.policy';
@@ -37,11 +37,16 @@ export class BotGoalReviewResolver {
     private readonly completions: BotCompletionResolver,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     private readonly access: BotModelAccessResolver,
+    private readonly clock: Clock,
   ) {}
 
   async review(goal: BotGoalEntity, turnId: string): Promise<BotGoalVerdict | null> {
     try {
-      const target = await this.access.ownModel(goal.organizationId, goal.botId, new Date());
+      const target = await this.access.ownModel(
+        goal.organizationId,
+        goal.botId,
+        this.clock.now().toDate(),
+      );
       if (!target) return null;
       const transcript = await this.transcript(goal, turnId);
       const answer = await this.completions.complete(

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { BOT_LOOP_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
@@ -27,6 +28,7 @@ export class BotLoopResolver {
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
+    private readonly clock: Clock,
   ) {}
 
   /** Ends the loop once, with its line, and cancels its waiting runs; false when it had ended. */
@@ -61,8 +63,9 @@ export class BotLoopResolver {
       loop.botId,
       loopKeyPrefix(loop.id),
     );
+    const now = this.clock.now().toDate();
     for (const turn of waiting) {
-      turn.end('cancelled', new Date());
+      turn.end('cancelled', now);
       if (await this.turns.finish(turn, correlationId)) {
         await this.stream.publish(loop.botId, {
           type: 'turn',

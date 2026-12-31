@@ -4,6 +4,7 @@ import { CreateAutomationCommand } from '../../../automations/commands/create-au
 import { RunAutomationCommand } from '../../../automations/commands/run-automation/run-automation.command';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -49,6 +50,7 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };

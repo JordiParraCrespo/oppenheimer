@@ -11,6 +11,7 @@ import { GithubErrors } from '../../../../../github/domain/github.errors';
 import { FindIssueQuery } from '../../../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../../../github/queries/find-issues/find-issues.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -72,6 +73,7 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const factory = new BotIssueToolsFactory(

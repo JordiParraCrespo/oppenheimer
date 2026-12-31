@@ -8,6 +8,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { CHAT_EFFECTS } from '@oppenheimer/shared';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { EFFECTS_PER_TURN } from '../../domain/messages/bot-effect.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
@@ -28,6 +29,7 @@ function setup() {
     permissions: NO_PERMISSIONS,
     approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
   const [playEffect, playEffects] = new BotEffectToolsFactory().definitions();

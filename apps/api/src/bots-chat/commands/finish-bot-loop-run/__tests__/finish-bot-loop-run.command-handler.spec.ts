@@ -13,6 +13,7 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
 import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
@@ -39,7 +40,7 @@ function loop(intervalMinutes: number | null, nextRunAt: Date | null): BotLoopEn
       intervalMinutes,
       runs: 1,
       nextRunAt,
-      expiresAt: new Date(Date.now() + 86_400_000),
+      expiresAt: new Date(CALL_AT.getTime() + 86_400_000),
       credentialScopes: null,
       timeZone: null,
     },
@@ -50,7 +51,7 @@ function run(status: 'completed' | 'failed' | 'cancelled', failure?: 'rate_limit
   const turn = BotTurnEntity.queue({ ...PROPS, origin: 'loop', sourceKey: 'loop:loop-1:1' });
   turn.end(
     status,
-    new Date(),
+    CALL_AT,
     status === 'failed' ? { error: 'boom', failure: failure ?? 'other' } : {},
   );
   return turn;
@@ -67,6 +68,7 @@ function setup(stored: BotLoopEntity | null, turn: BotTurnEntity) {
     botTurnRepositoryFake(turns),
     botLoopRepositoryFake(loops),
     botLoopResolverFake(loopsOf),
+    CALL_CLOCK,
   );
   return { handler, loops, loopsOf };
 }
@@ -77,7 +79,7 @@ const finish = (turn: BotTurnEntity) =>
 describe('FinishBotLoopRunCommandHandler', () => {
   it('stops the loop when the person stopped its run', async () => {
     const turn = run('cancelled');
-    const { handler, loopsOf } = setup(loop(5, new Date()), turn);
+    const { handler, loopsOf } = setup(loop(5, CALL_AT), turn);
     await handler.execute(finish(turn));
     expect(loopsOf.end).toHaveBeenCalledWith(
       expect.anything(),
@@ -89,7 +91,7 @@ describe('FinishBotLoopRunCommandHandler', () => {
 
   it('leaves a fixed loop whose run went as it should to its next run, already staged', async () => {
     const turn = run('completed');
-    const { handler, loops, loopsOf } = setup(loop(5, new Date()), turn);
+    const { handler, loops, loopsOf } = setup(loop(5, CALL_AT), turn);
     await handler.execute(finish(turn));
     expect(loopsOf.end).not.toHaveBeenCalled();
     expect(loops.schedule).not.toHaveBeenCalled();
@@ -110,11 +112,13 @@ describe('FinishBotLoopRunCommandHandler', () => {
   it('tries a self-paced run that failed in passing again a minute on', async () => {
     const turn = run('failed', 'rate_limit');
     const { handler, loops, loopsOf } = setup(loop(null, null), turn);
-    const before = Date.now();
     await handler.execute(finish(turn));
     expect(loopsOf.end).not.toHaveBeenCalled();
-    const at = vi.mocked(loops.schedule).mock.calls[0][1];
-    expect(at.getTime()).toBeGreaterThanOrEqual(before + 60_000);
+    expect(loops.schedule).toHaveBeenCalledWith(
+      expect.anything(),
+      new Date(CALL_AT.getTime() + 60_000),
+      'c-1',
+    );
   });
 
   it('does nothing with no loop', async () => {

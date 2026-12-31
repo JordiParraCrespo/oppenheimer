@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type { BotGoalPauseReason } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { BOT_GOAL_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -37,6 +38,7 @@ export class BotGoalResolver {
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -78,7 +80,7 @@ export class BotGoalResolver {
     reason: BotGoalPauseReason,
     note: string | null,
   ): Promise<boolean> {
-    goal.pause(reason, note, new Date());
+    goal.pause(reason, note, this.clock.now().toDate());
     const line = goalPauseLine(goal, 'paused');
     if (!(await this.goals.pause(goal, line))) return false;
     await this.stream.publish(goal.botId, { type: 'message', turnId: null, messageId: line.id });
@@ -126,8 +128,9 @@ export class BotGoalResolver {
       goal.botId,
       goalKeyPrefix(goal.id),
     );
+    const now = this.clock.now().toDate();
     for (const turn of waiting) {
-      turn.end('cancelled', new Date());
+      turn.end('cancelled', now);
       if (await this.turns.finish(turn, correlationId)) {
         await this.stream.publish(goal.botId, {
           type: 'turn',

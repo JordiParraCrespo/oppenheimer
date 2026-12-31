@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type { Scope } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -48,6 +49,7 @@ export class BotApprovedCallResolver {
     private readonly settings: BotPermissionsResolver,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
     private readonly cards: BotApprovalRequestFactory,
+    private readonly clock: Clock,
   ) {}
 
   async resolve(
@@ -59,7 +61,7 @@ export class BotApprovedCallResolver {
     // Before anything that could refuse the call: "not run" would be untrue of one that was sent.
     if (approval.callStartedAt) {
       const settlesAt = callSettlesAt(approval.callStartedAt);
-      return settlesAt > new Date()
+      return settlesAt > this.clock.now().toDate()
         ? { comeBackAt: settlesAt }
         : { content: promptText('github/tools.comment-unconfirmed'), isError: true };
     }
@@ -73,7 +75,7 @@ export class BotApprovedCallResolver {
     // The tool turns whatever it catches into an answer, so a claim that failed is kept here.
     const claim: { comeBackAt?: Date; failure?: { error: unknown } } = {};
     const startWrite = async () => {
-      const at = new Date();
+      const at = this.clock.now().toDate();
       const claimed = await this.approvals.startCall(approval, at).catch((error: unknown) => {
         claim.failure = { error };
         throw error;
@@ -93,6 +95,7 @@ export class BotApprovedCallResolver {
       timeZone: timeZone ?? 'UTC',
       permission: bot.permission,
       budget: new BotTurnBudget(),
+      clock: this.clock,
       credentialScopes: granted,
     };
     const held = () => this.permissions.heldScopes(owner);

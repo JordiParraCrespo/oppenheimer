@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
-import { loggedStack } from '@oppenheimer/backend-core';
+import { Clock, loggedStack } from '@oppenheimer/backend-core';
 import { BotChannelAsItGoesFactory } from '../../application/channels/bot-channel-as-it-goes.factory';
 import { BotTurnAftermathPolicy } from '../../application/turns/bot-turn-aftermath.policy';
 import { BotTurnContextResolver } from '../../application/turns/bot-turn-context.resolver';
@@ -45,6 +45,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     private readonly writes: TurnWriteFactory,
     private readonly failures: BotTurnFailureReportPolicy,
     private readonly asItGoes: BotChannelAsItGoesFactory,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ turnId, metadata }: RunBotTurnCommand): Promise<void> {
@@ -59,13 +60,14 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     const found = await this.turns.findForRun(turnId);
     if (found.isNone()) return null;
     const turn = found.unwrap();
+    const now = this.clock.now().toDate();
     if (turn.status === 'running') {
-      turn.abandon(new Date());
+      turn.abandon(now);
       await this.close(turn, correlationId);
       return null;
     }
     if (turn.status !== 'queued') return null;
-    turn.start(new Date());
+    turn.start(now);
     // Busy: another turn of the bot runs, and stages this one when it ends.
     if ((await this.turns.claim(turn)) !== 'claimed') return null;
     await this.writes.announce(turn);
@@ -77,9 +79,10 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     const watch = this.cancelWatch.watch(turn.id);
     let scratchDir: string | undefined;
     try {
-      const shape = await this.context.resolve(turn, new Date());
+      const now = this.clock.now().toDate();
+      const shape = await this.context.resolve(turn, now);
       if (!shape) {
-        turn.end('completed', new Date());
+        turn.end('completed', now);
         return;
       }
       scratchDir = await mkdtemp(join(tmpdir(), 'bot-'));
@@ -92,14 +95,13 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
         write,
         saw,
       });
-      transcript.endTurn(new Date(), watch.interruption);
+      transcript.endTurn(this.clock.now().toDate(), watch.interruption);
       this.failures.ended(turn);
       await this.keys.ended(turn, credential);
     } catch (error) {
-      turn.end('failed', new Date(), thrownFailure(error));
+      turn.end('failed', this.clock.now().toDate(), thrownFailure(error));
       if (this.failures.thrown(turn, error)) {
-        const stack = loggedStack(error);
-        this.logger.error({ message: 'A bot turn failed', turnId: turn.id }, stack);
+        this.logger.error({ message: 'A bot turn failed', turnId: turn.id }, loggedStack(error));
       }
     } finally {
       watch.stop();

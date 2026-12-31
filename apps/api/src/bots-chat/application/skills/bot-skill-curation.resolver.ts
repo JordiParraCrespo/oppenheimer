@@ -65,7 +65,7 @@ export class BotSkillCurationResolver {
     const kept = candidates.filter((skill) => !unused.includes(skill));
     const whole = mergeable(kept);
     const merges =
-      whole.length >= 2 ? await this.merges(organizationId, botId, skills, unused, whole) : [];
+      whole.length >= 2 ? await this.merges(organizationId, botId, skills, unused, whole, now) : [];
     if (unused.length === 0 && merges.length === 0) return null;
     return { owner, skills, unused, merges };
   }
@@ -83,8 +83,9 @@ export class BotSkillCurationResolver {
     skills: readonly BotSkillEntity[],
     unused: readonly BotSkillEntity[],
     whole: ReturnType<typeof mergeable>,
+    now: Date,
   ): Promise<CurationMerge[]> {
-    const target = await this.access.ownModel(organizationId, botId, new Date());
+    const target = await this.access.ownModel(organizationId, botId, now);
     if (!target) return [];
     const answer = await this.completions.complete(
       {

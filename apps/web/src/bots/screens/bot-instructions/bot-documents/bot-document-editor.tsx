@@ -11,9 +11,7 @@ import { BOT_DOCUMENT_MAX } from '@oppenheimer/shared/schemas/bot';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DOCUMENT_FILE } from '../../../lib/document-files';
-
-const SAVE_SHORTCUT =
-  typeof navigator !== 'undefined' && /^Mac/.test(navigator.platform) ? '⌘S' : 'Ctrl S';
+import { shortcutLabel } from '../../../lib/shortcut-label';
 
 /**
  * One document's editor: the text in mono, and under it the save row, always
@@ -97,7 +95,7 @@ export function BotDocumentEditor({
           {dirty
             ? t('bots.settings.instructions.unsaved')
             : t('bots.settings.instructions.saved', { revision: document.revision })}
-          {dirty ? <Kbd className="max-sm:hidden">{SAVE_SHORTCUT}</Kbd> : null}
+          {dirty ? <Kbd className="max-sm:hidden">{shortcutLabel('S')}</Kbd> : null}
         </span>
         {dirty ? (
           <Button

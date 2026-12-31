@@ -1,5 +1,6 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
+import { ClockModule } from '@oppenheimer/backend-core';
 import { botShownImagesFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotToolAreaRegistry } from '../../../application/tools/bot-tool-area.registry';
 import { BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
@@ -10,6 +11,7 @@ describe('WebModule', () => {
   // tools within the prompt's list.
   it('contributes each area under its own name', async () => {
     const app = await Test.createTestingModule({
+      imports: [ClockModule],
       providers: [
         ...Reflect.getMetadata(MODULE_METADATA.PROVIDERS, WebModule),
         BotToolAreaRegistry,

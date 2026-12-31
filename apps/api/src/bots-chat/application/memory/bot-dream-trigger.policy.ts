@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import { BOT_DREAM_INTERVAL_MS } from '@oppenheimer/shared';
 import { BOT_REPOSITORY, BOT_SKILL_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
@@ -30,6 +30,7 @@ export class BotDreamTriggerPolicy {
     @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /** Whether a dream was staged; the skill curation, its second half, is asked about either way. */
@@ -46,7 +47,12 @@ export class BotDreamTriggerPolicy {
           }),
       );
       const weight = await this.dreams.weigh(turn.organizationId, turn.botId);
-      if (!shouldDream({ ...weight, learns: bot.unwrap().learnAutomatically }, new Date())) {
+      if (
+        !shouldDream(
+          { ...weight, learns: bot.unwrap().learnAutomatically },
+          this.clock.now().toDate(),
+        )
+      ) {
         return false;
       }
       return await this.dreams.stageDream(

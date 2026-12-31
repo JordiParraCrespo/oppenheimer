@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import { BotsChatTurnNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
@@ -17,6 +17,7 @@ export class CancelBotTurnCommandHandler implements ICommandHandler<CancelBotTur
   constructor(
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, botId, turnId, metadata }: CancelBotTurnCommand): Promise<string> {
@@ -24,12 +25,13 @@ export class CancelBotTurnCommandHandler implements ICommandHandler<CancelBotTur
       await this.turns.findOne(scope, botId, turnId),
       BotsChatTurnNotFoundError,
     );
+    const now = this.clock.now().toDate();
     if (turn.status === 'running') {
-      await this.turns.requestCancel(turn, new Date());
+      await this.turns.requestCancel(turn, now);
       return turn.id;
     }
     if (turn.status !== 'queued') return turn.id;
-    turn.end('cancelled', new Date());
+    turn.end('cancelled', now);
     if (await this.turns.finish(turn, metadata.correlationId)) {
       await this.stream.publish(botId, { type: 'turn', turnId, status: 'cancelled' });
     }

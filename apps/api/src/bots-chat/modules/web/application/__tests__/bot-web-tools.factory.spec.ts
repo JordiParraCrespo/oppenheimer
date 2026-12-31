@@ -4,6 +4,7 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { BotShownImagesResolver } from '../../../../application/messages/bot-shown-images.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import type { BotAttachmentRepositoryPort } from '../../../../database/bot-attachment.repository.port';
@@ -39,6 +40,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });

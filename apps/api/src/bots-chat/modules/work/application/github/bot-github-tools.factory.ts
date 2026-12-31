@@ -156,7 +156,7 @@ export class BotGithubToolsFactory implements BotToolArea {
               promptText('github/tools.repositories-installation-unlisted', {
                 id: installation.id,
                 accountLogin: installation.accountLogin,
-                describeToolFailure: describeToolFailure(error),
+                describeToolFailure: describeToolFailure(error, context),
               }),
             );
           }
@@ -326,7 +326,7 @@ export class BotGithubToolsFactory implements BotToolArea {
         if (detail.status === 'rejected') throw detail.reason;
         return [
           ...describePullRequest(detail.value),
-          ...describeFiles(files),
+          ...describeFiles(files, context),
           ...describeConversation(activity, comments, context),
         ].join('\n');
       },

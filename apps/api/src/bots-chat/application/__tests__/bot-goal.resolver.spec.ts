@@ -17,6 +17,7 @@ import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
@@ -69,6 +70,7 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     botOwnerScopeResolverFake({
       resolve: async () => (options.owner === false ? null : emptyScope('owner-1', 'org-1')),
     }),
+    CALL_CLOCK,
   );
   return { goals, turns, stream, waiting, resolver };
 }
@@ -86,7 +88,7 @@ describe('BotGoalResolver', () => {
       'bot-1',
       `goal:${goal.id}:`,
     );
-    expect(waiting.status).toBe('cancelled');
+    expect(waiting).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
     expect(turns.finish).toHaveBeenCalledWith(waiting, 'c-1');
     expect(stream.publish).toHaveBeenCalledWith('bot-1', {
       type: 'turn',
@@ -124,9 +126,9 @@ describe('BotGoalResolver', () => {
     const goal = open();
     const { goals, waiting, resolver } = setup();
     expect(await resolver.pause(goal, 'no_progress', null)).toBe(true);
-    expect(goal.paused?.reason).toBe('no_progress');
+    expect(goal.paused).toMatchObject({ reason: 'no_progress', at: CALL_AT });
     expect(goals.pause.mock.calls[0][1].event).toMatchObject({ activity: 'paused' });
-    expect(waiting.status).toBe('cancelled');
+    expect(waiting).toMatchObject({ status: 'cancelled', endedAt: CALL_AT });
   });
 
   it('resumes with the owner’s line written beside the claim, then the queued turn', async () => {

@@ -537,8 +537,7 @@
         "label": "Qué mostrar del bot",
         "activity": "Actividad",
         "permissions": "Permisos",
-        "memory": "Memoria",
-        "skills": "Habilidades"
+        "files": "Archivos"
       },
       "state": {
         "working": "Trabajando",
@@ -549,18 +548,11 @@
       "latest": "Lo último",
       "allActivity": "Ver toda la actividad",
       "changePermissions": "Cambiar permisos",
-      "noFacts": "Nada todavía. Dile en el chat algo que deba recordar.",
-      "addedByYou": "Añadido por ti",
-      "learned": "Aprendido por el bot",
-      "openMemory": "Abrir la memoria",
       "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
       "openSkills": "Abrir las habilidades",
       "sessionCount_one": "{{count}} sesión",
       "sessionCount_other": "{{count}} sesiones",
       "sessionCount_many": "{{count}} sesiones",
-      "facts_one": "{{count}} cosa que recuerda",
-      "facts_other": "{{count}} cosas que recuerda",
-      "facts_many": "{{count}} cosas que recuerda",
       "skills_one": "{{count}} habilidad",
       "skills_other": "{{count}} habilidades",
       "skills_many": "{{count}} habilidades",
@@ -575,7 +567,44 @@
       "close": "Cerrar la sesión lateral",
       "openFull": "Abrir en su propia página"
     },
-    "sessionLine_many": "{{count}} sesiones"
+    "sessionLine_many": "{{count}} sesiones",
+    "file": {
+      "title": "Archivos",
+      "instructionsNote": "Reglas para cada tarea · revisión {{revision}}",
+      "loadFailed": "No se han podido cargar los archivos del bot.",
+      "about": {
+        "title": "Sobre este archivo",
+        "soul": "Quién es {{name}} y cómo habla. Lo lee antes de cada respuesta. Esta nota no forma parte del archivo.",
+        "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo."
+      },
+      "save": "Guardar",
+      "more": "Más sobre este archivo",
+      "discard": "Descartar los cambios",
+      "close": "Cerrar el archivo",
+      "hideChat": "Ocultar el chat",
+      "showChat": "Mostrar el chat",
+      "revisions": "Revisiones",
+      "now": "Ahora",
+      "revision": "Revisión {{revision}}",
+      "by": "{{who}} · {{when}}",
+      "revert": "Revertir a esta revisión",
+      "back": "Volver al archivo",
+      "revertDirty": "Vuelve al archivo y guarda o descarta tus cambios antes de revertirlo.",
+      "tooLong_one": "Quita {{count}} carácter para guardar el archivo.",
+      "tooLong_other": "Quita {{count}} caracteres para guardar el archivo.",
+      "style": {
+        "label": "Estilo del texto",
+        "bold": "Negrita",
+        "italic": "Cursiva",
+        "h1": "Título 1",
+        "h2": "Título 2",
+        "h3": "Título 3",
+        "text": "Texto normal",
+        "bullets": "Lista con viñetas",
+        "numbers": "Lista numerada"
+      },
+      "tooLong_many": "Quita {{count}} caracteres para guardar el archivo."
+    }
   },
   "settings": {
     "back": "Volver al chat",

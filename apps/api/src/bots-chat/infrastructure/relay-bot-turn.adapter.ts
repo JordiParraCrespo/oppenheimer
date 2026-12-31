@@ -6,7 +6,7 @@ import {
   HostTurnTransport,
   type ToolAnswer,
 } from '@oppenheimer/backend-agents';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
@@ -42,6 +42,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     private readonly links: LinkRegistryPort,
     @Inject(LINK_STREAMS)
     private readonly streams: LinkStreamsPort,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -86,7 +87,8 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (!link.send(message)) throw new Error('The bot’s home host went offline.');
       sent = true;
       signal.addEventListener('abort', stop, { once: true });
-      const deadline = Time.now()
+      const deadline = this.clock
+        .now()
         .add(Duration.seconds(BOT_HOST_TURN_SECONDS))
         .add(Duration.milliseconds(BOT_HOST_TURN_GRACE_MS));
       for (;;) {
@@ -154,7 +156,8 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (this.links.find(link.hostId) !== link) {
         throw new Error('The link to the bot’s home host dropped during the turn.');
       }
-      if (Time.now().isAfter(deadline)) throw new Error('The host never said the turn ended.');
+      if (this.clock.now().isAfter(deadline))
+        throw new Error('The host never said the turn ended.');
     }
   }
 }

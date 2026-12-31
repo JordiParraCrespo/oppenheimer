@@ -133,6 +133,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
         organized(
           `Marked ${marksOf(call)}`,
           await this.change(call, changeOf(markChange(call)), context),
+          context,
         ),
     });
   }
@@ -180,6 +181,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
         organized(
           'Labels changed',
           await this.change(call, await this.labelChange(call, context), context),
+          context,
         ),
     });
   }
@@ -197,7 +199,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       summarize: async (call, context) =>
         `Archive ${targetCount(call)} in ${describeAccount(await this.connection(call, context))}`,
       run: async (call, context) =>
-        organized('Archived', await this.change(call, ARCHIVE_CHANGE, context)),
+        organized('Archived', await this.change(call, ARCHIVE_CHANGE, context), context),
     });
   }
 
@@ -214,7 +216,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       summarize: async (call, context) =>
         `Move ${targetCount(call)} to Trash in ${describeAccount(await this.connection(call, context))} (Gmail empties Trash after 30 days)`,
       run: async (call, context) =>
-        organized('Moved to Trash', await this.trash(call, true, context)),
+        organized('Moved to Trash', await this.trash(call, true, context), context),
     });
   }
 
@@ -227,7 +229,7 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       }),
       input: threadsOnly,
       run: async (call, context) =>
-        organized('Brought back from Trash', await this.trash(call, false, context)),
+        organized('Brought back from Trash', await this.trash(call, false, context), context),
     });
   }
 
@@ -354,9 +356,13 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
 }
 
 /** An organizing write's answer, carrying the limit that stopped it partway so the turn waits for it. */
-function organized(done: string, outcome: GmailBulkOutcome): BotToolAnswer {
+function organized(
+  done: string,
+  outcome: GmailBulkOutcome,
+  { clock }: BotToolCallContext,
+): BotToolAnswer {
   return {
-    content: `${done}: ${organizeAnswer(outcome, new Date())}`,
+    content: `${done}: ${organizeAnswer(outcome, clock.now().toDate())}`,
     ...(outcome.limited && { rateLimit: outcome.limited }),
   };
 }

@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import type { BotToolCallContext } from '../application/tools/bot-tool.factory';
 import { BotTurnBudget } from '../domain/turns/bot-turn-budget.policy';
+import { CALL_CLOCK } from './call-clock.spec-support';
 
 /** What the specs of GitHub's text share: the turn it is read in, a read's two ends, and the words said over it. */
 
@@ -22,6 +23,7 @@ export function context(): BotToolCallContext {
     timeZone: 'Europe/Madrid',
     permission: 'auto',
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
   };
 }

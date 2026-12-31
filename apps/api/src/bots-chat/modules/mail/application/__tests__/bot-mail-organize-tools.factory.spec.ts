@@ -1,11 +1,16 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Duration } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { OrganizeMailCommand } from '../../../../../mail/commands/organize-mail/organize-mail.command';
 import { TrashMailCommand } from '../../../../../mail/commands/trash-mail/trash-mail.command';
 import { GmailConnectionEntity } from '../../../../../mail/domain/gmail-connection.entity';
-import type { GmailLabel } from '../../../../../mail/infrastructure/gmail-provider.port';
+import type {
+  GmailBulkOutcome,
+  GmailLabel,
+} from '../../../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { FindMailLabelsQuery } from '../../../../../mail/queries/find-mail-labels/find-mail-labels.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -58,6 +63,7 @@ const signal = new AbortController().signal;
 function setup(
   permission: BotToolContext['permission'],
   permissions: BotPermissions = NO_PERMISSIONS,
+  outcome: Partial<GmailBulkOutcome> = {},
 ) {
   const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
     status: 'requested',
@@ -74,6 +80,7 @@ function setup(
     permission,
     permissions,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: null,
     approvals: { request },
   };
@@ -86,7 +93,7 @@ function setup(
   );
   const commands = vi.fn(async (command: unknown) =>
     command instanceof TrashMailCommand || command instanceof OrganizeMailCommand
-      ? { changed: ['t1'], missing: ['gone'] }
+      ? { changed: ['t1'], missing: ['gone'], notReached: [], limited: null, ...outcome }
       : null,
   );
   const tools = new BotMailOrganizeToolsFactory(
@@ -137,6 +144,24 @@ describe('BotMailOrganizeToolsFactory', () => {
 
     await tool('untrash_mail').run({ account: 'Personal', thread_ids: ['t1'] }, { signal });
     expect(commands).toHaveBeenCalledWith(expect.objectContaining({ trash: false }));
+  });
+
+  // What breaks this: a wait counted from another clock than the call's, so the bot tries too soon.
+  it('says how long Gmail asked it to wait when it stopped partway, and what it did not reach', async () => {
+    const { tool } = setup('full', NO_PERMISSIONS, {
+      missing: [],
+      notReached: ['t2'],
+      limited: { system: 'Gmail', resetAt: CALL_CLOCK.now().add(Duration.minutes(2)).toDate() },
+    });
+
+    const result = await tool('untrash_mail').run(
+      { account: 'Personal', thread_ids: ['t1', 't2'] },
+      { signal },
+    );
+
+    expect(result.content).toContain('Brought back from Trash');
+    expect(result.content).toContain('in about 2 min');
+    expect(result.content).toContain('Not reached: t2.');
   });
 
   it('trashes without a card under Full access, which skips every card', async () => {

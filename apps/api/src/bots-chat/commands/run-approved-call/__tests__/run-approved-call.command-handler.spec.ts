@@ -18,6 +18,7 @@ import {
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotApprovedCallResolver } from '../../../application/approvals/bot-approved-call.resolver';
 import {
   type BotToolArea,
@@ -159,6 +160,7 @@ function setup(
       }),
       approvals,
       cards,
+      CALL_CLOCK,
     ),
   );
   const execute = () =>

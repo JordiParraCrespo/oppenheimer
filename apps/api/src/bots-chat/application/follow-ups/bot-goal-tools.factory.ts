@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import {
   BOT_GOAL_IDLE_TURNS,
   BOT_GOAL_OBJECTIVE_MAX,
@@ -34,6 +35,7 @@ export class BotGoalToolsFactory implements BotToolArea {
   constructor(
     @Inject(BOT_GOAL_REPOSITORY) private readonly goals: BotGoalRepositoryPort,
     private readonly goalsOf: BotGoalResolver,
+    private readonly clock: Clock,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -96,7 +98,7 @@ export class BotGoalToolsFactory implements BotToolArea {
         if (!goal) return 'You have no goal to end.';
         const ownTurn = context.origin === 'goal' || goal.originTurnId === context.turnId;
         if (input.outcome === 'blocked') {
-          goal.pause('blocked', input.reason, new Date());
+          goal.pause('blocked', input.reason, this.clock.now().toDate());
           if (!(await this.goals.pause(goal, goalPauseLine(goal, 'paused')))) {
             return promptText('goals/tools.end-goal-goal-changed-meanwhile');
           }

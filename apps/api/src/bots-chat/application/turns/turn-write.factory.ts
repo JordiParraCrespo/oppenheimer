@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { BOT_MESSAGE_REPOSITORY, BOT_STREAM } from '../../bots-chat.di-tokens';
 import {
   type BotMessageRepositoryPort,
@@ -33,6 +34,7 @@ export class TurnWriteFactory {
   constructor(
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -90,7 +92,7 @@ export class TurnWriteFactory {
       case 'insert':
         return this.messages.insert(write.message);
       case 'steer':
-        return this.messages.placeSteer(turn, write, new Date());
+        return this.messages.placeSteer(turn, write, this.clock.now().toDate());
       case 'steps':
         try {
           return await this.messages.saveSteps(write.message);

@@ -1,0 +1,53 @@
+/**
+ * The `bot-dreams` worker: a provider that refused for rate delays the job
+ * until the reset, without spending an attempt; any other failure goes back to
+ * the queue's retries.
+ */
+
+import { Duration } from '@oppenheimer/backend-core';
+import { LlmRateLimitError } from '@oppenheimer/backend-llm';
+import { DelayedError, Job } from 'bullmq';
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { queueFake } from '../../../__tests__/store-fakes.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
+import { DREAM_BOT_MEMORY_JOB } from '../../database/bot-memory-dream.repository';
+import { BotDreamsProcessor } from '../bot-dreams.processor';
+
+/** The worker on a command that fails with this. */
+function refusedWith(error: Error) {
+  const job = Object.assign(
+    new Job(
+      queueFake({}),
+      DREAM_BOT_MEMORY_JOB,
+      { organizationId: 'org-1', botId: 'bot-1' },
+      {},
+      'job-1',
+    ),
+    { moveToDelayed: vi.fn<Job['moveToDelayed']>(async () => undefined) },
+  );
+  const commands = commandBusFake(async () => {
+    throw error;
+  });
+  return { job, run: () => new BotDreamsProcessor(commands, CALL_CLOCK).process(job, 'token-1') };
+}
+
+describe('BotDreamsProcessor', () => {
+  const reset = CALL_CLOCK.now().add(Duration.minutes(5)).toDate();
+  const aMinuteOn = CALL_CLOCK.now().add(Duration.minutes(1)).toDate();
+
+  // What breaks this: a rate limit spending the job's attempts, and the dream lost.
+  it.each([
+    ['the reset the provider named', reset, reset],
+    ['a minute on when it named none', null, aMinuteOn],
+  ])('delays a job refused for rate until %s', async (_until, resetAt, expected) => {
+    const { job, run } = refusedWith(new LlmRateLimitError('anthropic', '429', resetAt));
+    await expect(run()).rejects.toBeInstanceOf(DelayedError);
+    expect(job.moveToDelayed).toHaveBeenCalledWith(expected.getTime(), 'token-1');
+  });
+
+  it('hands any other failure back to the queue’s retries', async () => {
+    const { job, run } = refusedWith(new Error('model unavailable'));
+    await expect(run()).rejects.toThrow('model unavailable');
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+});

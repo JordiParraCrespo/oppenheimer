@@ -128,7 +128,7 @@ export class BotSessionStartResolver {
       throw new BotToolRefusal(
         promptText('sessions/tools.sessions-start-task-unreadable', {
           taskId,
-          reason: describeToolFailure(error),
+          reason: describeToolFailure(error, context),
         }),
       );
     });
@@ -173,7 +173,7 @@ export class BotSessionStartResolver {
           );
           return { line: cloudBatchLine(number, each.input, sessionId, session), watched };
         } catch (error) {
-          const reason = describeToolFailure(error);
+          const reason = describeToolFailure(error, context);
           return { line: cloudBatchFailedLine(number, each.input, reason), watched: null };
         }
       }),
@@ -213,7 +213,7 @@ export class BotSessionStartResolver {
       const misfit = cloudFieldRefusal(input);
       if (misfit) throw refused(misfit);
       const project = await projectOf(input.project_id).catch((error: unknown) => {
-        throw refused(describeToolFailure(error));
+        throw refused(describeToolFailure(error, context));
       });
       const plan = planCloudSession(input, project, context.homeHostId);
       if ('refusal' in plan) throw refused(plan.refusal);
@@ -334,7 +334,7 @@ export class BotSessionStartResolver {
     } catch (error) {
       return ` ${promptText('sessions/tools.sessions-start-task-not-linked', {
         taskId,
-        reason: describeToolFailure(error),
+        reason: describeToolFailure(error, context),
       })}`;
     }
   }

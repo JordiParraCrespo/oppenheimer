@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
@@ -36,6 +37,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
     private readonly ending: BotFollowUpResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ job, metadata }: WakeOnFollowUpCommand): Promise<void> {
@@ -75,7 +77,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     metadata: WakeOnFollowUpCommand['metadata'],
   ): Promise<boolean> {
     if (action === 'expire') {
-      followUp.expire(new Date());
+      followUp.expire(this.clock.now().toDate());
       if (!(await this.followUps.write(followUp, null, metadata.correlationId))) return false;
     }
     if (action === 'expire' || action === 'requeue_expiry') {
@@ -88,7 +90,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
       return true;
     }
     if (action === 'look') {
-      const next = nextFollowUpJob(followUp, job.step, new Date());
+      const next = nextFollowUpJob(followUp, job.step, this.clock.now().toDate());
       followUp.claimLook(next.at);
       if (!(await this.followUps.write(followUp, next, metadata.correlationId))) return false;
     }

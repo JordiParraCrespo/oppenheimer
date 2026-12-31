@@ -1,4 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotQuestionDecisionResolver } from '../../application/questions/bot-question-decision.resolver';
 import { DismissBotQuestionCommand } from './dismiss-bot-question.command';
 
@@ -11,7 +12,10 @@ import { DismissBotQuestionCommand } from './dismiss-bot-question.command';
 export class DismissBotQuestionCommandHandler
   implements ICommandHandler<DismissBotQuestionCommand, string>
 {
-  constructor(private readonly decisions: BotQuestionDecisionResolver) {}
+  constructor(
+    private readonly decisions: BotQuestionDecisionResolver,
+    private readonly clock: Clock,
+  ) {}
 
   execute(command: DismissBotQuestionCommand): Promise<string> {
     const { scope, botId, questionId, note, deciderName, credentialScopes } = command;
@@ -24,7 +28,8 @@ export class DismissBotQuestionCommandHandler
         credentialScopes,
         correlationId: command.metadata.correlationId,
       },
-      (question) => question.dismiss(scope.userId, new Date(), note, credentialScopes),
+      (question) =>
+        question.dismiss(scope.userId, this.clock.now().toDate(), note, credentialScopes),
     );
   }
 }

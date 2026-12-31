@@ -4,7 +4,7 @@ import {
   FakeBotEngine,
   type FakeScriptEvent,
 } from '@oppenheimer/backend-agents';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type Clock, Duration, FakeClock } from '@oppenheimer/backend-core';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { None, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
@@ -18,6 +18,7 @@ import {
   botChannelReplyResolverFake,
   botTurnAftermathPolicyFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/channels/bot-channel-as-it-goes.factory';
 import { BotSteeringFactory } from '../../../application/turns/bot-steering.factory';
 import type { BotTurnContextResolver } from '../../../application/turns/bot-turn-context.resolver';
@@ -90,8 +91,11 @@ function setup(
     takesSteers?: boolean;
     /** The provider's keys, in the order a turn tries them; one unless said. */
     keys?: string[];
+    /** The time as the turn reads it; one that stands still unless said. */
+    clock?: Clock;
   } = {},
 ) {
+  const { clock = CALL_CLOCK } = options;
   const keys = options.keys ?? ['key'];
   let current = 0;
   const credentialOf = (index: number) => ({ apiKey: keys[index], keyId: `id-${keys[index]}` });
@@ -143,7 +147,7 @@ function setup(
     subscribe: vi.fn(),
   } satisfies BotStreamPort;
   const context = {
-    resolve: vi.fn(async () => {
+    resolve: vi.fn(async (_turn: BotTurnEntity, _now: Date) => {
       if (options.resolve) throw options.resolve;
       if (options.nothingToSay) return null;
       return {
@@ -177,10 +181,12 @@ function setup(
       turnCredentialsFake(credentials),
       contexts,
       new BotSteeringFactory(botTurnRepositoryFake(turns)),
+      clock,
     ),
-    new TurnWriteFactory(botMessageRepositoryFake(messages), stream),
+    new TurnWriteFactory(botMessageRepositoryFake(messages), stream, clock),
     new BotTurnFailureReportPolicy(reporter),
     new BotChannelAsItGoesFactory(botChannelReplyResolverFake()),
+    clock,
   );
   return { handler, turns, messages, stream, summaries, heard, context, reporter, credentials };
 }
@@ -199,29 +205,38 @@ describe('RunBotTurnCommandHandler', () => {
   // What breaks this: a workspace with a second key still sees "out of credit" and no answer.
   it('runs the turn again on the next key when the first is out of credit, saying nothing of it', async () => {
     const turn = queued();
+    const clock = new FakeClock(CALL_CLOCK.now());
+    const refusedAt = clock.now().add(Duration.minutes(1)).toDate();
+    const answeredAt = clock.now().add(Duration.minutes(2)).toDate();
     const { handler, messages, credentials, context } = setup(
       turn,
-      (request) =>
-        request.apiKey === 'spent'
+      (request) => {
+        // Each attempt takes the provider a minute.
+        clock.advance(Duration.minutes(1));
+        return request.apiKey === 'spent'
           ? [outOfCredit]
           : [
               { type: 'text.done', text: 'Hello' },
               { type: 'done', reason: 'completed' },
-            ],
-      { keys: ['spent', 'fresh'] },
+            ];
+      },
+      { keys: ['spent', 'fresh'], clock },
     );
     await run(handler, turn.id);
     expect(credentials.spent).toHaveBeenCalledWith(
       turn.organizationId,
       'glm',
       { apiKey: 'spent', keyId: 'id-spent' },
-      expect.any(Date),
+      refusedAt,
     );
     // Read afresh, so the turn's reviewers and subagents run on the new key too.
-    expect(context.resolve).toHaveBeenCalledTimes(2);
+    expect(context.resolve.mock.calls).toEqual([
+      [turn, CALL_AT],
+      [turn, refusedAt],
+    ]);
     expect(messages.insert).toHaveBeenCalledTimes(1);
     expect(messages.insert).toHaveBeenCalledWith(expect.objectContaining({ content: 'Hello' }));
-    expect(turn).toMatchObject({ status: 'completed' });
+    expect(turn).toMatchObject({ status: 'completed', startedAt: CALL_AT, endedAt: answeredAt });
     expect(credentials.worked).toHaveBeenCalledWith(turn.organizationId, 'glm', {
       apiKey: 'fresh',
       keyId: 'id-fresh',
@@ -301,7 +316,7 @@ describe('RunBotTurnCommandHandler', () => {
     await run(handler, turn.id);
     expect(engine).not.toHaveBeenCalled();
     expect(messages.insert).not.toHaveBeenCalled();
-    expect(turn).toMatchObject({ status: 'completed' });
+    expect(turn).toMatchObject({ status: 'completed', endedAt: CALL_AT });
     expect(summaries.afterTurn).toHaveBeenCalledWith(turn, expect.any(String));
   });
 
@@ -419,7 +434,7 @@ describe('RunBotTurnCommandHandler', () => {
     const { handler, turns } = setup(turn, script);
     await run(handler, turn.id);
     expect(script).not.toHaveBeenCalled();
-    expect(turn).toMatchObject({ status: 'failed' });
+    expect(turn).toMatchObject({ status: 'failed', endedAt: CALL_AT });
     expect(turn.error).toMatch(/interrupted/);
     expect(turns.finish).toHaveBeenCalledTimes(1);
   });
@@ -475,7 +490,11 @@ describe('RunBotTurnCommandHandler', () => {
     const reset = new Error('connection reset');
     const { handler, turns, reporter } = setup(turn, () => [], { resolve: reset });
     await run(handler, turn.id);
-    expect(turn).toMatchObject({ status: 'failed', error: 'connection reset' });
+    expect(turn).toMatchObject({
+      status: 'failed',
+      error: 'connection reset',
+      endedAt: CALL_AT,
+    });
     expect(turns.finish).toHaveBeenCalledWith(turn, expect.any(String));
     expect(reporter.reports).toEqual([
       { error: reset, context: expect.objectContaining({ level: 'error' }) },
