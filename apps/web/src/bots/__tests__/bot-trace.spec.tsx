@@ -61,6 +61,24 @@ describe('BotTrace', () => {
     expect(within(other).queryByRole('link')).toBeNull();
   });
 
+  // What breaks this: a prompt to a session cut short to make room for a second
+  // way into it, beside the line that already names it.
+  it('leaves the whole line to a prompt to a session it was given', () => {
+    render(
+      <BotTrace
+        steps={[
+          step('a', {
+            name: 'send_to_session',
+            input: { text: 'Go on', session_id: SESSION },
+            sessionId: SESSION,
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText('Go on')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('folds calls made together into one line that opens to a row each', () => {
     render(<BotTrace steps={[step('a'), step('b', { isError: true }), step('c')]} />);
     const summary = screen.getByRole('button', { name: /common\.chat\.tools\.group\.tools/ });

@@ -120,6 +120,9 @@ describe('goalDecision', () => {
       reason: 'usage_limit',
     });
     expect(goalDecision(goal(), own('failed', 'loop'))).toMatchObject({ reason: 'blocked' });
+    expect(goalDecision(goal(), own('failed', 'host_blocked'))).toMatchObject({
+      reason: 'blocked',
+    });
     expect(goalDecision(goal(), own('failed', 'refused'))).toMatchObject({ reason: 'failed' });
   });
 

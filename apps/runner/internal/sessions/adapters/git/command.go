@@ -65,7 +65,7 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"GCM_INTERACTIVE=never",
-		// git's words are read here (needsCredential, Ensure) and it answers
+		// git's words are read in this package (needsCredential) and it answers
 		// in the person's language. LANGUAGE is the messages alone: LC_ALL
 		// would also take UTF-8 away from the hooks and filters git runs.
 		"LANGUAGE=C",

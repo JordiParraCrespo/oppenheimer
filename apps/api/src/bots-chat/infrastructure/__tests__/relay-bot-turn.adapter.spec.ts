@@ -8,6 +8,7 @@ import type {
   HostTurnTools,
   ToolAnswer,
 } from '@oppenheimer/backend-agents';
+import { HostShellBlockedError } from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_OUTPUT_LINE_MAX_CHARS,
@@ -127,6 +128,20 @@ describe('RelayBotTurnAdapter', () => {
       detail: 'This host runs commands only in full mode.',
     });
     await expect(run).rejects.toThrow('This host runs commands only in full mode.');
+    await expect(run).rejects.toBeInstanceOf(HostShellBlockedError);
+  });
+
+  it('does not say another refusal is the host blocking the shell', async () => {
+    const { adapter, link, streams } = harness();
+    const run = collect(adapter.start(START, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    streams.deliver(HOST, {
+      type: 'command.failed',
+      commandId: sentTurn(link).commandId,
+      code: 'BOTTURN_002',
+    });
+    await expect(run).rejects.toThrow('The host refused the turn (BOTTURN_002).');
+    await expect(run).rejects.not.toBeInstanceOf(HostShellBlockedError);
   });
 
   it('refuses an offline host and a runner without bot.turn, sending nothing', async () => {

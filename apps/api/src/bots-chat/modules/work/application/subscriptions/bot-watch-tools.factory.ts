@@ -188,7 +188,10 @@ export class BotWatchToolsFactory implements BotToolArea {
             promptText('sessions/tools-watch.wait-for-session-have-waited-times'),
           );
         }
-        return this.waits.wait(context, input.session_id, input.seconds, signal);
+        return {
+          content: await this.waits.wait(context, input.session_id, input.seconds, signal),
+          sessionId: input.session_id,
+        };
       },
     });
   }

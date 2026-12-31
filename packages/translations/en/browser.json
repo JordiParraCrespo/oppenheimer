@@ -2148,9 +2148,11 @@
         "loop": "This turn kept repeating calls that changed nothing, so it stopped. Sending it again won't help: say what to do differently.",
         "adrift": "This turn made 50 tool calls without saying anything, so it stopped. Sending it again won't help: narrow the task or say what to do next.",
         "interrupted": "This turn was interrupted before it finished. Sending it again runs it.",
-        "storage": "We could not save this turn, so it stopped: the fault is ours, not {{provider}}'s. Try again in a moment."
+        "storage": "We could not save this turn, so it stopped: the fault is ours, not {{provider}}'s. Try again in a moment.",
+        "host_blocked": "This bot's home host doesn't give bots a full shell, so the turn never started. Sending it again won't help until that host allows it, or the bot works in Oppenheimer."
       },
       "openProviders": "Open Model providers",
+      "openHomeHost": "Open Home host",
       "errorDetails": "Show details",
       "errorLess": "Show less",
       "retry": "Retry",
@@ -5105,6 +5107,7 @@
           "adrift": "adrift",
           "interrupted": "interrupted",
           "storage": "could not save",
+          "host_blocked": "host blocked it",
           "other": "other"
         },
         "fixes": {
@@ -5121,6 +5124,7 @@
           "adrift": "The bot kept calling tools without saying anything. Narrow the task or say what to do next.",
           "interrupted": "The worker running it stopped. Send it again.",
           "storage": "We could not save what the turn did. Send it again.",
+          "host_blocked": "The bot's home host does not give bots a full shell. Run runner exec mode full there, or have the bot work in Oppenheimer.",
           "other": "No known cause. The turn's own line in the chat says more."
         },
         "none": "No bot turn ended in this range."

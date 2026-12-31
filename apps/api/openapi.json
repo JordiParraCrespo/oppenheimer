@@ -50585,6 +50585,7 @@
               "adrift",
               "interrupted",
               "storage",
+              "host_blocked",
               "other",
               null
             ],
@@ -51065,7 +51066,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The session the call started (`sessions_start`); null for any other call.",
+            "description": "The session the call started, showed, wrote to, answered or waited on; null for any other call, one still running and one that failed.",
             "nullable": true
           },
           "subagents": {
@@ -51254,7 +51255,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The session the approved call started; null when it started none.",
+            "description": "The session the approved call started, wrote to or answered; null for any other call, and until it has run.",
             "nullable": true
           },
           "approvalId": {
@@ -52162,6 +52163,7 @@
               "adrift",
               "interrupted",
               "storage",
+              "host_blocked",
               "other",
               null
             ],
@@ -53251,7 +53253,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The session the call started when it ran on a yes; null before, and when it started none.",
+            "description": "The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.",
             "nullable": true
           }
         },

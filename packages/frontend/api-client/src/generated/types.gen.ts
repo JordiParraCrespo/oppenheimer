@@ -5550,7 +5550,7 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'host_blocked' | 'other' | null;
     turns: number;
 };
 
@@ -5708,7 +5708,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`sessions_start`); null for any other call.
+     * The session the call started, showed, wrote to, answered or waited on; null for any other call, one still running and one that failed.
      */
     sessionId: string | null;
     /**
@@ -5805,7 +5805,7 @@ export type BotApprovalEventResponseDto = {
      */
     summary: string;
     /**
-     * The session the approved call started; null when it started none.
+     * The session the approved call started, wrote to or answered; null for any other call, and until it has run.
      */
     sessionId: string | null;
     /**
@@ -6207,7 +6207,7 @@ export type BotTurnResponseDto = {
     /**
      * What kind of failure it was, so a client can say whether sending it again can help; null unless it failed.
      */
-    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
+    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'host_blocked' | 'other' | null;
     inputTokens: number;
     outputTokens: number;
     /**
@@ -6717,7 +6717,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     botName: string;
     /**
-     * The session the call started when it ran on a yes; null before, and when it started none.
+     * The session the call started, wrote to or answered when it ran on a yes; null before, and when it reached none.
      */
     sessionId: string | null;
 };

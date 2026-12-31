@@ -1,5 +1,7 @@
 'use client';
 
+import { mergeProps } from '@base-ui/react/merge-props';
+import { useRender } from '@base-ui/react/use-render';
 import { AlertCircleIcon, AlertTriangleIcon, XIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -135,27 +137,32 @@ function ChatErrorBanner({
  * A 26px action in a banner or notice. `quiet` is a bare text button (Show
  * details, Copy error); `outline` the hairline one (Change model, Check
  * setup); `danger` the recovery that resumes the failed work (Continue
- * task), outlined in red.
+ * task), outlined in red. One that goes somewhere is a link: `render` it as one.
  */
 function ChatErrorAction({
   variant = 'outline',
   className,
+  render,
   ...props
-}: Omit<React.ComponentProps<'button'>, 'type'> & { variant?: 'quiet' | 'outline' | 'danger' }) {
-  return (
-    <button
-      type="button"
-      data-slot="chat-error-action"
-      className={cn(
-        'inline-flex h-6.5 shrink-0 items-center gap-1 rounded-pill text-[12.5px] outline-none transition-colors duration-fast focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.25',
-        variant === 'quiet' && 'px-2 text-fg-muted hover:bg-hover-surface',
-        variant === 'outline' && 'border border-border px-2.5 text-fg hover:bg-hover-surface',
-        variant === 'danger' && 'border border-danger px-2.5 text-danger hover:bg-danger-surface',
-        className,
-      )}
-      {...props}
-    />
-  );
+}: Omit<useRender.ComponentProps<'button'>, 'type'> & { variant?: 'quiet' | 'outline' | 'danger' }) {
+  return useRender({
+    defaultTagName: 'button',
+    props: mergeProps<'button'>(
+      {
+        ...(render ? {} : { type: 'button' }),
+        className: cn(
+          'inline-flex h-6.5 shrink-0 items-center gap-1 rounded-pill text-[12.5px] outline-none transition-colors duration-fast focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.25',
+          variant === 'quiet' && 'px-2 text-fg-muted hover:bg-hover-surface',
+          variant === 'outline' && 'border border-border px-2.5 text-fg hover:bg-hover-surface',
+          variant === 'danger' && 'border border-danger px-2.5 text-danger hover:bg-danger-surface',
+          className,
+        ),
+      },
+      props,
+    ),
+    render,
+    state: { slot: 'chat-error-action' },
+  });
 }
 
 /**

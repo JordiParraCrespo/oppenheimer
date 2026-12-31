@@ -143,6 +143,9 @@ export function BotTranscript({
                     ))
                   ) : (
                     <BotTurn
+                      homeHostLink={
+                        <Link to="/bots/$botId/settings/home-host" params={{ botId }} />
+                      }
                       block={block}
                       live={live.text[block.turnId]}
                       current={block.turnId === current && block !== lineBelow}

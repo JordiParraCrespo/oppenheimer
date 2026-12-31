@@ -313,12 +313,14 @@ export async function insertPendingBotApproval(
 
 /**
  * A bot's turn that made tool calls, written straight into the tables: a
- * finished turn and its activity line holding `steps`, so a spec about what the
- * chat draws under a call (a saved draft's card) needs no model. One statement.
+ * finished turn and its activity line holding `steps`, then what the bot `says`
+ * of them, if anything, so a spec about what the chat draws for a call (a saved
+ * draft's card, a session's line) needs no model. One statement.
  */
 export async function insertBotActivity(
   botId: string,
   steps: Record<string, unknown>[],
+  says: string | null = null,
 ): Promise<void> {
   await query(
     `WITH bot AS (SELECT "organizationId" FROM bot WHERE id = $1),
@@ -333,9 +335,13 @@ export async function insertBotActivity(
               FROM bot
             RETURNING id, "organizationId"
           )
-     INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, steps, position)
-     SELECT turn."organizationId", $1, $1, turn.id, 'activity', $2::jsonb, 0 FROM turn`,
-    [botId, JSON.stringify(steps)],
+     INSERT INTO bot_message ("organizationId", "botId", "conversationId", "turnId", role, content, steps, position)
+     SELECT turn."organizationId", $1, $1, turn.id, line.role, line.content, line.steps, line.position
+       FROM turn,
+            LATERAL (VALUES ('activity', '', $2::jsonb, 0), ('assistant', $3, '[]'::jsonb, 1))
+              AS line (role, content, steps, position)
+      WHERE line.content IS NOT NULL`,
+    [botId, JSON.stringify(steps), says],
   );
 }
 

@@ -1,4 +1,4 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import { BOT_MESSAGE_ROLES } from '@oppenheimer/shared';
 import {
   Check,
@@ -10,7 +10,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { BOT_WORD_ROLES } from '../../bots/domain/bot-words.policy';
-import { sqlList } from '../../config/sql-list';
 
 /** One thing a bot's chat draws (`1791001800000-AddBotTurns`). */
 @Entity('bot_message')
