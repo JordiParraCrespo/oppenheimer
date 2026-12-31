@@ -16,7 +16,6 @@ import { BotSteerMessage } from './bot-steer-message';
 export function BotAnswerMessage({
   message,
   live,
-  named,
   images,
   onReact,
   describeCommand,
@@ -24,15 +23,13 @@ export function BotAnswerMessage({
   message: BotMessageEntity;
   /** The turn is still running, so a call with no output yet is in flight. */
   live: boolean;
-  /** The sessions the turn's own line already names. */
-  named?: readonly string[];
   images: (attachments: readonly BotAttachment[]) => ReactNode;
   onReact?: (messageId: string, emoji: string | null) => void;
   describeCommand?: (command: string) => string | undefined;
 }) {
   const locale = useLocale();
   if (message.role === 'activity') {
-    return <BotActivity steps={message.steps} live={live} named={named} />;
+    return <BotActivity steps={message.steps} live={live} />;
   }
   if (message.role === 'event') return <BotEventLine message={message} />;
   if (message.role === 'user') {

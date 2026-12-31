@@ -1533,7 +1533,12 @@ describe('BotSessionToolsFactory', () => {
 
   it('asks before prompting a session, the card naming the session and the words', async () => {
     const { commandBus, approvals, call, session } = setup('auto');
-    await call('send_to_session', { session_id: session.id, text: 'Now run the tests' });
+    const result = await call('send_to_session', {
+      session_id: session.id,
+      text: 'Now run the tests',
+    });
+    // Only on a card: nothing reached the session, so the chat names none.
+    expect(result.data?.sessionId).toBeUndefined();
     expect(approvals.request.mock.calls[0][0]).toMatchObject({
       tool: 'send_to_session',
       summary: 'Tell the session "Fix login": Now run the tests',
@@ -1560,6 +1565,8 @@ describe('BotSessionToolsFactory', () => {
       undefined,
     );
     expect(result.content).toContain('You follow its task.');
+    // What breaks this: words about a session with no line in the chat saying which.
+    expect(result.data?.sessionId).toBe(session.id);
     // Where the log stood once the prompt was in, so the next read starts after it.
     expect(result.content).toContain('sessions_read with after_seq 7 reads only what followed');
   });
@@ -1587,7 +1594,12 @@ describe('BotSessionToolsFactory', () => {
 
   it('answers through the sessions’ own command, in the owner’s scope', async () => {
     const { commandBus, call, session } = setup('full');
-    await call('answer_session', { session_id: session.id, decision_id: 'perm-1', option: 0 });
+    const result = await call('answer_session', {
+      session_id: session.id,
+      decision_id: 'perm-1',
+      option: 0,
+    });
+    expect(result.data?.sessionId).toBe(session.id);
     const command = commandBus.execute.mock.calls[0][0] as AnswerSessionDecisionCommand;
     expect(command).toBeInstanceOf(AnswerSessionDecisionCommand);
     expect(command).toMatchObject({

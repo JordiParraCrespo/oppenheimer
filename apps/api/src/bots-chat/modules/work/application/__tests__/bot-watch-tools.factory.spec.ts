@@ -435,6 +435,8 @@ describe('wait_for_session', () => {
     const { call, queries } = setup({ read: liveSession('completed') });
     const result = await call('wait_for_session', { session_id: SESSION, seconds: 30 });
     expect(result.content).toMatch(/finished its task \(after 0s\)/);
+    // The chat names the session over what the bot says it heard.
+    expect(result.data?.sessionId).toBe(SESSION);
     expect(queries.execute).toHaveBeenCalledTimes(1);
     expect(queries.execute.mock.calls[0][0]).toMatchObject({ scope: owner, sessionId: SESSION });
   });

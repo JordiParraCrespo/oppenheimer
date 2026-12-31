@@ -125,7 +125,8 @@ describe('a settled week, replayed', () => {
       '  ! bots.chat.failure.credential{"provider":"Anthropic"} 401 invalid x-api-key bots.chat.openProviders',
     ]);
     expect(chat.streamUrl).toBe('http://api.test/api/v1/bots/bot-release/stream');
-    expect(chat.strays).toEqual([]);
+    // The one read beside the chat's own: the session it names over the bot's words.
+    expect(chat.strays).toEqual(['http://api.test/api/v1/sessions/sess-42']);
   });
 
   it('folds reads made together into one Explored line, the same thing named once, that opens to each in the order they ran', async () => {
@@ -144,11 +145,12 @@ describe('a settled week, replayed', () => {
     expect(screen.queryByText(/## Release/)).toBeNull();
   });
 
-  it('links the session an approved call started, from the approval and from its step', async () => {
+  it('links the session an approved call started, from the approval, its step and the line over what the bot says', async () => {
     await replayBotChat(releaseWeek);
 
     const links = screen.getAllByRole('link', { name: 'bots.chat.openSession' });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/sessions/sess-42',
       '/sessions/sess-42',
       '/sessions/sess-42',
     ]);

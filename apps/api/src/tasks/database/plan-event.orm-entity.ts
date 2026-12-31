@@ -1,11 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import {
   PLAN_MILESTONE_EVENT_KINDS,
   PLAN_TASK_EVENT_KINDS,
   type PlanEventKind,
 } from '@oppenheimer/shared';
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import { sqlList } from '../../config/sql-list';
 
 /**
  * One change worth logging on Plan, of a task or a milestone, and who made it;

@@ -223,11 +223,12 @@ export type BotToolRunContext = BotToolCallContext &
   Partial<Pick<ApprovedCallContext, 'approvalId' | 'startWrite'>> & { callId?: string };
 
 /**
- * A tool's answer with the session its call started, apart from its words:
- * the chat links to the session from this, never from the words.
+ * A tool's answer with the session its call reached, apart from its words:
+ * the chat names and opens the session from this, never from the words.
  */
 export interface BotToolAnswer {
   content: string;
+  /** The session it started, showed, wrote to, answered or waited on. One it only read about is not reached. */
   sessionId?: string;
   /** The children a `delegate` call ran, for the chat to show under its line. */
   subagents?: readonly BotSubagentRun[];
@@ -265,7 +266,7 @@ export const notDone = (content: string, reason: string): BotToolAnswer => ({
 /** Why a card was not put up, for the person's chat: one of the bot's is up already. */
 export const CARD_WAITING = 'Another card is still waiting for an answer';
 
-/** What a call ended with: the words the model reads, and the session it started, if any. */
+/** What a call ended with: the words the model reads, and the session it reached, if any. */
 export interface BotToolResult {
   content: string;
   isError: boolean;
@@ -390,7 +391,7 @@ export interface BotToolSpec<Input extends z.ZodType> {
   ): Promise<z.output<Input>> | z.output<Input>;
   /**
    * Answers labelled text, ids inline, or a `BotToolAnswer` when the call
-   * started a session; a throw becomes an error result the model reads.
+   * reached a session; a throw becomes an error result the model reads.
    * `context.approvalId` is set when it carries out an approval;
    * `context.callId` is the call's id in the turn, when the engine names it.
    */

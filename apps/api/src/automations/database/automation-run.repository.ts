@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { OutboxService, sqlList } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import {
   AUTOMATION_PLACES,
@@ -12,7 +12,6 @@ import {
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
-import { sqlList } from '../../config/sql-list';
 import { RUNNING_SESSION_STATES } from '../../sessions/domain/session-state.policy';
 import {
   LIVE_TURN_STATES,

@@ -24,6 +24,7 @@ import {
 } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
+import { SessionTarget } from './session-target/session-target';
 
 const PLAN_MARK = { completed: '✓', in_progress: '→', pending: '○' } as const;
 
@@ -118,7 +119,8 @@ export const STEP_VIEWS: { [K in Kind]: StepView<K> } = {
       return looksAround(step) ? <FileText /> : <Wrench />;
     },
     title: (_t, action) => action.label,
-    target: (action) => action.target,
+    target: (action) =>
+      action.sessionId ? <SessionTarget sessionId={action.sessionId} /> : action.target,
     detail: rawDetail,
   },
 };

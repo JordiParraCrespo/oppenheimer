@@ -19,8 +19,17 @@ export type ToolAction =
   | { kind: 'plan' }
   /** Subagents run in parallel (`delegate`); `tasks` is how many it handed out. */
   | { kind: 'delegate'; tasks: number }
-  /** Any other tool, by its name in words ("Read document") and what it was given; `connected` when it is a connected app's. */
-  | { kind: 'tool'; label: string; target: string | undefined; connected: boolean };
+  /**
+   * Any other tool, by its name in words ("Read document") and what it was given; `connected` when
+   * it is a connected app's. `sessionId` is set when what it was given is a session, to name it by.
+   */
+  | {
+      kind: 'tool';
+      label: string;
+      target: string | undefined;
+      sessionId?: string;
+      connected: boolean;
+    };
 
 /**
  * What a call did, read from the shared classification of its tool
@@ -50,7 +59,16 @@ export function toolAction(step: Pick<BotToolStep, 'name' | 'input'>): ToolActio
         tasks: Array.isArray(step.input.tasks) ? step.input.tasks.length : 0,
       };
     default:
-      return { kind: 'tool', label: call.label, target, connected: call.kind === 'mcp' };
+      return {
+        kind: 'tool',
+        label: call.label,
+        target,
+        // A connected app's `session_id` is its own, not one of ours.
+        ...(call.kind !== 'mcp' && target !== undefined && target === step.input.session_id
+          ? { sessionId: target }
+          : {}),
+        connected: call.kind === 'mcp',
+      };
   }
 }
 
@@ -66,7 +84,25 @@ export function runningStep(answer: readonly BotMessageEntity[]): BotToolStep | 
   return [...steps].reverse().find((step) => step.output === null);
 }
 
-/** The sessions these calls started or pointed at, each once, in the order the calls ran. */
+/** The sessions these calls reached, each once, in the order the calls ran. */
 export function sessionsOf(steps: readonly Pick<BotToolStep, 'sessionId'>[]): string[] {
   return [...new Set(steps.flatMap((step) => step.sessionId ?? []))];
+}
+
+/** The tools that exchange something with a session already there. */
+const EXCHANGES: ReadonlySet<string> = new Set([
+  'send_to_session',
+  'answer_session',
+  'type_in_terminal',
+  'wait_for_session',
+]);
+
+/**
+ * The session a call's own line opens, and its approval's: one it started or
+ * showed. A call that exchanged something with a session keeps the room for
+ * what it said; the line over the bot's next words opens that one
+ * (`sessionThreads`).
+ */
+export function sessionToOpen(tool: string, sessionId: string | null): string | null {
+  return EXCHANGES.has(tool) ? null : sessionId;
 }

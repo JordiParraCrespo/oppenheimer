@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { sqlList } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
-import { sqlList } from '../../config/sql-list';
 import {
   type ActivityEvent,
   type ActivitySession,

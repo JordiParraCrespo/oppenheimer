@@ -86,12 +86,12 @@ export function isWakeEvent(event: BotMessageEvent): boolean {
 
 /**
  * Whether an approval's line is drawn: a call that went through is only
- * worth a line while the chat shows its tool calls (the wrench), unless it
- * started a session, whose line carries Open session. A denial, a stop and a
- * failure are always drawn: they changed what the bot did.
+ * worth a line while the chat shows its tool calls (the wrench); a session it
+ * reached is named over what the bot says next (`sessionThreads`). A denial, a
+ * stop and a failure are always drawn: they changed what the bot did.
  */
 export function showsApprovalLine(event: BotApprovalEvent, toolCallsShown: boolean): boolean {
-  return toolCallsShown || event.outcome !== 'approved' || Boolean(event.sessionId);
+  return toolCallsShown || event.outcome !== 'approved';
 }
 
 /** An approved call under way, as the chat draws it: what it does, and since when. */
