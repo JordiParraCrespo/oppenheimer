@@ -38,10 +38,10 @@ export class BotGoalRepository
     super();
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<BotGoalEntity | null> {
+  async findForBot(organizationId: string, botId: string): Promise<Option<BotGoalEntity>> {
     // UQ_bot_goal_bot.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   findCaller(goal: BotGoalEntity, turnId: string): Promise<Option<GoalCaller>> {

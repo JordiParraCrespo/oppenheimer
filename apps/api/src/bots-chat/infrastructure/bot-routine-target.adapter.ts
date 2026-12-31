@@ -84,7 +84,7 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RoutineLaunch>> {
     const { automation, run, event, now } = context;
     const { target } = automation;
-    // The registry hands this target only automations whose kind is `bot`.
+    // allow(plain-error): the registry hands this target only automations whose kind is `bot`
     if (target.kind !== 'bot') throw new Error(`Automation ${automation.id} is not a routine`);
     const { botId } = target;
 

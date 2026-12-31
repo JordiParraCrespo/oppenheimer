@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { parseBotSlashCommand } from '@oppenheimer/shared';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
@@ -154,12 +154,12 @@ function setup(
   approval.approve('owner-1', new Date('2026-10-15T08:59:00Z'));
   if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
   const hostConversations = {
-    find: vi.fn(async () => conversation.hostConversation ?? null),
+    find: vi.fn(async () => Option(conversation.hostConversation)),
     remember: vi.fn(async () => {}),
   } satisfies BotHostConversationRepositoryPort;
   const conversations = watched(
     botConversationRepositoryFake({
-      findChannelChat: async () => conversation.channelChat ?? null,
+      findChannelChat: async () => Option(conversation.channelChat),
     }),
   );
   const access = new BotModelAccessResolver(
@@ -171,10 +171,10 @@ function setup(
   );
   const turns = watched(
     botTurnRepositoryFake({
-      findLastContext: async () => conversation.lastContext ?? null,
-      findLastOnProvider: async () => conversation.lastOnProvider ?? null,
+      findLastContext: async () => Option(conversation.lastContext),
+      findLastOnProvider: async () => Option(conversation.lastOnProvider),
       findLastTimeZone: async (_organizationId, userId) =>
-        userId === 'owner-1' ? (conversation.lastTimeZone ?? null) : 'Asia/Tokyo',
+        userId === 'owner-1' ? Option(conversation.lastTimeZone) : Some('Asia/Tokyo'),
     }),
   );
   const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
@@ -635,8 +635,8 @@ describe('BotTurnContextResolver', () => {
       model: 'model-1',
       effort: null,
     });
-    refused.start(new Date(at.getTime() - 60_000));
-    refused.end('failed', new Date(at.getTime() - 60_000), {
+    refused.start(Time.fromDate(at).subtract(Duration.minutes(1)).toDate());
+    refused.end('failed', Time.fromDate(at).subtract(Duration.minutes(1)).toDate(), {
       error: 'Credit balance is too low',
       failure: 'usage_limit',
     });

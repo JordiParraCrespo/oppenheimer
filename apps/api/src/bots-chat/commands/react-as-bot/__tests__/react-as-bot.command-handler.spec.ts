@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
@@ -62,8 +62,8 @@ function handlerOver(
   channel: { outcome?: ChannelReactOutcome; opening?: BotMessageEntity | null } = {},
 ) {
   const messages: Pick<BotMessageRepositoryPort, 'findOne' | 'findOpening' | 'saveReaction'> = {
-    findOne: vi.fn(async () => found),
-    findOpening: vi.fn(async () => (channel.opening === undefined ? found : channel.opening)),
+    findOne: vi.fn(async () => Option(found)),
+    findOpening: vi.fn(async () => Option(channel.opening === undefined ? found : channel.opening)),
     saveReaction: vi.fn(async () => undefined),
   };
   const turns: Pick<BotTurnRepositoryPort, 'findOne'> = {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -86,7 +87,7 @@ describe('bot follow-ups (integration)', () => {
       target: 'staging.example.com/health',
       condition,
       notify: 'outcome',
-      deadlineAt: new Date(now.getTime() + 3 * 60 * 60_000),
+      deadlineAt: Time.fromDate(now).add(Duration.hours(3)).toDate(),
       credentialScopes: ['bots:write'],
       timeZone: 'Europe/Madrid',
       now,
@@ -106,7 +107,7 @@ describe('bot follow-ups (integration)', () => {
     const followUp = promise();
     const job = firstFollowUpJob(followUp, new Date(), null);
     expect(await followUps.start(followUp, job, null)).toEqual({ kind: 'started' });
-    const stored = await followUps.findOne(organizationId, followUp.id);
+    const stored = (await followUps.findOne(organizationId, followUp.id)).unwrap();
     expect(stored).toMatchObject({ status: 'active', looks: 0, nextCheckAt: job.at });
     const [staged] = await jobsOf(followUp.id);
     expect(staged).toMatchObject({
@@ -156,17 +157,14 @@ describe('bot follow-ups (integration)', () => {
   it('lets one of two writers at one version win; the loser writes and stages nothing', async () => {
     const followUp = promise();
     await followUps.start(followUp, firstFollowUpJob(followUp, new Date(), null), null);
-    const [cancel, look] = await Promise.all([
-      followUps.findOne(organizationId, followUp.id),
-      followUps.findOne(organizationId, followUp.id),
-    ]);
-    if (!cancel || !look) throw new Error('Not stored');
+    const load = async () => (await followUps.findOne(organizationId, followUp.id)).unwrap();
+    const [cancel, look] = await Promise.all([load(), load()]);
     cancel.cancel(new Date());
     expect(await followUps.write(cancel, null, null)).toBe(true);
     const next = nextFollowUpJob(look, 0, new Date());
     look.claimLook(next.at);
     expect(await followUps.write(look, next, null)).toBe(false);
-    expect(await followUps.findOne(organizationId, followUp.id)).toMatchObject({
+    expect((await followUps.findOne(organizationId, followUp.id)).unwrap()).toMatchObject({
       status: 'cancelled',
       looks: 0,
       nextCheckAt: null,
@@ -243,6 +241,6 @@ describe('bot follow-ups (integration)', () => {
     const followUp = promise();
     await followUps.start(followUp, firstFollowUpJob(followUp, new Date(), null), null);
     await dataSource.query(`DELETE FROM bot_turn WHERE id = $1`, [turnId]);
-    expect(await followUps.findOne(organizationId, followUp.id)).toBeNull();
+    expect((await followUps.findOne(organizationId, followUp.id)).isNone()).toBe(true);
   });
 });

@@ -73,6 +73,7 @@ export class SummarizeBotConversationCommandHandler
       composeSummaryRequest(summary?.content ?? null, plan.fold),
       { organizationId, botId, purpose: 'summary' },
     );
+    // allow(plain-error): a queue's job, which nobody waits for; the throw has it tried again
     if (!content) throw new Error(`The summary of bot ${botId} came back empty`);
     summary?.revise(content, plan.through);
     const next =

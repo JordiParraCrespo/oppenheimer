@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { None, Some } from 'oxide.ts';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import {
@@ -57,7 +58,7 @@ function setup(options: { recent?: SuggestionMessage[]; running?: boolean } = {}
     bot: vi.fn(async () => bot),
   } satisfies BotLookupPort;
   const turns = {
-    findRunningIn: vi.fn(async () => (options.running ? running : null)),
+    findRunningIn: vi.fn(async () => (options.running ? Some(running) : None)),
   } satisfies Pick<BotTurnRepositoryPort, 'findRunningIn'>;
   const messages = {
     findConversation: vi.fn(async () => recent),

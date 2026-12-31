@@ -173,6 +173,7 @@ export function composeAutoReview(call: BotReviewedCall, context: BotAutoReviewC
  */
 export function autoVerdict(answer: string): BotAutoVerdict {
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
+  // allow(plain-error): no client hears it: a review that throws has the owner asked
   if (!json) throw new Error('The auto review gave no verdict');
   const parsed = JSON.parse(json) as Record<string, unknown>;
   const risk = oneOf(AUTO_REVIEW_RISKS, parsed.risk, 'risk');
@@ -191,6 +192,7 @@ export function autoVerdict(answer: string): BotAutoVerdict {
 
 function oneOf<T extends string>(values: readonly T[], value: unknown, field: string): T {
   if (typeof value === 'string' && (values as readonly string[]).includes(value)) return value as T;
+  // allow(plain-error): as in `autoVerdict`, which has the owner asked
   throw new Error(`The auto review gave no ${field}`);
 }
 

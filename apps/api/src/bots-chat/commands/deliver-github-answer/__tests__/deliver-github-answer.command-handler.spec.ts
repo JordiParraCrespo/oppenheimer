@@ -77,7 +77,7 @@ function setup(
   );
   const messages = watched(
     botMessageRepositoryFake({
-      findOpening: async () => opening,
+      findOpening: async () => Some(opening),
       findTurnLines: async () => LINES,
     }),
   );

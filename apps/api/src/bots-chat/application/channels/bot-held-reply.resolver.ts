@@ -67,8 +67,10 @@ export class BotHeldReplyResolver {
   /** The answer held for this turn, as the chat would have read it; null when none was. */
   async before(turn: BotTurnEntity): Promise<string | null> {
     if (!sendsAsItGoes(turn)) return null;
-    const held = await this.turns.findHeldFor(turn);
-    if (!held || !sendsAsItGoes(held) || !held.ended) return null;
+    const found = await this.turns.findHeldFor(turn);
+    if (found.isNone()) return null;
+    const held = found.unwrap();
+    if (!sendsAsItGoes(held) || !held.ended) return null;
     return (await this.replyOf(held)).text || null;
   }
 
@@ -78,8 +80,10 @@ export class BotHeldReplyResolver {
     let next = turn;
     let replacedByNext = replaces;
     for (let at = 0; at < HELD_CHAIN_MAX && sendsAsItGoes(next); at += 1) {
-      const held = await this.turns.findHeldFor(next);
-      if (!held || !sendsAsItGoes(held) || !held.ended) break;
+      const found = await this.turns.findHeldFor(next);
+      if (found.isNone()) break;
+      const held = found.unwrap();
+      if (!sendsAsItGoes(held) || !held.ended) break;
       const reply = await this.replyOf(held);
       links.push({ held: reply.text, replacedByNext });
       next = held;
@@ -93,7 +97,7 @@ export class BotHeldReplyResolver {
     const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
     const texts = unsentTexts(lines, sendsAsItGoes(turn));
     const opening = await this.messages.findOpening(turn.organizationId, turn.id);
-    const reacted = (opening?.botReaction ?? null) !== null;
+    const reacted = opening.isSome() && opening.unwrap().botReaction !== null;
     const reply = channelReplyOf(
       turn,
       texts.map(withoutHeldMark),

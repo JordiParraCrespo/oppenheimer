@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { Option } from 'oxide.ts';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { RunTargetContext } from '../../../automations/application/runs/automation-run-target.port';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
@@ -79,7 +80,7 @@ function failedTurn(failure: 'usage_limit' | 'rate_limit'): BotTurnEntity {
     model: 'glm-5.3',
     effort: null,
   });
-  turn.end('failed', new Date(now.getTime() - 60_000), { failure });
+  turn.end('failed', Time.fromDate(now).subtract(Duration.minutes(1)).toDate(), { failure });
   return turn;
 }
 
@@ -123,7 +124,7 @@ function setup(
       botOf({
         provider: 'glm',
         model: 'glm-5.3',
-        createdAt: new Date(now.getTime() - 30 * 24 * 3_600_000),
+        createdAt: Time.fromDate(now).subtract(Duration.days(30)).toDate(),
       }),
     ),
   });
@@ -136,7 +137,7 @@ function setup(
       options.heartbeat ?? { lastBeatAt: null, lastActivityAt: null },
   );
   const last = options.lastFailure ? failedTurn(options.lastFailure) : null;
-  const findLastOnProvider = vi.fn(async () => last);
+  const findLastOnProvider = vi.fn(async () => Option(last));
   const turns = botTurnRepositoryFake({
     enqueueOnce,
     findHeartbeatView,

@@ -36,8 +36,9 @@ export class RunBotLoopCommandHandler implements ICommandHandler<RunBotLoopComma
   ) {}
 
   async execute({ loopId, run, at, metadata }: RunBotLoopCommand): Promise<void> {
-    const loop = await this.loops.findForRun(loopId);
-    if (!loop) return;
+    const found = await this.loops.findForRun(loopId);
+    if (found.isNone()) return;
+    const loop = found.unwrap();
     const now = this.clock.now().toDate();
     const decision = loopRunDecision(loop, { run, at }, now);
     if (decision === 'stale') return;

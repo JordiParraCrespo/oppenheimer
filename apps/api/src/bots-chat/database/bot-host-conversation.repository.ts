@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import { BotHostConversationOrmEntity } from './bot-host-conversation.orm-entity';
 import type {
@@ -15,14 +16,14 @@ export class BotHostConversationRepository implements BotHostConversationReposit
     private readonly rows: Repository<BotHostConversationOrmEntity>,
   ) {}
 
-  async find(chat: BotHostChat): Promise<string | null> {
+  async find(chat: BotHostChat): Promise<Option<string>> {
     const row = await this.rows.findOneBy({
       organizationId: chat.organizationId,
       conversationId: chat.conversationId,
       hostId: chat.hostId,
     });
     // A row is the bot's: a conversation id another bot's row holds is never resumed.
-    return row && row.botId === chat.botId ? row.claudeConversationId : null;
+    return row && row.botId === chat.botId ? Some(row.claudeConversationId) : None;
   }
 
   async remember(chat: BotHostChat, claudeConversationId: string): Promise<void> {

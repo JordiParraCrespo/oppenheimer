@@ -38,10 +38,12 @@ export class ReactAsBotCommandHandler
 
   async execute(command: ReactAsBotCommand): Promise<ReactAsBotOutcome> {
     const { scope, organizationId, botId, conversationId, turnId, messageId, emoji } = command;
-    const message = messageId
+    const reactedTo = messageId
       ? await this.messages.findOne(scope, botId, messageId)
       : await this.messages.findOpening(organizationId, turnId);
-    if (!message || message.conversationId !== conversationId) return { kind: 'no_message' };
+    if (reactedTo.isNone()) return { kind: 'no_message' };
+    const message = reactedTo.unwrap();
+    if (message.conversationId !== conversationId) return { kind: 'no_message' };
     if (message.role !== 'user') return { kind: 'not_yours' };
     if (message.botReaction === emoji) return { kind: 'reacted', messageId: message.id };
     if (conversationId !== botId) {
@@ -67,7 +69,8 @@ export class ReactAsBotCommandHandler
       : null;
     const turn = found?.isSome() ? found.unwrap() : null;
     const opening = turn ? await this.messages.findOpening(command.organizationId, turn.id) : null;
-    const sourceKey = turn && opening?.id === message.id ? turn.sourceKey : null;
+    const opened = opening?.isSome() && opening.unwrap().id === message.id;
+    const sourceKey = turn && opened ? turn.sourceKey : null;
     return this.channels.react(
       {
         organizationId: command.organizationId,

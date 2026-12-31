@@ -9,6 +9,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
+import { Option } from 'oxide.ts';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -72,7 +73,7 @@ function setup(
   const stored = options.stored === undefined ? following() : options.stored;
   const subscriptions = watched(
     botSubscriptionRepositoryFake({
-      findForWake: async () => stored,
+      findForWake: async () => Option(stored),
       countWake: async () => undefined,
       end: async () => true,
     }),

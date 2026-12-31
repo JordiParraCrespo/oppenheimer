@@ -64,28 +64,32 @@ describe('BotHostConversationRepository (integration)', () => {
 
   it('continues the conversation last reported for the chat on that host, and none before its first turn there', async () => {
     const [first, second] = [randomUUID(), randomUUID()];
-    expect(await conversations.find(chat)).toBeNull();
+    expect((await conversations.find(chat)).isNone()).toBe(true);
 
     await conversations.remember(chat, first);
     await conversations.remember(chat, second);
 
-    expect(await conversations.find(chat)).toBe(second);
+    expect((await conversations.find(chat)).unwrap()).toBe(second);
     expect(
       await dataSource.query(
         `SELECT count(*)::int AS rows FROM bot_host_conversation WHERE "organizationId" = $1`,
         [chat.organizationId],
       ),
     ).toEqual([{ rows: 1 }]);
-    expect(await conversations.find({ ...chat, hostId: await insertHost(userId) })).toBeNull();
+    expect((await conversations.find({ ...chat, hostId: await insertHost(userId) })).isNone()).toBe(
+      true,
+    );
   });
 
   it('never resumes a conversation another bot, or another workspace, holds under the same id', async () => {
     await conversations.remember(chat, randomUUID());
 
     const other = await insertBotRow(chat.organizationId, userId);
-    expect(await conversations.find({ ...chat, botId: other })).toBeNull();
+    expect((await conversations.find({ ...chat, botId: other })).isNone()).toBe(true);
     expect(
-      await conversations.find({ ...chat, organizationId: await insertOrganization(dataSource) }),
-    ).toBeNull();
+      (
+        await conversations.find({ ...chat, organizationId: await insertOrganization(dataSource) })
+      ).isNone(),
+    ).toBe(true);
   });
 });

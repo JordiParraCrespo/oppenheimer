@@ -1,3 +1,4 @@
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 /**
  * A turn of a goal ended, with no limit of continuations.
  * What breaks this: a goal ending on a failed or stopped
@@ -9,7 +10,7 @@
  * the workspace. Queuing the continuation itself is the resolver's spec.
  */
 
-import { Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import {
   botGoalRepositoryFake,
@@ -71,7 +72,7 @@ function ended(
   step = 1,
 ): BotTurnEntity {
   const turn = BotTurnEntity.queue({ ...PROPS, origin: 'goal', sourceKey: `goal:goal-1:${step}` });
-  turn.start(new Date(Date.now() - 60_000));
+  turn.start(systemClock.now().subtract(Duration.minutes(1)).toDate());
   turn.end(status, new Date(), {
     error: failure ? 'It stopped' : null,
     failure,
@@ -87,7 +88,7 @@ function setup(
   options: { owned?: boolean; calledTools?: boolean; verdict?: BotGoalVerdict | null } = {},
 ) {
   const goals = {
-    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
+    findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => Option(stored)),
     countTurnSpend: vi.fn<BotGoalRepositoryPort['countTurnSpend']>(async () => true),
   } satisfies Partial<BotGoalRepositoryPort>;
   const reviewer = {
@@ -236,9 +237,9 @@ describe('ContinueBotGoalCommandHandler', () => {
   it('leaves the goal alone when it ended or was replaced while the reviewer answered', async () => {
     const { goals, goalsOf, run } = setup(goal({ claim: 'done' }), ended('completed'));
     goals.findForBot
-      .mockResolvedValueOnce(goal({ claim: 'done' }))
-      .mockResolvedValueOnce(goal({ claim: 'done' }))
-      .mockResolvedValueOnce(null);
+      .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
+      .mockResolvedValueOnce(Some(goal({ claim: 'done' })))
+      .mockResolvedValueOnce(None);
     await run();
     expect(goalsOf.queueContinuation).not.toHaveBeenCalled();
     expect(goalsOf.end).not.toHaveBeenCalled();

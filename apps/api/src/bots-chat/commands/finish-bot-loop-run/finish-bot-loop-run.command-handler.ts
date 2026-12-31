@@ -31,8 +31,9 @@ export class FinishBotLoopRunCommandHandler
     const found = await this.turns.findForRun(turnId);
     if (found.isNone() || !found.unwrap().endedAt) return;
     const ended = found.unwrap();
-    const loop = await this.loops.findForBot(ended.organizationId, ended.botId);
-    if (!loop) return;
+    const held = await this.loops.findForBot(ended.organizationId, ended.botId);
+    if (held.isNone()) return;
+    const loop = held.unwrap();
 
     const end = loopRunEnd(loop, ended);
     if (end.kind === 'end') {
