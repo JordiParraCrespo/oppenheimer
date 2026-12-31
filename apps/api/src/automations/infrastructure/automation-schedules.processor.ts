@@ -1,18 +1,14 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Inject, type OnApplicationBootstrap } from '@nestjs/common';
+import type { OnApplicationBootstrap } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import { Clock } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
-import { AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
+import { RestageStalledRunsCommand } from '../commands/restage-stalled-runs/restage-stalled-runs.command';
 
 const SCHEDULER_ID = 'automation-schedules-tick';
-/** A run pending this long past its time has outlived its job's retries. */
-const STALLED_AFTER = Duration.minutes(10);
-const SWEEP_BATCH = 200;
 
 /**
  * The one-minute tick. One BullMQ job scheduler — one Redis entry, so it
@@ -28,8 +24,6 @@ const SWEEP_BATCH = 200;
 export class AutomationSchedulesProcessor extends WorkerHost implements OnApplicationBootstrap {
   constructor(
     private readonly commandBus: CommandBus,
-    @Inject(AUTOMATION_RUN_REPOSITORY)
-    private readonly runs: AutomationRunRepositoryPort,
     @InjectQueue(QUEUE_NAMES.AUTOMATION_SCHEDULES)
     private readonly queue: Queue,
     private readonly clock: Clock,
@@ -46,11 +40,9 @@ export class AutomationSchedulesProcessor extends WorkerHost implements OnApplic
     const fired = await this.commandBus.execute<FireDueSchedulesCommand, number>(
       new FireDueSchedulesCommand({ now }),
     );
-    const restaged = await this.runs.restageStalled({
-      staleBefore: Time.fromDate(now).subtract(STALLED_AFTER).toDate(),
-      now,
-      batch: SWEEP_BATCH,
-    });
+    const restaged = await this.commandBus.execute<RestageStalledRunsCommand, number>(
+      new RestageStalledRunsCommand({ now }),
+    );
     const stopped = await this.commandBus.execute<EnforceRunLimitsCommand, number>(
       new EnforceRunLimitsCommand({ now }),
     );
