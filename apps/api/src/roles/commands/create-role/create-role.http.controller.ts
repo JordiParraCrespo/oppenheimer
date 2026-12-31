@@ -41,6 +41,11 @@ export class CreateRoleHttpController {
   })
   @ApiResponse({ status: 201, type: RoleResponseDto })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The role was deleted before it could be read back',
+    code: 'ROLE_001',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'A role with this name already exists',
     code: 'ROLE_002',
