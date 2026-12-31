@@ -522,7 +522,8 @@
       "about": {
         "title": "About this file",
         "soul": "Who {{name}} is and how it speaks. It reads this before every answer. This note is not part of the file.",
-        "instructions": "The rules {{name}} follows on every task. This note is not part of the file."
+        "instructions": "The rules {{name}} follows on every task. This note is not part of the file.",
+        "memory": "What {{name}} remembers, one fact per line. Change a line to correct it, delete it to forget it, or add one. This note is not part of the file."
       },
       "save": "Save",
       "more": "More about this file",
@@ -549,6 +550,37 @@
         "text": "Plain text",
         "bullets": "Bulleted list",
         "numbers": "Numbered list"
+      },
+      "memory": {
+        "part": {
+          "profile": "Always in mind",
+          "log": "Noted along the way"
+        },
+        "saved_one": "Saved · {{count}} fact",
+        "saved_other": "Saved · {{count}} facts",
+        "saveFailed": "Could not save the memory.",
+        "tools": "Memory tools",
+        "add": "Add a fact",
+        "placeholder": "A fact, in a sentence",
+        "today": "today",
+        "now": "now",
+        "forgotten": "Forgotten when you save",
+        "tooLong_one": "Remove {{count}} character to save this fact.",
+        "tooLong_other": "Remove {{count}} characters to save this fact.",
+        "conflict_zero": "Some of the facts you changed read differently now, or are gone. Your changes are still here.",
+        "conflict_one": "A fact you changed reads differently now, or is gone. Your changes are still here.",
+        "conflict_other": "{{count}} facts you changed read differently now, or are gone. Your changes are still here.",
+        "keepMine": "Save mine",
+        "takeNew": "Use the new ones",
+        "tidy": "Tidy memory now",
+        "undoTidy": "Undo the last tidy",
+        "clear": "Clear all…",
+        "someTooLong": "One of the facts is longer than {{max}} characters. Shorten it to save.",
+        "notSaved": "Nothing was saved yet",
+        "readsNow": "Now reads: “{{content}}”",
+        "gone": "No longer in the memory",
+        "tidyOnceSaved": "Save your changes to tidy",
+        "takingNew": "Reading…"
       }
     }
   },

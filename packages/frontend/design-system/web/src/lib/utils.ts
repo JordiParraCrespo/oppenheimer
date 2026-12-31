@@ -16,6 +16,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const FONT_SIZES = [
   'micro',
   'operate',
+  'compose',
   'body',
   'body-lg',
   'metric',

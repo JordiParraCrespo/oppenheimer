@@ -2904,6 +2904,24 @@ export type CreateBotMemoryFactRequest = {
     scope?: 'bot' | 'person';
 };
 
+export type SaveBotMemoryRequest = {
+    changed: Array<{
+        id: string;
+        content: string;
+        tier: 'profile' | 'log';
+        seenAt: string;
+    }>;
+    added: Array<{
+        id: string;
+        content: string;
+        tier: 'profile' | 'log';
+    }>;
+    removed: Array<{
+        id: string;
+        seenAt: string;
+    }>;
+};
+
 export type UpdateBotMemoryFactRequest = {
     content?: string;
     tier?: 'profile' | 'log';
@@ -16042,6 +16060,46 @@ export type FindBotMemoryResponses = {
 };
 
 export type FindBotMemoryResponse = FindBotMemoryResponses[keyof FindBotMemoryResponses];
+
+export type SaveBotMemoryData = {
+    body: SaveBotMemoryRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/memory';
+};
+
+export type SaveBotMemoryErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_057 — Some of the facts were changed or forgotten since they were read, or this bot does not keep them; `factIds` names them
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_009 — The bot would remember more than it can
+     */
+    422: ProblemDetailsDto;
+};
+
+export type SaveBotMemoryError = SaveBotMemoryErrors[keyof SaveBotMemoryErrors];
+
+export type SaveBotMemoryResponses = {
+    200: Array<BotMemoryFactResponseDto>;
+};
+
+export type SaveBotMemoryResponse = SaveBotMemoryResponses[keyof SaveBotMemoryResponses];
 
 export type CreateBotMemoryFactData = {
     body: CreateBotMemoryFactRequest;

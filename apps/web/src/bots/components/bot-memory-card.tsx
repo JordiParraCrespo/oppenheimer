@@ -10,9 +10,12 @@ import { useTranslation } from 'react-i18next';
  */
 export function BotMemoryCard({
   facts,
+  unsaved = false,
   ...opens
-}: Pick<ComponentProps<typeof KeepsakeCard>, 'render' | 'aria-busy'> & {
+}: Pick<ComponentProps<typeof KeepsakeCard>, 'render' | 'onClick' | 'aria-busy'> & {
   facts?: readonly { updatedAt: Date }[];
+  /** This device keeps changes to it that nobody saved yet, which the cover says instead. */
+  unsaved?: boolean;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -20,7 +23,7 @@ export function BotMemoryCard({
     (latest, fact) => (latest === null || fact.updatedAt > latest ? fact.updatedAt : latest),
     null,
   );
-  const count =
+  const said =
     facts?.length === 0
       ? t('bots.settings.profile.keepsakes.blank')
       : t('bots.settings.profile.keepsakes.memoryCaption', { count: facts?.length });
@@ -29,7 +32,7 @@ export function BotMemoryCard({
     <KeepsakeCard
       tone="tide"
       title={t('bots.settings.profile.keepsakes.memory')}
-      caption={facts ? count : undefined}
+      caption={unsaved ? t('bots.settings.instructions.unsaved') : facts && said}
       date={lastChange ? formatMediumDate(lastChange, locale) : undefined}
       icon={<MessageCircle />}
       {...opens}

@@ -845,6 +845,7 @@
       "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
       "BOTS_055": "El archivo ya no está en la casa del bot.",
       "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+      "BOTS_057": "La memoria del bot ha cambiado desde que la abriste. No se ha guardado nada. Recárgala y vuelve a guardar.",
       "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
       "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto.",
       "BOTS_CLIENT_067": "No se han podido cargar algunos bots. Se muestran los que sí.",
@@ -2635,7 +2636,8 @@
         "about": {
           "title": "Sobre este archivo",
           "soul": "Quién es {{name}} y cómo habla. Lo lee antes de cada respuesta. Esta nota no forma parte del archivo.",
-          "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo."
+          "instructions": "Las reglas que {{name}} sigue en cada tarea. Esta nota no forma parte del archivo.",
+          "memory": "Lo que recuerda {{name}}, un dato por línea. Cambia una línea para corregirla, bórrala para olvidarla o añade una. Esta nota no forma parte del archivo."
         },
         "save": "Guardar",
         "more": "Más sobre este archivo",
@@ -2663,7 +2665,41 @@
           "bullets": "Lista con viñetas",
           "numbers": "Lista numerada"
         },
-        "tooLong_many": "Quita {{count}} caracteres para guardar el archivo."
+        "tooLong_many": "Quita {{count}} caracteres para guardar el archivo.",
+        "memory": {
+          "part": {
+            "profile": "Siempre presente",
+            "log": "Anotado por el camino"
+          },
+          "saved_one": "Guardado · {{count}} dato",
+          "saved_other": "Guardado · {{count}} datos",
+          "saved_many": "Guardado · {{count}} datos",
+          "saveFailed": "No se ha podido guardar la memoria.",
+          "tools": "Herramientas de la memoria",
+          "add": "Añadir un dato",
+          "placeholder": "Un dato, en una frase",
+          "today": "hoy",
+          "now": "ahora",
+          "forgotten": "Se olvida al guardar",
+          "tooLong_one": "Quita {{count}} carácter para guardar este dato.",
+          "tooLong_other": "Quita {{count}} caracteres para guardar este dato.",
+          "tooLong_many": "Quita {{count}} caracteres para guardar este dato.",
+          "conflict_zero": "Algunos de los datos que has cambiado dicen otra cosa ahora, o ya no están. Tus cambios siguen aquí.",
+          "conflict_one": "Un dato que has cambiado dice otra cosa ahora, o ya no está. Tus cambios siguen aquí.",
+          "conflict_other": "{{count}} datos que has cambiado dicen otra cosa ahora, o ya no están. Tus cambios siguen aquí.",
+          "conflict_many": "{{count}} datos que has cambiado dicen otra cosa ahora, o ya no están. Tus cambios siguen aquí.",
+          "keepMine": "Guardar los míos",
+          "takeNew": "Usar los nuevos",
+          "tidy": "Ordenar la memoria ahora",
+          "undoTidy": "Deshacer el último orden",
+          "clear": "Borrar todo…",
+          "someTooLong": "Uno de los datos tiene más de {{max}} caracteres. Acórtalo para guardar.",
+          "notSaved": "Aún no se ha guardado nada",
+          "readsNow": "Ahora dice: «{{content}}»",
+          "gone": "Ya no está en la memoria",
+          "tidyOnceSaved": "Guarda los cambios para ordenar",
+          "takingNew": "Leyendo…"
+        }
       }
     },
     "settings": {

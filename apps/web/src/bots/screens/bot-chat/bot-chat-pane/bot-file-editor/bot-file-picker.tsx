@@ -7,33 +7,32 @@ import {
   DropdownMenuTrigger,
 } from '@oppenheimer/design-system-web';
 import { ChevronDown } from '@oppenheimer/design-system-web/icons';
-import { BOT_DOCUMENT_NAMES, type BotDocumentName } from '@oppenheimer/shared/schemas/bot';
-import { DOCUMENT_FILE } from '../../../../lib/document-files';
+import { BOT_FILE_NAME, BOT_FILES, type BotFile } from '../../../../lib/document-files';
 
 /** The open file's name, which opens the others. */
 export function BotFilePicker({
   file,
   onFileChange,
 }: {
-  file: BotDocumentName;
-  onFileChange: (file: BotDocumentName) => void;
+  file: BotFile;
+  onFileChange: (file: BotFile) => void;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="ghost" className="shrink-0 px-2.5 text-body" />}
       >
-        {DOCUMENT_FILE[file]}
+        {BOT_FILE_NAME[file]}
         <ChevronDown />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
           value={file}
-          onValueChange={(next) => onFileChange(next as BotDocumentName)}
+          onValueChange={(next) => onFileChange(next as BotFile)}
         >
-          {BOT_DOCUMENT_NAMES.map((name) => (
+          {BOT_FILES.map((name) => (
             <DropdownMenuRadioItem key={name} value={name}>
-              {DOCUMENT_FILE[name]}
+              {BOT_FILE_NAME[name]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -146,7 +146,7 @@ export const BOT_MEMORY_LOG_IN_PROMPT_CHARS = 2_000;
  * It runs after a turn once the bot has written `BOT_DREAM_WRITES_MIN` facts
  * since its last dream (or since it began) and keeps at least
  * `BOT_DREAM_FACTS_MIN`, at most once every `BOT_DREAM_INTERVAL_MS`; and
- * when the owner asks, from Settings → Memory.
+ * when the owner asks.
  */
 export const BOT_DREAM_FACTS_MIN = 8;
 export const BOT_DREAM_WRITES_MIN = 10;
@@ -158,7 +158,7 @@ export const BOT_DREAM_NOTE_MAX = 300;
 export const BOT_DREAM_ACTIVITIES = ['dreamed', 'undone'] as const;
 export type BotDreamActivity = (typeof BOT_DREAM_ACTIVITIES)[number];
 
-/** A bot's latest dream, as Settings → Memory reads it. */
+/** A bot's latest dream, as its owner reads it. */
 export interface BotMemoryDream {
   id: string;
   /** The bot's own facts before and after it. */
@@ -697,6 +697,37 @@ export const updateBotMemoryFactSchema = z
     { params: { i18nKey: 'validation.required' } },
   );
 export type UpdateBotMemoryFactDto = z.infer<typeof updateBotMemoryFactSchema>;
+
+// As the database prints it, so one fact is not named twice.
+const memoryFactIdSchema = uuidSchema.toLowerCase();
+const memoryLineSchema = z.object({
+  id: memoryFactIdSchema,
+  content: memoryFactContentSchema,
+  tier: z.enum(BOT_MEMORY_TIERS),
+});
+const memoryLinesMax = <Line extends z.ZodType>(line: Line) =>
+  z.array(line).max(BOT_MEMORY_FACTS_MAX);
+
+/**
+ * `PATCH /bots/:id/memory`: the lines of the memory's document that the person
+ * touched, saved together or not at all. A changed or removed fact names the
+ * `updatedAt` it was read at (`seenAt`); an added one brings its own new id,
+ * so a save sent twice adds it once.
+ */
+export const saveBotMemorySchema = z
+  .object({
+    changed: memoryLinesMax(memoryLineSchema.extend({ seenAt: instantSchema })),
+    added: memoryLinesMax(memoryLineSchema),
+    removed: memoryLinesMax(z.object({ id: memoryFactIdSchema, seenAt: instantSchema })),
+  })
+  .refine(
+    ({ changed, added, removed }) => {
+      const ids = [...changed, ...added, ...removed].map((line) => line.id);
+      return new Set(ids).size === ids.length;
+    },
+    { params: { i18nKey: 'validation.invalid' } },
+  );
+export type SaveBotMemoryDto = z.infer<typeof saveBotMemorySchema>;
 
 /**
  * A bot's turn: one message of yours and what the bot did with it. `queued`

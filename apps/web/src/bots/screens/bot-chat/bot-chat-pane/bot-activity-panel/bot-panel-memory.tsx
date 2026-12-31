@@ -1,24 +1,22 @@
 import { Button } from '@oppenheimer/design-system-web';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BotMemoryCard } from '../../../../components/bot-memory-card';
 import { BotPanelMemoryCount } from './bot-panel-memory-count';
 
-/** How much the bot remembers, on the way to it, which is there whether or not it could be counted. */
-export function BotPanelMemory({ botId }: { botId: string }) {
+/** The cover that opens what the bot remembers beside the chat. It is there whether or not it could be counted. */
+export function BotPanelMemory({ botId, onOpen }: { botId: string; onOpen: () => void }) {
   const { t } = useTranslation();
-  const link = <Link to="/bots/$botId/settings/memory" params={{ botId }} />;
 
   return (
     <QueryState>
       <QueryState.Pending>
-        <BotMemoryCard render={link} aria-busy />
+        <BotMemoryCard onClick={onOpen} aria-busy />
       </QueryState.Pending>
       <QueryState.Error>
         {(error, retry) => (
           <>
-            <BotMemoryCard render={link} />
+            <BotMemoryCard onClick={onOpen} />
             <ErrorAlert
               className="order-last col-span-full"
               error={error}
@@ -33,7 +31,7 @@ export function BotPanelMemory({ botId }: { botId: string }) {
         )}
       </QueryState.Error>
       <QueryState.Data>
-        <BotPanelMemoryCount botId={botId} link={link} />
+        <BotPanelMemoryCount botId={botId} onOpen={onOpen} />
       </QueryState.Data>
     </QueryState>
   );

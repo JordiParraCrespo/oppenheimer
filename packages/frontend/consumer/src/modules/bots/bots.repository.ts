@@ -23,6 +23,7 @@ import {
   type BotSection,
   type BotToolDecision,
   type BotUsage,
+  type SaveBotMemoryDto,
 } from '@oppenheimer/shared/schemas/bot';
 import type {
   BotComputerFileResponse,
@@ -799,6 +800,14 @@ export class BotsRepository {
   removeFact(id: string, factId: string): Promise<void> {
     return callApi(BotsErrors.DELETE_FACT_FAILED, async (api) => {
       await api.result(heyApiSdk.deleteBotMemoryFact({ path: { id, factId } }));
+    });
+  }
+
+  /** The lines of the memory's document the person touched, all of them or none; what the bot remembers then. */
+  saveMemory(id: string, save: SaveBotMemoryDto): Promise<BotMemoryFactEntity[]> {
+    return callApi(BotsErrors.SAVE_MEMORY_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.saveBotMemory({ path: { id }, body: save }));
+      return data.map(toFact);
     });
   }
 

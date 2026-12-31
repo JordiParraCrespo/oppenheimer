@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 
-/** Settings → Memory's "Undo": the facts the latest dream replaced come back. */
+/** The owner's undo of a tidy-up: the facts the latest dream replaced come back. */
 export class UndoBotMemoryDreamCommand extends CommandBase {
   readonly scope: AccessScope;
   readonly botId: string;

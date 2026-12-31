@@ -9,7 +9,11 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
-import type { BotDocumentName, BotSection } from '@oppenheimer/shared/schemas/bot';
+import type {
+  BotDocumentName,
+  BotSection,
+  SaveBotMemoryDto,
+} from '@oppenheimer/shared/schemas/bot';
 import type {
   BotComputerFileResponse,
   BotComputerResponse,
@@ -371,7 +375,7 @@ export function useBotComputerFile(id: string, target: BotComputerTarget) {
   });
 }
 
-/** What a bot remembers, oldest first, under a Suspense `QueryState`. */
+/** What a bot remembers, newest first, under a Suspense `QueryState`. */
 export function useSuspenseBotMemory(id: string) {
   const app = useConsumerApp();
   return useSuspenseQuery<BotMemoryFactEntity[], Error>({
@@ -756,6 +760,73 @@ export const useUpdateBotFact = mutation<BotMemoryFactEntity, UpdateBotFactVaria
   },
 });
 
+/** The list after a save: what it changed in its place, what it added first, as the API lists them. */
+function withSaved(
+  facts: readonly BotMemoryFactEntity[],
+  saved: readonly BotMemoryFactEntity[],
+  { removed }: SaveBotMemoryDto,
+): BotMemoryFactEntity[] {
+  const gone = new Set(removed.map(({ id }) => id));
+  const listed = new Set(facts.map(({ id }) => id));
+  const now = new Map(saved.map((fact) => [fact.id, fact]));
+  return [
+    ...saved.filter(({ id }) => !listed.has(id)),
+    ...facts.filter(({ id }) => !gone.has(id)).map((fact) => now.get(fact.id) ?? fact),
+  ];
+}
+
+export interface SaveBotMemoryVariables {
+  id: string;
+  save: SaveBotMemoryDto;
+}
+
+/**
+ * The memory saved as one document. The answer is the facts it changed and
+ * added, put in the list as they are now; a read that was under way is made
+ * again, since it may be older. A fact shared with the person's other bots,
+ * before the save or after it, is read again there.
+ */
+const useSaveBotMemory = mutation<BotMemoryFactEntity[], SaveBotMemoryVariables>({
+  networkMode: 'always',
+  run: (app, { id, save }) => app.bots.saveMemory(id, save),
+  update: async (queryClient, saved, { id, save }) => {
+    const list = { queryKey: botsKeys.memoryList(id), exact: true };
+    const touched = [...save.changed, ...save.removed];
+    const shared =
+      touched.some((line) => isSharedFact(queryClient, id, line.id)) ||
+      saved.some((fact) => fact.scope === 'person');
+    const reading = queryClient.isFetching(list) > 0;
+    await queryClient.cancelQueries(list);
+    queryClient.setQueryData<BotMemoryFactEntity[]>(
+      list.queryKey,
+      (facts) => facts && withSaved(facts, saved, save),
+    );
+    if (reading) void queryClient.invalidateQueries(list);
+    if (shared) await refreshSharedMemory(queryClient);
+  },
+});
+
+/** The save, and whether one is on its way: one begun by an editor that has closed since counts too. */
+export function useBotMemorySave(id: string) {
+  const mutationKey = botsKeys.memorySave(id);
+  const save = useSaveBotMemory({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  const queryClient = useQueryClient();
+  /** The facts as last read, which a list read while the save was on its way has replaced. */
+  const lastRead = () => queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id));
+  return { save, saving, lastRead };
+}
+
+/** What the bot remembers now, after a save that was refused; rejects when it could not be read. */
+export function useReloadBotMemory() {
+  const queryClient = useQueryClient();
+  return async (id: string): Promise<BotMemoryFactEntity[]> => {
+    const queryKey = botsKeys.memoryList(id);
+    await queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: true });
+    return queryClient.getQueryData<BotMemoryFactEntity[]>(queryKey) ?? [];
+  };
+}
+
 export interface DeleteBotFactVariables {
   id: string;
   factId: string;
@@ -778,14 +849,14 @@ export const useSavePersonAbout = mutation<PersonAbout, string>({
   },
 });
 
-/** Forget everything: the bot keeps its soul and instructions. */
+/** Forget everything the bot keeps: not its soul and instructions, nor the facts another bot shares with it. */
 export const useClearBotMemory = mutation<void, string>({
   run: (app, id) => app.bots.clearMemory(id),
   update: (queryClient, _data, id) => {
     const shared = queryClient
       .getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id))
       ?.some((row) => row.scope === 'person' && row.botId === id);
-    queryClient.setQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id), []);
+    settleFacts(queryClient, id, (facts) => facts.filter((fact) => fact.botId !== id));
     return shared ? refreshSharedMemory(queryClient) : undefined;
   },
 });
