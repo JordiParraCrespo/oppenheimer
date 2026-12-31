@@ -1502,7 +1502,9 @@ describe('browser attach socket', () => {
     browser.send(Buffer.alloc(65 * 1024));
     await expect(gone).resolves.toMatchObject({ code: 1009 });
     membership.release();
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'attach socket error' }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Ticket socket error', socket: 'attach' }),
+    );
     expect(JSON.stringify(warn.mock.calls)).not.toContain(ticket);
     await stillServing();
   });
@@ -1535,7 +1537,9 @@ describe('browser attach socket', () => {
     rawSocket(browser).write(INVALID_UTF8_FRAME);
     await expect(gone).resolves.toMatchObject({ code: 1007 });
     membership.release();
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'attach socket error' }));
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Ticket socket error', socket: 'attach' }),
+    );
     await stillServing();
   });
 
@@ -2409,7 +2413,7 @@ describe('browser attach socket', () => {
       expect(messages).toEqual([]);
       expect(error).toHaveBeenCalledTimes(1);
       expect(error).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'attach ticket could not be judged' }),
+        expect.objectContaining({ message: 'Socket ticket could not be judged', socket: 'attach' }),
       );
       expect(JSON.stringify(error.mock.calls)).not.toContain(ticket);
       expect(unhandled).not.toHaveBeenCalled();

@@ -1775,7 +1775,12 @@ with their own codes rather than as a blanket 500:
 | `GENERIC.ARGUMENT_OUT_OF_RANGE` <a id="generic_argument_out_of_range" /> | 400  |
 | `GENERIC.CONFLICT` <a id="generic_conflict" />                           | 409  |
 | `GENERIC.NOT_FOUND` <a id="generic_not_found" />                         | 404  |
+| `GENERIC.PAYLOAD_TOO_LARGE` <a id="generic_payload_too_large" />         | 413  |
 | `GENERIC.VERSION_CONFLICT` <a id="generic_version_conflict" />         | 409  |
+
+`GENERIC.PAYLOAD_TOO_LARGE` is a body read raw that passed its route's limit: a
+GitHub or Slack delivery, or the bundle of a bot's home. A routine's webhook
+answers its own code instead (`AUTOMATIONS_012`).
 
 `GENERIC.VERSION_CONFLICT` is a versioned write (`writeVersioned`) refused
 because the row moved past the version the aggregate was loaded at. A handler
@@ -1863,9 +1868,9 @@ raised.
 These are not an `AppError` at all:
 
 - **Domain invariants**, the `GENERIC.*` codes above.
-- **A webhook body over its size limit** (413), **the metrics endpoint without
-  its token** (404) and **an invalid key in local file storage** (400): the
-  framework's own exceptions, answered with no `code`.
+- **The metrics endpoint without its token** (404) and **an invalid key in
+  local file storage** (400): the framework's own exceptions, answered
+  with no `code`.
 - **Faults**, a plain `Error`: a broken invariant in the code, a missing
   setting at boot, a queue job or the relay failing. One that reaches a
   request is a `500` that says nothing but its correlation id.

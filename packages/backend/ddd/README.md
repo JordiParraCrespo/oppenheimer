@@ -43,7 +43,7 @@ rules.
   is the module's own.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
-  `ArgumentOutOfRangeException`.
+  `ArgumentOutOfRangeException`, `PayloadTooLargeException`.
 - **Share addresses**: `generateShareSlug()`, the unguessable part of a public link.
 - **Transactional outbox**: `OutboxService` (`transaction(fn)` runs a
   multi-statement write and wakes the relay after commit when it staged

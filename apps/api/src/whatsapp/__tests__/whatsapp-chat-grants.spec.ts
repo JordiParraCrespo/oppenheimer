@@ -16,7 +16,7 @@ import { RevokeWhatsappChatCommand } from '../commands/revoke-whatsapp-chat/revo
 import { RevokeWhatsappChatCommandHandler } from '../commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command-handler';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
-import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
+import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappChat } from '../domain/whatsapp-message.types';
 
 /**
@@ -85,8 +85,8 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
       const row = rows.find((item) => item.chatId === chatId);
       return row ? Some(row) : None;
     },
-    count: async () => existing + rows.length,
-    insert: vi.fn(async (grant) => {
+    insert: vi.fn(async (grant, limit) => {
+      if (existing + rows.length >= limit) return 'limit_reached' as const;
       rows.push(grant);
       return 'inserted' as const;
     }),
@@ -94,7 +94,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
     delete: vi.fn(async (grant) => {
       rows.splice(rows.indexOf(grant), 1);
     }),
-    route: vi.fn(async () => {}),
+    route: vi.fn(async () => 'routed' as const),
   };
   const queryBus = queryBusFake(vi.fn(async () => ({})));
   const resolver = new WhatsappChatResolver(accounts, messages);
@@ -177,6 +177,32 @@ describe('AllowWhatsappChatCommandHandler', () => {
     ]);
   });
 
+  // What breaks this: the later of two calls answering its own id, which no row
+  // has, or its bot dropped because the other call's row was already there.
+  it('answers the chat another call allowed at the same moment, with this call’s bot saved on it', async () => {
+    const { allow, grants, rows } = harness(number({ confirmed: true }));
+    const rival = WhatsappChatGrantEntity.allow({
+      organizationId: ORG,
+      accountId: 'a',
+      chatId: FAMILY,
+      chatKind: 'group',
+      chatName: 'Family',
+      botId: null,
+      grantedByBotId: null,
+    });
+    vi.mocked(grants.insert).mockImplementationOnce(async () => {
+      rows.push(rival);
+      return 'taken';
+    });
+    const botId = '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5';
+
+    expect(await allow(FAMILY, { botId })).toBe(rival.id);
+
+    expect(rows).toEqual([rival]);
+    expect(rival.botId).toBe(botId);
+    expect(grants.save).toHaveBeenCalledExactlyOnceWith(rival, ['chatName', 'botId']);
+  });
+
   it('allows a person who has not written yet by their phone number', async () => {
     const { allow, rows } = harness(number({ confirmed: true }));
     await allow('+34 611 222 333');
@@ -184,8 +210,9 @@ describe('AllowWhatsappChatCommandHandler', () => {
   });
 
   it('stops at the most chats a number allows', async () => {
-    const { allow } = harness(number({ confirmed: true }), WHATSAPP_CHAT_GRANTS_MAX);
+    const { allow, rows } = harness(number({ confirmed: true }), WHATSAPP_CHAT_GRANTS_MAX);
     expect(await codeOf(allow('Family'))).toBe('WHATSAPP_018');
+    expect(rows).toHaveLength(0);
   });
 
   // What breaks this: someone else allowing chats on a number that is not theirs.

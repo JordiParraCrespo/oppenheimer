@@ -40,10 +40,10 @@ export class RemoveUserCommandHandler
       );
     } catch (error) {
       if (error instanceof AppError && error.code === UserErrors.NOT_FOUND.code) {
-        throw new AdminUserNotFoundError();
+        throw new AdminUserNotFoundError({ cause: error });
       }
       if (error instanceof AppError && error.code === UserErrors.SUPERADMIN_PROTECTED.code) {
-        throw new AdminSuperadminProtectedError();
+        throw new AdminSuperadminProtectedError({ cause: error });
       }
       if (error instanceof AppError) throw error;
       throw new AdminUpstreamFailedError({ cause: error });

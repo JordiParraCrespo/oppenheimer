@@ -3,6 +3,7 @@ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { PullRequestDirectoryPort } from '../application/pull-requests/pull-request-directory.port';
 import type { PullRequestListingPort } from '../application/pull-requests/pull-request-listing.port';
 import type { PullRequestReadPort } from '../application/pull-requests/pull-request-read.port';
+import type { PullRequestTouchesPort } from '../application/pull-requests/pull-request-touches.port';
 import type { PullRequestWritePort } from '../application/pull-requests/pull-request-write.port';
 import type { RepositoryAccessPort } from '../application/repositories/repository-access.port';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
@@ -43,6 +44,15 @@ export function githubInstallationRepositoryFake(
     applyStatusChange: vi.fn(answers.applyStatusChange ?? fake.unexpected('applyStatusChange')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
+}
+
+export type PullRequestTouchesFake = PortFake<PullRequestTouchesPort>;
+
+export function pullRequestTouchesFake(
+  answers: Partial<PullRequestTouchesPort> = {},
+): PullRequestTouchesFake {
+  const fake = fakeOf<PullRequestTouchesPort>('PullRequestTouchesPort');
+  return fake.track({ announce: vi.fn(answers.announce ?? fake.unexpected('announce')) });
 }
 
 export type GithubAppFake = PortFake<GithubAppPort>;

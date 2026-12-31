@@ -55,7 +55,8 @@ export function triggerFromInput(
       source: 'gmail',
       eventType: input.event,
       config: {
-        connectionId: input.connectionId,
+        // An id may be typed in capitals; the mail read names it as Postgres prints it.
+        connectionId: input.connectionId.toLowerCase(),
         filter: input.query ? { op: 'equals', value: input.query } : { op: 'any' },
         track: input.track,
       },

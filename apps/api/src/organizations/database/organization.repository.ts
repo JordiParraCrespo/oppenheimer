@@ -42,6 +42,7 @@ export class OrganizationRepository implements OrganizationRepositoryPort {
   }
 
   async findWorkspace(workspaceId: string): Promise<Option<Workspace>> {
+    // allow(unscoped-read): asked with the id alone, after Better Auth let the caller create, rename or select that workspace in the same request
     const row = await this.teams.findOne({ where: { id: workspaceId } });
     return row ? Some(OrganizationMapper.toWorkspace(row)) : None;
   }

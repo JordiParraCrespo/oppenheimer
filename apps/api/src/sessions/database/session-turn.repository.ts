@@ -42,55 +42,38 @@ export class SessionTurnRepository {
 
   /**
    * Write back the turns this append's folds moved: an upsert on
-   * `(sessionId, seq)`, because a fold both opens turns and moves them.
+   * `(sessionId, seq)`, because a fold both opens turns and moves them. One
+   * statement for all of them: each has its own `seq`, so no row is met twice.
    */
   async writeChanged(manager: EntityManager, session: WorkSessionEntity): Promise<void> {
-    for (const turn of session.takeChangedTurns()) {
-      const row = SessionTurnMapper.toPersistence(session, turn);
-      await manager.query(
-        `INSERT INTO "session_turn"
-           ("organizationId", "sessionId", "seq", "origin", "drive", "state", "prompt",
-            "observedWorking", "startedAt", "endedAt", "exitCode", "agentSessionId",
-            "result", "failureDetail", "costUsd", "permissionDenials", "outputRef",
-            "model", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-                 $18,$19,$20,$21,$22)
-         ON CONFLICT ("sessionId", "seq") DO UPDATE SET
-           "drive" = EXCLUDED."drive", "state" = EXCLUDED."state",
-           "prompt" = EXCLUDED."prompt", "observedWorking" = EXCLUDED."observedWorking",
-           "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
-           "exitCode" = EXCLUDED."exitCode", "agentSessionId" = EXCLUDED."agentSessionId",
-           "result" = EXCLUDED."result", "failureDetail" = EXCLUDED."failureDetail",
-           "costUsd" = EXCLUDED."costUsd", "permissionDenials" = EXCLUDED."permissionDenials",
-           "outputRef" = EXCLUDED."outputRef", "model" = EXCLUDED."model",
-           "inputTokens" = EXCLUDED."inputTokens", "outputTokens" = EXCLUDED."outputTokens",
-           "cacheReadTokens" = EXCLUDED."cacheReadTokens",
-           "cacheWriteTokens" = EXCLUDED."cacheWriteTokens", "updatedAt" = now()`,
-        [
-          row.organizationId,
-          row.sessionId,
-          row.seq,
-          row.origin,
-          row.drive,
-          row.state,
-          row.prompt,
-          row.observedWorking,
-          row.startedAt,
-          row.endedAt,
-          row.exitCode,
-          row.agentSessionId,
-          row.result,
-          row.failureDetail,
-          row.costUsd,
-          row.permissionDenials,
-          row.outputRef,
-          row.model,
-          row.inputTokens,
-          row.outputTokens,
-          row.cacheReadTokens,
-          row.cacheWriteTokens,
-        ],
-      );
-    }
+    const turns = session.takeChangedTurns();
+    if (turns.length === 0) return;
+    await manager.query(
+      `INSERT INTO "session_turn"
+         ("organizationId", "sessionId", "seq", "origin", "drive", "state", "prompt",
+          "observedWorking", "startedAt", "endedAt", "exitCode", "agentSessionId",
+          "result", "failureDetail", "costUsd", "permissionDenials", "outputRef",
+          "model", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")
+       SELECT turn.*
+         FROM jsonb_to_recordset($1::jsonb) AS turn(
+          "organizationId" uuid, "sessionId" uuid, "seq" integer, "origin" text, "drive" text,
+          "state" text, "prompt" text, "observedWorking" boolean, "startedAt" timestamptz,
+          "endedAt" timestamptz, "exitCode" integer, "agentSessionId" text, "result" text,
+          "failureDetail" text, "costUsd" numeric, "permissionDenials" integer, "outputRef" text,
+          "model" text, "inputTokens" bigint, "outputTokens" bigint, "cacheReadTokens" bigint,
+          "cacheWriteTokens" bigint)
+       ON CONFLICT ("sessionId", "seq") DO UPDATE SET
+         "drive" = EXCLUDED."drive", "state" = EXCLUDED."state",
+         "prompt" = EXCLUDED."prompt", "observedWorking" = EXCLUDED."observedWorking",
+         "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
+         "exitCode" = EXCLUDED."exitCode", "agentSessionId" = EXCLUDED."agentSessionId",
+         "result" = EXCLUDED."result", "failureDetail" = EXCLUDED."failureDetail",
+         "costUsd" = EXCLUDED."costUsd", "permissionDenials" = EXCLUDED."permissionDenials",
+         "outputRef" = EXCLUDED."outputRef", "model" = EXCLUDED."model",
+         "inputTokens" = EXCLUDED."inputTokens", "outputTokens" = EXCLUDED."outputTokens",
+         "cacheReadTokens" = EXCLUDED."cacheReadTokens",
+         "cacheWriteTokens" = EXCLUDED."cacheWriteTokens", "updatedAt" = now()`,
+      [SessionTurnMapper.toRecordset(session, turns)],
+    );
   }
 }

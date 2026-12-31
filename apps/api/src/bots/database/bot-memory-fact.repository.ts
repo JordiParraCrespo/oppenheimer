@@ -12,6 +12,7 @@ import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
+import { BotMemoryClearRegistry } from '../application/bot-memory-clear.registry';
 import { BotResource } from '../bots.resource';
 import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import type { MemoryWrites } from '../domain/memory/memory-save.policy';
@@ -65,6 +66,7 @@ export class BotMemoryFactRepository
     protected readonly repository: Repository<BotMemoryFactOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotMemoryFactMapper,
+    private readonly clears: BotMemoryClearRegistry,
   ) {
     super();
   }
@@ -317,11 +319,7 @@ export class BotMemoryFactRepository
         organizationId: bot.organizationId,
         botId: bot.id,
       });
-      // The bot's latest dream, by its key: undoing it would bring cleared facts back.
-      await manager.query(
-        `DELETE FROM bot_memory_dream WHERE "organizationId" = $1 AND "botId" = $2`,
-        [bot.organizationId, bot.id],
-      );
+      await this.clears.clearWithin(manager, { organizationId: bot.organizationId, botId: bot.id });
     });
   }
 }

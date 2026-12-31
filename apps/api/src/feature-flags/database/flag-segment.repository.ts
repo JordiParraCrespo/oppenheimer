@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type KeysetOrder, OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
-import type { Option } from 'oxide.ts';
+import { type KeysetOrder, OutboxService } from '@oppenheimer/backend-ddd';
+import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { FlagSegmentEntity } from '../domain/flag-segment.entity';
@@ -19,21 +19,17 @@ const SEGMENTS_ORDER: KeysetOrder = {
 };
 
 @Injectable()
-export class FlagSegmentRepository
-  extends TypeOrmRepositoryBase<FlagSegmentEntity, FlagSegmentOrmEntity>
-  implements FlagSegmentRepositoryPort
-{
+export class FlagSegmentRepository implements FlagSegmentRepositoryPort {
   constructor(
     @InjectRepository(FlagSegmentOrmEntity)
-    protected readonly repository: Repository<FlagSegmentOrmEntity>,
-    protected readonly mapper: FlagSegmentMapper,
-    protected readonly outbox: OutboxService,
-  ) {
-    super();
-  }
+    private readonly repository: Repository<FlagSegmentOrmEntity>,
+    private readonly mapper: FlagSegmentMapper,
+    private readonly outbox: OutboxService,
+  ) {}
 
   async findOneByKey(key: string, manager?: EntityManager): Promise<Option<FlagSegmentEntity>> {
-    return this.toOption(await this.on(manager).findOneBy({ key }));
+    const record = await this.on(manager).findOneBy({ key });
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findAll(manager?: EntityManager): Promise<FlagSegmentEntity[]> {
@@ -46,8 +42,7 @@ export class FlagSegmentRepository
     return readListPage(query, SEGMENTS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
-  async save(entity: FlagSegmentEntity, manager?: EntityManager): Promise<FlagSegmentEntity> {
-    if (!manager) return super.save(entity);
+  async save(entity: FlagSegmentEntity, manager: EntityManager): Promise<FlagSegmentEntity> {
     const record = await manager
       .getRepository(FlagSegmentOrmEntity)
       .save(this.mapper.toPersistence(entity));
@@ -56,8 +51,7 @@ export class FlagSegmentRepository
     return this.mapper.toDomain(record);
   }
 
-  async delete(entity: FlagSegmentEntity, manager?: EntityManager): Promise<boolean> {
-    if (!manager) return super.delete(entity);
+  async delete(entity: FlagSegmentEntity, manager: EntityManager): Promise<boolean> {
     const result = await manager.getRepository(FlagSegmentOrmEntity).delete({ id: entity.id });
     // Events commit or roll back with the caller's transaction. The caller
     // discards the aggregate afterwards, so they are not cleared here.

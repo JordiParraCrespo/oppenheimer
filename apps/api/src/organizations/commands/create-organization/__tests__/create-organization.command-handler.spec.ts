@@ -1,12 +1,14 @@
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
+  type OrganizationAnnouncementsFake,
   type OrganizationAuthFake,
+  organizationAnnouncementsFake,
   organizationAuthFake,
   type WorkspaceAuthFake,
   workspaceAuthFake,
 } from '../../../__tests__/organizations-ports.spec-support';
+import { OrganizationCreatedDomainEvent } from '../../../domain/events/organization-created.domain-event';
 import { CreateOrganizationCommand } from '../create-organization.command';
 import { CreateOrganizationCommandHandler } from '../create-organization.command-handler';
 
@@ -33,7 +35,7 @@ describe('CreateOrganizationCommandHandler', () => {
   let workspaces: WorkspaceAuthFake;
   let membershipAccess: ReturnType<typeof membershipAccessPolicyFake>;
   const grant = vi.fn();
-  let emitAsync: MockInstance<EventEmitter2['emitAsync']>;
+  let announcements: OrganizationAnnouncementsFake;
   let handler: CreateOrganizationCommandHandler;
 
   const create = (input: { name: string; slug?: string }, creatorId = 'u1') =>
@@ -70,13 +72,12 @@ describe('CreateOrganizationCommandHandler', () => {
       },
     });
     vi.spyOn(membershipAccess, 'admit');
-    const events = new EventEmitter2();
-    emitAsync = vi.spyOn(events, 'emitAsync').mockResolvedValue([]);
+    announcements = organizationAnnouncementsFake({ announce: async () => undefined });
     handler = new CreateOrganizationCommandHandler(
       organizations,
       workspaces,
       membershipAccess,
-      events,
+      announcements,
     );
   });
 
@@ -121,10 +122,17 @@ describe('CreateOrganizationCommandHandler', () => {
   // not a personal workspace, though both get an Unassigned project.
   it('announces the organization it created', async () => {
     await create({ name: 'Acme' });
-    expect(emitAsync).toHaveBeenCalledWith(
-      'OrganizationCreatedDomainEvent',
-      expect.objectContaining({ aggregateId: 'org1', creatorId: 'u1' }),
-    );
+    expect(announcements.announce.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          aggregateId: 'org1',
+          creatorId: 'u1',
+          // What an operator reads on a delivery that keeps failing.
+          reason: expect.stringContaining('Unassigned'),
+        }),
+      ],
+    ]);
+    expect(announcements.announce.mock.calls[0][0]).toBeInstanceOf(OrganizationCreatedDomainEvent);
   });
 
   it('discards the organization when the role that opens it cannot be written', async () => {
@@ -158,8 +166,8 @@ describe('CreateOrganizationCommandHandler', () => {
     expect(grant).toHaveBeenCalledOnce();
   });
 
-  it('still returns the organization when a listener fails', async () => {
-    emitAsync.mockRejectedValue(new Error('listener down'));
+  it('still returns the organization when it cannot be announced', async () => {
+    announcements.announce.mockRejectedValue(new Error('outbox down'));
     expect(await create({ name: 'Acme' })).toBe('org1');
   });
 });

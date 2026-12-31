@@ -6,9 +6,14 @@ export interface BotSubscriptionRepositoryPort {
    * Stores a new subscription, or, when the bot already follows that
    * session, pull request, project or milestone, replaces what it follows
    * and why while keeping its id, its newest wake and its wake count.
-   * Answers the subscription as stored.
+   * Answers the subscription as stored, or `full`, and stores nothing, when
+   * the bot already follows `max` others: counted under the lock the insert
+   * holds, so two watches at once never pass it together.
    */
-  subscribe(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity>;
+  subscribe(
+    subscription: BotSubscriptionEntity,
+    max: number,
+  ): Promise<BotSubscriptionEntity | 'full'>;
 
   /** By id alone: the wake's read, whose job carries nothing else it can trust. */
   findForWake(subscriptionId: string): Promise<BotSubscriptionEntity | null>;

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotPlanWatchScope } from '@oppenheimer/shared';
-import { type FindOptionsWhere, In, type Repository } from 'typeorm';
+import { type EntityManager, type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { BotResource } from '../../../../bots/bots.resource';
 import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import { BotSubscriptionMapper } from './bot-subscription.mapper';
@@ -44,16 +44,61 @@ export class BotSubscriptionRepository
     super();
   }
 
-  async subscribe(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity> {
-    if (subscription.resourceKind === 'pull_request')
-      return this.subscribePullRequest(subscription);
-    if (subscription.plan) return this.subscribePlan(subscription);
+  subscribe(
+    subscription: BotSubscriptionEntity,
+    max: number,
+  ): Promise<BotSubscriptionEntity | 'full'> {
+    return this.repository.manager.transaction(async (manager) => {
+      // The bot's own lock: of two watches at the cap's edge, the second counts the first.
+      await manager.query(
+        `SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
+        [subscription.organizationId, subscription.botId],
+      );
+      const { held, follows } = await this.heldBeside(manager, subscription);
+      // Watching one again is not a new one.
+      if (!follows && held >= max) return 'full';
+      if (subscription.resourceKind === 'pull_request')
+        return this.subscribePullRequest(manager, subscription);
+      if (subscription.plan) return this.subscribePlan(manager, subscription);
+      return this.subscribeSession(manager, subscription);
+    });
+  }
+
+  /** How many subscriptions the bot has, and whether one of them follows what this one does. */
+  private async heldBeside(
+    manager: EntityManager,
+    subscription: BotSubscriptionEntity,
+  ): Promise<{ held: number; follows: boolean }> {
+    const record = this.mapper.toPersistence(subscription);
+    // UQ_bot_subscription_bot_resource; a bot follows at most a few dozen.
+    const [row]: { held: number; follows: boolean }[] = await manager.query(
+      `SELECT count(*)::int AS held,
+              coalesce(bool_or("resourceKind" = $3 AND "resourceId" IS NOT DISTINCT FROM $4::uuid
+                AND "githubRepoId" IS NOT DISTINCT FROM $5::bigint
+                AND "pullNumber" IS NOT DISTINCT FROM $6::int), false) AS follows
+         FROM bot_subscription WHERE "organizationId" = $1 AND "botId" = $2`,
+      [
+        record.organizationId,
+        record.botId,
+        record.resourceKind,
+        record.resourceId,
+        record.githubRepoId,
+        record.pullNumber,
+      ],
+    );
+    return row;
+  }
+
+  private async subscribeSession(
+    manager: EntityManager,
+    subscription: BotSubscriptionEntity,
+  ): Promise<BotSubscriptionEntity> {
     const record = this.mapper.toPersistence(subscription);
     // UQ_bot_subscription_bot_resource. A second subscribe replaces what is
     // followed and why, and keeps the id, the newest wake recorded (the newer
     // of the two) and the count, so subscribing again never resets the wake
     // limit or re-wakes for a state already told. An INSERT answers its rows.
-    const rows: BotSubscriptionOrmEntity[] = await this.repository.query(
+    const rows: BotSubscriptionOrmEntity[] = await manager.query(
       `INSERT INTO bot_subscription AS s
          ("id", "organizationId", "botId", "resourceKind", "resourceId", "originTurnId", "purpose",
           "until", "watchedTurn", "credentialScopes", "timeZone", "lastTurn", "lastState")
@@ -93,10 +138,11 @@ export class BotSubscriptionRepository
    * the wake limit; the name is refreshed, since the bot just read it.
    */
   private async subscribePullRequest(
+    manager: EntityManager,
     subscription: BotSubscriptionEntity,
   ): Promise<BotSubscriptionEntity> {
     const record = this.mapper.toPersistence(subscription);
-    const rows: BotSubscriptionOrmEntity[] = await this.repository.query(
+    const rows: BotSubscriptionOrmEntity[] = await manager.query(
       `INSERT INTO bot_subscription AS s
          ("id", "organizationId", "botId", "resourceKind", "githubRepoId", "pullNumber",
           "repositoryFullName", "originTurnId", "purpose", "until", "credentialScopes", "timeZone")
@@ -127,9 +173,12 @@ export class BotSubscriptionRepository
    * UQ_bot_subscription_bot_resource. Watching again replaces the changes
    * followed and why, and keeps the id and the wake count.
    */
-  private async subscribePlan(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity> {
+  private async subscribePlan(
+    manager: EntityManager,
+    subscription: BotSubscriptionEntity,
+  ): Promise<BotSubscriptionEntity> {
     const record = this.mapper.toPersistence(subscription);
-    const rows: BotSubscriptionOrmEntity[] = await this.repository.query(
+    const rows: BotSubscriptionOrmEntity[] = await manager.query(
       `INSERT INTO bot_subscription AS s
          ("id", "organizationId", "botId", "resourceKind", "resourceId", "taskEvents",
           "originTurnId", "purpose", "until", "credentialScopes", "timeZone")

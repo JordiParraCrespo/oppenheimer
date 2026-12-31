@@ -28,7 +28,7 @@ export class UpdateRolePermissionsCommandHandler
     const role = requireFound(found, RoleNotFoundError);
     await this.grantPolicy.assertCanModify(actor, role);
 
-    const edited = await this.roleRepository.edit(role.id, (current) =>
+    const edited = await this.roleRepository.edit(role, (current) =>
       replaceRolePermissions(current, command.permissions),
     );
     return requireFound(edited, RoleNotFoundError).id;

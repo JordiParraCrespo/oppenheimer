@@ -1,6 +1,10 @@
 import type { CommandBus } from '@nestjs/cqrs';
+import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { UserErrors } from '../../../../users/domain/user.errors';
 import { adminAuthFake } from '../../../__tests__/admin-ports.spec-support';
+import { AdminErrors } from '../../../domain/admin.errors';
 import { AdminUpstreamFailedError } from '../../../infrastructure/admin-error.util';
 import { RemoveUserCommand } from '../remove-user.command';
 import { RemoveUserCommandHandler } from '../remove-user.command-handler';
@@ -23,4 +27,26 @@ describe('RemoveUserCommandHandler', () => {
     expect(failure).toBeInstanceOf(AdminUpstreamFailedError);
     expect(failure).toMatchObject({ cause });
   });
+
+  // What the reports and the logs trace the refusal by.
+  it.each([
+    [new AppError(UserErrors.NOT_FOUND), AdminErrors.USER_NOT_FOUND],
+    [new AppError(UserErrors.SUPERADMIN_PROTECTED), AdminErrors.SUPERADMIN_PROTECTED],
+  ])(
+    'keeps the refusal of the users module as the cause of its own (%s)',
+    async (cause, answer) => {
+      const handler = new RemoveUserCommandHandler(
+        adminAuthFake({ assertMayDeleteUsers: async () => undefined }),
+        commandBusFake(async () => {
+          throw cause;
+        }),
+      );
+
+      await expect(
+        handler.execute(
+          new RemoveUserCommand({ headers: {}, actorId: 'admin', userId: 'someone' }),
+        ),
+      ).rejects.toMatchObject({ code: answer.code, cause });
+    },
+  );
 });

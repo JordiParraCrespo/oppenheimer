@@ -43,9 +43,6 @@ export function featureFlagRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     fingerprint: vi.fn(answers.fingerprint ?? fake.unexpected('fingerprint')),
     serialized: answers.serialized ?? fake.unexpected('serialized'),
-    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
   });
 }
 
@@ -60,9 +57,7 @@ export function flagSegmentRepositoryFake(
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     fingerprint: vi.fn(answers.fingerprint ?? fake.unexpected('fingerprint')),
-    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
 }

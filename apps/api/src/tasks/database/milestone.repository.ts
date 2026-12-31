@@ -12,6 +12,7 @@ import {
 } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import type { MilestoneEntity } from '../domain/milestone.entity';
 import { TaskResource } from '../tasks.resource';
 import { MilestoneMapper } from './milestone.mapper';
@@ -220,7 +221,12 @@ export class MilestoneRepository
         const records = milestone.changesToLog.map((change) =>
           this.events.toRecord(subject, change),
         );
-        if (records.length > 0) await manager.getRepository(PlanEventOrmEntity).save(records);
+        if (records.length > 0) {
+          await manager
+            .getRepository(PlanEventOrmEntity)
+            // `QueryDeepPartialEntity` cannot represent free-form jsonb; see RoleRepository.
+            .insert(records as QueryDeepPartialEntity<PlanEventOrmEntity>[]);
+        }
         await this.outbox.stageEvents(manager, milestone.domainEvents);
       });
     } finally {

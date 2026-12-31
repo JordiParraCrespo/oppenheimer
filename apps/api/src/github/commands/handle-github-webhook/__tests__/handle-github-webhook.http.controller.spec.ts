@@ -125,6 +125,7 @@ describe('POST /v1/github/webhook', () => {
     await expect(response.json()).resolves.toMatchObject({
       status: 413,
       title: 'Payload Too Large',
+      code: 'GENERIC.PAYLOAD_TOO_LARGE',
     });
     expect(execute).not.toHaveBeenCalled();
   });

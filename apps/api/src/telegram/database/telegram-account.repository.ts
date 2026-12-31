@@ -4,6 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { TelegramResource } from '../telegram.resource';
 import { TelegramAccountMapper } from './telegram-account.mapper';
@@ -65,12 +66,26 @@ export class TelegramAccountRepository
     return result.affected === 1;
   }
 
-  async insert(account: TelegramAccountEntity): Promise<boolean> {
+  async insert(account: TelegramAccountEntity, limit: number): Promise<CappedInsertOutcome> {
+    const { organizationId, userId, hostId } = account;
     try {
-      await this.repository.insert(this.mapper.toPersistence(account));
-      return true;
+      return await this.repository.manager.transaction(async (manager) => {
+        // One new Telegram bot per person at a time: a second waits here, then counts the first.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          `telegram_account:${organizationId}:${userId}`,
+        ]);
+        const repository = manager.getRepository(TelegramAccountOrmEntity);
+        // Before the count: a host the person has just filled is no refusal for being full.
+        // allow(unscoped-read): a host holds one bot, whoever's; the answer says that it is taken, not by whom.
+        if (await repository.existsBy({ hostId })) return 'taken';
+        const held = await repository.countBy({ organizationId, userId });
+        if (held >= limit) return 'limit_reached';
+        await repository.insert(this.mapper.toPersistence(account));
+        return 'inserted';
+      });
     } catch (error) {
-      if (uniqueViolationOf(error) === 'UQ_telegram_account_host') return false;
+      // Someone else's, who holds another lock, landed on the host first.
+      if (uniqueViolationOf(error) === 'UQ_telegram_account_host') return 'taken';
       throw error;
     }
   }

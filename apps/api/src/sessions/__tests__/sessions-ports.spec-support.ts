@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { SessionIdleChecksPort } from '../application/activity/session-idle-checks.port';
 import type { SessionWakesPort } from '../application/activity/session-wakes.port';
 import type { SessionChangesPort } from '../application/checkouts/session-changes.port';
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
@@ -217,5 +218,17 @@ export function recentFoldersFake(answers: Partial<RecentFoldersPort> = {}): Rec
   const fake = fakeOf<RecentFoldersPort>('RecentFoldersPort');
   return fake.track({
     findRecentFolders: vi.fn(answers.findRecentFolders ?? fake.unexpected('findRecentFolders')),
+  });
+}
+
+export type SessionIdleChecksFake = PortFake<SessionIdleChecksPort>;
+
+export function sessionIdleChecksFake(
+  answers: Partial<SessionIdleChecksPort> = {},
+): SessionIdleChecksFake {
+  const fake = fakeOf<SessionIdleChecksPort>('SessionIdleChecksPort');
+  return fake.track({
+    schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
+    announce: vi.fn(answers.announce ?? fake.unexpected('announce')),
   });
 }

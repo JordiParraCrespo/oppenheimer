@@ -158,6 +158,7 @@ import { DismissBotQuestionCommandHandler } from './commands/dismiss-bot-questio
 import { DismissBotQuestionHttpController } from './commands/dismiss-bot-question/dismiss-bot-question.http.controller';
 import { DreamBotMemoryCommandHandler } from './commands/dream-bot-memory/dream-bot-memory.command-handler';
 import { FinishBotLoopRunCommandHandler } from './commands/finish-bot-loop-run/finish-bot-loop-run.command-handler';
+import { PurgeBotAttachmentsCommandHandler } from './commands/purge-bot-attachments/purge-bot-attachments.command-handler';
 import { ReactAsBotCommandHandler } from './commands/react-as-bot/react-as-bot.command-handler';
 import { ReactToBotMessageCommandHandler } from './commands/react-to-bot-message/react-to-bot-message.command-handler';
 import { ReactToBotMessageHttpController } from './commands/react-to-bot-message/react-to-bot-message.http.controller';
@@ -220,9 +221,11 @@ import { BotLoopRepository } from './database/bot-loop.repository';
 import { BotMemoryDreamMapper } from './database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from './database/bot-memory-dream.repository';
+import { BotMemoryDreamClearRepository } from './database/bot-memory-dream-clear.repository';
 import { BotMessageMapper } from './database/bot-message.mapper';
 import { BotMessageOrmEntity } from './database/bot-message.orm-entity';
 import { BotMessageRepository } from './database/bot-message.repository';
+import { BotMessageWriteRepository } from './database/bot-message-write.repository';
 import { BotModelCallOrmEntity } from './database/bot-model-call.orm-entity';
 import { BotPermissionCopyRepository } from './database/bot-permission-copy.repository';
 import { BotPermissionRuleMapper } from './database/bot-permission-rule.mapper';
@@ -356,6 +359,7 @@ const httpControllers = [
 ];
 
 const commandHandlers: Provider[] = [
+  PurgeBotAttachmentsCommandHandler,
   SendBotMessageCommandHandler,
   UploadBotAttachmentCommandHandler,
   SendBotPeerMessageCommandHandler,
@@ -484,9 +488,12 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     // The duplicate of a bot asks where its source asks.
     ...BotsModule.contributeCopy([BotPermissionCopyRepository]),
+    // A cleared memory takes its last dream with it.
+    ...BotsModule.contributeMemoryClear([BotMemoryDreamClearRepository]),
     BotTurnMapper,
     BotTurnResponseMapper,
     BotMessageMapper,
+    BotMessageWriteRepository,
     BotMessageResponseMapper,
     BotApprovalMapper,
     BotApprovalResponseMapper,

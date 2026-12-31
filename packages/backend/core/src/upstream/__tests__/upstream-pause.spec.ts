@@ -1,6 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { UpstreamPause, type UpstreamPauseStore } from '../upstream-pause';
 
+const STORE_DOWN = 'Could not reach a shared rate-limit pause; holding it in this process only';
 const NOW = Date.parse('2026-10-06T12:00:00.000Z');
 
 function memoryStore(): UpstreamPauseStore & { values: Map<string, number> } {
@@ -58,6 +60,7 @@ describe('UpstreamPause', () => {
   });
 
   it('keeps working on what this process knows when the store is down', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const broken: UpstreamPauseStore = {
       get: vi.fn().mockRejectedValue(new Error('redis down')),
       setMax: vi.fn().mockRejectedValue(new Error('redis down')),
@@ -66,5 +69,10 @@ describe('UpstreamPause', () => {
     await pause.pause('app', new Date(NOW + 10_000), NOW);
 
     expect(await pause.pausedUntil('app', NOW)).toEqual(new Date(NOW + 10_000));
+    // One message for every system, so the log groups them; which one is a field.
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      expect.objectContaining({ message: STORE_DOWN, system: 'github', action: 'write' }),
+      expect.objectContaining({ message: STORE_DOWN, system: 'github', action: 'read' }),
+    ]);
   });
 });

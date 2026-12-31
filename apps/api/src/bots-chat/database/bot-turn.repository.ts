@@ -48,6 +48,7 @@ import {
   setGoalWithin,
 } from './bot-goal.repository';
 import { recordTurnWithin } from './bot-ledger.repository';
+import { lockBot } from './bot-lock.repository';
 import { BotLoopMapper } from './bot-loop.mapper';
 import {
   claimLoopWithin,
@@ -55,8 +56,7 @@ import {
   setLoopWithin,
   stageLoopRunWithin,
 } from './bot-loop.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { ensureConsoleWithin, insertMessageWithin } from './bot-message.repository';
+import { BotMessageWriteRepository, ensureConsoleWithin } from './bot-message-write.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
 import type {
@@ -159,7 +159,7 @@ export class BotTurnRepository
     protected readonly repository: Repository<BotTurnOrmEntity>,
     private readonly outbox: OutboxService,
     private readonly mapper: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
     @Inject(BOT_CONVERSATION_REPOSITORY)
     private readonly conversations: BotConversationRepositoryPort,
     private readonly goals: BotGoalMapper,
@@ -317,7 +317,7 @@ export class BotTurnRepository
       if (!(await claimContinuationWithin(manager, this.goals, goal, Boolean(resumed)))) {
         return 'lost';
       }
-      if (resumed) await insertMessageWithin(manager, this.messages, resumed);
+      if (resumed) await this.messages.insertWithin(manager, resumed);
       return enqueueLocked(
         manager,
         this.outbox,
@@ -629,17 +629,17 @@ export class BotTurnRepository
       await this.outbox.stageEvents(manager, turn.domainEvents);
       turn.clearEvents();
       await stageNext(this.outbox, manager, turn, correlationId);
-      for (const delivery of turnEndDeliveries(turn)) {
-        const job = TURN_END_JOBS[delivery];
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        turnEndDeliveries(turn).map((delivery) => ({
           queue: QUEUE_NAMES.BOT_TURNS,
-          jobName: job.name,
+          jobName: TURN_END_JOBS[delivery].name,
           payload: { turnId: turn.id },
-          reason: `bot ${turn.botId}: turn ${turn.id} ${job.reason(turn)}`,
+          reason: `bot ${turn.botId}: turn ${turn.id} ${TURN_END_JOBS[delivery].reason(turn)}`,
           aggregateId: turn.id,
           correlationId,
-        });
-      }
+        })),
+      );
       // A loop's own run owes it a decision too: whether it ends.
       if (await owesLoopWithin(manager, turn)) {
         await this.outbox.stageJob(manager, {
@@ -798,7 +798,7 @@ export async function enqueueWithin(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
@@ -842,7 +842,7 @@ export async function enqueueLocked(
   manager: EntityManager,
   outbox: OutboxService,
   turns: BotTurnMapper,
-  messages: BotMessageMapper,
+  messages: BotMessageWriteRepository,
   turn: BotTurnEntity,
   message: BotMessageEntity,
   correlationId: string | null,
@@ -855,7 +855,7 @@ export async function enqueueLocked(
   );
   await ensureConsoleWithin(manager, turn);
   await manager.getRepository(BotTurnOrmEntity).insert(turns.toPersistence(turn));
-  await insertMessageWithin(manager, messages, message);
+  await messages.insertWithin(manager, message);
   await outbox.stageEvents(manager, turn.domainEvents);
   turn.clearEvents();
   if (active > 0) return 'waiting';
@@ -866,7 +866,7 @@ export async function enqueueLocked(
 /**
  * One steer moved into the running turn, in one statement under the caller's
  * lock on the bot: its message becomes the turn's newest (after the turn's
- * last stored position, as of now), so a worker that dies before the
+ * last stored position, as of now, with when it was said kept beside), so a worker that dies before the
  * transcript places it still reads it in order, and its queued turn is
  * deleted. A queued turn with a source key (a channel's message) is ended
  * instead, empty, so its key still makes a delivery twice of that message
@@ -882,7 +882,7 @@ async function moveSteerWithin(
   // for the delete, whose cascade finds the message gone from the steer's turn.
   const [moved]: { id: string; content: string }[] = await manager.query(
     `WITH moved AS (
-       UPDATE bot_message SET "turnId" = $3, "createdAt" = now(),
+       UPDATE bot_message SET "turnId" = $3, "saidAt" = "createdAt", "createdAt" = now(),
               "position" = (SELECT coalesce(max(m."position"), 0) + 1 FROM bot_message m
                              WHERE m."organizationId" = $1 AND m."turnId" = $3)
         WHERE "organizationId" = $1 AND "turnId" = $2 AND "role" = 'user'
@@ -938,23 +938,6 @@ async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Pro
   );
   const next = held[0]?.id;
   if (next) turn.holdReplyFor(next);
-}
-
-/**
- * Locks the bot's row for the rest of the transaction: the one lock a send
- * and the end of a turn take turns on, so only one of them decides which
- * turn is due. `FOR NO KEY UPDATE` leaves the bot's turns free to reference
- * it. Whether the bot is still there.
- */
-export async function lockBot(
-  manager: EntityManager,
-  turn: Pick<BotTurnEntity, 'organizationId' | 'botId'>,
-): Promise<boolean> {
-  const bot: unknown[] = await manager.query(
-    `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,
-    [turn.organizationId, turn.botId],
-  );
-  return bot.length > 0;
 }
 
 /**

@@ -59,6 +59,7 @@ import { PauseAutomationCommandHandler } from './commands/pause-automation/pause
 import { PauseAutomationHttpController } from './commands/pause-automation/pause-automation.http.controller';
 import { ReceiveRoutineWebhookCommandHandler } from './commands/receive-routine-webhook/receive-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookHttpController } from './commands/receive-routine-webhook/receive-routine-webhook.http.controller';
+import { RestageStalledRunsCommandHandler } from './commands/restage-stalled-runs/restage-stalled-runs.command-handler';
 import { ResumeAutomationCommandHandler } from './commands/resume-automation/resume-automation.command-handler';
 import { ResumeAutomationHttpController } from './commands/resume-automation/resume-automation.http.controller';
 import { RevokeRoutineWebhookCommandHandler } from './commands/revoke-routine-webhook/revoke-routine-webhook.command-handler';
@@ -154,6 +155,7 @@ const commandHandlers: Provider[] = [
   FireEventTriggersCommandHandler,
   FireDueSchedulesCommandHandler,
   EnforceRunLimitsCommandHandler,
+  RestageStalledRunsCommandHandler,
   DispatchAutomationRunCommandHandler,
   SaveBotRoutineCommandHandler,
   IssueRoutineWebhookCommandHandler,

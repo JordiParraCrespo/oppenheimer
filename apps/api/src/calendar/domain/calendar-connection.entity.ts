@@ -103,7 +103,7 @@ export class CalendarConnectionEntity extends AggregateRoot<CalendarConnectionPr
   }
 
   /** Whether a fresh grant is for this account: its subject, or its address on a row kept without one. */
-  isAccountOf(grant: Pick<CalendarGrantProps, 'accountEmail' | 'accountSubject'>): boolean {
+  isAccountOf(grant: Pick<CalendarConnectionProps, 'accountEmail' | 'accountSubject'>): boolean {
     if (this.props.accountSubject !== null)
       return this.props.accountSubject === grant.accountSubject;
     return this.props.accountEmail.toLowerCase() === grant.accountEmail.toLowerCase();

@@ -42,6 +42,7 @@ export class WorkspaceLookupRepository implements WorkspaceLookupPort {
   }
 
   async ownedOnlyBy(userId: string): Promise<string[]> {
+    // allow(unscoped-read): one account's own memberships, asked for its erasure, whichever organizations hold them
     const owned = await this.members
       .createQueryBuilder('member')
       .select('member.organizationId', 'organizationId')

@@ -9,7 +9,7 @@ import { type AppErrorSource, appErrorOf } from '../errors/named-error-class';
  */
 export function upstreamRateLimited(
   error: AppErrorSource,
-  options: { system: string; resetAt: Date; detail?: string; now?: number },
+  options: { system: string; resetAt: Date; detail?: string; now?: number; cause?: unknown },
 ): AppError {
   const retryAfterSeconds = Math.max(
     1,
@@ -19,6 +19,7 @@ export function upstreamRateLimited(
     detail:
       options.detail ??
       `${options.system} asked us to slow down; try again in ${retryAfterSeconds} seconds.`,
+    cause: options.cause,
     retryAfterSeconds,
     extensions: {
       upstream: options.system,

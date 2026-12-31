@@ -27,12 +27,12 @@ import type {
   NamedBotApproval,
 } from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
-import { BotMessageMapper } from './bot-message.mapper';
-import { insertMessageWithin } from './bot-message.repository';
+import { lockBot } from './bot-lock.repository';
+import { BotMessageWriteRepository } from './bot-message-write.repository';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
 import { BotTurnMapper } from './bot-turn.mapper';
-import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
+import { enqueueWithin, waitingCardWithin } from './bot-turn.repository';
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';
@@ -65,7 +65,7 @@ export class BotApprovalRepository
     private readonly mapper: BotApprovalMapper,
     private readonly outbox: OutboxService,
     private readonly turns: BotTurnMapper,
-    private readonly messages: BotMessageMapper,
+    private readonly messages: BotMessageWriteRepository,
     private readonly permissions: BotToolPermissionMapper,
   ) {
     super();
@@ -265,7 +265,7 @@ export class BotApprovalRepository
           correlationId,
         );
       }
-      if (effects.line) await insertMessageWithin(manager, this.messages, effects.line);
+      if (effects.line) await this.messages.insertWithin(manager, effects.line);
       if (effects.runCall) {
         await this.outbox.stageJob(manager, {
           queue: QUEUE_NAMES.BOT_APPROVALS,

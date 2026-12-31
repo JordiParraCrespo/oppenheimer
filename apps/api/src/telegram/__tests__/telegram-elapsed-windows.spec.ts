@@ -5,7 +5,7 @@ import {
 } from './telegram-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { TELEGRAM_RETENTION_DAYS, TELEGRAM_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -209,6 +209,7 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
       accountsHolding(connectedAccount()),
       messages.port,
       answers,
+      systemClock,
     ).execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [] }));
     return messages;
   }

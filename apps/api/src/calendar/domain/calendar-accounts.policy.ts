@@ -1,4 +1,5 @@
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import type { CalendarConnectionEntity, CalendarGrantProps } from './calendar-connection.entity';
 
 /** Whether a person holding `held` accounts may connect one more (five at most). */
 export function canConnectAnotherAccount(held: number): boolean {
@@ -16,4 +17,16 @@ export function nextColorIndex(taken: readonly number[]): number | null {
     if (!held.has(index)) return index;
   }
   return null;
+}
+
+/**
+ * The one of a person's accounts a fresh grant is for: the one Google's `sub`
+ * names, before a row kept without a subject that has its address.
+ */
+export function heldAccountOf(
+  held: readonly CalendarConnectionEntity[],
+  grant: CalendarGrantProps,
+): CalendarConnectionEntity | undefined {
+  const same = held.filter((row) => row.isAccountOf(grant));
+  return same.find((row) => row.accountSubject !== null) ?? same[0];
 }

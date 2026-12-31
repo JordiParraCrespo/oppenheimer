@@ -600,6 +600,51 @@ describe('update_bot', () => {
     );
   });
 
+  // What breaks this: the changed bots read back one query each, or one that
+  // went meanwhile hiding what became of the rest.
+  it('reads the changed bots back at once, and names one deleted since beside them', async () => {
+    const { queryBus, commandBus, call } = updating('full');
+    const answer = queryBus.execute.getMockImplementation();
+    queryBus.execute.mockImplementation(async (query: unknown) => {
+      if (query instanceof FindBotsQuery && commandBus.execute.mock.calls.length > 0) {
+        return botPageOf([bot(ZENGUE, 'Zengue Jewels', 'Shop')], query);
+      }
+      return answer?.(query);
+    });
+    const result = await call({ bot_ids: [COVERD, ZENGUE], model: 'glm-5.3' });
+    const reads = queryBus.execute.mock.calls
+      .map(([query]) => query)
+      .filter((query) => query instanceof FindBotsQuery);
+    expect(reads).toHaveLength(2);
+    expect(reads[1]).toMatchObject({
+      scope: owner,
+      filter: { ids: [COVERD, ZENGUE] },
+      limit: 2,
+    });
+    expect(result.isError).toBe(false);
+    expect(result.content).toContain(`Updated 1 bot:\n- ${ZENGUE} "Zengue Jewels"`);
+    expect(result.content).toContain(
+      `Not updated (1):\n- ${COVERD} "Coverd Web": No bot with id ${COVERD}`,
+    );
+  });
+
+  it('answers with the changed bots in the order the call named them', async () => {
+    const { call } = updating('full');
+    const { content } = await call({ bot_ids: [COVERD, ZENGUE], model: 'glm-5.3' });
+    expect(content.indexOf(COVERD)).toBeLessThan(content.indexOf(ZENGUE));
+  });
+
+  it('is an error when every write failed, reading nothing back', async () => {
+    const { commandBus, queryBus, call } = updating('full');
+    commandBus.execute.mockRejectedValue(new Error('No bot with that id'));
+    const result = await call({ bot_ids: [ZENGUE], model: 'glm-5.3' });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('Not updated (1):');
+    expect(
+      queryBus.execute.mock.calls.filter(([query]) => query instanceof FindBotsQuery),
+    ).toHaveLength(1);
+  });
+
   it('stores the group the card named by id, so a rename while it waits moves no bot elsewhere', async () => {
     const { approvals, call } = updating('auto');
     await call({ bot_ids: [ZENGUE, ZENGUE], group: 'Web' });

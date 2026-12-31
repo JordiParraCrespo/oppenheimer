@@ -16,9 +16,15 @@ export const CREDENTIAL_ISSUANCE = Symbol('CREDENTIAL_ISSUANCE');
 
 export const ABILITY = Symbol('ABILITY');
 
+/** Deletes an organization's row; bound by `organizations` (`OrganizationErasurePort`). */
+export const ORGANIZATION_ERASURE = Symbol('ORGANIZATION_ERASURE');
+
 export const REQUEST_TENANT = Symbol('REQUEST_TENANT');
 
 export const SESSION_CACHE = Symbol('SESSION_CACHE');
+
+/** Which organization a person's sessions have open (`SessionSelectionRepositoryPort`). */
+export const SESSION_SELECTION = Symbol('SESSION_SELECTION');
 
 export const OAUTH_GRANT_REPOSITORY = Symbol('OAUTH_GRANT_REPOSITORY');
 

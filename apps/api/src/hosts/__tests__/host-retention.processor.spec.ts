@@ -11,9 +11,10 @@ const { retention } = configDefaults();
 const RETENTION_BATCH = retention.batchSize;
 const config = configStub();
 
-function processor(networks: number[], timeline: number[]) {
+function processor(networks: number[], timeline: number[], addresses: number[] = []) {
   const metadata = hostMetadataRepositoryFake({
     deleteNetworksUnseenSince: async () => networks.shift() ?? 0,
+    clearTimelineAddressesUnseenSince: async () => addresses.shift() ?? 0,
     deleteTimelineBefore: async () => timeline.shift() ?? 0,
   });
   const queue = queueFake({ upsertJobScheduler: vi.fn().mockResolvedValue(undefined) });
@@ -32,13 +33,19 @@ describe('HostRetentionProcessor', () => {
   });
 
   it('drains in batches until a batch comes back short', async () => {
-    const { subject, metadata } = processor([RETENTION_BATCH, RETENTION_BATCH, 12], [3]);
+    const { subject, metadata } = processor(
+      [RETENTION_BATCH, RETENTION_BATCH, 12],
+      [3],
+      [RETENTION_BATCH, 5],
+    );
 
     await expect(subject.process()).resolves.toEqual({
       networks: 2 * RETENTION_BATCH + 12,
+      addresses: RETENTION_BATCH + 5,
       timeline: 3,
     });
     expect(metadata.deleteNetworksUnseenSince).toHaveBeenCalledTimes(3);
+    expect(metadata.clearTimelineAddressesUnseenSince).toHaveBeenCalledTimes(2);
     expect(metadata.deleteTimelineBefore).toHaveBeenCalledTimes(1);
   });
 
@@ -48,6 +55,11 @@ describe('HostRetentionProcessor', () => {
 
     expect(metadata.deleteNetworksUnseenSince.mock.calls[0][0]).toEqual(
       new Date('2026-01-31T03:17:00Z'),
+    );
+    // An address leaves the timeline by the network's retention, not the entry's.
+    expect(metadata.clearTimelineAddressesUnseenSince).toHaveBeenCalledWith(
+      new Date('2026-01-31T03:17:00Z'),
+      RETENTION_BATCH,
     );
     expect(metadata.deleteTimelineBefore.mock.calls[0][0]).toEqual(
       new Date('2025-11-02T03:17:00Z'),

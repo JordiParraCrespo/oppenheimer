@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -181,7 +182,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
     linked.report({ state: 'connected', phone: SPARE });
     const now = new Date();
     linked.confirmOwner(linked.nameOwner(OWNER, now)?.code ?? '', now);
-    await accounts.insert(linked);
+    await accounts.insert(linked, WHATSAPP_ACCOUNTS_MAX);
     return linked;
   }
 

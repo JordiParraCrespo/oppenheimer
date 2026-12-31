@@ -9,6 +9,12 @@ export interface FindRolesParams {
   organizationId?: string | null;
 }
 
+/** A role and where it lives: `organizationId` is null for a global one, and never changes. */
+export interface RoleKey {
+  id: string;
+  organizationId: string | null;
+}
+
 /**
  * No `save`: a role's description and its permissions are edited apart, so a
  * copy loaded earlier may not be written back over it. An edit is `edit`.
@@ -19,10 +25,10 @@ export interface RoleRepositoryPort extends Omit<RepositoryPort<RoleEntity>, 'sa
    * and the authorization version that covers it are committed together. What
    * `change` reads is current, so a rule about the permissions is judged on
    * those it replaces; when it throws, nothing is written and no version moves.
-   * `None` when there is no such role. It reads by id alone: the caller has
-   * already looked the role up in its scope and asked who may modify it.
+   * `None` when there is no such role there. The caller has already looked the
+   * role up in its scope and asked who may modify it, and hands that role.
    */
-  edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>>;
+  edit(role: RoleKey, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>>;
   findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>>;
   findOneByName(name: string, organizationId?: string | null): Promise<Option<RoleEntity>>;
   findByIds(ids: string[], organizationId?: string | null): Promise<RoleEntity[]>;

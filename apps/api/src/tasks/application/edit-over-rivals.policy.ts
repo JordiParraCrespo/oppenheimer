@@ -28,7 +28,7 @@ export async function editOverRivals(
       { attempts: namedVersion === undefined ? EDIT_ATTEMPTS : 1 },
     );
   } catch (error) {
-    if (error instanceof VersionConflictException) throw new TaskVersionConflictError({ detail });
-    throw error;
+    if (!(error instanceof VersionConflictException)) throw error;
+    throw new TaskVersionConflictError({ detail, cause: error });
   }
 }

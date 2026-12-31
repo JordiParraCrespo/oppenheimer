@@ -5,13 +5,15 @@ import type {
   SessionIdleCheck,
   SessionIdleChecksPort,
 } from '../application/activity/session-idle-checks.port';
+import type { SessionUnattendedDomainEvent } from '../domain/events/session-unattended.domain-event';
 
 /** The job that checks whether a live session crossed the unattended threshold. */
 export const CHECK_SESSION_IDLE_JOB = 'check-session-idle';
 
 /**
  * Stages a `session-idle-checks` job on the outbox held until `at` so it
- * survives API restarts without losing the unattended reminder.
+ * survives API restarts without losing the unattended reminder, and stages what
+ * the check found, so a failed publish is delivered again.
  */
 @Injectable()
 export class OutboxSessionIdleChecksAdapter implements SessionIdleChecksPort {
@@ -29,5 +31,9 @@ export class OutboxSessionIdleChecksAdapter implements SessionIdleChecksPort {
         availableAt: at,
       }),
     );
+  }
+
+  async announce(event: SessionUnattendedDomainEvent): Promise<void> {
+    await this.outbox.transaction((manager) => this.outbox.stageEvents(manager, [event]));
   }
 }

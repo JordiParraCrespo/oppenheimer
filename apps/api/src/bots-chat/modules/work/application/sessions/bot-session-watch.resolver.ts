@@ -163,16 +163,17 @@ export class BotSessionWatchResolver {
       BOT_SUBSCRIPTIONS_PER_BOT,
     );
     const current = existing.find((subscription) => subscription.resourceId === sessionId);
-    if (!current && existing.length >= BOT_SUBSCRIPTIONS_PER_BOT) {
+    const subscription = await this.subscriptions.subscribe(
+      BotSubscriptionEntity.subscribe(subscribePropsOf(context, session, choose(current ?? null))),
+      BOT_SUBSCRIPTIONS_PER_BOT,
+    );
+    if (subscription === 'full') {
       throw new BotToolRefusal(
         promptText('sessions/tools-watch.store-already-follow-sessions', {
           subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
         }),
       );
     }
-    const subscription = await this.subscriptions.subscribe(
-      BotSubscriptionEntity.subscribe(subscribePropsOf(context, session, choose(current ?? null))),
-    );
     return { subscription, session };
   }
 

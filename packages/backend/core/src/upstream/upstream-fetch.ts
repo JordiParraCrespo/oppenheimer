@@ -117,6 +117,7 @@ function refuseUnsendable(url: string | URL, headers: RequestInit['headers']): v
   try {
     new Headers(headers);
   } catch {
+    // allow(lost-cause): what `Headers` throws quotes the value it refused, which can be a key
     throw new TypeError('a request header holds a character that cannot be sent');
   }
 }

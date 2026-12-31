@@ -54,6 +54,11 @@ export class KeepBotHomeHttpController {
     description: 'No such bot works on this host',
     code: 'BOTS_001',
   })
+  @ApiProblemResponse({
+    status: 413,
+    description: 'The bundle is over the size limit',
+    code: 'GENERIC.PAYLOAD_TOO_LARGE',
+  })
   async keep(
     @CurrentHost() hostId: string,
     @Param('botId', ParseUUIDPipe) botId: string,

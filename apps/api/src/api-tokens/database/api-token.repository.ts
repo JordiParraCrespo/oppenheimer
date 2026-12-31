@@ -10,6 +10,7 @@ import {
   MoreThan,
   Not,
   type Repository,
+  type SelectQueryBuilder,
 } from 'typeorm';
 import {
   byInstant,
@@ -39,6 +40,18 @@ function usableWhere(userId: string, now: Date): FindOptionsWhere<ApiTokenOrmEnt
     { userId, revokedAt: IsNull(), expiresAt: IsNull() },
     { userId, revokedAt: IsNull(), expiresAt: MoreThan(now) },
   ];
+}
+
+/** The tokens not yet revoked whose pin names the organization, locked as they are read. */
+function lockLivePinnedTo(
+  tokens: Repository<ApiTokenOrmEntity>,
+  organizationId: string,
+): SelectQueryBuilder<ApiTokenOrmEntity> {
+  return tokens
+    .createQueryBuilder('token')
+    .setLock(FOR_UPDATE.mode)
+    .where('token.revokedAt IS NULL')
+    .andWhere('token.organizationIds @> :pin::jsonb', { pin: JSON.stringify([organizationId]) });
 }
 
 @Injectable()
@@ -168,15 +181,22 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
   async revokePinnedTo(userId: string, organizationId: string, now: Date): Promise<string[]> {
     const revoked = await this.revokeLocked(
       (tokens) =>
-        tokens
-          .createQueryBuilder('token')
-          .setLock(FOR_UPDATE.mode)
-          .where('token.userId = :userId', { userId })
-          .andWhere('token.revokedAt IS NULL')
-          .andWhere('token.organizationIds @> :pin::jsonb', {
-            pin: JSON.stringify([organizationId]),
-          })
+        lockLivePinnedTo(tokens, organizationId)
+          .andWhere('token.userId = :userId', { userId })
           .getMany(),
+      now,
+    );
+    return revoked.map((token) => token.id);
+  }
+
+  /**
+   * No index serves the pin alone, so this scans the table: once for each
+   * organization deleted, in a listener and not a request. The members, who
+   * would narrow it, are gone with the organization.
+   */
+  async revokeAllPinnedTo(organizationId: string, now: Date): Promise<string[]> {
+    const revoked = await this.revokeLocked(
+      (tokens) => lockLivePinnedTo(tokens, organizationId).getMany(),
       now,
     );
     return revoked.map((token) => token.id);
