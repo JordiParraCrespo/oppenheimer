@@ -1,6 +1,6 @@
 import { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { factRowModel } from '../bot-fact-row/lib/fact-row';
+import { factRowModel } from '../lib/fact-row';
 
 /**
  * How a memory row reads: a fact another bot shared is read only and says
@@ -52,8 +52,16 @@ describe('factRowModel', () => {
       { shared: false, kind: null, meta: 'editedByYou' },
     ],
   ])('reads %s', (_, row, model) => {
-    expect(factRowModel(row, { botId: 'bot-1' })).toEqual(model);
+    expect(factRowModel(row, { botId: 'bot-1' })).toMatchObject(model);
   });
+});
+
+// What breaks this: a fact from October dated today because a tidy-up rewrote it.
+it('dates what the bot learned by when it did, and what the person reworded by that', () => {
+  const dateOf = (source: 'user' | 'bot') =>
+    factRowModel(fact({ source, updatedAt: later }), { botId: 'bot-1' }).date;
+  expect(dateOf('bot')).toBe(at);
+  expect(dateOf('user')).toBe(later);
 });
 
 // What breaks this: on Settings → Memory a fact another bot keeps reads as
@@ -76,6 +84,6 @@ describe('factRowModel on the account', () => {
       { shared: false, kind: null, meta: 'editedByYouOn' },
     ],
   ])('reads %s by the bot that keeps it', (_, row, model) => {
-    expect(factRowModel(row, { account: true })).toEqual(model);
+    expect(factRowModel(row, { account: true })).toMatchObject(model);
   });
 });

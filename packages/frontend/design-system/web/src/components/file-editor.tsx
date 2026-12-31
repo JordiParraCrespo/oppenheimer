@@ -1,11 +1,12 @@
-import type * as React from 'react';
+import * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Skeleton } from './skeleton';
 
 /**
  * FileEditor — one file open beside what it is about (a bot's SOUL.md beside
- * its chat). A bar names it and holds what is done with it, a toolbar styles
- * the text, and the paper under them is the only part that scrolls. The paper
+ * its chat). A bar names it and holds what is done with it, a toolbar holds
+ * what is done to the text, and the paper under them is the only part that scrolls. The paper
  * keeps the same room at both edges for its scrollbar, so nothing moves as the file grows.
  *
  * - `FileEditorBar`: 56px. The state truncates; the file's name and the controls never do.
@@ -13,6 +14,9 @@ import { cn } from '../lib/utils';
  * - `FileEditorPaper`: the text's measure, centred once the pane is wider.
  * - `FileEditorNote`: a card over the text that is not part of the file: what the
  *   file is for, or which earlier revision this is and what to do with it.
+ * - `FileEditorLines` and `FileEditorLine`: a file that is a list of separate
+ *   things (a bot's memory), each a bulleted line written in place that grows
+ *   with its text, its `note` under it; `FileEditorLineSkeleton` is one still loading.
  */
 function FileEditor({ className, ...props }: React.ComponentProps<'section'>) {
   return (
@@ -111,4 +115,86 @@ function FileEditorNote({
   );
 }
 
-export { FileEditor, FileEditorBar, FileEditorNote, FileEditorPaper, FileEditorState, FileEditorToolbar };
+function FileEditorLines({ className, ...props }: React.ComponentProps<'ul'>) {
+  return (
+    <ul
+      data-slot="file-editor-lines"
+      className={cn('m-0 mb-3 list-disc pl-5.5 marker:text-fg-subtle', className)}
+      {...props}
+    />
+  );
+}
+
+/** The text's own size and wrapping, the same for what is typed in and for the copy that gives it its height. */
+const LINE_TEXT =
+  'col-start-1 row-start-1 min-w-0 p-0 text-compose leading-[1.62] whitespace-pre-wrap wrap-anywhere';
+
+function FileEditorLine({
+  note,
+  value,
+  readOnly,
+  className,
+  id,
+  ...props
+}: Omit<React.ComponentProps<'textarea'>, 'value'> & {
+  value: string;
+  /** Who wrote it and when, or what is wrong with it. */
+  note?: React.ReactNode;
+}) {
+  const own = React.useId();
+  const noteId = `${id ?? own}-note`;
+  const shown = value || props.placeholder || '';
+  return (
+    <li data-slot="file-editor-line" className={cn('my-2.25', className)}>
+      <span className="grid">
+        {/* As tall as the text, so the field over it never scrolls. An empty last row has no height
+            of its own; a mark after any other could be the one thing on a row of its own. */}
+        <span aria-hidden data-slot="file-editor-line-ruler" className={cn(LINE_TEXT, 'invisible')}>
+          {shown === '' || shown.endsWith('\n') ? `${shown}\u200b` : shown}
+        </span>
+        <textarea
+          id={id}
+          rows={1}
+          value={value}
+          readOnly={readOnly}
+          aria-describedby={note ? noteId : undefined}
+          className={cn(
+            LINE_TEXT,
+            'block size-full resize-none overflow-hidden bg-transparent text-fg outline-none placeholder:text-fg-subtle read-only:rounded-xs read-only:text-fg-muted read-only:focus-visible:bg-hover-surface',
+          )}
+          {...props}
+        />
+      </span>
+      {note ? (
+        <span
+          id={noteId}
+          className={cn('block text-sm', props['aria-invalid'] ? 'text-danger' : 'text-fg-muted')}
+        >
+          {note}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/** A bar for a line's text and one for its note; `className` gives the text's width. */
+function FileEditorLineSkeleton({ className }: { className?: string }) {
+  return (
+    <li data-slot="file-editor-line-skeleton" className="my-2.25">
+      <Skeleton shape="sm" className={cn('my-1.5 h-3.5', className)} />
+      <Skeleton shape="sm" className="my-1 h-2.5 w-32" />
+    </li>
+  );
+}
+
+export {
+  FileEditor,
+  FileEditorBar,
+  FileEditorLine,
+  FileEditorLineSkeleton,
+  FileEditorLines,
+  FileEditorNote,
+  FileEditorPaper,
+  FileEditorState,
+  FileEditorToolbar,
+};

@@ -1,27 +1,13 @@
-import { useSuspenseBotDocuments } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import type { ComponentProps } from 'react';
-import { useTranslation } from 'react-i18next';
-import { BotFileBody } from './bot-file-body';
+import type { BotFile } from '../../../../lib/document-files';
+import { BotDocumentEditor } from './bot-document-editor';
+import { BotMemoryEditor } from './bot-memory-editor/bot-memory-editor';
 
 /** One of the bot's files, open beside its chat. Each file is an editor of its own. */
 export function BotFileEditor({
   file,
-  ...body
-}: Omit<ComponentProps<typeof BotFileBody>, 'document'> & { file: BotDocumentName }) {
-  const { t } = useTranslation();
-  const { data: documents, error } = useSuspenseBotDocuments(body.botId);
-  const document = documents.find((row) => row.name === file);
-
-  return (
-    <>
-      <ErrorAlert
-        error={error}
-        fallback={t('bots.chat.file.loadFailed')}
-        className="m-3 shrink-0"
-      />
-      {document ? <BotFileBody key={file} document={document} {...body} /> : null}
-    </>
-  );
+  ...props
+}: ComponentProps<typeof BotMemoryEditor> & { file: BotFile }) {
+  if (file === 'memory') return <BotMemoryEditor {...props} />;
+  return <BotDocumentEditor file={file} {...props} />;
 }

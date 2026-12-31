@@ -19,7 +19,7 @@ import type {
   BotSection,
   BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
-import { BOT_DOCUMENT_MAX } from '@oppenheimer/shared/schemas/bot';
+import { BOT_DOCUMENT_MAX, BOT_MEMORY_FACT_MAX } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
 
@@ -319,6 +319,27 @@ export function documentConflictRevision(error: unknown): number | null {
   if (!appError || appError.code !== DOCUMENT_CONFLICT) return null;
   const revision = appError.problem?.revision;
   return typeof revision === 'number' ? revision : null;
+}
+
+/** The code the API answers a save over facts that changed since with. */
+const MEMORY_CONFLICT = 'BOTS_057';
+
+/** Whether a fact is still what it was at `seenAt`, its `updatedAt` then; one that is gone is not. */
+export function isFactAsRead(fact: BotMemoryFactEntity | null, seenAt: string): boolean {
+  return fact?.updatedAt.toISOString() === seenAt;
+}
+
+/**
+ * Whether a save of the memory was refused because the bot, or another tab,
+ * changed or forgot some of the same facts since they were read.
+ */
+export function isMemoryConflict(error: unknown): boolean {
+  return (error as Partial<AppError> | null)?.code === MEMORY_CONFLICT;
+}
+
+/** How many characters a fact has past what can be saved; 0 while it fits. */
+export function factOverBy(content: string): number {
+  return Math.max(0, content.trim().length - BOT_MEMORY_FACT_MAX);
 }
 
 /** One of a provider's stored keys: its last characters, and since when it is out of credit, if it is. */

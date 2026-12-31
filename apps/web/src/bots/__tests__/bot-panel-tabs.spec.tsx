@@ -13,6 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
 import { fileDraftId, fileDrafts } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
+import {
+  keptMemoryDraft,
+  memoryDrafts,
+  NO_DRAFT,
+} from '../screens/bot-chat/bot-chat-pane/lib/memory-draft';
 
 /**
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
@@ -113,6 +118,11 @@ const open = ({ coversChat = false } = {}) =>
   );
 const openTab = (tab: string) =>
   fireEvent.click(screen.getByRole('button', { name: `bots.chat.panel.tabs.${tab}` }));
+const opensMemory = () => {
+  onOpenFile.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: /keepsakes\.memory/ }));
+  return onOpenFile.mock.calls[0]?.[0] === 'memory';
+};
 const linksTo = (href: string) => document.querySelector(`a[href="${href}"]`) !== null;
 
 beforeEach(() => {
@@ -121,6 +131,7 @@ beforeEach(() => {
   online = true;
   fileDrafts.write(fileDraftId('bot-1', 'soul'), '');
   fileDrafts.write(fileDraftId('bot-1', 'instructions'), '');
+  memoryDrafts.write('bot-1', '');
   findSkills = async () => [skill('triage', null), skill('retired', NOW)];
   findDocuments = async () => [
     new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', NOW),
@@ -247,7 +258,7 @@ describe('BotActivityPanel', () => {
     expect(linksTo('/bots/bot-1/settings/permissions')).toBe(true);
   });
 
-  it('lists the files: a press opens one beside the chat, the memory its own page', async () => {
+  it('lists the files: a press opens one beside the chat, the memory too', async () => {
     open();
     openTab('files');
     fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
@@ -255,7 +266,7 @@ describe('BotActivityPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /INSTRUCTIONS\.md/ }));
     expect(onOpenFile).toHaveBeenLastCalledWith('instructions');
     expect(await screen.findByText('bots.settings.profile.keepsakes.memoryCaption')).toBeTruthy();
-    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(opensMemory()).toBe(true);
     expect(linksTo('/bots/bot-1/settings/skills')).toBe(true);
     expect(await screen.findByText('/triage')).toBeTruthy();
     expect(screen.queryByText('/retired')).toBeNull();
@@ -273,6 +284,15 @@ describe('BotActivityPanel', () => {
     expect(screen.getByText(other)).toBeTruthy();
   });
 
+  it('says that the memory has changes nobody saved, in place of how many facts', async () => {
+    const line = { content: 'Half a line', tier: 'profile' as const };
+    act(() => memoryDrafts.write('bot-1', keptMemoryDraft({ ...NO_DRAFT, added: { mine: line } })));
+    open();
+    openTab('files');
+    expect(await screen.findAllByText('bots.settings.instructions.unsaved')).toHaveLength(1);
+    expect(screen.queryByText('bots.settings.profile.keepsakes.memoryCaption')).toBeNull();
+  });
+
   it('keeps the way to the memory while the files, or the facts, are read', async () => {
     findDocuments = () => new Promise(() => {});
     open();
@@ -283,7 +303,26 @@ describe('BotActivityPanel', () => {
     findMemory = () => new Promise(() => {});
     open();
     openTab('files');
-    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(opensMemory()).toBe(true);
+  });
+
+  // What breaks this: the cover drawn anew when the files arrive, which drops the focus.
+  it('leaves the memory where it is when the files arrive', async () => {
+    let arrive = () => {};
+    const read = findDocuments;
+    findDocuments = async () => {
+      await new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      return read();
+    };
+    open();
+    openTab('files');
+    await screen.findByText('bots.settings.profile.keepsakes.memoryCaption');
+    const cover = screen.getByRole('button', { name: /keepsakes\.memory/ });
+    act(() => arrive());
+    await screen.findByRole('button', { name: /keepsakes\.soul/ });
+    expect(screen.getByRole('button', { name: /keepsakes\.memory/ })).toBe(cover);
   });
 
   it('says that the facts could not be read again, beside the ones it has', async () => {
@@ -309,7 +348,7 @@ describe('BotActivityPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /keepsakes\.soul/ }));
     expect(onOpenFile).toHaveBeenLastCalledWith('soul');
     expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
-    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(opensMemory()).toBe(true);
     expect(await screen.findByText('bots.settings.skills.loadFailed')).toBeTruthy();
     findMemory = async () => [];
     fireEvent.click(screen.getAllByRole('button', { name: 'common.retry' })[0] as HTMLElement);
@@ -323,7 +362,7 @@ describe('BotActivityPanel', () => {
     open();
     openTab('files');
     expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.file.loadFailed');
-    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect(opensMemory()).toBe(true);
     openTab('permissions');
     expect(await screen.findByText('bots.settings.permissions.groups.mail')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();

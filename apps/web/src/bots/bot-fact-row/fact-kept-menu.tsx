@@ -8,7 +8,7 @@ import {
 import { Ellipsis } from '@oppenheimer/design-system-web/icons';
 import type { BotMemoryScope, BotMemoryTier } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
-import { scopeMove } from './lib/fact-row';
+import { scopeMove } from '../lib/fact-row';
 
 /**
  * A fact's ellipsis: where it is kept. One item moves it between in mind and
