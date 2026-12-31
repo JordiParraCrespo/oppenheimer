@@ -46,7 +46,7 @@ export class SaveBotMemoryHttpController {
   @ApiOperation({
     summary: 'Save the lines of a bot’s memory that were edited',
     description:
-      'Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.',
+      'Changes, adds and removes facts together: every one of them, or none. `seenAt` is the `updatedAt` a fact was read at; one changed or forgotten since is a conflict, and so is one that another bot keeps, which is changed on that bot. New words make a fact yours. An added fact brings its own new id, so the same save sent twice adds it once. `after` names the line that one stands under in the document, null for the top. A changed line without it, or whose `after` is not there, stays where it is; an added one goes on top. Facts it does not name stay as they are. Answers the facts it named as they are now, newest first, without the removed ones.',
   })
   @ApiResponse({ status: 200, type: [BotMemoryFactResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

@@ -770,10 +770,11 @@ export class BotsRepository {
     });
   }
 
+  /** Everything the bot remembers, each fact where its document shows it. */
   findMemory(id: string): Promise<BotMemoryFactEntity[]> {
     return callApi(BotsErrors.FETCH_MEMORY_FAILED, async (api) => {
       const data = await readEvery(api, (query) =>
-        heyApiSdk.findBotMemoryPage({ path: { id }, query }),
+        heyApiSdk.findBotMemoryPage({ path: { id }, query: { ...query, order: 'placed' } }),
       );
       return data.map(toFact);
     });

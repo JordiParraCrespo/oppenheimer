@@ -27,6 +27,7 @@ src/
 ├── sessions/      # driving a session from a client, with no schema: the keys that answer its agent, a launch's body, when a wait is over
 ├── plan/          # where a project stands, from its tasks and milestones, and which tasks To do lists on a day
 ├── workspace-events/ # what `GET /v1/events` says has changed, one type per change
+├── bots/          # `linesInPlace`: the order of a bot's memory after a save, for the API that stores it and the console that shows it
 ├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several; `oneLine`, `capitalised`, `escapeRegExp`, `lastFourOf`, and `fillSlots` for a prompt's `{{name}}`
 ├── json/          # reading JSON from outside: `recordOf`, `listOf`, `textOf`, `parsedRecordOf`, `oneOf`, each with its empty value for another shape
 ├── tokens/        # `TokenCounts` and `freshInputTokens`: what a model read and wrote, with no price table behind it

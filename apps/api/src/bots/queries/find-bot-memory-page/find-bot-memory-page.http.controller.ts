@@ -9,9 +9,10 @@ import {
   Version,
 } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_MEMORY_ORDERS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -19,11 +20,12 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
-import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
+import { ApiListPageQuery } from '../../../config/list-page.dto';
 import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { BotMemoryFactPageResponseDto } from '../../dtos/bot-memory-fact.response.dto';
 import { BotMemoryFactResponseMapper } from '../../dtos/bot-memory-fact-response.mapper';
 import { FindBotMemoryPageQuery } from './find-bot-memory-page.query';
+import { FindBotMemoryPageRequest } from './find-bot-memory-page.request.dto';
 
 @ApiTags('Bots')
 @ApiBearerAuth()
@@ -44,7 +46,14 @@ export class FindBotMemoryPageHttpController {
   @ApiOperation({
     summary: 'Read what a bot remembers, a page at a time',
     description:
-      "Newest first: the bot's own facts, and the facts about its owner that their other bots keep. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+      "The bot's own facts, and the facts about its owner that their other bots keep. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+  })
+  @ApiQuery({
+    name: 'order',
+    required: false,
+    enum: BOT_MEMORY_ORDERS,
+    description:
+      '`newest` first, unless asked. `placed`: as the memory’s document shows them, each line where a person put it. A cursor goes on in the order it was given in.',
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: BotMemoryFactPageResponseDto })
@@ -52,11 +61,11 @@ export class FindBotMemoryPageHttpController {
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,
-    @Query() query: ListPageRequestDto,
+    @Query() query: FindBotMemoryPageRequest,
   ): Promise<BotMemoryFactPageResponseDto> {
     const page = await this.queryBus.execute<FindBotMemoryPageQuery, ListPage<BotMemoryFactEntity>>(
-      new FindBotMemoryPageQuery({ scope, botId, page: query }),
+      new FindBotMemoryPageQuery({ scope, botId, order: query.order, page: query }),
     );
-    return this.mapper.toPageResponse(page, query.limit);
+    return this.mapper.toPageResponse(page, query);
   }
 }
