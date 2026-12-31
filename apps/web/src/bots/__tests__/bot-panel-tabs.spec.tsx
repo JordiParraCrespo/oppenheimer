@@ -290,6 +290,18 @@ describe('BotActivityPanel', () => {
     expect(screen.queryByText('bots.chat.panel.noSkills')).toBeNull();
   });
 
+  // What breaks this: words typed in a skill that was archived since, with no way back to them.
+  it('keeps the row of an archived skill that holds changes nobody saved', async () => {
+    act(() => fileDrafts.write(fileDraftId('bot-1', 'skill:retired'), '1\n# retired\n\nMine.'));
+    open();
+    openTab('files');
+    expect((await screen.findByRole('button', { name: /^retired/ })).textContent).toContain(
+      'bots.settings.instructions.unsaved',
+    );
+    act(() => fileDrafts.write(fileDraftId('bot-1', 'skill:retired'), ''));
+    expect(screen.queryByRole('button', { name: /^retired/ })).toBeNull();
+  });
+
   it.each([
     ['skill:triage', /^triage/],
     ['skill:new', /skill\.new/],

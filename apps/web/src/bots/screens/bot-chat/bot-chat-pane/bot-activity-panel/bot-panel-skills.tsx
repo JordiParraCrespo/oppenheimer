@@ -14,7 +14,8 @@ import { BotPanelSkill } from './bot-panel-skill';
 
 /**
  * The bot's own skills in use, by name, each a file that opens beside the chat,
- * then a new one. The archived and the built-in ones are the skills page's.
+ * then a new one. An archived one stays while it holds changes nobody saved, as
+ * no other place would show them. The other archived and the built-in ones are the skills page's.
  */
 export function BotPanelSkills({
   botId,
@@ -25,17 +26,16 @@ export function BotPanelSkills({
 }) {
   const { t } = useTranslation();
   const { data, error } = useSuspenseBotSkills(botId);
-  const skills = skillsInUse(data);
 
   return (
     <ActivityPanelSection label={t('bots.settings.skills.title')}>
       <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />
-      {skills.length === 0 ? (
+      {skillsInUse(data).length === 0 ? (
         <ActivityPanelText>
           {t(data.length > 0 ? 'bots.chat.panel.allArchived' : 'bots.chat.panel.noSkills')}
         </ActivityPanelText>
       ) : null}
-      {skills.map((skill) => (
+      {data.map((skill) => (
         <BotPanelSkill
           key={skill.id}
           botId={botId}

@@ -340,6 +340,20 @@ describe('a skill as a file', () => {
     expect(updated).toHaveBeenLastCalledWith('bot-1', 'notes', { archived: false });
   });
 
+  it('leaves the focus with who types while it is being restored', async () => {
+    rows = [{ ...NOTES, archived: true }];
+    await open();
+    const release = holdTheSave();
+    press('bots.settings.skills.archived.restore');
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    act(() => editor().focus());
+    await release();
+    await waitFor(() =>
+      expect(screen.queryByText('bots.chat.file.skill.archived.title')).toBeNull(),
+    );
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  });
+
   // What breaks this: unsaved text left in a skill that no row leads to.
   it('is not archived while it has changes to save', async () => {
     await open();

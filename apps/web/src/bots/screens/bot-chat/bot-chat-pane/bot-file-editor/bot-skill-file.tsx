@@ -97,8 +97,14 @@ export function BotSkillFile({
           skill={skill}
           botName={botName}
           restoring={care.restoring}
-          // What was pressed goes with the note.
-          onRestore={() => care.change({ archived: false }, () => menu.current?.focus())}
+          onRestore={() => {
+            const pressed = document.activeElement;
+            care.change({ archived: false }, () => {
+              // What was pressed goes with the note; whoever types meanwhile is left alone.
+              const now = document.activeElement;
+              if (now === document.body || now === pressed) menu.current?.focus();
+            });
+          }}
         />
         <MarkdownPaper
           key={draft.opened}

@@ -6,7 +6,10 @@ import { skillFile } from '../../../../lib/document-files';
 import { sameSkillText, skillText } from '../lib/skill-text';
 import { useUnsavedFile } from './hooks/use-unsaved-file';
 
-/** A skill's row: what it is for, or that it holds changes nobody saved yet. */
+/**
+ * A skill's row: what it is for, or that it holds changes nobody saved yet. An
+ * archived one is there only for those.
+ */
 export function BotPanelSkill({
   botId,
   skill,
@@ -18,6 +21,7 @@ export function BotPanelSkill({
 }) {
   const { t } = useTranslation();
   const unsaved = useUnsavedFile(botId, skillFile(skill.id), skillText(skill), sameSkillText);
+  if (skill.archived && !unsaved) return null;
   return (
     <ActivityPanelRow
       opens

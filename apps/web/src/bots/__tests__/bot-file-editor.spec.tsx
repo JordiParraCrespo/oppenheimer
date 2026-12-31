@@ -209,6 +209,25 @@ describe('BotFileEditor', () => {
     );
   });
 
+  // What breaks this: what the bot wrote right after the save, replaced by the next one unseen.
+  it('keeps what was typed meanwhile over its own revision, though the answer has a newer one', async () => {
+    saveDocument = async (_content, base) => soul('The bot wrote this.', base + 2);
+    const answer = holdTheSave();
+    await open();
+    type(' One.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    type(' Two.');
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', false),
+    );
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'You are Juno. One. Two.', 4),
+    );
+  });
+
   it('opens on what was typed and not saved, and gives it up when asked', async () => {
     const first = await open();
     type(' Draft.');
