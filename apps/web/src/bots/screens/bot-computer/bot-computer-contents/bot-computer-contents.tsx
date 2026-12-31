@@ -1,4 +1,10 @@
-import { Button, Callout, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  Callout,
+  SettingsGroup,
+  SettingsListRow,
+  useNow,
+} from '@oppenheimer/design-system-web';
 import { type BotComputerTarget, botComputerFolders } from '@oppenheimer/frontend-consumer';
 import { useSuspenseBotComputer } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
@@ -21,6 +27,7 @@ export function BotComputer({ botId }: { botId: string }) {
   const { t } = useTranslation();
   const { data: computer, error, refetch, isFetching } = useSuspenseBotComputer(botId);
   const [open, setOpen] = useState<{ target: BotComputerTarget; title: string } | null>(null);
+  const now = useNow(60_000);
 
   const refresh = (
     <Button
@@ -95,6 +102,7 @@ export function BotComputer({ botId }: { botId: string }) {
               <BotComputerJobRow
                 key={job.id}
                 job={job}
+                now={now}
                 onOpenLog={() =>
                   setOpen({ target: { kind: 'job', jobId: job.id }, title: job.name })
                 }
