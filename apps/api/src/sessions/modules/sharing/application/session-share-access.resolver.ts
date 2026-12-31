@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type { SessionLoaderPort } from '../../../application/session-loader.port';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { SESSION_LOADER } from '../../../sessions.di-tokens';
@@ -37,6 +38,7 @@ export class SessionShareAccessResolver {
     private readonly shares: SessionShareRepositoryPort,
     @Inject(SESSION_LOADER)
     private readonly sessions: SessionLoaderPort,
+    private readonly clock: Clock,
   ) {}
 
   async open(slug: string, viewer: SessionShareViewer | null): Promise<OpenedShare> {
@@ -44,7 +46,7 @@ export class SessionShareAccessResolver {
     const found = await this.shares.findOneBySlug(slug);
     if (found.isNone()) throw new SessionShareNotFoundError();
     const share = found.unwrap();
-    switch (share.refusalFor(viewer)) {
+    switch (share.refusalFor(viewer, this.clock.now().toDate())) {
       case 'gone':
         throw new SessionShareNotFoundError();
       case 'not_invited':

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { systemClock } from '@oppenheimer/backend-core';
 import type { SessionSortDto } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -58,8 +58,10 @@ describe('sessions: the list cursor (integration)', () => {
           transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
             dataSource.transaction(work),
         }),
+        systemClock,
       ),
       new CloudSessionSyncResolver(runs, workSessionRepositoryFake()),
+      systemClock,
     );
   }, 180000);
 
@@ -116,11 +118,15 @@ describe('sessions: the list cursor (integration)', () => {
     async (key) => {
       for (const sort of ['recent', 'oldest'] as const) {
         const forged = encodeSessionListCursor({ sort, key, id: randomUUID() });
-        await expect(page(sort, 2, forged)).rejects.toBeInstanceOf(ArgumentInvalidException);
+        await expect(page(sort, 2, forged)).rejects.toMatchObject({
+          code: 'GENERIC.ARGUMENT_INVALID',
+        });
       }
       // No `sort` is `recent`, and its cursor is checked the same.
       const forged = encodeSessionListCursor({ sort: 'recent', key, id: randomUUID() });
-      await expect(page(undefined, 2, forged)).rejects.toBeInstanceOf(ArgumentInvalidException);
+      await expect(page(undefined, 2, forged)).rejects.toMatchObject({
+        code: 'GENERIC.ARGUMENT_INVALID',
+      });
     },
   );
 

@@ -67,10 +67,9 @@ export class WorkSessionEventMapper {
    * A batch as the append's single `INSERT` reads it: a JSON array for
    * `jsonb_to_recordset`, each entry numbered so the statement can keep the
    * caller's order when it hands out `seq`. An absent payload is `{}`, an absent
-   * `occurredAt` is now.
+   * `occurredAt` is `now`.
    */
-  static toAppendRecordset(events: readonly NewSessionEvent[]): string {
-    const now = new Date();
+  static toAppendRecordset(events: readonly NewSessionEvent[], now: Date): string {
     return JSON.stringify(
       events.map((event, ord) => ({
         ord,

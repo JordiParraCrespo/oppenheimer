@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { sessionShareRepositoryFake } from '../../__tests__/sharing-ports.spec-support';
@@ -14,6 +15,7 @@ const GUEST = { userId: 'u-guest', email: 'ada@example.com', emailVerified: true
 
 function writing(sharedByUserId = 'u-owner') {
   return SessionShareEntity.share({
+    now: new Date(),
     organizationId: 'org-1',
     sessionId: 'session-1',
     sharedByUserId,
@@ -23,7 +25,7 @@ function writing(sharedByUserId = 'u-owner') {
 
 function resolverOver(share: SessionShareEntity | null) {
   const shares = { findOneById: vi.fn().mockResolvedValue(share ? Some(share) : None) };
-  return new SessionShareAdmissionResolver(sessionShareRepositoryFake(shares));
+  return new SessionShareAdmissionResolver(sessionShareRepositoryFake(shares), systemClock);
 }
 
 describe('SessionShareAdmissionResolver.shareAdmits', () => {
@@ -36,6 +38,7 @@ describe('SessionShareAdmissionResolver.shareAdmits', () => {
 
   it('ends a typing ticket once the share is narrowed to watching, and keeps a watching one', async () => {
     const share = SessionShareEntity.share({
+      now: new Date(),
       organizationId: 'org-1',
       sessionId: 'session-1',
       sharedByUserId: 'u-owner',

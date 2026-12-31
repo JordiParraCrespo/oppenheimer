@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,8 +24,11 @@ const userId = randomUUID();
 const organizationId = randomUUID();
 const scope = emptyScope(userId, organizationId);
 
-function setup(title: string) {
+const NOW = new Date('2026-12-07T09:00:00Z');
+
+function setup(title: string, origin: 'person' | 'agent' = 'person') {
   const task = TaskEntity.createNew({
+    now: new Date(),
     organizationId,
     projectId: randomUUID(),
     milestoneId: null,
@@ -32,7 +36,7 @@ function setup(title: string) {
     title,
     createdByUserId: userId,
     actor: userActor(userId),
-    origin: 'person',
+    origin,
   });
   const tasks = taskRepositoryFake({
     findOneById: vi.fn(async () => Option(task)),
@@ -42,7 +46,11 @@ function setup(title: string) {
     sessionId: randomUUID(),
     hints: [],
   }));
-  const handler = new StartTaskSessionCommandHandler(tasks, commandBusFake(execute));
+  const handler = new StartTaskSessionCommandHandler(
+    tasks,
+    commandBusFake(execute),
+    new FakeClock(Time.fromDate(NOW)),
+  );
   const start = (input: StartTaskSessionCommand['input']) =>
     handler.execute(
       new StartTaskSessionCommand({
@@ -56,7 +64,7 @@ function setup(title: string) {
       }),
     );
   const sent = () => execute.mock.calls[0][0];
-  return { start, sent };
+  return { start, sent, task, tasks };
 }
 
 const session = (name?: string): StartTaskSessionCommand['input'] => ({
@@ -68,6 +76,20 @@ const session = (name?: string): StartTaskSessionCommand['input'] => ({
     ...(name ? { name } : {}),
   },
   seenStatus: 'todo',
+});
+
+describe('StartTaskSessionCommandHandler: the task it starts', () => {
+  // What breaks this: a task an agent made left in its person's Inbox after they started it.
+  it('is taken up by the start, and dated the same as its link', async () => {
+    const { start, task, tasks } = setup('Rotate the staging keys', 'agent');
+    await start(session());
+    expect(task.triagedAt).toEqual(NOW);
+    expect(tasks.attach).toHaveBeenCalledWith(
+      task,
+      expect.objectContaining({ linkedByUserId: userId, linkedAt: NOW }),
+      'todo',
+    );
+  });
 });
 
 describe('StartTaskSessionCommandHandler: the session is named after the task', () => {

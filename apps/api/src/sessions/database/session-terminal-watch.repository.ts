@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { None, type Option, Some } from 'oxide.ts';
 import { In, type Repository } from 'typeorm';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
@@ -49,9 +50,9 @@ export class SessionTerminalWatchRepository implements SessionTerminalWatchRepos
     organizationId: string,
     sessionId: string,
     watchId: string,
-  ): Promise<SessionTerminalWatchEntity | null> {
+  ): Promise<Option<SessionTerminalWatchEntity>> {
     const record = await this.repository.findOneBy({ organizationId, sessionId, id: watchId });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async recordMatches(organizationId: string, watchId: string, count: number): Promise<void> {

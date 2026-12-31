@@ -5,12 +5,13 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   AppError,
   CapabilitiesService,
+  Duration,
   FakeClock,
   type KeySealer,
   Time,
 } from '@oppenheimer/backend-core';
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
-import { None, Some } from 'oxide.ts';
+import { None, type Option, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
@@ -96,9 +97,9 @@ function setup(
     revoke: vi.fn(async () => {
       stored = null;
     }),
-    findByTokenHash: vi.fn(async (hash: string): Promise<RoutineWebhookRecord | null> => {
-      if (!stored || stored.tokenHash !== hash) return null;
-      return {
+    findByTokenHash: vi.fn(async (hash: string): Promise<Option<RoutineWebhookRecord>> => {
+      if (!stored || stored.tokenHash !== hash) return None;
+      return Some({
         organizationId: stored.organizationId,
         automationId: stored.automationId,
         tokenPrefix: stored.tokenPrefix,
@@ -106,7 +107,7 @@ function setup(
         issuedAt: stored.issuedAt,
         lastReceivedAt: stored.lastReceivedAt,
         signingSecretSealed: stored.signingSecretSealed,
-      };
+      });
     }),
     findViews: vi.fn(async () => new Map()),
     markReceived: vi.fn(async () => undefined),
@@ -302,7 +303,7 @@ describe("a routine's webhook", () => {
     expect(
       await codeOf(post(token, '{"ok":false}', { signature: sign(signingSecret, body, now) })),
     ).toBe('AUTOMATIONS_011');
-    const tenMinutesAgo = new Date(now.getTime() - 10 * 60_000);
+    const tenMinutesAgo = Time.fromDate(now).subtract(Duration.minutes(10)).toDate();
     expect(
       await codeOf(post(token, body, { signature: sign(signingSecret, body, tenMinutesAgo) })),
     ).toBe('AUTOMATIONS_011');

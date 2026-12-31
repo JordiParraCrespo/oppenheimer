@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { None, type Option, Some } from 'oxide.ts';
 import { In, Repository } from 'typeorm';
 import { AutomationWebhookOrmEntity } from './automation-webhook.orm-entity';
 import type {
@@ -65,15 +66,11 @@ export class AutomationWebhookRepository implements AutomationWebhookRepositoryP
     return affected;
   }
 
-  async findByTokenHash(tokenHash: string): Promise<RoutineWebhookRecord | null> {
+  async findByTokenHash(tokenHash: string): Promise<Option<RoutineWebhookRecord>> {
     const row = await this.repository.findOneBy({ tokenHash });
-    return row
-      ? {
-          ...viewOf(row),
-          organizationId: row.organizationId,
-          signingSecretSealed: row.signingSecretSealed,
-        }
-      : null;
+    if (!row) return None;
+    const { organizationId, signingSecretSealed } = row;
+    return Some({ ...viewOf(row), organizationId, signingSecretSealed });
   }
 
   async findViews(

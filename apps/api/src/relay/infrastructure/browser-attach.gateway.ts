@@ -411,6 +411,7 @@ class BrowserAttachment implements AttachmentSink {
   private rechecking = false;
   private attached = false;
   /** When the scrollback ask now in flight was sent; null while none is. */
+  /** On the monotonic clock; null when no ask is in flight. */
   private historyAskedAt: number | null = null;
   /** When each chat image ask still waited on was sent, oldest first. */
   private chatImagesAskedAt: number[] = [];
@@ -651,7 +652,7 @@ class BrowserAttachment implements AttachmentSink {
     // One ask in flight: a page is up to a frame and rides the host's link
     // ahead of its PTY frames, so a guest asking in a loop would starve the
     // owner's terminals. A page that never came frees the next ask in time.
-    const now = Date.now();
+    const now = performance.now();
     if (this.historyAskedAt !== null && now - this.historyAskedAt < HISTORY_ASK_WAIT_MS) return;
     this.historyAskedAt = now;
     this.link.send({ type: 'attachment.history', attachmentId: this.attachmentId, lines });

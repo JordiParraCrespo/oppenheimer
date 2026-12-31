@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -40,6 +40,11 @@ export class FindTasksHttpController {
   })
   @ApiTaskListQueries()
   @ApiResponse({ status: 200, type: TaskListPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'A cursor this list did not issue',
+    code: 'GENERIC.ARGUMENT_INVALID',
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindTasksRequest,

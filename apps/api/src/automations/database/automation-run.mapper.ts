@@ -24,6 +24,7 @@ type Json = Record<string, unknown>;
  */
 function known<T extends string>(values: readonly T[], value: unknown, what: string): T {
   if ((values as readonly unknown[]).includes(value)) return value as T;
+  // allow(plain-error): the column’s CHECK admits no other value
   throw new Error(`An automation run has an unknown ${what}: ${String(value)}`);
 }
 

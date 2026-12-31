@@ -19,10 +19,10 @@ export class SessionCheckoutRepository {
       .insert(checkouts.map((checkout) => SessionCheckoutMapper.toPersistence(checkout)));
   }
 
-  async retire(manager: EntityManager, checkout: SessionCheckoutEntity): Promise<void> {
+  async retire(manager: EntityManager, checkout: SessionCheckoutEntity, now: Date): Promise<void> {
     await manager
       .getRepository(SessionCheckoutOrmEntity)
-      .update({ id: checkout.id }, { removedAt: checkout.removedAt ?? new Date() });
+      .update({ id: checkout.id }, { removedAt: checkout.removedAt ?? now });
   }
 
   /** One session's checkouts, oldest first, on the caller's transaction. */

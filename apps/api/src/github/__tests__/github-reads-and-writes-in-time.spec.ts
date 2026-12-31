@@ -67,7 +67,7 @@ function setup(at: Date) {
     githubTokenRepositoryFake({
       findOwn: async () => [TOKEN],
       findOwnPage: async () => ({ items: [TOKEN], total: 1, next: null }),
-      findOneOwn: async () => TOKEN,
+      findOneOwn: async () => Some(TOKEN),
       findPins: async () => [],
     }),
     githubTokensFake(),

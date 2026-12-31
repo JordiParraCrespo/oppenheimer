@@ -68,6 +68,11 @@ export class CreateTaskHttpController {
     description:
       'Up to 128 characters. A retried request with the same key answers the row the first one made.',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The task was deleted meanwhile',
+    code: 'TASKS_001',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: string,

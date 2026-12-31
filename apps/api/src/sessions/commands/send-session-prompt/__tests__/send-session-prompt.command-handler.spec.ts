@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
@@ -72,6 +72,7 @@ function appended(session: WorkSessionEntity): SessionAppendOutcome {
     rejected: [],
     appended: [
       WorkSessionEventEntity.createNew({
+        occurredAt: new Date(),
         sessionId: session.id,
         seq: 3,
         idempotencyKey: 'prompt-sent',
@@ -112,8 +113,8 @@ function harness(
   const runs = cloudRunsFake({ followUp });
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),
-    new SessionPromptTyperResolver(sessions, dispatch),
-    new CloudFollowUpResolver(runs, sessions),
+    new SessionPromptTyperResolver(sessions, dispatch, systemClock),
+    new CloudFollowUpResolver(runs, sessions, systemClock),
   );
   return { handler, sessions, dispatch, runs };
 }

@@ -1,4 +1,5 @@
 import type { GithubTokenKind } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 
 /** One repository a token opens, as GitHub listed it when the token was last checked. */
@@ -58,7 +59,7 @@ export interface GithubTokenRepositoryPort {
   findOwn(userId: string): Promise<GithubTokenRecord[]>;
   /** One page of them, and how many there are in all. */
   findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>>;
-  findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null>;
+  findOneOwn(userId: string, id: string): Promise<Option<GithubTokenRecord>>;
   /** The new token's id, or `label_taken` when the person already has one with that label. */
   insert(
     token: Omit<GithubTokenRecord, 'id' | 'createdAt' | 'refusedAt'>,

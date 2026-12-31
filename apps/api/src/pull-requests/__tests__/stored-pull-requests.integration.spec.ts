@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { PullRequestOrmEntity } from '../database/pull-request.orm-entity';
@@ -107,7 +108,7 @@ describe('stored pull requests (integration)', () => {
   const numbers = async (over: Partial<PullRequestQueueFilter> = {}) =>
     (await pulls.page(scopeOf(organizationId), filter(over))).rows.map((row) => row.pull.number);
 
-  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
+  const hoursAgo = (hours: number) => Time.now().subtract(Duration.hours(hours)).toDate();
 
   it('pages deepest lane first and longest wait first, with the total across pages', async () => {
     await pulls.upsert([
@@ -281,13 +282,13 @@ describe('stored pull requests (integration)', () => {
 
   it('reconciles a pass: writes, marks the listed as seen, and removes nothing until the walk ends', async () => {
     const walkStartedAt = new Date();
-    const before = new Date(walkStartedAt.getTime() - 60_000);
+    const before = Time.fromDate(walkStartedAt).subtract(Duration.minutes(1)).toDate();
     await pulls.upsert([
       pull(1, { syncedAt: before }),
       pull(2, { syncedAt: before }),
       pull(3, { syncedAt: before, closedAt: before }),
       // A webhook's refresh brought this in while the walk was reading.
-      pull(4, { syncedAt: new Date(walkStartedAt.getTime() + 1_000) }),
+      pull(4, { syncedAt: Time.fromDate(walkStartedAt).add(Duration.seconds(1)).toDate() }),
     ]);
     const pass = (rows: StoredPullRequest[], listed: number[], sweepBefore: Date | null) =>
       pulls.reconcile({
@@ -295,12 +296,12 @@ describe('stored pull requests (integration)', () => {
         githubRepoId: REPO,
         rows,
         listed,
-        writtenAt: new Date(walkStartedAt.getTime() + 2_000),
+        writtenAt: Time.fromDate(walkStartedAt).add(Duration.seconds(2)).toDate(),
         sweepBefore,
       });
 
     // A stretch cut short: 1 listed but not read again, 5 new; 2 and 3 not reached yet.
-    const readAt = new Date(walkStartedAt.getTime() + 2_000);
+    const readAt = Time.fromDate(walkStartedAt).add(Duration.seconds(2)).toDate();
     const gaps = [{ what: 'checks' as const, refusal: 'rate_limited' as const }];
     await pass([pull(5, { syncedAt: readAt, readAt, gaps })], [1, 5], null);
     expect(await numbers()).toEqual([1, 2, 4, 5]);
@@ -356,8 +357,8 @@ describe('stored pull requests (integration)', () => {
     ]);
     expect(await pulls.organizationsTrackingForSystem(REPO)).toContain(organizationId);
 
-    const now = new Date(Date.now() + 1_000);
-    const lease = new Date(now.getTime() + 120_000);
+    const now = Time.now().add(Duration.seconds(1)).toDate();
+    const lease = Time.fromDate(now).add(Duration.minutes(2)).toDate();
     const claimed = await pulls.claimDue(now, lease, 1_000);
     expect(claimed).toContainEqual({ organizationId, githubRepoId: REPO });
     const again = await pulls.claimDue(now, lease, 1_000);

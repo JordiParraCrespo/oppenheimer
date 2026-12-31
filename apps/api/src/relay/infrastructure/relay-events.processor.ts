@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import type {
   CommandFailedMessage,
   EventsAppendMessage,
@@ -43,12 +43,13 @@ export class RelayEventsProcessor {
     private readonly reconciliation: SessionReconciliationPort,
     @Inject(HOST_REMOTE_CONTROL)
     private readonly remoteControl: HostRemoteControlPort,
+    private readonly clock: Clock,
   ) {}
 
   async onHello(
     link: RunnerLink,
     hello: HelloMessage,
-    connectedAt = new Date(),
+    connectedAt: Date,
     address: string | null = null,
   ): Promise<void> {
     const observed = await this.presence.observe(link.hostId, { facts: hello.host, connectedAt });
@@ -179,7 +180,7 @@ export class RelayEventsProcessor {
           idempotencyKey: `refused-${refusal.commandId}:1`,
           kind: command.type === 'session.create' ? 'session.failed' : 'command.failed',
           payload: JSON.stringify(payload),
-          occurredAt: new Date().toISOString(),
+          occurredAt: this.clock.now().toISOString(),
         },
       ],
     });

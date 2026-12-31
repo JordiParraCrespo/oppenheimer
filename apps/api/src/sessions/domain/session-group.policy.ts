@@ -28,7 +28,7 @@ import type { SessionFold } from './session-state.policy';
 const LAUNCH_SECONDS = 60;
 
 /** The group, by precedence. `now` is a parameter so the function stays pure. */
-export function sessionGroup(fold: SessionFold, now: Date = new Date()): SessionGroup {
+export function sessionGroup(fold: SessionFold, now: Date): SessionGroup {
   if (fold.state === 'resolved') return 'resolved';
   // A failure is the first of `waiting-on-you`'s sources and outranks everything
   // else: nothing about the session matters until somebody looks.

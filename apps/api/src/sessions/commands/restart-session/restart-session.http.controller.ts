@@ -55,6 +55,16 @@ export class RestartSessionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'That session is closed', code: 'SESSIONS_005' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The session’s project was deleted',
+    code: 'PROJECTS_001',
+  })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The session’s project is archived',
+    code: 'SESSIONS_006',
+  })
   async restart(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

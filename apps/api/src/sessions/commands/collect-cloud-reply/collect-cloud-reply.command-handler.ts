@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { SessionCloudChatSessionNotFoundError } from '../../application/session-errors.factory';
 import type {
   CloudChatReply,
@@ -30,6 +30,7 @@ export class CollectCloudReplyCommandHandler
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_CLOUD_CHAT_REPOSITORY)
     private readonly chat: SessionCloudChatRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: CollectCloudReplyCommand): Promise<CloudChatReply | null> {
@@ -41,10 +42,10 @@ export class CollectCloudReplyCommandHandler
         detail: `No Claude Code cloud session ${command.cloudSessionId} in this workspace`,
       });
     }
-    const until = Time.now().add(Duration.seconds(command.waitSeconds));
+    const until = this.clock.now().add(Duration.seconds(command.waitSeconds));
     for (;;) {
       const reply = await this.chat.collectReply(session.id);
-      const left = until.since(Time.now()).toMilliseconds();
+      const left = until.since(this.clock.now()).toMilliseconds();
       if (reply || left <= 0) return reply;
       // The last look falls on the deadline, so a hook asking N seconds waits N.
       await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_MS, left)));

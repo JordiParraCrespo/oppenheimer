@@ -1,6 +1,6 @@
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
@@ -113,7 +113,7 @@ describe('HostAssertionResolver', () => {
   it('accepts an assertion the host signed, and reports its expiry', async () => {
     await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).resolves.toEqual({
       hostId: 'host-1',
-      expiresAt: new Date(NOW.getTime() + 300_000),
+      expiresAt: Time.fromDate(NOW).add(Duration.minutes(5)).toDate(),
       unpaired: false,
     });
   });
@@ -201,7 +201,7 @@ describe('HostAssertionResolver', () => {
       () =>
         assertion(
           current.privateKey,
-          bootClaims('host-1', { iat: now - 7 * 24 * 3600, exp: now + 240 }),
+          bootClaims('host-1', { iat: now - Duration.days(7).toSeconds(), exp: now + 240 }),
         ),
     ],
     [
@@ -269,7 +269,7 @@ describe('HostAssertionResolver', () => {
           hostWith({
             publicKey: current.base64,
             publicKeyFingerprint: current.fingerprint,
-            unpairedAt: new Date(NOW.getTime() - 60_000),
+            unpairedAt: Time.fromDate(NOW).subtract(Duration.minutes(1)).toDate(),
           }),
         ),
       );

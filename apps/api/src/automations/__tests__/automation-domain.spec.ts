@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
@@ -6,7 +7,7 @@ import {
   resolveAutomationLimits,
 } from '../domain/automation-limits.policy';
 import { routineActivityEvents } from '../domain/routines/routine-activity.policy';
-import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { AutomationRunEntity, outcomesGivingWayTo } from '../domain/runs/automation-run.entity';
 import {
   capacityGuard,
   diskGuard,
@@ -140,7 +141,12 @@ describe('the automation aggregate', () => {
       { source: 'github', event: 'push', repositories: [999], filter: { op: 'any' } },
       0,
     );
-    expect(() => automation([outside])).toThrow(/does not work in/);
+    expect(() => automation([outside])).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringMatching(/does not work in/),
+      }),
+    );
   });
 
   it('refuses a cron schedule on a session automation, whose editor cannot show one', () => {
@@ -155,7 +161,12 @@ describe('the automation aggregate', () => {
       },
       0,
     );
-    expect(() => automation([cron])).toThrow(/bot routine/);
+    expect(() => automation([cron])).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringMatching(/bot routine/),
+      }),
+    );
   });
 
   it('keeps an event with no filter field matching anything, whatever was sent', () => {
@@ -175,7 +186,9 @@ describe('the automation aggregate', () => {
     const entity = automation([daily(), github()]);
     entity.delete(now);
     expect(entity.nextRunAt()).toBeNull();
-    expect(() => entity.pause('user', now)).toThrow();
+    expect(() => entity.pause('user', now)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -215,12 +228,18 @@ describe('the guards', () => {
 
   it('skip our own events, missed slots past the grace, and expire stale runs', () => {
     expect(loopGuard(true)).toEqual({ kind: 'skip', reason: 'own_event' });
-    expect(missedSlotGuard(new Date(now.getTime() - 20 * 60_000), now, limits)).toEqual({
+    expect(
+      missedSlotGuard(Time.fromDate(now).subtract(Duration.minutes(20)).toDate(), now, limits),
+    ).toEqual({
       kind: 'skip',
       reason: 'missed',
     });
-    expect(missedSlotGuard(new Date(now.getTime() - 5 * 60_000), now, limits).kind).toBe('allow');
-    expect(staleGuard(new Date(now.getTime() - 2 * 3_600_000), now, limits)).toEqual({
+    expect(
+      missedSlotGuard(Time.fromDate(now).subtract(Duration.minutes(5)).toDate(), now, limits).kind,
+    ).toBe('allow');
+    expect(
+      staleGuard(Time.fromDate(now).subtract(Duration.hours(2)).toDate(), now, limits),
+    ).toEqual({
       kind: 'expire',
     });
   });
@@ -340,8 +359,10 @@ describe('a bot routine', () => {
   it('refuses a session edit on a routine, and a routine edit on a session automation', () => {
     expect(() =>
       routine().reviseSession({ revision: { hostId: 'host-9' } }, 'user-2', now),
-    ).toThrow();
-    expect(() => automation().reviseRoutine({ prompt: 'x' }, 'user-2', now)).toThrow();
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
+    expect(() => automation().reviseRoutine({ prompt: 'x' }, 'user-2', now)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -363,11 +384,22 @@ describe('the run', () => {
     const run = AutomationRunEntity.fire(props, now);
     expect(run.isPending).toBe(true);
     expect(run).toMatchObject({ createdAt: now, updatedAt: now });
-    run.defer(new Date(now.getTime() + 60_000), now);
+    run.defer(Time.fromDate(now).add(Duration.minutes(1)).toDate(), now);
     expect(run.attempts).toBe(1);
     run.dispatched({ kind: 'session', sessionId: 'session-1' }, 'r-2', now);
     expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1', revisionId: 'r-2' });
-    expect(() => run.skip('paused', now)).toThrow();
+    expect(() => run.skip('paused', now)).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+  });
+
+  // What breaks this: a session that did start lost under the skip another job
+  // wrote, or a late skip written over a run that was dispatched.
+  it('is written over a settled one only when a session did start', () => {
+    expect(outcomesGivingWayTo('dispatched')).toEqual(['pending', 'skipped', 'expired']);
+    expect(outcomesGivingWayTo('skipped')).toEqual(['pending']);
+    expect(outcomesGivingWayTo('expired')).toEqual(['pending']);
+    expect(outcomesGivingWayTo('pending')).toEqual(['pending']);
   });
 
   it('can be recorded skipped from the start', () => {

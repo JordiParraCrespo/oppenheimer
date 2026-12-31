@@ -237,15 +237,16 @@ async function boot(): Promise<World> {
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
-    new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
+    new RelayEventsProcessor(events, presence, reconciliation, remoteControl, systemClock),
     new CredentialsProcessor(lookup, repositoryAccessFake(), hostKeyFake(), owners),
     new SessionSpawnProcessor(sessionSpawnFake()),
     config,
     replies,
-    new WhatsappLinkProcessor(commandBusFake()),
-    new TelegramLinkProcessor(commandBusFake()),
+    new WhatsappLinkProcessor(commandBusFake(), systemClock),
+    new TelegramLinkProcessor(commandBusFake(), systemClock),
     new InProcessLinkStreams(),
     new BotHomeLinkProcessor(commandBusFake()),
+    systemClock,
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -301,8 +302,8 @@ function onPath(program: string): boolean {
 }
 
 async function until<T>(what: string, probe: () => T | undefined, ms = 60_000): Promise<T> {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
+  const started = performance.now();
+  while (performance.now() - started < ms) {
     const value = probe();
     if (value !== undefined) return value;
     await new Promise((r) => setTimeout(r, 100));

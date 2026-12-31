@@ -15,6 +15,7 @@ import { createServer, type IncomingMessage, request, type Server } from 'node:h
 import { connect, type Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -217,6 +218,7 @@ describe('preview proxy', () => {
       linkRegistryFake({ find: () => link }),
       flagEvaluatorFake({ isEnabled: () => true }),
       attach,
+      systemClock,
     );
     // Judged again every 50 ms here, rather than every minute.
     gateway.reauthorizeIntervalMs = 50;
@@ -322,7 +324,7 @@ describe('preview proxy', () => {
 
   describe('the cookie’s twelve hours', () => {
     const NOW = Date.parse('2026-12-23T12:00:00.000Z');
-    const TTL = 12 * 60 * 60_000;
+    const EXPIRY = Time.fromEpochMilliseconds(NOW).add(Duration.hours(12));
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -343,18 +345,24 @@ describe('preview proxy', () => {
         organizationId: 'org-1',
       };
       const body = JSON.parse(Buffer.from(value.split('.')[0] ?? '', 'base64url').toString('utf8'));
-      expect(body).toEqual({ s: SESSION, p: appPort, u: 'user-1', o: 'org-1', e: NOW + TTL });
+      expect(body).toEqual({
+        s: SESSION,
+        p: appPort,
+        u: 'user-1',
+        o: 'org-1',
+        e: EXPIRY.toEpochMilliseconds(),
+      });
       expect(verifyPreviewCookie(previewCookieKey(SECRET), value, NOW)).toEqual({
         ...claim,
-        expiresAt: NOW + TTL,
+        expiresAt: EXPIRY.toEpochMilliseconds(),
       });
     });
 
     it('serve the reader to the last millisecond, and end at the expiry', async () => {
       const cookie = await enter();
-      vi.setSystemTime(NOW + TTL - 1);
+      vi.setSystemTime(EXPIRY.subtract(Duration.milliseconds(1)).toDate());
       expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(200);
-      vi.setSystemTime(NOW + TTL);
+      vi.setSystemTime(EXPIRY.toDate());
       expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(401);
     });
   });

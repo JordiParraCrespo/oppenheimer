@@ -74,7 +74,7 @@ export function sessionUnattended(
   sessionId: string,
   fold: SessionFold,
   afterMinutes: number,
-  now: Date = new Date(),
+  now: Date,
 ): SessionUnattended | null {
   if (!isSessionIdleEligible(fold) || fold.lastActivityAt === null) return null;
   if (

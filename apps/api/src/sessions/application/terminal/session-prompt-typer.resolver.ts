@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type {
   SessionAppendOutcome,
   WorkSessionRepositoryPort,
@@ -46,13 +47,15 @@ export class SessionPromptTyperResolver {
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_DISPATCH)
     private readonly dispatch: SessionDispatchPort,
+    private readonly clock: Clock,
   ) {}
 
   async type(
     session: WorkSessionEntity,
     prompt: { commandId: string; text: string; sender: SessionPromptSender },
   ): Promise<TypedPrompt> {
-    const notReady = promptRefusal(session.fold, session.latestTurn);
+    const now = this.clock.now().toDate();
+    const notReady = promptRefusal(session.fold, session.latestTurn, now);
     if (notReady) return { outcome: 'not-ready', reason: notReady };
 
     const claimed: SessionAppendOutcome | null = await this.sessions.appendEventsIf(
@@ -63,7 +66,7 @@ export class SessionPromptTyperResolver {
           sender: prompt.sender,
         }),
       ],
-      (fold, latestTurn) => promptRefusal(fold, latestTurn) === null,
+      (fold, latestTurn) => promptRefusal(fold, latestTurn, now) === null,
     );
     if (!claimed) {
       return {

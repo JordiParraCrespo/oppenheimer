@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   sessionBatches,
@@ -44,7 +45,7 @@ function harness(watching: string[], ownerIds: string[] = ['5101']) {
     idsOf: vi.fn().mockResolvedValue(ownerIds),
   });
   return {
-    handler: new GithubPullWakesDomainEventHandler(sessions, wakes, owners),
+    handler: new GithubPullWakesDomainEventHandler(sessions, wakes, owners, systemClock),
     sessions,
     wakes,
     owners,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -64,6 +65,7 @@ describe('sessions: cloud chat replies (integration)', () => {
       dataSource,
       new WorkSessionMapper(),
       outbox,
+      systemClock,
     );
     chat = new SessionCloudChatRepository(
       dataSource.getRepository(SessionCloudLineOrmEntity),
@@ -122,10 +124,16 @@ describe('sessions: cloud chat replies (integration)', () => {
   });
 
   const addReply = (text = 'Now tag the release') =>
-    chat.addReply(organizationId, sessionId, authorId, text, new Date(Date.now() + 15_000));
+    chat.addReply(
+      organizationId,
+      sessionId,
+      authorId,
+      text,
+      Time.now().add(Duration.seconds(15)).toDate(),
+    );
 
   it('keeps a reply with its wake staged on the outbox for its time', async () => {
-    const at = new Date(Date.now() + 15_000);
+    const at = Time.now().add(Duration.seconds(15)).toDate();
     const reply = await chat.addReply(organizationId, sessionId, authorId, 'go', at);
     expect(reply).toMatchObject({ text: 'go', collectedAt: null, deliveredVia: null });
     const staged: { topic: string; eventName: string; payload: unknown; availableAt: Date }[] =
@@ -139,7 +147,8 @@ describe('sessions: cloud chat replies (integration)', () => {
       eventName: WAKE_CLOUD_SESSION_JOB,
       payload: { sessionId, replyId: reply.id },
     });
-    expect(Math.abs(new Date(staged[0].availableAt).getTime() - at.getTime())).toBeLessThan(1000);
+    const off = Time.fromDate(new Date(staged[0].availableAt)).since(Time.fromDate(at));
+    expect(Math.abs(off.toSeconds())).toBeLessThan(1);
   });
 
   it('gives a reply the hook took nothing for the wake to send', async () => {

@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, systemClock } from '@oppenheimer/backend-core';
+import { AppError, Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
@@ -139,9 +139,10 @@ function build(
     findOneById: vi.fn().mockResolvedValue(Some(connected)),
   });
   const app = githubAppFake({
-    mintInstallationToken: vi
-      .fn()
-      .mockResolvedValue({ token: 'ghs_read', expiresAt: new Date(Date.now() + 3_600_000) }),
+    mintInstallationToken: vi.fn().mockResolvedValue({
+      token: 'ghs_read',
+      expiresAt: Time.now().add(Duration.hours(1)).toDate(),
+    }),
     listInstallationRepositories: vi.fn().mockResolvedValue(
       listed([
         {

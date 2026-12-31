@@ -68,6 +68,7 @@ export class LinkAttachments {
       this.next = this.next >= MAX_ATTACHMENT_ID ? 1 : this.next + 1;
       if (!this.sinks.has(candidate)) return candidate;
     }
+    // allow(plain-error): no link holds four billion attachments open at once
     throw new RangeError('no free attachment id on this link');
   }
 }

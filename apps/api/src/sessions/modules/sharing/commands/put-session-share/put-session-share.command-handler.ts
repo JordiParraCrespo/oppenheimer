@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { HostAccessPort } from '../../../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../../../hosts/hosts.di-tokens';
 import type { SessionLoaderPort } from '../../../../application/session-loader.port';
@@ -26,6 +27,7 @@ export class PutSessionShareCommandHandler
     private readonly hosts: HostAccessPort,
     @Inject(SESSION_SHARE_REPOSITORY)
     private readonly shares: SessionShareRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: PutSessionShareCommand): Promise<string> {
@@ -40,6 +42,7 @@ export class PutSessionShareCommandHandler
         sessionId: session.id,
         sharedByUserId: command.userId,
         settings: command.share,
+        now: this.clock.now().toDate(),
       }),
     );
     return stored.id;

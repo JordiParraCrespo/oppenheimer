@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { likeContains } from '@oppenheimer/backend-core';
+import { Clock, likeContains } from '@oppenheimer/backend-core';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -57,6 +57,7 @@ export class MilestoneRepository
     private readonly mapper: MilestoneMapper,
     private readonly events: PlanEventMapper,
     private readonly outbox: OutboxService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -167,7 +168,7 @@ export class MilestoneRepository
   }
 
   async delete(milestone: MilestoneEntity): Promise<MilestoneWriteOutcome> {
-    milestone.remove();
+    milestone.remove(this.clock.now().toDate());
     return this.versioned(milestone, (manager) =>
       this.whereOwnRow(
         manager.createQueryBuilder().delete().from(MilestoneOrmEntity),

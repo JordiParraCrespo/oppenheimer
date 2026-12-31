@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
@@ -20,6 +21,7 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
     @Inject(TASK_REPOSITORY)
     private readonly tasks: TaskRepositoryPort,
     private readonly filing: TaskFilingResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: CreateTaskCommand): Promise<AggregateID> {
@@ -54,6 +56,7 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
       actor,
       origin,
       idempotencyKey,
+      now: this.clock.now().toDate(),
     });
     // `last` names no other task, so the placement cannot be stale.
     const outcome = await this.tasks.insert(task, {

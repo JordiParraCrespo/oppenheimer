@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { Duration } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
@@ -30,7 +31,7 @@ describe('AutomationLimitsResolver', () => {
   });
 
   it("names the platform's run ceiling, configured or default", () => {
-    expect(resolver().limits.maxRunCeilingMs).toBe(6 * 60 * 60 * 1000);
+    expect(resolver().limits.maxRunCeilingMs).toBe(6 * Duration.hours(1).toMilliseconds());
     expect(resolver({ maxRunSeconds: 120 }).limits.maxRunCeilingMs).toBe(120_000);
   });
 });

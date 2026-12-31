@@ -58,7 +58,7 @@ export const PROMPT_SETTLE_SECONDS = 60;
 export function promptRefusal(
   fold: Pick<SessionFold, 'state' | 'lastObservedState' | 'lastEventAt'>,
   latestTurn: Pick<SessionTurnFold, 'origin' | 'state'> | null,
-  now: Date = new Date(),
+  now: Date,
 ): string | null {
   if (fold.state !== 'open') return `The session is ${fold.state}, not running.`;
   if (fold.lastObservedState === 'working') {
@@ -91,7 +91,7 @@ export function cloudPromptRefusal(
   run: { isActive: boolean },
   fold: Pick<SessionFold, 'state' | 'lastObservedState' | 'lastEventAt'>,
   latestTurn: Pick<SessionTurnFold, 'origin' | 'state'> | null,
-  now: Date = new Date(),
+  now: Date,
 ): string | null {
   if (run.isActive) return 'The cloud agent is still on its last run; wait for it to finish.';
   // A follow-up still queued is one the vendor never confirmed (a confirmed
