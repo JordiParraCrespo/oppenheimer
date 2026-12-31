@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -58,7 +58,7 @@ function token(
       tokenHash: TOKEN_HASH,
       createdFromIp: '203.0.113.7',
       redeemedFromIp: null,
-      expiresAt: new Date(Date.now() + 3_600_000),
+      expiresAt: Time.now().add(Duration.hours(1)).toDate(),
       revokedAt: null,
       redeemedAt: null,
       redeemedHostId: null,

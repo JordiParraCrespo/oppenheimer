@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
@@ -30,7 +30,7 @@ function token(revokedAt: Date | null = null) {
       tokenHash: 'h'.repeat(64),
       createdFromIp: null,
       redeemedFromIp: null,
-      expiresAt: new Date(Date.now() + 3_600_000),
+      expiresAt: Time.now().add(Duration.hours(1)).toDate(),
       revokedAt,
       redeemedAt: null,
       redeemedHostId: null,

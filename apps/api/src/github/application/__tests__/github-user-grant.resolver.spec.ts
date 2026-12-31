@@ -1,4 +1,5 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { Option } from 'oxide.ts';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
   githubAppFake,
@@ -15,7 +16,7 @@ import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolv
  * only GitHub's refusal, never Redis's silence, may drop it. That the lock
  * itself is safe is `cache-consistency.integration.spec.ts`'s.
  */
-const HOUR = 60 * 60_000;
+const HOUR = Duration.hours(1).toMilliseconds();
 const NOW = Time.fromDate(new Date('2026-12-22T12:00:00Z'));
 const inMs = (ms: number) => NOW.add(Duration.milliseconds(ms)).toDate();
 
@@ -38,7 +39,7 @@ const grant = (access: string, refresh: string, expiresInMs: number): GithubUser
 /** What each read of the grant answers in turn, the last one from then on. */
 function setup(...reads: GithubUserGrantRecord[]) {
   const grants = githubUserGrantRepositoryFake({
-    findByUserId: vi.fn(async () => (reads.length > 1 ? reads.shift() : reads[0]) ?? null),
+    findByUserId: vi.fn(async () => Option(reads.length > 1 ? reads.shift() : reads[0])),
     replace: vi.fn(async () => true),
     drop: vi.fn(async () => {}),
   });
@@ -56,7 +57,22 @@ function setup(...reads: GithubUserGrantRecord[]) {
   return { resolver, grants, github, cache, clock };
 }
 
+describe('GithubUserGrantResolver.loginOf', () => {
+  it('is the connected account’s login, and null for a person who connected none', async () => {
+    const stored = grant('access', 'refresh', HOUR);
+    await expect(setup(stored).resolver.loginOf('ana')).resolves.toBe(stored.login);
+    await expect(setup().resolver.loginOf('ana')).resolves.toBeNull();
+  });
+});
+
 describe('GithubUserGrantResolver.actorFor', () => {
+  it('is nobody for a person who connected no account, and asks GitHub nothing', async () => {
+    const { resolver, github, cache } = setup();
+    await expect(resolver.actorFor('ana')).resolves.toBeNull();
+    expect(cache.setIfAbsent).not.toHaveBeenCalled();
+    expect(github.refreshUserToken).not.toHaveBeenCalled();
+  });
+
   const lapsing = () => grant('old-access', 'old-refresh', 60_000);
 
   it('refreshes a lapsing token under the person’s lock, stores it and frees the lock', async () => {
@@ -72,11 +88,11 @@ describe('GithubUserGrantResolver.actorFor', () => {
   });
 
   it('refreshes at five minutes before the expiry, and not a millisecond sooner', async () => {
-    const fresh = setup(grant('access', 'refresh', 5 * 60_000 + 1));
+    const fresh = setup(grant('access', 'refresh', Duration.minutes(5).toMilliseconds() + 1));
     await expect(fresh.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'access' });
     expect(fresh.cache.setIfAbsent).not.toHaveBeenCalled();
 
-    const due = setup(grant('access', 'refresh', 5 * 60_000));
+    const due = setup(grant('access', 'refresh', Duration.minutes(5).toMilliseconds()));
     await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
     // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
     expect(due.cache.setIfAbsent.mock.calls).toEqual([
@@ -101,7 +117,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
   it('waits for the request that holds the refresh, and judges what it stored at that time', async () => {
     const { resolver, grants, github, cache, clock } = setup(
       lapsing(),
-      grant('their-access', 'their-refresh', 6 * 60_000),
+      grant('their-access', 'their-refresh', Duration.minutes(6).toMilliseconds()),
     );
     cache.setIfAbsent.mockImplementation(async () => {
       clock.advance(Duration.minutes(2));
