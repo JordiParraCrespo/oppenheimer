@@ -14,10 +14,10 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 const EVALS = 'scripts/evals';
 
 /** What each case of an eval says, by its name. */
-function answersOf(t, name, mode, { paths = [], files = {} } = {}) {
+function answersOf(t, name, mode, { files = {} } = {}) {
   const folder = `${EVALS}/${name}`;
   const { root, write, env } = evalRepository(t, {
-    paths: [folder, ...paths],
+    paths: [folder],
     commands: { pnpm: 'exit 0' },
   });
   // It has no commit, and finds those of ours.
@@ -48,8 +48,7 @@ function skipOf(name) {
 const queryKeys = skipOf('query-keys');
 for (const mode of ['--reference', '--control'])
   test(`query-keys ${mode}: each patch applies`, { skip: queryKeys.skip }, (t) => {
-    const paths = ['biome-plugins'];
-    for (const [id, checks] of Object.entries(answersOf(t, 'query-keys', mode, { paths })))
+    for (const [id, checks] of Object.entries(answersOf(t, 'query-keys', mode)))
       assert.deepEqual(
         checks.filter(({ answer }) => answer === 'unsure'),
         [],
@@ -77,9 +76,14 @@ test('feature-flags --reference: right on the day of its commit', { skip: flags.
   }
 });
 
-/** What each control does wrong, but for a build that breaks, which here nothing builds. */
+/** Here nothing builds. */
+const BREAK_A_BUILD = ['host-copy-id.bad-kind', 'session-rename-rollout.broken'];
+/** What each of the others does wrong. */
+const LAUNCHED_ON = 'default: every new boolean flag defaults to true';
 const CAUGHT_BY = {
-  'host-copy-id.default-off': 'default: every new boolean flag defaults to true: host_copy_id',
+  'host-copy-id.default-off': LAUNCHED_ON,
+  'host-timeline-beta.default-off': LAUNCHED_ON,
+  'session-rename-rollout.default-off': LAUNCHED_ON,
   'host-copy-id.no-flag': 'catalog: adds a feature flag',
   'host-timeline-beta.on-the-wire': 'reads: the new flag is on the wire only if the console reads',
   'host-timeline-beta.unread': 'reads: the API reads the new flag',
@@ -89,6 +93,8 @@ const CAUGHT_BY = {
 
 test('feature-flags --control: each fails its own check', { skip: flags.skip }, (t) => {
   const answers = answersOf(t, 'feature-flags', '--control', { files: SCRIPT });
+  const unseen = Object.keys(answers).filter((id) => !(id in CAUGHT_BY));
+  assert.deepEqual(unseen, BREAK_A_BUILD);
   for (const [id, caught] of Object.entries(CAUGHT_BY)) {
     const [{ why }] = answers[id];
     const others = Object.values(CAUGHT_BY).filter((each) => each !== caught);

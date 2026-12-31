@@ -29,8 +29,8 @@ import { evalCommand } from '@oppenheimer/evals-sdk/node';
 evalCommand({ dir, about: { model }, cases, variants: { bot: null }, turn, grade });
 ```
 
-It takes `--case <id>` and `--runs <n>`, and refuses any other flag once the eval
-names its own in `flags`. It prints a line for each case and run,
+It takes `--case <id>` and `--runs <n>`, and refuses any other word once the eval
+names its own flags in `flags`. `isCalled` lets `--case` take another name of a case. It prints a line for each case and run,
 writes `reports/<now>.json` and exits 0 on a pass, 1 on a failure, 2 when it
 showed nothing either way.
 

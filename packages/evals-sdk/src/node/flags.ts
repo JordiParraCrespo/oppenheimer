@@ -1,7 +1,9 @@
 import { parseArgs } from 'node:util';
 
-/** The value after `--<name>` on the command line; one with no value is a mistake, not an absent flag. */
+/** The value of `--<name> <value>` or `--<name>=<value>` on the command line; one with no value is a mistake, not an absent flag. */
 export function arg(name: string, argv: readonly string[] = process.argv): string | undefined {
+  const joined = argv.find((word) => word.startsWith(`--${name}=`));
+  if (joined !== undefined) return joined.slice(`--${name}=`.length);
   const at = argv.indexOf(`--${name}`);
   if (at === -1) return undefined;
   const value = argv[at + 1];
@@ -17,10 +19,8 @@ export function flag(name: string, argv: readonly string[] = process.argv): bool
 export type EvalFlags = Readonly<Record<string, 'string' | 'boolean'>>;
 
 /** Refuses whatever is none of `flags`: a misspelled one would run the eval without what it asks for. */
-export function refuseOtherFlags(
-  flags: EvalFlags,
-  argv: readonly string[] = process.argv.slice(2),
-): void {
+export function refuseOtherFlags(flags: EvalFlags): void {
   const options = Object.fromEntries(Object.entries(flags).map(([name, type]) => [name, { type }]));
-  parseArgs({ args: [...argv], options, strict: true, allowPositionals: false });
+  // Strict by default: it throws for a word that is no option's.
+  parseArgs({ options });
 }

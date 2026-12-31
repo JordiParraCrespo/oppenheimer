@@ -78,6 +78,7 @@ it('compares: a pass that is no better than before is not a success', async () =
 
 it('takes a flag with no value for a mistake', () => {
   expect(arg('case', ['--case', 'one'])).toBe('one');
+  expect(arg('case', ['--cases=two', '--case=one=1'])).toBe('one=1');
   expect(arg('case', ['--runs', '1'])).toBeUndefined();
   expect(() => arg('case', ['--case', '--runs'])).toThrow('--case needs a value');
 });
@@ -89,6 +90,7 @@ it('refuses what an eval does not take, where the eval names its own flags', asy
   expect(await exitWith('--trials', '3')).toBe(2);
   expect(await exitWith('one')).toBe(2);
   expect(await exitWith('--keep', 'one')).toBe(2);
+  expect(await exitWith('--keep=one')).toBe(2);
   expect(await exitOf({ only: 'right' }, ['--baseline'])).toBe(0);
 });
 
