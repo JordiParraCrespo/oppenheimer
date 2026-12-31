@@ -39,8 +39,9 @@ export class BotComputerResolver {
       case 'not_supported':
         return emptyComputerView(outcome.kind, home.hostId);
       case 'timed_out':
+        throw hostUnavailable(outcome.kind);
       case 'failed':
-        throw this.unreadable(outcome.kind, 'detail' in outcome ? outcome.detail : undefined);
+        throw unreadable(outcome.kind, outcome.detail);
     }
   }
 
@@ -67,8 +68,13 @@ export class BotComputerResolver {
         throw new BotHomeFileNotFoundError({
           detail: 'path' in target ? `No file at ${target.path}` : `No log for job ${target.job}`,
         });
-      default:
-        throw this.unreadable(outcome.kind, 'detail' in outcome ? outcome.detail : undefined);
+      case 'host_offline':
+      case 'timed_out':
+        throw hostUnavailable(outcome.kind);
+      case 'not_supported':
+        throw unreadable(outcome.kind);
+      case 'failed':
+        throw unreadable(outcome.kind, outcome.detail);
     }
   }
 
@@ -79,13 +85,17 @@ export class BotComputerResolver {
     await this.hosts.assertUsable(scope, bot.homeHostId);
     return { hostId: bot.homeHostId, name };
   }
+}
 
-  /** An offline or slow host is its owner's to fix, so it is not reported; the rest may be ours. */
-  private unreadable(reason: string, detail: string | undefined): AppError {
-    return new BotHomeNotReadableError({
-      detail: detail || reason,
-      extensions: { reason },
-      ...(reason === 'host_offline' || reason === 'timed_out' ? { reported: false } : {}),
-    });
-  }
+/** The host is its owner's to bring back, so this is not reported. */
+function hostUnavailable(reason: 'host_offline' | 'timed_out'): AppError {
+  return new BotHomeNotReadableError({
+    detail: reason,
+    extensions: { reason },
+    reported: false,
+  });
+}
+
+function unreadable(reason: 'not_supported' | 'failed', detail?: string): AppError {
+  return new BotHomeNotReadableError({ detail: detail || reason, extensions: { reason } });
 }
