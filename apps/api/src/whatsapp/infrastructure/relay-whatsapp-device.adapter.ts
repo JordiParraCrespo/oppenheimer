@@ -8,12 +8,15 @@ import {
   type WhatsappSendMessage,
   type WhatsappSendVoiceMessage,
 } from '@oppenheimer/shared/protocol';
-import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
+import type {
+  LinkReach,
+  LinkRegistryPort,
+  RunnerLink,
+} from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   WhatsappDevicePort,
-  WhatsappDeviceReach,
   WhatsappMediaOutcome,
   WhatsappQuote,
   WhatsappSendOutcome,
@@ -55,7 +58,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  reach(hostId: string): WhatsappDeviceReach {
+  reach(hostId: string): LinkReach {
     const link = this.links.find(hostId);
     if (!link) return 'offline';
     return link.capabilities.includes('whatsapp') ? 'online' : 'unsupported';

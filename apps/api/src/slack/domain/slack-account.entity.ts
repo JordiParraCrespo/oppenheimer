@@ -46,6 +46,15 @@ export interface SlackIdentity {
   botName: string;
 }
 
+/** The most characters kept of a Slack workspace's name. */
+export const SLACK_TEAM_NAME_MAX = 200;
+
+/** The most characters kept of the app's name in its workspace. */
+export const SLACK_BOT_NAME_MAX = 200;
+
+/** The most characters kept of why an app is revoked. */
+export const SLACK_STATUS_REASON_MAX = 200;
+
 /** How long a `link` code records the owner. */
 export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
 
@@ -173,7 +182,7 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
   revoke(reason: string, now: Date): void {
     if (this.props.status === 'connected') this.lose('revoked', null);
     this.props.status = 'revoked';
-    this.props.statusReason = reason.slice(0, 200);
+    this.props.statusReason = reason.slice(0, SLACK_STATUS_REASON_MAX);
     this.setUpdatedAt(now);
   }
 

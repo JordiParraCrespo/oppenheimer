@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { TelegramOwnerCommand } from '../telegram-inbound.policy';
 
 /**
  * The owner of a Telegram bot wrote to it in their direct chat, and an
@@ -20,7 +21,7 @@ export class TelegramOwnerWroteDomainEvent extends DomainEvent {
    * '0' for none: the conversation the message belongs to starts there.
    */
   readonly conversationStartsAt: string;
-  readonly command: 'message' | 'new' | 'stop';
+  readonly command: TelegramOwnerCommand;
   /** What they wrote; empty for a command. */
   readonly text: string;
   /**

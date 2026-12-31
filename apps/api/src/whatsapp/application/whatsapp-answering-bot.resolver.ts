@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { WhatsappChatKind } from '@oppenheimer/shared';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
@@ -13,7 +14,7 @@ import {
 export interface WhatsappAnsweredChat {
   account: WhatsappAccountEntity;
   /** A chat the number allows: its kind and name. Absent for the owner's own chat. */
-  chat?: { chatKind: 'direct' | 'group'; chatName: string | null };
+  chat?: { chatKind: WhatsappChatKind; chatName: string | null };
 }
 
 /**

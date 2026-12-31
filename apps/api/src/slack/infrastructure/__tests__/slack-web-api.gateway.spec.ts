@@ -5,7 +5,8 @@ import { SlackWebApiGateway } from '../slack-web-api.gateway';
 const ACCESS = { botToken: 'xoxb-secret', bucket: 'app:T1:U1' };
 const MESSAGE = { channel: 'C1', text: 'hi', threadTs: null };
 
-const gateway = () => new SlackWebApiGateway(new ConfigService({}));
+const gateway = () =>
+  new SlackWebApiGateway(new ConfigService({ 'slack.apiUrl': 'https://slack.com/api' }));
 
 const answering = (body: unknown) =>
   vi.stubGlobal(

@@ -1,4 +1,4 @@
-import type { WhatsappChatsBy } from '@oppenheimer/shared';
+import type { WhatsappChatKind, WhatsappChatsBy } from '@oppenheimer/shared';
 import type {
   WhatsappChatFacets,
   WhatsappChatRouteRow,
@@ -21,7 +21,7 @@ export interface WhatsappChatListing {
 
 /** A narrowing of a number's chats: one kind (null: both), who answers, the words, the page. */
 export interface WhatsappChatFilter {
-  kind: 'group' | 'direct' | null;
+  kind: WhatsappChatKind | null;
   by: WhatsappChatsBy;
   /** Each found in the chat's name, a person's number or its id, case aside. */
   words: readonly string[];

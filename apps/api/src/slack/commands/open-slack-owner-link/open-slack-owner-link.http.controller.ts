@@ -43,6 +43,7 @@ export class OpenSlackOwnerLinkHttpController {
   @ApiOperation({
     summary: 'Make a one-time code that records the owner',
     description:
+      // allow(limit-in-text): the sentence spells the ten minutes of `SLACK_OWNER_LINK_TTL_MS` as a word, which no constant holds.
       'Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ten minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Slack app.' })

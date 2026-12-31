@@ -1,5 +1,9 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type { TelegramAccountStatus } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  TELEGRAM_ACCOUNT_STATUSES,
+  TELEGRAM_LABEL_MAX,
+  type TelegramAccountStatus,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -26,10 +30,7 @@ import {
   'CHK_telegram_account_owner_link',
   `("ownerLinkCodeHash" IS NULL) = ("ownerLinkExpiresAt" IS NULL)`,
 )
-@Check(
-  'CHK_telegram_account_status',
-  `"status" IN ('connecting', 'connected', 'revoked', 'unlinked')`,
-)
+@Check('CHK_telegram_account_status', `"status" IN (${sqlList(TELEGRAM_ACCOUNT_STATUSES)})`)
 export class TelegramAccountOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -43,7 +44,7 @@ export class TelegramAccountOrmEntity {
   @Column({ type: 'uuid' })
   hostId!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: TELEGRAM_LABEL_MAX })
   label!: string;
 
   @Column({ type: 'varchar', length: 16, default: 'connecting' })

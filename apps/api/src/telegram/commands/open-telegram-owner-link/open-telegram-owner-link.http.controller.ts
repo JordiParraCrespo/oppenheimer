@@ -43,6 +43,7 @@ export class OpenTelegramOwnerLinkHttpController {
   @ApiOperation({
     summary: 'Make a one-time link that records the owner',
     description:
+      // allow(limit-in-text): the sentence spells the ten minutes of `TELEGRAM_OWNER_LINK_TTL_MS` as a word, which no constant holds.
       'Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within ten minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Telegram bot.' })

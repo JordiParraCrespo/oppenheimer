@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { TelegramLinkMessage, TelegramSendMessage } from '@oppenheimer/shared/protocol';
-import type { LinkRegistryPort } from '../../links/application/link-registry.port';
+import type { LinkReach, LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   TelegramDevicePort,
-  TelegramDeviceReach,
   TelegramLinkAttempt,
   TelegramSendOutcome,
 } from '../application/telegram-device.port';
@@ -43,7 +42,7 @@ export class RelayTelegramDeviceAdapter implements TelegramDevicePort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  reach(hostId: string): TelegramDeviceReach {
+  reach(hostId: string): LinkReach {
     const link = this.links.find(hostId);
     if (!link) return 'offline';
     return link.capabilities.includes('telegram') ? 'online' : 'unsupported';
