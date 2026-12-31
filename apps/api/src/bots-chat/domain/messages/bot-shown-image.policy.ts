@@ -1,5 +1,5 @@
 import type { BotAttachment } from '@oppenheimer/shared';
-import { startOf } from '../tools/bot-tool-text.policy';
+import { cut, startOf } from '../tools/bot-tool-text.policy';
 import { toAttachment } from './bot-message-media.policy';
 import { causeOf } from './bot-step-cause.policy';
 
@@ -13,7 +13,7 @@ import { causeOf } from './bot-step-cause.policy';
 export const SHOWN_IMAGES_PER_TURN = 8;
 
 /** How much of a file's name an image shown from it is kept under, in UTF-16 units. */
-export const SHOWN_IMAGE_NAME_MAX = 200;
+const SHOWN_IMAGE_NAME_MAX = 200;
 
 /** Why an image past them was not shown, for the person's chat. */
 export const IMAGES_SPENT = causeOf('imagesSpent', { max: String(SHOWN_IMAGES_PER_TURN) });
@@ -37,12 +37,17 @@ export function shownImageName(url: string, caption: string | undefined): string
 }
 
 /**
- * The name an image shown from a file is kept under: the start of the file's
+ * The name an image shown from a mail's attachment is kept under: the start of the file's
  * own, never half a character (`jsonb` refuses half an emoji, and the turn
  * with it), or `image` when the file has none.
  */
-export function shownFileImageName(filename: string): string {
+export function mailImageName(filename: string): string {
   return startOf(filename, SHOWN_IMAGE_NAME_MAX) || 'image';
+}
+
+/** The name an image a session's agent shared is kept under: a long one says that it was cut. */
+export function sharedFileImageName(filename: string): string {
+  return cut(filename, SHOWN_IMAGE_NAME_MAX);
 }
 
 /**

@@ -64,6 +64,18 @@ async function drain(engine: BotEngine, turn: BotTurnRequest) {
 }
 
 describe('MeteredBotEngine', () => {
+  // Prometheus' `increase()` misses the first run of a series that did not exist.
+  it.each(['completed', 'cancelled', 'max_steps', 'failed', 'incomplete'])(
+    'counts no run that ended as %s before there is one',
+    async (reason) => {
+      const { value } = await metered(() => []);
+      for (const kind of ['turn', 'completion'])
+        expect(await value('bot_engine_runs_total', { provider: 'anthropic', kind, reason })).toBe(
+          0,
+        );
+    },
+  );
+
   it('passes the inner stream through unchanged and counts the turn, its tokens and its tools', async () => {
     const script: FakeScriptEvent[] = [
       { type: 'retrying', reason: 'rate_limit', delayMs: 100 },

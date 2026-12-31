@@ -8,6 +8,7 @@ import {
   RUN_RANGE_MAX_DAYS,
   RUN_WINDOW_DEFAULT,
   RUNS_LIMIT_MAX,
+  RUNS_PAGE_SIZE,
 } from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -41,8 +42,7 @@ export class FindAutomationRunsHttpController {
   @RequireScopes('automations:read')
   @ApiOperation({
     summary: 'List automation runs',
-    description:
-      'The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.',
+    description: `The Runs tab, and one automation’s runs: newest first, a page of ${RUNS_PAGE_SIZE} by default. \`meta\` is where the page sits among the runs the filters keep; \`counts\` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.`,
   })
   @ApiRunFacetQueries()
   @ApiQuery({
@@ -67,7 +67,7 @@ export class FindAutomationRunsHttpController {
     name: 'to',
     required: false,
     type: String,
-    description: `Last day, included; at most ${RUN_RANGE_MAX_DAYS} days after \`from\``,
+    description: `Last day, included; \`from\` to \`to\` is ${RUN_RANGE_MAX_DAYS} days at most`,
   })
   @ApiQuery({
     name: 'timeZone',
@@ -85,7 +85,7 @@ export class FindAutomationRunsHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: `Default 10, at most ${RUNS_LIMIT_MAX}`,
+    description: `Default ${RUNS_PAGE_SIZE}, at most ${RUNS_LIMIT_MAX}`,
   })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })
   @ApiProblemResponse({

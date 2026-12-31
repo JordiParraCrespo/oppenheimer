@@ -3193,7 +3193,7 @@ export const runAutomation = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * List automation runs
  *
- * The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.
+ * The Runs tab, and one automation’s runs: newest first, a page of 10 by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.
  */
 export const findAutomationRuns = <ThrowOnError extends boolean = false>(options?: Options<FindAutomationRunsData, ThrowOnError>): RequestResult<FindAutomationRunsResponses, FindAutomationRunsErrors, ThrowOnError> => (options?.client ?? client).get<FindAutomationRunsResponses, FindAutomationRunsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3326,7 +3326,7 @@ export const issueRoutineWebhook = <ThrowOnError extends boolean = false>(option
 /**
  * Post to a routine’s webhook
  *
- * Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` under its signing secret, within 5 minutes of now.
+ * Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16384 characters of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` under its signing secret, within 5 minutes of now.
  */
 export const receiveRoutineWebhook = <ThrowOnError extends boolean = false>(options: Options<ReceiveRoutineWebhookData, ThrowOnError>): RequestResult<ReceiveRoutineWebhookResponses, ReceiveRoutineWebhookErrors, ThrowOnError> => (options.client ?? client).post<ReceiveRoutineWebhookResponses, ReceiveRoutineWebhookErrors, ThrowOnError>({ url: '/api/v1/routine-webhooks/{token}', ...options });
 

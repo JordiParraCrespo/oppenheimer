@@ -8,6 +8,7 @@ import {
   automationPlaceFits,
   GITHUB_EVENT_TYPES,
   GMAIL_EVENT_TYPES,
+  RUN_HISTORY_DAYS,
   RUN_WINDOWS,
   type RunWindow,
   SCHEDULE_FREQUENCIES,
@@ -409,14 +410,14 @@ export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
 
-/** The days the history chart reads when a reader names none. */
-export const RUN_HISTORY_DEFAULT_DAYS = 30;
-
 /** The window the runs list reads when a reader names none. */
 export const RUN_WINDOW_DEFAULT = '30d' satisfies RunWindow;
 
 /** The most runs one page of the Runs tab holds. */
 export const RUNS_LIMIT_MAX = 100;
+
+/** The runs on a page when a reader names no number. */
+export const RUNS_PAGE_SIZE = 10;
 
 /**
  * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
@@ -478,7 +479,7 @@ export const listAutomationRunsQuerySchema = z
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
     page: paginationSchema.shape.page,
-    limit: z.coerce.number<number>().int().min(1).max(RUNS_LIMIT_MAX).default(10),
+    limit: z.coerce.number<number>().int().min(1).max(RUNS_LIMIT_MAX).default(RUNS_PAGE_SIZE),
   })
   .superRefine(checkPickedDays);
 
@@ -492,12 +493,7 @@ export const runHistoryQuerySchema = z
   .object({
     automationId: uuidSchema.optional(),
     projectId: uuidSchema.optional(),
-    days: z.coerce
-      .number<number>()
-      .int()
-      .min(1)
-      .max(RUN_RANGE_MAX_DAYS)
-      .default(RUN_HISTORY_DEFAULT_DAYS),
+    days: z.coerce.number<number>().int().min(1).max(RUN_RANGE_MAX_DAYS).default(RUN_HISTORY_DAYS),
     /**
      * Calendar days in `timezone`, both included: the period the runs list
      * picked. Given together, they win over `days`.

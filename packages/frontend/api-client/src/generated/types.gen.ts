@@ -19101,7 +19101,7 @@ export type FindAutomationRunsData = {
          */
         from?: string;
         /**
-         * Last day, included; at most 90 days after `from`
+         * Last day, included; `from` to `to` is 90 days at most
          */
         to?: string;
         /**

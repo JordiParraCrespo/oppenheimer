@@ -36,4 +36,8 @@ describe('trustProxyHops', () => {
   it('takes the address the one proxy added, and not the one the client sent before it', async () => {
     expect(await addressSeen(1, '198.51.100.1, 203.0.113.7')).toBe('203.0.113.7');
   });
+
+  it('counts two proxies as two, and not the inner one as the client', async () => {
+    expect(await addressSeen(2, '198.51.100.1, 203.0.113.7, 10.0.0.2')).toBe('203.0.113.7');
+  });
 });

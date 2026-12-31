@@ -30,7 +30,7 @@ import {
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
 import { isImageTooLarge } from '../../../domain/messages/bot-attachment.entity';
-import { shownFileImageName } from '../../../domain/messages/bot-shown-image.policy';
+import { mailImageName } from '../../../domain/messages/bot-shown-image.policy';
 import { causeOf } from '../../../domain/messages/bot-step-cause.policy';
 import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
@@ -345,7 +345,7 @@ export class BotMailToolsFactory implements BotToolArea {
       bytes: file.bytes,
       mimeType,
       extension: mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
-      name: shownFileImageName(file.filename),
+      name: mailImageName(file.filename),
     });
     return {
       content: promptText('mail/tools.show-image-content', { filename: file.filename }),

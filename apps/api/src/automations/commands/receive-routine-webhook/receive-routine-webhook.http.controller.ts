@@ -43,7 +43,7 @@ export class ReceiveRoutineWebhookHttpController {
   @HttpCode(202)
   @ApiOperation({
     summary: 'Post to a routine’s webhook',
-    description: `Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first ${WEBHOOK_BODY_KEPT_CHARS / 1024} KiB of the body are kept with the run. A signed URL takes only a request whose \`x-oppenheimer-signature\` is \`t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">\` under its signing secret, within ${WEBHOOK_SIGNATURE_TOLERANCE_SECONDS / 60} minutes of now.`,
+    description: `Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first ${WEBHOOK_BODY_KEPT_CHARS} characters of the body are kept with the run. A signed URL takes only a request whose \`x-oppenheimer-signature\` is \`t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">\` under its signing secret, within ${WEBHOOK_SIGNATURE_TOLERANCE_SECONDS / 60} minutes of now.`,
   })
   @ApiParam({ name: 'token', description: 'The token the Routines tab issued, `owh_…`.' })
   @ApiHeader({ name: WEBHOOK_SIGNATURE_HEADER, required: false })

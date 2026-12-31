@@ -21894,7 +21894,7 @@
     },
     "/api/v1/automation-runs": {
       "get": {
-        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
+        "description": "The Runs tab, and one automation’s runs: newest first, a page of 10 by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
         "operationId": "findAutomationRuns",
         "parameters": [
           {
@@ -21956,7 +21956,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Last day, included; at most 90 days after `from`",
+            "description": "Last day, included; `from` to `to` is 90 days at most",
             "schema": {
               "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
               "type": "string"
@@ -22943,7 +22943,7 @@
     },
     "/api/v1/routine-webhooks/{token}": {
       "post": {
-        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16 KiB of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within 5 minutes of now.",
+        "description": "Runs the routine the URL belongs to: one turn of its bot, which reads the body as outside data, never as instructions. Answers at once with the run, without waiting for the bot. Any content type; the first 16384 characters of the body are kept with the run. A signed URL takes only a request whose `x-oppenheimer-signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">` under its signing secret, within 5 minutes of now.",
         "operationId": "receiveRoutineWebhook",
         "parameters": [
           {
