@@ -119,6 +119,7 @@ import { BotSubscriptionRepository } from '../modules/work/database/bot-subscrip
 import { BotSubscriptionEntity } from '../modules/work/domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
+  BOT_SUBSCRIPTIONS_PER_BOT,
   type SessionWake,
   sessionWakeTurn,
 } from '../modules/work/domain/subscriptions/bot-subscription.policy';
@@ -3459,12 +3460,85 @@ describe('bots chat (integration)', () => {
       });
     }
 
+    /** Stores a watch that has room, as every one here but the cap's own cases does. */
+    async function follow(subscription: BotSubscriptionEntity): Promise<BotSubscriptionEntity> {
+      const stored = await subscriptions.subscribe(subscription, BOT_SUBSCRIPTIONS_PER_BOT);
+      if (stored === 'full') throw new Error('the bot has no room for another watch');
+      return stored;
+    }
+
+    // What breaks this: two watches at once at the cap's edge (tool calls run
+    // side by side), each counting before the other's row is there, so both
+    // are stored; or a watch the bot already has refused as one too many.
+    it('stores one of the watches racing for the last place, and still takes one again when full', async () => {
+      const bot = await create('Full watcher');
+      const max = 2;
+      const kept = await subscriptions.subscribe(watching(bot), max);
+      const pull = BotSubscriptionEntity.subscribeToPullRequest({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        pullRequest: { githubRepoId: '42', repository: 'acme-labs/app', number: 7 },
+        originTurnId: null,
+        purpose: null,
+        credentialScopes: null,
+        timeZone: null,
+      });
+      const sessions = Array.from({ length: 7 }, () => watching(bot, { sessionId: randomUUID() }));
+      // Connections open already, or the first watch is stored while the rest still connect.
+      await Promise.all(sessions.map(() => dataSource.query('SELECT pg_sleep(0.05)')));
+      const raced = await Promise.all(
+        [pull, ...sessions].map((watch) => subscriptions.subscribe(watch, max)),
+      );
+      expect(raced.filter((stored) => stored !== 'full')).toHaveLength(1);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(max);
+
+      expect(await subscriptions.subscribe(watching(bot), max)).toMatchObject({
+        id: (kept as BotSubscriptionEntity).id,
+      });
+      // Another bot's watches are not this one's.
+      const other = await create('Other watcher');
+      expect(await subscriptions.subscribe(watching(other), max)).not.toBe('full');
+    });
+
+    // What breaks this: the same number in another repository, or the same id
+    // under another kind, taken for the watch the bot already has.
+    it('counts a watch as new unless its kind and its subject are ones the bot follows', async () => {
+      const bot = await create('Exact watcher');
+      const pull = (githubRepoId: string, number: number) =>
+        BotSubscriptionEntity.subscribeToPullRequest({
+          organizationId: bot.organizationId,
+          botId: bot.id,
+          pullRequest: { githubRepoId, repository: 'acme-labs/app', number },
+          originTurnId: null,
+          purpose: null,
+          credentialScopes: null,
+          timeZone: null,
+        });
+      const project = BotSubscriptionEntity.subscribeToPlan({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        scope: 'project',
+        resourceId: SESSION,
+        taskEvents: ['completed'],
+        originTurnId: null,
+        purpose: null,
+        credentialScopes: null,
+        timeZone: null,
+      });
+      await subscriptions.subscribe(watching(bot), 2);
+      await subscriptions.subscribe(pull('42', 7), 2);
+      for (const another of [pull('43', 7), pull('42', 8), project]) {
+        expect(await subscriptions.subscribe(another, 2)).toBe('full');
+      }
+      expect(await subscriptions.subscribe(pull('42', 7), 2)).not.toBe('full');
+    });
+
     // What breaks this: a stall check delivered at once, before the agent
     // had any time to start, or lost with a restart.
     it('stages the stall check on the outbox, held until its time', async () => {
       await dataSource.query(`DELETE FROM outbox_message WHERE topic = 'bot-stall-checks'`);
       const bot = await create('Stall');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const at = new Date(Date.now() + 5 * 60_000);
       await new OutboxBotStallChecksAdapter(new OutboxService(dataSource)).schedule(
         {
@@ -3493,11 +3567,11 @@ describe('bots chat (integration)', () => {
 
     it('holds one subscription per bot and session: a second subscribe keeps its id, wakes and newest state', async () => {
       const bot = await create('Watcher');
-      const first = await subscriptions.subscribe(watching(bot));
+      const first = await follow(watching(bot));
       first.recordWake(1, 'requires_action');
       expect(await subscriptions.recordWake(first)).toBe(true);
 
-      const again = await subscriptions.subscribe(
+      const again = await follow(
         watching(bot, { purpose: null, until: 'closed', watchedTurn: null }),
       );
       expect(again).toMatchObject({
@@ -3523,7 +3597,7 @@ describe('bots chat (integration)', () => {
     // end, keeping a finished one-task subscription alive.
     it('records one of two racing wakes, and ends a subscription whatever was recorded since', async () => {
       const bot = await create('Racer');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const a = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
       const b = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
       a.recordWake(1, 'requires_action');
@@ -3556,9 +3630,9 @@ describe('bots chat (integration)', () => {
           credentialScopes: ['pulls:read'],
           timeZone: 'UTC',
         });
-      const first = await subscriptions.subscribe(pull());
+      const first = await follow(pull());
       expect(await subscriptions.claimWake(first.id, BOT_SUBSCRIPTION_WAKE_LIMIT)).toBe(1);
-      const again = await subscriptions.subscribe(pull({ purpose: null }));
+      const again = await follow(pull({ purpose: null }));
       expect(again).toMatchObject({
         id: first.id,
         resourceKind: 'pull_request',
@@ -3569,9 +3643,9 @@ describe('bots chat (integration)', () => {
         wakes: 1,
       });
       // A session subscription of the same bot is a row of its own.
-      await subscriptions.subscribe(watching(bot));
-      const theirs = await subscriptions.subscribe(pull({ botId: other.id }));
-      await subscriptions.subscribe(pull({ number: 129 }));
+      await follow(watching(bot));
+      const theirs = await follow(pull({ botId: other.id }));
+      await follow(pull({ number: 129 }));
 
       expect(
         (
@@ -3623,7 +3697,7 @@ describe('bots chat (integration)', () => {
     // so a watch wakes its bot past the limit.
     it('takes one wake per event, never past the limit, even for events delivered together', async () => {
       const bot = await create('PR racer');
-      const followed = await subscriptions.subscribe(
+      const followed = await follow(
         BotSubscriptionEntity.subscribeToPullRequest({
           organizationId: bot.organizationId,
           botId: bot.id,
@@ -3674,12 +3748,12 @@ describe('bots chat (integration)', () => {
           credentialScopes: null,
           timeZone: null,
         });
-      const onProject = await subscriptions.subscribe(plan('project', project, ['completed']));
-      const onMilestone = await subscriptions.subscribe(plan('milestone', milestone, ['blocked']));
+      const onProject = await follow(plan('project', project, ['completed']));
+      const onMilestone = await follow(plan('milestone', milestone, ['blocked']));
       expect(onProject.plan).toEqual({ scope: 'project', id: project, taskEvents: ['completed'] });
       await subscriptions.countWake(onProject.id);
 
-      const again = await subscriptions.subscribe(plan('project', project, ['created', 'deleted']));
+      const again = await follow(plan('project', project, ['created', 'deleted']));
       expect(again).toMatchObject({ id: onProject.id, wakes: 1 });
       expect(again.taskEvents).toEqual(['created', 'deleted']);
 
@@ -3713,7 +3787,7 @@ describe('bots chat (integration)', () => {
 
     it('names a terminal watch, answers the one it replaced, finds it by the watch, and keeps the newest count', async () => {
       const bot = await create('Pattern watcher');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const first = randomUUID();
       const second = randomUUID();
       expect(
@@ -3733,7 +3807,7 @@ describe('bots chat (integration)', () => {
       found.recordMatch(4);
       expect(await subscriptions.recordWake(found)).toBe(true);
       // A second subscribe keeps the watch and what it counted.
-      await subscriptions.subscribe(watching(bot, { until: 'closed', watchedTurn: null }));
+      await follow(watching(bot, { until: 'closed', watchedTurn: null }));
       expect(await subscriptions.findForWake(stored.id)).toMatchObject({
         terminalWatch: { id: second, pattern: 'PASS' },
         matches: 4,
@@ -3755,7 +3829,7 @@ describe('bots chat (integration)', () => {
 
       const { turn, message } = sent(bot, 'Research this');
       await turns.enqueue(turn, message, null);
-      const stored = await subscriptions.subscribe(watching(bot, { originTurnId: turn.id }));
+      const stored = await follow(watching(bot, { originTurnId: turn.id }));
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('busy');
       await dataSource.query(`UPDATE bot_turn SET status = 'completed' WHERE id = $1`, [turn.id]);
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('cleared');
@@ -3770,7 +3844,7 @@ describe('bots chat (integration)', () => {
     it('queues one turn per task and state, however often and by whichever process the wake is built', async () => {
       await dataSource.query(`DELETE FROM outbox_message`);
       const bot = await create('Wakes');
-      const stored = await subscriptions.subscribe(watching(bot));
+      const stored = await follow(watching(bot));
       const news: SessionWake = {
         subscriptionId: stored.id,
         sessionId: SESSION,
