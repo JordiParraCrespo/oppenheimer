@@ -10,6 +10,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import { ChevronDown } from '@oppenheimer/design-system-web/icons';
 import { useBotSkills } from '@oppenheimer/frontend-consumer/react';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { BOT_FILE_NAME, BOT_FILES, type OpenFile, skillFile } from '../../../../lib/document-files';
 import { useFileName } from '../hooks/use-file-name';
@@ -26,8 +27,8 @@ export function BotFilePicker({
 }) {
   const { t } = useTranslation();
   const name = useFileName(botId, file);
-  const { data = [] } = useBotSkills(botId);
-  const skills = data.filter((skill) => !skill.archived);
+  const { data, error } = useBotSkills(botId);
+  const skills = data?.filter((skill) => !skill.archived) ?? [];
 
   return (
     <DropdownMenu>
@@ -56,6 +57,7 @@ export function BotFilePicker({
             </DropdownMenuGroup>
           ) : null}
         </DropdownMenuRadioGroup>
+        {data ? null : <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

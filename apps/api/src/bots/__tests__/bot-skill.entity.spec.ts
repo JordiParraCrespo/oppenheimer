@@ -107,6 +107,19 @@ describe('BotSkillEntity', () => {
     expect(restored.lastUsedAt).toEqual(now);
   });
 
+  it.each([
+    [{ name: 'notes' }, true],
+    [{ description: 'Writes them.' }, true],
+    [{ body: '1. Write.' }, true],
+    [{ body: '1. Read the merged pull requests. ' }, false],
+    [{ pinned: true, modelInvocable: false }, false],
+  ])('makes a revision of %j: %s', (change, reworded) => {
+    const saved = skill();
+    expect(saved.reworded).toBe(false);
+    saved.edit(change, owner);
+    expect(saved.reworded).toBe(reworded);
+  });
+
   it('starts a copy on another bot at its first revision, not yet used', () => {
     const saved = skill();
     const worn = BotSkillEntity.create({

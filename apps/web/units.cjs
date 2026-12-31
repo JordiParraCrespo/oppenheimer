@@ -137,7 +137,14 @@ module.exports = {
     ],
   },
   'bots/screens/bot-chat/bot-chat-pane/bot-file-editor': {
-    reads: ['bot-document-editor', 'bot-file-revisions', 'bot-revision-paper', 'bot-skill-editor'],
+    reads: [
+      'bot-document-editor',
+      'bot-file-picker',
+      'bot-file-revisions',
+      'bot-revision-paper',
+      'bot-skill-editor',
+      'bot-skill-file',
+    ],
   },
   'bots/screens/bot-gateways': {
     reads: ['bot-urgent-notices'],

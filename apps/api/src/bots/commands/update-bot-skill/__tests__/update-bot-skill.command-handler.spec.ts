@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, type Option, Some } from 'oxide.ts';
 import { botSkillRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
-import {
-  BotSkillConflictError,
-  BotSkillNotFoundError,
-} from '../../../application/bot-errors.factory';
 import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
 import { BotSkillEntity } from '../../../domain/skills/bot-skill.entity';
 import { UpdateBotSkillCommand } from '../update-bot-skill.command';
@@ -74,8 +70,7 @@ describe('UpdateBotSkillCommandHandler', () => {
   it('writes nothing over a newer one, and says which it is', async () => {
     const { skills, edit } = setup([Some(at(4))]);
     const refused = await edit(3).catch((error: unknown) => error);
-    expect(refused).toBeInstanceOf(BotSkillConflictError);
-    expect(refused).toMatchObject({ extensions: { revision: 4 } });
+    expect(refused).toMatchObject({ code: 'BOTS_058', extensions: { revision: 4 } });
     expect(skills.save).not.toHaveBeenCalled();
   });
 
@@ -86,7 +81,7 @@ describe('UpdateBotSkillCommandHandler', () => {
 
   it('says the skill is gone when it was deleted meanwhile', async () => {
     const { edit } = setup([Some(at(3))], 'changed');
-    await expect(edit(3)).rejects.toBeInstanceOf(BotSkillNotFoundError);
+    await expect(edit(3)).rejects.toMatchObject({ code: 'BOTS_038' });
   });
 
   it('writes over any revision when none is given', async () => {
