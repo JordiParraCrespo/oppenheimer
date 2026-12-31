@@ -21655,6 +21655,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "SLACK_003 — The routine watches Slack channels and Slack is not configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22466,6 +22476,16 @@
           },
           "422": {
             "description": "AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SLACK_003 — The routine watches Slack channels and Slack is not configured on this server",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -18453,6 +18453,10 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type ResumeAutomationError = ResumeAutomationErrors[keyof ResumeAutomationErrors];
@@ -18858,6 +18862,10 @@ export type UpdateBotRoutineErrors = {
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
     422: ProblemDetailsDto;
+    /**
+     * SLACK_003 — The routine watches Slack channels and Slack is not configured on this server
+     */
+    503: ProblemDetailsDto;
 };
 
 export type UpdateBotRoutineError = UpdateBotRoutineErrors[keyof UpdateBotRoutineErrors];
