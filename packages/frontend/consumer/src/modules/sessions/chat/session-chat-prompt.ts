@@ -1,3 +1,10 @@
+import {
+  COMMAND_ARGS,
+  COMMAND_NAME,
+  LEADING_REMINDERS,
+  PASTED_CONTENT,
+} from '@oppenheimer/shared/text';
+
 /**
  * What the person typed, read out of a user line of Claude Code's transcript.
  * The CLI writes more than the person's words on those lines: wrappers around
@@ -12,7 +19,7 @@
  * paste that quotes one keeps it.
  */
 const SURROUNDING: readonly RegExp[] = [
-  /^(?:\s*<system-reminder>[\s\S]*?<\/system-reminder>)+/,
+  LEADING_REMINDERS,
   /(?:<system-reminder>(?:(?!<system-reminder>)[\s\S])*?<\/system-reminder>\s*)+$/,
 ];
 
@@ -27,7 +34,7 @@ export function withoutReminders(raw: string): string {
 /** Tags the CLI wraps around part of what was typed; the words inside stay. */
 const UNWRAPPED: readonly RegExp[] = [
   // Text pasted into the prompt.
-  /<\/?pasted_content(?:\s[^>]*)?>/g,
+  PASTED_CONTENT,
 ];
 
 /** How a line the CLI writes for the person reads as typed. */
@@ -36,8 +43,8 @@ const REWRITES: readonly { readonly prefix: string; readonly read: (value: strin
     // A slash command: `/name arguments`.
     prefix: '<command-',
     read: (value) => {
-      const name = /<command-name>([^<]*)<\/command-name>/.exec(value)?.[1]?.trim() ?? '';
-      const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(value)?.[1]?.trim() ?? '';
+      const name = COMMAND_NAME.exec(value)?.[1]?.trim() ?? '';
+      const args = COMMAND_ARGS.exec(value)?.[1]?.trim() ?? '';
       return [name, args].filter(Boolean).join(' ');
     },
   },

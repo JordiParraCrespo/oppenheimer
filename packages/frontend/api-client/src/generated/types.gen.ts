@@ -860,7 +860,7 @@ export type RepositoryResponseDto = {
      */
     archived: boolean;
     /**
-     * When GitHub last saw a push, for ordering the picker.
+     * When GitHub last saw a push, for ordering the picker; null when GitHub names none, as for a repository nobody has pushed to.
      */
     pushedAt: string | null;
 };
@@ -4754,15 +4754,15 @@ export type PlanStatsResponseDto = {
     weeks: Array<string>;
     current: PlanStatsPeriodDto;
     /**
-     * The period of the same length just before `from`; null without `compare`.
+     * The period of the same length just before `from`; null with `compare=false`.
      */
     previous?: PlanStatsTotalsDto | null;
     /**
-     * The first day of the period before; null without `compare`.
+     * The first day of the period before; null with `compare=false`.
      */
     previousFrom?: string | null;
     /**
-     * The last day of the period before; null without `compare`.
+     * The last day of the period before; null with `compare=false`.
      */
     previousTo?: string | null;
     /**
@@ -7745,7 +7745,7 @@ export type WhatsappAccountResponseDto = {
      */
     qrExpiresAt: string | null;
     /**
-     * Why the device is logged out or unlinked, in the host’s words. Null when the host gave no reason.
+     * Why the device is logged out or unlinked, in the host’s words. Null while it pairs, connects or is connected, and when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -7961,7 +7961,7 @@ export type TelegramAccountResponseDto = {
      */
     displayName: string | null;
     /**
-     * Why the bot is revoked or unlinked, in the host’s words. Null when the host gave no reason.
+     * Why the bot is revoked or unlinked, or why a bot that stays connected did not take its new token. Null while it connects, while nothing is wrong, and when the host gave no reason.
      */
     statusReason: string | null;
     /**
@@ -14263,6 +14263,8 @@ export type CreateProjectErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROJECTS_001 — The workspace was erased before this answered
+     *
      * HOSTS_001 — Host not found
      */
     404: ProblemDetailsDto;

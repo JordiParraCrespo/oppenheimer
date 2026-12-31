@@ -41,9 +41,9 @@ export interface ProjectListPage {
 export type ProjectInsertOutcome = 'inserted' | 'slug-taken';
 
 /**
- * What archiving came back with. Every result but `not-found` carries the project,
- * because the caller reports on it; `not-found` covers a project that is missing and
- * one in another workspace alike.
+ * What archiving came back with. Every result but `not-found` carries the project;
+ * the command reads only the one `in-use`, which its refusal names. `not-found`
+ * covers a project that is missing and one in another workspace alike.
  */
 export type ArchiveOutcome =
   | { result: 'archived' | 'in-use' | 'unassigned'; project: ProjectEntity }

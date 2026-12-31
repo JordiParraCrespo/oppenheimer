@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { RUN_RANGE_MAX_DAYS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -48,8 +49,7 @@ export class FindRunHistoryHttpController {
     name: 'from',
     required: false,
     type: String,
-    description:
-      'First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most',
+    description: `First day (\`YYYY-MM-DD\` in \`timezone\`), with \`to\`; together they win over \`days\`, ${RUN_RANGE_MAX_DAYS} days at most`,
   })
   @ApiQuery({
     name: 'to',

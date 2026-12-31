@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokensMeasuredBy } from '../domain/plan-usage.policy';
+import { measuredUsage, tokensMeasuredBy } from '../domain/plan-usage.policy';
 
 const WEEK = {
   weekStart: '2026-12-07',
@@ -9,6 +9,15 @@ const WEEK = {
   outputTokens: 0,
   costUsd: '0.10',
 };
+
+describe('the usage a period is summed from', () => {
+  // An empty list summed would answer 0 tokens and $0.00 as measured facts.
+  it('is every week read, and none at all when no week was', () => {
+    expect(measuredUsage([WEEK])).toEqual([WEEK]);
+    expect(measuredUsage([])).toBeNull();
+    expect(measuredUsage(null)).toBeNull();
+  });
+});
 
 describe('what a period’s tokens were measured for', () => {
   it('is the headless agents when a week of usage was read, and none otherwise', () => {

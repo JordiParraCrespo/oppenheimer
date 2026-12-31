@@ -81,7 +81,7 @@ through a `Symbol` token.
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
 one that shows most of this guide: a tenant repository, a cursor policy, a
 mapper, named errors, a contribution registry and a typed test double. Its
-create, update, archive and restore commands answer the entity: the one part not to copy
+commands answer an id, nothing, or what no query can read back
 ([section 7](#7-dtos-and-mappers)). Start a new one with the
 `/scaffold-module` skill.
 
@@ -201,8 +201,8 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 > `foreign-table-write` and `whole-repository-for-a-fact`.
 > **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
 > `authz`) are not in the graph, so its cycles with some features are not caught.
-> The modules that already take another's whole repository port are in that
-> practice's ledger. The one write to another's table that stays says why above it.
+> No module takes another's whole repository port to read a fact. The one write to
+> another's table that stays says why above it.
 
 ## 3. Query boundaries
 
@@ -557,13 +557,11 @@ generated client would otherwise leave out of its type.
 > CI step "API document and client are current" and the practices
 > `hand-written-response`, `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
 > `mapper-decides` and `command-returns-entity`.
-> **Status:** partial. No mapper is over the cap, but older controllers and handlers
-> write a response out as a literal, and older mappers still pick a default or a
-> state: both are in ledgers, so do not copy them. A command answers an id or
-> nothing, and what no query can read back; the older ones that answer an entity are
-> in a ledger too. The repository is on one Zod, version 4, and the practice
-> `zod-own-format` refuses its `uuid()`, `datetime()` and `url()` in a schema of
-> `@oppenheimer/shared` or a request DTO.
+> **Status:** shipped, with no ledger: no mapper is over the cap or picks a default or a
+> state, and no controller or handler writes a response out as a literal. A command
+> answers an id or nothing, and what no query can read back. The repository is on one
+> Zod, version 4, and the practice `zod-own-format` refuses its `uuid()`, `datetime()`
+> and `url()` in a schema of `@oppenheimer/shared` or a request DTO.
 
 ## 8. Errors
 
@@ -756,9 +754,9 @@ to end it, is in the [package README](../../packages/math/README.md).
 > `clock-in-domain`, `clock-not-injected` and `float-money`, and `check:api-structure`
 > (`clock-arithmetic`, `clock-read-unlisted`): `Date.now()` is read only in the
 > files that `CLOCK_READS` names, each with its reason.
-> **Status:** time is shipped: neither `raw-time` nor `clock-not-injected` has a
-> ledger, and a place that stays says why above it (`// allow(<practice>): <why>`).
-> Money is shipped but for the ledger of `float-money`.
+> **Status:** time and money are shipped: `raw-time`, `clock-not-injected` and
+> `float-money` have no ledger, and a place that stays says why above it
+> (`// allow(<practice>): <why>`).
 > Costs are still JavaScript numbers on the wire. That is temporary, for
 > compatibility: moving them to decimal strings goes
 > [in stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),

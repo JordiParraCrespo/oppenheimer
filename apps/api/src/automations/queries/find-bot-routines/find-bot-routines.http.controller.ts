@@ -12,7 +12,11 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { AUTOMATIONS_MAX_LIMIT, BOT_ROUTINE_ORDERS } from '@oppenheimer/shared';
+import {
+  AUTOMATIONS_MAX_LIMIT,
+  AUTOMATIONS_PAGE_SIZE,
+  BOT_ROUTINE_ORDERS,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -58,7 +62,7 @@ export class FindBotRoutinesHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: `Default 25, at most ${AUTOMATIONS_MAX_LIMIT}`,
+    description: `Default ${AUTOMATIONS_PAGE_SIZE}, at most ${AUTOMATIONS_MAX_LIMIT}`,
   })
   @ApiResponse({ status: 200, type: BotRoutinePageResponseDto })
   @ApiProblemResponse({

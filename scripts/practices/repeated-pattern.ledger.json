@@ -10,6 +10,5 @@
   "packages/frontend/consumer/src/modules/bots/chat/explored-steps.ts": 1,
   "packages/frontend/consumer/src/modules/chat/chat-tools.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/chat/session-chat-entries.ts": 1,
-  "packages/frontend/consumer/src/modules/sessions/chat/session-chat-files.ts": 1,
-  "packages/frontend/consumer/src/modules/sessions/chat/session-chat-prompt.ts": 4
+  "packages/frontend/consumer/src/modules/sessions/chat/session-chat-files.ts": 1
 }

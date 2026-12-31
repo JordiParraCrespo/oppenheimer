@@ -14,6 +14,10 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@ne
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  WHATSAPP_OWNER_CODE_ATTEMPTS_MAX,
+  WHATSAPP_OWNER_CODE_TTL_MINUTES,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -50,9 +54,7 @@ export class ConfirmWhatsappOwnerHttpController {
   // memory, so no API token or OAuth grant may name it, whatever its scopes.
   @ApiOperation({
     summary: 'Confirm your own number with the code it received',
-    description:
-      // allow(limit-in-text): the sentence spells the ten minutes of `WHATSAPP_OWNER_CODE_TTL_MINUTES` as a word, which no constant holds.
-      'Enters the six-digit code the linked number sent to the caller’s own number. The right code, within ten minutes, makes that number the owner: the only one this number answers, in its own chat. Five wrong codes lock it until a new one is asked for.',
+    description: `Enters the six-digit code the linked number sent to the caller’s own number. The right code, within ${WHATSAPP_OWNER_CODE_TTL_MINUTES} minutes, makes that number the owner: the only one this number answers, in its own chat. ${WHATSAPP_OWNER_CODE_ATTEMPTS_MAX} wrong codes lock it until a new one is asked for.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
   @ApiResponse({ status: 200, type: WhatsappAccountResponseDto })

@@ -4,10 +4,11 @@
  * user token to act. Nothing of GitHub's wire shape crosses this line.
  */
 
-import type { GithubRefusal, MergeMethod } from '@oppenheimer/shared';
+import type { GithubRefusal, MergeMethod, PullRequestCheckState } from '@oppenheimer/shared';
 import type { GithubListRead } from './github-app.port';
 
-export type GithubCheckState = 'passing' | 'failing' | 'running' | 'none';
+/** How a head's checks stand once GitHub answered: a refused read is no state of its own here. */
+export type GithubCheckState = Exclude<PullRequestCheckState, 'unavailable'>;
 
 export interface GithubPullRequestSummary {
   number: number;

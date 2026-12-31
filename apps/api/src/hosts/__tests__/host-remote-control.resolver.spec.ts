@@ -26,7 +26,8 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     findOwnedBySystem: vi.fn(async () => options.hosts),
   };
   const switches = claudeRemoteControlLookupFake({
-    findClaudeRemoteControl: async () => options.remoteControl,
+    findClaudeRemoteControl: async () =>
+      options.remoteControl === null ? None : Some(options.remoteControl),
   });
   const hostSettings: HostSettingsPort = {
     set: vi.fn(async () => ({ kind: 'host_offline' as const })),

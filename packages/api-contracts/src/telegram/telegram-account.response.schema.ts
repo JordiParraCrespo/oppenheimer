@@ -32,7 +32,7 @@ export const telegramAccountResponseSchema = z
     }),
     statusReason: z.string().nullable().meta({
       description:
-        'Why the bot is revoked or unlinked, in the host’s words. Null when the host gave no reason.',
+        'Why the bot is revoked or unlinked, or why a bot that stays connected did not take its new token. Null while it connects, while nothing is wrong, and when the host gave no reason.',
     }),
     answeringBotId: uuidSchema.nullable().meta({
       description: 'The Oppenheimer bot that answers the owner here; null while none does.',

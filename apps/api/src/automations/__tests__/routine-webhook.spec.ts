@@ -317,7 +317,7 @@ describe("a routine's webhook", () => {
   });
 
   it('takes a signature for five minutes and no longer, as its refusal and the route say', async () => {
-    const { issueUrl, post } = setup();
+    const { issueUrl, post, fired } = setup();
     const { token, signingSecret } = await issueUrl(true);
     if (!signingSecret) throw new Error('no secret');
     const fiveMinutesAgo = Time.fromDate(NOW).subtract(Duration.minutes(5));
@@ -329,8 +329,11 @@ describe("a routine's webhook", () => {
       code: 'AUTOMATIONS_011',
       detail: 'The signature’s timestamp is more than five minutes from now',
     });
+    expect(fired).toHaveLength(0);
+
     const last = await post(token, '{}', { signature: signedAt(fiveMinutesAgo) });
     expect(last.status).toBe('queued');
+    expect(fired).toHaveLength(1);
   });
 
   it('refuses a signed request sent again inside its window, whatever Idempotency-Key it carries', async () => {

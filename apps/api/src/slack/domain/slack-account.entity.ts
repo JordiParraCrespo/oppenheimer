@@ -56,7 +56,10 @@ export const SLACK_BOT_NAME_MAX = 200;
 export const SLACK_STATUS_REASON_MAX = 200;
 
 /** How long a `link` code records the owner. */
-export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
+export const SLACK_OWNER_LINK_TTL_MINUTES = 10;
+export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(
+  SLACK_OWNER_LINK_TTL_MINUTES,
+).toMilliseconds();
 
 /** A `link` code as stored: never the code itself. */
 // allow(repeated-function): the stored hashes are of Slack's codes alone, and a change of them here leaves Telegram's as they are.

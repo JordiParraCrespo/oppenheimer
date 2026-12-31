@@ -29,7 +29,8 @@ import {
   toolLimit,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
-import { SHOWN_IMAGE_NAME_MAX } from '../../../domain/messages/bot-shown-image.policy';
+import { isImageTooLarge } from '../../../domain/messages/bot-attachment.entity';
+import { shownFileImageName } from '../../../domain/messages/bot-shown-image.policy';
 import { describeAccount, NO_GMAIL } from '../../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../../domain/tools/bot-tool-text.policy';
@@ -326,7 +327,7 @@ export class BotMailToolsFactory implements BotToolArea {
     { mimeType }: Extract<MailAttachmentRead['reading'], { kind: 'image' }>,
     context: BotToolCallContext,
   ) {
-    if (file.bytes.length > BOT_IMAGE_MAX_BYTES) {
+    if (isImageTooLarge(file.bytes.length)) {
       return notDone(
         promptText('mail/tools.show-image', {
           filename: file.filename,
@@ -342,7 +343,7 @@ export class BotMailToolsFactory implements BotToolArea {
       bytes: file.bytes,
       mimeType,
       extension: mimeType.split('/')[1] === 'jpeg' ? 'jpg' : (mimeType.split('/')[1] ?? 'bin'),
-      name: file.filename.slice(0, SHOWN_IMAGE_NAME_MAX) || 'image',
+      name: shownFileImageName(file.filename),
     });
     return {
       content: promptText('mail/tools.show-image-content', { filename: file.filename }),

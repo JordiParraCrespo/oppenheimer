@@ -1,3 +1,4 @@
+import { PLAN_TOKENS_MEASURED } from '@oppenheimer/shared/schemas/plan-stats';
 import { calendarDateSchema, uuidSchema } from '@oppenheimer/shared/schemas/scalars';
 import { z } from 'zod';
 
@@ -80,21 +81,21 @@ export const planStatsResponseSchema = z
     }),
     current: planStatsPeriodSchema,
     previous: planStatsTotalsSchema.nullable().optional().meta({
-      description: 'The period of the same length just before `from`; null without `compare`.',
+      description: 'The period of the same length just before `from`; null with `compare=false`.',
     }),
     previousFrom: calendarDateSchema
       .nullable()
       .optional()
-      .meta({ description: 'The first day of the period before; null without `compare`.' }),
+      .meta({ description: 'The first day of the period before; null with `compare=false`.' }),
     previousTo: calendarDateSchema
       .nullable()
       .optional()
-      .meta({ description: 'The last day of the period before; null without `compare`.' }),
+      .meta({ description: 'The last day of the period before; null with `compare=false`.' }),
     projects: z.array(planStatsProjectSchema).meta({
       description:
         'Projects with any activity in the period, the most tasks completed first, then by id.',
     }),
-    tokensMeasured: z.enum(['headless', 'none']).meta({
+    tokensMeasured: z.enum(PLAN_TOKENS_MEASURED).meta({
       description:
         '`headless`: tokens and cost count the turns that report usage (headless ones); interactive turns in a terminal report none yet.',
     }),

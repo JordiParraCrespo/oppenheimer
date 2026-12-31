@@ -19,11 +19,11 @@ import { BOT_SHOWN_IMAGES } from '../../../../bots-chat.di-tokens';
 import { isShowableSharedFile } from '../../../../domain/messages/bot-shared-file.policy';
 import {
   IMAGES_SPENT,
-  SHOWN_IMAGE_NAME_MAX,
   SHOWN_IMAGES_PER_TURN,
+  shownFileImageName,
 } from '../../../../domain/messages/bot-shown-image.policy';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
-import { cut, RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
+import { RUNNER_TOO_OLD_ADVICE } from '../../../../domain/tools/bot-tool-text.policy';
 
 /**
  * A file a session's agent shared, shown to the person under the bot's reply:
@@ -109,7 +109,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
       bytes,
       mimeType: 'image/jpeg',
       extension: 'jpg',
-      name: cut(name, SHOWN_IMAGE_NAME_MAX),
+      name: shownFileImageName(name),
     });
   }
 }

@@ -66,4 +66,17 @@ describe('PlanStatsResponseMapper, what was measured', () => {
     expect(toResponse([]).tokensMeasured).toBe('none');
     expect(toResponse(null).tokensMeasured).toBe('none');
   });
+
+  it('gives a project its tokens, and none rather than zero when nothing was measured', () => {
+    const counts = [
+      { weekStart: '2026-12-07', projectId: 'a', kind: 'completed' as const, count: 1 },
+    ];
+    const read = toResponse([week('2026-12-07', 'a', '1')], counts);
+    expect([read.current.tokens, read.projects[0]?.tokens]).toEqual([1, 1]);
+    for (const nothing of [[], null]) {
+      const { current, projects } = toResponse(nothing, counts);
+      expect(current).toMatchObject({ tokens: null, tokensByModel: null });
+      expect(projects).toMatchObject([{ projectId: 'a', tokens: null, costUsd: null }]);
+    }
+  });
 });

@@ -554,9 +554,25 @@ describe('the answers a pull request is only a part of', () => {
   const mapper = new PullRequestResponseMapper();
 
   it('pages the watched repositories as they were read', () => {
-    const rows: WatchedRepositoryDto[] = [];
+    const rows: WatchedRepositoryDto[] = [
+      {
+        installationId: null,
+        githubRepoId: 42,
+        fullName: 'acme/api',
+        private: true,
+        watching: false,
+      },
+    ];
     expect(mapper.toWatchPage({ rows, total: 41 }, { page: 2, limit: 20 })).toStrictEqual({
-      data: rows,
+      data: [
+        {
+          installationId: null,
+          githubRepoId: 42,
+          fullName: 'acme/api',
+          private: true,
+          watching: false,
+        },
+      ],
       meta: { page: 2, limit: 20, total: 41, totalPages: 3 },
     });
   });

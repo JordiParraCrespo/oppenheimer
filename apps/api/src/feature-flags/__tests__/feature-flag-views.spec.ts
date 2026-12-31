@@ -1,4 +1,5 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { Paginated } from '@oppenheimer/backend-ddd';
 import { FEATURE_FLAG_KEYS, type FlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
@@ -90,5 +91,31 @@ describe('A flag as the console reads it', () => {
       ).bucketBy;
     expect(bucketByOf(flag)).toBe('organization');
     expect(bucketByOf({ ...flag, bucketBy: 'user' })).toBe('user');
+  });
+});
+
+describe('FeatureFlagResponseMapper.toChangePageResponse', () => {
+  it('answers the second page of 41 changes, each whole, with where it stands', () => {
+    const change = {
+      id: 'event-1',
+      subjectType: 'flag',
+      subjectKey: 'api_token_creation',
+      action: 'toggled',
+      actorId: 'user-1',
+      comment: 'Tokens leak',
+      before: { enabled: true },
+      after: { enabled: false },
+    } as const;
+    const page = new Paginated({
+      count: 41,
+      limit: 20,
+      page: 2,
+      data: [{ ...change, createdAt: NOW }],
+    });
+
+    expect(new FeatureFlagResponseMapper().toChangePageResponse(page)).toEqual({
+      data: [{ ...change, createdAt: NOW.toISOString() }],
+      meta: { total: 41, page: 2, limit: 20, totalPages: 3 },
+    });
   });
 });

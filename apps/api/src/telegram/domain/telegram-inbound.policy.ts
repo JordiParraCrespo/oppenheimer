@@ -2,8 +2,7 @@ import { isLateChannelMessage } from '@oppenheimer/shared';
 import type { TelegramMessageDraft } from './telegram-message.types';
 
 /** What the owner's message asks of the bot: a turn, a fresh conversation, or the running turn to stop. */
-export const TELEGRAM_OWNER_COMMANDS = ['message', 'new', 'stop'] as const;
-export type TelegramOwnerCommand = (typeof TELEGRAM_OWNER_COMMANDS)[number];
+export type TelegramOwnerCommand = 'message' | 'new' | 'stop';
 
 /**
  * What a message to a Telegram bot comes to:

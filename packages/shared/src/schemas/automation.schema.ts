@@ -50,7 +50,7 @@ export const MAX_AUTOMATION_REPOSITORIES = 20;
 /** The highest hourly cap on its own runs that an automation takes. */
 export const AUTOMATION_RUNS_PER_HOUR_MAX = 1_000;
 
-/** The longest name of a time zone; the IANA database's own stay under half of it. */
+/** The longest name of a time zone; the IANA database's own take half of it at most. */
 export const TIME_ZONE_MAX = 64;
 
 export const timeZoneSchema = z.string().min(1).max(TIME_ZONE_MAX).refine(isValidTimeZone);

@@ -77,7 +77,7 @@ const message = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(MAIL_MESSAGE_ID_MAX)
     .optional()
     .describe(promptText('mail/tools-write.message-message-id')),
   to: recipients,

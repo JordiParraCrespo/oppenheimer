@@ -17,8 +17,8 @@ import {
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 
-/** The longest a share that types may last, for the sentence that refuses a longer one. */
-const WRITE_SHARE_MAX_HOURS = Duration.milliseconds(
+/** The longest a share that types may last, for the sentences that say so. */
+export const WRITE_SHARE_MAX_HOURS = Duration.milliseconds(
   Math.max(...WRITE_SHARE_LIFETIMES.map((lifetime) => SESSION_SHARE_LIFETIME_MS[lifetime])),
 ).toHours();
 

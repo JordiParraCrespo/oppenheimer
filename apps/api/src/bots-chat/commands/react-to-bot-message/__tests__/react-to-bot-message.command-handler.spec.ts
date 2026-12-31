@@ -56,8 +56,12 @@ describe('ReactToBotMessageCommandHandler', () => {
     expect(messages.saveReaction).not.toHaveBeenCalled();
   });
 
-  it('refuses a message that is not there, and a line that takes no reaction', async () => {
-    await expect(setup(null).react('👍')).rejects.toMatchObject({ code: 'BOTS_044' });
-    await expect(setup(lineOf('activity')).react('👍')).rejects.toMatchObject({ code: 'BOTS_045' });
+  it.each([
+    ['a message that is not there', null, 'BOTS_044'],
+    ['a line that takes no reaction', lineOf('activity'), 'BOTS_045'],
+  ])('refuses %s, and writes nothing', async (_name, message, code) => {
+    const { messages, react } = setup(message);
+    await expect(react('👍')).rejects.toMatchObject({ code });
+    expect(messages.saveReaction).not.toHaveBeenCalled();
   });
 });

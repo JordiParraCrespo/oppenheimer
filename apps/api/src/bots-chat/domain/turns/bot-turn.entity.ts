@@ -195,7 +195,13 @@ export const ENDED_TURN_STATUSES: readonly BotTurnStatus[] = [
 ] satisfies BotTurnEndedStatus[];
 
 /** How an engine says its run ended: as a turn ends, or stopped at the steps it was given. */
-export type EngineEndReason = BotTurnEndedStatus | 'max_steps';
+export const ENGINE_END_REASONS = [
+  'completed',
+  'cancelled',
+  'max_steps',
+  'failed',
+] as const satisfies readonly (BotTurnEndedStatus | 'max_steps')[];
+export type EngineEndReason = (typeof ENGINE_END_REASONS)[number];
 
 /**
  * One message of yours and the bot's answer to it: queued

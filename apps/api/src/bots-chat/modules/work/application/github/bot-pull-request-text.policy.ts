@@ -8,16 +8,16 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../../../domain/tools/bot-tool-text.policy';
 import { BODY_MAX, TITLE_MAX, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
-/** How much of what broke a check, as an investigation found it, an answer shows. */
-const CI_ROOT_CAUSE_MAX = 200;
-/** How much of what a failing check says of itself an answer shows. */
-const CHECK_SUMMARY_MAX = 300;
-
 /**
  * A pull request as the model reads it: its line in a queue, and one read
  * whole with its checks, what was already found of them, and its files. The
  * views are what a tool writes of the pull-requests queries' answers. Pure.
  */
+
+/** How much of what broke a check, as an investigation found it, an answer shows. */
+const CI_ROOT_CAUSE_MAX = 200;
+/** How much of what a failing check says of itself an answer shows. */
+const CHECK_SUMMARY_MAX = 300;
 
 /** A queue row as `FindPullRequestsQuery` answers it, the part a tool writes. */
 export interface PullRequestRowView {

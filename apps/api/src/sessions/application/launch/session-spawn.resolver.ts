@@ -71,12 +71,16 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     const refusal = spawnParentRefusal(parent);
     if (refusal === 'resolved') throw new SessionAlreadyResolvedError();
     if (refusal === 'not-running') throw new SessionParentNotRunningError();
-    if (isAtChildDepthLimit(await this.depthOf(parent))) throw new SessionChildTooDeepError();
-    const running = await this.sessions.countRunningChildrenForMachine(parent.id);
-    if (isAtRunningChildrenLimit(running)) throw new SessionTooManyChildrenError();
 
     const userId = parent.createdByUserId;
-    if (!(await this.workspaces.isMember(parent.organizationId, userId))) {
+    const [depth, running, isMember] = await Promise.all([
+      this.depthOf(parent),
+      this.sessions.countRunningChildrenForMachine(parent.id),
+      this.workspaces.isMember(parent.organizationId, userId),
+    ]);
+    if (isAtChildDepthLimit(depth)) throw new SessionChildTooDeepError();
+    if (isAtRunningChildrenLimit(running)) throw new SessionTooManyChildrenError();
+    if (!isMember) {
       throw new SessionParentNotRunningError({
         detail: 'the parent’s owner left the workspace',
       });

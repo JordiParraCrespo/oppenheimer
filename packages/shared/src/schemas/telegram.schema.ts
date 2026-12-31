@@ -31,6 +31,10 @@ export const TELEGRAM_ACCOUNT_STATUSES = [
 ] as const;
 export type TelegramAccountStatus = (typeof TELEGRAM_ACCOUNT_STATUSES)[number];
 
+/** What a chat is: one person, or a group (a supergroup is one too). */
+export const TELEGRAM_CHAT_KINDS = ['direct', 'group'] as const;
+export type TelegramChatKind = (typeof TELEGRAM_CHAT_KINDS)[number];
+
 /** A BotFather token: the bot's id, a colon, and its secret. */
 export const TELEGRAM_TOKEN_PATTERN = /^\d{1,20}:[A-Za-z0-9_-]{20,128}$/;
 export const TELEGRAM_TOKEN_MAX_CHARS = 160;

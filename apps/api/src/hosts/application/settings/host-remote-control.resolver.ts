@@ -38,7 +38,8 @@ export class HostRemoteControlResolver implements HostRemoteControlPort {
 
   /** The owner's switch as saved now; off for an account that never saved its settings. */
   private async switchOf(ownerUserId: string): Promise<boolean> {
-    return (await this.switches.findClaudeRemoteControl(ownerUserId)) === true;
+    const saved = await this.switches.findClaudeRemoteControl(ownerUserId);
+    return saved.unwrapOr(false);
   }
 
   private async send(hostId: string, enabled: boolean): Promise<void> {

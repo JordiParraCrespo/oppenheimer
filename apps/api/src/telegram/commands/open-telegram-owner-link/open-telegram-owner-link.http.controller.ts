@@ -16,6 +16,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { TELEGRAM_OWNER_LINK_TTL_MINUTES } from '../../domain/telegram-account.entity';
 import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import { TelegramOwnerLinkResponseDto } from '../../dtos/telegram-owner-link.response.dto';
 import {
@@ -42,9 +43,7 @@ export class OpenTelegramOwnerLinkHttpController {
   // memory, so no API token or OAuth grant may name it, whatever its scopes.
   @ApiOperation({
     summary: 'Make a one-time link that records the owner',
-    description:
-      // allow(limit-in-text): the sentence spells the ten minutes of `TELEGRAM_OWNER_LINK_TTL_MS` as a word, which no constant holds.
-      'Answers a `t.me` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot `/start` with the code, and whoever sends it within ten minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.',
+    description: `Answers a \`t.me\` link for the Telegram bot with a one-time code. Opening it in Telegram sends the bot \`/start\` with the code, and whoever sends it within ${TELEGRAM_OWNER_LINK_TTL_MINUTES} minutes is recorded as the owner: the only person the bot answers. A new link replaces an open one; the code is stored hashed, so only this answer carries it.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Telegram bot.' })
   @ApiResponse({ status: 201, type: TelegramOwnerLinkResponseDto })

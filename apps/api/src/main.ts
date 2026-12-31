@@ -17,6 +17,7 @@ import { Logger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import { betterAuthAccountSelection } from './auth/infrastructure/account-selection.adapter';
+import { trustProxyHops } from './config/trust-proxy';
 import {
   exitWhenShutdownStalls,
   SHUTDOWN_SIGNALS,
@@ -50,12 +51,7 @@ async function bootstrap() {
     logger.warn({ message: 'Shutdown did not finish in time; exiting', deadlineMs }),
   );
 
-  // Trust the configured number of reverse-proxy hops so `req.ip` is the real
-  // client (the throttler keys on it, and API-token IP allowlists and audit
-  // logs record it). 0 means no proxy — leave `trust proxy` off so a direct
-  // client cannot spoof `X-Forwarded-For`.
-  const trustProxy = configService.getOrThrow<number>('app.trustProxy');
-  if (trustProxy > 0) app.set('trust proxy', trustProxy);
+  trustProxyHops(app, configService.getOrThrow<number>('app.trustProxy'));
 
   app.use(helmet());
   app.enableCors({

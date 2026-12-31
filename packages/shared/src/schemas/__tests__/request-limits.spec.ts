@@ -8,6 +8,12 @@ import {
 } from '../../feature-flags/schema.js';
 import { SCOPES } from '../../scopes/index.js';
 import { API_TOKEN_NAME_MAX, createApiTokenSchema } from '../api-token.schema.js';
+import {
+  createOrganizationSchema,
+  ORGANIZATION_NAME_MAX,
+  ORGANIZATION_SLUG,
+  updateOrganizationSchema,
+} from '../organization.schema.js';
 import { REVIEW_COMMENT_PATH_MAX, reviewLineCommentSchema } from '../pull-request.schema.js';
 import { ROLE_DESCRIPTION_MAX, updateRoleSchema } from '../role.schema.js';
 import { routeWhatsappChatsSchema, WHATSAPP_ROUTE_CHATS_MAX } from '../whatsapp.schema.js';
@@ -56,6 +62,30 @@ const LIMITS: Limit[] = [
     }),
   },
   {
+    field: 'name',
+    max: ORGANIZATION_NAME_MAX,
+    schema: createOrganizationSchema,
+    holding: (size) => ({ name: letters(size) }),
+  },
+  {
+    field: 'name',
+    max: ORGANIZATION_NAME_MAX,
+    schema: updateOrganizationSchema,
+    holding: (size) => ({ name: letters(size) }),
+  },
+  {
+    field: 'slug',
+    max: ORGANIZATION_SLUG.max,
+    schema: createOrganizationSchema,
+    holding: (size) => ({ name: 'Acme', slug: letters(size) }),
+  },
+  {
+    field: 'slug',
+    max: ORGANIZATION_SLUG.max,
+    schema: updateOrganizationSchema,
+    holding: (size) => ({ slug: letters(size) }),
+  },
+  {
     field: 'path',
     max: REVIEW_COMMENT_PATH_MAX,
     schema: reviewLineCommentSchema,
@@ -83,5 +113,18 @@ describe('A request’s limits', () => {
   it.each(LIMITS)('hold $field to $max', ({ field, max, schema, holding }) => {
     expect(refusedAt(schema, holding(max))).toEqual([]);
     expect(refusedAt(schema, holding(max + 1))).toEqual([field]);
+  });
+
+  it('hold an organization’s slug to two characters at least', () => {
+    const shortest = letters(ORGANIZATION_SLUG.min);
+    expect(refusedAt(updateOrganizationSchema, { slug: shortest })).toEqual([]);
+    expect(refusedAt(updateOrganizationSchema, { slug: shortest.slice(1) })).toEqual(['slug']);
+  });
+
+  it('hold an organization to a name, and to a slug a URL can carry', () => {
+    expect(refusedAt(createOrganizationSchema, { name: '' })).toEqual(['name']);
+    expect(refusedAt(createOrganizationSchema, { name: 'Acme', slug: 'Acme Inc' })).toEqual([
+      'slug',
+    ]);
   });
 });

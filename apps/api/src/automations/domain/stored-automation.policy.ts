@@ -8,8 +8,10 @@ import { oneOf } from '@oppenheimer/shared/json';
 import type { ScheduleTriggerConfig } from './automation.types';
 
 /**
- * What a stored automation reads as where its row does not say, or says a value
- * this build does not know: the safest one, so one odd row never fails a list.
+ * What a stored automation reads as where its row names no value, or a frequency
+ * or a place this build does not know: a default, so such a row never fails a
+ * list. An hour, a minute or a weekday that is no number is not mended: it reads
+ * as NaN.
  */
 
 /** Every day at nine, the editor's own first proposal. */

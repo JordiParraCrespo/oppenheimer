@@ -34,7 +34,7 @@ export const whatsappAccountResponseSchema = z
     }),
     statusReason: z.string().nullable().meta({
       description:
-        'Why the device is logged out or unlinked, in the host’s words. Null when the host gave no reason.',
+        'Why the device is logged out or unlinked, in the host’s words. Null while it pairs, connects or is connected, and when the host gave no reason.',
     }),
     disconnectedAt: instantSchema.nullable().meta({
       description:

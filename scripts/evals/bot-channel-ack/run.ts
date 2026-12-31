@@ -299,7 +299,9 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
   const approvals = none as unknown as BotApprovalRepositoryPort;
   const forms = none as unknown as BotFormRepositoryPort;
   const questions = none as unknown as BotQuestionRepositoryPort;
-  const config = { get: () => undefined } as unknown as ConfigService;
+  const config = {
+    getOrThrow: () => 'https://app.oppenheimer.local',
+  } as unknown as ConfigService;
   // Every case is the owner's own chat, which never answers by voice.
   const voiceReplies = {
     prepare: async (_turn: unknown, text: string) => ({ text, voice: null }),

@@ -16,6 +16,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SLACK_OWNER_LINK_TTL_MINUTES } from '../../domain/slack-account.entity';
 import { SlackAccountResponseMapper } from '../../dtos/slack-account-response.mapper';
 import { SlackOwnerLinkResponseDto } from '../../dtos/slack-owner-link.response.dto';
 import {
@@ -42,9 +43,7 @@ export class OpenSlackOwnerLinkHttpController {
   // tools and memory, so no API token or OAuth grant may name it.
   @ApiOperation({
     summary: 'Make a one-time code that records the owner',
-    description:
-      // allow(limit-in-text): the sentence spells the ten minutes of `SLACK_OWNER_LINK_TTL_MS` as a word, which no constant holds.
-      'Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ten minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.',
+    description: `Answers the message to send the bot’s Slack app in its DM, with a one-time code, and a link that opens that DM. Whoever sends it within ${SLACK_OWNER_LINK_TTL_MINUTES} minutes is recorded as the owner: the only Slack user the bot answers. A new code replaces an open one; it is stored hashed, so only this answer carries it.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connected Slack app.' })
   @ApiResponse({ status: 201, type: SlackOwnerLinkResponseDto })

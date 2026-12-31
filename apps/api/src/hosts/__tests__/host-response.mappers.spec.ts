@@ -3,6 +3,8 @@ import { encodeTimelineCursor } from '../domain/host-timeline-cursor.policy';
 import { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
 import { HostMetadataResponseMapper } from '../dtos/host-metadata-response.mapper';
 import { HostPairingTokenResponseMapper } from '../dtos/host-pairing-token-response.mapper';
+import { HostResponseMapper } from '../dtos/host-response.mapper';
+import { pairedHost } from './host-rows.spec-support';
 
 /**
  * What the pairing dialog and a host's timeline read. What breaks them: the
@@ -37,6 +39,11 @@ describe('a pairing token', () => {
       ...mapper.toResponse(token),
       host: null,
     });
+
+    const host = new HostResponseMapper().toResponse(pairedHost('host-1'));
+    const paired = mapper.toStatusResponse(token, host);
+    expect(paired).toStrictEqual({ ...mapper.toResponse(token), host });
+    expect(paired.host).toMatchObject({ id: 'host-1', name: 'Dev box' });
   });
 });
 

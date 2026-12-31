@@ -100,13 +100,13 @@ describe('writes to a user’s settings (integration)', () => {
   // Claude app after they said no.
   it('reads the Claude app switch as saved, and as none before a first save', async () => {
     const settings = settingsOn(writes.subject);
-    expect(await settings.findClaudeRemoteControl(userId)).toBeNull();
+    expect((await settings.findClaudeRemoteControl(userId)).isNone()).toBe(true);
 
     await setRemoteControl(writes.subject);
-    expect(await settings.findClaudeRemoteControl(userId)).toBe(true);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(true);
 
     await setRemoteControl(writes.subject, false);
-    expect(await settings.findClaudeRemoteControl(userId)).toBe(false);
+    expect((await settings.findClaudeRemoteControl(userId)).unwrap()).toBe(false);
   });
 
   describe.each([

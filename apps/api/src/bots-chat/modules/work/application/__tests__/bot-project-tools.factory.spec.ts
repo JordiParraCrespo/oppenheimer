@@ -85,6 +85,15 @@ const session = (
     state: props.state ?? 'open',
   });
 
+/** The one project `query` names, in the owner's scope, or the projects module's own refusal. */
+function findProject(projects: readonly ProjectEntity[], query: FindProjectQuery): ProjectEntity {
+  const found = projects.find((project) => project.id === query.projectId);
+  if (!found || query.scope !== owner) {
+    throw new AppError(ProjectErrors.NOT_FOUND, { detail: 'No project' });
+  }
+  return found;
+}
+
 function setup(
   answers: {
     query?: (query: unknown) => unknown;
@@ -96,7 +105,9 @@ function setup(
 ) {
   const queryBus = {
     execute: vi.fn(async (query: unknown) => {
-      if (answers.stored && query instanceof FindProjectQuery) return answers.stored;
+      if (answers.stored && query instanceof FindProjectQuery) {
+        return findProject([answers.stored], query);
+      }
       if (answers.query) return answers.query(query);
       if (query instanceof FindProjectsQuery) return projectPageOf(WORKSPACE, query);
       return undefined;
@@ -317,11 +328,15 @@ describe('BotProjectToolsFactory', () => {
   describe('archive_project', () => {
     const answers = (open: WorkSessionEntity[]) => ({
       query: (query: unknown) => {
-        if (query instanceof FindProjectQuery) return WORKSPACE[0];
-        if (query instanceof FindSessionsQuery) {
-          return { data: open.filter((one) => one.state === query.state) };
+        if (query instanceof FindProjectQuery) return findProject(WORKSPACE, query);
+        if (query instanceof FindSessionsQuery && query.scope === owner) {
+          return {
+            data: open.filter(
+              (one) => one.state === query.state && one.projectId === query.projectId,
+            ),
+          };
         }
-        return WORKSPACE;
+        throw new Error('unexpected query');
       },
     });
 
@@ -370,6 +385,9 @@ describe('BotProjectToolsFactory', () => {
       expect(command).toBeInstanceOf(ArchiveProjectCommand);
       expect(command.scope).toBe(owner);
       expect(command.projectId).toBe(WEBSITE_ID);
+      expect(result.content).toBe(
+        `Archived project ${WEBSITE_ID} "Website". Its tasks and past sessions stay listed under it; list_projects shows it only with include_archived.`,
+      );
     });
 
     it('names the sessions the archive would refuse over, each state asked of the sessions’ own filter, and raises no card', async () => {
@@ -388,7 +406,7 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('refuses the Unassigned project before asking anyone', async () => {
-      const { context, call } = setup({ query: () => WORKSPACE[1] });
+      const { context, call } = setup(answers([]));
 
       const result = await call('archive_project', { project_id: UNASSIGNED_ID });
 

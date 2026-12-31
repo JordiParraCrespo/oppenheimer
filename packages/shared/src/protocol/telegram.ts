@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { TELEGRAM_TOKEN_MAX_CHARS, TELEGRAM_TOKEN_PATTERN } from '../schemas/telegram.schema.js';
+import {
+  TELEGRAM_CHAT_KINDS,
+  TELEGRAM_TOKEN_MAX_CHARS,
+  TELEGRAM_TOKEN_PATTERN,
+} from '../schemas/telegram.schema.js';
 import { wireInstant } from './formats.js';
 import { REASON_MAX_CHARS } from './free-text.js';
 import { commandIdSchema, OUTBOX_KEY_MAX_CHARS } from './primitives.js';
@@ -117,7 +121,7 @@ export const telegramInboundSchema = z.object({
   id: z.string().regex(/^\d{1,20}$/),
   chatId: telegramId(),
   /** `private` is `direct`; `group` and `supergroup` are `group`. Channel posts are dropped. */
-  chatKind: z.enum(['direct', 'group']),
+  chatKind: z.enum(TELEGRAM_CHAT_KINDS),
   /** The group's title, or the other person's name in a direct chat. */
   chatName: displayName().optional(),
   senderId: telegramId(),

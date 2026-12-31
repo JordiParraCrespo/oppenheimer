@@ -1,10 +1,17 @@
+import type { PlanTokensMeasured } from '@oppenheimer/shared';
 import type { PlanUsageWeek } from './plan-usage.types';
 
-/** Which agents a period's tokens were measured for: the headless ones, the only ones that report them, or none. */
-export const PLAN_TOKENS_MEASURED = ['headless', 'none'] as const;
-export type PlanTokensMeasured = (typeof PLAN_TOKENS_MEASURED)[number];
+/**
+ * The weeks a period's tokens and cost are summed from; null when nothing was
+ * measured: no week has usage, or usage is not read at all (null). Nothing
+ * measured is answered as null, never as zero.
+ */
+export function measuredUsage(
+  usage: readonly PlanUsageWeek[] | null,
+): readonly PlanUsageWeek[] | null {
+  return usage && usage.length > 0 ? usage : null;
+}
 
-/** A period with no week of usage measured nothing, and one whose usage is not read (null) neither. */
 export function tokensMeasuredBy(usage: readonly PlanUsageWeek[] | null): PlanTokensMeasured {
-  return usage && usage.length > 0 ? 'headless' : 'none';
+  return measuredUsage(usage) ? 'headless' : 'none';
 }

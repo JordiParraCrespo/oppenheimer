@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { paginationSchema } from '../schemas/pagination.schema.js';
 import { armWidth, FLAG_BUCKETS } from './evaluate.js';
-import { FLAG_ATTRIBUTES, FLAG_OPERATORS, FLAG_PLATFORMS } from './types.js';
+import { CLIENT_FLAG_PLATFORMS, FLAG_ATTRIBUTES, FLAG_OPERATORS, FLAG_PLATFORMS } from './types.js';
 
 /**
  * Write schemas for flag targeting and segments. Shape only: whether a served
@@ -140,7 +140,7 @@ export const deleteFlagSegmentSchema = z.object({
  * never for authorization.
  */
 export const clientFlagContextSchema = z.object({
-  platform: z.enum(['web', 'ios', 'android']).optional(),
+  platform: z.enum(CLIENT_FLAG_PLATFORMS).optional(),
   appVersion: z.string().max(FLAG_APP_VERSION_MAX).optional(),
 });
 

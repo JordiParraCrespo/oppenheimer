@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_OWNER_CODE_TTL_MINUTES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -53,9 +54,7 @@ export class RequestWhatsappOwnerHttpController {
   // memory, so no API token or OAuth grant may name it, whatever its scopes.
   @ApiOperation({
     summary: 'Name your own number, and get a code on it',
-    description:
-      // allow(limit-in-text): the sentence spells the ten minutes of `WHATSAPP_OWNER_CODE_TTL_MINUTES` as a word, which no constant holds.
-      'The linked number sends a six-digit code to the caller’s own number, which they enter with `POST …/owner/confirm` within ten minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.',
+    description: `The linked number sends a six-digit code to the caller’s own number, which they enter with \`POST …/owner/confirm\` within ${WHATSAPP_OWNER_CODE_TTL_MINUTES} minutes. Once confirmed, it is the only number this one answers. A new request replaces a waiting code; the confirmed number stays until another is confirmed. Only the code’s hash is kept.`,
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
   @ApiResponse({ status: 202, type: WhatsappAccountResponseDto })

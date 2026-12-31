@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/backend-agents';
 import { InjectMetric, type ModuleMetrics } from '@oppenheimer/backend-core';
 import { BOT_PROVIDERS } from '@oppenheimer/shared';
+import { ENGINE_END_REASONS } from '../domain/turns/bot-turn.entity';
 
 export const BOT_ENGINE_RUNS_TOTAL = 'bot_engine_runs_total';
 export const BOT_ENGINE_FAILURES_TOTAL = 'bot_engine_failures_total';
@@ -24,7 +25,7 @@ export const INNER_BOT_ENGINE = Symbol('INNER_BOT_ENGINE');
  * How a run ended, as its `done` said, or `incomplete` when the stream stopped
  * without one (the caller stopped reading, or the engine broke its contract).
  */
-const RUN_REASONS = ['completed', 'cancelled', 'max_steps', 'failed', 'incomplete'] as const;
+const RUN_REASONS = [...ENGINE_END_REASONS, 'incomplete'] as const;
 /**
  * A `turn` is a bot's chat turn or a subagent's; a `completion` is one tool-less
  * round trip for a bot (a summary, a goal's verdict: `BotEngine.complete`).

@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -30,6 +31,8 @@ import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import { AvatarFileInterceptor } from '../../interceptors/file-upload.interceptor';
 import { GetProfileQuery, type ProfileView } from '../../queries/get-profile/get-profile.query';
 import { UploadAvatarCommand } from './upload-avatar.command';
+
+const BYTES_IN_A_MB = 1024 * 1024;
 
 @ApiTags('Profile')
 @ApiBearerAuth()
@@ -61,8 +64,7 @@ export class UploadAvatarHttpController {
   })
   @ApiOperation({
     summary: 'Upload the current user’s avatar',
-    description:
-      'A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.',
+    description: `A PNG, JPEG or WebP of up to ${AVATAR_MAX_BYTES / BYTES_IN_A_MB} MB, in the \`file\` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.`,
   })
   @ApiResponse({ status: 201, type: ProfileResponseDto })
   @ApiProblemResponse({

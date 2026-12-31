@@ -50,6 +50,11 @@ export class CreateProjectHttpController {
     code: 'PROJECTS_006',
   })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The workspace was erased before this answered',
+    code: 'PROJECTS_001',
+  })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({
     status: 409,
@@ -68,7 +73,6 @@ export class CreateProjectHttpController {
     const projectId = await this.commandBus.execute<CreateProjectCommand, string>(
       new CreateProjectCommand({ scope, input: body }),
     );
-    // allow(undocumented-failure): it reads the project this request just made, and no project's row is ever deleted
     const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
       new FindProjectQuery({ scope, projectId }),
     );
