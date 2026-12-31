@@ -50,7 +50,7 @@ const BUDGET = { units: 40, windowMs: 60_000 };
  * What it does to the app is its caller's (`slackTokenRefusal`): an answer
  * (`reply-on-slack`) marks the app revoked for any of them, a reaction the bot
  * chose (`react-on-slack`) for any but `missing_scope`. The working reaction, a
- * name, an image, a channel read and the urgent notice to an owner
+ * fixed line, a name, an image, a channel read and the urgent notice to an owner
  * (`notify-slack-owner`) change nothing on it.
  */
 const REFUSED_TOKEN = new Set([

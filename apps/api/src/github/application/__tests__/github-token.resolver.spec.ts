@@ -305,6 +305,8 @@ describe('the credential that reads a repository', () => {
     expect(await resolver.credentialFor('ana', 7, NOW)).toMatchObject({ token: 'added-since' });
     expect(store.recordRefusal).not.toHaveBeenCalled();
     expect([store.findOwn, store.findPins].map((read) => read.mock.calls.length)).toEqual([1, 1]);
+    // A second read, as every reconcile makes, says nothing more.
+    await resolver.credentialFor('ana', 7, NOW);
     // Which token and why, and never what it was sealed as.
     expect(warn.mock.calls.map(([line]) => line)).toEqual(
       ['pinned', 'narrowest'].map((tokenId) => ({

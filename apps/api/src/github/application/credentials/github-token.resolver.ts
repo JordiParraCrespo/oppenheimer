@@ -45,6 +45,9 @@ export class GithubTokenResolver {
     private readonly clock: Clock,
   ) {}
 
+  /** The tokens already warned of: one that does not open is met on every read, minute after minute. */
+  private readonly warnedOf = new Set<string>();
+
   isConfigured(): boolean {
     return this.sealer.isConfigured();
   }
@@ -129,7 +132,9 @@ export class GithubTokenResolver {
    * the token that reads it now. A repository only a refused or expired token
    * opens is still listed, with no token, so its watch and its rows can say
    * which token to replace. `stoppedShort` when one of the tokens opens more
-   * than a check keeps, so a repository missing here may still be opened.
+   * than a check keeps, so a repository missing here may still be opened. A token
+   * this server can no longer open still counts here, though `credentialFor`
+   * passes over it (B-34).
    */
   async repositoriesOf(userId: string, now: Date): Promise<GithubListRead<TokenRepository>> {
     const { items, stoppedShort } = choicesOf(await this.held(userId), now);
@@ -188,7 +193,7 @@ export class GithubTokenResolver {
     };
   }
 
-  /** Whether the token is one GitHub still accepts, for the settings list. */
+  /** Whether the token is one GitHub still accepts, for the settings list; not whether this server can open it. */
   isUsable(token: GithubTokenRecord, now: Date): boolean {
     return isUsable(candidateOf(token), now);
   }
@@ -205,6 +210,8 @@ export class GithubTokenResolver {
     try {
       return this.sealer.open(token.tokenSealed);
     } catch (error) {
+      if (this.warnedOf.has(token.id)) return null;
+      this.warnedOf.add(token.id);
       this.logger.warn({
         message: 'A GitHub token could not be opened; the person must add it again',
         userId: token.userId,

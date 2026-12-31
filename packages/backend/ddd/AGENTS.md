@@ -40,7 +40,7 @@ src/
 ├── request-context.service.ts  # request-scoped context
 ├── exceptions.ts               # domain exceptions
 ├── describe-error.ts           # describeError: a caught value in one line, as it is
-├── logged-error.ts             # loggedError, loggedStack: what a log line says of a caught value, bounded and without the data a message quotes
+├── logged-error.ts             # loggedError, loggedStack, rootCauseOf: what a log line says of a caught value, bounded and without the data a message quotes
 ├── guard.ts                    # invariant guards
 └── utils.ts
 ```

@@ -38126,7 +38126,7 @@
           },
           "usable": {
             "type": "boolean",
-            "description": "Not refused and not past its expiry: it can be chosen to read."
+            "description": "Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does."
           },
           "repositories": {
             "type": "array",
@@ -38197,7 +38197,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-            "description": "The token that reads it now; null when no token that still works opens it.",
+            "description": "The token chosen to read it now; null when no usable token opens it. One this server can no longer open may be named, and is passed over.",
             "nullable": true
           },
           "pinned": {

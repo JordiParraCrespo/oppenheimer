@@ -876,7 +876,7 @@ export type GithubTokenResponseDto = {
      */
     refusedAt: string | null;
     /**
-     * Not refused and not past its expiry: it can be chosen to read.
+     * Not refused and not past its expiry: it can be chosen to read. It does not say whether this server can still open the token; checking it does.
      */
     usable: boolean;
     /**
@@ -903,7 +903,7 @@ export type GithubTokenReadsResponseDto = {
     fullName: string;
     private: boolean;
     /**
-     * The token that reads it now; null when no token that still works opens it.
+     * The token chosen to read it now; null when no usable token opens it. One this server can no longer open may be named, and is passed over.
      */
     tokenId: string | null;
     /**
