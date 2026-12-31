@@ -86,3 +86,13 @@ describe('a Gmail account’s answer', () => {
     ).rejects.toMatchObject({ code: 'MAIL_001' });
   });
 });
+
+it('answers a started connection with where to consent, and until when', () => {
+  const expiresAt = RESET_AT.toDate();
+  expect(
+    new GmailConnectionResponseMapper().toStartResponse({
+      url: 'https://google.test/o',
+      expiresAt,
+    }),
+  ).toEqual({ url: 'https://google.test/o', expiresAt: '2026-12-01T18:00:00.000Z' });
+});

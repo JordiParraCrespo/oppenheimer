@@ -59,7 +59,9 @@ describe('InboxReportEntity', () => {
 
   it('refuses a second answer and keeps the first', () => {
     const report = InboxReportEntity.post(props);
+    expect(report.isAnswered).toBe(false);
     report.answerWith('Roll it back', 'owner-1', NOW);
+    expect(report.isAnswered).toBe(true);
     report.clearEvents();
     expect(() => report.answerWith('Never mind', 'owner-1', NOW)).toThrow(
       expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),

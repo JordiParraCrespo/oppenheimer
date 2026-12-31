@@ -1,7 +1,9 @@
+import type { BotImageMimeType } from '@oppenheimer/shared';
+
 /** What one attachment is to a bot: text it can read, an image to show, or neither. */
 export type AttachmentReading =
   | { kind: 'text'; format: string; text: string; truncated: boolean }
-  | { kind: 'image'; mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp' }
+  | { kind: 'image'; mimeType: BotImageMimeType }
   | { kind: 'unreadable'; reason: string };
 
 /**

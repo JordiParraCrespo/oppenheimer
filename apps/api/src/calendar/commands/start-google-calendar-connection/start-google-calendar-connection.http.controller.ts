@@ -17,6 +17,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { CalendarConnectionResponseMapper } from '../../dtos/calendar-connection-response.mapper';
 import { GoogleCalendarConnectStartResponseDto } from '../../dtos/google-calendar-connection.response.dto';
 import { StartGoogleCalendarConnectionCommand } from './start-google-calendar-connection.command';
 import type { StartedGoogleConnection } from './start-google-calendar-connection.command-handler';
@@ -29,7 +30,10 @@ import { StartGoogleCalendarConnectionRequest } from './start-google-calendar-co
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('calendar')
 export class StartGoogleCalendarConnectionHttpController {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly mapper: CalendarConnectionResponseMapper,
+  ) {}
 
   @Post('google/connections')
   @Version('1')
@@ -58,6 +62,6 @@ export class StartGoogleCalendarConnectionHttpController {
       StartGoogleCalendarConnectionCommand,
       StartedGoogleConnection
     >(new StartGoogleCalendarConnectionCommand({ scope, input: body ?? {} }));
-    return { url: started.url, expiresAt: started.expiresAt.toISOString() };
+    return this.mapper.toStartResponse(started);
   }
 }

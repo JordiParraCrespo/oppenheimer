@@ -22,6 +22,13 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import {
+  INBOX_REPORT_BODY_MAX,
+  INBOX_REPORT_IMAGE_MAX_BYTES,
+  INBOX_REPORT_IMAGES_MAX,
+  INBOX_REPORT_SOURCE_MAX,
+  INBOX_REPORT_TITLE_MAX,
+} from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -60,19 +67,26 @@ export class PostInboxReportHttpController {
     schema: {
       type: 'object',
       properties: {
-        title: { type: 'string', maxLength: 200 },
-        body: { type: 'string', maxLength: 4000 },
-        source: { type: 'string', maxLength: 80, description: 'Who is sending it.' },
+        title: { type: 'string', maxLength: INBOX_REPORT_TITLE_MAX },
+        body: { type: 'string', maxLength: INBOX_REPORT_BODY_MAX },
+        source: {
+          type: 'string',
+          maxLength: INBOX_REPORT_SOURCE_MAX,
+          description: 'Who is sending it.',
+        },
         link: { type: 'string', format: 'uri', description: 'Where the problem can be seen.' },
-        images: { type: 'array', maxItems: 4, items: { type: 'string', format: 'binary' } },
+        images: {
+          type: 'array',
+          maxItems: INBOX_REPORT_IMAGES_MAX,
+          items: { type: 'string', format: 'binary' },
+        },
       },
       required: ['title'],
     },
   })
   @ApiOperation({
     summary: 'Send a report to the Inbox',
-    description:
-      'A problem for the workspace’s owner, with up to 4 PNG, JPEG, GIF or WebP pictures of up to 5 MB each under `images`, judged by their bytes. The owner answers it in the Inbox; read the answer with `GET /inbox/reports/:id`.',
+    description: `A problem for the workspace’s owner, with up to ${INBOX_REPORT_IMAGES_MAX} PNG, JPEG, GIF or WebP pictures of up to ${INBOX_REPORT_IMAGE_MAX_BYTES / 1024 / 1024} MB each under \`images\`, judged by their bytes. The owner answers it in the Inbox; read the answer with \`GET /inbox/reports/:id\`.`,
   })
   @ApiResponse({ status: 201, type: InboxReportResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })

@@ -14,7 +14,11 @@ import {
 } from '../../application/inbox-errors.factory';
 import type { InboxReportRepositoryPort } from '../../database/inbox-report.repository.port';
 import { InboxReportEntity, type PostedInboxReportImage } from '../../domain/inbox-report.entity';
-import { isInboxReportImageMimeType } from '../../domain/inbox-report.policy';
+import {
+  exceedsInboxReportImageBytes,
+  exceedsInboxReportImages,
+  isInboxReportImageMimeType,
+} from '../../domain/inbox-report.policy';
 import { INBOX_REPORT_FILES, INBOX_REPORT_REPOSITORY } from '../../inbox.di-tokens';
 import type { InboxReportFilesPort } from '../../infrastructure/inbox-report-files.port';
 import { type PostedInboxReportFile, PostInboxReportCommand } from './post-inbox-report.command';
@@ -38,7 +42,7 @@ export class PostInboxReportCommandHandler
   async execute(command: PostInboxReportCommand): Promise<string> {
     const { organizationId, userId, title, body, source, link, images } = command;
     requireOrganization(organizationId);
-    if (images.length > INBOX_REPORT_IMAGES_MAX) {
+    if (exceedsInboxReportImages(images.length)) {
       throw new InboxTooManyReportImagesError({
         detail: `${images.length} pictures; a report carries at most ${INBOX_REPORT_IMAGES_MAX}.`,
         extensions: { maxImages: INBOX_REPORT_IMAGES_MAX },
@@ -68,7 +72,7 @@ export class PostInboxReportCommandHandler
   }
 
   private judge({ data, name }: PostedInboxReportFile): PostedInboxReportImage {
-    if (data.length > INBOX_REPORT_IMAGE_MAX_BYTES) {
+    if (exceedsInboxReportImageBytes(data.length)) {
       throw new InboxReportImageTooLargeError({
         detail: `${name || 'A picture'} is ${data.length} bytes; the limit is ${INBOX_REPORT_IMAGE_MAX_BYTES}.`,
         extensions: { maxBytes: INBOX_REPORT_IMAGE_MAX_BYTES },
