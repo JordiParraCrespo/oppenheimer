@@ -42,6 +42,20 @@ describe('UpstreamPause', () => {
     );
   });
 
+  it('keeps the shared pause for as long as it lasts, in whole seconds rounded up', async () => {
+    const setMax = vi.fn(async (_key: string, value: number, _ttlSeconds: number) => value);
+    const pause = new UpstreamPause('github', { get: async () => undefined, setMax });
+    const resetAt = NOW.add(Duration.milliseconds(30_001));
+
+    await pause.pause('app', resetAt.toDate(), NOW);
+
+    expect(setMax).toHaveBeenCalledWith(
+      'upstream:pause:github:app',
+      resetAt.toEpochMilliseconds(),
+      31,
+    );
+  });
+
   it('never lets a replica that learned a shorter reset cut another’s pause short', async () => {
     const store = memoryStore();
     await new UpstreamPause('github', store).pause('installation:1', inSeconds(60).toDate(), NOW);

@@ -115,6 +115,7 @@ describe('UpdateRoleCommandHandler', () => {
   });
 
   it('replaces the permission set when permissions are provided', async () => {
+    const { description } = role;
     await service.execute(
       new UpdateRoleCommand({
         roleId: 'role-1',
@@ -124,6 +125,8 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(role.permissions).toHaveLength(1);
     expect(role.permissions[0]?.action).toBe('read');
+    expect(role.updatedAt).toEqual(NOW);
+    expect(role.description).toBe(description);
     expect(repo.edit).toHaveBeenCalledTimes(1);
   });
 

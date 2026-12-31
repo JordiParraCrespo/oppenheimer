@@ -62,7 +62,11 @@ describe('A flag past its expiry', () => {
       new FindFeatureFlagQuery('api_token_creation'),
     );
 
+    flags.findAll.mockResolvedValue([saved]);
+    const listed = await new FindFeatureFlagsQueryHandler(flags, clock).execute();
+
     expect(configured.entity).toBe(saved);
+    expect(listed.filter((view) => view.entity).map((view) => view.entity)).toEqual([saved]);
     expect(all).toEqual(FEATURE_FLAG_KEYS.map((key) => ({ key, entity: undefined, readAt: NOW })));
   });
 });

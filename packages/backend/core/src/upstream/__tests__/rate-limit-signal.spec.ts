@@ -70,7 +70,7 @@ describe('readRateLimit', () => {
     const resetOf = (value: string) =>
       readRateLimit(answer(429, { 'retry-after': value }), { now: NOW }).resetAt;
 
-    expect(resetOf('0.0015')).toEqual(new Date(NOW + 1));
+    expect(resetOf('0.0015')).toEqual(later(0.001));
     expect(resetOf('1e15')).toBeNull();
   });
 

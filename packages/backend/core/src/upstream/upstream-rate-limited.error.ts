@@ -11,15 +11,11 @@ import { Time } from '../time/time';
  */
 export function upstreamRateLimited(
   error: AppErrorSource,
-  options: { system: string; resetAt: Date; detail?: string; now?: Time; cause?: unknown },
+  options: { system: string; resetAt: Date; detail?: string; cause?: unknown },
 ): AppError {
   const retryAfterSeconds = Math.max(
     1,
-    Math.ceil(
-      Time.fromDate(options.resetAt)
-        .since(options.now ?? systemClock.now())
-        .toSeconds(),
-    ),
+    Math.ceil(Time.fromDate(options.resetAt).since(systemClock.now()).toSeconds()),
   );
   return appErrorOf(error, {
     detail:

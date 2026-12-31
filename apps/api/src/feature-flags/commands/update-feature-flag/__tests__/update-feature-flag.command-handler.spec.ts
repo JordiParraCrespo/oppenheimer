@@ -81,6 +81,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
     expect(saved.rules).toHaveLength(1);
     expect(saved.updatedAt).toEqual(NOW);
     expect(saved.updatedBy).toBe('admin-1');
+    expect(saved.domainEvents[0]).toMatchObject({ comment: 'staff first' });
     expect(saved.domainEvents).toHaveLength(1);
     // Read and written on the transaction that holds the lock.
     expect(segments.findAll).toHaveBeenCalledWith(manager);
