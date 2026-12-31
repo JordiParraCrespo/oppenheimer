@@ -143,6 +143,7 @@ export function BotTranscript({
                     ))
                   ) : (
                     <BotTurn
+                      botId={botId}
                       block={block}
                       live={live.text[block.turnId]}
                       current={block.turnId === current && block !== lineBelow}

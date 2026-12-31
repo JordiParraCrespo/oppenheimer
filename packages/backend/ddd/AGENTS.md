@@ -25,6 +25,7 @@ src/
 ├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over the outbox, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
+├── sql-list.ts                 # sqlList: a closed set as the inside of a CHECK's IN (…)
 ├── constraint-violation.ts     # uniqueViolationOf, foreignKeyViolationOf: the constraint a refused write broke
 ├── mapper.interface.ts         # PersistenceMapper (toPersistence, toDomain), ResponseMapper (toResponse), and Mapper, which is both
 ├── outbox/

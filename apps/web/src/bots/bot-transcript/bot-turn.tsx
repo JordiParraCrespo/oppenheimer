@@ -32,6 +32,7 @@ import { BotTurnTrail } from './bot-turn-trail';
  * once, in `turnTrail` and `liveLineFor`.
  */
 export function BotTurn({
+  botId,
   block,
   live,
   current,
@@ -45,6 +46,7 @@ export function BotTurn({
   onReact,
   describeCommand,
 }: {
+  botId: string;
   block: ChatTurnBlock;
   live: string | undefined;
   /**
@@ -128,6 +130,7 @@ export function BotTurn({
         )}
         {turn && phase === 'failed' ? (
           <BotTurnFailure
+            botId={botId}
             turn={turn}
             onRetry={onRetry}
             retrying={retrying}
