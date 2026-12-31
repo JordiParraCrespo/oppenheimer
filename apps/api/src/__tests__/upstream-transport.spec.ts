@@ -152,7 +152,7 @@ const GATEWAYS: Record<string, Gateway> = {
       const gateway = new GmailGateway(config);
       return () => gateway.sendDraft(GRANT, 'draft-1');
     },
-    unavailable: { constructor: expect.objectContaining({ name: 'GmailProviderError' }) },
+    unavailable: { constructor: expect.objectContaining({ name: 'GmailSendUnconfirmedError' }) },
   },
   Cursor: {
     maxInFlight: 8,

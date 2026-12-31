@@ -1,7 +1,8 @@
+import { loggedError } from '@oppenheimer/backend-core';
 import type { MailSendStatus } from '../domain/mail-send.entity';
 
 /**
- * The structured records the scheduled-send handler hands its logger, one
+ * The structured records the handlers that send mail hand their loggers, one
  * builder per event. Each takes only the operational fields it names, so the
  * plan's recipients, subject or body, an error's detail or the account's
  * grant cannot ride along into the log.
@@ -45,23 +46,42 @@ export function scheduledMailFailedLog(fields: {
   };
 }
 
-export interface ScheduledMailUnrecordedLog {
-  message: 'What became of a scheduled mail was not saved: its row still says sending';
+export interface MailUnrecordedLog {
+  message: 'What became of a mail was not saved: its row still says sending';
   sendId: string;
   outcome: MailSendStatus;
   error: string;
 }
 
 /** `outcome` is what the row should say: `sent` is a mail that went, so nobody sends it again. */
-export function scheduledMailUnrecordedLog(fields: {
+export function mailUnrecordedLog(fields: {
   sendId: string;
   outcome: MailSendStatus;
-  error: string;
-}): ScheduledMailUnrecordedLog {
+  failure: unknown;
+}): MailUnrecordedLog {
   return {
-    message: 'What became of a scheduled mail was not saved: its row still says sending',
+    message: 'What became of a mail was not saved: its row still says sending',
     sendId: fields.sendId,
     outcome: fields.outcome,
-    error: fields.error,
+    error: loggedError(fields.failure),
+  };
+}
+
+export interface MailUnconfirmedLog {
+  message: 'Gmail did not confirm a mail, which may have gone: its row stays sending';
+  sendId: string;
+  error: string;
+}
+
+/** `error` is what kept Gmail from saying (`failure`'s cause): no answer, or the status it failed with. */
+export function mailUnconfirmedLog(fields: {
+  sendId: string;
+  failure: unknown;
+}): MailUnconfirmedLog {
+  const { failure } = fields;
+  return {
+    message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
+    sendId: fields.sendId,
+    error: loggedError(failure instanceof Error ? (failure.cause ?? failure) : failure),
   };
 }

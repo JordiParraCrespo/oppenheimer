@@ -171,10 +171,35 @@ describe('SendDueMailCommandHandler', () => {
     expect(error.mock.calls).toStrictEqual([
       [
         {
-          message: 'What became of a scheduled mail was not saved: its row still says sending',
+          message: 'What became of a mail was not saved: its row still says sending',
           sendId: first.id,
           outcome: 'sent',
           error: 'the database went away',
+        },
+      ],
+    ]);
+  });
+
+  // What breaks it: a mail whose answer was lost recorded as failed, which the person then sends again.
+  it('leaves a send Gmail never confirmed as sending, and sends the rest', async () => {
+    const { warn } = spyOnLogs();
+    const [first, second] = [scheduled('First'), scheduled('Second')];
+    const { tick, sends, deliver } = setup([first, second]);
+    deliver.mockRejectedValueOnce(
+      new AppError(MailErrors.SEND_UNCONFIRMED, { cause: new Error('Gmail answered 503') }),
+    );
+
+    await expect(tick()).resolves.toBe(1);
+
+    // The first row is never written again: it is left as its claim wrote it.
+    expect(sends.saveOutcome).toHaveBeenCalledTimes(1);
+    expect(sends.saveOutcome).toHaveBeenCalledWith(second);
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
+          sendId: first.id,
+          error: 'Gmail answered 503',
         },
       ],
     ]);

@@ -8,6 +8,7 @@ import {
   GmailGrantRevokedError,
   GmailNotFoundError,
   type GmailProviderPort,
+  GmailSendUnconfirmedError,
 } from '../infrastructure/gmail-provider.port';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import { GMAIL_CONNECTION_REPOSITORY, GMAIL_PROVIDER, MAIL_TOKEN_SEALER } from '../mail.di-tokens';
@@ -16,6 +17,7 @@ import {
   MailGmailNotConfiguredError,
   MailGmailNotConnectedError,
   MailGmailUnavailableError,
+  MailSendUnconfirmedError,
 } from './mail-errors.factory';
 
 /**
@@ -71,6 +73,12 @@ export class GmailCallResolver {
       }
       if (error instanceof GmailNotFoundError) {
         throw new MailGmailItemNotFoundError({ cause: error });
+      }
+      if (error instanceof GmailSendUnconfirmedError) {
+        throw new MailSendUnconfirmedError({
+          detail: 'Gmail did not confirm this send. Check Sent in Gmail before sending again.',
+          cause: error,
+        });
       }
       throw new MailGmailUnavailableError({ cause: error });
     }

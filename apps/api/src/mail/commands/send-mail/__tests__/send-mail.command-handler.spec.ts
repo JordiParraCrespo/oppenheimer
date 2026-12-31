@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { FakeClock, Time } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
@@ -9,6 +10,7 @@ import {
 } from '../../../__tests__/mail-ports.spec-support';
 import { MailComposeResolver } from '../../../application/mail-compose.resolver';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
+import { MailErrors } from '../../../domain/mail.errors';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
 import { SendMailCommand } from '../send-mail.command';
 import { SendMailCommandHandler } from '../send-mail.command-handler';
@@ -133,6 +135,8 @@ function setup(
 }
 
 describe('SendMailCommandHandler', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('claims the approval, sends the built message and records Gmail’s ids', async () => {
     const { send, sends, provider } = setup();
 
@@ -208,5 +212,39 @@ describe('SendMailCommandHandler', () => {
     await expect(send()).rejects.toThrow('Gmail said no');
 
     expect(sends.saveOutcome).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  // What breaks it: a mail that may have gone recorded as failed, or its bot told to try again.
+  it('leaves a send Gmail never confirmed as sending, and says it may have gone', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { send, sends, provider } = setup();
+    provider.sendMessage.mockRejectedValueOnce(
+      new AppError(MailErrors.SEND_UNCONFIRMED, { cause: new Error('Gmail unreachable') }),
+    );
+
+    await expect(send()).rejects.toMatchObject({ code: 'MAIL_015' });
+
+    expect(sends.saveOutcome).not.toHaveBeenCalled();
+    const [claim] = sends.claimUnderCap.mock.calls[0];
+    expect(warn).toHaveBeenCalledExactlyOnceWith({
+      message: 'Gmail did not confirm a mail, which may have gone: its row stays sending',
+      sendId: claim.id,
+      error: 'Gmail unreachable',
+    });
+  });
+
+  // What breaks it: a mail that went, or the reason one did not, answered as the database's failure.
+  it('answers what Gmail did when saving it goes wrong', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { send, sends, provider } = setup();
+    sends.saveOutcome.mockRejectedValue(new Error('the database went away'));
+
+    const id = await send();
+    expect(sends.claimUnderCap.mock.calls[0][0].id).toBe(id);
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ sendId: id, outcome: 'sent' }));
+
+    provider.sendMessage.mockRejectedValueOnce(new Error('Gmail said no'));
+    await expect(send()).rejects.toThrow('Gmail said no');
+    expect(error).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'failed' }));
   });
 });
