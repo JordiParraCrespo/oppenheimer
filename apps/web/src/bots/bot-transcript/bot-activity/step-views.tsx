@@ -41,7 +41,10 @@ interface StepView<K extends Kind> {
   /** What the call acted on, after the words, done or running. */
   target?: (action: Extract<ToolAction, { kind: K }>) => ReactNode;
   /** What it returned, readable first, and the line's facts. */
-  detail: (step: BotToolStep, t: TFunction) => { meta?: string; failed?: string; body: ReactNode };
+  detail: (
+    step: BotToolStep,
+    t: TFunction,
+  ) => { meta?: string; failed?: string; rail?: boolean; body: ReactNode };
 }
 
 /** The output as it came, long text cut, JSON as a tree; nothing when it returned nothing. */
@@ -116,6 +119,7 @@ export const STEP_VIEWS: { [K in Kind]: StepView<K> } = {
       const failed = runs.filter((run) => run.status !== 'completed').length;
       return {
         failed: failed > 0 ? t('common.chat.tools.failedCount', { count: failed }) : undefined,
+        rail: true,
         body: <BotSubagents runs={runs} />,
       };
     },

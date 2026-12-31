@@ -7,9 +7,11 @@ import type {
 } from '../../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../../bots/bots.di-tokens';
 import {
+  type BotToolAnswer,
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted } from '../../../domain/tools/bot-tool-text.policy';
@@ -180,18 +182,21 @@ export class BotPlacesToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           const access = await this.keyOf(context.organizationId);
-          if (!access) return promptText('web/tools-places.not-configured');
+          if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('places_search', PLACE_SEARCHES_PER_TURN)) {
-            return promptText('web/tools-places.searches-refused-turn-has', {
-              searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
-            });
+            return notDone(
+              promptText('web/tools-places.searches-refused-turn-has', {
+                searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
+              }),
+              `Over the ${PLACE_SEARCHES_PER_TURN} searches one turn may make`,
+            );
           }
           const refused = await this.freeCallRefused(
             context.organizationId,
             placesSkuOf({ kind: 'search' }),
             context.timeZone,
           );
-          if (refused) return refused;
+          if (refused) return notDone(refused, 'This month’s free lookups are used up');
           const { search, line } = searchOf(input);
           let found: PlaceCandidate[];
           try {
@@ -237,18 +242,21 @@ export class BotPlacesToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           const access = await this.keyOf(context.organizationId);
-          if (!access) return promptText('web/tools-places.not-configured');
+          if (!access) return notDone(promptText('web/tools-places.not-configured'), NO_KEY);
           if (!context.budget.take('place_details', PLACE_LOOKUPS_PER_TURN)) {
-            return promptText('web/tools-places.lookups-refused-turn-has', {
-              lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
-            });
+            return notDone(
+              promptText('web/tools-places.lookups-refused-turn-has', {
+                lookupsPerTurn: String(PLACE_LOOKUPS_PER_TURN),
+              }),
+              `Over the ${PLACE_LOOKUPS_PER_TURN} places one turn may look up`,
+            );
           }
           const refused = await this.freeCallRefused(
             context.organizationId,
             placesSkuOf({ kind: 'details', hours: input.hours }),
             context.timeZone,
           );
-          if (refused) return refused;
+          if (refused) return notDone(refused, 'This month’s free lookups are used up');
           let place: PlaceDetails | null;
           try {
             place = await this.places.details(
@@ -263,7 +271,11 @@ export class BotPlacesToolsFactory implements BotToolArea {
           } catch (error) {
             return failed(error);
           }
-          if (!place) return promptText('web/tools-places.not-found', { placeId: input.placeId });
+          if (!place)
+            return notDone(
+              promptText('web/tools-places.not-found', { placeId: input.placeId }),
+              'Google knows no such place',
+            );
           const now = new Date();
           const date = input.date ?? placeToday(now, place.utcOffsetMinutes, context.timeZone);
           const today = placeToday(now, place.utcOffsetMinutes, context.timeZone);
@@ -280,10 +292,13 @@ export class BotPlacesToolsFactory implements BotToolArea {
   }
 }
 
+/** Why no place was asked for, when the workspace has no Google key. */
+const NO_KEY = 'No Google Places key is set';
+
 /** A Google failure in words; a rate limit is not one, and passes through as `BOTS_052`. */
-function failed(error: unknown): string {
+function failed(error: unknown): BotToolAnswer {
   if (!(error instanceof PlacesUnavailableError)) throw error;
-  return promptText('web/tools-places.failed', { reason: error.message });
+  return notDone(promptText('web/tools-places.failed', { reason: error.message }), error.message);
 }
 
 /**

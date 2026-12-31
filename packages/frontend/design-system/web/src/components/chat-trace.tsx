@@ -149,6 +149,7 @@ function TraceStep({
   target,
   error,
   defaultOpen = false,
+  rail = false,
   action,
   className,
   children,
@@ -161,6 +162,8 @@ function TraceStep({
   /** Why it failed, its first line, readable without opening the step; whole in its tooltip. */
   error?: string | null;
   defaultOpen?: boolean;
+  /** Hangs what it returned on a group's rail: steps of its own, not an output. */
+  rail?: boolean;
   /** A small control after the line (a ghost `xs` Button); never inside the trigger. */
   action?: React.ReactNode;
   className?: string;
@@ -206,7 +209,7 @@ function TraceStep({
   return (
     <Fold {...box} defaultOpen={defaultOpen}>
       {parts}
-      <FoldPanel className={UNDER_WORDS}>{children}</FoldPanel>
+      <FoldPanel className={rail ? GROUP_RAIL : UNDER_WORDS}>{children}</FoldPanel>
     </Fold>
   );
 }

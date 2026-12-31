@@ -4,6 +4,7 @@ import {
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted, formatToolTime } from '../../../domain/tools/bot-tool-text.policy';
@@ -80,10 +81,13 @@ export class BotProductToolsFactory implements BotToolArea {
         run: async (input, context, signal) => {
           const market = marketOf(input.country);
           if (!market) {
-            return promptText('web/tools-product-lookup.market-not-covered', {
-              markets: marketList(),
-              country: input.country,
-            });
+            return notDone(
+              promptText('web/tools-product-lookup.market-not-covered', {
+                markets: marketList(),
+                country: input.country,
+              }),
+              `Prices in ${input.country} are not covered`,
+            );
           }
           const query = {
             model: input.model,
@@ -124,11 +128,13 @@ export class BotProductToolsFactory implements BotToolArea {
           const { summary, details } = lookupAnswer(query, pages, (time) =>
             formatToolTime(time, context.timeZone),
           );
-          return [
+          const content = [
             summary,
             promptText('web/tools-product-lookup.pages-below-data'),
             fenceUntrusted('product_offers', details),
           ].join('\n');
+          const noneRead = pages.every(({ verdict }) => 'failed' in verdict);
+          return noneRead ? notDone(content, 'None of the pages could be read') : content;
         },
       }),
     ];

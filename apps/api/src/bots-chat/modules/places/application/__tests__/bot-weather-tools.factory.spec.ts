@@ -1,6 +1,10 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { aemetFile } from '../../__tests__/aemet-feeds.spec-support';
 import {
@@ -9,7 +13,7 @@ import {
 } from '../../__tests__/world-weather-feeds.spec-support';
 import { AemetWeatherGateway } from '../../infrastructure/aemet-weather.gateway';
 import { WorldWeatherGateway } from '../../infrastructure/world-weather.gateway';
-import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
+import { BotWeatherToolsFactory, WEATHER_CALLS_PER_TURN } from '../bot-weather-tools.factory';
 
 /**
  * `weather_forecast` as the model reads it, over AEMET's real files of
@@ -331,5 +335,35 @@ describe('weather_forecast', () => {
     expect(content).toContain('Window asked: 2026-11-30 10:00 → 11:00 (UTC+01:00)');
     const past = await ask('Barcelona', '2026-11-28T10:00', '2026-11-28T12:00');
     expect(past).toContain('Refused: the window ended at 2026-11-28 12:00 (UTC+01:00)');
+  });
+
+  // What breaks this: a forecast nobody got drawn in the chat as one that came.
+  it.each([
+    ['Lisbon', '2026-11-30T10:00', '2026-11-30T12:00', 'MET Norway answered 503.'],
+    ['Xyzzyqqq', '2026-11-30T10:00', '2026-11-30T12:00', 'No such place'],
+    ['Barcelona', 'soon', '2026-11-30T12:00', 'Not a time: soon'],
+    ['Barcelona', '2026-11-30T12:00', '2026-11-30T10:00', 'The end comes before the start'],
+    ['Barcelona', '2026-11-28T10:00', '2026-11-28T12:00', 'That time has passed'],
+  ])(
+    'says for the chat why %s from %s to %s has no forecast',
+    async (location, start, end, why) => {
+      serveAemet({ met: () => new Response('down', { status: 503 }) });
+      const { data } = await tool().run({ location, start, end }, { signal });
+      expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
+        kind: 'failed',
+        reason: why,
+      });
+    },
+  );
+
+  it(`stops a turn at ${WEATHER_CALLS_PER_TURN} forecasts, and says so in the chat`, async () => {
+    serveAemet();
+    const turn = tool();
+    const input = { location: 'Barcelona', start: '2026-11-30T10:00', end: '2026-11-30T12:00' };
+    const first = await turn.run(input, { signal });
+    expect(stepOutcomeOfData(first.data?.[STEP_OUTCOME_DATA_KEY])).toBeNull();
+    for (let call = 1; call < WEATHER_CALLS_PER_TURN; call++) await turn.run(input, { signal });
+    const over = await turn.run(input, { signal });
+    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.kind).toBe('failed');
   });
 });

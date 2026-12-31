@@ -25,6 +25,7 @@ import {
   BotToolRefusal,
   defineBotTool,
   describeToolFailure,
+  notDone,
   toolLimit,
 } from '../../../application/tools/bot-tool.factory';
 import { BOT_MAIL_ACCOUNTS, BOT_SHOWN_IMAGES } from '../../../bots-chat.di-tokens';
@@ -284,9 +285,12 @@ export class BotMailToolsFactory implements BotToolArea {
       }),
       run: async (input, context) => {
         if (!context.budget.take('read_mail_attachment', MAIL_ATTACHMENTS_PER_TURN)) {
-          return promptText('mail/tools.read-mail-attachment-refused-turn-has', {
-            mailAttachmentsPerTurn: String(MAIL_ATTACHMENTS_PER_TURN),
-          });
+          return notDone(
+            promptText('mail/tools.read-mail-attachment-refused-turn-has', {
+              mailAttachmentsPerTurn: String(MAIL_ATTACHMENTS_PER_TURN),
+            }),
+            `Over the ${MAIL_ATTACHMENTS_PER_TURN} attachments one turn may open`,
+          );
         }
         const connection = await this.accounts.one(context.owner, input.account);
         const file = await this.queryBus.execute<ReadMailAttachmentQuery, MailAttachmentRead>(
@@ -298,8 +302,9 @@ export class BotMailToolsFactory implements BotToolArea {
           }),
         );
         const named = `"${file.filename}" (${file.mimeType}, ${formatSize(file.sizeBytes)})`;
-        if (file.reading.kind === 'unreadable')
-          return `${named}: not opened. ${file.reading.reason}`;
+        if (file.reading.kind === 'unreadable') {
+          return notDone(`${named}: not opened. ${file.reading.reason}`, file.reading.reason);
+        }
         if (file.reading.kind === 'image') return this.showImage(file, context);
         return [
           `${named}, read as ${file.reading.format}. ${MAIL_UNTRUSTED_NOTE}`,
@@ -318,11 +323,14 @@ export class BotMailToolsFactory implements BotToolArea {
   private async showImage(file: MailAttachmentRead, context: BotToolCallContext) {
     if (file.reading.kind !== 'image') throw new Error('Not an image');
     if (file.bytes.length > BOT_IMAGE_MAX_BYTES) {
-      return promptText('mail/tools.show-image', {
-        filename: file.filename,
-        formatSize: formatSize(file.bytes.length),
-        formatSize2: formatSize(BOT_IMAGE_MAX_BYTES),
-      });
+      return notDone(
+        promptText('mail/tools.show-image', {
+          filename: file.filename,
+          formatSize: formatSize(file.bytes.length),
+          formatSize2: formatSize(BOT_IMAGE_MAX_BYTES),
+        }),
+        'The image is too large to show',
+      );
     }
     const mimeType = file.reading.mimeType;
     const shown = await this.shownImages.store({

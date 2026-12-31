@@ -2,6 +2,10 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import {
   ENDED_PAGE,
@@ -87,7 +91,7 @@ function setup() {
   const [lookup] = new BotProductToolsFactory(web).definitions();
   const run = async (input: Record<string, unknown>, turn = context()) =>
     (await lookup.bind(turn).run(input, { signal: new AbortController().signal })).content;
-  return { web, run };
+  return { web, run, lookup };
 }
 
 const WHITE = { model: 'Roborock Saros 10R', variant: { color: 'white' }, country: 'ES' };
@@ -413,5 +417,18 @@ describe('BotProductToolsFactory', () => {
     expect(content).toContain(
       "Samsung Galaxy S24: a payment in a plan or a subscription (a price per month or with a billing term), not the item's price.",
     );
+  });
+
+  // What breaks this: a lookup that read no page drawn in the chat as one that looked.
+  it.each([
+    ['FR', ['https://tienda.example/saros-10r'], 'Prices in FR are not covered'],
+    ['ES', ['https://gone.example/a'], 'None of the pages could be read'],
+    ['ES', ['https://gone.example/a', 'https://tienda.example/saros-10r'], undefined],
+  ])('says for the chat what a lookup in %s of %j came to', async (country, urls, reason) => {
+    const { lookup } = setup();
+    const { data } = await lookup
+      .bind(context())
+      .run({ ...WHITE, country, urls }, { signal: new AbortController().signal });
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
   });
 });

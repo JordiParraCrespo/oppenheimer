@@ -53,6 +53,7 @@ import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.pol
 import {
   ASKED,
   type BotStepOutcome,
+  failedBecause,
   STEP_OUTCOME_DATA_KEY,
 } from '../../domain/messages/bot-step-outcome.policy';
 import { VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
@@ -252,6 +253,12 @@ export interface BotToolAnswer {
   /** Nothing was done, and this other call would let it through: the owner is asked for it. */
   fix?: BotToolFix | null;
 }
+
+/** An answer that did not do the work: the words for the model, and why, for the person's chat. */
+export const notDone = (content: string, reason: string): BotToolAnswer => ({
+  content,
+  outcome: failedBecause(reason),
+});
 
 /** What a call ended with: the words the model reads, and the session it started, if any. */
 export interface BotToolResult {

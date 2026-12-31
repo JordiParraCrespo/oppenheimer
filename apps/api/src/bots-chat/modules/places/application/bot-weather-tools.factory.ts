@@ -5,6 +5,7 @@ import {
   type BotToolArea,
   type BotToolDefinition,
   defineBotTool,
+  notDone,
 } from '../../../application/tools/bot-tool.factory';
 import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
@@ -103,12 +104,17 @@ export class BotWeatherToolsFactory implements BotToolArea {
         }),
         run: async (input, context, signal) => {
           if (!context.budget.take('weather_forecast', WEATHER_CALLS_PER_TURN)) {
-            return promptText('weather/tools.refused-turn-has', {
-              callsPerTurn: String(WEATHER_CALLS_PER_TURN),
-            });
+            return notDone(
+              promptText('weather/tools.refused-turn-has', {
+                callsPerTurn: String(WEATHER_CALLS_PER_TURN),
+              }),
+              `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
+            );
           }
           const resolved = await this.resolve(input.location, signal);
-          if (typeof resolved === 'string') return resolved;
+          if (typeof resolved === 'string') {
+            return notDone(resolved, 'The place could not be looked up');
+          }
           if (resolved.kind === 'ambiguous') {
             return promptText('weather/tools.place-ambiguous', {
               location: input.location,
@@ -116,35 +122,55 @@ export class BotWeatherToolsFactory implements BotToolArea {
             });
           }
           if (resolved.kind === 'unknown') {
-            return resolved.suggestions.length > 0
-              ? promptText('weather/tools.place-unknown-suggestions', {
-                  location: input.location,
-                  suggestions: resolved.suggestions.map(placeLabel).join('; '),
-                })
-              : promptText('weather/tools.place-unknown', { location: input.location });
+            const said =
+              resolved.suggestions.length > 0
+                ? promptText('weather/tools.place-unknown-suggestions', {
+                    location: input.location,
+                    suggestions: resolved.suggestions.map(placeLabel).join('; '),
+                  })
+                : promptText('weather/tools.place-unknown', { location: input.location });
+            return notDone(said, 'No such place');
           }
           const { place } = resolved;
           const start = windowInstantOf(input.start, place.timeZone);
           const end = windowInstantOf(input.end, place.timeZone);
-          if (!start) return promptText('weather/tools.refused-time', { value: input.start });
-          if (!end) return promptText('weather/tools.refused-time', { value: input.end });
-          if (end <= start) return promptText('weather/tools.refused-window-order');
+          if (!start)
+            return notDone(
+              promptText('weather/tools.refused-time', { value: input.start }),
+              `Not a time: ${input.start}`,
+            );
+          if (!end)
+            return notDone(
+              promptText('weather/tools.refused-time', { value: input.end }),
+              `Not a time: ${input.end}`,
+            );
+          if (end <= start)
+            return notDone(
+              promptText('weather/tools.refused-window-order'),
+              'The end comes before the start',
+            );
           if (
             Time.fromDate(end)
               .since(Time.fromDate(start))
               .compareTo(Duration.milliseconds(WEATHER_WINDOW_MAX_MS)) > 0
           ) {
-            return promptText('weather/tools.refused-window-wide', { windowMaxHours });
+            return notDone(
+              promptText('weather/tools.refused-window-wide', { windowMaxHours }),
+              `Longer than ${windowMaxHours} hours`,
+            );
           }
           const now = new Date();
           if (end <= now) {
-            return promptText('weather/tools.refused-window-past', {
-              end: localTimeOf(end, place.timeZone),
-            });
+            return notDone(
+              promptText('weather/tools.refused-window-past', {
+                end: localTimeOf(end, place.timeZone),
+              }),
+              'That time has passed',
+            );
           }
           const window = { start, end };
           const [forecast, warnings] = await this.read(place, signal);
-          return [
+          const content = [
             promptText('weather/tools.header', {
               provider: promptText(
                 place.source === 'aemet'
@@ -161,6 +187,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
             '',
             ...warningLines(warningsForWindow(warnings, window), place),
           ].join('\n');
+          return forecast.kind === 'failed' ? notDone(content, forecast.reason) : content;
         },
       }),
     ];

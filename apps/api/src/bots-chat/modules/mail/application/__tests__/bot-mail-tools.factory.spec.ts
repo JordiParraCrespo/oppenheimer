@@ -15,6 +15,10 @@ import { BotShownImagesResolver } from '../../../../application/messages/bot-sho
 import { BotMailAccountsResolver } from '../../../../application/tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
 
@@ -177,8 +181,27 @@ describe('BotMailToolsFactory', () => {
 
     expect(first.content).toContain('<email>\nTotal due: 1,250.00 EUR\n</email>');
     expect(past.content).toMatch(/^Refused: this turn has already opened/);
+    expect(stepOutcomeOfData(past.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
+      'attachments one turn may open',
+    );
     expect(
       execute.mock.calls.filter(([query]) => query instanceof ReadMailAttachmentQuery),
     ).toHaveLength(MAIL_ATTACHMENTS_PER_TURN);
+  });
+
+  it('says for the chat why an attachment was not opened', async () => {
+    const { tool } = setup(() => ({
+      filename: 'old.doc',
+      mimeType: 'application/msword',
+      sizeBytes: 2048,
+      reading: { kind: 'unreadable', reason: 'This format cannot be read.' },
+      bytes: Buffer.from(''),
+    }));
+    const input = { account: 'Work', message_id: 'm1', part_id: '1' };
+    const { content, data } = await tool('read_mail_attachment').run(input, { signal });
+    expect(content).toContain('not opened');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'This format cannot be read.',
+    );
   });
 });

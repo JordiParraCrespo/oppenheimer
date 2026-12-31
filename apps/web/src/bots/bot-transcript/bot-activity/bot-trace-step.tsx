@@ -25,7 +25,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
   const locale = useLocale();
   const action = toolAction(step);
   const view = viewOf(action);
-  const { meta, failed, body } = view.detail(step, t);
+  const { meta, failed, rail, body } = view.detail(step, t);
   const failure = stepFailure(step);
 
   function titleOf() {
@@ -53,6 +53,7 @@ export function BotTraceStep({ step }: { step: BotToolStep }) {
       error={failure?.reason}
       note={noteOf()}
       meta={failure ? undefined : meta}
+      rail={rail}
       action={step.sessionId ? <OpenSessionButton sessionId={step.sessionId} /> : undefined}
     >
       {body}

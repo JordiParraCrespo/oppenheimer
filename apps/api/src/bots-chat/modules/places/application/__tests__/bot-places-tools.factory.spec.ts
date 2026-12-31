@@ -3,6 +3,10 @@ import { turnCredentialsFake } from '../../../../../bots/__tests__/bots-ports.sp
 import type { TurnCredentialsPort } from '../../../../../bots/application/model-access/turn-credentials.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../../../domain/messages/bot-step-outcome.policy';
 import { BotTurnBudget } from '../../../../domain/turns/bot-turn-budget.policy';
 import { placesUsageRepositoryFake } from '../../__tests__/places-ports.spec-support';
 import { placeCandidatesOf, placeDetailsOf } from '../../infrastructure/google-places.util';
@@ -215,6 +219,9 @@ describe('places_search', () => {
     }
     const over = await turn.run({ query: 'Correos' }, { signal });
     expect(over.content).toContain('the limit');
+    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
+      'searches one turn may make',
+    );
     expect(places.search).toHaveBeenCalledTimes(PLACE_SEARCHES_PER_TURN);
   });
 
@@ -225,6 +232,9 @@ describe('places_search', () => {
     expect(content).toContain('Settings → Model providers');
     const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
     expect(details.content).toContain('This workspace has no Google Places key');
+    expect(stepOutcomeOfData(details.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'No Google Places key is set',
+    );
     expect(credentials.has).toHaveBeenCalledWith('org-1', 'google_places');
     expect(credentials.forTurn).not.toHaveBeenCalled();
     expect(places.search).not.toHaveBeenCalled();
@@ -247,20 +257,30 @@ describe('places_search', () => {
   it('refuses a search once the month’s free searches are used, never reaching Google', async () => {
     const { places, usage, search } = setup();
     usage.reserve.mockResolvedValueOnce(false);
-    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data, isError } = await search
+      .bind(context())
+      .run({ query: 'Correos' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('free Google Places searches for 2026-12 are used up (5000 a month');
     expect(content).toContain('They come back on 2027-01-01.');
     expect(content).toContain('web search');
     expect(places.search).not.toHaveBeenCalled();
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'This month’s free lookups are used up',
+    );
   });
 
   it('says a Google failure in words', async () => {
     const { places, search } = setup();
     places.search.mockRejectedValueOnce(new PlacesUnavailableError('Google Places answered 500'));
-    const { content, isError } = await search.bind(context()).run({ query: 'Correos' }, { signal });
+    const { content, data, isError } = await search
+      .bind(context())
+      .run({ query: 'Correos' }, { signal });
     expect(isError).toBe(false);
     expect(content).toContain('Failed: Google Places answered 500.');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Google Places answered 500',
+    );
   });
 });
 
@@ -461,8 +481,13 @@ describe('place_details', () => {
 
   it('says an unknown place ID is unknown', async () => {
     const { lookup } = setup(null);
-    const { content } = await lookup.bind(context()).run({ placeId: 'ChIJnothing' }, { signal });
+    const { content, data } = await lookup
+      .bind(context())
+      .run({ placeId: 'ChIJnothing' }, { signal });
     expect(content).toContain('knows no place with the ID ChIJnothing');
+    expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
+      'Google knows no such place',
+    );
   });
 
   it('refuses a date that is not one', async () => {
@@ -482,6 +507,9 @@ describe('place_details', () => {
     }
     const over = await turn.run({ placeId: 'ChIJfarmaciasol' }, { signal });
     expect(over.content).toContain('the limit');
+    expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toContain(
+      'places one turn may look up',
+    );
     expect(places.details).toHaveBeenCalledTimes(PLACE_LOOKUPS_PER_TURN);
   });
 });

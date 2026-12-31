@@ -1,6 +1,7 @@
-import { Trace, TraceNote, TraceStep } from '@oppenheimer/design-system-web';
+import { Trace, TraceNote, TraceOutput, TraceStep } from '@oppenheimer/design-system-web';
 import { Bot } from '@oppenheimer/design-system-web/icons';
 import { firstLine, humaniseBotToolName } from '@oppenheimer/frontend-consumer';
+import { ChatToolOutput } from '@oppenheimer/frontend-web';
 import type { BotSubagentRun } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { subagentFacts } from '../../lib/subagent-facts';
@@ -36,7 +37,11 @@ export function BotSubagents({ runs }: { runs: readonly BotSubagentRun[] }) {
             error={failed ? firstLine(run.result) : undefined}
             meta={meta}
           >
-            {run.result ? <TraceNote>{run.result}</TraceNote> : null}
+            {run.result ? (
+              <TraceOutput>
+                <ChatToolOutput text={run.result} />
+              </TraceOutput>
+            ) : null}
             <TraceNote className="text-fg-subtle">{usage}</TraceNote>
           </TraceStep>
         );

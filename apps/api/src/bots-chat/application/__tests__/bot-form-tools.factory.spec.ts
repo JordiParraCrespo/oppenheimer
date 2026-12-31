@@ -10,6 +10,10 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  STEP_OUTCOME_DATA_KEY,
+  stepOutcomeOfData,
+} from '../../domain/messages/bot-step-outcome.policy';
 import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -92,6 +96,9 @@ describe('BotFormToolsFactory', () => {
       ],
     });
     expect(JSON.stringify(result)).toContain('Two fields share the id');
+    expect(stepOutcomeOfData(result.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toMatch(
+      /^Two fields share the id/,
+    );
     const noOptions = await call({
       title: 'Pick',
       fields: [{ id: 'c', kind: 'select', label: 'C' }],
