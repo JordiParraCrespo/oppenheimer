@@ -356,12 +356,13 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     );
   }
 
-  /** One run of every status, `daysAgo`: queued ×2 (pending, a queued turn), then one each. */
+  /** Runs of every status, `daysAgo`: two queued, three running (one waits on a person), then one each. */
   async function everyStatus(automation: AutomationEntity, daysAgo: number): Promise<void> {
     await run(automation, daysAgo, 'pending');
     await run(automation, daysAgo, 'dispatched', { turn: 'queued' });
     await run(automation, daysAgo, 'dispatched', { state: 'open' });
     await run(automation, daysAgo, 'dispatched', { turn: 'in_progress' });
+    await run(automation, daysAgo, 'dispatched', { turn: 'requires_action' });
     await run(automation, daysAgo, 'dispatched', { state: 'resolved' });
     await run(automation, daysAgo, 'dispatched', { turn: 'failed' });
     await run(automation, daysAgo, 'dispatched', { turn: 'cancelled' });
@@ -408,6 +409,36 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await makeDue();
       expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(2);
       expect(await outcomes()).toEqual({ 'pending:': 2, 'skipped:automation_rate_limited': 1 });
+    });
+  });
+
+  // What breaks this: a cap that forgets a firing once it is dispatched, or that
+  // spends the hour on the ones that never started.
+  describe('what an hour’s cap counts', () => {
+    const usedTwice = async (maxRunsPerHour?: number): Promise<void> => {
+      const automation = await createAutomation([prOpened()], { maxRunsPerHour });
+      await run(automation, 0, 'dispatched');
+      await run(automation, 0, 'dispatched');
+      await run(automation, 0, 'skipped');
+      await run(automation, 0, 'expired');
+    };
+
+    it('is the dispatched runs, and not the skipped or expired, for a tick', async () => {
+      await settings.upsert(organizationId, { maxRunsPerWorkspaceHour: 3 });
+      await usedTwice();
+      for (let i = 0; i < 2; i += 1) await createAutomation([hourly(0)]);
+      await makeDue();
+      expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(1);
+    });
+
+    it('is the same for an event, under the automation’s own cap', async () => {
+      await usedTwice(3);
+      expect(await fireEvent('pr-1')).toBe(1);
+      expect(await fireEvent('pr-2')).toBe(0);
+      expect(await outcomes()).toMatchObject({
+        'pending:': 1,
+        'skipped:automation_rate_limited': 1,
+      });
     });
   });
 
@@ -593,6 +624,25 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const refused = waiting[answers.indexOf(false)];
       if (!refused) throw new Error('four of the six are refused');
       expect(await claim(refused.automation, refused.runId)).toBe(false);
+    });
+
+    // What breaks this: a run whose agent waits on a person read as over, so its
+    // host is given one more than it has places for.
+    it('keeps the place of a run whose agent waits on a person, and frees it once the turn ends', async () => {
+      for (let n = 0; n < 2; n += 1) {
+        await run(await createAutomation([hourly(0)]), 0, 'dispatched', {
+          turn: 'requires_action',
+        });
+      }
+      const automation = await createAutomation([hourly(0)]);
+      const runId = await pendingRun(automation);
+      expect(await claim(automation, runId)).toBe(false);
+
+      await dataSource.query(
+        `UPDATE "session_turn" SET "state" = 'completed' WHERE "organizationId" = $1`,
+        [organizationId],
+      );
+      expect(await claim(automation, runId)).toBe(true);
     });
 
     /**
@@ -795,26 +845,26 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await everyStatus(second, 2);
       await everyStatus(foreign, 1); // another workspace
       const since = Time.now().subtract(Duration.days(30)).toDate();
-      // Each `everyStatus` in the window lists seven: queued 2, running 2,
+      // Each `everyStatus` in the window lists eight: queued 2, running 3,
       // completed 1, failed 1, cancelled 1; skipped and expired only when asked.
       const listed = await runs.page(scope(), { since }, 1, 10);
-      expect(listed.total).toBe(3 * 7);
+      expect(listed.total).toBe(3 * 8);
       expect(listed.items).toHaveLength(10);
-      expect(listed.counts).toEqual({ all: 21, completed: 3, failed: 3, running: 12 });
+      expect(listed.counts).toEqual({ all: 24, completed: 3, failed: 3, running: 15 });
       const last = await runs.page(scope(), { since }, 3, 10);
-      expect(last.items).toHaveLength(1);
+      expect(last.items).toHaveLength(4);
 
       const skipped = await runs.page(scope(), { since, statuses: ['skipped'] }, 1, 10);
       expect(skipped.total).toBe(3);
       expect(skipped.items.every((item) => item.status === 'skipped')).toBe(true);
-      expect(skipped.counts.all).toBe(21);
+      expect(skipped.counts.all).toBe(24);
 
       const byAutomation = await runs.page(scope(), { since, automationId: first.id }, 1, 10);
-      expect(byAutomation.total).toBe(14);
-      expect(byAutomation.counts).toEqual({ all: 14, completed: 2, failed: 2, running: 8 });
+      expect(byAutomation.total).toBe(16);
+      expect(byAutomation.counts).toEqual({ all: 16, completed: 2, failed: 2, running: 10 });
 
       const byProject = await runs.page(scope(), { since, projectId: secondProjectId }, 1, 10);
-      expect(byProject.total).toBe(7);
+      expect(byProject.total).toBe(8);
       expect(byProject.items.every((item) => item.automationId === second.id)).toBe(true);
     });
 
@@ -834,8 +884,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         1,
         10,
       );
-      expect(listed.total).toBe(7);
-      expect(listed.counts.all).toBe(7);
+      expect(listed.total).toBe(8);
+      expect(listed.counts.all).toBe(8);
     });
 
     // Analytics' Automations chart. What breaks it: a run counted on UTC's day
@@ -865,7 +915,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         Object.fromEntries(tokyo.map((row) => [`${row.status}:${row.skipReason ?? ''}`, row.runs])),
       ).toEqual({
         'queued:': 2,
-        'running:': 2,
+        'running:': 3,
         'completed:': 1,
         'failed:': 1,
         'cancelled:': 1,
@@ -1493,6 +1543,10 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         status: 'running',
         projectId: null,
       });
+      // Its routine reads as running for as long as one of its runs has not ended.
+      const since = Time.now().subtract(Duration.days(1)).toDate();
+      const digest = (await runs.digests(scope(), [routine.id], since)).get(routine.id);
+      expect(digest).toMatchObject({ running: true, runCount: 1 });
       // The run page reads it too: no project, agent or host, which are its bot's.
       await expect(
         new FindAutomationRunQueryHandler(runs).execute(

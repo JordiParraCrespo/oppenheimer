@@ -1,4 +1,4 @@
-import { systemClock } from '@oppenheimer/backend-core';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
@@ -45,7 +45,10 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueSharedAttachTicketCommandHandler;
 
+  let clock: FakeClock;
+
   beforeEach(() => {
+    clock = new FakeClock(Time.now());
     work = session();
     share = SessionShareEntity.share({
       now: new Date(),
@@ -58,7 +61,7 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
     sessions = workSessionRepositoryFake({ findOneByIdForMachine: async () => Some(work) });
     cache = memoryCacheFake();
     handler = new IssueSharedAttachTicketCommandHandler(
-      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions), systemClock),
+      new SessionShareAccessResolver(shares, new SessionLoaderResolver(sessions), clock),
       new AttachTicketFactory(cache),
     );
   });
@@ -91,6 +94,13 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   it('mints nothing for an address that is not shared', async () => {
     shares.findOneBySlug.mockResolvedValue(None);
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_021' });
+    expect(cache.setIfAbsent).not.toHaveBeenCalled();
+  });
+
+  it('mints nothing once the share ran out, though its row is still there', async () => {
+    clock.advance(Duration.hours(24).plus(Duration.seconds(1)));
+    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_021' });
+    expect(sessions.findOneByIdForMachine).not.toHaveBeenCalled();
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
 
