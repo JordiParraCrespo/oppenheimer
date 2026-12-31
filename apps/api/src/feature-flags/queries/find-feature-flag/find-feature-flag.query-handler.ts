@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
 import { FeatureFlagUnknownFlagError } from '../../application/feature-flag-errors.factory';
 import type { FeatureFlagRepositoryPort } from '../../database/feature-flag.repository.port';
@@ -14,6 +15,7 @@ export class FindFeatureFlagQueryHandler
   constructor(
     @Inject(FEATURE_FLAG_REPOSITORY)
     private readonly flags: FeatureFlagRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(query: FindFeatureFlagQuery): Promise<FeatureFlagView> {
@@ -24,6 +26,10 @@ export class FindFeatureFlagQueryHandler
       });
     }
     const found = await this.flags.findOneByKey(query.key);
-    return { key: query.key, entity: found.isSome() ? found.unwrap() : undefined };
+    return {
+      key: query.key,
+      entity: found.isSome() ? found.unwrap() : undefined,
+      readAt: this.clock.now().toDate(),
+    };
   }
 }

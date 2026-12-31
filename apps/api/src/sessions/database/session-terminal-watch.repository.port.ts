@@ -1,3 +1,4 @@
+import type { Option } from 'oxide.ts';
 import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 
 /**
@@ -18,7 +19,7 @@ export interface SessionTerminalWatchRepositoryPort {
     organizationId: string,
     sessionId: string,
     watchId: string,
-  ): Promise<SessionTerminalWatchEntity | null>;
+  ): Promise<Option<SessionTerminalWatchEntity>>;
   /**
    * Records the runner's newest count for a watch, never lowering it: reports
    * may arrive out of order. A watch already removed is nothing to record.

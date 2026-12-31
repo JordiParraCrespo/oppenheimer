@@ -38,4 +38,9 @@ describe('rankBetween', () => {
     expect(() => rankBetween('b', 'a')).toThrow(RangeError);
     expect(() => rankBetween('a', 'a')).toThrow(RangeError);
   });
+
+  it('refuses a neighbour that ends in 0, below which no key can be found', () => {
+    expect(() => rankBetween('a0', null)).toThrow(RangeError);
+    expect(() => rankBetween('', 'a0')).toThrow(RangeError);
+  });
 });

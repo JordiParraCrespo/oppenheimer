@@ -10,6 +10,7 @@ import {
 } from '@oppenheimer/backend-core';
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
+import { sendAnswerLeavesOpen } from '../domain/mail-send.policy';
 import {
   draftOf,
   inlineBytesOf,
@@ -44,6 +45,7 @@ import {
   type GmailSearchPage,
   type GmailSearchRequest,
   type GmailSendAs,
+  GmailSendUnconfirmedError,
   type GmailSentRef,
   type GmailThread,
 } from './gmail-provider.port';
@@ -90,7 +92,8 @@ interface GmailSession {
   ): Promise<Record<string, unknown>>;
   /**
    * A send: a refusal counts against the person's sending limit, never the
-   * project's, so it pauses only that account.
+   * project's, so it pauses only that account. One Gmail did not answer, or
+   * answered with a fault of its own, may have gone (`GmailSendUnconfirmedError`).
    */
   send(path: string, body: unknown): Promise<Record<string, unknown>>;
 }
@@ -552,14 +555,26 @@ export class GmailGateway implements GmailProviderPort {
       if (answer.status === 401) throw new GmailGrantRevokedError('Gmail refused the token');
       if (answer.status === 404) throw new GmailNotFoundError(`Gmail has no ${path}`);
       if (answer.errorBody !== null) {
-        throw new GmailProviderError(`Gmail answered ${answer.status}`);
+        throw new GmailProviderError(`Gmail answered ${answer.status}`, { status: answer.status });
       }
       return answer.status === 204 ? {} : answerOf(method, answer.body);
     };
     return {
       get: (path, params) => call('GET', path, params),
       write: (method, path, body) => call(method, path, {}, body),
-      send: (path, body) => call('POST', path, {}, body, 'person'),
+      send: async (path, body) => {
+        try {
+          return await call('POST', path, {}, body, 'person');
+        } catch (error) {
+          if (!(error instanceof GmailProviderError) || !sendAnswerLeavesOpen(error.status)) {
+            throw error;
+          }
+          throw new GmailSendUnconfirmedError(error.message, {
+            status: error.status,
+            cause: error.cause,
+          });
+        }
+      },
     };
   }
 

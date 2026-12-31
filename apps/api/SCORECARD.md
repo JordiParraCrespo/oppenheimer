@@ -85,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/checks/api/structure/clock-readers.mjs` says why each may |
+| Files using `Time` or `Duration` | 0 | 122 | 139 | counted on 31 December 2026; one file still calls `Date.now()`, down from 25: the script that names a migration, in `CLOCK_READS` of `scripts/checks/api/structure/clock-readers.mjs` |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |
@@ -174,7 +174,7 @@ What each one left behind:
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
-| REF-065 time | #1469 | `Clock` was bound nowhere in the API then; `ClockModule` binds it now, and the practice `clock-not-injected` counts the reads that go round it. #1512 moved the hand-written expiries and elapsed times that it found; B-23 is what is left, and the practice `raw-time` refuses new ones |
+| REF-065 time | #1469 | `Clock` was bound nowhere in the API then; `ClockModule` binds it now, and the practice `clock-not-injected` refuses a read that goes round it. #1512 moved the hand-written expiries and elapsed times that it found; the rest have moved since, and the practice `raw-time` refuses new ones, with no ledger |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
 | REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |
@@ -207,7 +207,7 @@ The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
-| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. The older routes that leave one out are in its ledger |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. It has no ledger: no route it reads leaves one out |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |

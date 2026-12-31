@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { whatsappPhoneDigits } from '@oppenheimer/shared';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
@@ -40,6 +41,7 @@ export class RequestWhatsappOwnerCommandHandler
     private readonly messages: WhatsappMessageRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, accountId, phone }: RequestWhatsappOwnerCommand): Promise<AggregateID> {
@@ -54,7 +56,7 @@ export class RequestWhatsappOwnerCommandHandler
       });
     }
     const chatId = `${whatsappPhoneDigits(phone)}@s.whatsapp.net`;
-    const named = account.nameOwner(chatId, new Date());
+    const named = account.nameOwner(chatId, this.clock.now().toDate());
     if (!named) {
       throw new WhatsappOwnerNumberInvalidError({
         detail: 'Name your own number, not the one linked here.',

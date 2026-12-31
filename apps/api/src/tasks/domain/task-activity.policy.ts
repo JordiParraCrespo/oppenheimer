@@ -2,6 +2,12 @@ import { type PlanTaskEventKind, TASK_STATUSES, type TaskStatus } from '@oppenhe
 import { oneOf } from '@oppenheimer/shared/json';
 import type { PlanChange } from './plan-change.types';
 
+/** The changes of a task that Stats counts by the week. */
+export const COUNTED_TASK_EVENT_KINDS = [
+  'created',
+  'completed',
+] as const satisfies readonly PlanTaskEventKind[];
+
 /** The changes a follower hears of: all Plan logs but a TODO day, which is the person's own planning. */
 export type TaskActivityKind = Exclude<PlanTaskEventKind, 'focused'>;
 

@@ -46,6 +46,7 @@ export class FindBotComputerHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 503, description: 'The host did not answer', code: 'BOTS_056' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async read(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

@@ -58,7 +58,7 @@ export const PROMPT_SETTLE_SECONDS = 60;
 export function promptRefusal(
   fold: Pick<SessionFold, 'state' | 'lastObservedState' | 'lastEventAt'>,
   latestTurn: Pick<SessionTurnFold, 'origin' | 'state'> | null,
-  now: Date = new Date(),
+  now: Date,
 ): string | null {
   if (fold.state !== 'open') return `The session is ${fold.state}, not running.`;
   if (fold.lastObservedState === 'working') {
@@ -81,17 +81,32 @@ export function promptRefusal(
 }
 
 /**
+ * {@link promptRefusal} for an agent in a terminal, which a stop ends while the
+ * session stays `open`: keys typed then reach nobody. A vendor's agent takes a
+ * new run after a stop, so its rule does not ask this.
+ */
+export function terminalPromptRefusal(
+  fold: Pick<SessionFold, 'state' | 'stoppedAt' | 'lastObservedState' | 'lastEventAt'>,
+  latestTurn: Pick<SessionTurnFold, 'origin' | 'state'> | null,
+  now: Date,
+): string | null {
+  if (fold.stoppedAt !== null) return 'The session is stopped, not running.';
+  return promptRefusal(fold, latestTurn, now);
+}
+
+/**
  * Why a cloud session's agent at its vendor cannot take a next instruction
  * now, or null when it can. A vendor takes one as a new run only while none runs,
- * so a run still going is a wait; past that, the same rule as a terminal's:
- * an open session whose agent is not working, with no prompt still waiting
- * to be taken.
+ * so a run still going is a wait; past that, {@link promptRefusal}, which a
+ * terminal shares: an open session whose agent is not working, with no prompt
+ * still waiting to be taken. A terminal's refusal of a stopped session is not
+ * asked, since a new run starts the agent again.
  */
 export function cloudPromptRefusal(
   run: { isActive: boolean },
   fold: Pick<SessionFold, 'state' | 'lastObservedState' | 'lastEventAt'>,
   latestTurn: Pick<SessionTurnFold, 'origin' | 'state'> | null,
-  now: Date = new Date(),
+  now: Date,
 ): string | null {
   if (run.isActive) return 'The cloud agent is still on its last run; wait for it to finish.';
   // A follow-up still queued is one the vendor never confirmed (a confirmed

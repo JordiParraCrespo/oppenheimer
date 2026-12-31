@@ -256,7 +256,7 @@ describe('BotSkillToolsFactory', () => {
       const own = skill('triage', {}, 'bot');
       const { call, commandBus } = setup([own]);
       commandBus.execute.mockImplementationOnce(async () => {
-        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' });
+        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' }, CALL_AT);
         throw new VersionConflictException('changed');
       });
       const result = await call('patch_skill', {

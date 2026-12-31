@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BotHomeBackupMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -30,7 +31,7 @@ function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {
     homeHostId: 'host-1',
     provider: 'glm',
   });
-  bot.edit({ runtime: options.runtime ?? 'host' });
+  bot.edit({ runtime: options.runtime ?? 'host' }, NOW);
   const document = (name: 'soul' | 'instructions', content: string) =>
     BotDocumentEntity.create({
       id: `${bot.id}:${name}`,
@@ -61,6 +62,7 @@ function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {
   const handler = new RecordBotHomeBackupCommandHandler(
     botRepositoryFake(bots),
     botDocumentRepositoryFake(documents),
+    CLOCK,
   );
   const backup = (step: string, soulOnHost: string | null): BotHomeBackupMessage => ({
     type: 'bot.home.backup',
@@ -81,7 +83,12 @@ describe('RecordBotHomeBackupCommandHandler', () => {
     await record(backup('turn t-1', 'I am Ledger, and I keep the books.'));
     expect(documents.save).toHaveBeenCalledTimes(1);
     expect(documents.save).toHaveBeenCalledWith(soul);
-    expect(soul.pendingRevision).toMatchObject({ revision: 2, author: 'bot', note: 'turn t-1' });
+    expect(soul.pendingRevision).toMatchObject({
+      revision: 2,
+      author: 'bot',
+      note: 'turn t-1',
+      createdAt: NOW,
+    });
   });
 
   it('writes nothing for a document left out or unchanged', async () => {

@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappAccountNotFoundError } from '../../application/whatsapp-errors.factory';
@@ -21,6 +22,7 @@ export class UpdateWhatsappAccountCommandHandler
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   async execute({
@@ -35,7 +37,7 @@ export class UpdateWhatsappAccountCommandHandler
     const account = found.unwrap();
     if (answeringBotId)
       await this.queryBus.execute(new FindBotQuery({ scope, botId: answeringBotId }));
-    account.answerAs(answeringBotId);
+    account.answerAs(answeringBotId, this.clock.now().toDate());
     await this.accounts.saveAnswering(account);
     return account.id;
   }

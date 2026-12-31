@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
 import {
@@ -528,19 +529,21 @@ describe('API tokens & scopes (integration)', () => {
         API_TOKEN_REPOSITORY,
       );
       const at = new Date();
+      const secondsLater = (count: number) =>
+        Time.fromDate(at).add(Duration.seconds(count)).toDate();
 
       await repository.touchLastUsedAt(created.id, at);
-      await repository.touchLastUsedAt(created.id, new Date(at.getTime() + 30_000));
+      await repository.touchLastUsedAt(created.id, secondsLater(30));
       const [row] = await dataSource.query('SELECT "lastUsedAt" FROM "api_token" WHERE id = $1', [
         created.id,
       ]);
       expect(new Date(row.lastUsedAt).getTime()).toBe(at.getTime());
 
-      await repository.touchLastUsedAt(created.id, new Date(at.getTime() + 61_000));
+      await repository.touchLastUsedAt(created.id, secondsLater(61));
       const [later] = await dataSource.query('SELECT "lastUsedAt" FROM "api_token" WHERE id = $1', [
         created.id,
       ]);
-      expect(new Date(later.lastUsedAt).getTime()).toBe(at.getTime() + 61_000);
+      expect(new Date(later.lastUsedAt)).toEqual(secondsLater(61));
     });
 
     it('refuses a token used from outside its IP allowlist', async () => {

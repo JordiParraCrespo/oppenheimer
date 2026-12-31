@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import type { GithubListRead } from '../../../../../github/infrastructure/github-app.port';
 import {
   type BotToolCallContext,
@@ -206,8 +207,11 @@ export function describeFiles(
   return [`Files (${items.length}):`, ...shown, ...more, ...unread];
 }
 
+const HOUR_SECONDS = Duration.hours(1).toSeconds();
+const DAY_SECONDS = Duration.days(1).toSeconds();
+
 export function formatWait(seconds: number): string {
-  if (seconds < 3_600) return `${Math.max(1, Math.round(seconds / 60))} min`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3_600)} h`;
-  return `${Math.round(seconds / 86_400)} d`;
+  if (seconds < HOUR_SECONDS) return `${Math.max(1, Math.round(seconds / 60))} min`;
+  if (seconds < DAY_SECONDS) return `${Math.round(seconds / HOUR_SECONDS)} h`;
+  return `${Math.round(seconds / DAY_SECONDS)} d`;
 }

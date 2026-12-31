@@ -493,12 +493,14 @@ on those routes are still `GITHUB_015`.
 repositories the App will never be installed on. `GITHUB_018` is GitHub
 answering `401` when a token is added or checked again: mistyped, expired,
 revoked, or an organisation's fine-grained token still waiting for an owner's
-approval; nothing is stored from it. `GITHUB_019` is also somebody else's
+approval; nothing is stored from it. Checking a token kept under a
+`GITHUB_USER_TOKEN_KEY` that has since been replaced answers it too, and changes
+nothing: remove the token and add it again. `GITHUB_019` is also somebody else's
 token. `GITHUB_021` means the server has no `GITHUB_USER_TOKEN_KEY` to seal
 tokens with. `GITHUB_022` answers a review, comment, merge or review session
 on a repository read through a token: those happen on GitHub. `GITHUB_023`
-means no token of the person's that GitHub still accepts opens the
-repository, or a pin names a token that does not open it.
+means no token of the person's that GitHub still accepts, and this server can
+still open, opens the repository, or a pin names a token that does not open it.
 
 ## Pull requests
 
@@ -955,8 +957,9 @@ model provider's key, so no bot can answer. `BOTS_012` is a provider other than
 
 `BOTS_013` is a message to a bot whose provider has no key in the workspace;
 store one in Settings → Model providers. A turn that finds the key gone when
-it runs fails with the same words. `BOTS_014` is a turn that is not this bot's,
-or not in the caller's workspace.
+it runs fails with the same words, and so does one whose every key was stored
+under a `BOTS_PROVIDER_KEY` that has since been replaced: store it again.
+`BOTS_014` is a turn that is not this bot's, or not in the caller's workspace.
 
 `BOTS_015` is an approval (a Needs input card) that is not this bot's, or not
 in the caller's workspace. `BOTS_016` is a decision on one that was already
@@ -1291,8 +1294,9 @@ send-as addresses (Gmail → Settings → Accounts).
 `MAIL_014` is a draft edited, sent or deleted after the card that approved
 sending it was raised: nothing was sent, and the bot asks again.
 
-`MAIL_015` is an approved send that was started and never confirmed: it may
-have gone. It is never sent a second time on its own; check Gmail's Sent.
+`MAIL_015` is an approved send that was started and never confirmed, because an
+earlier attempt stopped partway or Gmail did not answer this one: it may have
+gone. It is never sent a second time on its own; check Gmail's Sent.
 
 `MAIL_016` is a scheduled send's time that has passed by the time the person
 says yes, or that is more than 90 days ahead.
@@ -1423,11 +1427,18 @@ owner in the thread they asked in.
 | `SLACK_007` <a id="slack_007" /> | Slack’s rate limit was reached                | 429  |
 | `SLACK_008` <a id="slack_008" /> | The Slack event’s signature does not match    | 401  |
 
-`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept.
+`SLACK_001` is also an app whose token was kept under a `SLACK_TOKEN_KEY` since
+replaced: this server cannot open it, so connect the app again in the bot's Slack
+settings, or put the old key back.
+`SLACK_003` is a server with no `SLACK_TOKEN_KEY`: no app's token can be kept,
+and an app connected before the key was taken away stops until it is back.
 `SLACK_004` is Slack refusing the bot token when it is connected, or later
 when the bot answers (the app was uninstalled, or its token revoked): the app
 then reads `revoked` until it is connected again; `upstreamCode` carries
-Slack's error. `SLACK_005` is one Slack app pasted for a second bot: each bot
+Slack's error. An app made before the manifest asked for reactions or for
+reading channels goes on without them (`missing_scope`) and stays connected;
+one that lacks the scope to answer reads `revoked` too, since every answer
+would be lost. `SLACK_005` is one Slack app pasted for a second bot: each bot
 needs its own. `SLACK_007` carries `Retry-After`. `SLACK_008` is answered to
 Slack, never to a person: a request not signed with the app's signing secret,
 or signed more than five minutes ago.
@@ -1787,8 +1798,9 @@ because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
 code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
-times changed under both tries at an edit of them. Nothing was written either
-way.
+times changed under both tries at an edit of them, and so does
+`POST /v1/bots/{id}/follow-ups/{followUpId}/cancel`, when the follow-up moved
+under every try to cancel it. Nothing was written in either case.
 
 ## Handling errors as a client
 

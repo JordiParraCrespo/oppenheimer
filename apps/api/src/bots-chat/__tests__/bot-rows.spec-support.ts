@@ -64,13 +64,16 @@ export async function insertBot(
     provider: 'anthropic',
   });
   const docs = (['soul', 'instructions'] as const).map((name) =>
-    BotDocumentEntity.initial({
-      organizationId: bot.organizationId,
-      botId: bot.id,
-      name,
-      content: name === 'soul' ? (props.soul ?? '') : '',
-      actor: userActor(props.userId),
-    }),
+    BotDocumentEntity.initial(
+      {
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        name,
+        content: name === 'soul' ? (props.soul ?? '') : '',
+        actor: userActor(props.userId),
+      },
+      new Date(),
+    ),
   );
   expect(await bots.insert(bot, docs)).toBe('saved');
   return bot;

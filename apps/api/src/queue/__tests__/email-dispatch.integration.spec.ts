@@ -2,6 +2,7 @@ import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { ClockModule, Duration, Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError, EmailService } from '@oppenheimer/backend-email';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { I18nService } from '@oppenheimer/backend-i18n';
@@ -132,6 +133,7 @@ describe('email dispatch (integration)', () => {
     reporter = new RecordingReporter();
     moduleRef = await Test.createTestingModule({
       imports: [
+        ClockModule,
         DiscoveryModule,
         BullModule.forRoot({ connection }),
         BullModule.registerQueue({
@@ -279,7 +281,9 @@ describe('email dispatch (integration)', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const sendWelcome = vi
       .fn<EmailService['sendWelcome']>()
-      .mockRejectedValueOnce(new EmailRateLimitedError('slow down', new Date(Date.now() + 1_000)))
+      .mockRejectedValueOnce(
+        new EmailRateLimitedError('slow down', Time.now().add(Duration.seconds(1)).toDate()),
+      )
       .mockResolvedValue(undefined);
     await startWorker(emailServiceFake({ sendWelcome }));
 

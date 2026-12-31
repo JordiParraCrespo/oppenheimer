@@ -39,6 +39,11 @@ export class FindInboxReportsHttpController {
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiResponse({ status: 200, type: InboxReportPageResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @Req() request: ScopedRequest,
     @Query() query: FindInboxReportsRequest,

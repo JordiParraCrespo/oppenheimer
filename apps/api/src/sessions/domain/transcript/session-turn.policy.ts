@@ -40,6 +40,12 @@ export const LIVE_TURN_STATES = [
   'requires_action',
 ] as const satisfies readonly TurnState[];
 
+/** The live states in which the agent has the prompt: the turn is no longer waiting its place. */
+export const STARTED_TURN_STATES = [
+  'in_progress',
+  'requires_action',
+] as const satisfies readonly TurnState[];
+
 export const TURN_ORIGINS = ['person', 'automation', 'follow_up'] as const;
 export type TurnOrigin = (typeof TURN_ORIGINS)[number];
 

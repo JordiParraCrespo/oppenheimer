@@ -5,6 +5,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { ClockModule } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Job, type Queue } from 'bullmq';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -45,7 +46,7 @@ describe('queue registration', () => {
    * `QueueModule`. The ORM behind its repository cannot boot here.
    */
   @Module({
-    imports: [CqrsModule, QueueModule],
+    imports: [ClockModule, CqrsModule, QueueModule],
     providers: [
       InboundEventsProcessor,
       { provide: INBOUND_EVENT_REPOSITORY, useValue: {} },

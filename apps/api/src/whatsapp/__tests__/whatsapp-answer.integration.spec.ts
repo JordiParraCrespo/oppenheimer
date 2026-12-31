@@ -179,7 +179,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
       [hostId, userId, randomUUID()],
     );
     const linked = WhatsappAccountEntity.link({ organizationId, userId, hostId, label: 'Spare' });
-    linked.report({ state: 'connected', phone: SPARE });
+    linked.report({ state: 'connected', phone: SPARE }, new Date());
     const now = new Date();
     linked.confirmOwner(linked.nameOwner(OWNER, now)?.code ?? '', now);
     await accounts.insert(linked, WHATSAPP_ACCOUNTS_MAX);
@@ -236,6 +236,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
     const { drafts } = await resolver.decide(
       account,
       names.map((name, at) => fromOwner(`M${at}`, `${name}: hi`)),
+      new Date(),
     );
     return drafts.map((draft, at) => [names[at] ?? '', draft.switchesToBotId]);
   }
@@ -307,7 +308,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
 
     it('asks nothing of the database for a batch that names nobody', async () => {
       const sent = await sentStatements(() =>
-        resolver.decide(account, [fromOwner('M0', 'what sold?')]),
+        resolver.decide(account, [fromOwner('M0', 'what sold?')], new Date()),
       );
       expect(sent).toEqual([]);
     });
@@ -318,7 +319,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
       fromOwner(externalId, `about ${quotedId}`, { quotedId });
 
     const repliesTo = async (drafts: WhatsappMessageDraft[]) => {
-      const batch = await resolver.decide(account, drafts);
+      const batch = await resolver.decide(account, drafts, new Date());
       return drafts.map((draft) => {
         const action = batch.actionOf(draft);
         return action.kind === 'owner' ? action.repliesTo : action.kind;

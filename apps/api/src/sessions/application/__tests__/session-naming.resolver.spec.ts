@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { LlmError, LlmService } from '@oppenheimer/backend-llm';
+import { Option } from 'oxide.ts';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type {
   UtilityLlm,
@@ -90,7 +92,7 @@ function repository(lastMark: ConversationMark | null = null): WorkSessionReposi
     appendEvents: async () => appended,
     appendEventsIf: async () => appended,
     appendConversationName: async () => true,
-    findConversationNameMark: async () => lastMark,
+    findConversationNameMark: async () => Option(lastMark),
   });
 }
 
@@ -131,6 +133,7 @@ function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
 /** The runner's word on what the agent does now. */
 const agentObserved = (state: string) =>
   WorkSessionEventEntity.createNew({
+    occurredAt: new Date(),
     sessionId: 'session-1',
     seq: 1,
     idempotencyKey: 'run-1:1',
@@ -158,6 +161,7 @@ function namer(
     new SessionConversationResolver(transcripts, chat),
     serverModel(client),
     values,
+    systemClock,
   );
 }
 
@@ -239,6 +243,7 @@ describe('SessionNamingResolver.propose', () => {
       sessionConversationResolverFake(),
       { for: async () => own },
       config({ 'sessions.namerModel': 'server-namer' }),
+      systemClock,
     );
 
     await expect(resolver.propose(session(), 'the wallet is empty')).resolves.toEqual({
@@ -259,14 +264,15 @@ describe('SessionNamingResolver.propose', () => {
       sessionConversationResolverFake(),
       stuck,
       config({ 'sessions.namerTimeoutMs': 20 }),
+      systemClock,
     );
 
-    const started = Date.now();
+    const started = performance.now();
     await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({
       name: 'Add dark mode',
       source: 'prompt',
     });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(performance.now() - started).toBeLessThan(1_000);
     expect(client.complete).not.toHaveBeenCalled();
   });
 
@@ -278,8 +284,8 @@ describe('SessionNamingResolver.propose', () => {
       vi.restoreAllMocks();
     });
 
-    /** The model's budget when finding it took `elapsedMs` of 1500 and the wall clock stepped by `stepMs`. */
-    async function budgetAfter(elapsedMs: number, stepMs = 0) {
+    /** The model's budget when finding it took `elapsedMs` of 1500 and the wall clock stepped by `step`. */
+    async function budgetAfter(elapsedMs: number, step = Duration.ZERO) {
       let monotonic = 0;
       vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
       vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -290,11 +296,12 @@ describe('SessionNamingResolver.propose', () => {
         {
           for: async () => {
             monotonic += elapsedMs;
-            vi.setSystemTime(NOW + stepMs);
+            vi.setSystemTime(Time.fromEpochMilliseconds(NOW).add(step).toDate());
             return { llm: client, sampling: true };
           },
         },
         config(),
+        systemClock,
       );
       const proposal = await resolver.propose(session(), 'add dark mode');
       return { source: proposal?.source, timeoutMs: client.complete.mock.calls[0]?.[0].timeoutMs };
@@ -303,8 +310,8 @@ describe('SessionNamingResolver.propose', () => {
     // What breaks this: a budget read off the wall clock. Set on, it cancels a
     // call that had time left; set back, a create waits an hour for a title.
     it.each([
-      ['set on an hour', 3_600_000],
-      ['set back an hour', -3_600_000],
+      ['set on an hour', Duration.hours(1)],
+      ['set back an hour', Duration.hours(-1)],
     ])('is what is left of the deadline when the clock is %s', async (_, step) => {
       await expect(budgetAfter(400, step)).resolves.toEqual({ source: 'model', timeoutMs: 1_100 });
     });
@@ -332,6 +339,7 @@ describe('SessionNamingResolver.propose', () => {
       sessionConversationResolverFake(),
       { for: off },
       config(),
+      systemClock,
     );
 
     await expect(resolver.propose(session(), 'add dark mode')).resolves.toEqual({

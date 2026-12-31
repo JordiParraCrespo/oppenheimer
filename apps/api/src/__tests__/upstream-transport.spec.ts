@@ -1,6 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OpenAiChatgptAuthAdapter } from '../bots/infrastructure/openai-chatgpt-auth.adapter';
 import { AemetWeatherGateway } from '../bots-chat/modules/places/infrastructure/aemet-weather.gateway';
 import { GooglePlacesGateway } from '../bots-chat/modules/places/infrastructure/google-places.gateway';
@@ -151,7 +152,7 @@ const GATEWAYS: Record<string, Gateway> = {
       const gateway = new GmailGateway(config);
       return () => gateway.sendDraft(GRANT, 'draft-1');
     },
-    unavailable: { constructor: expect.objectContaining({ name: 'GmailProviderError' }) },
+    unavailable: { constructor: expect.objectContaining({ name: 'GmailSendUnconfirmedError' }) },
   },
   Cursor: {
     maxInFlight: 8,
@@ -185,7 +186,7 @@ const GATEWAYS: Record<string, Gateway> = {
     maxInFlight: 4,
     timeoutMs: 10_000,
     open: () => {
-      const adapter = new OpenAiChatgptAuthAdapter();
+      const adapter = new OpenAiChatgptAuthAdapter(systemClock);
       return () => adapter.refresh('rt_1');
     },
     unavailable: { code: 'BOTS_020' },

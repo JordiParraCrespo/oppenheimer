@@ -41,6 +41,11 @@ export class CreateAccessGrantHttpController {
   })
   @ApiResponse({ status: 201, type: AccessGrantResponseDto })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The grant was removed before it could be read back',
+    code: 'GRANT_001',
+  })
+  @ApiProblemResponse({
     status: 403,
     description: "An access grant cannot exceed the granter's own access",
     code: 'GRANT_002',

@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { API_TOKEN_LIST_STATES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -44,6 +44,11 @@ export class FindApiTokensPageHttpController {
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: ApiTokenPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'The limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @CurrentUser('id') userId: string,
     @Query() query: FindApiTokensPageRequest,

@@ -76,6 +76,7 @@ export async function dispatchFromAuthHookOrFail<Answer = void>(
       message: 'No command bus registered; an auth hook cannot do this',
       ...owed,
     });
+    // allow(plain-error): in the API `AuthModule` sets the bus before the server listens; only a script gets here
     throw new Error(`No command bus registered; cannot ${context.description}`);
   }
 

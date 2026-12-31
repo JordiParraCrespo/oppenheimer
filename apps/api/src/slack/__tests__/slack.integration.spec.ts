@@ -237,7 +237,7 @@ describe('slack (integration)', () => {
       claiming.claimOwner(code, 'U0ANA', new Date());
       expect(await accounts.saveOwner(claiming, hashSlackOwnerCode(code))).toBe(true);
 
-      reconnecting.replaceCredentials(credentials('second', identityOf(account)));
+      reconnecting.replaceCredentials(credentials('second', identityOf(account)), new Date());
       await accounts.put(reconnecting);
 
       expect(await stored()).toMatchObject({
@@ -254,7 +254,7 @@ describe('slack (integration)', () => {
       claiming.claimOwner(code, 'U0ANA', new Date());
       await accounts.saveOwner(claiming, hashSlackOwnerCode(code));
 
-      reconnecting.replaceCredentials(credentials('second'));
+      reconnecting.replaceCredentials(credentials('second'), new Date());
       await accounts.put(reconnecting);
 
       expect((await stored()).ownerSlackUserId).toBeNull();
@@ -283,7 +283,7 @@ describe('slack (integration)', () => {
       const account = connect();
       await accounts.put(account);
       const calls = [await stored(), await stored()];
-      for (const call of calls) call.revoke('token_revoked');
+      for (const call of calls) call.revoke('token_revoked', new Date());
 
       await Promise.all(calls.map((call) => accounts.saveStatus(call)));
 
@@ -298,10 +298,10 @@ describe('slack (integration)', () => {
       await accounts.put(account);
       const slow = await stored();
       const reconnecting = await stored();
-      reconnecting.replaceCredentials(credentials('second', identityOf(account)));
+      reconnecting.replaceCredentials(credentials('second', identityOf(account)), new Date());
       await accounts.put(reconnecting);
 
-      slow.revoke('token_revoked');
+      slow.revoke('token_revoked', new Date());
       await accounts.saveStatus(slow);
 
       expect(await stored()).toMatchObject({ status: 'connected', statusReason: null });

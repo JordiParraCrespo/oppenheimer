@@ -1,3 +1,4 @@
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -119,9 +120,13 @@ describe('inbound events store (integration)', () => {
          SELECT 'github', 'stale-' || n, 'issues', '{}', now() - interval '1 hour'
            FROM generate_series(1, 30) AS n RETURNING "id"`,
       );
-      const now = Date.now();
+      const now = systemClock.now();
       const sweep = () =>
-        store.restageUnprocessed(new Date(now - 600_000), new Date(now - 86_400_000), 20);
+        store.restageUnprocessed(
+          now.subtract(Duration.minutes(10)).toDate(),
+          now.subtract(Duration.days(1)).toDate(),
+          20,
+        );
 
       let restaged = 0;
       const statements = await sentStatements(async () => {
@@ -221,7 +226,7 @@ describe('inbound events store (integration)', () => {
         source: 'gmail',
         eventType: 'mail_received',
         subjectRefs: ['conn-1'],
-        since: new Date(Date.now() - 60_000),
+        since: systemClock.now().subtract(Duration.minutes(1)).toDate(),
         sampleSize: 5,
       };
 

@@ -14,6 +14,7 @@ export class AutomationRunTargetRegistry {
   registerAll(targets: readonly AutomationRunTargetPort[]): void {
     for (const target of targets) {
       if (this.targets.has(target.kind) && this.targets.get(target.kind) !== target) {
+        // allow(plain-error): two modules wired to one kind stop the start, before any client
         throw new Error(`Two adapters were contributed for the run target ${target.kind}`);
       }
       this.targets.set(target.kind, target);
@@ -23,6 +24,7 @@ export class AutomationRunTargetRegistry {
   /** The target for a kind; an automation whose kind has none is a wiring fault, not a refusal. */
   get(kind: AutomationRunTargetKind): AutomationRunTargetPort {
     const target = this.targets.get(kind);
+    // allow(plain-error): a module left out of app.module.ts, which no client can act on
     if (!target) throw new Error(`No adapter was contributed for the run target ${kind}`);
     return target;
   }

@@ -30,7 +30,8 @@ export class WakeOnTerminalMatchCommandHandler
 
   async execute(command: WakeOnTerminalMatchCommand): Promise<void> {
     const { organizationId, sessionId, watchId, count, metadata } = command;
-    const subscription = await this.subscriptions.findForTerminalWatch(watchId);
+    const found = await this.subscriptions.findForTerminalWatch(watchId);
+    const subscription = found.isSome() ? found.unwrap() : null;
     const watch = subscription?.terminalWatch;
     if (!subscription || !watch) {
       await this.commands.execute(

@@ -10,6 +10,7 @@ export class CloudAgentProviderRegistry {
   constructor(private readonly providers: readonly CloudAgentProvider[]) {
     const ids = providers.map((provider) => provider.id);
     if (new Set(ids).size !== ids.length) {
+      // allow(plain-error): two vendors with one id stop the start, before any client
       throw new Error(`Two cloud agent providers share an id: ${ids.join(', ')}`);
     }
   }

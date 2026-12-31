@@ -240,6 +240,7 @@ export class WhatsappChatRouteRepository implements WhatsappChatRouteRepositoryP
                         WHERE answer = 'bot' GROUP BY "botId") b) AS bots`,
       params,
     );
+    // allow(plain-error): a SELECT of aggregates with no FROM always answers one row
     if (!row) throw new Error('The chats facets query answered no row');
     return {
       tabCounts: { group: row.group, person: row.person },

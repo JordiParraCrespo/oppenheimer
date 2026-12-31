@@ -11,7 +11,13 @@ import { factsNamedBy, memoryWritesOf } from '../domain/memory/memory-save.polic
  */
 const READ_AT = new Date('2026-12-30T10:00:00.123Z');
 const SINCE = new Date('2026-12-30T10:00:01.000Z');
-const by = { organizationId: randomUUID(), botId: randomUUID(), actor: userActor(randomUUID()) };
+const SAVED_AT = new Date('2026-12-30T10:00:02.000Z');
+const by = {
+  organizationId: randomUUID(),
+  botId: randomUUID(),
+  actor: userActor(randomUUID()),
+  now: SAVED_AT,
+};
 
 function kept(content: string, change: { tier?: 'profile' | 'log'; updatedAt?: Date } = {}) {
   return BotMemoryFactEntity.create({

@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, type AppErrorOptions, Duration } from '@oppenheimer/backend-core';
+import { AppError, type AppErrorOptions, Duration, systemClock } from '@oppenheimer/backend-core';
 import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
@@ -675,7 +675,7 @@ describe('defineBotTool, Full access', () => {
 });
 
 describe('defineBotTool, a call a system’s rate limit stopped', () => {
-  const resetAt = new Date(Date.now() + 60_000);
+  const resetAt = systemClock.now().add(Duration.minutes(1)).toDate();
   const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
     upstreamMessage:
       "Quota exceeded for quota metric 'Queries' of service 'gmail.googleapis.com' for consumer 'project_number:123'.",

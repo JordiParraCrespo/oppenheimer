@@ -3,6 +3,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotChatgptLoginExpiredError } from '../../application/bot-errors.factory';
 import { ChatgptCredentialResolver } from '../../application/model-access/chatgpt-credential.resolver';
 import { loginFlowOf } from '../../application/model-access/chatgpt-sign-in.factory';
@@ -40,6 +41,7 @@ export class PollChatgptLoginCommandHandler
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
     private readonly chatgpt: ChatgptCredentialResolver,
     private readonly cache: CacheService,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, flowId }: PollChatgptLoginCommand): Promise<boolean> {
@@ -47,7 +49,7 @@ export class PollChatgptLoginCommandHandler
     requireOrganization(organizationId);
     this.providers.assertConfigured();
     const flow = this.open(flowId);
-    if (!flow || !isChatgptLoginOpen(flow, organizationId, new Date())) {
+    if (!flow || !isChatgptLoginOpen(flow, organizationId, this.clock.now().toDate())) {
       throw new BotChatgptLoginExpiredError();
     }
     if (!(await this.cache.setIfAbsent(this.paceKey(flow), 1, flow.intervalSeconds))) {

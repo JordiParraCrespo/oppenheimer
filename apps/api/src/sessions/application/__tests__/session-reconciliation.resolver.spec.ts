@@ -5,6 +5,7 @@
  * so a read or write the resolver did not make before fails here by name.
  */
 
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { None } from 'oxide.ts';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
@@ -64,14 +65,14 @@ function stopping(state: 'starting' | 'open', ago = 0, seen = false): WorkSessio
       seq: 2,
       kind: 'agent.observed',
       payload: { state: 'working' },
-      occurredAt: new Date(Date.now() - ago),
+      occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
     });
   }
   entity.recordEvent({
     seq: 3,
     kind: 'session.stopped',
     payload: { requestedBy: 'api', owed: true },
-    occurredAt: new Date(Date.now() - ago),
+    occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
   });
   return entity;
 }
@@ -116,7 +117,13 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
   return {
     sessions,
     dispatch,
-    resolver: new SessionReconciliationResolver(sessions, dispatch, launches, terminalWatches),
+    resolver: new SessionReconciliationResolver(
+      sessions,
+      dispatch,
+      launches,
+      terminalWatches,
+      systemClock,
+    ),
     terminalWatches,
   };
 }
@@ -394,7 +401,7 @@ describe('a stop still owed to its host', () => {
   // cloned, minutes after it said it started, so its absence read as stopped
   // lets the agent start its task behind "Stopped".
   it('is not confirmed while the host may still be building the session', async () => {
-    const building = stopping('open', 10 * 60_000);
+    const building = stopping('open', Duration.minutes(10).toMilliseconds());
     const h = harness([{ session: building }]);
 
     await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
@@ -413,7 +420,7 @@ describe('a stop still owed to its host', () => {
 
   it.each([
     ['whose agent was seen, soon after', 60_000, true],
-    ['never seen, once no build could be going', 2 * 60 * 60_000, false],
+    ['never seen, once no build could be going', Duration.hours(2).toMilliseconds(), false],
   ])('is confirmed for a session %s', async (_case, ago, seen) => {
     const h = harness([{ session: stopping('open', ago, seen) }]);
 
@@ -466,5 +473,28 @@ describe('a stop still owed to its host', () => {
 
     expect(h.dispatch.stop.mock.calls).toEqual([[overdue]]);
     expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a session stopped a moment ago, still on its host's list
+  // while the host carries the stop out, read as running again.
+  it('is not taken back by a host that still lists a session stopped a moment ago', async () => {
+    const h = harness([]);
+    const stopped = (ago: number) => {
+      const entity = session('open');
+      entity.recordEvent({
+        seq: 3,
+        kind: 'session.stopped',
+        payload: { requestedBy: 'runner' },
+        occurredAt: Time.now().subtract(Duration.milliseconds(ago)).toDate(),
+      });
+      return entity;
+    };
+    const justNow = stopped(5_000);
+    const longAgo = stopped(60_000);
+    h.sessions.findStoppedToSettleForMachine.mockResolvedValue([justNow, longAgo]);
+
+    await h.resolver.settleStops(HOST, [justNow.id, longAgo.id]);
+
+    expect(h.sessions.appendEventsIf.mock.calls.map(([entity]) => entity)).toEqual([longAgo]);
   });
 });

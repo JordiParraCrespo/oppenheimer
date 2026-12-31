@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import {
   byInstant,
@@ -43,9 +44,9 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
     return readListPage(query, TOKENS_ORDER, page, toRecord);
   }
 
-  async findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null> {
+  async findOneOwn(userId: string, id: string): Promise<Option<GithubTokenRecord>> {
     const row = await this.tokens.findOne({ where: { userId, id } });
-    return row ? toRecord(row) : null;
+    return row ? Some(toRecord(row)) : None;
   }
 
   async insert(

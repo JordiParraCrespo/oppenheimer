@@ -107,7 +107,7 @@ export class UserEntity extends AggregateRoot<UserProps> {
     return isAccessAllowed(this.props, now);
   }
 
-  updateProfile(props: UpdateUserProps): void {
+  updateProfile(props: UpdateUserProps, now: Date): void {
     if (props.firstName !== undefined) {
       if (!props.firstName)
         throw new ArgumentNotProvidedException('User firstName cannot be empty');
@@ -132,7 +132,7 @@ export class UserEntity extends AggregateRoot<UserProps> {
       }
       this.props.isActive = props.isActive;
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

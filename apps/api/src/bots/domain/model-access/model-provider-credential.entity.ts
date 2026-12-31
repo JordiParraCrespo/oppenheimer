@@ -33,7 +33,7 @@ export const KEY_HINT_LENGTH = 4;
 /**
  * One of a workspace's keys for a model provider. A provider may hold several,
  * in order (`position`): a turn runs on the first that is not spent
- * (`keysInTurnOrder`). A key is replaced whole, and read only by the worker
+ * (`keysInTurnOrder`) and that this server can open. A key is replaced whole, and read only by the worker
  * that runs a call on it. A sign-in (ChatGPT) is one row, and only one.
  */
 export class ModelProviderCredentialEntity extends AggregateRoot<ModelProviderCredentialProps> {

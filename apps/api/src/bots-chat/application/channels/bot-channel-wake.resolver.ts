@@ -74,7 +74,9 @@ export class BotChannelWakeResolver {
     if (wake.command === 'new') return;
     if (wake.command === 'stop') {
       const running = await this.turns.findRunningIn(wake.chat.organizationId, conversationId);
-      if (running) await this.turns.requestCancel(running, this.clock.now().toDate());
+      if (running.isSome()) {
+        await this.turns.requestCancel(running.unwrap(), this.clock.now().toDate());
+      }
       return;
     }
     const props: ChannelTurnProps = {

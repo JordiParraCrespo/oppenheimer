@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -192,12 +193,15 @@ describe('telegram (integration)', () => {
   it('keeps the host’s report across a save', async () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
-    mine.report({
-      state: 'connected',
-      botId: '7012345678',
-      username: 'shop_helper_bot',
-      name: 'Shop helper',
-    });
+    mine.report(
+      {
+        state: 'connected',
+        botId: '7012345678',
+        username: 'shop_helper_bot',
+        name: 'Shop helper',
+      },
+      new Date(),
+    );
     await accounts.save(mine);
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap()).toMatchObject({
       status: 'connected',
@@ -215,13 +219,16 @@ describe('telegram (integration)', () => {
     const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
     const [reporting, reconnecting] = [await read(), await read()];
 
-    reconnecting.reconnect('Support');
+    reconnecting.reconnect('Support', new Date());
     await accounts.saveReconnect(reconnecting);
-    reporting.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+    reporting.report(
+      { state: 'connected', botId: '7012345678', username: 'shop_helper_bot' },
+      new Date(),
+    );
     await accounts.save(reporting);
     expect(await read()).toMatchObject({ label: 'Support', status: 'connected' });
 
-    reconnecting.reconnect('Sales');
+    reconnecting.reconnect('Sales', new Date());
     await accounts.saveReconnect(reconnecting);
     expect(await read()).toMatchObject({
       label: 'Sales',
@@ -275,7 +282,7 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const since = new Date(Date.now() - 60_000);
+    const since = systemClock.now().subtract(Duration.minutes(1)).toDate();
 
     const claims = await Promise.all(
       Array.from({ length: 8 }, () => messages.claimBotSend(ref, since, 3)),
@@ -299,7 +306,7 @@ describe('telegram (integration)', () => {
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
     );
-    const since = new Date(Date.now() - 60_000);
+    const since = systemClock.now().subtract(Duration.minutes(1)).toDate();
     const claimed = async () => {
       const claim = await messages.claimBotSend(ref, since, 2);
       if (claim.outcome !== 'claimed') throw new Error('no place left');
@@ -345,7 +352,9 @@ describe('telegram (integration)', () => {
 
     const kept = await messages.findInChat(ref, once.chatId, 10, null);
     expect(kept).toHaveLength(2);
-    expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+    expect(
+      await messages.claimBotSend(ref, systemClock.now().subtract(Duration.minutes(1)).toDate(), 1),
+    ).toEqual({
       outcome: 'over_cap',
       sentInWindow: 1,
     });
@@ -355,15 +364,23 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const now = Date.now();
+    const now = systemClock.now();
     await messages.insertMany([
-      message(mine, { chatName: 'Marta R', sentAt: new Date(now - 3_000), text: 'first' }),
-      message(mine, { chatName: null, sentAt: new Date(now - 1_000), text: 'latest from Marta' }),
+      message(mine, {
+        chatName: 'Marta R',
+        sentAt: now.subtract(Duration.seconds(3)).toDate(),
+        text: 'first',
+      }),
+      message(mine, {
+        chatName: null,
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
+        text: 'latest from Marta',
+      }),
       message(mine, {
         chatId: '-1001234567890',
         chatKind: 'group',
         chatName: 'Shop team',
-        sentAt: new Date(now - 2_000),
+        sentAt: now.subtract(Duration.seconds(2)).toDate(),
       }),
     ]);
 
@@ -385,14 +402,14 @@ describe('telegram (integration)', () => {
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
     );
-    const now = Date.now();
+    const now = systemClock.now();
     await messages.insertMany([
-      message(mine, { sentAt: new Date(now - 3_000) }),
+      message(mine, { sentAt: now.subtract(Duration.seconds(3)).toDate() }),
       message(mine, {
         chatId: '-1001234567890',
         chatKind: 'group',
         chatName: 'Shop team',
-        sentAt: new Date(now - 2_000),
+        sentAt: now.subtract(Duration.seconds(2)).toDate(),
       }),
     ]);
     await messages.recordBotSend(
@@ -401,7 +418,7 @@ describe('telegram (integration)', () => {
         fromBot: true,
         senderId: '7012345678',
         senderUsername: 'shop_helper_bot',
-        sentAt: new Date(now - 1_000),
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
         sentByBotId: botId,
       }),
     );
@@ -418,10 +435,18 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const now = Date.now();
+    const now = systemClock.now();
     await messages.insertMany([
-      message(mine, { chatId: '111', chatName: 'Old', sentAt: new Date(now - 60_000) }),
-      message(mine, { chatId: '222', chatName: 'New', sentAt: new Date(now - 1_000) }),
+      message(mine, {
+        chatId: '111',
+        chatName: 'Old',
+        sentAt: now.subtract(Duration.minutes(1)).toDate(),
+      }),
+      message(mine, {
+        chatId: '222',
+        chatName: 'New',
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
+      }),
     ]);
 
     expect((await messages.findChats(ref, 1)).map((chat) => chat.chatId)).toEqual(['222']);
@@ -467,8 +492,14 @@ describe('telegram (integration)', () => {
     expect(await messages.findInChat(ref, '123456789', 10, null)).toHaveLength(1);
 
     await messages.insertMany([
-      message(mine, { sentAt: new Date(Date.now() - 3_000), text: 'older' }),
-      message(mine, { sentAt: new Date(Date.now() - 2_000), text: 'newer' }),
+      message(mine, {
+        sentAt: systemClock.now().subtract(Duration.seconds(3)).toDate(),
+        text: 'older',
+      }),
+      message(mine, {
+        sentAt: systemClock.now().subtract(Duration.seconds(2)).toDate(),
+        text: 'newer',
+      }),
     ]);
     expect(await messages.pruneBeyond(ref, 2, 500)).toBe(1);
     expect(
@@ -572,7 +603,7 @@ describe('telegram (integration)', () => {
           other,
           Array.from({ length: 7 }, () => ({})),
         );
-        const after = new Date(instant.getTime() + 1);
+        const after = Time.fromDate(instant).add(Duration.milliseconds(1)).toDate();
 
         expect(await messages.pruneBefore(ref, instant, 3)).toBe(0);
         expect(await messages.pruneBefore(elsewhere(ref), after, 3)).toBe(0);
@@ -707,8 +738,8 @@ describe('telegram (integration)', () => {
     const theirs = telegramBot(ben, otherHost);
     await accounts.insert(theirs, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const now = Date.now();
-    const since = new Date(now - 24 * 60 * 60_000);
+    const now = systemClock.now();
+    const since = now.subtract(Duration.days(1)).toDate();
     const stranger = '555000111';
     // Asked of both chats at once, as a batch from two strangers asks.
     const wroteIn = async (account: typeof ref, chatId: string) =>
@@ -716,22 +747,38 @@ describe('telegram (integration)', () => {
 
     // The stranger's own messages count for nothing.
     await messages.insertMany([
-      message(mine, { chatId: stranger, senderId: stranger, sentAt: new Date(now - 60_000) }),
+      message(mine, {
+        chatId: stranger,
+        senderId: stranger,
+        sentAt: now.subtract(Duration.minutes(1)).toDate(),
+      }),
     ]);
     expect(await wroteIn(ref, stranger)).toBe(false);
 
     // The bot's line 25 hours ago is past the window.
     await messages.recordBotSend(
-      message(mine, { chatId: stranger, fromBot: true, sentAt: new Date(now - 25 * 3_600_000) }),
+      message(mine, {
+        chatId: stranger,
+        fromBot: true,
+        sentAt: now.subtract(Duration.hours(25)).toDate(),
+      }),
     );
     expect(await wroteIn(ref, stranger)).toBe(false);
 
     // A send in another chat, or another account's send in this chat id, is not this chat's.
     await messages.recordBotSend(
-      message(mine, { chatId: '999', fromBot: true, sentAt: new Date(now - 1_000) }),
+      message(mine, {
+        chatId: '999',
+        fromBot: true,
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
+      }),
     );
     await messages.recordBotSend(
-      message(theirs, { chatId: stranger, fromBot: true, sentAt: new Date(now - 1_000) }),
+      message(theirs, {
+        chatId: stranger,
+        fromBot: true,
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
+      }),
     );
     expect(await wroteIn(ref, stranger)).toBe(false);
 

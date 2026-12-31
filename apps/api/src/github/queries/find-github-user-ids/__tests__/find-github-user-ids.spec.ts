@@ -1,3 +1,4 @@
+import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import {
   githubTokenRepositoryFake,
@@ -48,7 +49,7 @@ function tokenOf(githubUserId: number): GithubTokenRecord {
 
 function handler(grant: number | null, tokens: number[]) {
   const grants = githubUserGrantRepositoryFake({
-    findByUserId: async () => (grant === null ? null : grantOf(grant)),
+    findByUserId: async () => (grant === null ? None : Some(grantOf(grant))),
   });
   const store = githubTokenRepositoryFake({
     findOwn: async () => tokens.map(tokenOf),
@@ -69,6 +70,11 @@ describe('FindGithubUserIdsQueryHandler', () => {
     ]);
     expect(grants.findByUserId).toHaveBeenCalledWith('user-pau');
     expect(store.findOwn).toHaveBeenCalledWith('user-pau');
+  });
+
+  it('answers the connected account’s id to a person with no token', async () => {
+    const { run } = handler(5101, []);
+    expect(await run.execute(new FindGithubUserIdsQuery({ userId: 'user-pau' }))).toEqual(['5101']);
   });
 
   it('answers none for a person who connected nothing', async () => {

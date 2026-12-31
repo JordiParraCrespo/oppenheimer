@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
+import { Duration } from '@oppenheimer/backend-core';
 import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
@@ -83,7 +84,7 @@ const schema = z
      * terminal, short enough that a token left in a chat log is worthless by
      * the time anyone reads it.
      */
-    pairingTokenTtlSeconds: positiveInt(3_600),
+    pairingTokenTtlSeconds: positiveInt(Duration.hours(1).toSeconds()),
     /**
      * Unspent, unexpired pairing tokens one user may hold at once. Each is a
      * live way to add a machine to the account for its lifetime, and the

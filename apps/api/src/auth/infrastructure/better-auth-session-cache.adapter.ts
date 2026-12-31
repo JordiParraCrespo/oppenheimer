@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Time } from '@oppenheimer/backend-core';
+import { Clock, Time } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../application/session-cache.port';
 import { auth } from './better-auth.config';
 import { sessionStore } from './better-auth-secondary-storage.adapter';
@@ -31,6 +31,8 @@ interface SessionRow {
  */
 @Injectable()
 export class BetterAuthSessionCacheAdapter implements SessionCachePort {
+  constructor(private readonly clock: Clock) {}
+
   async refreshUser(userId: string): Promise<void> {
     const copies = await this.cachedCopies(userId);
     const context = await auth.$context;
@@ -46,7 +48,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
     }
 
     const rows = new Map(sessions.map((session) => [session.token, session]));
-    const now = Date.now();
+    const now = this.clock.now();
     await Promise.all(
       [...copies].map(async ([token, copy]) => {
         const session = rows.get(token);
@@ -54,9 +56,7 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
         if (!session) return sessionStore.delete(token);
 
         const ttlSeconds = Math.floor(
-          Time.fromDate(new Date(session.expiresAt))
-            .since(Time.fromEpochMilliseconds(now))
-            .toSeconds(),
+          Time.fromDate(new Date(session.expiresAt)).since(now).toSeconds(),
         );
         if (ttlSeconds <= 0) {
           await sessionStore.delete(token);

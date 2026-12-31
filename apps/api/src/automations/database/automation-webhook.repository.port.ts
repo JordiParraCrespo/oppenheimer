@@ -1,3 +1,4 @@
+import type { Option } from 'oxide.ts';
 import type { RoutineWebhookView } from '../domain/routines/routine-webhook.types';
 
 export type { RoutineWebhookView };
@@ -30,7 +31,7 @@ export interface AutomationWebhookRepositoryPort {
    * many it removed.
    */
   revokeIssuedUnverified(organizationIds: readonly string[], issuedUpTo: Date): Promise<number>;
-  findByTokenHash(tokenHash: string): Promise<RoutineWebhookRecord | null>;
+  findByTokenHash(tokenHash: string): Promise<Option<RoutineWebhookRecord>>;
   /** The URLs of these routines, by routine id; a routine without one is absent. */
   findViews(
     organizationId: string,

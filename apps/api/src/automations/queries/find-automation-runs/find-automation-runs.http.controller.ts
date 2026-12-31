@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
 import { PAGINATION } from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
@@ -83,6 +83,12 @@ export class FindAutomationRunsHttpController {
     description: 'Default 10, at most 100',
   })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'A filter is not one it takes, `from` and `to` are not a range it takes, or `page` or `limit` is out of bounds',
+    code: 'VALIDATION_FAILED',
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindAutomationRunsRequest,

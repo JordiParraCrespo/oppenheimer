@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
@@ -50,6 +51,7 @@ export class StartCloudSessionCommandHandler
     private readonly runs: CloudRunsPort,
     private readonly plan: SessionPlanFactory,
     private readonly naming: SessionNamingResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: StartCloudSessionCommand): Promise<SessionCommandResult> {
@@ -75,7 +77,7 @@ export class StartCloudSessionCommandHandler
       : await this.runs.launch(owner, input.provider, launch);
     if (!launched) throw new SessionNotFoundError({ detail: 'The vendor has no such agent' });
 
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const agent = CLOUD_PROVIDER_AGENT[input.provider];
     const session = WorkSessionEntity.requestCloud({
       id,
@@ -98,12 +100,7 @@ export class StartCloudSessionCommandHandler
     });
 
     const created = await this.sessions.createIfUnclaimed(session, [
-      ...cloudRequestEntries({
-        commandId: command.id,
-        userId: command.userId,
-        agent,
-        input,
-      }),
+      ...cloudRequestEntries({ commandId: command.id, userId: command.userId, agent, input }),
       ...cloudRunEntries(launched.run, now),
     ]);
     throwIfRefused(created, { projectSlug: project.slug, hostId: null });

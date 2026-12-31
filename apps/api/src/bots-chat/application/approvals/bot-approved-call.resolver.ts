@@ -81,6 +81,7 @@ export class BotApprovedCallResolver {
       });
       if (claimed) return;
       claim.comeBackAt = callSettlesAt(at);
+      // allow(plain-error): stops the tool, which catches it; `claim.comeBackAt` is the answer
       throw new Error('Another worker began this call');
     };
     const context: BotToolCallContext = {

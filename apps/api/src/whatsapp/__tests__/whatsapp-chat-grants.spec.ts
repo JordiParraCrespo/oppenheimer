@@ -5,7 +5,7 @@ import {
 } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,9 @@ import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappChat } from '../domain/whatsapp-message.types';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const clock = new FakeClock(Time.fromDate(NOW));
 
 /**
  * Who may be allowed to talk on a number: nobody until the owner's own number
@@ -49,11 +52,11 @@ function number(options: { confirmed: boolean }): WhatsappAccountEntity {
     hostId: HOST,
     label: 'Spare',
   });
-  linked.report({ state: 'connected', phone: SPARE });
+  linked.report({ state: 'connected', phone: SPARE }, NOW);
   if (options.confirmed) {
-    const sent = linked.nameOwner(OWNER, new Date());
+    const sent = linked.nameOwner(OWNER, NOW);
     if (!sent) throw new Error('the owner could not be named');
-    linked.confirmOwner(sent.code, new Date());
+    linked.confirmOwner(sent.code, NOW);
   }
   return linked;
 }
@@ -102,7 +105,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
     rows,
     grants,
     allow: (wanted: string, props: { botId?: string | null; scope?: AccessScope } = {}) =>
-      new AllowWhatsappChatCommandHandler(resolver, grants, queryBus).execute(
+      new AllowWhatsappChatCommandHandler(resolver, grants, queryBus, clock).execute(
         new AllowWhatsappChatCommand({
           scope: props.scope ?? scopeOf(),
           accountId: account.id,

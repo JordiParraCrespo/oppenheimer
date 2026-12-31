@@ -54,6 +54,7 @@ const AFTER_TIME = [
   'loggedStack',
   'namedCatalogErrors',
   'namedErrorClass',
+  'rootCauseOf',
   'secretBucket',
   'untilAborted',
 ];

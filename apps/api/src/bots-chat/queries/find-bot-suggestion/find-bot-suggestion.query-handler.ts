@@ -32,7 +32,7 @@ export class FindBotSuggestionQueryHandler
 
   async execute({ scope, botId }: FindBotSuggestionQuery): Promise<string | null> {
     const bot = await this.lookup.bot(scope, botId);
-    if (await this.turns.findRunningIn(bot.organizationId, bot.id)) return null;
+    if ((await this.turns.findRunningIn(bot.organizationId, bot.id)).isSome()) return null;
     // The console chat's own conversation: a channel's (Telegram, WhatsApp) is another person's.
     const recent = await this.messages.findConversation(scope, bot.id, BOT_SUGGESTION_READ_MAX);
     const anchor = suggestionAnchor(recent);

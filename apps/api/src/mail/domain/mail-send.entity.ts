@@ -29,7 +29,8 @@ export interface MailSendProps {
   scheduledFor: Date | null;
   /**
    * The message a scheduled send goes out as, kept until it is sent: nobody
-   * plans it again when its time comes. Null once sent, and for one sent at once.
+   * plans it again when its time comes. Null once Gmail was asked and what became
+   * of it is saved, once it is cancelled or past the daily cap, and for one sent at once.
    */
   plan: MailPlan | null;
 }
@@ -134,6 +135,18 @@ export class MailSendEntity extends AggregateRoot<MailSendProps> {
     this.props.gmailMessageId = gmailMessageId;
     this.props.gmailThreadId = gmailThreadId;
     this.props.sentAt = at;
+    this.setUpdatedAt(at);
+  }
+
+  /**
+   * Gmail never said what became of it, so it may have gone: it stays
+   * `sending`, which the day's cap counts, and it is not sent again, so the
+   * message is dropped.
+   */
+  unconfirmed(at: Date): void {
+    // The claim moved the row alone: a scheduled send is still `scheduled` here.
+    this.props.status = 'sending';
+    this.props.plan = null;
     this.setUpdatedAt(at);
   }
 

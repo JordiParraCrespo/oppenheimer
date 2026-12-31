@@ -1,4 +1,5 @@
 import type { BotPlanWatchScope } from '@oppenheimer/shared';
+import type { Option } from 'oxide.ts';
 import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 export interface BotSubscriptionRepositoryPort {
@@ -16,7 +17,7 @@ export interface BotSubscriptionRepositoryPort {
   ): Promise<BotSubscriptionEntity | 'full'>;
 
   /** By id alone: the wake's read, whose job carries nothing else it can trust. */
-  findForWake(subscriptionId: string): Promise<BotSubscriptionEntity | null>;
+  findForWake(subscriptionId: string): Promise<Option<BotSubscriptionEntity>>;
   /** The ids of every bot subscription to a session, in the event's workspace. */
   findIdsForSession(organizationId: string, sessionId: string): Promise<string[]>;
   /** The ids of every bot subscription to a pull request, in the event's workspace. */
@@ -80,7 +81,7 @@ export interface BotSubscriptionRepositoryPort {
   /** Every bot stops following a milestone that is gone. How many did. */
   endForMilestone(organizationId: string, milestoneId: string): Promise<number>;
   /** The subscription that asked for this terminal watch, if one still does. */
-  findForTerminalWatch(watchId: string): Promise<BotSubscriptionEntity | null>;
+  findForTerminalWatch(watchId: string): Promise<Option<BotSubscriptionEntity>>;
   /**
    * Names the terminal watch the subscription follows, resetting its match
    * count; answers the watch it named before, which the caller removes.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import {
   WHATSAPP_ACCOUNTS_MAX,
@@ -41,7 +42,7 @@ describe('whatsapp chats list (integration)', () => {
   const OWNER_OLD_FORM = '551187654321@s.whatsapp.net';
   const NUMBER = '34611000000@s.whatsapp.net';
   const SEEN = 1_100;
-  const base = Date.parse('2026-12-01T12:00:00Z');
+  const base = Time.fromDate(new Date('2026-12-01T12:00:00Z'));
   const pad = (value: number, width: number) => String(value).padStart(width, '0');
 
   interface ModelChat {
@@ -134,7 +135,7 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct' | 'group';
       newest: string | null;
       older: string | null;
-      at: number;
+      at: Time;
     }[] = [];
     for (let i = 0; i < SEEN; i++) {
       const group = i % 5 === 0;
@@ -143,11 +144,17 @@ describe('whatsapp chats list (integration)', () => {
         kind: group ? 'group' : 'direct',
         newest: i % 7 === 0 ? null : `Chat ${i}`,
         older: i % 3 === 0 ? `Old ${i}` : null,
-        at: base - Math.floor(i / 2) * 1000,
+        at: base.subtract(Duration.seconds(Math.floor(i / 2))),
       });
     }
     special.forEach(([chatId, kind, name], at) => {
-      seen.push({ chatId, kind, newest: name, older: null, at: base - (SEEN + at) * 1000 });
+      seen.push({
+        chatId,
+        kind,
+        newest: name,
+        older: null,
+        at: base.subtract(Duration.seconds(SEEN + at)),
+      });
     });
     // Not chats to route: the owner's own, in the form WhatsApp keeps, and the number's.
     seen.push({
@@ -155,15 +162,26 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct',
       newest: 'Me',
       older: null,
-      at: base + 5000,
+      at: base.add(Duration.seconds(5)),
     });
-    seen.push({ chatId: NUMBER, kind: 'direct', newest: 'Spare', older: null, at: base + 6000 });
+    seen.push({
+      chatId: NUMBER,
+      kind: 'direct',
+      newest: 'Spare',
+      older: null,
+      at: base.add(Duration.seconds(6)),
+    });
 
     const rows: [string, 'direct' | 'group', string | null, Date][] = [];
     for (const chat of seen) {
-      rows.push([chat.chatId, chat.kind, chat.newest, new Date(chat.at)]);
+      rows.push([chat.chatId, chat.kind, chat.newest, chat.at.toDate()]);
       if (chat.older)
-        rows.push([chat.chatId, chat.kind, chat.older, new Date(chat.at - 3_600_000)]);
+        rows.push([
+          chat.chatId,
+          chat.kind,
+          chat.older,
+          chat.at.subtract(Duration.hours(1)).toDate(),
+        ]);
     }
     await dataSource.query(
       `INSERT INTO whatsapp_message ("organizationId", "accountId", "externalId", "chatId", "chatKind",
@@ -221,7 +239,7 @@ describe('whatsapp chats list (integration)', () => {
         seen[i]?.kind ?? 'direct',
         null,
         i % 2 ? botA : null,
-        new Date(base),
+        base.toDate(),
       ]);
     }
     for (let i = 13; i < SEEN; i += 26) {
@@ -231,24 +249,18 @@ describe('whatsapp chats list (integration)', () => {
         seen[i]?.kind ?? 'direct',
         null,
         botB,
-        new Date(base),
+        base.toDate(),
       ]);
     }
-    granted.push([known[22]?.[0] as string, 'group', 'Granted known', botB, new Date(base)]);
-    granted.push([
-      known[60]?.[0] as string,
-      'direct',
-      'Granted known person',
-      null,
-      new Date(base),
-    ]);
+    granted.push([known[22]?.[0] as string, 'group', 'Granted known', botB, base.toDate()]);
+    granted.push([known[60]?.[0] as string, 'direct', 'Granted known person', null, base.toDate()]);
     for (let g = 0; g < 15; g++) {
       granted.push([
         `34800${pad(g, 6)}@s.whatsapp.net`,
         g % 4 === 0 ? 'group' : 'direct',
         g % 5 === 0 ? null : `Granted ${g}`,
         g % 3 === 0 ? botB : null,
-        new Date(base - (g === 7 ? 6 : g) * 60_000),
+        base.subtract(Duration.minutes(g === 7 ? 6 : g)).toDate(),
       ]);
     }
     await dataSource.query(
@@ -280,7 +292,7 @@ describe('whatsapp chats list (integration)', () => {
       kind: 'direct' | 'group';
       newest: string | null;
       older: string | null;
-      at: number;
+      at: Time;
     }[],
     known: [string, 'direct' | 'group', string | null][],
     granted: [string, 'direct' | 'group', string | null, string | null, Date][],
@@ -316,7 +328,7 @@ describe('whatsapp chats list (integration)', () => {
         kind: chat.kind,
         name: chat.newest ?? chat.older ?? knownOf.get(chat.chatId)?.name ?? null,
         section: 1,
-        lastAt: chat.at,
+        lastAt: chat.at.toEpochMilliseconds(),
         knownName: null,
         knownKind: null,
         grantedAt: 0,

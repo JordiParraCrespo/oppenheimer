@@ -1,4 +1,5 @@
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { DelayedError, Job } from 'bullmq';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
@@ -48,7 +49,7 @@ describe('BotSummariesProcessor', () => {
   });
 
   it('delays the job until the provider’s reset on a refusal for rate, spending no attempt', async () => {
-    const resetAt = new Date(CALL_AT.getTime() + 5 * 60_000);
+    const resetAt = Time.fromDate(CALL_AT).add(Duration.minutes(5)).toDate();
     const { process, job } = setup(async () => {
       throw new LlmRateLimitError('anthropic', '429 rate limit reached', resetAt);
     });
@@ -62,7 +63,7 @@ describe('BotSummariesProcessor', () => {
     });
     await expect(process()).rejects.toBeInstanceOf(DelayedError);
     const [at] = job.moveToDelayed.mock.calls[0];
-    expect(at).toBe(CALL_AT.getTime() + 60_000);
+    expect(at).toBe(Time.fromDate(CALL_AT).add(Duration.minutes(1)).toEpochMilliseconds());
   });
 
   it('hands any other failure back to the queue’s retries', async () => {

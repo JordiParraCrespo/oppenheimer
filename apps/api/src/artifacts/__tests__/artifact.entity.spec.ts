@@ -13,7 +13,7 @@ describe('ArtifactEntity', () => {
   ])('refuses %s', (_why, title, content) => {
     expect(() =>
       ArtifactEntity.publish('org-1', 'bot-1', { title, format: 'markdown', content }),
-    ).toThrow();
+    ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 
   it('keeps a page with NUL among real words', () => {

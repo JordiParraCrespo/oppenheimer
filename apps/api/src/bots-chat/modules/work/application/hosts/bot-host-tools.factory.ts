@@ -341,7 +341,7 @@ export class BotHostToolsFactory implements BotToolArea {
         );
         const projects = await this.projectNames(context, [session.projectId]);
         const turn = session.latestTurn;
-        const group = session.group();
+        const group = session.group(this.clock.now().toDate());
         const lines = [
           `Session ${session.id} "${session.name}"`,
           `- group: ${group} (${SESSION_GROUP_PHRASES[group]})`,
@@ -583,7 +583,7 @@ export class BotHostToolsFactory implements BotToolArea {
     timeZone: string,
   ): string {
     const lines = describeSessionActivity(events, timeZone);
-    const group = session.group();
+    const group = session.group(this.clock.now().toDate());
     const last = events.at(-1)?.seq ?? input.after_seq ?? null;
     if (!lines.length) {
       return input.after_seq === undefined

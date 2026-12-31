@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * The follow-up tools over their ports: `check_back` keeps a follow-up and
  * stages its first check only once it is stored, reuses one of the same
@@ -12,6 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
+import { None, Option } from 'oxide.ts';
 import {
   botMessageRepositoryFake,
   botStreamFake,
@@ -56,15 +58,15 @@ function setup() {
   const store = new FollowUpStore();
   const openings = new Map<string, BotMessageEntity>();
   const messages = {
-    findOpening: vi.fn<BotMessageRepositoryPort['findOpening']>(
-      async (_organizationId, turnId) => openings.get(turnId) ?? null,
+    findOpening: vi.fn<BotMessageRepositoryPort['findOpening']>(async (_organizationId, turnId) =>
+      Option(openings.get(turnId)),
     ),
   } satisfies Partial<BotMessageRepositoryPort>;
   const turns = {
     findQueuedBySourcePrefix: vi.fn<BotTurnRepositoryPort['findQueuedBySourcePrefix']>(
       async () => [],
     ),
-    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => null),
+    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => None),
     finish: vi.fn<BotTurnRepositoryPort['finish']>(async () => true),
     requestCancel: vi.fn<BotTurnRepositoryPort['requestCancel']>(async () => true),
   } satisfies Partial<BotTurnRepositoryPort>;
@@ -138,7 +140,7 @@ describe('BotCheckBackToolsFactory', () => {
     // nowhere, so a restart forgets it and the person cannot see or stop it.
     it('keeps the follow-up with its condition, rule and deadline, and stages its first check', async () => {
       const { store, promise } = setup();
-      const deadline = new Date(CALL_AT.getTime() + 3 * 60 * 60_000);
+      const deadline = Time.fromDate(CALL_AT).add(Duration.hours(3)).toDate();
       const id = await promise({
         about: ABOUT,
         condition: CONDITION,
@@ -206,8 +208,8 @@ describe('BotCheckBackToolsFactory', () => {
 
     it('refuses a deadline past the day a follow-up lasts, or already gone, and stores nothing', async () => {
       const { store, turn } = setup();
-      const far = new Date(CALL_AT.getTime() + 25 * 60 * 60_000).toISOString();
-      const past = new Date(CALL_AT.getTime() - 60_000).toISOString();
+      const far = Time.fromDate(CALL_AT).add(Duration.hours(25)).toDate().toISOString();
+      const past = Time.fromDate(CALL_AT).subtract(Duration.minutes(1)).toDate().toISOString();
       expect((await turn()('check_back', { about: ABOUT, deadline: far })).isError).toBe(true);
       expect((await turn()('check_back', { about: ABOUT, deadline: past })).isError).toBe(true);
       expect(store.rows.size).toBe(0);

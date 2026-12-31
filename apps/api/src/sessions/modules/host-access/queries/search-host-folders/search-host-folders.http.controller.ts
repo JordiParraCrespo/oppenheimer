@@ -57,6 +57,7 @@ export class SearchHostFoldersHttpController {
   @ApiProblemResponse({ status: 409, description: 'Runner cannot search', code: 'SESSIONS_026' })
   @ApiProblemResponse({ status: 503, description: 'The host is offline', code: 'SESSIONS_027' })
   @ApiProblemResponse({ status: 504, description: 'No answer in time', code: 'SESSIONS_031' })
+  @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async search(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

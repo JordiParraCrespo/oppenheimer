@@ -12,6 +12,8 @@ import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-cha
 import { causeOf } from '../domain/messages/bot-step-cause.policy';
 import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
 
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
+
 /**
  * A Needs input card is decided once: pending moves to
  * approved, denied or expired and never again; only an approved call records
@@ -68,7 +70,7 @@ describe('BotApprovalEntity', () => {
     const approval = pending();
     approval.approve('user-1', NOW);
     approval.clearEvents();
-    expect(() => approval.deny('user-1', NOW)).toThrow();
+    expect(() => approval.deny('user-1', NOW)).toThrow(INVALID);
     expect(approval.domainEvents).toEqual([]);
   });
 
@@ -132,11 +134,11 @@ describe('BotApprovalEntity', () => {
     ]) {
       const approval = pending();
       settle(approval);
-      expect(() => approval.approve('user-2', NOW)).toThrow();
-      expect(() => approval.deny('user-2', NOW)).toThrow();
-      expect(() => approval.expire(NOW)).toThrow();
+      expect(() => approval.approve('user-2', NOW)).toThrow(INVALID);
+      expect(() => approval.deny('user-2', NOW)).toThrow(INVALID);
+      expect(() => approval.expire(NOW)).toThrow(INVALID);
     }
-    expect(() => pending().recordResult('x', false)).toThrow();
+    expect(() => pending().recordResult('x', false)).toThrow(INVALID);
   });
 
   it('remembers the status it was loaded in until a write lands', () => {

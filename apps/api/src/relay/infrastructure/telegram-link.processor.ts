@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Duration } from '@oppenheimer/backend-core';
 import type { TelegramMessagesMessage, TelegramStateMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import { ReceiveTelegramMessagesCommand } from '../../telegram/commands/receive-telegram-messages/receive-telegram-messages.command';
 import { RecordTelegramStateCommand } from '../../telegram/commands/record-telegram-state/record-telegram-state.command';
+import { withinMinute } from './intake-window.util';
 
 /**
  * Intake frames one link may have waiting behind the one being stored. Past
@@ -20,12 +20,10 @@ export const TELEGRAM_INTAKE_QUEUE_MAX = 4;
  */
 export const TELEGRAM_INTAKE_PER_MINUTE = 600;
 
-const MINUTE_MS = Duration.minutes(1).toMilliseconds();
-
 interface LinkIntake {
   tail: Promise<void>;
   waiting: number;
-  /** When each message of the last minute was taken, oldest first. */
+  /** When each message of the last minute was taken, on the monotonic clock, oldest first. */
   taken: number[];
 }
 
@@ -55,9 +53,9 @@ export class TelegramLinkProcessor {
     );
   }
 
-  onMessages(link: RunnerLink, message: TelegramMessagesMessage, now = Date.now()): Promise<void> {
+  onMessages(link: RunnerLink, message: TelegramMessagesMessage): Promise<void> {
     const intake = this.intakeOf(link);
-    if (intake.waiting >= TELEGRAM_INTAKE_QUEUE_MAX || !this.admit(intake, message, now)) {
+    if (intake.waiting >= TELEGRAM_INTAKE_QUEUE_MAX || !this.admit(intake, message)) {
       this.logger.warn({
         message: 'Telegram intake over its bound; the frame waits on the host',
         hostId: link.hostId,
@@ -83,10 +81,9 @@ export class TelegramLinkProcessor {
   }
 
   /** Takes the frame's messages from the minute's allowance, or none of them. */
-  private admit(intake: LinkIntake, message: TelegramMessagesMessage, now: number): boolean {
-    while (intake.taken.length > 0 && (intake.taken[0] ?? now) <= now - MINUTE_MS) {
-      intake.taken.shift();
-    }
+  private admit(intake: LinkIntake, message: TelegramMessagesMessage): boolean {
+    const now = performance.now();
+    intake.taken = withinMinute(intake.taken, now);
     if (intake.taken.length + message.messages.length > TELEGRAM_INTAKE_PER_MINUTE) return false;
     for (const _ of message.messages) intake.taken.push(now);
     return true;

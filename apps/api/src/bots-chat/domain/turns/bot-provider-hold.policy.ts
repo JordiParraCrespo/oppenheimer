@@ -47,7 +47,7 @@ export type LastProviderTurn = Pick<BotTurnEntity, 'status' | 'failure' | 'ended
 /**
  * Whether the turn ends without running, held by the provider's refusal of the
  * account. A refusal for credit holds nothing while the provider has another
- * key not marked spent (`keyLeft`): the next turn runs on it.
+ * key not marked spent that this server can open (`keyLeft`): the next turn runs on it.
  */
 export function heldByProvider(
   turn: Pick<BotTurnEntity, 'origin'>,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Duration } from '@oppenheimer/backend-core';
 import {
   attachmentName,
   BOT_ATTACHMENT_SEND_WINDOW_MS,
@@ -6,6 +7,8 @@ import {
   BotAttachmentEntity,
 } from '../domain/messages/bot-attachment.entity';
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+
+const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 /**
  * A chat image and the message that carries it: who may send an upload, what
@@ -45,13 +48,15 @@ function message(props: Partial<Parameters<typeof BotMessageEntity.createNew>[0]
 
 describe('BotAttachmentEntity', () => {
   it('closes the send window an hour before the sweep may delete an image', () => {
-    expect(BOT_ATTACHMENT_UNSENT_TTL_MS - BOT_ATTACHMENT_SEND_WINDOW_MS).toBe(60 * 60 * 1000);
+    expect(BOT_ATTACHMENT_UNSENT_TTL_MS - BOT_ATTACHMENT_SEND_WINDOW_MS).toBe(
+      Duration.hours(1).toMilliseconds(),
+    );
   });
 
   it('refuses a type a bot does not read and an image past the limit', () => {
-    expect(() => upload({ mimeType: 'image/svg+xml' as never })).toThrow();
-    expect(() => upload({ sizeBytes: 5 * 1024 * 1024 + 1 })).toThrow();
-    expect(() => upload({ sizeBytes: 0 })).toThrow();
+    expect(() => upload({ mimeType: 'image/svg+xml' as never })).toThrow(INVALID);
+    expect(() => upload({ sizeBytes: 5 * 1024 * 1024 + 1 })).toThrow(INVALID);
+    expect(() => upload({ sizeBytes: 0 })).toThrow(INVALID);
   });
 
   it('keeps a name’s last path segment, without control characters', () => {
@@ -73,7 +78,12 @@ describe('BotMessageEntity with images', () => {
   });
 
   it('still refuses a message of yours with neither words nor images', () => {
-    expect(() => message({})).toThrow('A message says something');
+    expect(() => message({})).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('A message says something'),
+      }),
+    );
   });
 
   it('takes images the bot showed on its own message, never on an activity line, and no more than four', () => {
@@ -83,7 +93,7 @@ describe('BotMessageEntity with images', () => {
     ]);
     expect(() =>
       message({ role: 'activity', content: '', steps: [], attachments: [image] }),
-    ).toThrow();
-    expect(() => message({ attachments: [1, 2, 3, 4, 5].map(() => image) })).toThrow();
+    ).toThrow(INVALID);
+    expect(() => message({ attachments: [1, 2, 3, 4, 5].map(() => image) })).toThrow(INVALID);
   });
 });

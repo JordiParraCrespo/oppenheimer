@@ -83,13 +83,13 @@ export class FlagSegmentEntity extends AggregateRoot<FlagSegmentProps> {
     return { key: this.props.key, conditions: this.props.conditions };
   }
 
-  update(props: UpdateFlagSegmentProps, change: FlagChange): void {
+  update(props: UpdateFlagSegmentProps, change: FlagChange, now: Date): void {
     const before = this.snapshot();
     if (props.name !== undefined) this.props.name = props.name;
     if (props.description !== undefined) this.props.description = props.description;
     if (props.conditions !== undefined) this.props.conditions = props.conditions;
     this.props.updatedBy = change.actorId;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     this.record('segment_updated', change, before);
   }

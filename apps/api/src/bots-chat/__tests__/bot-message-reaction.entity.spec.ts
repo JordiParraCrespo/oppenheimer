@@ -30,7 +30,12 @@ describe('BotMessageEntity.react', () => {
   it('refuses anything that is not one emoji', () => {
     const message = line({ role: 'user', content: 'hi' });
     for (const text of ['ok', '👍👍', '👍 ', '']) {
-      expect(() => message.react(text)).toThrow('A reaction is one emoji');
+      expect(() => message.react(text)).toThrow(
+        expect.objectContaining({
+          code: 'GENERIC.ARGUMENT_INVALID',
+          message: expect.stringContaining('A reaction is one emoji'),
+        }),
+      );
     }
     expect(message.reaction).toBeNull();
   });
@@ -38,7 +43,12 @@ describe('BotMessageEntity.react', () => {
   it('refuses a reaction on an activity line', () => {
     const activity = line({ role: 'activity', content: '' });
     expect(activity.reactable).toBe(false);
-    expect(() => activity.react('👍')).toThrow('takes a reaction');
+    expect(() => activity.react('👍')).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('takes a reaction'),
+      }),
+    );
   });
 });
 
@@ -59,7 +69,12 @@ describe('BotMessageEntity.reactAsBot', () => {
 
   it('refuses a bot reaction on its own words', () => {
     const reply = line({});
-    expect(() => reply.reactAsBot('👍')).toThrow('only to a message of yours');
+    expect(() => reply.reactAsBot('👍')).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringContaining('only to a message of yours'),
+      }),
+    );
     expect(reply.botReaction).toBeNull();
   });
 });

@@ -305,7 +305,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
     return this.pendingPlacement;
   }
 
-  edit(changes: BotEdit): void {
+  edit(changes: BotEdit, now: Date): void {
     const { props, edited } = this;
     if (changes.name !== undefined) {
       props.name = changes.name.trim();
@@ -357,7 +357,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
       Object.assign(props, resolveBotEngine(props, changes));
       edited.add('provider').add('model').add('effort');
     }
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

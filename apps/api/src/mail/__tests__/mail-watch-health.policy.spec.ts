@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { watchFailureOf, watchStateOf } from '../domain/mail-watch.policy';
 
 /**
@@ -7,7 +8,8 @@ import { watchFailureOf, watchStateOf } from '../domain/mail-watch.policy';
  * nothing reads as "nothing changed" when nobody could look.
  */
 const NOW = new Date('2026-11-29T12:00:00Z');
-const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000);
+const at = (minutesAgo: number) =>
+  Time.fromDate(NOW).subtract(Duration.minutes(minutesAgo)).toDate();
 const check = (over: Partial<Parameters<typeof watchStateOf>[1] & object> = {}) => ({
   checkedAt: null,
   failedAt: null,

@@ -5,10 +5,10 @@ import {
 } from './telegram-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, systemClock } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_RETENTION_DAYS, TELEGRAM_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { ReceiveTelegramMessagesCommand } from '../commands/receive-telegram-messages/receive-telegram-messages.command';
 import { ReceiveTelegramMessagesCommandHandler } from '../commands/receive-telegram-messages/receive-telegram-messages.command-handler';
@@ -35,6 +35,8 @@ const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
 const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
 const CHAT = '123456789';
 
+const LINKED_AT = new Date('2026-01-01T09:00:00.000Z');
+
 const scope: AccessScope = {
   userId: USER,
   organizationId: ORG,
@@ -43,21 +45,18 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 /**
- * Stops the system clock at `iso`, as `Date.now()` reads it, with the process
- * in `timeZone`: in UTC a calendar day is always 24 hours, so a DST zone is
- * what tells elapsed days from calendar ones.
+ * A clock standing at `iso`, with the process in `timeZone`: in UTC a calendar
+ * day is always 24 hours, so a DST zone is what tells elapsed days from
+ * calendar ones.
  */
-function freezeAt(iso: string, timeZone: string): void {
+function clockAt(iso: string, timeZone: string): FakeClock {
   vi.stubEnv('TZ', timeZone);
-  vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
+  return new FakeClock(Time.fromDate(new Date(iso)));
 }
 
-const shift = (iso: string, ms: number) => new Date(new Date(iso).getTime() + ms);
+const shift = (iso: string, ms: number) =>
+  Time.fromDate(new Date(iso)).add(Duration.milliseconds(ms)).toDate();
 
 function connectedAccount(): TelegramAccountEntity {
   const account = TelegramAccountEntity.link({
@@ -66,7 +65,10 @@ function connectedAccount(): TelegramAccountEntity {
     hostId: HOST,
     label: 'Shop',
   });
-  account.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+  account.report(
+    { state: 'connected', botId: '7012345678', username: 'shop_helper_bot' },
+    LINKED_AT,
+  );
   return account;
 }
 
@@ -132,6 +134,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
       accountsHolding(account),
       messages.port,
       device,
+      clockAt(NOW, ZONE),
     );
     const run = handler.execute(
       new SendTelegramMessageCommand({
@@ -151,7 +154,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
     Array.from({ length: count }, (_, index) => shift(CUTOFF, index * 1000));
 
   it('counts from exactly 24 elapsed hours back across a DST start, not the calendar day', async () => {
-    freezeAt(NOW, ZONE);
     const { run, messages } = send([]);
 
     await run;
@@ -162,7 +164,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`sends at ${TELEGRAM_SENDS_PER_DAY - 1} sends in the window, and the one a millisecond older does not count`, async () => {
-    freezeAt(NOW, ZONE);
     const { run, messages, device } = send([
       shift(CUTOFF, -1),
       ...inWindow(TELEGRAM_SENDS_PER_DAY - 1),
@@ -174,7 +175,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`refuses with TELEGRAM_009 at ${TELEGRAM_SENDS_PER_DAY}, the oldest sitting on the cutoff, and sends nothing`, async () => {
-    freezeAt(NOW, ZONE);
     const { run, messages, device } = send(inWindow(TELEGRAM_SENDS_PER_DAY));
 
     expect(await codeOf(run)).toBe('TELEGRAM_009');
@@ -183,7 +183,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`refuses with TELEGRAM_009 above ${TELEGRAM_SENDS_PER_DAY} and sends nothing`, async () => {
-    freezeAt(NOW, ZONE);
     const { run, messages, device } = send(inWindow(TELEGRAM_SENDS_PER_DAY + 1));
 
     expect(await codeOf(run)).toBe('TELEGRAM_009');
@@ -209,14 +208,12 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
       accountsHolding(connectedAccount()),
       messages.port,
       answers,
-      systemClock,
+      clockAt(NOW, ZONE),
     ).execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [] }));
     return messages;
   }
 
   it(`prunes from exactly ${TELEGRAM_RETENTION_DAYS} × 24 elapsed hours back across DST`, async () => {
-    freezeAt(NOW, ZONE);
-
     const messages = await receive([]);
 
     const before = vi.mocked(messages.port.pruneBefore).mock.calls[0]?.[1];
@@ -225,7 +222,6 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   });
 
   it('deletes the message a millisecond past retention and keeps the one exactly on the cutoff', async () => {
-    freezeAt(NOW, ZONE);
     const older = shift(CUTOFF, -1);
     const onCutoff = shift(CUTOFF, 0);
     const newer = shift(CUTOFF, 1);

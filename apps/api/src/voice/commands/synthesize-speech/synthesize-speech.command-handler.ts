@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { VoiceSynthesisResolver } from '../../application/synthesis/voice-synthesis.resolver';
 import {
   VoiceSynthesisTextInvalidError,
@@ -29,6 +30,7 @@ export class SynthesizeSpeechCommandHandler
   constructor(
     private readonly speech: VoiceSynthesisResolver,
     @Inject(VOICE_SETTINGS_REPOSITORY) private readonly settings: VoiceSettingsRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SynthesizeSpeechCommand): Promise<SpokenAudio> {
@@ -44,7 +46,7 @@ export class SynthesizeSpeechCommandHandler
     const { audio: data, seconds } = await this.speech.speak(
       command.organizationId,
       text,
-      new Date(),
+      this.clock.now().toDate(),
       {
         provider: settings.synthesisProvider,
         model: settings.synthesisModel,

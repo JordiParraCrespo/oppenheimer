@@ -1,3 +1,4 @@
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import Redis from 'ioredis';
 import { useTestRedis } from '../../__tests__/integration-services';
 
@@ -25,9 +26,12 @@ import { BetterAuthSessionCacheAdapter } from '../infrastructure/better-auth-ses
  * `session-cache.integration.spec.ts`'s.
  */
 describe('A session copy refreshed while it changes (integration)', () => {
-  const HOUR = 60 * 60_000;
-  const adapter = new BetterAuthSessionCacheAdapter();
-  const session = { id: 's-1', token: 'token-1', expiresAt: new Date(Date.now() + HOUR) };
+  const adapter = new BetterAuthSessionCacheAdapter(systemClock);
+  const session = {
+    id: 's-1',
+    token: 'token-1',
+    expiresAt: Time.now().add(Duration.hours(1)).toDate(),
+  };
   const copyOf = (user: object) => JSON.stringify({ session, user });
   const cachedUser = async () => {
     const copy = await sessionStore.get(session.token);

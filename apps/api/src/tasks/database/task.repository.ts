@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { foreignKeyViolationOf, OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
-import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
+import { DONE_TASK_STATUS, type TaskEntity, type TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
 import { TaskResource } from '../tasks.resource';
 import { PlanEventMapper } from './plan-event.mapper';
@@ -60,6 +61,7 @@ export class TaskRepository
     private readonly mapper: TaskMapper,
     private readonly events: PlanEventMapper,
     private readonly outbox: OutboxService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -176,15 +178,15 @@ export class TaskRepository
     today: string,
   ): Promise<TaskCounts> {
     const query = this.filteredQuery(scope, filter)
-      .select(`count(*) FILTER (WHERE task.status <> 'done')::int`, 'open')
+      .select('count(*) FILTER (WHERE task.status <> :doneStatus)::int', 'open')
       .addSelect(`count(*) FILTER (WHERE task.status = 'doing')::int`, 'doing')
-      .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
+      .addSelect('count(*) FILTER (WHERE task.status = :doneStatus)::int', 'done')
       // A date column compared with the reader's day: due that day is not overdue.
       .addSelect(
-        `count(*) FILTER (WHERE task.status <> 'done' AND task.dueDate < CAST(:today AS date))::int`,
+        'count(*) FILTER (WHERE task.status <> :doneStatus AND task.dueDate < CAST(:today AS date))::int',
         'overdue',
       )
-      .setParameter('today', today);
+      .setParameters({ today, doneStatus: DONE_TASK_STATUS });
     const row = await query.getRawOne<TaskCounts>();
     return {
       open: row?.open ?? 0,
@@ -216,7 +218,8 @@ export class TaskRepository
   async insert(task: TaskEntity, placement: TaskPlacement): Promise<TaskInsertOutcome> {
     try {
       const outcome = await this.placing(task, async (manager) => {
-        task.place(placement.status, await this.rankFor(manager, task, placement), new Date());
+        const rank = await this.rankFor(manager, task, placement);
+        task.place(placement.status, rank, this.clock.now().toDate());
         await manager.getRepository(TaskOrmEntity).insert(this.mapper.toPersistence(task));
       });
       return outcome === 'version-conflict' ? 'placed' : outcome;
@@ -270,13 +273,14 @@ export class TaskRepository
 
   move(task: TaskEntity, placement: TaskPlacement): Promise<TaskMoveOutcome> {
     return this.placing(task, async (manager) => {
-      task.place(placement.status, await this.rankFor(manager, task, placement), new Date());
+      const rank = await this.rankFor(manager, task, placement);
+      task.place(placement.status, rank, this.clock.now().toDate());
       await this.writePlace(manager, task);
     });
   }
 
   async delete(task: TaskEntity): Promise<TaskWriteOutcome> {
-    task.remove();
+    task.remove(this.clock.now().toDate());
     return this.writing(task, async (manager) => {
       const query = manager
         .createQueryBuilder()
@@ -308,6 +312,7 @@ export class TaskRepository
             [task.id, task.organizationId],
           );
           if (!locked) return;
+          const now = this.clock.now().toDate();
           task.syncPlace(locked.status, locked.rank, task.updatedAt);
           await manager
             .createQueryBuilder()
@@ -318,12 +323,12 @@ export class TaskRepository
             .execute();
           if (task.startsWorkOnAttach(seenStatus)) {
             const placement: TaskPlacement = { status: 'doing', after: { kind: 'first' } };
-            task.place('doing', await this.rankFor(manager, task, placement), new Date());
+            task.place('doing', await this.rankFor(manager, task, placement), now);
             await this.writePlace(manager, task, triaged(task));
           } else {
             await this.writeRow(manager, task, triaged(task));
           }
-          task.attach(link);
+          task.attach(link, now);
           await this.logAndStage(manager, task);
         }),
       );

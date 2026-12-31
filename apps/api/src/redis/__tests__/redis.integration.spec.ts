@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { RedisHealthIndicator } from '../../health/infrastructure/redis-health.adapter';
@@ -56,13 +57,18 @@ describe('Redis (integration)', () => {
 
   it('keeps the larger of two pauses, so a shorter one can never cut another short', async () => {
     const cache = app.get(CacheService);
-    const later = Date.now() + 60_000;
+    const inAMinute = Time.now().add(Duration.minutes(1));
+    const later = inAMinute.toEpochMilliseconds();
 
     await expect(cache.setMax('upstream:pause:github:installation:1', later, 60)).resolves.toBe(
       later,
     );
     await expect(
-      cache.setMax('upstream:pause:github:installation:1', later - 59_000, 1),
+      cache.setMax(
+        'upstream:pause:github:installation:1',
+        inAMinute.subtract(Duration.seconds(59)).toEpochMilliseconds(),
+        1,
+      ),
     ).resolves.toBe(later);
 
     await expect(cache.get('upstream:pause:github:installation:1')).resolves.toBe(later);

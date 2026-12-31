@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatgptAuthRefusedError } from '../infrastructure/chatgpt-auth.port';
 import { OpenAiChatgptAuthAdapter } from '../infrastructure/openai-chatgpt-auth.adapter';
+import { CLOCK } from './bot-clock.spec-support';
 
 /**
  * The ChatGPT device sign-in against a `fetch` double, as the Codex CLI runs
@@ -41,7 +42,7 @@ describe('OpenAiChatgptAuthAdapter', () => {
       );
     vi.stubGlobal('fetch', fetch);
 
-    await expect(new OpenAiChatgptAuthAdapter().requestDeviceCode()).resolves.toEqual({
+    await expect(new OpenAiChatgptAuthAdapter(CLOCK).requestDeviceCode()).resolves.toEqual({
       ...CODE,
       verificationUrl: 'https://auth.openai.com/codex/device',
       intervalSeconds: 7,
@@ -53,7 +54,7 @@ describe('OpenAiChatgptAuthAdapter', () => {
 
   it.each([403, 404])('reads a %s from the poll as not approved yet', async (status) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json(status, { error: 'pending' })));
-    await expect(new OpenAiChatgptAuthAdapter().pollDeviceCode(CODE)).resolves.toEqual({
+    await expect(new OpenAiChatgptAuthAdapter(CLOCK).pollDeviceCode(CODE)).resolves.toEqual({
       status: 'pending',
     });
   });
@@ -71,10 +72,15 @@ describe('OpenAiChatgptAuthAdapter', () => {
       .mockResolvedValueOnce(TOKENS());
     vi.stubGlobal('fetch', fetch);
 
-    const poll = await new OpenAiChatgptAuthAdapter().pollDeviceCode(CODE);
+    const poll = await new OpenAiChatgptAuthAdapter(CLOCK).pollDeviceCode(CODE);
     expect(poll).toMatchObject({
       status: 'authorized',
-      tokens: { refreshToken: 'refresh-next', accountId: 'account-placeholder' },
+      tokens: {
+        refreshToken: 'refresh-next',
+        accountId: 'account-placeholder',
+        // `expires_in: 3600`, from the clock's instant.
+        expiresAt: new Date('2026-12-02T11:00:00.000Z'),
+      },
     });
     const [url, init] = fetch.mock.calls[1];
     expect(url).toBe('https://auth.openai.com/oauth/token');
@@ -95,7 +101,7 @@ describe('OpenAiChatgptAuthAdapter', () => {
         .mockResolvedValueOnce(json(401, { error: 'invalid_grant' }))
         .mockResolvedValueOnce(json(503, {})),
     );
-    const adapter = new OpenAiChatgptAuthAdapter();
+    const adapter = new OpenAiChatgptAuthAdapter(CLOCK);
     await expect(adapter.refresh('refresh-spent')).rejects.toBeInstanceOf(ChatgptAuthRefusedError);
     await expect(adapter.refresh('refresh-spent')).rejects.toMatchObject({ code: 'BOTS_020' });
   });
@@ -104,7 +110,9 @@ describe('OpenAiChatgptAuthAdapter', () => {
   it('says only that ChatGPT could not be reached, and keeps why as the cause', async () => {
     const failure = new TypeError('connect failed for refresh-secret');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
-    await expect(new OpenAiChatgptAuthAdapter().refresh('refresh-secret')).rejects.toMatchObject({
+    await expect(
+      new OpenAiChatgptAuthAdapter(CLOCK).refresh('refresh-secret'),
+    ).rejects.toMatchObject({
       code: 'BOTS_020',
       detail: 'ChatGPT could not be reached',
       cause: failure,
@@ -120,7 +128,7 @@ describe('OpenAiChatgptAuthAdapter', () => {
           json(200, { access_token: 'opaque', refresh_token: 'r', expires_in: 60 }),
         ),
     );
-    await expect(new OpenAiChatgptAuthAdapter().refresh('refresh')).rejects.toMatchObject({
+    await expect(new OpenAiChatgptAuthAdapter(CLOCK).refresh('refresh')).rejects.toMatchObject({
       code: 'BOTS_020',
     });
   });
@@ -130,7 +138,7 @@ describe('OpenAiChatgptAuthAdapter', () => {
       .fn()
       .mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'retry-after': '60' } }));
     vi.stubGlobal('fetch', fetch);
-    const adapter = new OpenAiChatgptAuthAdapter();
+    const adapter = new OpenAiChatgptAuthAdapter(CLOCK);
 
     await expect(adapter.requestDeviceCode()).rejects.toMatchObject({ code: 'BOTS_019' });
     await expect(adapter.pollDeviceCode(CODE)).rejects.toMatchObject({ code: 'BOTS_019' });

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import {
@@ -10,6 +11,8 @@ import type { SlackSealerPort } from '../../../infrastructure/slack-sealer.port'
 import type { SlackChannelInfo, SlackWebApiPort } from '../../../infrastructure/slack-web-api.port';
 import { CheckSlackChannelsQuery } from '../check-slack-channels.query';
 import { CheckSlackChannelsQueryHandler } from '../check-slack-channels.query-handler';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 /**
  * Whether a bot's Slack app can read the channels a routine watches, the one
@@ -25,6 +28,17 @@ const sealer: SlackSealerPort = {
   isConfigured: () => true,
   seal: (plain) => Buffer.from(`sealed:${plain}`),
   open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
+};
+
+/** A server whose key was taken away after the app was connected. */
+const keyless: SlackSealerPort = { ...sealer, isConfigured: () => false };
+
+/** A server whose key was replaced: it opens nothing the old one sealed. */
+const rekeyed: SlackSealerPort = {
+  ...sealer,
+  open: () => {
+    throw new Error('Sealed under another key');
+  },
 };
 
 function app(organizationId = ORG): SlackAccountEntity {
@@ -50,13 +64,17 @@ function channelInfo(overrides: Partial<SlackChannelInfo> = {}): SlackChannelInf
   };
 }
 
-function handlerWith(account: SlackAccountEntity | null, channel: SlackWebApiPort['channel']) {
+function handlerWith(
+  account: SlackAccountEntity | null,
+  channel: SlackWebApiPort['channel'],
+  opener = sealer,
+) {
   const accounts = slackAccountRepositoryFake({
     findByBotForSystem: vi.fn(async () => (account ? Some(account) : None)),
   });
   const slack = slackWebApiFake({ channel: vi.fn(channel) });
   const query = (channels: string[]) =>
-    new CheckSlackChannelsQueryHandler(accounts, sealer, slack).execute(
+    new CheckSlackChannelsQueryHandler(accounts, opener, slack).execute(
       new CheckSlackChannelsQuery({ organizationId: ORG, botId: 'bot-1', channels }),
     );
   return { query, slack };
@@ -100,7 +118,8 @@ describe('CheckSlackChannelsQueryHandler', () => {
     const scopes = handlerWith(account, async () => {
       throw refusal('missing_scope');
     });
-    expect((await scopes.query(['C0ALERTS'])).channels[0].access).toBe('missing_scope');
+    const lacking = { channel: 'C0ALERTS', name: null, access: 'missing_scope' };
+    expect((await scopes.query(['C0ALERTS'])).channels).toEqual([lacking]);
     const revoked = handlerWith(account, async () => {
       throw refusal('token_revoked');
     });
@@ -109,19 +128,58 @@ describe('CheckSlackChannelsQueryHandler', () => {
     expect(account.isConnected).toBe(true);
   });
 
-  it('asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one', async () => {
-    const revokedApp = app();
-    revokedApp.revoke('token_revoked');
-    for (const [account, access] of [
-      [null, 'no_app'],
-      [app('org-2'), 'no_app'],
-      [revokedApp, 'revoked'],
-    ] as const) {
-      const { query, slack } = handlerWith(account, async () => channelInfo());
-      const check = await query(['C0ALERTS']);
-      expect(check.channels).toEqual([{ channel: 'C0ALERTS', name: null, access }]);
-      expect(slack.channel).not.toHaveBeenCalled();
-    }
+  it.each([
+    ['on a server with a key', sealer],
+    ['on one with none', keyless],
+  ])(
+    'asks Slack nothing for a bot with no app, another workspace’s app, or a revoked one, %s',
+    async (_, opener) => {
+      const revokedApp = app();
+      revokedApp.revoke('token_revoked', NOW);
+      for (const [account, access] of [
+        [null, 'no_app'],
+        [app('org-2'), 'no_app'],
+        [revokedApp, 'revoked'],
+      ] as const) {
+        const { query, slack } = handlerWith(account, async () => channelInfo(), opener);
+        const check = await query(['C0ALERTS']);
+        expect(check.channels).toEqual([{ channel: 'C0ALERTS', name: null, access }]);
+        expect(slack.channel).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  // What breaks it: an internal error for a server whose key was taken away or replaced.
+  it.each([
+    ['Slack is not configured on a server with no key', keyless, 'NOT_CONFIGURED'],
+    ['the app is not connected on a server whose key was replaced', rekeyed, 'ACCOUNT_NOT_FOUND'],
+  ] as const)('says that %s, asking nothing', async (_, opener, refusal) => {
+    const account = app();
+    const { query, slack } = handlerWith(account, async () => channelInfo(), opener);
+    await expect(query(['C0ALERTS'])).rejects.toMatchObject({ code: SlackErrors[refusal].code });
+    expect(slack.channel).not.toHaveBeenCalled();
+    expect(account.isConnected).toBe(true);
+  });
+
+  it('says to connect the app again, and logs which one did not open and why, never its token', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const account = app();
+    const { query } = handlerWith(account, async () => channelInfo(), rekeyed);
+
+    await expect(query(['C0ALERTS'])).rejects.toMatchObject({
+      detail: expect.stringContaining('connect it again'),
+    });
+    expect(warn.mock.calls).toEqual([
+      [
+        {
+          message: 'A Slack secret could not be opened; the app must be connected again',
+          accountId: account.id,
+          botId: 'bot-1',
+          reason: 'Sealed under another key',
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 
   it('lets Slack being down surface as itself, for the save to answer or the run to retry', async () => {

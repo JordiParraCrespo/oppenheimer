@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  ArgumentInvalidException,
-  OutboxMessageSchema,
-  OutboxService,
-} from '@oppenheimer/backend-ddd';
+import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { INBOX_REPORT_STATUSES, type InboxReportStatus } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -63,7 +59,9 @@ describe('inbox reports cursor (integration)', () => {
     async (key) => {
       for (const status of INBOX_REPORT_STATUSES) {
         const forged = encodeInboxReportCursor(status, { key, id: randomUUID() });
-        await expect(page(status, 2, forged)).rejects.toBeInstanceOf(ArgumentInvalidException);
+        await expect(page(status, 2, forged)).rejects.toMatchObject({
+          code: 'GENERIC.ARGUMENT_INVALID',
+        });
       }
     },
   );

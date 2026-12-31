@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { TELEGRAM_ACCOUNTS_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
@@ -22,6 +23,7 @@ export class TelegramHostAccountResolver {
   constructor(
     @Inject(TELEGRAM_ACCOUNT_REPOSITORY)
     private readonly accounts: TelegramAccountRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -67,7 +69,7 @@ export class TelegramHostAccountResolver {
       throw new TelegramHostTakenError();
     }
     const statusBefore = account.status;
-    account.reconnect(label);
+    account.reconnect(label, this.clock.now().toDate());
     await this.accounts.saveReconnect(account);
     return { account, statusBefore };
   }

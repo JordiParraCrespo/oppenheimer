@@ -22,6 +22,8 @@ import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port'
 import { FindGoogleCalendarEventsCommand } from '../find-google-calendar-events.command';
 import { FindGoogleCalendarEventsCommandHandler } from '../find-google-calendar-events.command-handler';
 
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+
 /**
  * Every account read at once, each failing on its own. What breaks if this
  * regresses: one revoked or unreachable account blanks the whole Google layer,
@@ -171,7 +173,7 @@ describe('FindGoogleCalendarEventsCommandHandler', () => {
 
   it('does not ask Google for an account already revoked', async () => {
     const gone = account('gone');
-    gone.revoke();
+    gone.revoke(NOW);
     const { connections, provider, read } = build([gone], async () => ({
       events: [],
       account: null,

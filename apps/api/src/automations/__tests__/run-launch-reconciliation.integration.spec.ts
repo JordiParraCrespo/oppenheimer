@@ -173,6 +173,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
         dataSource,
         new WorkSessionMapper(),
         outbox,
+        systemClock,
       ),
       {
         launch: (...asked) => cloud.launch(...asked),
@@ -182,6 +183,7 @@ describe('a cloud launch whose acknowledgement was lost (integration)', () => {
       },
       plan,
       sessionNamingResolverFake({ propose: async () => null, record: async () => undefined }),
+      systemClock,
     );
     const targets = new AutomationRunTargetRegistry();
     targets.registerAll([

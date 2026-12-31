@@ -1,4 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
 import type {
@@ -65,12 +67,14 @@ function build(
     pins?: { githubRepoId: number; tokenId: string }[];
     inspect?: GithubTokensPort['inspect'];
     configured?: boolean;
+    /** The tokens sealed under a key the server no longer has. */
+    unopenable?: string[];
   } = {},
 ) {
   const store = githubTokenRepositoryFake({
     findOwn: vi.fn().mockResolvedValue(options.tokens ?? []),
-    findOneOwn: vi.fn(
-      async (_userId: string, id: string) => options.tokens?.find((t) => t.id === id) ?? null,
+    findOneOwn: vi.fn(async (_userId: string, id: string) =>
+      Option(options.tokens?.find((t) => t.id === id)),
     ),
     insert: vi.fn().mockResolvedValue({ id: 'new-token' }),
     relabel: vi.fn(),
@@ -85,7 +89,11 @@ function build(
   const sealer: UserTokenSealerPort = {
     isConfigured: () => options.configured ?? true,
     seal: (plaintext) => Buffer.from(`sealed:${plaintext}`),
-    open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
+    open: (sealed) => {
+      const secret = sealed.toString().replace(/^sealed:/, '');
+      if (options.unopenable?.includes(secret)) throw new Error('Sealed under another key');
+      return secret;
+    },
   };
   const clock = new FakeClock(Time.fromDate(NOW));
   return {
@@ -152,6 +160,23 @@ describe('checking a token again', () => {
 
     await expect(resolver.recheck('ana', 't1', NOW)).rejects.toMatchObject({ code: 'GITHUB_018' });
     expect(store.recordRefusal).toHaveBeenCalledWith('ana', 't1', NOW);
+    expect(store.recordCheck).not.toHaveBeenCalled();
+  });
+
+  // GITHUB_USER_TOKEN_KEY was replaced: checking the token again was a 500 that said nothing.
+  // Nothing is marked: the old key may come back, and GitHub refused nothing.
+  it('answers GITHUB_018 for a token it cannot open, asking GitHub and writing nothing', async () => {
+    const { resolver, store, github } = build({
+      tokens: [record('t1', [repository(7, 'acme-labs/billing')])],
+      unopenable: ['t1'],
+    });
+
+    await expect(resolver.recheck('ana', 't1', NOW)).rejects.toMatchObject({
+      code: 'GITHUB_018',
+      detail: expect.stringContaining('remove it and add it again'),
+    });
+    expect(github.inspect).not.toHaveBeenCalled();
+    expect(store.recordRefusal).not.toHaveBeenCalled();
     expect(store.recordCheck).not.toHaveBeenCalled();
   });
 
@@ -263,6 +288,47 @@ describe('the credential that reads a repository', () => {
     await credential.onUnauthorized?.();
 
     expect(store.recordRefusal).toHaveBeenCalledWith('ana', 't1', refusedAt);
+  });
+
+  it('passes over the tokens it cannot open, pinned or not, for the next that opens it, writing nothing', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { resolver, store } = build({
+      tokens: [
+        record('pinned', [repository(7, 'acme/a'), repository(8, 'acme/b')]),
+        record('narrowest', [repository(7, 'acme/a')]),
+        record('added-since', [repository(7, 'acme/a'), repository(9, 'acme/c')]),
+      ],
+      pins: [{ githubRepoId: 7, tokenId: 'pinned' }],
+      unopenable: ['pinned', 'narrowest'],
+    });
+
+    expect(await resolver.credentialFor('ana', 7, NOW)).toMatchObject({ token: 'added-since' });
+    expect(store.recordRefusal).not.toHaveBeenCalled();
+    expect([store.findOwn, store.findPins].map((read) => read.mock.calls.length)).toEqual([1, 1]);
+    // A second read, as every reconcile makes, says nothing more.
+    await resolver.credentialFor('ana', 7, NOW);
+    // Which token and why, and never what it was sealed as.
+    expect(warn.mock.calls.map(([line]) => line)).toEqual(
+      ['pinned', 'narrowest'].map((tokenId) => ({
+        message: 'A GitHub token could not be opened; the person must add it again',
+        userId: 'ana',
+        tokenId,
+        reason: 'Sealed under another key',
+      })),
+    );
+    warn.mockRestore();
+  });
+
+  it('is GITHUB_023 when it can open none of the tokens for the repository, writing nothing', async () => {
+    const { resolver, store } = build({
+      tokens: [record('t1', [repository(7, 'acme/a')]), record('t2', [repository(7, 'acme/a')])],
+      unopenable: ['t1', 't2'],
+    });
+
+    await expect(resolver.credentialFor('ana', 7, NOW)).rejects.toMatchObject({
+      code: 'GITHUB_023',
+    });
+    expect(store.recordRefusal).not.toHaveBeenCalled();
   });
 
   it('is GITHUB_023 when the only token that opened the repository was refused', async () => {

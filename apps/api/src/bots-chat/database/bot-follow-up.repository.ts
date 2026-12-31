@@ -9,6 +9,7 @@ import {
 } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { type BotFollowUpStatus, QUEUE_NAMES } from '@oppenheimer/shared';
+import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import type { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
@@ -45,7 +46,7 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
     const existing = () =>
       this.findActive(followUp.organizationId, followUp.botId, followUp.conditionKey);
     const before = await existing();
-    if (before) return { kind: 'existing', followUp: before };
+    if (before.isSome()) return { kind: 'existing', followUp: before.unwrap() };
     try {
       await this.outbox.transaction(async (manager) => {
         followUp.scheduled(job.at);
@@ -57,25 +58,25 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
       // Two promises of one condition at once: the other one stored first.
       if (uniqueViolationOf(error) !== ACTIVE_CONDITION) throw error;
       const after = await existing();
-      if (!after) throw error;
-      return { kind: 'existing', followUp: after };
+      if (after.isNone()) throw error;
+      return { kind: 'existing', followUp: after.unwrap() };
     }
   }
 
-  async findOne(organizationId: string, followUpId: string): Promise<BotFollowUpEntity | null> {
+  async findOne(organizationId: string, followUpId: string): Promise<Option<BotFollowUpEntity>> {
     const record = await this.repository.findOne({ where: { organizationId, id: followUpId } });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findActive(
     organizationId: string,
     botId: string,
     conditionKey: string,
-  ): Promise<BotFollowUpEntity | null> {
+  ): Promise<Option<BotFollowUpEntity>> {
     const record = await this.repository.findOne({
       where: { organizationId, botId, conditionKey, status: 'active' },
     });
-    return record ? this.mapper.toDomain(record) : null;
+    return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
   async findForBot(

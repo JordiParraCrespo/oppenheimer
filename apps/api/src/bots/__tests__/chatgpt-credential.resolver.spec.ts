@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Duration } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
@@ -33,10 +33,10 @@ const sealer: ProviderKeySealerPort = {
   open: (sealed) => sealed.toString(),
 };
 
-const tokensExpiringIn = (ms: number, tag = 'a'): ChatgptTokens => ({
+const tokensExpiringIn = (span: Duration, tag = 'a'): ChatgptTokens => ({
   accessToken: `access-${tag}`,
   refreshToken: `refresh-${tag}`,
-  expiresAt: new Date(now.getTime() + ms),
+  expiresAt: Time.fromDate(now).add(span).toDate(),
   accountId: `account-${tag}`,
 });
 
@@ -83,7 +83,7 @@ function setup(
 describe('ChatgptCredentialResolver.connect', () => {
   // What breaks this: the end of a live token stored and shown as the hint.
   it('stores the sign-in sealed, with the end of its account id', async () => {
-    const tokens = tokensExpiringIn(Duration.hours(1).toMilliseconds());
+    const tokens = tokensExpiringIn(Duration.hours(1));
     const { resolver, credentials } = setup([], async () => tokens);
     await resolver.connect(organizationId, randomUUID(), tokens);
     const [[kept]] = vi.mocked(credentials.put).mock.calls;
@@ -94,7 +94,7 @@ describe('ChatgptCredentialResolver.connect', () => {
 
 describe('ChatgptCredentialResolver.turnCredential', () => {
   it('uses a token with time left as it is stored, without refreshing', async () => {
-    const { resolver, auth } = setup([tokensExpiringIn(60 * 60_000)], async () => {
+    const { resolver, auth } = setup([tokensExpiringIn(Duration.hours(1))], async () => {
       throw new Error('not called');
     });
     await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
@@ -105,9 +105,9 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('refreshes a token about to lapse and writes the new one over the secret it read', async () => {
-    const fresh = tokensExpiringIn(10 * 24 * 60 * 60_000, 'b');
+    const fresh = tokensExpiringIn(Duration.days(10), 'b');
     const { resolver, auth, credentials, cache } = setup(
-      [tokensExpiringIn(60_000)],
+      [tokensExpiringIn(Duration.minutes(1))],
       async () => fresh,
     );
     await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
@@ -126,10 +126,10 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('runs on the sign-in that replaced it when its own rotation lost', async () => {
-    const replaced = tokensExpiringIn(10 * 24 * 60 * 60_000, 'c');
+    const replaced = tokensExpiringIn(Duration.days(10), 'c');
     const { resolver } = setup(
-      [tokensExpiringIn(60_000), tokensExpiringIn(60_000), replaced],
-      async () => tokensExpiringIn(10 * 24 * 60 * 60_000, 'b'),
+      [tokensExpiringIn(Duration.minutes(1)), tokensExpiringIn(Duration.minutes(1)), replaced],
+      async () => tokensExpiringIn(Duration.days(10), 'b'),
       false,
     );
     await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
@@ -139,7 +139,7 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('removes a sign-in ChatGPT refuses to refresh and fails the turn with BOTS_013', async () => {
-    const { resolver, credentials } = setup([tokensExpiringIn(60_000)], async () => {
+    const { resolver, credentials } = setup([tokensExpiringIn(Duration.minutes(1))], async () => {
       throw new ChatgptAuthRefusedError('/oauth/token answered 401');
     });
     await expect(resolver.turnCredential(organizationId, now)).rejects.toMatchObject({
@@ -150,7 +150,7 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('keeps a failed refresh that was not a refusal from removing the sign-in', async () => {
-    const { resolver, credentials } = setup([tokensExpiringIn(60_000)], async () => {
+    const { resolver, credentials } = setup([tokensExpiringIn(Duration.minutes(1))], async () => {
       throw new Error('socket hang up');
     });
     await expect(resolver.turnCredential(organizationId, now)).rejects.toThrow('socket hang up');
@@ -158,7 +158,7 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('fails with BOTS_013 when the workspace has no ChatGPT sign-in', async () => {
-    const { resolver } = setup([], async () => tokensExpiringIn(0));
+    const { resolver } = setup([], async () => tokensExpiringIn(Duration.ZERO));
     await expect(resolver.turnCredential(organizationId, now)).rejects.toMatchObject({
       code: 'BOTS_013',
     });
@@ -167,13 +167,13 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   it('shares one refresh among the turns on this replica that need it at once', async () => {
     let finish: (tokens: ChatgptTokens) => void = () => {};
     const { resolver, auth } = setup(
-      [tokensExpiringIn(60_000)],
+      [tokensExpiringIn(Duration.minutes(1))],
       () => new Promise<ChatgptTokens>((resolve) => (finish = resolve)),
     );
     const first = resolver.turnCredential(organizationId, now);
     const second = resolver.turnCredential(organizationId, now);
     await vi.waitFor(() => expect(auth.refresh).toHaveBeenCalledTimes(1));
-    finish(tokensExpiringIn(10 * 24 * 60 * 60_000, 'b'));
+    finish(tokensExpiringIn(Duration.days(10), 'b'));
     await expect(Promise.all([first, second])).resolves.toEqual([
       { apiKey: 'access-b', accountId: 'account-b' },
       { apiKey: 'access-b', accountId: 'account-b' },
@@ -183,8 +183,8 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
 
   it('fails at once with BOTS_021 while another replica holds the refresh, without refreshing', async () => {
     const { resolver, auth } = setup(
-      [tokensExpiringIn(60_000)],
-      async () => tokensExpiringIn(0),
+      [tokensExpiringIn(Duration.minutes(1))],
+      async () => tokensExpiringIn(Duration.ZERO),
       true,
       true,
     );
@@ -196,8 +196,8 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
 
   it("runs on the token another replica's refresh already stored", async () => {
     const { resolver, auth } = setup(
-      [tokensExpiringIn(60_000), tokensExpiringIn(10 * 24 * 60 * 60_000, 'c')],
-      async () => tokensExpiringIn(0),
+      [tokensExpiringIn(Duration.minutes(1)), tokensExpiringIn(Duration.days(10), 'c')],
+      async () => tokensExpiringIn(Duration.ZERO),
       true,
       true,
     );
@@ -210,8 +210,8 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
 
   it('spends no refresh when another replica finished one between the read and the lock', async () => {
     const { resolver, auth, cache } = setup(
-      [tokensExpiringIn(60_000), tokensExpiringIn(10 * 24 * 60 * 60_000, 'c')],
-      async () => tokensExpiringIn(0),
+      [tokensExpiringIn(Duration.minutes(1)), tokensExpiringIn(Duration.days(10), 'c')],
+      async () => tokensExpiringIn(Duration.ZERO),
     );
     await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
       apiKey: 'access-c',
@@ -222,8 +222,8 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
   });
 
   it('keeps a finished refresh when its lock cannot be freed', async () => {
-    const { resolver, cache } = setup([tokensExpiringIn(60_000)], async () =>
-      tokensExpiringIn(10 * 24 * 60 * 60_000, 'b'),
+    const { resolver, cache } = setup([tokensExpiringIn(Duration.minutes(1))], async () =>
+      tokensExpiringIn(Duration.days(10), 'b'),
     );
     vi.mocked(cache.delIfEqual).mockRejectedValueOnce(new Error('Command timed out'));
     await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({

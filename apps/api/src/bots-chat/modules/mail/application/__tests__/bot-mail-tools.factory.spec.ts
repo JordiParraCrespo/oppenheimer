@@ -92,7 +92,9 @@ const PAGE: GmailSearchPage = {
 
 function setup(answer: (query: unknown) => unknown) {
   const execute = vi.fn(async (query: unknown) => {
-    if (query instanceof FindGmailConnectionsQuery) return [PERSONAL, WORK];
+    if (query instanceof FindGmailConnectionsQuery) {
+      return [PERSONAL, WORK].map((connection) => ({ connection, readAt: new Date() }));
+    }
     return answer(query);
   });
   const queryBus = queryBusFake(execute);

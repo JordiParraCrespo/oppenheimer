@@ -56,6 +56,7 @@ export class MoveSessionHttpController {
     description: 'That project is archived',
     code: 'SESSIONS_006',
   })
+  @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   async move(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

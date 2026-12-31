@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { systemClock } from '@oppenheimer/backend-core';
+import { Duration, systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -71,7 +71,6 @@ import {
  */
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
 const ADDRESS = { installation_id: INSTALLATION, github_repo_id: 7, number: 3 };
-const MINUTE = 60_000;
 
 type Answer = 'ok' | 'cut' | 'garbled' | 'bad-gateway' | 'forbidden';
 
@@ -272,7 +271,10 @@ describe('an approved GitHub comment (integration)', () => {
 
   /** Every later attempt of the queue's, long enough after that nothing is still in flight. */
   async function retryLater(id: string): Promise<void> {
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * MINUTE });
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: systemClock.now().add(Duration.minutes(10)).toEpochMilliseconds(),
+    });
     await worker()(id);
     await worker()(id);
   }

@@ -35,9 +35,12 @@ export class DeliverGithubAnswerCommandHandler
     if (found.isNone()) return;
     const turn = found.unwrap();
     if (turn.origin !== 'github' || !turn.ended) return;
-    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
-    const ask = opening?.event?.kind === 'github_ask' ? opening.event : null;
-    const scope = await this.owners.resolve(turn.organizationId, turn.requestedByUserId);
+    const [opening, scope] = await Promise.all([
+      this.messages.findOpening(turn.organizationId, turn.id),
+      this.owners.resolve(turn.organizationId, turn.requestedByUserId),
+    ]);
+    const event = opening.isSome() ? opening.unwrap().event : null;
+    const ask = event?.kind === 'github_ask' ? event : null;
     if (!ask || !scope) return;
     const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
     const body = githubAnswerOf(turn, unsentTexts(lines, false));

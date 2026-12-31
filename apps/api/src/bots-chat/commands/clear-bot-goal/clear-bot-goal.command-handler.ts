@@ -23,8 +23,9 @@ export class ClearBotGoalCommandHandler implements ICommandHandler<ClearBotGoalC
 
   async execute({ scope, botId, metadata }: ClearBotGoalCommand): Promise<void> {
     const bot = await this.lookup.bot(scope, botId);
-    const goal = await this.goals.findForBot(bot.organizationId, bot.id);
-    if (!goal) return;
+    const found = await this.goals.findForBot(bot.organizationId, bot.id);
+    if (found.isNone()) return;
+    const goal = found.unwrap();
     await this.goalsOf.end(goal, { activity: 'cleared', reason: null }, metadata.correlationId);
   }
 }

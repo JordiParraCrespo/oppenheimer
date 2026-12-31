@@ -2,7 +2,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job, Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
@@ -38,6 +38,7 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
     @InjectQueue(QUEUE_NAMES.INBOUND_EVENTS)
     private readonly queue: Queue,
     private readonly config: ConfigService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -65,7 +66,7 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
     if (job.name === PURGE_JOB) return this.purge();
     if (job.name === SWEEP_JOB) {
       return this.commandBus.execute(
-        new RestageUnprocessedDeliveriesCommand({ now: Time.now().toDate() }),
+        new RestageUnprocessedDeliveriesCommand({ now: this.clock.now().toDate() }),
       );
     }
     this.logger.warn({ message: 'Unknown inbound-events job', name: job.name });
@@ -74,7 +75,7 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
 
   private async purge(): Promise<{ deliveries: number; events: number }> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const now = Time.now();
+    const now = this.clock.now();
     const deliveryCutoff = now.subtract(Duration.days(DELIVERY_RETENTION_DAYS)).toDate();
     // Normalized events: the trigger preview's week, with room to debug a recent run.
     const eventCutoff = now.subtract(Duration.days(retention.inboundEventDays)).toDate();

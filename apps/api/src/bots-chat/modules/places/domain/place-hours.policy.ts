@@ -1,4 +1,10 @@
-import { addCalendarDays, calendarDayIn, calendarDaysBetween } from '@oppenheimer/shared/time';
+import {
+  addCalendarDays,
+  calendarDayIn,
+  calendarDaysBetween,
+  Duration,
+  Time,
+} from '@oppenheimer/shared/time';
 
 /**
  * A place's opening hours as Google Places (New) describes them, and which
@@ -118,7 +124,8 @@ export function placeToday(
   fallbackZone: string,
 ): string {
   if (utcOffsetMinutes !== null) {
-    return new Date(now.getTime() + utcOffsetMinutes * 60_000).toISOString().slice(0, 10);
+    const local = Time.fromDate(now).add(Duration.minutes(utcOffsetMinutes)).toDate();
+    return local.toISOString().slice(0, 10);
   }
   return calendarDayIn(now, fallbackZone);
 }

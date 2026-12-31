@@ -21,7 +21,8 @@ export interface MailSendRepositoryPort {
    */
   claimUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
   /**
-   * Writes how a send that was going ended: sent with Gmail's ids, or failed.
+   * Writes how a send that was going ended: sent with Gmail's ids, failed, or
+   * never confirmed, which stays `sending` without its message.
    * Only that is written, and only while it is `sending`: its account or bot may
    * have been removed since the claim, which cleared their ids on the row.
    */

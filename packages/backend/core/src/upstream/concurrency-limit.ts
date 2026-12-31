@@ -35,6 +35,7 @@ export class ConcurrencyLimit {
     private readonly options: ConcurrencyLimitOptions,
   ) {
     if (!Number.isInteger(limit) || limit < 1) {
+      // allow(plain-error): a limit is a number of our own code, never one a client sends
       throw new RangeError(`A concurrency limit is a positive integer, not ${limit}`);
     }
   }

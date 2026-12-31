@@ -65,14 +65,16 @@ export class GithubUserGrantResolver {
 
   /** The person's login on GitHub, or null when they have not connected. */
   async loginOf(userId: string): Promise<string | null> {
-    return (await this.grants.findByUserId(userId))?.login ?? null;
+    const found = await this.grants.findByUserId(userId);
+    return found.isSome() ? found.unwrap().login : null;
   }
 
   /** A token to act as the person with, refreshed when it is about to lapse; null when there is none. */
   async actorFor(userId: string): Promise<GithubActor | null> {
     if (!this.sealer.isConfigured()) return null;
-    const grant = await this.grants.findByUserId(userId);
-    if (!grant) return null;
+    const found = await this.grants.findByUserId(userId);
+    if (found.isNone()) return null;
+    const grant = found.unwrap();
     const now = this.clock.now();
     if (isFresh(grant, now) || !isRefreshable(grant, now)) return this.use(grant, now);
     let lock: CacheLock | null;
@@ -95,15 +97,17 @@ export class GithubUserGrantResolver {
     if (!lock) {
       // Another request holds the refresh: read what it stored, and never drop the grant over a race.
       await new Promise((resolve) => setTimeout(resolve, 1_000));
-      const after = await this.grants.findByUserId(userId);
+      const stored = await this.grants.findByUserId(userId);
+      if (stored.isNone()) return null;
+      const after = stored.unwrap();
       const later = this.clock.now();
-      return after && isFresh(after, later) ? this.use(after, later) : null;
+      return isFresh(after, later) ? this.use(after, later) : null;
     }
     try {
       // Read again under the lock: a refresh that ended since the first read
       // has spent that refresh token, and GitHub would refuse it.
       const current = await this.grants.findByUserId(userId);
-      return current ? await this.use(current, this.clock.now()) : null;
+      return current.isSome() ? await this.use(current.unwrap(), this.clock.now()) : null;
     } finally {
       await lock.release();
     }
@@ -119,6 +123,7 @@ export class GithubUserGrantResolver {
     try {
       if (isFresh(grant, now))
         return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
+      // allow(plain-error): caught below, where the grant is dropped; nobody else sees it
       if (!isRefreshable(grant, now)) throw new Error('The refresh token has lapsed');
       const tokens = await this.github.refreshUserToken(this.sealer.open(grant.refreshTokenSealed));
       await this.grants.replace(grant, { ...grant, ...this.sealed(tokens) });

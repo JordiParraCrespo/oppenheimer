@@ -53,17 +53,18 @@ export class SendBotMessageHttpController {
       "A turn, queued on the bot's provider and model as they are now. Words, images uploaded with `POST /bots/:id/attachments` (`attachmentIds`), or both. It runs when the bot's turn before it ends; with `steer`, the turn under way takes it at its next tool call instead (words only; one that turn never reaches runs as its own). Follow it on `GET /bots/:id/stream` and read the result from `GET /bots/:id/conversation`.",
   })
   @ApiResponse({ status: 202, type: BotTurnResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Image not found', code: 'BOTS_026' })
   @ApiProblemResponse({
     status: 409,
-    description: "The bot's model provider has no key",
-    code: 'BOTS_013',
-  })
-  @ApiProblemResponse({
-    status: 409,
-    description: 'The image can no longer be sent',
-    code: 'BOTS_027',
+    description: "The bot's model provider has no key, or the image can no longer be sent",
+    code: ['BOTS_013', 'BOTS_027'],
   })
   @ApiProblemResponse({
     status: 422,
@@ -74,6 +75,11 @@ export class SendBotMessageHttpController {
     status: 503,
     description: 'Model providers are not configured on this server',
     code: 'BOTS_011',
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The turn was removed before it could be read back',
+    code: 'BOTS_014',
   })
   async send(
     @CurrentAccessScope() scope: AccessScope,

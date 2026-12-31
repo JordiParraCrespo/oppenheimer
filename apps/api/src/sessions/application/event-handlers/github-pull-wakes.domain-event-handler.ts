@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { followedPullEvent } from '../../../github/domain/github-pull-event.policy';
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -30,6 +31,7 @@ export class GithubPullWakesDomainEventHandler {
     @Inject(SESSION_WAKES)
     private readonly wakes: SessionWakesPort,
     private readonly owners: SessionOwnerGithubResolver,
+    private readonly clock: Clock,
   ) {}
 
   // `suppressErrors: false`: by default Nest logs a listener's rejection and
@@ -54,6 +56,7 @@ export class GithubPullWakesDomainEventHandler {
     const pull = followedPullEvent(event);
     if (!pull) return;
     const { githubRepoId, number, type } = pull;
+    const now = this.clock.now().toDate();
     const actor = event.actorId ?? null;
     // Only a comment or a review with an id can be the owner's own word:
     // nothing else reads their accounts, and each owner's are read once.
@@ -82,7 +85,7 @@ export class GithubPullWakesDomainEventHandler {
           ),
           attempt: 0,
         },
-        new Date(),
+        now,
         event.metadata.correlationId ?? null,
       );
     };

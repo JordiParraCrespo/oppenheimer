@@ -222,6 +222,17 @@ describe('tasks: the Work tab past one read (integration)', () => {
     expect(await reader.openMilestoneCount(organizationId, null)).toBe(23);
   });
 
+  // What breaks this: a count that skips the status, so a task finished while blocked is waited on for good.
+  it('counts as blocked the tasks that wait on a person, and not one already done', async () => {
+    const [done, waiting] = await seedTasks(3, { done: 1 });
+    await dataSource.query(
+      `UPDATE task SET "blockedReason" = 'Waiting for the keys', "blockedAt" = now() WHERE id = ANY($1)`,
+      [[done, waiting]],
+    );
+    expect(await reader.blockedNow(organizationId, null)).toBe(1);
+    expect(await reader.blockedNow(organizationId, projectId)).toBe(1);
+  });
+
   async function insertMilestone(name: string, targetDate: string | null): Promise<string> {
     const [row] = await dataSource.query(
       `INSERT INTO milestone ("organizationId", "projectId", name, "targetDate") VALUES ($1, $2, $3, $4) RETURNING id`,

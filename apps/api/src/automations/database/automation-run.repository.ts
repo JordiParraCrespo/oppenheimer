@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { OutboxService, sqlList } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import {
   AUTOMATION_PLACES,
@@ -9,9 +9,15 @@ import {
   type AutomationSkipReason,
   isVendorPlace,
   LISTED_RUN_STATUSES,
+  UNFINISHED_RUN_STATUSES,
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
+import { RUNNING_SESSION_STATES } from '../../sessions/domain/session-state.policy';
+import {
+  LIVE_TURN_STATES,
+  STARTED_TURN_STATES,
+} from '../../sessions/domain/transcript/session-turn.policy';
 import { AutomationResource } from '../automations.resource';
 import type {
   AutomationRunDigest,
@@ -19,7 +25,12 @@ import type {
   RunPage,
   RunReadModel,
 } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { FAILED_RUN_STATUS } from '../domain/automation-status.policy';
+import {
+  type AutomationRunEntity,
+  COUNTED_RUN_OUTCOMES,
+  outcomesGivingWayTo,
+} from '../domain/runs/automation-run.entity';
 import { AutomationRunMapper } from './automation-run.mapper';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
@@ -35,8 +46,6 @@ import type {
 export const DISPATCH_RUN_JOB = 'dispatch';
 
 const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
-
-const LIVE_TURN = `('queued', 'in_progress', 'requires_action')`;
 
 /**
  * A dispatched run is live while its session's first turn has not ended —
@@ -59,8 +68,8 @@ const LIVE_JOINS = `
  * host stopped dispatching, deferring for ever behind panes that had not
  * existed for hours.
  */
-const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN ${LIVE_TURN}
-  OR (turn."state" IS NULL AND ws."state" IN ('starting', 'open'))))`;
+const LIVE_WHERE = `(ws."stoppedAt" IS NULL AND (turn."state" IN (${sqlList(LIVE_TURN_STATES)})
+  OR (turn."state" IS NULL AND ws."state" IN (${sqlList(RUNNING_SESSION_STATES)}))))`;
 
 /**
  * A run's status, derived once, here: the firing's own outcome until it
@@ -81,7 +90,7 @@ const STATUS_SQL = `
     WHEN turn."state" IS NULL THEN
       CASE ws."state" WHEN 'failed' THEN 'failed' WHEN 'resolved' THEN 'completed' ELSE 'running' END
     WHEN turn."state" = 'queued' THEN 'queued'
-    WHEN turn."state" IN ('in_progress', 'requires_action') THEN 'running'
+    WHEN turn."state" IN (${sqlList(STARTED_TURN_STATES)}) THEN 'running'
     ELSE turn."state"
   END`;
 
@@ -207,9 +216,6 @@ async function stageDispatch(
   });
 }
 
-/** What the hourly caps count: firings in the window that were not skipped or expired. */
-const COUNTED_OUTCOMES = `('pending', 'dispatched')`;
-
 /**
  * Take the firing lock of each workspace, for the rest of the caller's
  * transaction: every path that weighs a firing against the hourly caps — the
@@ -275,7 +281,7 @@ export async function countRecentWithin(
   const [row]: { automation: string; workspace: string }[] = await manager.query(
     `SELECT count(*) FILTER (WHERE "automationId" = $2) AS "automation", count(*) AS "workspace"
        FROM "automation_run"
-      WHERE "organizationId" = $1 AND "createdAt" >= $3 AND "outcome" IN ${COUNTED_OUTCOMES}`,
+      WHERE "organizationId" = $1 AND "createdAt" >= $3 AND "outcome" IN (${sqlList(COUNTED_RUN_OUTCOMES)})`,
     [organizationId, automationId, since],
   );
   return { automation: Number(row.automation), workspace: Number(row.workspace) };
@@ -300,7 +306,7 @@ export async function countRecentByWorkspaceWithin(
               count(*) AS "count"
          FROM "automation_run"
         WHERE "organizationId" = ANY($1::uuid[]) AND "createdAt" >= $2
-          AND "outcome" IN ${COUNTED_OUTCOMES}
+          AND "outcome" IN (${sqlList(COUNTED_RUN_OUTCOMES)})
         GROUP BY GROUPING SETS (("organizationId", "automationId"), ("organizationId"))`,
       [[...organizationIds], since],
     );
@@ -491,9 +497,7 @@ export class AutomationRunRepository
           // Until it is launched, the revision is the slot claim's to write.
           record.outcome === 'dispatched' ? record.revisionId : null,
           record.botTurnId,
-          // Another job may have settled the run first, and that stands, except
-          // that a session that did start is recorded over a skip or an expiry.
-          record.outcome === 'dispatched' ? ['pending', 'skipped', 'expired'] : ['pending'],
+          outcomesGivingWayTo(run.outcome),
           record.updatedAt,
         ],
       );
@@ -710,7 +714,7 @@ export class AutomationRunRepository
         all: sum(LISTED_RUN_STATUSES),
         completed: counted.get('completed') ?? 0,
         failed: counted.get('failed') ?? 0,
-        running: (counted.get('running') ?? 0) + (counted.get('queued') ?? 0),
+        running: sum(UNFINISHED_RUN_STATUSES),
       },
     };
   }
@@ -724,11 +728,11 @@ export class AutomationRunRepository
     const rows: { date: string; succeeded: string; failed: string }[] = await this.dataSource.query(
       `${cte}
        SELECT to_char(("createdAt" AT TIME ZONE $${values.length + 1})::date, 'YYYY-MM-DD') AS "date",
-              count(*) FILTER (WHERE "status" <> 'failed') AS "succeeded",
-              count(*) FILTER (WHERE "status" = 'failed') AS "failed"
+              count(*) FILTER (WHERE "status" <> $${values.length + 3}) AS "succeeded",
+              count(*) FILTER (WHERE "status" = $${values.length + 3}) AS "failed"
          FROM runs WHERE "status" = ANY($${values.length + 2})
         GROUP BY 1 ORDER BY 1`,
-      [...values, timezone, [...LISTED_RUN_STATUSES]],
+      [...values, timezone, [...LISTED_RUN_STATUSES], FAILED_RUN_STATUS],
     );
     return rows.map((row) => ({
       date: row.date,
@@ -809,14 +813,14 @@ export class AutomationRunRepository
          SELECT runs.*,
                 row_number() OVER (PARTITION BY "automationId" ORDER BY "createdAt" DESC, "id" DESC) AS "rank",
                 count(*) OVER (PARTITION BY "automationId") AS "runCount",
-                bool_or("status" IN ('queued', 'running')) OVER (PARTITION BY "automationId") AS "running"
+                bool_or("status" = ANY($${values.length + 3})) OVER (PARTITION BY "automationId") AS "running"
            FROM runs
           WHERE "automationId" = ANY($${values.length + 1}) AND "status" = ANY($${values.length + 2})
        ) ranked
        ${ROUTINE_TRACE_JOIN}
        WHERE ranked."rank" <= 6
        ORDER BY ranked."automationId", ranked."rank"`,
-      [...values, [...automationIds], [...statuses]],
+      [...values, [...automationIds], [...statuses], [...UNFINISHED_RUN_STATUSES]],
     );
     for (const row of rows) {
       const automationId = String(row.automationId);

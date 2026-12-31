@@ -94,15 +94,18 @@ export function defineResource(definition: ResourceDefinition): ResourceDefiniti
   const keys: ResourceKeys = { id: 'id', ...definition.keys };
 
   if (!definition.subject.trim()) {
+    // allow(plain-error): a declaration is read as its module loads, so it stops the start, before any client
     throw new Error('A resource definition needs a non-empty subject');
   }
   if (definition.actions.length === 0) {
+    // allow(plain-error): a declaration is read as its module loads, so it stops the start, before any client
     throw new Error(`Resource "${definition.subject}" declares no actions`);
   }
 
   for (const dimension of definition.scopes) {
     const required = REQUIRED_KEY[dimension];
     if (!keys[required]) {
+      // allow(plain-error): a declaration is read as its module loads, so it stops the start, before any client
       throw new Error(
         `Resource "${definition.subject}" declares the "${dimension}" scope but no keys.${required} column`,
       );
@@ -113,6 +116,7 @@ export function defineResource(definition: ResourceDefinition): ResourceDefiniti
     .map((action) => action.name)
     .find((name, index, all) => all.indexOf(name) !== index);
   if (duplicate) {
+    // allow(plain-error): a declaration is read as its module loads, so it stops the start, before any client
     throw new Error(`Resource "${definition.subject}" declares the action "${duplicate}" twice`);
   }
 

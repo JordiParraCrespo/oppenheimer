@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { systemClock } from '@oppenheimer/backend-core';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
+import { None } from 'oxide.ts';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
@@ -626,12 +627,12 @@ describe('bots chat (integration)', () => {
     expect(stored.context).toEqual({ tokens: 41_000, window: 1_000_000 });
     expect(stored.planLimits).toEqual({ fiveHour, sevenDay: { usedPercent: 3, resetsAt: null } });
     // The next turn is told how full the context was; another bot reads none of it.
-    expect(await turns.findLastContext(bot.organizationId, bot.id)).toEqual({
+    expect((await turns.findLastContext(bot.organizationId, bot.id)).unwrap()).toEqual({
       tokens: 41_000,
       window: 1_000_000,
     });
     const other = await create('Unmetered');
-    expect(await turns.findLastContext(other.organizationId, other.id)).toBeNull();
+    expect((await turns.findLastContext(other.organizationId, other.id)).isNone()).toBe(true);
     // Asked before every turn: one row, not every turn the bot ever had.
     const [read] = await sentStatements(() => turns.findLastContext(bot.organizationId, bot.id));
     expect(read?.sql).toMatch(/LIMIT 1$/);
@@ -669,8 +670,10 @@ describe('bots chat (integration)', () => {
     await queue({ timeZone: 'UTC', origin: 'check_back' }, '2126-01-01T12:00:00Z');
     await queue({ timeZone: 'Asia/Tokyo' }, '2126-01-02T10:00:00Z');
 
-    const zone = (until: string, who = userId) =>
-      turns.findLastTimeZone(bot.organizationId, who, new Date(until));
+    const zone = async (until: string, who = userId) => {
+      const found = await turns.findLastTimeZone(bot.organizationId, who, new Date(until));
+      return found.isSome() ? found.unwrap() : null;
+    };
     expect(await zone('2126-01-01T13:00:00Z')).toBe('Europe/Madrid');
     expect(await zone('2126-01-03T00:00:00Z')).toBe('Asia/Tokyo');
     expect(await zone('2126-01-03T00:00:00Z', randomUUID())).toBeNull();
@@ -787,23 +790,31 @@ describe('bots chat (integration)', () => {
       await turns.finish(running, null);
       return turn.id;
     }
-    expect(await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).toBeNull();
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).isNone()).toBe(true);
     const refused = await ended('One', 'failed', { error: 'Credit', failure: 'usage_limit' });
     await ended('Held', 'completed');
-    expect(await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).toMatchObject({
+    expect(
+      (await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).unwrap(),
+    ).toMatchObject({
       id: refused,
       failure: 'usage_limit',
     });
-    expect(await turns.findLastOnProvider(bot.organizationId, bot.id, 'anthropic')).toBeNull();
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'anthropic')).isNone()).toBe(
+      true,
+    );
     const answered = await ended('Two', 'completed', { inputTokens: 10, outputTokens: 2 });
-    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(answered);
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).unwrap().id).toBe(
+      answered,
+    );
     // By when it ended, whatever order they were sent in; and read off that
     // order's own index, not by sorting every turn the bot ever had.
     await dataSource.query(
       `UPDATE bot_turn SET "endedAt" = now() + interval '1 minute' WHERE id = $1`,
       [refused],
     );
-    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(refused);
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm')).unwrap().id).toBe(
+      refused,
+    );
     const [read] = await sentStatements(() =>
       turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'),
     );
@@ -946,7 +957,9 @@ describe('bots chat (integration)', () => {
 
     const conversationId = await conversations.conversationAt(chat, '0', '10');
     expect(await conversations.conversationAt(chat, '0', '11')).toBe(conversationId);
-    expect(await conversations.findChannelChat(organizationId, conversationId)).toMatchObject(chat);
+    expect(
+      (await conversations.findChannelChat(organizationId, conversationId)).unwrap(),
+    ).toMatchObject(chat);
     const props = {
       organizationId,
       botId: bot.id,
@@ -1017,11 +1030,15 @@ describe('bots chat (integration)', () => {
     expect(await turns.clearConversation(organizationId, bot.id)).toBe('cleared');
     expect(await messages.findConversation(scope(), bot.id, 10)).toEqual([]);
     // The Telegram conversation with a turn at work stays; the idle ones go.
-    expect(await conversations.findChannelChat(organizationId, conversationId)).toMatchObject(chat);
-    expect(await conversations.findChannelChat(organizationId, next)).toBeNull();
+    expect(
+      (await conversations.findChannelChat(organizationId, conversationId)).unwrap(),
+    ).toMatchObject(chat);
+    expect((await conversations.findChannelChat(organizationId, next)).isNone()).toBe(true);
     await dataSource.query(`UPDATE bot_turn SET status = 'completed' WHERE "botId" = $1`, [bot.id]);
     expect(await turns.clearConversation(organizationId, bot.id)).toBe('cleared');
-    expect(await conversations.findChannelChat(organizationId, conversationId)).toBeNull();
+    expect((await conversations.findChannelChat(organizationId, conversationId)).isNone()).toBe(
+      true,
+    );
   });
 
   // What breaks this: a bot deleted while it answers on Telegram, leaving the
@@ -1227,7 +1244,9 @@ describe('bots chat (integration)', () => {
         [conversationId],
       );
       expect(said.map((row) => row.content)).toEqual(['Message 60']);
-      expect(await conversations.findChannelChat(organizationId, conversationId)).toBeNull();
+      expect((await conversations.findChannelChat(organizationId, conversationId)).isNone()).toBe(
+        true,
+      );
       expect(await channel.answerable((await turns.findForRun(onTelegram.id)).unwrap())).toBe(
         false,
       );
@@ -1352,8 +1371,10 @@ describe('bots chat (integration)', () => {
         [whatsappAccountId],
       );
       expect(rows).toEqual([{ startsAt: '0' }, { startsAt: '10' }]);
-      expect(await conversations.findChannelChat(organizationId, opened)).toEqual(chat());
-      expect(await conversations.findChannelChat(organizationId, bot.id)).toBeNull();
+      expect((await conversations.findChannelChat(organizationId, opened)).unwrap()).toEqual(
+        chat(),
+      );
+      expect((await conversations.findChannelChat(organizationId, bot.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a WhatsApp answer never sent because finish() still
@@ -1392,7 +1413,9 @@ describe('bots chat (integration)', () => {
         [conversationId],
       );
       expect(kept).toEqual([{ whatsappAccountId: null }]);
-      expect(await conversations.findChannelChat(organizationId, conversationId)).toBeNull();
+      expect((await conversations.findChannelChat(organizationId, conversationId)).isNone()).toBe(
+        true,
+      );
       expect(await channel.answerable((await turns.findForRun(queued.id)).unwrap())).toBe(false);
     });
 
@@ -1453,7 +1476,7 @@ describe('bots chat (integration)', () => {
       props: { ...photo.message.getProps(), pendingMedia: { kind: 'whatsapp_image' } },
     });
     await turns.enqueue(photo.turn, pending, null);
-    const opening = (await messages.findOpening(organizationId, photo.turn.id)) as BotMessageEntity;
+    const opening = (await messages.findOpening(organizationId, photo.turn.id)).unwrap();
     const image = BotAttachmentEntity.upload(
       {
         organizationId: bot.organizationId,
@@ -1470,7 +1493,7 @@ describe('bots chat (integration)', () => {
     opening.read('', [image.toMessageAttachment()]);
     await messages.saveReading(opening);
 
-    expect(await messages.findOpening(organizationId, photo.turn.id)).toMatchObject({
+    expect((await messages.findOpening(organizationId, photo.turn.id)).unwrap()).toMatchObject({
       content: '',
       pendingMedia: null,
       attachments: [image.toMessageAttachment()],
@@ -1489,7 +1512,7 @@ describe('bots chat (integration)', () => {
       props: { ...photo.message.getProps(), pendingMedia: { kind: 'whatsapp_image' } },
     });
     await turns.enqueue(photo.turn, pending, null);
-    const opening = (await messages.findOpening(organizationId, photo.turn.id)) as BotMessageEntity;
+    const opening = (await messages.findOpening(organizationId, photo.turn.id)).unwrap();
     const upload = (name: string) =>
       BotAttachmentEntity.upload(
         {
@@ -1541,13 +1564,13 @@ describe('bots chat (integration)', () => {
       props: { ...note.message.getProps(), pendingMedia: { kind: 'whatsapp_voice_note' } },
     });
     await turns.enqueue(note.turn, pending, null);
-    const opening = (await messages.findOpening(organizationId, note.turn.id)) as BotMessageEntity;
+    const opening = (await messages.findOpening(organizationId, note.turn.id)).unwrap();
     expect(opening.pendingMedia).toEqual({ kind: 'whatsapp_voice_note' });
 
     opening.read('[voice note, 0:12] Call the bank');
     await messages.saveReading(opening);
 
-    expect(await messages.findOpening(organizationId, note.turn.id)).toMatchObject({
+    expect((await messages.findOpening(organizationId, note.turn.id)).unwrap()).toMatchObject({
       content: '[voice note, 0:12] Call the bank',
       pendingMedia: null,
     });
@@ -1557,7 +1580,7 @@ describe('bots chat (integration)', () => {
       props: { ...opening.getProps(), organizationId: other, content: 'not theirs' },
     });
     await messages.saveReading(stranger);
-    expect(await messages.findOpening(organizationId, note.turn.id)).toMatchObject({
+    expect((await messages.findOpening(organizationId, note.turn.id)).unwrap()).toMatchObject({
       content: '[voice note, 0:12] Call the bank',
     });
   });
@@ -1591,7 +1614,7 @@ describe('bots chat (integration)', () => {
       'What is staging?',
       'Staging is devbox.',
     ]);
-    expect(await messages.findOpening(organizationId, second.turn.id)).toMatchObject({
+    expect((await messages.findOpening(organizationId, second.turn.id)).unwrap()).toMatchObject({
       role: 'user',
       content: 'And production?',
     });
@@ -2010,7 +2033,7 @@ describe('bots chat (integration)', () => {
       // No turn here is on a channel, so none has an answer held before it.
       botHeldReplyResolverFake({ before: async () => null }),
       // No bot here runs on its host.
-      { find: async () => null, remember: async () => {} },
+      { find: async () => None, remember: async () => {} },
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
       flagEvaluatorFake({}, { bot_engine: 'sdk' }),
       systemClock,
@@ -2490,7 +2513,7 @@ describe('bots chat (integration)', () => {
       position: 0,
     });
     expect(await turns.enqueue(next, event, null)).toBe('waiting');
-    expect(await messages.findOpening(organizationId, next.id)).toMatchObject({
+    expect((await messages.findOpening(organizationId, next.id)).unwrap()).toMatchObject({
       role: 'event',
       event: { kind: 'approval', outcome: 'approved', tool: 'sessions_start', summary: 'Start it' },
       content: event.content,
@@ -2640,7 +2663,7 @@ describe('bots chat (integration)', () => {
       activity: 'paused',
       reason: 'bot_provider_missing',
       // Delivered late: the line still says when it happened.
-      at: new Date(Date.now() - 3_600_000),
+      at: systemClock.now().subtract(Duration.hours(1)).toDate(),
     });
     expect(await messages.insertOnce(line)).toBe(true);
     expect(await messages.insertOnce(line)).toBe(false);
@@ -3417,7 +3440,7 @@ describe('bots chat (integration)', () => {
     expect(await turns.clearConversation(organizationId, cleared.id)).toBe('cleared');
     await bots.delete(deleted);
 
-    const later = new Date(Date.now() + 60_000);
+    const later = systemClock.now().add(Duration.minutes(1)).toDate();
     const unclaimed = await attachments.findUnclaimedBefore(later, 100);
     // Earlier specs leave unclaimed uploads of their own; this one's two must be among them.
     expect(unclaimed.items.map((image) => image.id)).toEqual(
@@ -3590,7 +3613,7 @@ describe('bots chat (integration)', () => {
       await dataSource.query(`DELETE FROM outbox_message WHERE topic = 'bot-stall-checks'`);
       const bot = await create('Stall');
       const stored = await follow(watching(bot));
-      const at = new Date(Date.now() + 5 * 60_000);
+      const at = systemClock.now().add(Duration.minutes(5)).toDate();
       await new OutboxBotStallChecksAdapter(new OutboxService(dataSource)).schedule(
         {
           subscriptionId: stored.id,
@@ -3649,15 +3672,15 @@ describe('bots chat (integration)', () => {
     it('records one of two racing wakes, and ends a subscription whatever was recorded since', async () => {
       const bot = await create('Racer');
       const stored = await follow(watching(bot));
-      const a = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
-      const b = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
+      const a = (await subscriptions.findForWake(stored.id)).unwrap();
+      const b = (await subscriptions.findForWake(stored.id)).unwrap();
       a.recordWake(1, 'requires_action');
       b.recordWake(1, 'completed');
       expect(await subscriptions.recordWake(a)).toBe(true);
       expect(await subscriptions.recordWake(b)).toBe(false);
       expect(await subscriptions.end(b)).toBe(true);
       expect(await subscriptions.end(a)).toBe(false);
-      expect(await subscriptions.findForWake(stored.id)).toBeNull();
+      expect((await subscriptions.findForWake(stored.id)).isNone()).toBe(true);
     });
 
     // What breaks this: a second watch of one pull request holding two
@@ -3847,9 +3870,9 @@ describe('bots chat (integration)', () => {
       expect(
         await subscriptions.attachTerminalWatch(stored.id, { id: second, pattern: 'PASS' }),
       ).toBe(first);
-      expect(await subscriptions.findForTerminalWatch(first)).toBeNull();
+      expect((await subscriptions.findForTerminalWatch(first)).isNone()).toBe(true);
 
-      const found = (await subscriptions.findForTerminalWatch(second)) as BotSubscriptionEntity;
+      const found = (await subscriptions.findForTerminalWatch(second)).unwrap();
       expect(found).toMatchObject({
         id: stored.id,
         terminalWatch: { id: second, pattern: 'PASS' },
@@ -3859,7 +3882,7 @@ describe('bots chat (integration)', () => {
       expect(await subscriptions.recordWake(found)).toBe(true);
       // A second subscribe keeps the watch and what it counted.
       await follow(watching(bot, { until: 'closed', watchedTurn: null }));
-      expect(await subscriptions.findForWake(stored.id)).toMatchObject({
+      expect((await subscriptions.findForWake(stored.id)).unwrap()).toMatchObject({
         terminalWatch: { id: second, pattern: 'PASS' },
         matches: 4,
         wakes: 1,
@@ -3884,10 +3907,12 @@ describe('bots chat (integration)', () => {
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('busy');
       await dataSource.query(`UPDATE bot_turn SET status = 'completed' WHERE id = $1`, [turn.id]);
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('cleared');
-      expect(await subscriptions.findForWake(stored.id)).toMatchObject({ originTurnId: null });
+      expect((await subscriptions.findForWake(stored.id)).unwrap()).toMatchObject({
+        originTurnId: null,
+      });
 
       await dataSource.query(`DELETE FROM bot WHERE id = $1`, [bot.id]);
-      expect(await subscriptions.findForWake(stored.id)).toBeNull();
+      expect((await subscriptions.findForWake(stored.id)).isNone()).toBe(true);
     });
 
     // What breaks this: the same session news, delivered again after the API
@@ -3934,8 +3959,8 @@ describe('bots chat (integration)', () => {
         turnId: first.turn.id,
       });
       expect(await stagedTurns()).toEqual([first.turn.id]);
-      const opening = await messages.findOpening(bot.organizationId, first.turn.id);
-      expect(opening?.event).toEqual({
+      const opening = (await messages.findOpening(bot.organizationId, first.turn.id)).unwrap();
+      expect(opening.event).toEqual({
         kind: 'session',
         subscriptionId: stored.id,
         sessionId: SESSION,
@@ -3961,12 +3986,18 @@ describe('bots chat (integration)', () => {
     it('sums the turns that ran by model, and the calls outside them by purpose', async () => {
       const bot = await create('Spender');
       const ran = await runningTurn(bot);
-      ran.end('completed', new Date((ran.startedAt ?? new Date()).getTime() + 2_000), {
-        inputTokens: 1_000,
-        outputTokens: 40,
-        cacheReadTokens: 800,
-        cacheWriteTokens: 100,
-      });
+      ran.end(
+        'completed',
+        Time.fromDate(ran.startedAt ?? new Date())
+          .add(Duration.seconds(2))
+          .toDate(),
+        {
+          inputTokens: 1_000,
+          outputTokens: 40,
+          cacheReadTokens: 800,
+          cacheWriteTokens: 100,
+        },
+      );
       expect(await turns.finish(ran, null)).toBe(true);
       const waiting = sent(bot, 'Not yet');
       await turns.enqueue(waiting.turn, waiting.message, null);
@@ -4065,7 +4096,7 @@ describe('bots chat (integration)', () => {
       expect(await goals.set(first)).toBeNull();
       const replaced = await goals.set(goalFor(bot, turn.id, 'Ship it'));
       expect(replaced).toMatchObject({ id: first.id, objective: 'Triage the bugs' });
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap()).toMatchObject({
         objective: 'Ship it',
         continuations: 0,
         credentialScopes: ['bots:read'],
@@ -4092,7 +4123,9 @@ describe('bots chat (integration)', () => {
         }),
       );
       expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toBe('newer');
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap()).toMatchObject({
+        id: goal.id,
+      });
 
       const next = sent(bot, 'Drop that, triage the bugs', { steer: true });
       await turns.enqueue(next.turn, next.message, null);
@@ -4218,7 +4251,9 @@ describe('bots chat (integration)', () => {
         await waiting(2);
       });
       expect((await Promise.all(writes))[1]).toBe('newer');
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap()).toMatchObject({
+        id: goal.id,
+      });
     });
 
     it('answers a goal tool’s turn only within its workspace', async () => {
@@ -4253,7 +4288,7 @@ describe('bots chat (integration)', () => {
       );
       expect(outcome).toBe('waiting');
       expect(replaced).toMatchObject({ id: old.id });
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap()).toMatchObject({
         id: goal.id,
         originTurnId: yours.turn.id,
       });
@@ -4305,7 +4340,7 @@ describe('bots chat (integration)', () => {
       running.end('completed', new Date());
       expect(await turns.finish(running, null)).toBe(true);
 
-      const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const loaded = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       const next = continuation(bot, loaded);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, loaded)).toBe('staged');
       const runs: { topic: string; payload: { turnId: string } }[] = await dataSource.query(
@@ -4328,15 +4363,15 @@ describe('bots chat (integration)', () => {
         goals.findForBot(bot.organizationId, bot.id),
         goals.findForBot(bot.organizationId, bot.id),
       ]);
-      const first = continuation(bot, a as BotGoalEntity);
-      const second = continuation(bot, b as BotGoalEntity);
+      const first = continuation(bot, a.unwrap());
+      const second = continuation(bot, b.unwrap());
       const outcomes = await Promise.all([
-        turns.enqueueContinuation(first.turn, first.opening, null, a as BotGoalEntity),
-        turns.enqueueContinuation(second.turn, second.opening, null, b as BotGoalEntity),
+        turns.enqueueContinuation(first.turn, first.opening, null, a.unwrap()),
+        turns.enqueueContinuation(second.turn, second.opening, null, b.unwrap()),
       ]);
       // Both carry the key of continuation 1: one queues it, the other finds it.
       expect(outcomes.sort()).toEqual(['existing', 'waiting']);
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.continuations).toBe(1);
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().continuations).toBe(1);
       const queued: unknown[] = await dataSource.query(
         `SELECT 1 FROM bot_turn WHERE "botId" = $1 AND origin = 'goal'`,
         [bot.id],
@@ -4351,7 +4386,7 @@ describe('bots chat (integration)', () => {
       const turn = await runningTurn(bot);
       const goal = goalFor(bot, turn.id);
       await goals.set(goal);
-      const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const loaded = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       await goals.end(goal, 'met', null);
       const next = continuation(bot, loaded);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, loaded)).toBe('lost');
@@ -4373,7 +4408,7 @@ describe('bots chat (integration)', () => {
         goals.findForBot(bot.organizationId, bot.id),
         goals.findForBot(bot.organizationId, bot.id),
       ]);
-      const pausing = a as BotGoalEntity;
+      const pausing = a.unwrap();
       expect(
         await goals.countTurnSpend(pausing, {
           id: turn.id,
@@ -4383,7 +4418,7 @@ describe('bots chat (integration)', () => {
       ).toBe(true);
       pausing.pause('no_progress', null, new Date());
       expect(await goals.pause(pausing, goalPauseLine(pausing, 'paused'))).toBe(true);
-      const again = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const again = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(again.paused?.reason).toBe('no_progress');
       expect(again.tokensUsed).toBe(1_234_567_890_123);
       expect(again.idleTurns).toBe(1);
@@ -4391,19 +4426,19 @@ describe('bots chat (integration)', () => {
       expect(await goals.pause(again, goalPauseLine(again, 'paused'))).toBe(false);
 
       // The continuation loaded before the pause loses to it.
-      const stale = continuation(bot, b as BotGoalEntity);
-      expect(
-        await turns.enqueueContinuation(stale.turn, stale.opening, null, b as BotGoalEntity),
-      ).toBe('lost');
+      const stale = continuation(bot, b.unwrap());
+      expect(await turns.enqueueContinuation(stale.turn, stale.opening, null, b.unwrap())).toBe(
+        'lost',
+      );
 
-      const resuming = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const resuming = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       resuming.resume();
       const next = continuation(bot, resuming);
       const line = goalPauseLine(resuming, 'resumed');
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, resuming, line)).toBe(
         'waiting',
       );
-      const resumed = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const resumed = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(resumed.paused).toBeNull();
       expect(resumed.continuations).toBe(1);
       const lines: { activity: string }[] = await dataSource.query(
@@ -4421,7 +4456,7 @@ describe('bots chat (integration)', () => {
       const bot = await create('Spender');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const goal = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const goal = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       const spend = { id: turn.id, tokens: 5_000, calledTools: false };
       const results = await Promise.all([
         goals.countTurnSpend(goal, spend),
@@ -4429,7 +4464,7 @@ describe('bots chat (integration)', () => {
       ]);
       expect(results.sort()).toEqual([false, true]);
       expect(await goals.countTurnSpend(goal, spend)).toBe(false);
-      const counted = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const counted = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(counted.tokensUsed).toBe(5_000);
       expect(counted.idleTurns).toBe(1);
 
@@ -4439,7 +4474,7 @@ describe('bots chat (integration)', () => {
       expect(await goals.countTurnSpend(goal, { id: next.id, tokens: 1, calledTools: true })).toBe(
         true,
       );
-      const working = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const working = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(working.tokensUsed).toBe(5_001);
       expect(working.idleTurns).toBe(0);
     });
@@ -4452,11 +4487,11 @@ describe('bots chat (integration)', () => {
       const bot = await create('Busy');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const stale = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const stale = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       stale.pause('blocked', 'I need the key', new Date());
       expect(await goals.pause(stale, goalPauseLine(stale, 'paused'))).toBe(true);
 
-      const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const loaded = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(
         await goals.countTurnSpend(loaded, { id: turn.id, tokens: 5_000, calledTools: true }),
       ).toBe(true);
@@ -4467,17 +4502,19 @@ describe('bots chat (integration)', () => {
       expect(
         await turns.enqueueContinuation(resume.turn, resume.opening, null, loaded, line),
       ).not.toBe('lost');
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.tokensUsed).toBe(5_000);
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().tokensUsed).toBe(5_000);
     });
 
     it('stores the bot’s claim that the goal is met', async () => {
       const bot = await create('Claimer');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const loaded = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       loaded.claimMet('pnpm test exits 0');
       expect(await goals.claim(loaded)).toBe(true);
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.claim).toBe('pnpm test exits 0');
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().claim).toBe(
+        'pnpm test exits 0',
+      );
     });
 
     it('ends once, with its line outside any turn, and a second end writes nothing', async () => {
@@ -4492,7 +4529,7 @@ describe('bots chat (integration)', () => {
         [bot.id],
       );
       expect(lines).toEqual([{ turnId: null }]);
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toBeNull();
+      expect((await goals.findForBot(bot.organizationId, bot.id)).isNone()).toBe(true);
     });
 
     it('stages the goal’s job when one of its turns ends, and none for any other turn', async () => {
@@ -4525,11 +4562,11 @@ describe('bots chat (integration)', () => {
       const bot = await create('Patient');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const resetAt = new Date(Date.now() + 60_000);
+      const resetAt = systemClock.now().add(Duration.minutes(1)).toDate();
       turn.end('completed', new Date(), { limited: { system: 'Gmail', resetAt } });
       expect(await turns.finish(turn, null)).toBe(true);
 
-      const held = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const held = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(held.waiting).toEqual({ system: 'Gmail', resetAt });
       const [job]: { availableAt: Date }[] = await dataSource.query(
         `SELECT "availableAt" FROM outbox_message WHERE topic = 'bot-turns' AND "eventName" = 'continue-bot-goal'`,
@@ -4538,7 +4575,7 @@ describe('bots chat (integration)', () => {
 
       const next = continuation(bot, held);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, held)).toBe('staged');
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.waiting).toBeNull();
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().waiting).toBeNull();
     });
 
     // What breaks this: a goal whose turn its model provider refused for a
@@ -4548,7 +4585,7 @@ describe('bots chat (integration)', () => {
       const bot = await create('Throttled');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const resetAt = new Date(Date.now() + 120_000);
+      const resetAt = systemClock.now().add(Duration.minutes(2)).toDate();
       turn.end('failed', new Date(), {
         error: 'rate limited',
         failure: 'rate_limit',
@@ -4556,7 +4593,7 @@ describe('bots chat (integration)', () => {
       });
       expect(await turns.finish(turn, null)).toBe(true);
 
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.waiting).toEqual({
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().waiting).toEqual({
         system: 'GLM',
         resetAt,
       });
@@ -4572,14 +4609,14 @@ describe('bots chat (integration)', () => {
       const bot = await create('Blocked');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const pausing = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const pausing = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       pausing.pause('blocked', 'I need the key', new Date());
       expect(await goals.pause(pausing, goalPauseLine(pausing, 'paused'))).toBe(true);
       turn.end('completed', new Date(), {
-        limited: { system: 'Gmail', resetAt: new Date(Date.now() + 60_000) },
+        limited: { system: 'Gmail', resetAt: systemClock.now().add(Duration.minutes(1)).toDate() },
       });
       expect(await turns.finish(turn, null)).toBe(true);
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.waiting).toBeNull();
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().waiting).toBeNull();
     });
 
     // What breaks this: the bot saying blocked, then met, in one turn, its
@@ -4588,13 +4625,13 @@ describe('bots chat (integration)', () => {
       const bot = await create('Changed mind');
       const turn = await runningTurn(bot);
       await goals.set(goalFor(bot, turn.id));
-      const pausing = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const pausing = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       pausing.pause('blocked', 'I need the key', new Date());
       expect(await goals.pause(pausing, goalPauseLine(pausing, 'paused'))).toBe(true);
-      const claiming = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const claiming = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       claiming.claimMet('Found a workaround');
       expect(await goals.claim(claiming)).toBe(false);
-      expect((await goals.findForBot(bot.organizationId, bot.id))?.claim).toBeNull();
+      expect((await goals.findForBot(bot.organizationId, bot.id)).unwrap().claim).toBeNull();
     });
 
     // What breaks this: a goal replaced while the old one's continuation ran,
@@ -4606,7 +4643,7 @@ describe('bots chat (integration)', () => {
       await goals.set(old);
       setter.end('completed', new Date());
       expect(await turns.finish(setter, null)).toBe(true);
-      const loaded = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const loaded = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       const next = continuation(bot, loaded);
       expect(await turns.enqueueContinuation(next.turn, next.opening, null, loaded)).toBe('staged');
       const running = (await turns.findForRun(next.turn.id)).unwrap();
@@ -4618,10 +4655,10 @@ describe('bots chat (integration)', () => {
       await goals.set(goalFor(bot, yours.turn.id, 'New goal'));
 
       running.end('completed', new Date(), {
-        limited: { system: 'Gmail', resetAt: new Date(Date.now() + 60_000) },
+        limited: { system: 'Gmail', resetAt: systemClock.now().add(Duration.minutes(1)).toDate() },
       });
       expect(await turns.finish(running, null)).toBe(true);
-      const current = (await goals.findForBot(bot.organizationId, bot.id)) as BotGoalEntity;
+      const current = (await goals.findForBot(bot.organizationId, bot.id)).unwrap();
       expect(current.objective).toBe('New goal');
       expect(current.waiting).toBeNull();
     });
@@ -4633,7 +4670,7 @@ describe('bots chat (integration)', () => {
       turn.end('completed', new Date());
       await turns.finish(turn, null);
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('cleared');
-      expect(await goals.findForBot(bot.organizationId, bot.id)).toBeNull();
+      expect((await goals.findForBot(bot.organizationId, bot.id)).isNone()).toBe(true);
     });
   });
   describe('loops (/loop)', () => {
@@ -4682,7 +4719,7 @@ describe('bots chat (integration)', () => {
       expect(await turns.claim(first)).toBe('claimed');
       first.end('completed', new Date());
       await turns.finish(first, null);
-      return (await loops.findForRun(loop.id)) as BotLoopEntity;
+      return (await loops.findForRun(loop.id)).unwrap();
     }
 
     // What breaks this: a /loop's turn queued in one transaction and its loop
@@ -4704,7 +4741,7 @@ describe('bots chat (integration)', () => {
       );
       expect(outcome).toBe('waiting');
       expect(replaced).toMatchObject({ id: old.id });
-      expect(await loops.findForBot(bot.organizationId, bot.id)).toMatchObject({
+      expect((await loops.findForBot(bot.organizationId, bot.id)).unwrap()).toMatchObject({
         id: loop.id,
         originTurnId: yours.turn.id,
         intervalMinutes: 5,
@@ -4724,22 +4761,25 @@ describe('bots chat (integration)', () => {
       const bot = await create('Racer');
       const loaded = await setWithEndedFirstRun(bot);
       const [a, b] = await Promise.all([loops.findForRun(loaded.id), loops.findForRun(loaded.id)]);
-      const next = new Date(Date.now() + 5 * 60_000);
+      const next = systemClock.now().add(Duration.minutes(5)).toDate();
       const whenBusy = next;
-      const first = run(bot, a as BotLoopEntity);
-      const second = run(bot, b as BotLoopEntity);
+      const first = run(bot, a.unwrap());
+      const second = run(bot, b.unwrap());
       const outcomes = await Promise.all([
-        turns.enqueueLoopRun(first.turn, first.opening, null, a as BotLoopEntity, {
+        turns.enqueueLoopRun(first.turn, first.opening, null, a.unwrap(), {
           next,
           whenBusy,
         }),
-        turns.enqueueLoopRun(second.turn, second.opening, null, b as BotLoopEntity, {
+        turns.enqueueLoopRun(second.turn, second.opening, null, b.unwrap(), {
           next,
           whenBusy,
         }),
       ]);
       expect(outcomes.sort()).toEqual(['lost', 'staged']);
-      expect(await loops.findForRun(loaded.id)).toMatchObject({ runs: 1, nextRunAt: next });
+      expect((await loops.findForRun(loaded.id)).unwrap()).toMatchObject({
+        runs: 1,
+        nextRunAt: next,
+      });
       const queued: unknown[] = await dataSource.query(
         `SELECT 1 FROM bot_turn WHERE "botId" = $1 AND origin = 'loop'`,
         [bot.id],
@@ -4755,8 +4795,8 @@ describe('bots chat (integration)', () => {
       const yours = sent(bot, '/loop 5m check the deploy');
       const loop = loopFor(bot, yours.turn.id);
       await turns.enqueueWithLoop(yours.turn, yours.message, loop, null);
-      const loaded = (await loops.findForRun(loop.id)) as BotLoopEntity;
-      const whenBusy = new Date(Date.now() + 10 * 60_000);
+      const loaded = (await loops.findForRun(loop.id)).unwrap();
+      const whenBusy = systemClock.now().add(Duration.minutes(10)).toDate();
       const next = run(bot, loaded);
       expect(
         await turns.enqueueLoopRun(next.turn, next.opening, null, loaded, {
@@ -4764,7 +4804,10 @@ describe('bots chat (integration)', () => {
           whenBusy,
         }),
       ).toBe('busy');
-      expect(await loops.findForRun(loop.id)).toMatchObject({ runs: 0, nextRunAt: whenBusy });
+      expect((await loops.findForRun(loop.id)).unwrap()).toMatchObject({
+        runs: 0,
+        nextRunAt: whenBusy,
+      });
       const queued: unknown[] = await dataSource.query(
         `SELECT 1 FROM bot_turn WHERE "botId" = $1 AND origin = 'loop'`,
         [bot.id],
@@ -4779,7 +4822,7 @@ describe('bots chat (integration)', () => {
       const loaded = await setWithEndedFirstRun(bot);
       await loops.end(loaded, null);
       const next = run(bot, loaded);
-      const at = new Date(Date.now() + 60_000);
+      const at = systemClock.now().add(Duration.minutes(1)).toDate();
       expect(
         await turns.enqueueLoopRun(next.turn, next.opening, null, loaded, {
           next: at,
@@ -4791,12 +4834,12 @@ describe('bots chat (integration)', () => {
     it('schedules a self-paced run on the count it was loaded at, the later word winning', async () => {
       const bot = await create('Paced');
       const loaded = await setWithEndedFirstRun(bot, null);
-      const soon = new Date(Date.now() + 60_000);
-      const later = new Date(Date.now() + 120_000);
+      const soon = systemClock.now().add(Duration.minutes(1)).toDate();
+      const later = systemClock.now().add(Duration.minutes(2)).toDate();
       expect(await loops.schedule(loaded, soon, null)).toBe(true);
-      const again = (await loops.findForRun(loaded.id)) as BotLoopEntity;
+      const again = (await loops.findForRun(loaded.id)).unwrap();
       expect(await loops.schedule(again, later, null)).toBe(true);
-      expect((await loops.findForRun(loaded.id))?.nextRunAt).toEqual(later);
+      expect((await loops.findForRun(loaded.id)).unwrap().nextRunAt).toEqual(later);
       // A run queued meanwhile moved the count: a word from before it is lost.
       await dataSource.query(`UPDATE bot_loop SET runs = runs + 1 WHERE id = $1`, [loaded.id]);
       expect(await loops.schedule(again, soon, null)).toBe(false);
@@ -4819,11 +4862,13 @@ describe('bots chat (integration)', () => {
     it('ends a loop only while it is as it was read, when asked to', async () => {
       const bot = await create('Careful');
       const read = await setWithEndedFirstRun(bot, null);
-      expect(await loops.schedule(read, new Date(Date.now() + 60_000), null)).toBe(true);
-      const stale = (await loops.findForRun(read.id)) as BotLoopEntity;
+      expect(
+        await loops.schedule(read, systemClock.now().add(Duration.minutes(1)).toDate(), null),
+      ).toBe(true);
+      const stale = (await loops.findForRun(read.id)).unwrap();
       await dataSource.query(`UPDATE bot_loop SET runs = runs + 1 WHERE id = $1`, [read.id]);
       expect(await loops.end(stale, null, true)).toBe(false);
-      expect(await loops.findForRun(read.id)).not.toBeNull();
+      expect((await loops.findForRun(read.id)).isSome()).toBe(true);
       expect(await loops.end(stale, null)).toBe(true);
     });
 
@@ -4845,7 +4890,7 @@ describe('bots chat (integration)', () => {
       const bot = await create('Forgetful');
       const loaded = await setWithEndedFirstRun(bot);
       expect(await turns.clearConversation(bot.organizationId, bot.id)).toBe('cleared');
-      expect(await loops.findForRun(loaded.id)).toBeNull();
+      expect((await loops.findForRun(loaded.id)).isNone()).toBe(true);
     });
   });
 });

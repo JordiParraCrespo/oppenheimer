@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
@@ -50,7 +51,7 @@ describe('writes to a user’s settings (integration)', () => {
     );
 
   const setRemoteControl = (on: DataSource, enabled = true) =>
-    new SetClaudeRemoteControlCommandHandler(settingsOn(on)).execute(
+    new SetClaudeRemoteControlCommandHandler(settingsOn(on), systemClock).execute(
       new SetClaudeRemoteControlCommand({ userId, enabled }),
     );
 
@@ -65,14 +66,14 @@ describe('writes to a user’s settings (integration)', () => {
   const COMMANDS = {
     'the settings pane': {
       run: (on: DataSource) =>
-        new UpdateUserSettingsCommandHandler(settingsOn(on)).execute(
+        new UpdateUserSettingsCommandHandler(settingsOn(on), systemClock).execute(
           new UpdateUserSettingsCommand({ userId, ...PANE }),
         ),
       saved: PANE,
     },
     'the idle threshold': {
       run: (on: DataSource) =>
-        new SetAttentionIdleCommandHandler(settingsOn(on)).execute(
+        new SetAttentionIdleCommandHandler(settingsOn(on), systemClock).execute(
           new SetAttentionIdleCommand({ userId, seconds: 120 }),
         ),
       saved: { attentionIdleSeconds: 120 },

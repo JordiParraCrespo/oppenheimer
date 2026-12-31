@@ -39,6 +39,7 @@ export function mobileAppAuth(env: MobileAppAuthEnv): MobileAppAuth {
   const scheme = env.MOBILE_SCHEME;
   if (!scheme?.trim()) return { trustedOrigins: [], plugins: [] };
   if (!SCHEME.test(scheme) || WEB_SCHEMES.has(scheme.toLowerCase())) {
+    // allow(plain-error): a setting that cannot be used stops the start, before any client
     throw new Error(
       `MOBILE_SCHEME must be the phone app's own URL scheme (letters, digits, "+", "-", "."), not "${scheme}".`,
     );

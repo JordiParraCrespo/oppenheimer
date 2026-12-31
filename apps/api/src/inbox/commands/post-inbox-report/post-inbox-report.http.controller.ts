@@ -76,6 +76,7 @@ export class PostInboxReportHttpController {
   })
   @ApiResponse({ status: 201, type: InboxReportResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({ status: 404, description: 'The report is gone again', code: 'INBOX_005' })
   @ApiProblemResponse({ status: 413, description: 'Picture too large', code: 'INBOX_008' })
   @ApiProblemResponse({ status: 415, description: 'Not a picture', code: 'INBOX_009' })
   @ApiProblemResponse({ status: 422, description: 'Too many pictures', code: 'INBOX_007' })

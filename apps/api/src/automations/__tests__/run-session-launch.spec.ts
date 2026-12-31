@@ -84,10 +84,18 @@ describe('the session a run starts', () => {
   });
 
   it('refuses a vendor’s place with a host, or a host place with a vendor’s agent', () => {
-    expect(() => automation({ place: 'cursor', agent: 'cursor' })).toThrow();
-    expect(() => automation({ place: 'host', agent: 'cursor' })).toThrow();
-    expect(() => automation({ place: 'claude-cloud', agent: 'codex' })).toThrow();
-    expect(() => automation({ place: 'host', hostId: null })).toThrow();
+    expect(() => automation({ place: 'cursor', agent: 'cursor' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'host', agent: 'cursor' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'claude-cloud', agent: 'codex' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => automation({ place: 'host', hostId: null })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 

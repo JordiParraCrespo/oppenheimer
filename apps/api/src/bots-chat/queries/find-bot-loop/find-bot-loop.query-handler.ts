@@ -19,6 +19,7 @@ export class FindBotLoopQueryHandler
 
   async execute({ scope, botId }: FindBotLoopQuery): Promise<BotLoopEntity | null> {
     const bot = await this.lookup.bot(scope, botId);
-    return this.loops.findForBot(bot.organizationId, bot.id);
+    const found = await this.loops.findForBot(bot.organizationId, bot.id);
+    return found.isSome() ? found.unwrap() : null;
   }
 }

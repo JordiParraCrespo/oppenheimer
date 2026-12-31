@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
   CLOUD_UNCONFIRMED_HOLD_SECONDS,
@@ -6,6 +7,7 @@ import {
   PROMPT_SUBMIT_GAP_MS,
   promptRefusal,
   promptTyping,
+  terminalPromptRefusal,
 } from '../domain/terminal/session-prompt.policy';
 
 /**
@@ -15,7 +17,8 @@ import {
  * claim under the row lock is the command handler's spec.
  */
 const NOW = new Date('2026-10-27T10:00:00Z');
-const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+const secondsAgo = (seconds: number) =>
+  Time.fromDate(NOW).subtract(Duration.seconds(seconds)).toDate();
 const open = (lastObservedState: 'idle' | 'working' | 'blocked' | null, quietFor = 5) => ({
   state: 'open' as const,
   lastObservedState,
@@ -45,9 +48,23 @@ describe('promptRefusal', () => {
   });
 });
 
+describe('terminalPromptRefusal', () => {
+  it('refuses a stopped session, whose agent is gone though it still reads open and at its prompt', () => {
+    const stopped = { ...open('idle'), stoppedAt: NOW };
+    expect(terminalPromptRefusal(stopped, null, NOW)).toContain('stopped');
+  });
+
+  it('asks the common rule of a session nobody stopped', () => {
+    expect(terminalPromptRefusal({ ...open('idle'), stoppedAt: null }, null, NOW)).toBeNull();
+    expect(terminalPromptRefusal({ ...open('working'), stoppedAt: null }, null, NOW)).toContain(
+      'working',
+    );
+  });
+});
+
 describe('cloudPromptRefusal', () => {
   const now = new Date('2026-11-05T12:00:00.000Z');
-  const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
+  const ago = (seconds: number) => Time.fromDate(now).subtract(Duration.seconds(seconds)).toDate();
   const fold = (lastEventAt: Date) => ({
     state: 'open' as const,
     lastObservedState: 'done' as const,

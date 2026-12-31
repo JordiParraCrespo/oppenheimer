@@ -1,8 +1,9 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { type AccountStanding, isAccessAllowed } from '../domain/account-access.policy';
 
 const now = new Date('2026-09-28T12:00:00.000Z');
-const minute = 60 * 1000;
+const fromNow = (span: Duration) => Time.fromDate(now).add(span).toDate();
 
 describe('isAccessAllowed', () => {
   const cases: [string, AccountStanding, boolean][] = [
@@ -14,24 +15,24 @@ describe('isAccessAllowed', () => {
     ['a deactivated account', { isActive: false, banned: false, banExpires: null }, false],
     [
       'a deactivated account whose ban has expired',
-      { isActive: false, banned: true, banExpires: new Date(now.getTime() - minute) },
+      { isActive: false, banned: true, banExpires: fromNow(Duration.minutes(-1)) },
       false,
     ],
     ['a ban with no expiry', { isActive: true, banned: true, banExpires: null }, false],
     [
       'a ban that expires in a minute',
-      { isActive: true, banned: true, banExpires: new Date(now.getTime() + minute) },
+      { isActive: true, banned: true, banExpires: fromNow(Duration.minutes(1)) },
       false,
     ],
     [
       'a ban that expired a millisecond ago',
-      { isActive: true, banned: true, banExpires: new Date(now.getTime() - 1) },
+      { isActive: true, banned: true, banExpires: fromNow(Duration.milliseconds(-1)) },
       true,
     ],
     ['a ban that expires exactly now', { isActive: true, banned: true, banExpires: now }, true],
     [
       'a ban whose past expiry arrives as an ISO string',
-      { isActive: true, banned: true, banExpires: new Date(now.getTime() - minute).toISOString() },
+      { isActive: true, banned: true, banExpires: fromNow(Duration.minutes(-1)).toISOString() },
       true,
     ],
     [

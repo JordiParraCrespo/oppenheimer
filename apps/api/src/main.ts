@@ -6,7 +6,12 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
-import { AllExceptionsFilter, QuietBootLogger, SanitizePipe } from '@oppenheimer/backend-core';
+import {
+  AllExceptionsFilter,
+  Clock,
+  QuietBootLogger,
+  SanitizePipe,
+} from '@oppenheimer/backend-core';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -66,7 +71,7 @@ async function bootstrap() {
   // Better Auth's handler (mounted on the adapter when the app initializes)
   // and before any guard: a Nest middleware never sees `/api/auth/*`. After
   // CORS, so a refusal carries the headers the console needs to read it.
-  app.use(betterAuthAccountSelection(new AllExceptionsFilter(configService)));
+  app.use(betterAuthAccountSelection(new AllExceptionsFilter(configService), app.get(Clock)));
 
   // The `local` storage backend hands the client an absolute `<publicUrl>/uploads/<key>`
   // pointing back here (`LocalStorageService`), since the documented Tier-1 serves the

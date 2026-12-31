@@ -165,7 +165,17 @@ export interface GmailSearchRequest {
 
 /** Why a call failed, in the words the handlers act on. */
 export class GmailGrantRevokedError extends Error {}
-export class GmailProviderError extends Error {}
+export class GmailProviderError extends Error {
+  /** The status Gmail answered with; null when none is known. */
+  readonly status: number | null;
+
+  constructor(message: string, options: ErrorOptions & { status?: number | null } = {}) {
+    super(message, options);
+    this.status = options.status ?? null;
+  }
+}
+/** The request that sends got no answer, or a fault of Gmail's own: the message may have gone. */
+export class GmailSendUnconfirmedError extends GmailProviderError {}
 export class GmailNotFoundError extends Error {}
 /** A match whose bounded read ended before it could say whether each message matched. */
 export class GmailMatchIncompleteError extends GmailProviderError {}
@@ -177,7 +187,8 @@ export class GmailMatchIncompleteError extends GmailProviderError {}
  * Every call may throw Gmail's rate-limit problem (`MAIL_008`, an `AppError`)
  * when its quota stopped it; callers let it through as is. Every call that
  * uses a grant throws `GmailGrantRevokedError` when the grant is gone, and
- * `GmailNotFoundError` when Gmail has no such item.
+ * `GmailNotFoundError` when Gmail has no such item. The two that send throw
+ * `GmailSendUnconfirmedError` when the message may have gone.
  */
 export interface GmailProviderPort {
   isConfigured(): boolean;

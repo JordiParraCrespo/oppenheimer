@@ -50,9 +50,9 @@ export class BotGroupEntity extends AggregateRoot<BotGroupProps> {
     return this.pendingPlacement;
   }
 
-  rename(name: string): void {
+  rename(name: string, now: Date): void {
     this.props.name = name.trim();
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
 

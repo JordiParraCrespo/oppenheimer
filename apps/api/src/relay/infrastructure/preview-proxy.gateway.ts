@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedError } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
@@ -98,6 +98,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     @Inject(FLAG_EVALUATOR)
     private readonly flags: FlagEvaluatorPort,
     private readonly attach: BrowserAttachGateway,
+    private readonly clock: Clock,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -298,7 +299,10 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
       port: address.port,
       userId: claim.userId,
       organizationId: claim.organizationId,
-      expiresAt: Time.now().add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS)).toEpochMilliseconds(),
+      expiresAt: this.clock
+        .now()
+        .add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS))
+        .toEpochMilliseconds(),
     });
     const embed =
       req.headers['sec-fetch-dest'] === 'iframe' || url.searchParams.get('embed') === '1';
@@ -317,7 +321,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     req: IncomingMessage,
     address: PreviewAddress,
   ): Promise<{ claim: PreviewCookieClaim; link: RunnerLink } | null> {
-    const now = Date.now();
+    const now = this.clock.now().toEpochMilliseconds();
     for (const value of cookieValues(req.headers.cookie, previewCookieName(this.secureCookies))) {
       const claim = verifyPreviewCookie(this.cookieKey, value, now);
       if (!claim || claim.sessionId !== address.sessionId || claim.port !== address.port) continue;
@@ -331,7 +335,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
   }
 
   private judge(key: string, claim: PreviewCookieClaim): Judged['verdict'] {
-    const now = Date.now();
+    const now = performance.now();
     const known = this.judged.get(key);
     if (known && now - known.at < this.reauthorizeIntervalMs) return known.verdict;
     const ticket: AttachTicket = {

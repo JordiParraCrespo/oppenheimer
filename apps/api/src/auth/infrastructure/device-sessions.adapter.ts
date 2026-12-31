@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { Time } from '@oppenheimer/backend-core';
 import { auth } from './better-auth.config';
 import type { CookieAttributes, SessionCookieConfig } from './device-cookies.util';
 
@@ -21,14 +22,14 @@ export interface DeviceSession {
 }
 
 /**
- * The device's sessions as Better Auth keeps them. A token is read with
+ * The device's sessions as Better Auth keeps them, live or expired as of `now`. A token is read with
  * `findSession`, which falls back to Postgres on a Redis miss; never with
  * `findSessions`, which under a `secondaryStorage` answers from Redis alone and
  * would drop a live account on a cache miss.
  */
-export async function betterAuthDeviceSessions(): Promise<
-  DeviceSessions & { find(token: string): Promise<DeviceSession | null> }
-> {
+export async function betterAuthDeviceSessions(
+  now: Time,
+): Promise<DeviceSessions & { find(token: string): Promise<DeviceSession | null> }> {
   const context = await auth.$context;
   const find = async (token: string): Promise<DeviceSession | null> => {
     const found = await context.internalAdapter.findSession(token);
@@ -37,7 +38,7 @@ export async function betterAuthDeviceSessions(): Promise<
     return {
       token: found.session.token,
       createdAt: new Date(found.session.createdAt),
-      expired: new Date(found.session.expiresAt).getTime() <= Date.now(),
+      expired: !Time.fromDate(new Date(found.session.expiresAt)).isAfter(now),
       activeOrganizationId: session.activeOrganizationId ?? null,
       user: {
         id: found.user.id,

@@ -68,7 +68,9 @@ describe('a requested session', () => {
   it('refuses a slug that is not a directory name', () => {
     // An invalid slug is not a display problem a client could work around: it is a
     // path and a git ref that cannot be created.
-    expect(() => session({ slug: 'Not A Slug' })).toThrow();
+    expect(() => session({ slug: 'Not A Slug' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 
@@ -88,7 +90,12 @@ describe('where a session runs', () => {
 
   it('refuses a checkout in a folder session: the folder is the person’s', () => {
     const work = session({ place: 'folder', folder: '/home/jordi/notes' });
-    expect(() => work.attachCheckout(checkout(work, 'xrp-mobile'))).toThrow(/no checkouts/);
+    expect(() => work.attachCheckout(checkout(work, 'xrp-mobile'))).toThrow(
+      expect.objectContaining({
+        code: 'GENERIC.ARGUMENT_INVALID',
+        message: expect.stringMatching(/no checkouts/),
+      }),
+    );
     expect(work.checkouts).toEqual([]);
   });
 
@@ -166,7 +173,7 @@ describe('recordEvent is the only mutator of the fold', () => {
     const closed = session();
     closed.recordEvents([entry(SESSION_EVENT_KINDS.STARTED), entry(SESSION_EVENT_KINDS.CLOSED)]);
     expect(closed.inputRefusal?.code).toBe('SESSIONS_005');
-    expect(closed.group()).toBe('resolved');
+    expect(closed.group(new Date())).toBe('resolved');
   });
 });
 
@@ -289,9 +296,15 @@ describe('a moved session', () => {
 
 describe('the place', () => {
   it('takes a folder only with the folder place, and the folder place only with a folder', () => {
-    expect(() => session({ folder: '/home/jordi/notes' })).toThrow();
-    expect(() => session({ place: 'folder' })).toThrow();
-    expect(() => session({ place: 'cloud', folder: '/home/jordi/notes' })).toThrow();
+    expect(() => session({ folder: '/home/jordi/notes' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => session({ place: 'folder' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
+    expect(() => session({ place: 'cloud', folder: '/home/jordi/notes' })).toThrow(
+      expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
+    );
   });
 });
 

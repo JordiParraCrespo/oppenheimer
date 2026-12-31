@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { addressesOf, formatAddress } from '../domain/mail-address.policy';
 import { markChange } from '../domain/mail-organize.policy';
 import {
@@ -100,11 +101,12 @@ describe('send limits', () => {
 
   it('schedules only for a time ahead, and at most 90 days ahead', () => {
     const now = new Date('2026-10-29T12:00:00Z');
-    const day = 24 * 60 * 60 * 1000;
-    expect(scheduleRefusal(new Date(now.getTime() + 60_000), now)).toBeNull();
+    const ahead = (wait: Duration) => Time.fromDate(now).add(wait).toDate();
+    const longest = Duration.days(90);
+    expect(scheduleRefusal(ahead(Duration.minutes(1)), now)).toBeNull();
     expect(scheduleRefusal(now, now)).not.toBeNull();
-    expect(scheduleRefusal(new Date(now.getTime() + 90 * day), now)).toBeNull();
-    expect(scheduleRefusal(new Date(now.getTime() + 90 * day + 1), now)).not.toBeNull();
+    expect(scheduleRefusal(ahead(longest), now)).toBeNull();
+    expect(scheduleRefusal(ahead(longest.plus(Duration.milliseconds(1))), now)).not.toBeNull();
     expect(scheduleRefusal(new Date('nonsense'), now)).not.toBeNull();
   });
 });

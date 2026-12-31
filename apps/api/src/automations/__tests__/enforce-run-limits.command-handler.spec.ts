@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { StopSessionCommand } from '../../sessions/commands/stop-session/stop-session.command';
@@ -22,7 +22,7 @@ import {
 } from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
-const HOUR = 60 * 60 * 1000;
+const HOUR_SECONDS = Duration.hours(1).toSeconds();
 const OWNER_SCOPE = emptyScope('user-1', 'org-1');
 
 function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
@@ -31,7 +31,7 @@ function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
     organizationId: 'org-1',
     automationId,
     sessionId: `session-${runId}`,
-    dispatchedAt: new Date(now.getTime() - hoursAgo * HOUR),
+    dispatchedAt: Time.fromDate(now).subtract(Duration.hours(hoursAgo)).toDate(),
   };
 }
 
@@ -45,9 +45,10 @@ function setup(candidates: LiveRun[]) {
   );
   const automations = automationRepositoryFake({ findManyByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
-    find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
+    find: vi.fn(async () => ({ maxRunSeconds: HOUR_SECONDS })),
     findMany: vi.fn(
-      async (ids: readonly string[]) => new Map(ids.map((id) => [id, { maxRunSeconds: 60 * 60 }])),
+      async (ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, { maxRunSeconds: HOUR_SECONDS }])),
     ),
     upsert: vi.fn(),
   };
@@ -131,9 +132,9 @@ describe('the limits a sweep reads', () => {
     const { handler, settings, execute } = setup(runs);
     vi.mocked(settings.findMany).mockResolvedValue(
       new Map([
-        ['org-1', { maxRunSeconds: 60 * 60 }],
-        ['org-2', { maxRunSeconds: 3 * 60 * 60 }],
-        ['org-3', { maxRunSeconds: 60 * 60 }],
+        ['org-1', { maxRunSeconds: HOUR_SECONDS }],
+        ['org-2', { maxRunSeconds: Duration.hours(3).toSeconds() }],
+        ['org-3', { maxRunSeconds: HOUR_SECONDS }],
       ]),
     );
 

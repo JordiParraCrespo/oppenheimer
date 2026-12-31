@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Some } from 'oxide.ts';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
@@ -59,7 +60,7 @@ function opening(content: string, images: BotAttachmentEntity[]) {
 
 function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreadable = false) {
   const messages = {
-    findOpening: vi.fn(async () => message),
+    findOpening: vi.fn(async () => Some(message)),
   } satisfies Partial<BotMessageRepositoryPort>;
   const attachments = {
     findForMessage: vi.fn(async () => stored),

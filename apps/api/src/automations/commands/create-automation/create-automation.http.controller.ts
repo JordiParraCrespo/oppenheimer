@@ -61,6 +61,11 @@ export class CreateAutomationHttpController {
   })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The automation was deleted meanwhile',
+    code: 'AUTOMATIONS_001',
+  })
   async create(
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateAutomationRequest,

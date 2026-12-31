@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { CapabilitiesService, FakeClock, Time } from '@oppenheimer/backend-core';
+import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
@@ -102,7 +102,7 @@ describe('MintPairingTokenCommandHandler', () => {
       prefix: 'opr_reg_abcdef',
       tokenHash: 'cd'.repeat(32),
       createdFromIp: null,
-      expiresAt: new Date(Date.now() + 60_000),
+      expiresAt: Time.now().add(Duration.minutes(1)).toDate(),
       issuedVerified: true,
     });
     vi.mocked(tokens.findOneById).mockResolvedValueOnce(Some(old));

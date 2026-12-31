@@ -1,21 +1,25 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
-import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GMAIL_CONNECTION_REPOSITORY } from '../../mail.di-tokens';
+import type { GmailConnectionView } from '../find-gmail-connection/find-gmail-connection.query';
 import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 
-/** The caller's own Gmail accounts, oldest first; none is an empty list, not an error. */
+/** Oldest first, all as of one instant; none is an empty list, not an error. */
 @QueryHandler(FindGmailConnectionsQuery)
 export class FindGmailConnectionsQueryHandler
-  implements IQueryHandler<FindGmailConnectionsQuery, GmailConnectionEntity[]>
+  implements IQueryHandler<FindGmailConnectionsQuery, GmailConnectionView[]>
 {
   constructor(
     @Inject(GMAIL_CONNECTION_REPOSITORY)
     private readonly connections: GmailConnectionRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
-  async execute({ scope }: FindGmailConnectionsQuery): Promise<GmailConnectionEntity[]> {
-    return this.connections.findAllOwn(scope);
+  async execute({ scope }: FindGmailConnectionsQuery): Promise<GmailConnectionView[]> {
+    const connections = await this.connections.findAllOwn(scope);
+    const readAt = this.clock.now().toDate();
+    return connections.map((connection) => ({ connection, readAt }));
   }
 }

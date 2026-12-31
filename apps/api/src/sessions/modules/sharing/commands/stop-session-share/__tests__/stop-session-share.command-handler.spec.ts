@@ -21,6 +21,7 @@ const SCOPE = {
 
 const share = () =>
   SessionShareEntity.share({
+    now: new Date(),
     organizationId: 'org-1',
     sessionId: 's1',
     sharedByUserId: 'user-1',

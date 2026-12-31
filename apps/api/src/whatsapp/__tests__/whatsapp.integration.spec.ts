@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_ACCOUNTS_MAX, WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
@@ -232,7 +233,7 @@ describe('whatsapp (integration)', () => {
       const [gone, moved] = [allowed('1@s.whatsapp.net'), allowed('2@s.whatsapp.net')];
       for (const grant of [gone, moved]) await grants.insert(grant, WHATSAPP_CHAT_GRANTS_MAX);
       const bot = await insertBot();
-      moved.answerAs(bot);
+      moved.answerAs(bot, new Date());
       const changes = (botId: string) => ({
         delete: [gone],
         save: [moved],
@@ -298,9 +299,9 @@ describe('whatsapp (integration)', () => {
         const bot = await insertBot();
         for (const stopFirst of [true, false]) {
           const [choosing, stopping] = [await read(), await read()];
-          choosing.answerAs(stopFirst ? bot : null);
+          choosing.answerAs(stopFirst ? bot : null, new Date());
           if (stopFirst) stopping.stop(new Date());
-          else stopping.resume();
+          else stopping.resume(new Date());
           const writes = [() => grants.save(stopping, ['stoppedAt']), () => choose(choosing)];
           for (const write of stopFirst ? writes : writes.reverse()) await write();
 
@@ -343,7 +344,7 @@ describe('whatsapp (integration)', () => {
       const bot = await insertBot();
       const third = allowed('3@s.whatsapp.net', bot);
 
-      two.answerAs(bot);
+      two.answerAs(bot, new Date());
       const over = { delete: [], save: [two], insert: [third] };
       expect(await grants.route(of, over, 2)).toBe('limit_reached');
       let now = await standing();
@@ -414,7 +415,7 @@ describe('whatsapp (integration)', () => {
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const of = { organizationId, accountId: mine.id };
     const family = { chatId: '120363000000000001@g.us', chatKind: 'group' as const };
-    const longAgo = new Date(Date.now() - 86_400_000);
+    const longAgo = systemClock.now().subtract(Duration.days(1)).toDate();
     await known.record(of, [{ ...family, chatName: 'Family' }], 2, longAgo);
     await known.record(
       of,
@@ -451,7 +452,7 @@ describe('whatsapp (integration)', () => {
       of,
       [{ chatId: '34600333555@s.whatsapp.net', chatKind: 'direct', chatName: 'Pau' }],
       2,
-      new Date(Date.now() + 60_000),
+      systemClock.now().add(Duration.minutes(1)).toDate(),
     );
     expect(await known.findAll(of, 10)).toEqual([
       { chatId: '34600333555@s.whatsapp.net', chatKind: 'direct', chatName: 'Pau' },
@@ -514,7 +515,10 @@ describe('whatsapp (integration)', () => {
   it('keeps the host’s report across a save', async () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
-    mine.report({ state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' });
+    mine.report(
+      { state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' },
+      new Date(),
+    );
     await accounts.save(mine);
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap()).toMatchObject({
       status: 'connected',
@@ -531,14 +535,17 @@ describe('whatsapp (integration)', () => {
     const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
     const [reporting, pairing] = [await read(), await read()];
 
-    pairing.repair('Travel');
+    pairing.repair('Travel', new Date());
     await accounts.saveRepair(pairing);
-    reporting.report({ state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' });
+    reporting.report(
+      { state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' },
+      new Date(),
+    );
     await accounts.save(reporting);
     expect(await read()).toMatchObject({ label: 'Travel', status: 'connected' });
 
     const again = pairing;
-    again.repair('Shop');
+    again.repair('Shop', new Date());
     await accounts.saveRepair(again);
     expect(await read()).toMatchObject({
       label: 'Shop',
@@ -554,7 +561,7 @@ describe('whatsapp (integration)', () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const since = new Date(Date.now() - 60_000);
+    const since = systemClock.now().subtract(Duration.minutes(1)).toDate();
 
     const claims = await Promise.all(
       Array.from({ length: 8 }, () => messages.claimBotSend(ref, since, 3)),
@@ -578,7 +585,7 @@ describe('whatsapp (integration)', () => {
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
     );
-    const since = new Date(Date.now() - 60_000);
+    const since = systemClock.now().subtract(Duration.minutes(1)).toDate();
     const claimed = async () => {
       const claim = await messages.claimBotSend(ref, since, 2);
       if (claim.outcome !== 'claimed') throw new Error('no place left');
@@ -624,7 +631,9 @@ describe('whatsapp (integration)', () => {
 
     const kept = await messages.findInChat(ref, once.chatId, 10, null);
     expect(kept).toHaveLength(2);
-    expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+    expect(
+      await messages.claimBotSend(ref, systemClock.now().subtract(Duration.minutes(1)).toDate(), 1),
+    ).toEqual({
       outcome: 'over_cap',
       sentInWindow: 1,
     });
@@ -636,7 +645,7 @@ describe('whatsapp (integration)', () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const at = (minutes: number) => systemClock.now().subtract(Duration.minutes(minutes)).toDate();
     const silent = '34600000001@s.whatsapp.net';
     const answered = '34600000002@s.whatsapp.net';
     const short = '34600000003@s.whatsapp.net';
@@ -689,12 +698,12 @@ describe('whatsapp (integration)', () => {
     const id = note?.id ?? '';
 
     await messages.saveTranscript({ organizationId, accountId: theirs.id }, id, 'not mine');
-    expect((await messages.findById(ref, id))?.transcript).toBeNull();
+    expect((await messages.findById(ref, id)).unwrap().transcript).toBeNull();
     // A NUL from the speech provider is dropped, not refused by Postgres.
     await messages.saveTranscript(ref, id, 'Call\u0000 the bank');
     await messages.saveTranscript(ref, id, 'Call the bank later');
 
-    expect(await messages.findById(ref, id)).toMatchObject({
+    expect((await messages.findById(ref, id)).unwrap()).toMatchObject({
       media: 'audio',
       voiceSeconds: 12,
       transcript: 'Call the bank',
@@ -705,15 +714,23 @@ describe('whatsapp (integration)', () => {
     const mine = number(ana);
     await accounts.insert(mine, WHATSAPP_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const now = Date.now();
+    const now = systemClock.now();
     await messages.insertMany([
-      message(mine, { chatName: 'Marta R', sentAt: new Date(now - 3_000), text: 'first' }),
-      message(mine, { chatName: null, sentAt: new Date(now - 1_000), text: 'latest from Marta' }),
+      message(mine, {
+        chatName: 'Marta R',
+        sentAt: now.subtract(Duration.seconds(3)).toDate(),
+        text: 'first',
+      }),
+      message(mine, {
+        chatName: null,
+        sentAt: now.subtract(Duration.seconds(1)).toDate(),
+        text: 'latest from Marta',
+      }),
       message(mine, {
         chatId: '1203@g.us',
         chatKind: 'group',
         chatName: 'Family',
-        sentAt: new Date(now - 2_000),
+        sentAt: now.subtract(Duration.seconds(2)).toDate(),
       }),
     ]);
 
@@ -760,8 +777,14 @@ describe('whatsapp (integration)', () => {
     expect(await messages.findInChat(ref, '34600333444@s.whatsapp.net', 10, null)).toHaveLength(1);
 
     await messages.insertMany([
-      message(mine, { sentAt: new Date(Date.now() - 3_000), text: 'older' }),
-      message(mine, { sentAt: new Date(Date.now() - 2_000), text: 'newer' }),
+      message(mine, {
+        sentAt: systemClock.now().subtract(Duration.seconds(3)).toDate(),
+        text: 'older',
+      }),
+      message(mine, {
+        sentAt: systemClock.now().subtract(Duration.seconds(2)).toDate(),
+        text: 'newer',
+      }),
     ]);
     // Within the cap, as nearly every batch is, nothing is picked to delete.
     const within = await sentStatements(() => messages.pruneBeyond(ref, 3, 500));
@@ -870,7 +893,7 @@ describe('whatsapp (integration)', () => {
           other,
           Array.from({ length: 7 }, () => ({})),
         );
-        const after = new Date(instant.getTime() + 1);
+        const after = Time.fromDate(instant).add(Duration.milliseconds(1)).toDate();
 
         expect(await messages.pruneBefore(ref, instant, 3)).toBe(0);
         expect(await messages.pruneBefore(elsewhere(ref), after, 3)).toBe(0);
@@ -1071,9 +1094,9 @@ describe('whatsapp (integration)', () => {
       expect(afterSwitch?.place).toEqual({ botId: shop, startsAt: switchSeq });
       expect(later?.place).toEqual({ botId: shop, startsAt: switchSeq });
       expect(renewed?.place).toEqual({ botId: shop, startsAt: renewed?.seq });
-      expect(await messages.findSwitchedBot({ organizationId, accountId: mine.id }, OWNER)).toBe(
-        shop,
-      );
+      expect(
+        (await messages.findSwitchedBot({ organizationId, accountId: mine.id }, OWNER)).unwrap(),
+      ).toBe(shop);
     });
 
     // What breaks this: an owner in Brazil confirmed with the ninth digit while WhatsApp
@@ -1146,8 +1169,8 @@ describe('whatsapp (integration)', () => {
 
       expect(next?.place).toEqual({ botId: defaultBot, startsAt: '0' });
       expect(
-        await messages.findSwitchedBot({ organizationId, accountId: mine.id }, OWNER),
-      ).toBeNull();
+        (await messages.findSwitchedBot({ organizationId, accountId: mine.id }, OWNER)).isNone(),
+      ).toBe(true);
     });
 
     // What breaks this: the owner's conversation using up the bots' 100 sends a day.
@@ -1166,7 +1189,13 @@ describe('whatsapp (integration)', () => {
           quotedId: 'A1',
         }),
       );
-      expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+      expect(
+        await messages.claimBotSend(
+          ref,
+          systemClock.now().subtract(Duration.minutes(1)).toDate(),
+          1,
+        ),
+      ).toEqual({
         outcome: 'over_cap',
         sentInWindow: 1,
       });
@@ -1175,7 +1204,7 @@ describe('whatsapp (integration)', () => {
 
     // What breaks this: a code entered against a replaced one confirming, or parallel guesses past five.
     it('confirms only against the waiting code, and counts every wrong try in the row', async () => {
-      mine.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+      mine.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' }, new Date());
       await accounts.save(mine);
       const named = mine.nameOwner(OWNER, new Date());
       await accounts.saveOwnerCode(mine);
@@ -1250,7 +1279,11 @@ describe('whatsapp (integration)', () => {
       const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
 
       const held = await read();
-      expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
+      expect(
+        held.ownerMoved([
+          { phone: OWNER, at: systemClock.now().add(Duration.minutes(1)).toDate() },
+        ]),
+      ).toBe(true);
       expect(await accounts.saveOwnerMoved(held)).toBe(true);
       expect((await read()).isOwnerHeld).toBe(true);
 
@@ -1265,7 +1298,7 @@ describe('whatsapp (integration)', () => {
 
     describe('once held', () => {
       const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
-      const later = (ms: number) => new Date(Date.now() + ms);
+      const later = (seconds: number) => systemClock.now().add(Duration.seconds(seconds)).toDate();
 
       beforeEach(async () => {
         const named = mine.nameOwner(OWNER, new Date());
@@ -1274,7 +1307,7 @@ describe('whatsapp (integration)', () => {
         mine.confirmOwner(named?.code ?? '', new Date());
         await accounts.saveOwner(mine, hash);
         const moving = await read();
-        moving.ownerMoved([{ phone: OWNER, at: later(60_000) }]);
+        moving.ownerMoved([{ phone: OWNER, at: later(60) }]);
         await accounts.saveOwnerMoved(moving);
       });
 
@@ -1282,12 +1315,12 @@ describe('whatsapp (integration)', () => {
       // "It's me", which holds the owner again as soon as they are trusted.
       it('stays trusted when a line telling them, or an older move, lands after "It’s me"', async () => {
         const [telling, moving, trusting] = [await read(), await read(), await read()];
-        trusting.trustOwner(later(120_000));
+        trusting.trustOwner(later(120));
         await accounts.saveOwnerTrusted(trusting);
 
         expect(telling.tellOwnerMoved(new Date())).toBe(true);
         expect(await accounts.saveOwnerTold(telling)).toBe(false);
-        expect(moving.ownerMoved([{ phone: OWNER, at: later(90_000) }])).toBe(true);
+        expect(moving.ownerMoved([{ phone: OWNER, at: later(90) }])).toBe(true);
         expect(await accounts.saveOwnerMoved(moving)).toBe(false);
 
         expect(await read()).toMatchObject({ isOwnerHeld: false, ownerMovedToldAt: null });
@@ -1295,7 +1328,7 @@ describe('whatsapp (integration)', () => {
 
       it('keeps a move heard while the line telling them was on its way', async () => {
         const [telling, moving] = [await read(), await read()];
-        const at = later(90_000);
+        const at = later(90);
         moving.ownerMoved([{ phone: OWNER, at }]);
         expect(await accounts.saveOwnerMoved(moving)).toBe(true);
 

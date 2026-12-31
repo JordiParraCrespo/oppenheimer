@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { type KeySealer, loggedError } from '@oppenheimer/backend-core';
+import { type KeySealer, loggedError, requireFound } from '@oppenheimer/backend-core';
 import {
   AUTOMATION_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
@@ -71,8 +71,10 @@ export class RoutineWebhookResolver {
     if (!isWebhookTokenShaped(request.token)) {
       throw new AutomationWebhookNotFoundError();
     }
-    const webhook = await this.webhooks.findByTokenHash(webhookTokenHash(request.token));
-    if (!webhook) throw new AutomationWebhookNotFoundError();
+    const webhook = requireFound(
+      await this.webhooks.findByTokenHash(webhookTokenHash(request.token)),
+      AutomationWebhookNotFoundError,
+    );
 
     const found = await this.automations.findOneByIdForSystem(webhook.automationId);
     const routine = found.isSome() ? found.unwrap() : null;

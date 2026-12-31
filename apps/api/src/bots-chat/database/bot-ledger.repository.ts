@@ -11,7 +11,13 @@ import type {
 } from '@oppenheimer/shared';
 import { freshInputTokens } from '@oppenheimer/shared/tokens';
 import type { EntityManager, Repository } from 'typeorm';
-import { DECISION_CARD_TOOLS, type TurnLedgerEntry } from '../domain/turns/bot-ledger.policy';
+import {
+  APPROVED_DECISION_OUTCOMES,
+  DECISION_CARD_TOOLS,
+  type TurnLedgerEntry,
+  UNCHOSEN_DECISION_OUTCOMES,
+  UNDECIDED_CARD_STATUSES,
+} from '../domain/turns/bot-ledger.policy';
 import type { BotModelCall } from '../domain/turns/bot-usage.policy';
 import { tokenCount } from '../domain/turns/bot-usage.policy';
 import type {
@@ -178,10 +184,10 @@ export async function recordDecisionWithin(
     `INSERT INTO bot_decision ("id", "organizationId", "botId", "kind", "tool", "outcome", "askedAt", "decidedAt")
      SELECT "id", "organizationId", "botId", $3, ${tool}, "status", "createdAt", "decidedAt"
        FROM ${table}
-      WHERE "organizationId" = $1 AND "id" = $2 AND "status" <> 'pending'
+      WHERE "organizationId" = $1 AND "id" = $2 AND "status" <> ALL($4)
      ON CONFLICT ("id") DO UPDATE SET "outcome" = EXCLUDED."outcome", "updatedAt" = now()
       WHERE bot_decision."outcome" <> EXCLUDED."outcome"`,
-    [card.organizationId, card.id, kind],
+    [card.organizationId, card.id, kind, UNDECIDED_CARD_STATUSES],
   );
 }
 
@@ -199,14 +205,14 @@ export async function recordClearedCardsWithin(
     (kind) =>
       `SELECT "id", "organizationId", "botId", '${kind}', ${CARDS[kind].tool}, 'cleared', "createdAt", now()
          FROM ${CARDS[kind].table}
-        WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = 'pending'`,
+        WHERE "organizationId" = $1 AND "botId" = $2 AND "status" = ANY($3)`,
   );
   // UQ_bot_approval_pending, UQ_bot_question_pending, UQ_bot_form_pending: one each at most.
   await manager.query(
     `INSERT INTO bot_decision ("id", "organizationId", "botId", "kind", "tool", "outcome", "askedAt", "decidedAt")
      ${pending.join(' UNION ALL ')}
      ON CONFLICT ("id") DO NOTHING`,
-    [organizationId, botId],
+    [organizationId, botId, UNDECIDED_CARD_STATUSES],
   );
 }
 
@@ -386,13 +392,11 @@ export class BotLedgerRepository implements BotLedgerReader {
   }
 
   async decisionTimes(range: BotLedgerRange): Promise<BotDecisionTimes> {
-    // A card that expired or went with a cleared chat was asked but never
-    // decided, so it has no time to decide.
-    const decided = `"outcome" NOT IN ('expired', 'cleared')`;
+    const decided = `"outcome" <> ALL($5)`;
     const rows = await this.read(
       range,
       `SELECT "botId", "kind", "tool", GROUPING("botId") AS "all", count(*) AS "asked",
-              count(*) FILTER (WHERE "outcome" IN ('approved', 'failed')) AS "approved",
+              count(*) FILTER (WHERE "outcome" = ANY($6)) AS "approved",
               count(*) FILTER (WHERE ${decided}) AS "decided",
               percentile_cont(0.5) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "medianMs",
               percentile_cont(0.75) WITHIN GROUP (ORDER BY "ms") FILTER (WHERE ${decided}) AS "p75Ms"
@@ -403,6 +407,7 @@ export class BotLedgerRepository implements BotLedgerReader {
          ) card
         GROUP BY GROUPING SETS (("botId", "kind", "tool"), ())
         ORDER BY "all" DESC, "botId", "kind", "tool"`,
+      [UNCHOSEN_DECISION_OUTCOMES, APPROVED_DECISION_OUTCOMES],
     );
     const ms = (value: unknown) =>
       value === null || value === undefined ? null : tokenCount(value);
@@ -449,11 +454,25 @@ export class BotLedgerRepository implements BotLedgerReader {
     }));
   }
 
-  /** One statement over the range; `:bot` narrows it to one bot when the range names one. */
-  private async read(range: BotLedgerRange, sql: string): Promise<Row[]> {
+  /** `sql` over the range (`$1` to `$4`), `handed` from `$5`, and `:bot` for one bot's rows alone. */
+  private async read(
+    range: BotLedgerRange,
+    sql: string,
+    handed: readonly unknown[] = [],
+  ): Promise<Row[]> {
     if (range.from > range.to) return [];
-    const params: unknown[] = [range.organizationId, range.timeZone, range.from, range.to];
+    const params: unknown[] = [
+      range.organizationId,
+      range.timeZone,
+      range.from,
+      range.to,
+      ...handed,
+    ];
     if (range.botId) params.push(range.botId);
-    return this.usage.query(sql.replace(':bot', range.botId ? 'AND "botId" = $5' : ''), params);
+    const oneBot = range.botId ? `AND "botId" = $${params.length}` : '';
+    return this.usage.query(
+      sql.replace(':bot', () => oneBot),
+      params,
+    );
   }
 }

@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   WhatsappAccountNotFoundError,
@@ -23,6 +24,7 @@ export class TrustWhatsappOwnerCommandHandler
   constructor(
     @Inject(WHATSAPP_ACCOUNT_REPOSITORY)
     private readonly accounts: WhatsappAccountRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, accountId }: TrustWhatsappOwnerCommand): Promise<AggregateID> {
@@ -33,7 +35,7 @@ export class TrustWhatsappOwnerCommandHandler
     const account = found.unwrap();
     if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (!account.isOwnerHeld) return account.id;
-    account.trustOwner(new Date());
+    account.trustOwner(this.clock.now().toDate());
     await this.accounts.saveOwnerTrusted(account);
     return account.id;
   }

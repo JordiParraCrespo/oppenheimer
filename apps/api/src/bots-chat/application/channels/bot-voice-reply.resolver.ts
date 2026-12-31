@@ -58,7 +58,11 @@ export class BotVoiceReplyResolver {
     known?: { preset: BotPermission; permissions: BotPermissions },
   ): Promise<number | null> {
     if (turn.origin !== 'whatsapp' || turn.contact === null) return null;
-    const chat = await this.conversations.findChannelChat(turn.organizationId, turn.conversationId);
+    const found = await this.conversations.findChannelChat(
+      turn.organizationId,
+      turn.conversationId,
+    );
+    const chat = found.isSome() ? found.unwrap() : null;
     if (chat?.kind !== 'whatsapp') return null;
     const settings = known ?? (await this.settingsOf(turn));
     if (!settings || !voiceReplyAllowed(settings.permissions, settings.preset, chat)) return null;

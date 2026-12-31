@@ -9,7 +9,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { None, Some } from 'oxide.ts';
+import { None, Option, Some } from 'oxide.ts';
 import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
@@ -58,7 +58,7 @@ function setup(
   const goals = {
     findCaller: async (_goal, turnId) => (caller?.id === turnId ? Some(caller) : None),
     findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async (_organizationId, botId) =>
-      botId === 'bot-1' ? stored : null,
+      botId === 'bot-1' ? Option(stored) : None,
     ),
     pause: vi.fn<BotGoalRepositoryPort['pause']>(async () => true),
     claim: vi.fn<BotGoalRepositoryPort['claim']>(async () => true),

@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { SessionIdleChecksPort } from '../../application/activity/session-idle-checks.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import {
@@ -34,6 +35,7 @@ export class CheckSessionIdleCommandHandler
     private readonly idleChecks: SessionIdleChecksPort,
     @Inject(SESSION_UNATTENDED_AFTER_MINUTES)
     private readonly unattendedAfterMinutes: number,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: CheckSessionIdleCommand): Promise<boolean> {
@@ -43,7 +45,7 @@ export class CheckSessionIdleCommandHandler
     if (session.organizationId !== command.organizationId) return false;
     if (session.lastActivitySeq !== command.activitySeq) return false;
 
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const unattended = session.unattended(this.unattendedAfterMinutes, now);
     if (!unattended) {
       const due = sessionIdleCheckAt(session.fold, this.unattendedAfterMinutes);

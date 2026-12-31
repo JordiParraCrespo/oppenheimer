@@ -18,7 +18,7 @@ function setup({ shared = true, found = true, written = true } = {}) {
     format: 'markdown',
     content: '# Report',
   });
-  if (shared) artifact.share();
+  if (shared) artifact.share(null, new Date());
   const artifacts = artifactRepositoryFake({
     findOne: async () => (found ? Some(artifact) : None),
     saveUnshare: async () => written,

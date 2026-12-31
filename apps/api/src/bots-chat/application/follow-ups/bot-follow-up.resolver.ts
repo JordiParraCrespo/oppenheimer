@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_STREAM,
@@ -60,14 +61,17 @@ export class BotFollowUpResolver {
       await this.stream.publish(bot.id, { type: 'turn', turnId: queued.turnId, status: 'queued' });
     }
     if (kind !== 'look') return;
-    const now = await this.followUps.findOne(followUp.organizationId, followUp.id);
-    if (now?.status === 'cancelled') await this.stopChecks(now, correlationId);
+    const found = await this.followUps.findOne(followUp.organizationId, followUp.id);
+    if (found.isNone()) return;
+    const now = found.unwrap();
+    if (now.status === 'cancelled') await this.stopChecks(now, correlationId);
   }
 
   /**
    * Cancels the bot's follow-up: `cancelled` when this call ended it,
    * `ended` when it had ended already (as what), `missing` when the bot has
-   * no follow-up by that id.
+   * no follow-up by that id. One that other writers move under every try is
+   * `GENERIC.VERSION_CONFLICT`, with nothing cancelled.
    */
   async cancel(
     organizationId: string,
@@ -78,8 +82,10 @@ export class BotFollowUpResolver {
     { outcome: 'cancelled' | 'ended'; followUp: BotFollowUpEntity } | { outcome: 'missing' }
   > {
     for (let tries = 1; ; tries += 1) {
-      const followUp = await this.followUps.findOne(organizationId, followUpId);
-      if (!followUp || followUp.botId !== botId) return { outcome: 'missing' };
+      const found = await this.followUps.findOne(organizationId, followUpId);
+      if (found.isNone()) return { outcome: 'missing' };
+      const followUp = found.unwrap();
+      if (followUp.botId !== botId) return { outcome: 'missing' };
       if (!followUp.active) {
         // A cancel whose clean-up failed after the row committed is made
         // again: stopping checks that are already stopped changes nothing.
@@ -92,7 +98,11 @@ export class BotFollowUpResolver {
         this.logger.log({ message: 'A bot follow-up was cancelled', followUpId, botId });
         return { outcome: 'cancelled', followUp };
       }
-      if (tries >= WRITE_TRIES) throw new Error(`Follow-up ${followUpId} kept moving`);
+      if (tries >= WRITE_TRIES) {
+        throw new VersionConflictException(
+          `Follow-up ${followUpId} changed under every try to cancel it`,
+        );
+      }
     }
   }
 
@@ -119,8 +129,10 @@ export class BotFollowUpResolver {
         });
       }
     }
-    const running = await this.turns.findRunningIn(followUp.organizationId, followUp.botId);
-    if (running?.sourceKey?.startsWith(prefix)) {
+    const found = await this.turns.findRunningIn(followUp.organizationId, followUp.botId);
+    if (found.isNone()) return;
+    const running = found.unwrap();
+    if (running.sourceKey?.startsWith(prefix)) {
       await this.turns.requestCancel(running, now);
     }
   }

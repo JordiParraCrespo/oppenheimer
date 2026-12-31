@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
   sessionIdleCheckAt,
@@ -16,7 +17,8 @@ import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper'
 const NOW = new Date('2026-12-03T18:00:00.000Z');
 /** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
 const AFTER = 10;
-const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+const minutesAgo = (minutes: number) =>
+  Time.fromDate(NOW).subtract(Duration.minutes(minutes)).toDate();
 
 function logOf(items: Array<[kind: string, payload: unknown, at: Date]>): SessionLogEntry[] {
   return items.map(([kind, payload, occurredAt], index) => ({
@@ -64,7 +66,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
     );
     expect(sessionUnattended('s1', fold, 30, NOW)).toBeNull();
     expect(sessionIdleCheckAt(fold, 30)?.at).toEqual(
-      new Date(minutesAgo(11).getTime() + 30 * 60_000),
+      Time.fromDate(minutesAgo(11)).add(Duration.minutes(30)).toDate(),
     );
     expect(sessionUnattended('s1', fold, 5, NOW)?.afterMinutes).toBe(5);
   });
@@ -142,7 +144,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
     );
     expect(sessionUnattended('s1', interacted, AFTER, NOW)).toBeNull();
 
-    const later = new Date(NOW.getTime() + 6 * 60_000);
+    const later = Time.fromDate(NOW).add(Duration.minutes(6)).toDate();
     expect(sessionUnattended('s1', interacted, AFTER, later)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(5),
@@ -200,7 +202,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
     const justStopped = foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(3)]);
     expect(sessionUnattended('s1', justStopped, AFTER, NOW)).toBeNull();
     expect(sessionIdleCheckAt(justStopped, AFTER)).toEqual({
-      at: new Date(minutesAgo(3).getTime() + AFTER * 60_000),
+      at: Time.fromDate(minutesAgo(3)).add(Duration.minutes(AFTER)).toDate(),
       activitySeq: 3,
     });
   });
@@ -242,7 +244,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
     );
     expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
     expect(sessionIdleCheckAt(fold, AFTER)).toEqual({
-      at: new Date(minutesAgo(5).getTime() + AFTER * 60_000),
+      at: Time.fromDate(minutesAgo(5)).add(Duration.minutes(AFTER)).toDate(),
       activitySeq: 4,
     });
   });

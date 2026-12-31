@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { cloudRunsFake } from '../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
@@ -33,7 +33,7 @@ function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'runn
         repositoryUrl: 'https://github.com/acme/api',
         run: { runId: 'run-1', status, branch: null, pullRequestUrl: null, summary: null },
       },
-      new Date(NOW.getTime() - minutesAgo * 60_000),
+      Time.fromDate(NOW).subtract(Duration.minutes(minutesAgo)).toDate(),
     ),
     organizationId: 'org-acme',
     projectId: 'project-1',

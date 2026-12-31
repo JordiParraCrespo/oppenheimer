@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import type {
   SessionAppendOutcome,
   WorkSessionRepositoryPort,
 } from '../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import {
-  promptRefusal,
   promptTyping,
   type SessionPromptSender,
+  terminalPromptRefusal,
 } from '../../domain/terminal/session-prompt.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
@@ -18,7 +19,7 @@ const AGENT_WINDOW = 0;
 
 /**
  * What typing a prompt came to: `not-ready` when the agent could not take
- * it (the reason is `promptRefusal`'s), `claimed-before` when this command's
+ * it (the reason is `terminalPromptRefusal`'s), `claimed-before` when this command's
  * claim was already in the log (a retry: its keys were sent then),
  * `undelivered` when the host could not take the keys, or `typed`.
  */
@@ -46,13 +47,15 @@ export class SessionPromptTyperResolver {
     private readonly sessions: WorkSessionRepositoryPort,
     @Inject(SESSION_DISPATCH)
     private readonly dispatch: SessionDispatchPort,
+    private readonly clock: Clock,
   ) {}
 
   async type(
     session: WorkSessionEntity,
     prompt: { commandId: string; text: string; sender: SessionPromptSender },
   ): Promise<TypedPrompt> {
-    const notReady = promptRefusal(session.fold, session.latestTurn);
+    const now = this.clock.now().toDate();
+    const notReady = terminalPromptRefusal(session.fold, session.latestTurn, now);
     if (notReady) return { outcome: 'not-ready', reason: notReady };
 
     const claimed: SessionAppendOutcome | null = await this.sessions.appendEventsIf(
@@ -63,7 +66,7 @@ export class SessionPromptTyperResolver {
           sender: prompt.sender,
         }),
       ],
-      (fold, latestTurn) => promptRefusal(fold, latestTurn) === null,
+      (fold, latestTurn) => terminalPromptRefusal(fold, latestTurn, now) === null,
     );
     if (!claimed) {
       return {

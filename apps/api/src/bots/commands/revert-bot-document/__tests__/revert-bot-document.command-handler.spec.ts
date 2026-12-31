@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { CLOCK, NOW } from '../../../__tests__/bot-clock.spec-support';
 import {
   botDocumentRepositoryFake,
   botRepositoryFake,
@@ -37,7 +38,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     homeHostId: onHost ? 'host-1' : null,
     provider: 'anthropic',
   });
-  if (onHost) bot.edit({ runtime: 'host' });
+  if (onHost) bot.edit({ runtime: 'host' }, NOW);
   const document = BotDocumentEntity.create({
     id: `${bot.id}:soul`,
     props: {
@@ -81,6 +82,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     new BotLookupResolver(botRepositoryFake(bots)),
     botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
+    CLOCK,
   );
   const revert = (revision: number) =>
     handler.execute(new RevertBotDocumentCommand({ scope, botId: bot.id, name: 'soul', revision }));
@@ -92,7 +94,12 @@ describe('RevertBotDocumentCommandHandler', () => {
     const { document, documents, revert } = setup();
     await revert(1);
     expect(documents.save).toHaveBeenCalledWith(document);
-    expect(document.pendingRevision).toMatchObject({ revision: 3, content: 'v1', revertedFrom: 1 });
+    expect(document.pendingRevision).toMatchObject({
+      revision: 3,
+      content: 'v1',
+      revertedFrom: 1,
+      createdAt: NOW,
+    });
   });
 
   // What breaks this: a restore of a bot that works on its host saved only
@@ -116,7 +123,19 @@ describe('RevertBotDocumentCommandHandler', () => {
   it('refuses a revision the document never had with BOTS_007 and writes nothing', async () => {
     const { documents, revert } = setup();
     documents.findRevision.mockResolvedValueOnce(None);
-    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_007' });
+    await expect(revert(9)).rejects.toMatchObject({
+      code: 'BOTS_007',
+      detail: 'soul has no revision 9',
+    });
+    expect(documents.findRevision).toHaveBeenCalledWith(scope, expect.any(String), 'soul', 9);
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('says the document is not found, not its revision, when neither is there', async () => {
+    const { documents, revert } = setup();
+    documents.findOne.mockResolvedValueOnce(None);
+    documents.findRevision.mockResolvedValueOnce(None);
+    await expect(revert(9)).rejects.toMatchObject({ code: 'BOTS_005' });
     expect(documents.save).not.toHaveBeenCalled();
   });
 });
