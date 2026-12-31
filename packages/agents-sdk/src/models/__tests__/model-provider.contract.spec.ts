@@ -630,7 +630,7 @@ describe('provider error bodies', () => {
   // request is sent again, a spent quota never hands over to the next key, and one
   // asked to slow down ends as the provider being down. A code beats the words, so a
   // limit on tokens a minute is not a full context; a wide code leaves it to them.
-  it.each([
+  it.each<[code: string, message: string, named: object]>([
     ...[
       'cyber_policy',
       'bio_policy',
@@ -649,7 +649,11 @@ describe('provider error bodies', () => {
       'image_file_not_found',
       'unsupported_image_media_type',
       'empty_image_file',
-    ].map((code) => [code, 'Refused.', { kind: 'bad_request', retryable: false }] as const),
+    ].map((code): [string, string, object] => [
+      code,
+      'Refused.',
+      { kind: 'bad_request', retryable: false },
+    ]),
     ['invalid_prompt', 'It asks about a context window.', { kind: 'bad_request' }],
     ['failed_to_download_image', 'Refused.', { kind: 'overloaded', retryable: true }],
     ['slow_down', 'Slow down.', { kind: 'rate_limited', outOfCredit: false, retryable: true }],
