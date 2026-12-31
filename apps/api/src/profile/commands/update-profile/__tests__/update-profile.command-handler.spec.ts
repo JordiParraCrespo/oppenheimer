@@ -137,7 +137,7 @@ describe('UpdateProfileCommandHandler', () => {
   it('refuses a malformed username at the aggregate', async () => {
     await expect(
       service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'no spaces' })),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'GENERIC.ARGUMENT_INVALID' });
     expect(user.username).toBeNull();
     expect(sessionCache.refreshUser).not.toHaveBeenCalled();
   });

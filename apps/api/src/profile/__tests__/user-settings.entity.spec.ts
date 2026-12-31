@@ -1,4 +1,3 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { DEFAULT_USER_SETTINGS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { ClaudeRemoteControlChangedDomainEvent } from '../domain/events/claude-remote-control-changed.domain-event';
@@ -15,6 +14,8 @@ const SAVED: ReplaceableUserSettings = {
   weeklyDigest: false,
   productUpdates: true,
 };
+
+const refused = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 
 describe('UserSettingsEntity', () => {
   it('is keyed by the user id', () => {
@@ -75,7 +76,7 @@ describe('UserSettingsEntity', () => {
   ])('rejects an unknown %s', (_field, props) => {
     const settings = UserSettingsEntity.createDefault('user-uuid');
 
-    expect(() => settings.update(props as UserSettingsProps)).toThrow(ArgumentInvalidException);
+    expect(() => settings.update(props as UserSettingsProps)).toThrow(refused);
   });
 
   it('rejects an unknown value coming back out of the database', () => {
@@ -90,7 +91,7 @@ describe('UserSettingsEntity', () => {
           theme: 'neon' as never,
         },
       }),
-    ).toThrow(ArgumentInvalidException);
+    ).toThrow(refused);
   });
 
   // The idle threshold is a person's own: a minute until they set it, kept
@@ -104,8 +105,8 @@ describe('UserSettingsEntity', () => {
     settings.update(SAVED);
     expect(settings.attentionIdleSeconds).toBe(300);
 
-    expect(() => settings.setAttentionIdleSeconds(14)).toThrow(ArgumentInvalidException);
-    expect(() => settings.setAttentionIdleSeconds(601)).toThrow(ArgumentInvalidException);
+    expect(() => settings.setAttentionIdleSeconds(14)).toThrow(refused);
+    expect(() => settings.setAttentionIdleSeconds(601)).toThrow(refused);
   });
 
   // "Show sessions in the Claude app" is off for every account until it is

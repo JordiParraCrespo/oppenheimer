@@ -16,6 +16,8 @@ const issue = (overrides: Partial<Parameters<typeof ApiTokenEntity.issue>[0]> = 
     ...overrides,
   });
 
+const notProvided = expect.objectContaining({ code: 'GENERIC.ARGUMENT_NOT_PROVIDED' });
+
 describe('ApiTokenEntity.issue', () => {
   it('returns a namespaced secret and stores only its digest', () => {
     const { token, secret } = issue();
@@ -53,10 +55,10 @@ describe('ApiTokenEntity.issue', () => {
   });
 
   it('rejects a nonsensical lifetime', () => {
-    expect(() => issue({ expiresInDays: 0 })).toThrow();
-    expect(() => issue({ expiresInDays: -1 })).toThrow();
-    expect(() => issue({ expiresInDays: 1.5 })).toThrow();
-    expect(() => issue({ expiresInDays: 100_000 })).toThrow();
+    const outOfRange = expect.objectContaining({ code: 'GENERIC.ARGUMENT_OUT_OF_RANGE' });
+    for (const expiresInDays of [0, -1, 1.5, 100_000]) {
+      expect(() => issue({ expiresInDays }), `${expiresInDays} days`).toThrow(outOfRange);
+    }
   });
 
   it('treats an empty organization list as unrestricted, and normalizes a restricted one', () => {
@@ -69,12 +71,12 @@ describe('ApiTokenEntity.issue', () => {
   });
 
   it('refuses to mint a token that grants nothing', () => {
-    expect(() => issue({ scopes: [] })).toThrow();
+    expect(() => issue({ scopes: [] })).toThrow(notProvided);
   });
 
   it('refuses to mint a token with no name or owner', () => {
-    expect(() => issue({ name: '  ' })).toThrow();
-    expect(() => issue({ userId: '' })).toThrow();
+    expect(() => issue({ name: '  ' })).toThrow(notProvided);
+    expect(() => issue({ userId: '' })).toThrow(notProvided);
   });
 });
 
