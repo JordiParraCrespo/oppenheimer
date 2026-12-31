@@ -16,6 +16,7 @@ A GitHub token or a model provider key stored under a sealing key that was since
 replaced no longer answers a 500. Checking such a token answers `GITHUB_018`, and
 a read passes over it for another token of yours, or answers `GITHUB_023`; the token
 is left as it is. A bot's turn passes over such a key for the provider's next one, or
-fails with `BOTS_013`. A routine watching a Slack channel through an app whose token
-can no longer be opened is paused as one that lost its access, instead of its run
-being tried again as a fault.
+fails with `BOTS_013`. A routine's run on a Slack message that was already waiting
+when the key was replaced is skipped and its routine paused as one that lost its access,
+instead of being tried again as a fault; no later message starts one until the app is
+connected again.
