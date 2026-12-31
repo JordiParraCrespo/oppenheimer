@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
+import type { ClaudeRemoteControlLookupPort } from '../application/claude-remote-control-lookup.port';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
 import { ProfileMapper } from './profile.mapper';
 import { UserSettingsOrmEntity } from './user-settings.orm-entity';
@@ -10,7 +11,7 @@ import type { UserSettingsRepositoryPort } from './user-settings.repository.port
 @Injectable()
 export class UserSettingsRepository
   extends TypeOrmRepositoryBase<UserSettingsEntity, UserSettingsOrmEntity>
-  implements UserSettingsRepositoryPort
+  implements UserSettingsRepositoryPort, ClaudeRemoteControlLookupPort
 {
   protected override readonly idColumn = 'userId';
 
@@ -21,6 +22,14 @@ export class UserSettingsRepository
     protected readonly outbox: OutboxService,
   ) {
     super();
+  }
+
+  async findClaudeRemoteControl(userId: string): Promise<boolean | null> {
+    const row = await this.repository.findOne({
+      select: { userId: true, claudeRemoteControl: true },
+      where: { userId },
+    });
+    return row ? row.claudeRemoteControl : null;
   }
 
   async edit(
