@@ -714,7 +714,7 @@ export class AutomationRunRepository
         all: sum(LISTED_RUN_STATUSES),
         completed: counted.get('completed') ?? 0,
         failed: counted.get('failed') ?? 0,
-        running: (counted.get('running') ?? 0) + (counted.get('queued') ?? 0),
+        running: sum(UNFINISHED_RUN_STATUSES),
       },
     };
   }
