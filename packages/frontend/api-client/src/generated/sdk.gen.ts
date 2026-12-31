@@ -1127,7 +1127,7 @@ export const pinGithubToken = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Ask GitHub about one of your tokens again
  *
- * Refreshes what the token opens and when it expires. A token GitHub now refuses, or one this server can no longer open, is marked, stops being chosen to read, and the refusal is answered.
+ * Refreshes what the token opens and when it expires. A token GitHub now refuses is marked, stops being chosen to read, and the refusal is answered.
  */
 export const checkGithubToken = <ThrowOnError extends boolean = false>(options: Options<CheckGithubTokenData, ThrowOnError>): RequestResult<CheckGithubTokenResponses, CheckGithubTokenErrors, ThrowOnError> => (options.client ?? client).post<CheckGithubTokenResponses, CheckGithubTokenErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -11652,7 +11652,7 @@ export type AddGithubTokenErrors = {
      */
     409: ProblemDetailsDto;
     /**
-     * GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again
+     * GITHUB_018 — GitHub did not accept the token
      */
     422: ProblemDetailsDto;
     /**
@@ -11896,7 +11896,9 @@ export type CheckGithubTokenErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again
+     * GITHUB_018 — The token was sealed under a key this server no longer has: remove it and add it again. Nothing is changed
+     *
+     * GITHUB_018 — GitHub did not accept the token
      */
     422: ProblemDetailsDto;
     /**
@@ -20425,7 +20427,7 @@ export type SendBotMessageData = {
 
 export type SendBotMessageErrors = {
     /**
-     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, or too many images; a command the console runs itself, such as `/usage`; or a `/goal` or `/loop` longer than one may be. An id that is not a UUID is a 400 with no code
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code
      */
     400: ProblemDetailsDto;
     /**

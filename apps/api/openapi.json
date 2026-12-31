@@ -6867,7 +6867,7 @@
             }
           },
           "422": {
-            "description": "GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again",
+            "description": "GITHUB_018 — GitHub did not accept the token",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7334,7 +7334,7 @@
     },
     "/api/v1/github/tokens/{id}/check": {
       "post": {
-        "description": "Refreshes what the token opens and when it expires. A token GitHub now refuses, or one this server can no longer open, is marked, stops being chosen to read, and the refusal is answered.",
+        "description": "Refreshes what the token opens and when it expires. A token GitHub now refuses is marked, stops being chosen to read, and the refusal is answered.",
         "operationId": "checkGithubToken",
         "parameters": [
           {
@@ -7388,7 +7388,7 @@
             }
           },
           "422": {
-            "description": "GITHUB_018 — GitHub did not accept the token, or it was sealed under a key this server no longer has and must be added again",
+            "description": "GITHUB_018 — The token was sealed under a key this server no longer has: remove it and add it again. Nothing is changed\n\nGITHUB_018 — GitHub did not accept the token",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26381,7 +26381,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, or too many images; a command the console runs itself, such as `/usage`; or a `/goal` or `/loop` longer than one may be. An id that is not a UUID is a 400 with no code",
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Nothing to send, too long, too many images or one twice, or an unknown time zone; a command the console runs itself, such as `/usage`; a `/goal` or `/loop` longer than one may be, or a loop interval out of range. An id that is not a UUID is a 400 with no code",
             "content": {
               "application/problem+json": {
                 "schema": {
