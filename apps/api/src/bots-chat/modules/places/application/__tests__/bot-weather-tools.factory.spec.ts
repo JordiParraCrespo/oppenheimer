@@ -359,7 +359,9 @@ describe('weather_forecast', () => {
     'says for the chat why %s from %s to %s has no forecast',
     async (location, start, end, why) => {
       serveAemet({ met: () => new Response('down', { status: 503 }) });
-      const { data } = await tool().run({ location, start, end }, { signal });
+      const { data, content } = await tool().run({ location, start, end }, { signal });
+      // The bot reads its own words for it; a provider's answer is told to both.
+      if (!why.startsWith('MET Norway')) expect(content).not.toContain(why);
       expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])).toEqual({
         kind: 'failed',
         reason: why,
@@ -379,6 +381,7 @@ describe('weather_forecast', () => {
     expect(stepOutcomeOfData(over.data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(
       `Over the ${WEATHER_CALLS_PER_TURN} forecasts one turn may ask for`,
     );
+    expect(over.content).not.toContain('forecasts one turn may ask for');
     expect(asked).toHaveBeenCalledTimes(before);
   });
 });

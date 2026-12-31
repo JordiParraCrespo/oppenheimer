@@ -219,8 +219,10 @@ describe('BotMailToolsFactory', () => {
       bytes: Buffer.alloc(size),
     }));
     const input = { account: 'Work', message_id: 'm1', part_id: '1' };
-    const { data } = await tool('read_mail_attachment').run(input, { signal });
+    const { data, content } = await tool('read_mail_attachment').run(input, { signal });
     expect(stepOutcomeOfData(data?.[STEP_OUTCOME_DATA_KEY])?.reason).toBe(reason);
+    // The bot reads its own words for it, never the person's line.
+    expect(content).not.toContain('The image is too large to show');
     expect(attachments.insert).toHaveBeenCalledTimes(shown);
   });
 });
