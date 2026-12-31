@@ -1,8 +1,8 @@
 // Package link is the runner's end of the control-plane link: one outbound
 // WebSocket, its reconnect ladder and epoch, the frame layout, and the event
 // batches with their idempotency keys. It is transport, not a context: what each
-// message *does* to a session is decided by the composition root that wires a
-// Handler, never here.
+// message *does* is decided by the context whose Route takes it, or by the
+// daemon's Handler, never here.
 package link
 
 import (

@@ -25,6 +25,7 @@ import {
   botTurnStopSchema,
 } from './bot-turn.js';
 import { chatCommandSchema } from './chat-command.js';
+import { chatImageRefSchema } from './chat-image.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -55,6 +56,7 @@ import {
   CHAT_BATCH_MAX_ENTRIES,
   CHAT_COMMANDS_MAX,
   CHAT_ENTRY_MAX_BYTES,
+  CHAT_IMAGE_MAX_BYTES,
 } from './link.js';
 import {
   portCloseSchema,
@@ -65,6 +67,7 @@ import {
 } from './ports.js';
 import {
   attachmentIdSchema,
+  catalogCodeSchema,
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
@@ -180,12 +183,19 @@ export const RUNNER_CAPABILITIES = [
    */
   'attachment.chat',
   /**
-   * Sends a Claude Code conversation tail first to an attachment whose
+   * Sends a conversation tail first to an attachment whose
    * `session.attach` says `chatTail`: its `reset` carries the last turns and
    * `before`, the offset they start at, and `attachment.chat.older` is
    * answered with the turns before an offset.
    */
   'attachment.chat.older',
+  /**
+   * Names each image of a Claude Code conversation by where it is (`ref`)
+   * instead of sending its preview, to an attachment whose `session.attach`
+   * says `chatImages`, and answers `attachment.chat.image` with
+   * `attachment.chat.image.data`: the preview of one of them.
+   */
+  'attachment.chat.image',
   /**
    * Answers `attachment.history` with `attachment.history.page`: the pane's
    * scrollback and screen as tmux holds them, for a watcher to scroll through
@@ -824,6 +834,13 @@ export const sessionAttachSchema = z.object({
    */
   chatTail: z.boolean().optional(),
   /**
+   * The browser asks for a chat's images one at a time and the relay will
+   * pass its asks on, so the chat may name them instead of carrying their
+   * previews (`attachment.chat.image`). Set only for a runner that named that
+   * capability; absent, the previews come in the entries, as before.
+   */
+  chatImages: z.boolean().optional(),
+  /**
    * The browser's own name for everything one terminal of its types, kept
    * across its reconnects. The runner counts what it typed into the pane under
    * it and answers with `attachment.input.received`; a later attach of the
@@ -1127,7 +1144,7 @@ export const hostDiagnosisSchema = z.object({
          * Names the problem for good (`DOCTOR_033`), whatever its words; absent
          * when `ok`. Open: a newer runner finds what this release does not know.
          */
-        code: z.string().min(1).max(32).optional(),
+        code: catalogCodeSchema.optional(),
         /** One sentence: the state when `ok`, the problem otherwise. */
         says: z.string().max(HOST_FINDING_MAX_TEXT),
         /** What to do about it. */
@@ -1972,8 +1989,7 @@ export type WelcomeMessage = z.infer<typeof welcomeSchema>;
 export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
-  /** A catalog code (`SESS_003`, `TMUX_001`), so the console can render it. */
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
@@ -1996,11 +2012,15 @@ export type SessionDetachMessage = z.infer<typeof sessionDetachSchema>;
 /**
  * The runner's side of the same fact: the PTY behind an attachment ended
  * (the window closed, tmux exited, the session was killed), so the id is free.
+ *
+ * `reattach` says that only this attachment ended and its terminal is still
+ * there: its keys queued up, or a bug ended it. A browser then attaches again.
  */
 export const attachmentClosedSchema = z.object({
   type: z.literal('attachment.closed'),
   attachmentId: attachmentIdSchema,
   reason: z.string().max(200).optional(),
+  reattach: z.boolean().optional(),
 });
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
@@ -2122,7 +2142,7 @@ export type AttachmentChatMessage = z.infer<typeof attachmentChatSchema>;
 
 /**
  * Asks for the turns of an attachment's conversation before `before`, the
- * offset the console holds it from: the reader scrolled to the top of the
+ * offset the console holds it from: the reader nears the top of the
  * chat. Answered with `attachment.chat` batches marked `older`. Sent only to
  * a runner that named `attachment.chat.older`.
  */
@@ -2133,6 +2153,31 @@ export const attachmentChatOlderSchema = z.object({
 });
 
 export type AttachmentChatOlderMessage = z.infer<typeof attachmentChatOlderSchema>;
+
+/**
+ * Asks for the preview of one image an entry of the attachment's chat named.
+ * Answered with `attachment.chat.image.data` under the same reference. Sent
+ * only to a runner that named `attachment.chat.image`.
+ */
+export const attachmentChatImageSchema = chatImageRefSchema.extend({
+  type: z.literal('attachment.chat.image'),
+  attachmentId: attachmentIdSchema,
+});
+
+export type AttachmentChatImageMessage = z.infer<typeof attachmentChatImageSchema>;
+
+/**
+ * The preview of an image asked for with `attachment.chat.image`: a JPEG, as
+ * base64. No `data` says the host has none to show, because the transcript
+ * was replaced or the image cannot be read.
+ */
+export const attachmentChatImageDataSchema = chatImageRefSchema.extend({
+  type: z.literal('attachment.chat.image.data'),
+  attachmentId: attachmentIdSchema,
+  data: z.base64().max(CHAT_IMAGE_MAX_BYTES).optional(),
+});
+
+export type AttachmentChatImageDataMessage = z.infer<typeof attachmentChatImageDataSchema>;
 
 /**
  * Asks for up to `lines` lines of an attachment's scrollback, above its
@@ -2246,6 +2291,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentPathSchema,
   attachmentChatSchema,
   attachmentChatOlderSchema,
+  attachmentChatImageSchema,
+  attachmentChatImageDataSchema,
   attachmentHistorySchema,
   attachmentHistoryPageSchema,
   attachmentInputReceivedSchema,

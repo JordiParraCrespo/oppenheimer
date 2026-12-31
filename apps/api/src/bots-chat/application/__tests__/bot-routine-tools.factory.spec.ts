@@ -11,12 +11,12 @@ import { AutomationEntity } from '../../../automations/domain/automation.entity'
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { routineTriggers } from '../../bot-routine-tool.mapper';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { routineTriggers } from '../follow-ups/bot-routine-triggers.factory';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();

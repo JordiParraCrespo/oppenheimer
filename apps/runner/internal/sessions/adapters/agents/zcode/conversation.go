@@ -55,14 +55,15 @@ type Conversations struct {
 
 var _ chat.Follower = Conversations{}
 
-// Follow implements chat.Follower. The conversation is the newest root conversation in its directory touched since it
-// launched, which a restart (a fresh ZCode, since it reopens none) moves to.
-func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+// Follow implements chat.Follower. The conversation is the newest root
+// conversation in its directory touched since it launched, which a restart (a fresh ZCode, since it reopens none) moves to.
+func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	database := &store{path: z.Database}
 	defer database.close()
 	parts.Follow(ctx, parts.Options{
 		Store: database, Since: session.Created.UnixMilli(), Directory: session.Cwd(),
-		EntryMax: entryMax, BatchMax: batchMax, Emit: emit,
+		EntryMax: entryMax, BatchMax: batchMax, Older: asks.Older, Emit: emit,
+		Questions: "zcode",
 	})
 	return nil
 }
@@ -171,9 +172,13 @@ func (s *store) Messages(ctx context.Context, session string, limit int) ([]part
 		if json.Unmarshal([]byte(data), &head) != nil || head.hidden() {
 			continue
 		}
-		if head.Error != nil && head.Error.Data.Code == "model_request_cancelled" {
-			// ZCode names it for the request that was cut, not for who cut it.
-			head.Error.Name = parts.Aborted
+		if head.Error != nil {
+			// ZCode names every failure for the library that met it
+			// (AiSdkModelAdapterError), one the person cut among them.
+			head.Error.Name = "Error"
+			if head.Error.Data.Code == "model_request_cancelled" {
+				head.Error.Name = parts.Aborted
+			}
 		}
 		head.ID = id
 		byID[id] = len(messages)
@@ -191,10 +196,42 @@ func (s *store) Messages(ctx context.Context, session string, limit int) ([]part
 	if len(messages) == 0 {
 		return messages, nil
 	}
+	if err := s.readStops(ctx, db, session, oldest, messages); err != nil {
+		return nil, err
+	}
 	if err := s.readParts(ctx, db, session, oldest, messages, byID); err != nil {
 		return nil, err
 	}
 	return messages, nil
+}
+
+// readStops marks each reply the person stopped at a call. ZCode leaves it as
+// one that goes on with its calls' answers, and says that it does not only to
+// the model, in a message of its own right after.
+func (s *store) readStops(ctx context.Context, db *sql.DB, session string, oldest int64, messages []parts.Message) error {
+	rows, err := db.QueryContext(ctx, `SELECT time_created FROM message WHERE session_id = ? AND time_created >= ?
+		AND json_extract(data, '$.metadata.source') = 'interrupt_marker'`, session, oldest)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var at int64
+		if err := rows.Scan(&at); err != nil {
+			return err
+		}
+		for i := len(messages) - 1; i >= 0; i-- {
+			info := &messages[i].Info
+			if info.Time.Created > at {
+				continue
+			}
+			if info.Role == "assistant" && info.Error == nil {
+				info.Error = &parts.Failure{Name: parts.Aborted}
+			}
+			break
+		}
+	}
+	return rows.Err()
 }
 
 // readParts fills in each message's parts, in the order the model said them
@@ -221,9 +258,7 @@ func (s *store) readParts(ctx context.Context, db *sql.DB, session string, oldes
 		}
 		part.ID = id
 		if part.Tool == "AskUserQuestion" {
-			// The console answers a call of that name with the keys of Claude
-			// Code's picker; in ZCode's an `s` in the person's own words skips
-			// the question.
+			// The follower's name for a question, whose dialog Options.Questions names.
 			part.Tool = "question"
 		}
 		if i, ok := byID[messageID]; ok {

@@ -1,10 +1,14 @@
-import { cloudProviderLabel, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
+import {
+  cloudProviderLabel,
+  sessionAgentLabel,
+  sessionDotOf,
+} from '@oppenheimer/frontend-consumer';
 import { useHosts, useSessions } from '@oppenheimer/frontend-consumer/react';
 import { RecordState } from '@oppenheimer/frontend-mobile';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SessionTitle } from '../components/session-title';
-import { dotOf, leadKeyOf, needsInput } from '../lib/session-filters';
+import { leadKeyOf, needsInput } from '../lib/session-filters';
 import { SessionActions } from '../sections/session-actions';
 import { SessionEnded } from '../sections/session-ended';
 import { SessionPane } from '../sections/session-pane';
@@ -50,7 +54,9 @@ export function SessionScreen({ id, webUrl }: { id: string; webUrl: string }) {
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SessionTitle name={session.name} dot={dotOf(session)} line={line} />,
+          headerTitle: () => (
+            <SessionTitle name={session.name} dot={sessionDotOf(session)} line={line} />
+          ),
           headerRight: () => <SessionActions session={session} webUrl={webUrl} />,
         }}
       />

@@ -49,15 +49,15 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/write-esm-package-json.mjs",
+    "build": "node ../tsconfig/tsc-native.mjs -p tsconfig.json && node ../tsconfig/tsc-native.mjs -p tsconfig.esm.json && node scripts/write-esm-package-json.mjs",
     "dev": "node scripts/write-esm-package-json.mjs && pnpm run \"/^dev:/\"",
-    "dev:cjs": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-    "dev:esm": "tsc -p tsconfig.esm.json --watch --preserveWatchOutput",
+    "dev:cjs": "node ../tsconfig/tsc-native.mjs -p tsconfig.json --watch --preserveWatchOutput",
+    "dev:esm": "node ../tsconfig/tsc-native.mjs -p tsconfig.esm.json --watch --preserveWatchOutput",
     "clean": "rm -rf dist",
-    "typecheck": "tsc -p tsconfig.test.json",
+    "typecheck": "node ../tsconfig/tsc-native.mjs -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs",
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "smoke": "node scripts/smoke-packed.mjs",
     "e2e": "playwright test"
   },

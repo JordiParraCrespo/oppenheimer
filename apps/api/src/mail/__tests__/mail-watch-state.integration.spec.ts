@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { MailWatchStateMapper } from '../database/mail-watch-state.mapper';
 import { MailWatchStateOrmEntity } from '../database/mail-watch-state.orm-entity';
 import { MailWatchStateRepository } from '../database/mail-watch-state.repository';
 import type { MailWatchState } from '../domain/mail-track.types';
-import { MailWatchStateMapper } from '../mail-watch-state.mapper';
 
 /**
  * A tracked watch's ledger against a real Postgres, through the repository

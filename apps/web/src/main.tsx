@@ -1,4 +1,9 @@
-import { i18nReady, reloadOnStaleBuild, ThemeProvider } from '@oppenheimer/frontend-web';
+import {
+  i18nReady,
+  reloadOnStaleBuild,
+  ThemeProvider,
+  trackPointerFocus,
+} from '@oppenheimer/frontend-web';
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { app } from '@/lib/oppenheimer';
@@ -9,6 +14,7 @@ import './styles/globals.css';
 
 // Before anything can import lazily: a tab older than the deploy reloads onto it.
 reloadOnStaleBuild();
+trackPointerFocus();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing #root element');

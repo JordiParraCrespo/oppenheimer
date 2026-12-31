@@ -1,0 +1,21 @@
+---
+import copy from '@oppenheimer/translations/en/landing.json';
+import Heading from './Heading.astro';
+import Section from './Section.astro';
+import Shot from './Shot.astro';
+
+const SHOTS = ['phone-session', 'phone-inbox'] as const;
+---
+
+<Section class="grid items-center gap-12 lg:grid-cols-2">
+  <Heading title={copy.phone.title} body={copy.phone.body} />
+  <div class="grid max-w-md grid-cols-2 gap-4 sm:gap-6 lg:justify-self-end">
+    {
+      SHOTS.map((shot) => (
+        <div>
+          <Shot shot={shot} widths={[390, 780]} sizes="(min-width: 480px) 212px, 50vw" />
+        </div>
+      ))
+    }
+  </div>
+</Section>

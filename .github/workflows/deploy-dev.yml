@@ -1,6 +1,6 @@
 name: Deploy dev
 
-# Every push to main, built here and only run on the dev server: the server
+# What is on main, built here and only run on the dev server: the server
 # pulls the images this workflow pushed and pins them by digest, and never
 # builds anything. The server side is deploy/dev. Pull requests carry their
 # `pnpm ci:local` report, so main is what was reviewed; the scheduled CI run
@@ -13,10 +13,24 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# No run-level concurrency: a push builds while an earlier push deploys. Each
-# job holds its own lock instead (see build and deploy), and together they
-# keep pushes in order: a newer push's build cancels the older one's, so an
-# older push never reaches the deploy lock after a newer one.
+# One run at a time, and a run that has started is never cancelled, so none
+# stops halfway through a migration: a newer push waits for it instead. Only
+# the newest waiting run is kept, so a burst of merges ends in one deploy of
+# the last, and the ones between show as cancelled.
+#
+# The whole run holds the lock, not each image's build: with a lock per image,
+# every run in a burst could lose one image to a newer push, and none would
+# deploy. The branch is in the group so that a dispatch from another one cannot
+# take the waiting place of main's.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# The two public addresses, baked into the console's and the landing page's
+# pages when their images are built.
+env:
+  CONSOLE_URL: https://dev.oppenheimer.build
+  LANDING_URL: https://oppenheimer.build
 
 jobs:
   build:
@@ -25,11 +39,9 @@ jobs:
     # and ships nothing, with or without the environment's branch rule.
     if: vars.DEV_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: gha-vm
-    # One build per image: a newer push cancels the older push's build, and
-    # a run with a cancelled build never deploys.
-    concurrency:
-      group: deploy-dev-build-${{ matrix.image }}
-      cancel-in-progress: true
+    # A build takes 14 minutes at most. A stuck one holds up every later deploy,
+    # and no newer push cancels it.
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -42,6 +54,9 @@ jobs:
           - image: web
             context: .
             file: apps/web/Dockerfile
+          - image: landing
+            context: .
+            file: apps/landing/Dockerfile
           # The dump sidecar: Postgres client tools plus age.
           - image: backup
             context: deploy/dev/backup
@@ -74,11 +89,14 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64
           push: true
-          # The console's Sentry settings (apps/web/Dockerfile); every other
+          # Where the console and the landing page link to each other, then
+          # the console's Sentry settings (apps/web/Dockerfile); every other
           # image ignores them. Repository variables, all optional: unset, the
           # console reports nothing. The upload token is a secret, mounted for
           # the build step only and never in an image layer.
           build-args: |
+            VITE_LANDING_URL=${{ env.LANDING_URL }}
+            FRONTEND_URL=${{ env.CONSOLE_URL }}
             VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
             VITE_SENTRY_ENVIRONMENT=${{ vars.SENTRY_ENVIRONMENT || 'dev' }}
             VITE_SENTRY_RELEASE=${{ github.sha }}
@@ -96,13 +114,6 @@ jobs:
     needs: build
     if: vars.DEV_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: gha-vm
-    # One deploy at a time, and none cancelled halfway through a migration.
-    # GitHub keeps one waiting job per group, so a deploy still waiting is
-    # cancelled when a newer push's deploy arrives; `cancel-in-progress` is
-    # about the running one.
-    concurrency:
-      group: deploy-dev
-      cancel-in-progress: false
     # Holds the secrets below; restrict it to `main` in the repository's
     # environment settings so no other branch can reach the server.
     environment:

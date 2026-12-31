@@ -1,11 +1,14 @@
 import {
   SESSION_FAILED_EVENT_KIND,
+  SESSION_FIRST_PROMPT_EVENT_KIND,
+  SESSION_RESTARTED_EVENT_KIND,
   SESSION_RETRY_REQUESTED_EVENT_KIND,
   SESSION_START_STEPS,
   SESSION_STARTED_EVENT_KIND,
   SESSION_STEP_EVENT_KIND,
   type SessionStartStepId,
   sessionFailedPayloadSchema,
+  sessionFirstPromptPayloadSchema,
   sessionStepPayloadSchema,
 } from '@oppenheimer/shared/protocol';
 
@@ -25,6 +28,12 @@ import {
 
 export type { SessionStartStepId };
 
+/** The first task a session was started with: its words, and how many files went with it. */
+export interface SessionFirstTask {
+  text: string;
+  files: number;
+}
+
 /** One entry of the start log, parsed against the schema the runner writes. */
 export type SessionStartEntry =
   | {
@@ -36,16 +45,21 @@ export type SessionStartEntry =
       /** The clone is the repository's first download to this host, not a fetch. */
       download: boolean;
     }
+  | { seq: number; kind: 'task'; task: SessionFirstTask }
   | { seq: number; kind: 'started' }
   | { seq: number; kind: 'failed'; detail: string | null; code: string | null }
   /** A failed start tried again: what came before it is the attempt that failed. */
-  | { seq: number; kind: 'retried' };
+  | { seq: number; kind: 'retried'; at: Date | null }
+  /** The host brought the terminal back: a start cut short before it is over. */
+  | { seq: number; kind: 'restarted' };
 
 /** A raw log entry as the API returns it: the kind and a payload of unknown shape. */
 export interface RawSessionLogEntry {
   seq: number;
   kind: string;
   payload: unknown;
+  /** When it happened, as the API writes a time. */
+  occurredAt?: string;
 }
 
 /**
@@ -66,10 +80,22 @@ export function toStartEntry(entry: RawSessionLogEntry): SessionStartEntry | nul
         download: parsed.data.download ?? false,
       };
     }
+    case SESSION_FIRST_PROMPT_EVENT_KIND: {
+      const parsed = sessionFirstPromptPayloadSchema.safeParse(entry.payload);
+      if (!parsed.success) return null;
+      const { text, images } = parsed.data;
+      return { seq: entry.seq, kind: 'task', task: { text, files: images?.length ?? 0 } };
+    }
     case SESSION_STARTED_EVENT_KIND:
       return { seq: entry.seq, kind: 'started' };
+    case SESSION_RESTARTED_EVENT_KIND:
+      return { seq: entry.seq, kind: 'restarted' };
     case SESSION_RETRY_REQUESTED_EVENT_KIND:
-      return { seq: entry.seq, kind: 'retried' };
+      return {
+        seq: entry.seq,
+        kind: 'retried',
+        at: entry.occurredAt ? new Date(entry.occurredAt) : null,
+      };
     case SESSION_FAILED_EVENT_KIND: {
       const parsed = sessionFailedPayloadSchema.safeParse(entry.payload);
       const payload = parsed.success ? parsed.data : {};
@@ -87,14 +113,26 @@ export function toStartEntry(entry: RawSessionLogEntry): SessionStartEntry | nul
 
 /**
  * The entry after which the log says nothing more about the start: the agent
- * step landing. A failure is not one: a retry may follow it, and a failed
+ * step landing, or a restart, which reports no steps. A failure is not one: a retry may follow it, and a failed
  * session's log is short, so it is read to its end.
  */
 export function settlesStart(entry: SessionStartEntry): boolean {
+  if (entry.kind === 'restarted') return true;
   return entry.kind === 'step' && entry.step === 'agent' && entry.status === 'done';
 }
 
 export type SessionStartStepState = 'pending' | 'running' | 'done' | 'failed';
+
+/** How long after its create a session still reads as one just started. */
+const JUST_STARTED_MS = 2 * 60_000;
+
+/**
+ * Whether a session was made a moment ago, so its start may be under way, or
+ * just over with the agent still to say its first words.
+ */
+export function startedRecently(session: { createdAt: Date }, now: number): boolean {
+  return now - session.createdAt.getTime() < JUST_STARTED_MS;
+}
 
 export interface SessionStartStep {
   id: SessionStartStepId;
@@ -106,6 +144,10 @@ export interface SessionStartStep {
 }
 
 export interface SessionStartProgress {
+  /** What the session was started on, for the chat to draw before the agent writes it down; null for none. */
+  task: SessionFirstTask | null;
+  /** When this attempt was asked for, once one was tried again; null for the first, asked for with the session. */
+  retriedAt: Date | null;
   steps: SessionStartStep[];
   /**
    * The host is downloading the repository for the first time, which makes
@@ -140,6 +182,7 @@ export function deriveSessionStartProgress(
     ]),
   );
   let started = false;
+  let restarted = false;
   let reported = false;
   let failure: SessionStartProgress['failure'] = null;
 
@@ -147,8 +190,13 @@ export function deriveSessionStartProgress(
   // is an attempt that failed.
   const log = [...entries].sort((a, b) => a.seq - b.seq);
   let from = 0;
+  // Logged once, with the request, so it is every attempt's.
+  const task = log.find((entry) => entry.kind === 'task')?.task ?? null;
+  let retriedAt: Date | null = null;
   log.forEach((entry, index) => {
-    if (entry.kind === 'retried') from = index + 1;
+    if (entry.kind !== 'retried') return;
+    from = index + 1;
+    retriedAt = entry.at;
   });
 
   for (const entry of log.slice(from)) {
@@ -160,6 +208,8 @@ export function deriveSessionStartProgress(
       step.download ||= entry.download;
     } else if (entry.kind === 'started') {
       started = true;
+    } else if (entry.kind === 'restarted') {
+      restarted = true;
     } else if (entry.kind === 'failed') {
       failure = { detail: entry.detail, code: entry.code };
     }
@@ -168,10 +218,10 @@ export function deriveSessionStartProgress(
   const ordered = SESSION_START_STEPS.map((id) => steps.get(id) as SessionStartStep);
   // A runner older than the steps reports none and logs `session.started`
   // once everything is up: for it, that is the end.
-  const agentRunning = steps.get('agent')?.state === 'done' || (started && !reported);
+  const agentRunning = restarted || steps.get('agent')?.state === 'done' || (started && !reported);
   if (agentRunning) {
     for (const step of ordered) if (step.state !== 'done') step.state = 'done';
-    return { steps: ordered, downloading: false, failure: null, settled: true };
+    return { task, retriedAt, steps: ordered, downloading: false, failure: null, settled: true };
   }
   if (failed || failure) {
     // The step in hand is the one the host last said it started; before it
@@ -182,5 +232,5 @@ export function deriveSessionStartProgress(
     if (inHand) inHand.state = 'failed';
   }
   const downloading = failure === null && !failed && ordered.some((step) => step.download);
-  return { steps: ordered, downloading, failure, settled: failure !== null };
+  return { task, retriedAt, steps: ordered, downloading, failure, settled: failure !== null };
 }

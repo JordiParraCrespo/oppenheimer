@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -166,8 +167,9 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 
 // When `cache/last_conversations.json` has no entry yet, the runner falls back
 // to `conversation_summaries.db` (read only), matching `workspace_uris`
-// (including URL-encoded spaces) and ignoring subagents (`parent_conversation_id`
-// / `nesting_depth`) and conversations from before the session started.
+// (including URL-encoded spaces) and never taking for the session's own a
+// subagent's (`parent_conversation_id` / `nesting_depth`) or one from before the
+// session started.
 // Regression: a subagent or older session hijacking the chat view.
 func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	home := t.TempDir()
@@ -221,9 +223,14 @@ func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: created}, sink)
 
-	chattest.Eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
+	// The subagent's conversation comes too, as a subagent's: three entries, one of them the chat's own.
+	chattest.Eventually(t, "fallback conversation and its subagent", func() bool { return len(sink.Entries()) == 3 })
 	if got := chattest.Block(sink.Entries()[0]); got["text"] != "from summary db" {
 		t.Fatalf("got %v, want own-conv from summary db (never old-conv or sub-conv)", got)
+	}
+	metas, lines := chattest.Subagents(sink)
+	if metas["sub-conv"] == nil || len(lines["sub-conv"]) != 1 {
+		t.Fatalf("got %v, want sub-conv's one line marked as the subagent's own", sink.Entries())
 	}
 }
 
@@ -629,11 +636,49 @@ func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
 		"two commands": {agyCommands,
 			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
 			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+		"between two tries": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"API error (attempt 1): Error 429"}`},
 	} {
-		got := agyLines(t.TempDir(), append([]string{agyPrompt}, lines...)...)
-		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-1:]) != 1 {
-			t.Errorf("%s: %v, want one interruption, last", name, got)
+		next := `{"step_index":9,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`
+		got := agyLines(t.TempDir(), append(append([]string{agyPrompt}, lines...), next)...)
+		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-2:len(got)-1]) != 1 {
+			t.Errorf("%s: %v, want one interruption, before the next prompt", name, got)
 		}
+	}
+}
+
+// A command cancelled in a turn agy goes on with is no end of that turn.
+// Regression: "You stopped this turn" over the answer that followed.
+func TestACancelledCallAgyAnswersDoesNotEndTheTurn(t *testing.T) {
+	got := agyLines(t.TempDir(), agyPrompt, agyCommands,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Skipped both."}`,
+		`{"step_index":5,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`)
+	if n := interruptedEntries(got); n != 0 {
+		t.Fatalf("%d stop marks in a turn that went on: %v", n, got)
+	}
+}
+
+// A command the person stopped ends the turn once agy rests, with nothing
+// written after it, and also where agy keeps no summary to ask.
+func TestAStoppedCommandEndsItsTurnWithNoPromptAfterIt(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	stopped := now.Add(-time.Hour)
+	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt, agyCommands,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+	}, "\n")+"\n", stopped)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-2 * time.Hour)}, sink)
+	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+	// It ended when agy last wrote: not when the command began, "Worked for
+	// 0s", nor when the session was opened again an hour later.
+	got := sink.Entries()
+	said, _ := got[len(got)-1]["timestamp"].(string)
+	if at, err := time.Parse(time.RFC3339, said); err != nil || at.Sub(stopped).Abs() > 2*time.Second {
+		t.Fatalf("the turn ended at %q, want about %v", said, stopped)
 	}
 }
 
@@ -685,7 +730,8 @@ func TestACancelledAntigravityCallReadsAsFailed(t *testing.T) {
 // A model that failed ends its turn when agy rests, whether agy wrote the
 // failure on the reply or, having said so in the chat, as a message of its
 // own; the message says the turn is over by itself. Regression: a chat
-// waiting on a model that failed, or an extra stop mark under its error.
+// waiting on a model that failed, or an extra stop mark under its error, or
+// under a compaction the person asked for.
 func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	for name, tc := range map[string]struct {
 		line string
@@ -693,6 +739,8 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 	}{
 		"on the reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"400 bad request"}`, 1},
 		"as a message": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"400 bad request"}`, 0},
+		"no failure, a /compact": {`{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\n/compact\n</USER_REQUEST>"}
+{"step_index":2,"source":"SYSTEM","type":"CHECKPOINT","status":"DONE","content":"# Resuming"}`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
@@ -720,4 +768,145 @@ func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// agy 1.6.5 web search (`google_search`), page fetch (`google:browse`),
+// background task control (`manage_task`), subagent messaging (`send_message`),
+// and batch `invoke_subagent` map onto the native chat tool shapes, with each
+// child in a batched `invoke_subagent` getting its own Task block and paired
+// conversationId result without shifting later FIFO tool results.
+func TestAntigravityMapsWebTaskAndBatchSubagentTools(t *testing.T) {
+	line := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-30T08:00:00Z","model":"gemini-4-neon-high","tool_calls":[` +
+		`{"name":"google_search","args":{"queries":["oppenheimer","antigravity"]}},` +
+		`{"name":"google:browse","args":{"urls":["https://antigravity.google/docs"]}},` +
+		`{"name":"manage_task","args":{"Action":"kill","TaskId":"conv/task-1"}},` +
+		`{"name":"manage_task","args":{"Action":"status","TaskId":"conv/task-2"}},` +
+		`{"name":"invoke_subagent","args":{"Subagents":[{"TypeName":"research","Role":"Inspector","Prompt":"Check it"},{"TypeName":"research","Role":"Verifier","Prompt":"Verify it"}]}},` +
+		`{"name":"send_message","args":{"Recipient":"root-1","Message":"Found the bug"}},` +
+		`{"name":"update_steps","args":{"steps":[{"title":"Skip me","status":"skipped"}]}}]}`
+
+	tr := (antigravity.Conversations{}).Transcriber()
+	out := tr.Line([]byte(line), 64<<10)
+	if len(out) != 1 {
+		t.Fatalf("entries = %d, want 1", len(out))
+	}
+	var entry map[string]any
+	if err := json.Unmarshal(out[0], &entry); err != nil {
+		t.Fatal(err)
+	}
+	blocks := chattest.Blocks(entry)
+	if len(blocks) != 8 {
+		t.Fatalf("blocks = %d, want 8", len(blocks))
+	}
+	want := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"WebSearch", "query", "oppenheimer, antigravity"},
+		{"WebFetch", "url", "https://antigravity.google/docs"},
+		{"KillShell", "shell_id", "conv/task-1"},
+		{"BashOutput", "bash_id", "conv/task-2"},
+		{"Task", "description", "Inspector"},
+		{"Task", "description", "Verifier"},
+		{"send_message", "message", "Found the bug"},
+	}
+	for i, w := range want {
+		if blocks[i]["name"] != w.name {
+			t.Fatalf("block[%d].name = %v, want %q", i, blocks[i]["name"], w.name)
+		}
+		input, _ := blocks[i]["input"].(map[string]any)
+		if input[w.field] != w.value {
+			t.Fatalf("block[%d].input[%q] = %v, want %q", i, w.field, input[w.field], w.value)
+		}
+	}
+	todoInput, _ := blocks[7]["input"].(map[string]any)
+	todos, _ := todoInput["todos"].([]any)
+	if len(todos) != 1 || todos[0].(map[string]any)["status"] != "completed" {
+		t.Fatalf("skipped step mapped to %v, want completed", todos)
+	}
+
+	// Feed the 4 preceding tool results, then the single batched subagent result,
+	// then the send_message result to verify both children pair and FIFO stays aligned.
+	for step := 2; step <= 5; step++ {
+		res := fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"GENERIC","status":"DONE","content":"ok"}`, step)
+		if got := tr.Line([]byte(res), 64<<10); len(got) != 1 {
+			t.Fatalf("step %d results = %d, want 1", step, len(got))
+		}
+	}
+	batchRes := tr.Line([]byte(`{"step_index":6,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created subagents:\n[{\"conversationId\":\"sub-a\"},{\"conversationId\":\"sub-b\"}]"}`), 64<<10)
+	if len(batchRes) != 1 {
+		t.Fatalf("batch result entries = %d, want 1", len(batchRes))
+	}
+	var batchEntry map[string]any
+	if err := json.Unmarshal(batchRes[0], &batchEntry); err != nil {
+		t.Fatal(err)
+	}
+	resBlocks := chattest.Blocks(batchEntry)
+	if len(resBlocks) != 2 {
+		t.Fatalf("batch result blocks = %d, want 2", len(resBlocks))
+	}
+	if resBlocks[0]["tool_use_id"] != blocks[4]["id"] || resBlocks[0]["content"] != `{"conversationId":"sub-a"}` {
+		t.Fatalf("resBlocks[0] = %v, want id %v and sub-a", resBlocks[0], blocks[4]["id"])
+	}
+	if resBlocks[1]["tool_use_id"] != blocks[5]["id"] || resBlocks[1]["content"] != `{"conversationId":"sub-b"}` {
+		t.Fatalf("resBlocks[1] = %v, want id %v and sub-b", resBlocks[1], blocks[5]["id"])
+	}
+
+	msgRes := tr.Line([]byte(`{"step_index":7,"source":"MODEL","type":"GENERIC","status":"DONE","content":"delivered"}`), 64<<10)
+	if len(msgRes) != 1 {
+		t.Fatalf("send_message result entries = %d, want 1", len(msgRes))
+	}
+	var msgEntry map[string]any
+	if err := json.Unmarshal(msgRes[0], &msgEntry); err != nil {
+		t.Fatal(err)
+	}
+	if got := chattest.Block(msgEntry); got["tool_use_id"] != blocks[6]["id"] {
+		t.Fatalf("send_message result tool_use_id = %v, want %v", got["tool_use_id"], blocks[6]["id"])
+	}
+}
+
+// A chat of agy's goes tail first. What breaks this: a turn the person
+// stopped, which only the next prompt says, with no end once a page is cut
+// between the two.
+func TestAnAntigravityChatGoesTailFirst(t *testing.T) {
+	var lines []string
+	step := func(line string) {
+		_, rest, _ := strings.Cut(line, ",")
+		lines = append(lines, fmt.Sprintf(`{"step_index":%d,%s`, len(lines), rest))
+	}
+	cancelled := `{"step_index":0,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`
+	for i := range 100 {
+		step(agyPrompt)
+		step(agyCommands)
+		step(cancelled)
+		step(cancelled)
+		if i%2 == 0 {
+			step(`{"step_index":0,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Skipped both."}`)
+		}
+	}
+	tailFirst(t, lines)
+}
+
+// One turn too long to find its opening near the end is cut inside. What
+// breaks this: the result after the cut reads as no call's.
+func TestAnAntigravityTurnCutInsideKeepsItsCallsTogether(t *testing.T) {
+	lines := []string{agyPrompt}
+	written := strings.Repeat("x", 40_000)
+	for step := 1; step < 400; step += 2 {
+		lines = append(lines,
+			fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Next.","tool_calls":[{"name":"write_to_file","args":{"TargetFile":"/f%d","CodeContent":"%s"}}]}`, step, step, written),
+			fmt.Sprintf(`{"step_index":%d,"source":"MODEL","type":"CODE_ACTION","status":"DONE","content":"Created file %d"}`, step+1, step))
+	}
+	tailFirst(t, lines)
+}
+
+// tailFirst holds a conversation of lines to chattest.TailFirst.
+func tailFirst(t *testing.T, lines []string) {
+	t.Helper()
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	writeAgyTranscript(t, home, "conv-1", strings.Join(lines, "\n")+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	chattest.TailFirst(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)})
 }

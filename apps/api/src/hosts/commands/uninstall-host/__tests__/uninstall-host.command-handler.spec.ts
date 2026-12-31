@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,8 @@ import type { HostRepositoryPort } from '../../../database/host.repository.port'
 import { HostEntity } from '../../../domain/host.entity';
 import { UninstallHostCommand } from '../uninstall-host.command';
 import { UninstallHostCommandHandler } from '../uninstall-host.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 function host(unpairedAt: Date | null = null) {
   return HostEntity.create({
@@ -36,7 +39,10 @@ describe('UninstallHostCommandHandler', () => {
       findOneByIdForMachine: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new UninstallHostCommandHandler(hostRepositoryFake(hosts));
+    handler = new UninstallHostCommandHandler(
+      hostRepositoryFake(hosts),
+      new FakeClock(Time.fromDate(NOW)),
+    );
   });
 
   const command = () => new UninstallHostCommand({ hostId: 'host-1' });
@@ -45,7 +51,7 @@ describe('UninstallHostCommandHandler', () => {
     await handler.execute(command());
 
     const [saved] = vi.mocked(hosts.save).mock.calls[0];
-    expect(saved.unpairedAt).toBeInstanceOf(Date);
+    expect(saved.unpairedAt).toEqual(NOW);
   });
 
   it('succeeds for a host the console already unpaired', async () => {

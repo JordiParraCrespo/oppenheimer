@@ -6,18 +6,27 @@ import { BotChat } from './bot-chat-pane/bot-chat-pane';
 import { BotChatSkeleton } from './bot-chat-skeleton';
 
 /**
- * `/bots/$botId`: one bot's chat, the whole pane. The section reads the bot;
+ * `/bots/$botId`: one bot's chat, the whole pane. `BotChat` reads the bot;
  * this draws the chat's shape until it can and the failure (a bot that is
  * gone, a request that did not land) if the first read fails. The route
- * draws its own bar (`bar: 'own'`), so each state here keeps one, the
- * sidebar toggle in it. The pane stands on a session chat's ground
+ * draws its own bar (`bar: 'own'`), so each state here keeps the sidebar
+ * toggle: over the messages in a corner, or in a bar where the read failed. The pane stands on a session chat's ground
  * (`--chat-ground`, the terminal's), so a bot and a session read as one
  * surface, and its code, tables and inline code take the chat's own wash.
  *
  * With `tabs` (inside Sessions, from the route) every state's bar is the
- * open tabs, the bot's own among them, in place of its face and name.
+ * open tabs, the bot's own among them, over all of it.
  */
-export function BotChatScreen({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
+export function BotChatScreen({
+  botId,
+  tabs,
+  session,
+}: {
+  botId: string;
+  tabs?: ReactNode;
+  /** One session beside the chat, from the route: the pane is the sessions module's. */
+  session: (sessionId: string, controlsIn: HTMLElement | null) => ReactNode;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -44,7 +53,7 @@ export function BotChatScreen({ botId, tabs }: { botId: string; tabs?: ReactNode
           )}
         </QueryState.Error>
         <QueryState.Data>
-          <BotChat botId={botId} tabs={tabs} />
+          <BotChat botId={botId} tabs={tabs} session={session} />
         </QueryState.Data>
       </QueryState>
     </div>

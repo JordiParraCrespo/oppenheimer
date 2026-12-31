@@ -1,13 +1,15 @@
+import { isAside } from './chat-asides';
 import { exploredRuns } from './explored-calls';
 import type { ChatSharedFile } from './session-chat-files';
 import type {
   ChatFileEdit,
+  ChatNotice,
   ChatStep,
-  ChatTaskStatus,
   ChatToolCall,
   ChatTranscriptImage,
   ChatTurn,
 } from './session-chat-types';
+import type { ChatTaskStatus } from './task-status';
 
 /**
  * A file a turn changed: its line counts summed over every edit to it, and
@@ -30,10 +32,11 @@ export interface ChangedFile {
  * `explored` group of its own, which names what it looked at; a call of
  * the other sort ends either run. A plan is a card of its
  * own, and so are questions the agent asked, with what was answered; the
- * images a call's result carried (a screenshot the agent read) follow its
- * group as tiles that open; a turn that has settled after changing files ends on the
- * card that lists them, as Codex's does. The task list is not here: the composer keeps
- * it (`latestTodos`), because each `TodoWrite` restates the whole list.
+ * images a call's result carried (a screenshot the agent read) stay in the
+ * call (`shownImages`), seen once its row is opened; a turn that has settled
+ * after changing files ends on the card that lists them, as Codex's does. The
+ * task list is not here: the composer keeps it (`latestTodos`), because each
+ * `TodoWrite` restates the whole list.
  */
 export type ChatBlock =
   | { kind: 'reply'; id: string; text: string }
@@ -44,15 +47,15 @@ export type ChatBlock =
   | { kind: 'subagents'; id: string; calls: ChatToolCall[] }
   | { kind: 'plan'; id: string; call: ChatToolCall }
   | { kind: 'question'; id: string; call: ChatToolCall }
-  | { kind: 'notice'; id: string; notice: 'interrupted' | 'compacted' }
+  | { kind: 'notice'; id: string; notice: ChatNotice }
   /** The agent moved to another model: the id it answers on from here. */
   | { kind: 'model'; id: string; model: string }
   /** What a command the CLI answered itself printed (`/context`). */
   | { kind: 'output'; id: string; text: string; failed: boolean }
+  /** Where the work stood, as Claude Code summed it up, on its own or for `/recap`. */
+  | { kind: 'recap'; id: string; text: string }
   | { kind: 'task'; id: string; status: ChatTaskStatus; summary: string | null }
   | { kind: 'changes'; id: string; files: ChangedFile[] }
-  /** What the call read them from, a path or a URL, when it says. */
-  | { kind: 'images'; id: string; source: string | null; images: ChatTranscriptImage[] }
   /** A file the agent showed the person (`runner sessions send-file`). */
   | { kind: 'file'; id: string; file: ChatSharedFile }
   /** A visual the agent showed the person (`runner sessions show`), as its host sent it. */
@@ -61,7 +64,9 @@ export type ChatBlock =
 export function blocksOf(turn: ChatTurn): ChatBlock[] {
   const blocks: ChatBlock[] = [];
   turn.steps.forEach((step, index) => {
-    const block = blockOf(step, turn.steps[index + 1]);
+    const next = turn.steps[index + 1];
+    // An aside can come a day later: it says nothing of how long the step before it took.
+    const block = blockOf(step, next && isAside(next) ? undefined : next);
     if (!block) return;
     const previous = blocks.at(-1);
     if (
@@ -75,9 +80,7 @@ export function blocksOf(turn: ChatTurn): ChatBlock[] {
   });
   const files = turn.working ? [] : changedFiles(turn.steps);
   if (files.length > 0) blocks.push({ kind: 'changes', id: `${turn.id}:changes`, files });
-  return blocks.flatMap((block) =>
-    block.kind === 'tools' ? runsOf(block).flatMap((run) => [run, ...imagesOf(run)]) : [block],
-  );
+  return blocks.flatMap<ChatBlock>((block) => (block.kind === 'tools' ? runsOf(block) : [block]));
 }
 
 type CallsBlock = Extract<ChatBlock, { kind: 'tools' | 'explored' }>;
@@ -89,20 +92,6 @@ function runsOf(group: Extract<ChatBlock, { kind: 'tools' }>): CallsBlock[] {
     id: index === 0 ? group.id : (run.items[0]?.id ?? group.id),
     calls: run.items,
   }));
-}
-
-/**
- * The images a group's calls read, one block per call, after the group:
- * placed once the calls are folded, so a call that read a picture never
- * splits the run it belongs to.
- */
-function imagesOf(group: CallsBlock): ChatBlock[] {
-  return group.calls.flatMap((call) => {
-    const images = shownImages(call.images);
-    return images.length > 0
-      ? [{ kind: 'images' as const, id: `${call.id}:images`, source: call.target, images }]
-      : [];
-  });
 }
 
 function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
@@ -122,6 +111,8 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
       return { kind: 'model', id: step.id, model: step.model };
     case 'output':
       return { kind: 'output', id: step.id, text: step.text, failed: step.failed };
+    case 'recap':
+      return { kind: 'recap', id: step.id, text: step.text };
     case 'task':
       return { kind: 'task', id: step.id, status: step.status, summary: step.summary };
     case 'file':
@@ -142,9 +133,9 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
 }
 
 /**
- * What a folded turn keeps besides its answer: its cards and its pictures,
- * what was asked and answered among them, what a slash command printed,
- * which is that command's whole answer, that it was stopped or compacted,
+ * What a folded turn keeps besides its answer: its cards, what was asked and
+ * answered among them, what a slash command printed, which is that command's
+ * whole answer, that it was stopped or compacted, a recap,
  * and a move to another model, which holds for the turns after it. The
  * words it said on the way there fold with the work they narrated.
  */
@@ -152,10 +143,10 @@ const SETTLED_KINDS = new Set<ChatBlock['kind']>([
   'model',
   'notice',
   'output',
+  'recap',
   'plan',
   'question',
   'changes',
-  'images',
   'file',
   'visual',
   'subagents',
@@ -191,9 +182,14 @@ export function answerTextOf(blocks: ChatBlock[]): string {
     .join('\n\n');
 }
 
-/** The images that came with a preview: one the host only named has nothing to show. */
+/** The images there is a preview of, held or to ask for: one the host only named has nothing to show. */
 export function shownImages(images: readonly ChatTranscriptImage[] | null): ChatTranscriptImage[] {
-  return images?.filter((image) => image.src !== null) ?? [];
+  return images?.filter((image) => image.src !== null || image.asked !== null) ?? [];
+}
+
+/** Whether a result's text is nothing but the `[image]` its host writes for each image in it. */
+export function onlyNamesImages(output: string | null): boolean {
+  return output !== null && /^\s*(?:\[image\]\s*)+$/.test(output);
 }
 
 /**

@@ -5,10 +5,10 @@ import { getSession, newContext, signedUpContext } from '../../support/auth';
 /**
  * Mints a token for the signed-in caller and returns the one-time secret.
  *
- * Minting is deliberately throttled to 10/minute per IP, and every test here
- * shares one IP, so a run can outpace the limiter through no fault of the code
- * under test. Waiting out a 429 keeps the suite testing authorization rather
- * than the rate limiter — which has its own test.
+ * Minting is deliberately throttled to 10 a minute for each caller, so a test that
+ * mints many can outpace the limiter through no fault of the code under test. Waiting
+ * out a 429 keeps the suite testing authorization rather than the rate limiter — which
+ * has its own test.
  */
 async function mintToken(
   api: APIRequestContext,

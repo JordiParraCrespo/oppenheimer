@@ -78,6 +78,10 @@ module.exports = {
   'bots/bot-chat-body': {
     reads: ['bot-engine', 'bot-question-card', 'bot-usage'],
   },
+  // It holds one call's answer, so a new call mounts it, and its decision, afresh.
+  'bots/bot-chat-body/bot-approval-card': {
+    reads: ['pending-approval'],
+  },
   'bots/bot-chat-body/bot-usage-card': {
     reads: ['bot-usage-summary'],
   },
@@ -111,10 +115,20 @@ module.exports = {
   'bots/dialogs/add-bot-whatsapp-chats': {
     reads: ['bot-whatsapp-chat-candidates'],
   },
+  'bots/screens/bot-chat/bot-chat-pane': {
+    reads: ['bot-session-beside'],
+  },
   // The chat's pane shows the feed in the panel's place, over the same wakes.
   'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel': {
     exposes: ['bot-activity-feed'],
-    reads: ['bot-activity-feed'],
+    reads: [
+      'bot-activity-feed',
+      'bot-panel-activity',
+      'bot-panel-head',
+      'bot-panel-memory',
+      'bot-panel-permissions',
+      'bot-panel-skills',
+    ],
   },
   'bots/screens/bot-gateways': {
     reads: ['bot-urgent-notices'],
@@ -154,6 +168,9 @@ module.exports = {
   },
   'bots/screens/person-memory': {
     reads: ['kept-fact-row', 'person-about', 'person-facts'],
+  },
+  'bots/session-line': {
+    reads: ['session-line-link'],
   },
   'bots/section-bots': {
     reads: ['section-bots-list', 'section-bots-menu'],
@@ -273,7 +290,7 @@ module.exports = {
     reads: ['session-chat-attaching-send'],
   },
   'sessions/session-pane': {
-    reads: ['session-agent-missing', 'session-share-button'],
+    reads: ['session-agent-missing', 'session-share-button', 'session-start-line'],
   },
   'sessions/session-pane/session-cloud-chat': {
     reads: ['session-cloud-chat-setup'],

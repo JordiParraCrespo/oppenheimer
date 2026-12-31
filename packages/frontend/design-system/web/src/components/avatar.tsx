@@ -3,20 +3,15 @@
 
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
 
+import { AVATAR_RADIUS_CLASS } from '../lib/avatar-radius';
 import { cn } from '../lib/utils';
 
-const AVATAR_RADIUS_CLASS = {
-  pill: 'rounded-pill',
-  xs: 'rounded-xs',
-  sm: 'rounded-sm',
-  md: 'rounded-md',
-  lg: 'rounded-lg',
-} as const;
 type AvatarRadius = keyof typeof AVATAR_RADIUS_CLASS;
 
 /**
  * Avatar — a pill with initials or an image; `radius` takes another rung
- * of the system's radii (a bot's avatar is a rounded square). Three sizes
+ * of the system's radii (a bot's avatar is a rounded square), or `face`, 30% of
+ * the side, for a bot's whole character. Three sizes
  * from the system's ramp: sm 22px (sidebar footer, session rows), md 28px, lg 38px. Neutral by
  * default; `accent` is the blue tint used for the signed-in account. No
  * gradients: the system forbids them.

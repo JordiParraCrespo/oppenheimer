@@ -1,0 +1,1 @@
+export type HostList = string[];

@@ -5,15 +5,16 @@ import type { SessionChangesPort } from '../application/checkouts/session-change
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
 import type { SessionDispatchPort } from '../application/launch/session-dispatch.port';
 import type { SessionSpawnPort } from '../application/launch/session-spawn.port';
-import type { SessionPortsPort } from '../application/previews/session-ports.port';
+import type { RecentFoldersPort } from '../application/recent-folders.port';
+import type { SessionLoaderPort } from '../application/session-loader.port';
 import type { SessionLookupPort } from '../application/session-lookup.port';
+import type { AttachTicketIssuerPort } from '../application/terminal/attach-ticket-issuer.port';
 import type { SessionWindowsPort } from '../application/terminal/session-windows.port';
 import type { SessionSharedFilesPort } from '../application/transcript/session-shared-files.port';
 import type { SessionTranscriptPort } from '../application/transcript/session-transcript.port';
 import type { SessionAnalyticsReader } from '../database/session-analytics.repository.port';
 import type { SessionCloudChatRepositoryPort } from '../database/session-cloud-chat.repository.port';
 import { type SessionMeterRepositoryPort } from '../database/session-meter.repository.port';
-import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 
 /**
  * The sessions module's ports as typed fakes: fresh per call, every method listed,
@@ -26,7 +27,6 @@ export function sessionLookupFake(answers: Partial<SessionLookupPort> = {}): Ses
   const fake = fakeOf<SessionLookupPort>('SessionLookupPort');
   return fake.track({
     findAttachTarget: vi.fn(answers.findAttachTarget ?? fake.unexpected('findAttachTarget')),
-    shareAdmits: vi.fn(answers.shareAdmits ?? fake.unexpected('shareAdmits')),
     findCredentialTarget: vi.fn(
       answers.findCredentialTarget ?? fake.unexpected('findCredentialTarget'),
     ),
@@ -68,22 +68,6 @@ export function sessionWakesFake(answers: Partial<SessionWakesPort> = {}): Sessi
   const fake = fakeOf<SessionWakesPort>('SessionWakesPort');
   return fake.track({
     schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
-  });
-}
-
-export type SessionShareRepositoryFake = PortFake<SessionShareRepositoryPort>;
-
-export function sessionShareRepositoryFake(
-  answers: Partial<SessionShareRepositoryPort> = {},
-): SessionShareRepositoryFake {
-  const fake = fakeOf<SessionShareRepositoryPort>('SessionShareRepositoryPort');
-  return fake.track({
-    upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
-    updatePeople: vi.fn(answers.updatePeople ?? fake.unexpected('updatePeople')),
-    findOneBySession: vi.fn(answers.findOneBySession ?? fake.unexpected('findOneBySession')),
-    findOneBySlug: vi.fn(answers.findOneBySlug ?? fake.unexpected('findOneBySlug')),
-    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
-    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });
 }
 
@@ -165,15 +149,6 @@ export function sessionTranscriptFake(
   });
 }
 
-export type SessionPortsFake = PortFake<SessionPortsPort>;
-
-export function sessionPortsFake(answers: Partial<SessionPortsPort> = {}): SessionPortsFake {
-  const fake = fakeOf<SessionPortsPort>('SessionPortsPort');
-  return fake.track({
-    list: vi.fn(answers.list ?? fake.unexpected('list')),
-  });
-}
-
 export type SessionSharedFilesFake = PortFake<SessionSharedFilesPort>;
 
 export function sessionSharedFilesFake(
@@ -211,5 +186,36 @@ export function sessionMeterRepositoryFake(
   const fake = fakeOf<SessionMeterRepositoryPort>('SessionMeterRepositoryPort');
   return fake.track({
     recordForHost: vi.fn(answers.recordForHost ?? fake.unexpected('recordForHost')),
+  });
+}
+
+export type SessionLoaderFake = PortFake<SessionLoaderPort>;
+
+export function sessionLoaderFake(answers: Partial<SessionLoaderPort> = {}): SessionLoaderFake {
+  const fake = fakeOf<SessionLoaderPort>('SessionLoaderPort');
+  return fake.track({
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    findOnHost: vi.fn(answers.findOnHost ?? fake.unexpected('findOnHost')),
+    findForMachine: vi.fn(answers.findForMachine ?? fake.unexpected('findForMachine')),
+    requireLive: vi.fn(answers.requireLive ?? fake.unexpected('requireLive')),
+    requireLiveOnHost: vi.fn(answers.requireLiveOnHost ?? fake.unexpected('requireLiveOnHost')),
+  });
+}
+
+export type AttachTicketIssuerFake = PortFake<AttachTicketIssuerPort>;
+
+export function attachTicketIssuerFake(
+  answers: Partial<AttachTicketIssuerPort> = {},
+): AttachTicketIssuerFake {
+  const fake = fakeOf<AttachTicketIssuerPort>('AttachTicketIssuerPort');
+  return fake.track({ issue: vi.fn(answers.issue ?? fake.unexpected('issue')) });
+}
+
+export type RecentFoldersFake = PortFake<RecentFoldersPort>;
+
+export function recentFoldersFake(answers: Partial<RecentFoldersPort> = {}): RecentFoldersFake {
+  const fake = fakeOf<RecentFoldersPort>('RecentFoldersPort');
+  return fake.track({
+    findRecentFolders: vi.fn(answers.findRecentFolders ?? fake.unexpected('findRecentFolders')),
   });
 }

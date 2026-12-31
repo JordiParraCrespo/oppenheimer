@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteBotDialog } from '../../dialogs/delete-bot';
 import { useBotPin } from '../../hooks/use-bot-pins';
+import { useBotPresence } from '../../hooks/use-bot-presence';
 import { useBotRowItem } from '../../hooks/use-bot-row-item';
 import { useBotUnread } from '../../hooks/use-bot-unread';
 import { useDuplicateBotAction } from '../../hooks/use-duplicate-bot';
@@ -15,9 +16,9 @@ import { BotRowMenu } from './bot-row-menu';
 /**
  * One bot in the Employees sidebar, on one line: its face on its colour
  * and the name, with its last message (its description before the first) in
- * the row's tooltip, its markdown read rather than shown. A section because it
- * subscribes to the route (lit on its chat and on its settings), owns the
- * move, and keeps the delete dialog open past the menu that asked for it.
+ * the row's tooltip, its markdown read rather than shown. It subscribes to the
+ * route itself (lit on its chat and on its settings), owns the move, and
+ * keeps the delete dialog open past the menu that asked for it.
  * `groups` are the Move pane's targets; its pin is the sidebar's
  * (`BotPinsContext`), which draws a pinned row under Pinned; `onHide`
  * takes it out of the sidebar. The row drags by
@@ -49,11 +50,13 @@ export function BotSidebarRow({
   const pin = useBotPin(bot.id);
   const mark = useBotUnread(bot.id);
   const item = useBotRowItem(bot);
+  const { mood } = useBotPresence(bot);
 
   return (
     <>
       <SortableBotItem
         {...item}
+        mood={mood}
         disabled={dragDisabled}
         active={active}
         menuOpen={menu.open}

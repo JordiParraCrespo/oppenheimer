@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxMarkMapper } from '../database/inbox-mark.mapper';
 import { InboxMarkOrmEntity } from '../database/inbox-mark.orm-entity';
 import { InboxMarkRepository } from '../database/inbox-mark.repository';
 import { InboxMarkEntity, type InboxMarkProps } from '../domain/inbox-mark.entity';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
 
 /**
  * A person's Inbox marks against a real Postgres: one row
@@ -68,10 +69,10 @@ describe('inbox marks (integration)', () => {
   const NOW = new Date();
   const inAnHour = () => new Date(Date.now() + 60 * 60_000);
 
-  function mark(overrides: Partial<InboxMarkProps> = {}) {
+  function mark(overrides: Partial<InboxMarkProps> = {}, now = NOW) {
     return InboxMarkEntity.place(
       { organizationId, userId, itemKey: 'approval:ap-1', mark: 'done', until: null, ...overrides },
-      NOW,
+      now,
     );
   }
 
@@ -89,10 +90,11 @@ describe('inbox marks (integration)', () => {
     await marks.upsert(mark({ mark: 'low' }));
     const firstId = (await marks.findOne(organizationId, userId, 'approval:ap-1')).unwrap().id;
     const until = inAnHour();
-    await marks.upsert(mark({ mark: 'snoozed', until }));
+    const later = Time.fromDate(NOW).add(Duration.seconds(1)).toDate();
+    await marks.upsert(mark({ mark: 'snoozed', until }, later));
 
     const stored = (await marks.findOne(organizationId, userId, 'approval:ap-1')).unwrap();
-    expect(stored).toMatchObject({ id: firstId, mark: 'snoozed', until });
+    expect(stored).toMatchObject({ id: firstId, mark: 'snoozed', until, updatedAt: later });
     expect(await staged('approval:ap-1')).toBe(2);
   });
 

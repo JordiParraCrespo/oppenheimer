@@ -33,7 +33,7 @@ import { PasswordInput } from '@oppenheimer/design-system-web/password-input';
 import { Separator } from '@oppenheimer/design-system-web/separator';
 import { StatusDot } from '@oppenheimer/design-system-web/status-dot';
 import { Textarea } from '@oppenheimer/design-system-web/textarea';
-import { AgentMark } from '@oppenheimer/design-system-web/agent-mark';
+import { AgentMark, ClaudeCodeMascot } from '@oppenheimer/design-system-web/agent-mark';
 import { CODING_AGENT_IDS, CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { StepHeader } from '@oppenheimer/design-system-web/step-header';
 import { SuccessMark } from '@oppenheimer/design-system-web/success-mark';
@@ -162,7 +162,7 @@ export default function Page() {
       <PageHead
         eyebrow="Design system · MVP"
         title="The product is the work. The design system is the silence around it."
-        sub={`Achromatic by default, colour rationed to one blue for actions and one for links, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii and no others. ${TOC_COUNT} components, every one of them on an MVP screen.`}
+        sub={`Achromatic by default, colour rationed to one blue for actions, one for links and a pastel of it for your own messages, one typeface with size and tracking carrying the hierarchy, no shadow on any surface, six radii and no others. ${TOC_COUNT} components, every one of them on an MVP screen.`}
       />
 
       <GroupHead>Foundations</GroupHead>
@@ -203,7 +203,7 @@ export default function Page() {
         id="radius"
         title="Radii"
         meta="rounded-xs · sm · md · lg · xl · pill"
-        desc="Six radii and no others. The rule reads: type into a 10, press a pill, read inside a 12. If a value is not in this list, it is wrong."
+        desc="Six radii and no others, but for a bot's whole character, whose corner is 30% of its side. The rule reads: type into a 10, press a pill, read inside a 12. Any other value is wrong."
       >
         <Radii />
       </Spec>
@@ -694,7 +694,7 @@ export default function Page() {
         id="agentmark"
         title="AgentMark"
         meta="agent-mark.tsx"
-        desc="The coding agent's mark at 15px. Claude Code carries Anthropic's mark in its own orange, Codex the OpenAI mark, OpenCode its square, Grok its slashed circle and Cursor (a cloud agent) its cube in the current ink, and Blank terminal a terminal glyph. A bot's providers without a coding agent of their own take theirs: GLM Z.ai's mark, DeepSeek its whale, ChatGPT OpenAI's, having none of its own. An unknown id falls back to the bot."
+        desc="The coding agent's mark at 15px. Claude Code carries Anthropic's mark in its own orange, Codex the OpenAI mark, OpenCode its square, Grok its slashed circle and Cursor (a cloud agent) its cube in the current ink, and Blank terminal a terminal glyph. A bot's providers without a coding agent of their own take theirs: GLM Z.ai's mark, DeepSeek its whale, ChatGPT OpenAI's, having none of its own. An unknown id falls back to the bot. ClaudeCodeMascot is the character Claude Code prints when it starts, at the head of its chat."
         code={`<AgentMark agent="claude-code" />`}
       >
         {CODING_AGENT_IDS.map((agent) => (
@@ -719,6 +719,9 @@ export default function Page() {
             </span>
           </Swatch>
         ))}
+        <Swatch label="ClaudeCodeMascot">
+          <ClaudeCodeMascot />
+        </Swatch>
       </Spec>
 
       <Spec

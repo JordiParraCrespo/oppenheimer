@@ -1,14 +1,15 @@
 /**
  * What a changed file means for a CI run, by path alone. `affected.mjs` asks
- * Turborepo about every file a package owns; these are the files no package
- * owns, sorted into three kinds:
+ * Turborepo about every file a package owns; these are the files that no package
+ * owns, or that count for more than the package they are in, of three kinds:
  *
  *   global     something every job relies on (the workflow, the lockfile,
  *              the Docker context, the CI scripts themselves): a full run
- *   lint-only  a repo check the lint job runs whatever the diff, or an eval's
- *              fixtures: changing one selects no package
- *   owned      a root script that only one package's step runs: changing it
- *              selects that package, as an edit inside it would
+ *   lint-only  what the lint job runs or reads (a repo check, a hook of an
+ *              agent's session, an eval's fixtures): changing one forces no
+ *              full run, and selects no package that does not own it too
+ *   owned      what a package's steps run or read outside that package:
+ *              changing it selects each such package, as an edit inside it would
  *
  * A path in none of them is left to Turborepo, which ignores what it does not
  * attribute to a package.
@@ -36,30 +37,101 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Under `scripts/`, but read only by the lint job, which runs every time:
- * the repo checks and their tests, and the evals' cases. A change here runs
- * lint and selects nothing else.
+ * Our own tools, with all that their tests read: the practices, the review step,
+ * the hooks of an agent's session, and what breaks a line to see whether a spec
+ * notices. Those tests take minutes, so they wait for a change here. One that
+ * reads anything else of the repository runs every time, in `check:practices`.
+ */
+const TOOL_PATHS = [
+  /^\.agents\/hooks\//,
+  /^\.claude\/(hooks\/|settings\.json$)/,
+  // A test of the hooks starts these two.
+  /^scripts\/(checks\/repo\/dependency-map|evals\/record)\.mjs$/,
+  // A practice asks this one in which files no effect may be called.
+  /^scripts\/checks\/frontend\/structure\/react-effects\.mjs$/,
+  // The practices ask this one, as the import rules do, what a module of the API is.
+  /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
+  /^scripts\/checks\/repo\/(practices|rules-held)(\.test)?\.mjs$/,
+  /^scripts\/(practices|review)\//,
+];
+
+/** What ordinary work changes in those folders. The checks that run every time read it. */
+const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
+
+/** Whether the tests of the tools have to run when this file changes. */
+export const isTool = (file) =>
+  !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
+
+/**
+ * The checks that a job other than lint runs, and each package whose steps run
+ * them. One that names no package forces a full run. Every other file in
+ * `scripts/checks/` is the lint job's.
+ */
+const CHECKS_OF_OTHER_JOBS = [
+  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
+  [/^scripts\/checks\/frontend\/(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  // `API document and client are current`. The client's, not the API's: the
+  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
+  [/^scripts\/checks\/api\/client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // `Backend public API` reads the declarations of every backend package.
+  [/^scripts\/checks\/api\/public-api(\.test)?\.mjs$/],
+];
+
+const isCheckOfLint = (file) =>
+  file.startsWith('scripts/checks/') && !CHECKS_OF_OTHER_JOBS.some(([re]) => re.test(file));
+
+/**
+ * Run or read by the lint job, which runs every time, beside the checks that
+ * `isCheckOfLint` knows: the tools above, the scaffold, and the evals' cases. A change here forces no full run.
+ * It selects the package that the file is in, if any, with all that depend on it
+ * (the evals only for what they compile: `selectedPackages`), and those that
+ * `OWNED_PATHS` has a row for.
  */
 export const LINT_ONLY_PATHS = [
-  /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  /^scripts\/check-(frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
-  /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
-  /^scripts\/(module-layout|nested-ternaries|query-state-slots|react-effects|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
-  /^scripts\/(control-heights|control-height-debt|list-reads)(\.test)?\.mjs$/,
-  /^scripts\/duplication-budget\.json$/,
+  ...TOOL_PATHS,
+  /^scripts\/scaffold\//,
   /^knip\.backend\.json$/,
   /^scripts\/evals\//,
 ];
 
-/** Root scripts that one package's step runs, and that package. */
+/**
+ * What a package's steps run or read outside that package, and each package that
+ * does. Without a row the branch that breaks such a step is green, and `main` is not.
+ * Where Turborepo saves the result of the task that reads the file, the task's `inputs`
+ * (`turbo.json` of the package) name it too, or even a full run replays the old result.
+ * One has no row: the type check of `e2e` reads the console's `terminal-runtime.ts`
+ * and what that imports, and a row would start the API's whole e2e suite for it.
+ */
 export const OWNED_PATHS = [
-  // `First-load budgets`, a step of the web app's.
-  [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
-  // Read by the API's own tests and by the stack its suites run against.
+  ...CHECKS_OF_OTHER_JOBS,
+  // Where there is no `.env`, the stack that the API's suites run against takes its values from this.
   [/^\.env\.example$/, '@oppenheimer/api'],
-  // `API document and client are current`. The client's, not the API's: the
-  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
-  [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // The API and the runner each have a test that looks up their error codes in this page.
+  [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/api', '@oppenheimer/runner'],
+  // The API's spec on access logs runs each path that holds a secret through the map in this file.
+  [/^apps\/web\/nginx\.conf$/, '@oppenheimer/api'],
+  // Another spec of the API's holds that each metric which a dashboard or an alert names is there.
+  [/^deploy\/dev\/monitoring\/(grafana|prometheus)\//, '@oppenheimer/api'],
+  // The API reads what a person typed as the runner does, by the same cases.
+  [/^apps\/runner\/.*\/typed-prompts\.json$/, '@oppenheimer/api'],
+  // The console reads the agents' screens that the runner's detection is held to.
+  [/^apps\/runner\/.*\/testdata\/screens\//, '@oppenheimer/web'],
+  // The kit's theme says in code what these classes say in CSS.
+  [/^apps\/mobile\/global\.css$/, '@oppenheimer/frontend-mobile'],
+  // The test of the web design system asks the gallery whether it shows each component.
+  [/^apps\/web-showcase\/src\//, '@oppenheimer/design-system-web'],
+  // The test of the packages' import rules puts these manifests around its fixtures.
+  [
+    /^(apps\/mobile|packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared))\/package\.json$/,
+    '@oppenheimer/tsconfig',
+  ],
+  // A spec of the API's asks this test whether it still tries a rule that has no case there.
+  [/^scripts\/checks\/api\/structure\.test\.mjs$/, '@oppenheimer/api'],
+  // The type check of `e2e` reads these by their path, so nothing in its manifest says so.
+  [
+    /^packages\/shared\/src\/sessions\/(question-keys|question-picker|zcode-question|terminal-cells)\.ts$/,
+    '@oppenheimer/e2e',
+  ],
 ];
 
 const EVALS = '@oppenheimer/evals';
@@ -67,39 +139,32 @@ const EVALS = '@oppenheimer/evals';
 /**
  * What the evals' own typecheck reads (`scripts/evals/tsconfig.json`): their
  * TypeScript and the package's two config files, outside the folders a graded
- * agent is given. Tried before `LINT_ONLY_PATHS`, which has the rest of them.
+ * agent is given. The lint job reads these too, as it does the rest of the folder.
  */
 const EVALS_COMPILED =
   /^scripts\/evals\/(?!.*\/(cases|base|hidden)\/)(.+\.ts|package\.json|tsconfig\.json)$/;
 
 /**
  * Sorts the changed files. `global` is the files that force a full run,
- * `owners` the packages the owned scripts select, `lintOnly` the files that
- * select nothing. `manifest` is what the root package.json's edit amounts to
- * (`rootManifestChange`); without it the edit is global.
+ * `owners` the packages that the owned files select, `lintOnly` the files that
+ * the lint job reads and that force no full run. `manifest` is what the root
+ * package.json's edit amounts to (`rootManifestChange`); without it the edit is
+ * global.
  */
 export function classify(changed, { manifest = 'global' } = {}) {
+  const isLintOnly = (file) =>
+    file === 'package.json'
+      ? manifest === 'lint-only'
+      : isCheckOfLint(file) || LINT_ONLY_PATHS.some((re) => re.test(file));
   const global = [];
   const lintOnly = [];
   const owners = new Set();
   for (const file of changed) {
-    if (file === 'package.json' && manifest === 'lint-only') {
-      lintOnly.push(file);
-      continue;
-    }
-    if (EVALS_COMPILED.test(file)) {
-      owners.add(EVALS);
-      continue;
-    }
-    if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
-      lintOnly.push(file);
-      continue;
-    }
-    const owned = OWNED_PATHS.find(([re]) => re.test(file));
-    if (owned) {
-      owners.add(owned[1]);
-      continue;
-    }
+    const [, ...readers] = OWNED_PATHS.find(([re]) => re.test(file)) ?? [];
+    if (EVALS_COMPILED.test(file)) readers.push(EVALS);
+    for (const reader of readers) owners.add(reader);
+    if (isLintOnly(file)) lintOnly.push(file);
+    if (readers.length > 0 || isLintOnly(file)) continue;
     if (GLOBAL_PATHS.some((re) => re.test(file))) global.push(file);
   }
   return { global, lintOnly, owners: [...owners].sort() };
@@ -121,11 +186,14 @@ export function selectedPackages(affected, owners) {
 }
 
 /**
- * Root scripts no job but lint runs, whatever the diff: the repo checks, and
- * the evals run by hand. The three left out run only with the web app, or in
- * the test job.
+ * Root scripts whose edit needs the lint job alone: the repo checks and the
+ * design-system lint, which it then runs, and the evals, which a person runs. The
+ * checks left out, and `test:practices`, run only in the test job, with the web
+ * app, or for a change of one of our tools. An edit of the script alone would start
+ * none of them, so it forces a full run.
  */
-const LINT_ONLY_SCRIPT = /^(eval:|check:(?!bundle$|public-api$|singletons$))/;
+const LINT_ONLY_SCRIPT =
+  /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons|tests-prove)$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that
@@ -147,9 +215,9 @@ export function rootManifestChange(before, after) {
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
-  /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
-  /^scripts\/(list-reads|query-state-slots|skeleton-shape|skeleton-slab-debt)\.mjs$/,
-  /^scripts\/(module-layout|nested-ternaries|react-effects)\.mjs$/,
+  /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
+  /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
+  /^scripts\/lib\/(check|checkout|rule-check|source-file|text)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,
@@ -215,4 +283,26 @@ export function apiSuitesNeeded(changed, apiDirs) {
       file === '.env.example' ||
       (apiDirs.some((dir) => file.startsWith(`${dir}/`)) && !isCopyTheApiSkips(file)),
   );
+}
+
+/**
+ * Everything the Go job reads: the modules, the settings that build and lint
+ * them, and what the runner's tests read outside them, the errors page and the
+ * link protocol's schema and samples. A change to `packages/shared` reaches Go
+ * only through that schema and the files generated into `apps/runner`; all are
+ * committed and checked, so they are in the diff.
+ */
+const GO_INPUTS = [
+  /^apps\/runner\//,
+  /^packages\/go\//,
+  /^e2e\/netsim\//,
+  /^go\.work/,
+  /^\.golangci\.yml$/,
+  /^apps\/docs\/docs\/errors\.md$/,
+  /^packages\/shared\/protocol-schema\//,
+];
+
+/** Whether the Go job has anything to say about the changed files. */
+export function goNeeded(changed) {
+  return changed.some((file) => GO_INPUTS.some((re) => re.test(file)));
 }

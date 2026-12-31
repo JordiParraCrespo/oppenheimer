@@ -1,11 +1,9 @@
 import { z } from 'zod';
 import type { PlanLimitWindow } from '../protocol/usage-report.js';
-import { addCalendarDays } from '../time/index.js';
-import { timeZoneSchema } from './automation.schema.js';
+import { addCalendarDays, calendarDaysCovered } from '../time/index.js';
+import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
 import { paginationSchema } from './pagination.schema.js';
-import { planStatsDays } from './plan-stats.schema.js';
 import { uuidSchema } from './scalars.js';
-import { calendarDateSchema } from './task.schema.js';
 
 /**
  * `GET /analytics`: a person's time, the agents' tokens and their cost, the
@@ -17,10 +15,7 @@ export const ANALYTICS_MAX_DAYS = 366;
 
 export const analyticsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
     /** Also answer the totals of the range of the same length just before `from`. */
     compare: z
@@ -28,10 +23,7 @@ export const analyticsQuerySchema = z
       .default('false')
       .transform((value) => value === 'true'),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
 export type AnalyticsQueryDto = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsQueryInput = z.input<typeof analyticsQuerySchema>;
@@ -46,17 +38,11 @@ export type AnalyticsBreakdownGroup = (typeof ANALYTICS_BREAKDOWN_GROUPS)[number
  */
 export const analyticsBreakdownQuerySchema = paginationSchema
   .extend({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
 export type AnalyticsBreakdownQueryDto = z.infer<typeof analyticsBreakdownQuerySchema>;
 export type AnalyticsBreakdownQueryInput = z.input<typeof analyticsBreakdownQuerySchema>;
@@ -67,16 +53,10 @@ export type AnalyticsBreakdownQueryInput = z.input<typeof analyticsBreakdownQuer
  */
 export const analyticsToolsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
 export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
 
@@ -86,22 +66,19 @@ export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
  */
 export const TOOL_FAILURE_RATE_MIN_CALLS = 5;
 
+/** How many rows each of the Tools page's ranked lists holds. */
+export const TOOL_RANKED_ROWS = 8;
+
 /**
  * `GET /analytics/tools/breakdown`: one page of every tool called over a
  * range, most calls first.
  */
 export const analyticsToolsBreakdownQuerySchema = paginationSchema
   .extend({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
 export type AnalyticsToolsBreakdownQueryDto = z.infer<typeof analyticsToolsBreakdownQuerySchema>;
 
@@ -111,15 +88,9 @@ export type AnalyticsToolsBreakdownQueryDto = z.infer<typeof analyticsToolsBreak
  */
 export const analyticsLimitsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
 export type AnalyticsLimitsQueryDto = z.infer<typeof analyticsLimitsQuerySchema>;
 
@@ -252,16 +223,10 @@ export const SESSION_ANALYTICS_MAX_DAYS = 90;
  */
 export const sessionAnalyticsQuerySchema = z
   .object({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(SESSION_ANALYTICS_MAX_DAYS));
 
 export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchema>;
 
@@ -271,17 +236,11 @@ export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchem
  */
 export const sessionAnalyticsBreakdownQuerySchema = paginationSchema
   .extend({
-    from: calendarDateSchema,
-    /** Included. */
-    to: calendarDateSchema,
-    timeZone: timeZoneSchema,
+    ...zonedDateRangeFields,
     projectId: uuidSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
-  .refine((query) => query.from <= query.to, { path: ['to'] })
-  .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
-    path: ['from'],
-  });
+  .superRefine(dateRangeOfAtMost(SESSION_ANALYTICS_MAX_DAYS));
 
 export type SessionAnalyticsBreakdownQueryDto = z.infer<
   typeof sessionAnalyticsBreakdownQuerySchema
@@ -289,7 +248,7 @@ export type SessionAnalyticsBreakdownQueryDto = z.infer<
 
 /** Every day from `from` to `to`, both included, `YYYY-MM-DD`. */
 export function analyticsDays(from: string, to: string): string[] {
-  return Array.from({ length: planStatsDays(from, to) }, (_, i) => addCalendarDays(from, i));
+  return Array.from({ length: calendarDaysCovered(from, to) }, (_, i) => addCalendarDays(from, i));
 }
 
 /** An MCP tool's server, from the `mcp__server__tool` name agents give it; null for any other tool. */

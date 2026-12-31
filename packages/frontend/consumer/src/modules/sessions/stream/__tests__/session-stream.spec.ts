@@ -103,8 +103,16 @@ describe('AttachSessionStream', () => {
     socket.open();
     // `chatTail`: this stream asks for a chat's older turns, so the host may
     // send the conversation tail first; without it, the whole history.
+    // `chatImages`: and for its images, so the host may name them.
     expect(socket.controls()).toEqual([
-      { type: 'resize', cols: 120, rows: 40, chatTail: true, inputStream: expect.any(String) },
+      {
+        type: 'resize',
+        cols: 120,
+        rows: 40,
+        chatTail: true,
+        chatImages: true,
+        inputStream: expect.any(String),
+      },
     ]);
   });
 
@@ -120,6 +128,26 @@ describe('AttachSessionStream', () => {
     socket.text({ type: 'attached', window: 0 });
     socket.bytes('later');
     expect(socket.controls()).toContainEqual({ type: 'credit', bytes: 5 });
+  });
+
+  it('asks the host for an image of the chat, and hands over its answer', async () => {
+    const h = harness();
+    await h.flush();
+    const socket = h.sockets[0];
+    socket.open();
+    socket.text({ type: 'attached', window: 0 });
+    const answers: unknown[] = [];
+    h.stream.onChatImage?.((image) => answers.push(image));
+    h.stream.askChatImage?.({ at: 64, index: 1, agentId: 'a1' });
+    expect(socket.controls()).toContainEqual({
+      type: 'chat.image',
+      at: 64,
+      index: 1,
+      agentId: 'a1',
+    });
+    const answer = { type: 'chat.image.data', at: 64, index: 1, agentId: 'a1', data: 'aW1hZ2U=' };
+    socket.text(answer);
+    expect(answers).toEqual([answer]);
   });
 
   it('asks for a watcher’s scrollback only of a host that said it answers', async () => {
@@ -214,6 +242,26 @@ describe('AttachSessionStream', () => {
     expect(h.tickets).toHaveBeenCalledTimes(1);
   });
 
+  // A pane whose host gave up on one attachment stayed dead until a reload.
+  it('attaches again when only the attachment ended, waiting longer while it keeps ending', async () => {
+    const h = harness();
+    await h.flush();
+    const waits: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const socket = h.sockets.at(-1) as ScriptedSocket;
+      socket.open();
+      socket.text({ type: 'attached', window: 0 });
+      socket.drop(ATTACH_CLOSE_CODES.REATTACH);
+      const [retry] = h.timers.splice(0);
+      waits.push(retry?.ms ?? -1);
+      retry?.fn();
+      await h.flush();
+    }
+    expect(h.ends).toEqual([]);
+    expect(h.sockets).toHaveLength(5);
+    for (const [i, wait] of waits.slice(1).entries()) expect(wait).toBeGreaterThan(waits[i] ?? 0);
+  });
+
   it('ends with the reason the relay named on the socket, so a stop is not a ladder', async () => {
     const h = harness();
     await h.flush();
@@ -301,7 +349,24 @@ describe('AttachSessionStream', () => {
     expect(h.timers[0].ms).toBeLessThanOrEqual(600);
   });
 
-  it('ignores reconnectNow while a dial is in flight, once live, and after an end', async () => {
+  // The host came back while a dial was on its way to be refused, and the
+  // pane stayed blank for the ladder's next ten seconds or more.
+  it('dials again soon when reconnectNow came while a dial that fails was in flight', async () => {
+    const h = harness();
+    await h.flush();
+    for (let rung = 0; rung < 4; rung += 1) {
+      h.sockets.at(-1)?.open();
+      h.sockets.at(-1)?.drop(ATTACH_CLOSE_CODES.HOST_OFFLINE);
+      h.timers[0].fn();
+      h.timers.splice(0, 1);
+      await h.flush();
+    }
+    h.stream.reconnectNow();
+    h.sockets.at(-1)?.drop(ATTACH_CLOSE_CODES.HOST_OFFLINE);
+    expect(h.timers[0].ms).toBeLessThanOrEqual(600);
+  });
+
+  it('dials nothing more on reconnectNow in flight, once live, and after an end', async () => {
     const h = harness();
     await h.flush();
     h.stream.reconnectNow();

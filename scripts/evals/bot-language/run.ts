@@ -15,6 +15,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   REMEMBER_DESCRIPTION,
   REMEMBER_MEMORY,
@@ -26,13 +28,13 @@ import {
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { renderTranscript } from '../../../packages/backend/agents/src/claude/claude-options';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
   fromApi,
-  pool,
   type Transport,
+  type Turn,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -99,7 +101,7 @@ es-or-ca: every word is valid in both Spanish and Catalan (a bare "Hola!")
 other: another language, or a reply that mixes two of them, or no words`;
 
 async function languageOf(via: Transport, reply: string): Promise<Language> {
-  const graded = await via.turn({
+  const graded = await actualTurn(via, {
     system: GRADER,
     message: `<reply>\n${reply}\n</reply>`,
     tools: [],
@@ -112,7 +114,10 @@ async function languageOf(via: Transport, reply: string): Promise<Language> {
   return language;
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_LANGUAGE_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const { englishMemory } = data;
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -137,7 +142,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
       toRecall: 0,
     },
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: [renderTranscript(item.history ?? []), withTurnContext(context, item.message)]
       .filter(Boolean)
@@ -145,51 +150,21 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     tools: TOOLS,
     maxTurns: 4,
   });
-  if (!turn.answer.trim()) {
-    return { right: false, language: null, answer: '', calls: turn.calls, stopped: turn.stopped };
-  }
+}
+
+async function grade(turn: Turn, item: Case): Promise<Check[]> {
+  if (!turn.answer.trim()) return [check('replies', false)];
   const language = await languageOf(via, turn.answer);
-  return {
-    right: item.want.includes(language),
-    language,
-    answer: turn.answer,
-    calls: turn.calls,
-    stopped: turn.stopped,
-  };
+  return [check(`replies in ${item.want.join(' or ')}`, item.want.includes(language), language)];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_LANGUAGE_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 8, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    const got = mine.map((run) => run.language ?? run.stopped ?? 'no reply').join(', ');
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(31)} ${right}/${mine.length}  wanted ${item.want.join(' or ')}; got ${got}`,
-    );
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  parallel: 8,
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

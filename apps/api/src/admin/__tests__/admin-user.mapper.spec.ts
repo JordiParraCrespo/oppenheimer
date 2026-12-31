@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AdminUserMapper } from '../admin-user.mapper';
+import { AdminUserMapper } from '../infrastructure/admin-user.mapper';
 
 describe('AdminUserMapper.toResponse', () => {
   it('maps a full Better Auth user record', () => {
@@ -26,8 +26,8 @@ describe('AdminUserMapper.toResponse', () => {
       emailVerified: true,
       banned: true,
       banReason: 'spam',
-      banExpires,
-      createdAt,
+      banExpires: '2024-02-01T00:00:00.000Z',
+      createdAt: '2024-01-01T00:00:00.000Z',
     });
   });
 
@@ -45,10 +45,10 @@ describe('AdminUserMapper.toResponse', () => {
     expect(result.banned).toBe(false);
     expect(result.banReason).toBeNull();
     expect(result.banExpires).toBeNull();
-    expect(result.createdAt).toBeInstanceOf(Date);
+    expect(result.createdAt).toBe('2024-01-01T00:00:00.000Z');
   });
 
-  it('parses string dates into Date instances', () => {
+  it('answers dates as ISO strings, whichever way they were stored', () => {
     const result = AdminUserMapper.toResponse({
       id: 'u1',
       email: 'a@b.com',
@@ -56,8 +56,8 @@ describe('AdminUserMapper.toResponse', () => {
       banExpires: '2024-04-15T10:00:00.000Z',
     });
 
-    expect(result.createdAt.toISOString()).toBe('2024-03-15T10:00:00.000Z');
-    expect(result.banExpires?.toISOString()).toBe('2024-04-15T10:00:00.000Z');
+    expect(result.createdAt).toBe('2024-03-15T10:00:00.000Z');
+    expect(result.banExpires).toBe('2024-04-15T10:00:00.000Z');
   });
 });
 
@@ -104,7 +104,7 @@ describe('AdminUserMapper.toSessionResponse', () => {
     expect(result).not.toHaveProperty('token');
     expect(result.ipAddress).toBeNull();
     expect(result.userAgent).toBeNull();
-    expect(result.expiresAt).toBeInstanceOf(Date);
+    expect(result.expiresAt).toBe('2024-01-01T00:00:00.000Z');
   });
 });
 

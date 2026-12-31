@@ -759,14 +759,14 @@ describe('Hosts & pairing (integration)', () => {
     });
 
     it('records each address once and puts a move on the timeline', async () => {
-      await presence.connectedFrom(hostId, '203.0.113.7');
-      await presence.connectedFrom(hostId, '203.0.113.7');
+      await presence.connectedFrom(hostId, '203.0.113.7', new Date());
+      await presence.connectedFrom(hostId, '203.0.113.7', new Date());
       expect(await rows(`SELECT 1 FROM "host_network" WHERE "hostId" = $1`, [hostId])).toHaveLength(
         1,
       );
       expect((await kinds()).filter((kind) => kind === 'network_changed')).toHaveLength(0);
 
-      await presence.connectedFrom(hostId, '198.51.100.9');
+      await presence.connectedFrom(hostId, '198.51.100.9', new Date());
       expect(await rows(`SELECT 1 FROM "host_network" WHERE "hostId" = $1`, [hostId])).toHaveLength(
         2,
       );
@@ -976,9 +976,9 @@ describe('Hosts & pairing (integration)', () => {
     it('refuses a rename loaded before an unpair, so the host stays unpaired', async () => {
       const { hostId, first: renaming, second: unpairing } = await twoCopies();
 
-      unpairing.unpair();
+      unpairing.unpair(new Date());
       await hosts.save(unpairing);
-      renaming.rename('Renamed box');
+      renaming.rename('Renamed box', new Date());
 
       await expect(hosts.save(renaming)).rejects.toMatchObject({
         code: 'GENERIC.VERSION_CONFLICT',
@@ -989,17 +989,40 @@ describe('Hosts & pairing (integration)', () => {
       expect(stored.version).toBe(2);
     });
 
+    it('dates a rename once, on the row and on its timeline entry', async () => {
+      const { hostId, first: renaming } = await twoCopies();
+      const at = new Date('2026-12-01T10:00:00.123Z');
+      renaming.rename('Renamed box', at);
+      await hosts.save(renaming);
+
+      const [dated] = await dataSource.query(
+        `SELECT host."updatedAt", event."occurredAt"
+           FROM "host" host JOIN "host_event" event ON event."hostId" = host."id"
+          WHERE host."id" = $1 AND event."kind" = 'renamed'`,
+        [hostId],
+      );
+      expect(dated).toEqual({ updatedAt: at, occurredAt: at });
+    });
+
     it('unpairs once when the console and the machine race, with one event and one timeline entry', async () => {
       const { hostId, first: fromConsole, second: fromMachine } = await twoCopies();
 
-      fromConsole.unpair();
-      fromMachine.unpair();
+      const at = new Date('2026-12-01T10:00:00.123Z');
+      fromConsole.unpair(at);
+      fromMachine.unpair(new Date());
       await hosts.save(fromConsole);
       await expect(hosts.save(fromMachine)).rejects.toMatchObject({
         code: 'GENERIC.VERSION_CONFLICT',
       });
 
       expect(await unpairedOwed(hostId)).toEqual({ timeline: 1, events: 1 });
+      // The entry is dated when the host was unpaired, as the row is, not when it was written.
+      const [entry] = await dataSource.query(
+        `SELECT "occurredAt" FROM "host_event" WHERE "hostId" = $1 AND "kind" = 'unpaired'`,
+        [hostId],
+      );
+      expect(entry.occurredAt).toEqual(at);
+      expect((await row(hostId)).unpairedAt).toEqual(at);
     });
   });
 

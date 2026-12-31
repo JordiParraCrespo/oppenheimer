@@ -49,6 +49,7 @@ type Options struct {
 // Sessions is the session service as this route reaches it: on a machine of
 // several accounts, the link's own account's view (app.AccountSessions).
 type Sessions interface {
+	WindowOpen(ctx context.Context, id string, window int) bool
 	Attach(ctx context.Context, id string, window int, size app.Size, readOnly bool) (app.Attachment, error)
 	Scrollback(ctx context.Context, id string, window, lines int) (string, error)
 	Send(ctx context.Context, id string, window int, keys string) error
@@ -56,7 +57,7 @@ type Sessions interface {
 
 // Conversations is the chat a terminal attachment follows.
 type Conversations interface {
-	FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(app.ChatBatch) error) error
+	FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error
 }
 
 var (
@@ -91,11 +92,11 @@ func New(opts Options, port link.Port) *Handler {
 }
 
 // Capabilities names what an attachment can carry beside its bytes (the
-// chat, its older turns, the scrollback), and the direct path, with its
-// proof, when the host can answer: the relay invites only a runner naming
+// chat, its older turns and its images, the scrollback), and the direct path,
+// with its proof, when the host can answer: the relay invites only a runner naming
 // both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
-	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
+	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentChatImage, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
 	if h.opts.Answerer == nil {
 		return named
 	}
@@ -152,11 +153,21 @@ func (h *Handler) Takes() []link.Take {
 			h.directInputOffset(m)
 		}),
 		link.On(func(m link.AttachmentChatOlder) {
-			// The reader scrolled to the top of the chat: its follower reads
+			// The reader nears the top of the chat: its follower reads
 			// the page, never the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
 				select {
 				case att.chatOlder <- m.Before:
+				default:
+				}
+			}
+		}),
+		link.On(func(m link.AttachmentChatImage) {
+			// The chat draws an image: its follower reads it, never the read
+			// loop.
+			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatImages != nil {
+				select {
+				case att.chatImages <- app.ChatImageRef{At: m.At, Index: m.Index, AgentID: m.AgentID}:
 				default:
 				}
 			}
@@ -197,6 +208,11 @@ type attachment struct {
 	// dropped while one waits. Nil unless the attach said chatTail: the
 	// chat is then sent whole, and an ask has nowhere to go.
 	chatOlder chan int64
+	// chatImages is the images the console asked for, for the same follower;
+	// it asks for fewer at a time than wait here (chatImagesWaiting), and one
+	// more is dropped. Nil unless the attach said chatImages: the entries
+	// then carry their previews.
+	chatImages chan app.ChatImageRef
 	// history is how many lines of scrollback the console asked for, for
 	// the attachment's history reader (`attachment.history`); one at a
 	// time, a second dropped while one is read.

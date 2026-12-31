@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   GithubInstallationAlreadyConnectedError,
@@ -7,10 +8,10 @@ import {
 } from '../../application/github-errors.factory';
 import { InstallStateResolver } from '../../application/installations/install-state.resolver';
 import { InstallationClaimResolver } from '../../application/installations/installation-claim.resolver';
+import { refreshPropsOf } from '../../application/installations/installation-refresh.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubInstallationClaim } from '../../infrastructure/github-app.port';
 import { ConnectInstallationCommand } from './connect-installation.command';
 
@@ -32,15 +33,15 @@ export class ConnectInstallationCommandHandler
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
     private readonly installations: GithubInstallationRepositoryPort,
-    private readonly mapper: GithubInstallationMapper,
     private readonly installState: InstallStateResolver,
     private readonly claims: InstallationClaimResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ConnectInstallationCommand): Promise<AggregateID> {
     // First, and spent even if GitHub then fails: one state buys one attempt.
     await this.installState.redeem(command.state, command.userId, command.organizationId);
-    const askedAt = new Date();
+    const askedAt = this.clock.now().toDate();
     const claim = await this.claims.prove(
       command.userId,
       command.code,
@@ -57,16 +58,14 @@ export class ConnectInstallationCommandHandler
     );
     if (disconnected.isSome()) return this.refresh(disconnected.unwrap(), claim, command, askedAt);
 
-    const installation = GithubInstallationEntity.connect({
-      organizationId: command.organizationId,
-      githubInstallationId: claim.githubInstallationId,
-      accountLogin: claim.accountLogin,
-      accountType: claim.accountType,
-      repositorySelection: claim.repositorySelection,
-      installedByUserId: command.userId,
-      suspendedAt: claim.suspendedAt,
-    });
-
+    const installation = GithubInstallationEntity.connect(
+      {
+        organizationId: command.organizationId,
+        githubInstallationId: claim.githubInstallationId,
+        ...refreshPropsOf(claim, command.userId),
+      },
+      this.clock.now().toDate(),
+    );
     await this.installations.insert(installation);
     return installation.id;
   }
@@ -83,15 +82,15 @@ export class ConnectInstallationCommandHandler
     command: ConnectInstallationCommand,
     askedAt: Date,
   ): Promise<AggregateID> {
-    const props = this.mapper.toRefreshProps(claim, command.userId);
+    const props = refreshPropsOf(claim, command.userId);
     const from = installation.deletedAt === null ? 'live' : 'disconnected';
-    installation.reconnect(props);
+    installation.reconnect(props, this.clock.now().toDate());
     if (await this.installations.saveReconnect(installation, { from, askedAt })) {
       return installation.id;
     }
 
     const live = await this.ownLive(command);
-    live?.reconnect(props);
+    live?.reconnect(props, this.clock.now().toDate());
     if (live && (await this.installations.saveReconnect(live, { from: 'live', askedAt }))) {
       return live.id;
     }

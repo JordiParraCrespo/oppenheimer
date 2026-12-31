@@ -36,6 +36,9 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arriv
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
 	}
+	if m.ChatImages {
+		att.chatImages = make(chan app.ChatImageRef, chatImagesWaiting)
+	}
 	if m.InputStream != "" && !readOnly {
 		att.typed = newTyping()
 	}
@@ -168,11 +171,29 @@ func jsonSize(s string) int {
 // control queue, so a full one holds the batch for the next check rather
 // than dropping it. An agent with no transcript to follow sends nothing.
 func (h *Handler) chat(ctx context.Context, att *attachment) {
-	err := h.opts.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, att.chatOlder, func(batch app.ChatBatch) error {
+	err := h.opts.Conversations.FollowChat(ctx, att.sessionID, link.ChatEntryMaxBytes, link.ChatBatchMaxEntries, link.ChatCommandsMax, h.chatAsks(att), func(batch app.ChatBatch) error {
 		return h.port.Send(attachmentChat(att.id, batch))
 	})
 	if err != nil && !errors.Is(err, app.ErrNoChat) {
 		h.logger.Debug("could not follow the session's transcript", slog.String("session", att.sessionID), slog.Any("error", err))
+	}
+}
+
+// chatImagesWaiting is how many image asks one attachment may have waiting:
+// more than the relay lets a browser have on their way at once.
+const chatImagesWaiting = 2 * link.ChatImagesInFlightMax
+
+// chatAsks is what the attachment's console may ask of its chat, by what its
+// attach said.
+func (h *Handler) chatAsks(att *attachment) app.ChatAsks {
+	return app.ChatAsks{
+		Older: att.chatOlder, Images: att.chatImages, ImageMax: link.ChatImageMaxBytes,
+		Image: func(image app.ChatImage) error {
+			return h.port.Send(link.AttachmentChatImageData{
+				Type: link.TypeAttachmentChatImageData, AttachmentID: att.id,
+				At: image.Ref.At, Index: image.Ref.Index, AgentID: image.Ref.AgentID, Data: image.Data,
+			})
+		},
 	}
 }
 
@@ -300,6 +321,9 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 			}
 		}
 		if err != nil {
+			if ctx.Err() == nil {
+				att.typed.unread()
+			}
 			break
 		}
 		if ctx.Err() != nil {
@@ -314,7 +338,15 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 	h.port.Streams().Release(att.id, att)
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed"})
+	// Usually its window went. When it did not, only this client of tmux ended.
+	open := h.opts.Sessions.WindowOpen(h.port.Life(), att.sessionID, att.window)
+	// Asking tmux may outlast the link, and the next one gives the id to another.
+	if !h.port.Streams().Live(att.epoch) {
+		return
+	}
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed", Reattach: open,
+	})
 }
 
 // input is the control plane's own path for a window nobody is watching: the
@@ -354,10 +386,13 @@ func (h *Handler) release(att *attachment) bool {
 }
 
 // closeAttachment ends an attachment the host gave up on and tells the
-// control plane, which frees the id.
+// control plane, which frees the id. The terminal is still there, so its
+// browser attaches again.
 func (h *Handler) closeAttachment(att *attachment, reason string) {
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason})
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason, Reattach: true,
+	})
 }
 
 func (h *Handler) detach(id uint32) {

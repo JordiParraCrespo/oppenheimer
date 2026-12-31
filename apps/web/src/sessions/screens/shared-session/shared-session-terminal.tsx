@@ -11,6 +11,7 @@ import { ChatCover } from '../../components/chat-cover';
 import { TerminalColumn } from '../../components/terminal-column';
 import { TerminalFailure } from '../../components/terminal-failure';
 import { ToLatestChip } from '../../components/to-latest-chip';
+import { useChatReturning } from '../../hooks/use-chat-returning';
 import { useChatReading } from '../../hooks/use-session-chat';
 import type { PaneReading } from '../../lib/chat-view';
 import { useTerminal } from '../../session-terminal/hooks/use-terminal';
@@ -26,7 +27,7 @@ import { useTerminal } from '../../session-terminal/hooks/use-terminal';
  *
  * **Chat** (0.7): as `SessionTerminal`, the pane hands in its `reading`;
  * this stream feeds the chat and lends it its input, and once the transcript
- * arrives the page's bar offers Terminal / Chat and Chat draws the pane's
+ * arrives the page's bar offers Chat / Terminal and Chat draws the pane's
  * `cover` over the grid. The relay sends the transcript only when the sharer
  * has `session_chat_view`.
  */
@@ -45,9 +46,10 @@ export function SharedSessionTerminal({
   const { t } = useTranslation();
   const createStream = useSharedSessionStream(slug);
   const { chat, cover } = reading;
-  const { shown: chatShown } = useChatReading(reading);
+  const { offered: chatOffered, shown: chatShown } = useChatReading(reading);
+  const returning = useChatReturning(chatShown);
   const { containerRef, history, status, hasOutput, ended, retryNow } = useTerminal(createStream, {
-    chat,
+    chat: chat && { chat },
     agentWindow: true,
     readOnly,
     onEnd,
@@ -69,7 +71,11 @@ export function SharedSessionTerminal({
           </div>
         ) : null}
         {history?.kind === 'open' && !chatShown ? <ToLatestChip onClick={history.close} /> : null}
-        {chatShown ? <ChatCover>{cover}</ChatCover> : null}
+        {chatOffered ? (
+          <ChatCover shown={chatShown} returning={returning}>
+            {cover}
+          </ChatCover>
+        ) : null}
       </div>
 
       {history?.kind === 'failed' && !chatShown ? (

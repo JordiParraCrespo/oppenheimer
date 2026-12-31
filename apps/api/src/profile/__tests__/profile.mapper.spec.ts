@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { UserEntity } from '../../users/domain/user.entity';
 import { Email } from '../../users/domain/value-objects/email.value-object';
+import { ProfileMapper } from '../database/profile.mapper';
+import type { SessionRecord } from '../database/session.repository.port';
 import { UserSettingsOrmEntity } from '../database/user-settings.orm-entity';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
-import { ProfileMapper, type SessionRecord } from '../profile.mapper';
+import { ProfileResponseMapper } from '../dtos/profile-response.mapper';
 
 function makeUser() {
   return UserEntity.create({
@@ -41,6 +43,7 @@ function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
 
 describe('ProfileMapper', () => {
   const mapper = new ProfileMapper();
+  const responseMapper = new ProfileResponseMapper();
 
   describe('settings', () => {
     it('round-trips an aggregate through persistence', () => {
@@ -79,7 +82,7 @@ describe('ProfileMapper', () => {
       record.createdAt = new Date('2026-01-01');
       record.updatedAt = new Date('2026-01-02');
 
-      expect(mapper.toResponse(mapper.toDomain(record))).toEqual({
+      expect(responseMapper.toResponse(mapper.toDomain(record))).toEqual({
         userId: 'user-uuid',
         theme: 'light',
         locale: 'es',
@@ -87,21 +90,24 @@ describe('ProfileMapper', () => {
         weeklyDigest: true,
         productUpdates: false,
         attentionIdleSeconds: 90,
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-02'),
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
       });
     });
   });
 
   describe('toProfileResponse', () => {
     it('takes the avatar URL from the caller, not the stored key', () => {
-      const dto = mapper.toProfileResponse(makeUser(), 'https://cdn.example.com/a.png?sig=1');
+      const dto = responseMapper.toProfileResponse(
+        makeUser(),
+        'https://cdn.example.com/a.png?sig=1',
+      );
 
       expect(dto.avatarUrl).toBe('https://cdn.example.com/a.png?sig=1');
     });
 
     it('carries the contact details the user directory withholds', () => {
-      const dto = mapper.toProfileResponse(makeUser(), null);
+      const dto = responseMapper.toProfileResponse(makeUser(), null);
 
       expect(dto).toMatchObject({
         id: 'user-uuid',
@@ -115,11 +121,11 @@ describe('ProfileMapper', () => {
     });
 
     it('reports two-factor authentication as off', () => {
-      expect(mapper.toProfileResponse(makeUser(), null).twoFactorEnabled).toBe(false);
+      expect(responseMapper.toProfileResponse(makeUser(), null).twoFactorEnabled).toBe(false);
     });
 
     it('never falls back to the stored key when the caller resolved no URL', () => {
-      expect(mapper.toProfileResponse(makeUser(), null).avatarUrl).toBeNull();
+      expect(responseMapper.toProfileResponse(makeUser(), null).avatarUrl).toBeNull();
     });
   });
 
@@ -131,13 +137,15 @@ describe('ProfileMapper', () => {
       // user's real devices is "current" would offer the wrong affordance.
       [null, false],
     ])('with the request on session %s, marks it current: %s', (currentSessionId, current) => {
-      expect(mapper.toSessionResponse(makeSession(), currentSessionId).current).toBe(current);
+      expect(responseMapper.toSessionResponse(makeSession(), currentSessionId).current).toBe(
+        current,
+      );
     });
 
     it('never exposes the session token', () => {
       // The controller hands over the repository's `OwnedSession`, token included.
       const owned = { ...makeSession(), token: 'secret-token' };
-      const dto = mapper.toSessionResponse(owned, null);
+      const dto = responseMapper.toSessionResponse(owned, null);
 
       expect(Object.keys(dto)).not.toContain('token');
     });

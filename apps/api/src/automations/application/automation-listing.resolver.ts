@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { type AutomationRunStatus, RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
 import {
   AUTOMATION_REPOSITORY,
@@ -36,6 +36,7 @@ export class AutomationListingResolver {
     private readonly runs: AutomationRunRepositoryPort,
     @Inject(AUTOMATION_WEBHOOK_REPOSITORY)
     private readonly webhooks: AutomationWebhookRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   /** One page of the filter, with its total, the pills' counts and the facets of its kind. */
@@ -59,7 +60,7 @@ export class AutomationListingResolver {
     automations: AutomationListing['automations'],
     { statuses, webhooks = false }: ListingOptions = {},
   ): Promise<AutomationListing> {
-    const since = Time.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate();
+    const since = this.clock.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate();
     const ids = automations.map((automation) => automation.id);
     const [digests, views] = await Promise.all([
       this.runs.digests(scope, ids, since, statuses),

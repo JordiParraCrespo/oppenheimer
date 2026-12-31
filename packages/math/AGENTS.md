@@ -26,9 +26,9 @@ and [`README.md`](./README.md) for the exports.
   How an amount is stored (`numeric`, or `bigint` minor units beside a
   `char(3)` currency) is
   [`database-design.md`](../../.agents/rules/database-design.md).
-- It builds as CommonJS with `Node16` resolution, unlike the other packages'
-  `node`: under `node`, TypeScript reads bignumber.js's browser-global
-  typings instead of the CommonJS ones it runs.
+- It builds with `tsconfig.node.json`, which reads `exports` maps: past them,
+  TypeScript reads bignumber.js's browser-global typings instead of the CommonJS
+  ones it runs.
 
 ## Commands
 

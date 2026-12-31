@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import {
   HostNotConfiguredError,
@@ -9,8 +9,8 @@ import {
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../domain/host.entity';
+import { registerPropsOf } from '../../domain/host-registration.factory';
 import { hashPairingTokenSecret } from '../../domain/pairing/pairing-token-secret.factory';
-import { HostMapper } from '../../host.mapper';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';
 import { RunnerReleaseConfig } from '../../infrastructure/runner-release.config';
@@ -43,8 +43,8 @@ export class RegisterHostCommandHandler
     private readonly hosts: HostRepositoryPort,
     @Inject(HOST_PAIRING_TOKEN_REPOSITORY)
     private readonly tokens: HostPairingTokenRepositoryPort,
-    private readonly mapper: HostMapper,
     private readonly release: RunnerReleaseConfig,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: RegisterHostCommand): Promise<RegisterHostResult> {
@@ -64,10 +64,10 @@ export class RegisterHostCommandHandler
     const registered = await this.hosts.redeemAndRegister({
       tokenHash,
       redeemedFromIp: command.redeemedFromIp,
-      now: new Date(),
+      now: this.clock.now().toDate(),
       host: (token) =>
         HostEntity.register(
-          this.mapper.toRegisterProps({
+          registerPropsOf({
             id: token.redeemedHostId,
             ownerUserId: token.ownerUserId,
             // The token named the machine before it existed, which is the whole

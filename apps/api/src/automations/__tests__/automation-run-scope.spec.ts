@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository, runTenantPredicate } from '../database/automation-run.repository';
 
@@ -54,7 +54,13 @@ describe('the runs page', () => {
     const query = vi
       .fn()
       .mockResolvedValueOnce([
-        { id: 'run-1', status: 'completed', outcome: 'dispatched', cause: 'schedule' },
+        {
+          id: 'run-1',
+          status: 'completed',
+          outcome: 'dispatched',
+          cause: 'schedule',
+          createdAt: '2026-09-01T10:00:00.000Z',
+        },
       ])
       .mockResolvedValueOnce(grouped);
     const runs = new AutomationRunRepository(

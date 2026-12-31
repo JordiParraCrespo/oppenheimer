@@ -1,0 +1,211 @@
+/**
+ * ZCode 4.0.0's screen (CLI 0.18.0, `tmux capture-pane -p`, 100 and 46 columns),
+ * for turns scripted by a stand-in model, its folder shortened.
+ */
+
+export const command: readonly string[] = [
+  '   Tool Bash pending                                                                              █',
+  '     command: mkdir -p one-dir                                                                    █',
+  '                                                                                                  █',
+  '                                                                                                  ▼',
+  '',
+  ' ┌─Approval required: Bash────────────────────────────────────────────────────────────────────────┐',
+  ' │                                                                                                │',
+  ' │ Make a folder                                                                                  │',
+  ' │ mkdir -p one-dir                                                                               │',
+  ' │ Exact command only: mkdir -p one-dir                                                           │',
+  ' │   Allow once                                                                                   │',
+  ' │   Always allow in this project                                                                 │',
+  ' │ > Deny                                                                                         │',
+  ' │ Up/Down choose, Enter confirms, Esc denies                                                     │',
+  ' │                                                                                                │',
+  ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
+];
+
+export const commandNarrow: readonly string[] = [
+  '   echo line $i; sleep 1; done              █',
+  '                                            █',
+  '                                            ▼',
+  '',
+  ' ┌─Approval required: Bash──────────────────┐',
+  ' │                                          │',
+  ' │ Count                                    │',
+  ' │ for i in $(seq 1 20); do echo line $i;   │',
+  ' │ sleep 1; done                            │',
+  ' │ Exact command only: for i in $(seq 1 20) │',
+  ' │ ; do echo line $i; sleep 1; done         │',
+  ' │   Allow once                             │',
+  ' │   Always allow in this project           │',
+  ' │ > Deny                                   │',
+  ' │ Up/Down choose, Enter confirms, Esc      │',
+  ' │ denies                                   │',
+  ' │                                          │',
+  ' └──────────────────────────────────────────┘',
+];
+
+export const commandMoved: readonly string[] = [
+  '   Tool Bash pending                                                                              █',
+  '     command: for i in $(seq 1 20); do echo line $i; sleep 1; done                                █',
+  '                                                                                                  █',
+  '                                                                                                  ▼',
+  '',
+  ' ┌─Approval required: Bash────────────────────────────────────────────────────────────────────────┐',
+  ' │                                                                                                │',
+  ' │ Count                                                                                          │',
+  ' │ for i in $(seq 1 20); do echo line $i; sleep 1; done                                           │',
+  ' │ Exact command only: for i in $(seq 1 20); do echo line $i; sleep 1; done                       │',
+  ' │ > Allow once                                                                                   │',
+  ' │   Always allow in this project                                                                 │',
+  ' │   Deny                                                                                         │',
+  ' │ Up/Down choose, Enter confirms, Esc denies                                                     │',
+  ' │                                                                                                │',
+  ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
+];
+
+export const edit: readonly string[] = [
+  ' ┌─Approval required: Edit────────────────────────────────────────────────────────────────────────┐',
+  ' │                                                                                                │',
+  ' │ Tool has side effects and requires approval                                                    │',
+  ' │ {"file_path":"/home/dev/app/wallet.js","old_string":"a + b)","new_string":"a + b, 0)           │',
+  ' │ ","replace_all":false}                                                                         │',
+  ' │   Allow once                                                                                   │',
+  ' │   Always allow in this project                                                                 │',
+  ' │ > Deny                                                                                         │',
+  ' │ Up/Down choose, Enter confirms, Esc denies                                                     │',
+  ' │                                                                                                │',
+  ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
+];
+
+export const editNarrow: readonly string[] = [
+  ' ┌─Approval required: Edit──────────────────┐',
+  ' │                                          │',
+  ' │ Tool has side effects and requires       │',
+  ' │ approval                                 │',
+  ' │ {"file_path":"/home/dev/app/             │',
+  ' │ wallet.js","old_string":"a + b)",        │',
+  ' │ "new_string":"a + b, 0)","replace_all":  │',
+  ' │ false}                                   │',
+  ' │   Allow once                             │',
+  ' │   Always allow in this project           │',
+  ' │ > Deny                                   │',
+  ' │ Up/Down choose, Enter confirms, Esc      │',
+  ' │ denies                                   │',
+  ' │                                          │',
+  ' └──────────────────────────────────────────┘',
+];
+
+export const newFile: readonly string[] = [
+  '     file_path: /home/dev/app/fresh.js',
+  '',
+  '',
+  '',
+  '',
+  ' ┌─Approval required: Write───────────────────────────────────────────────────────────────────────┐',
+  ' │                                                                                                │',
+  ' │ Tool has side effects and requires approval                                                    │',
+  ' │ {"file_path":"/home/dev/app/fresh.js","content":"export const step1 = 1;\\nexport               │',
+  ' │ const step2 = 2;\\nexport const step3 = 3...                                                     │',
+  ' │   Allow once                                                                                   │',
+  ' │   Always allow in this project                                                                 │',
+  ' │ > Deny                                                                                         │',
+  ' │ Up/Down choose, Enter confirms, Esc denies                                                     │',
+  ' │                                                                                                │',
+  ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
+];
+
+export const question: readonly string[] = [
+  '     questions: [2 items]                                                                         █',
+  '                                                                                                  █',
+  '                                                                                                  ▼',
+  '',
+  ' ┌─Question 1/2: Database─────────────────────────────────────────────────────────────────────────┐',
+  ' │                                                                                                │',
+  ' │ Which database should it use?                                                                  │',
+  ' │ > (*) Postgres - What we run                                                                   │',
+  ' │   ( ) SQLite - One file                                                                        │',
+  ' │   ( ) Other - Type a custom answer                                                             │',
+  ' │ Enter answers, s skips, o edits Other, Esc declines                                            │',
+  ' │                                                                                                │',
+  ' │                                                                                                │',
+  ' └────────────────────────────────────────────────────────────────────────────────────────────────┘',
+];
+
+/** Four options at 38 columns: the box is too short for them, so rows are drawn over each other. */
+export const crowded: readonly string[] = [
+  '   Tool AskUserQuestion pending',
+  '     questions: [2 items]',
+  ' ┌─Question 1/2: Database───────────────┐',
+  ' │                                      │',
+  ' │ Which database should the wallet     │',
+  ' │ >e(*)cPostgresr-iWhateweerunrom now  │',
+  ' │   ( ) SQLite - One file              │',
+  ' │   ( ) NoneL--Keeptithinomemory has   │',
+  ' │ Enter answers,Tspskips,sooeditswer   │',
+  ' │ Other, Esc declines                  │',
+  ' │                                      │',
+  ' └──────────────────────────────────────┘',
+];
+
+/** The same, with more words than fit in its field. */
+export const crowdedWords: readonly string[] = [
+  ' ┌─Question 1/2: Database───────────────┐',
+  ' │                                      │',
+  ' │ Which database should the wallet     │',
+  ' │ service use for its ledger from now  │',
+  ' │ Other: a longer answer of my own,    │',
+  ' │ which goes on for a while, a longer  │',
+  ' │ Typeicustomlanswer.nEnteroaccepts,,  │',
+  ' │ Esc cancels.                         │',
+  ' └──────────────────────────────────────┘',
+];
+
+export const typing: readonly string[] = [
+  '     questions: [2 items]                   █',
+  '                                            █',
+  '                                            ▼',
+  '',
+  ' ┌─Question 1/2: Database───────────────────┐',
+  ' │                                          │',
+  ' │ Which database should it use?            │',
+  ' │ Other:                                   │',
+  ' │ Type custom answer. Enter accepts, Esc   │',
+  ' │ cancels.                                 │',
+  ' │                                          │',
+  ' │                                          │',
+  ' │                                          │',
+  ' └──────────────────────────────────────────┘',
+];
+
+export const working: readonly string[] = [
+  '   Running it.                                                                                    █',
+  '                                                                                                  █',
+  '   Tool Bash running                                                                              █',
+  '     command: for i in $(seq 1 20); do echo line $i; sleep 1; done                                █',
+  '                                                                                                  █',
+  '                                                                                                  ▼',
+  '',
+  ' ╭─ Build ────────────────────────────────────────────────────────────────────────────────────────╮',
+  ' │ Type to queue input                                                                            │',
+  ' │                                                                                                │',
+  ' │                                                                                                │',
+  ' │ glm-5.4 lab | enabled                                                                          │',
+  ' ╰────────────────────────────────────────────────────────────────────────────────────────────────╯',
+  '  ⠹ esc to interrupt                                                                       12K (6%)',
+];
+
+export const stopped: readonly string[] = [
+  '                                                                                                  █',
+  '   Tool Bash failed                                                                               █',
+  '     command: for i in $(seq 1 20); do echo line $i; sleep 1; done                                █',
+  '   Bash was cancelled and the child process was asked to stop                                     █',
+  '                                                                                                  █',
+  '                                                                                                  ▼',
+  '',
+  ' ╭─ Build ────────────────────────────────────────────────────────────────────────────────────────╮',
+  ' │ Type a prompt                                                                                  │',
+  ' │                                                                                                │',
+  ' │                                                                                                │',
+  ' │ glm-5.4 lab | enabled                                                                          │',
+  ' ╰────────────────────────────────────────────────────────────────────────────────────────────────╯',
+  '                                                                                           12K (6%)',
+];

@@ -227,6 +227,44 @@ to `SKILL.md`.
   reading of the screen (`readCommandTail`) is captured on both, and reads
   nothing where the screen shows nothing. A loopback stand-in for the
   model API that scripts one `tool_use` is enough to watch every state.
+- **A question's words go in as a paste.** Codex 0.180.0 holds typed keys
+  back to see if more come, and an Enter 120 ms later sent the question with
+  no answer, on a runner and never in a slower probe by hand. Codex, OpenCode
+  and Antigravity all take the words as one bracketed paste (`pasted`).
+- **A picker's cursor can be a colour.** OpenCode's permission options are one
+  row whose cursor only the background shows, so the console reads the cells'
+  colour (`permission-row.ts`): Enter on a row a person had moved in the
+  terminal would take the wrong option. Its "always" and a subagent's refusal
+  open a second dialog, each answered as it is drawn.
+- **Watch every dialog at 44 columns.** Codex's question wraps to two rows and
+  Antigravity's labels go on at the screen's edge, not under their start; both
+  made a dialog unreadable on a phone only.
+
+- **A field can drop a paste.** ZCode's own-words field takes neither a
+  bracketed paste nor a key that comes before it has drawn the last one: its
+  keys are one write a character (`zcode-question.ts`), and on a busy host some
+  were lost at any pace. A lost digit is a wrong answer sent, so the last
+  key goes only on a review that says the answer whole, and one its box has no
+  room to review is not begun (`typeCheckedAnswer`). Trusting anything less went
+  wrong each time: a pick "seen" in a full box, a box half drawn, an old
+  reading, options that only an emoji tells apart. No option, arrow or Enter is pressed again: come late,
+  two answer two things.
+- **Try four options and a long question at phone width.** ZCode's box is ten
+  rows whatever it holds, and draws the rows that do not fit over each other
+  (`crowded` in `zcode-screens.ts`): read only what still can be.
+- **Make the terminal narrower while it asks.** On the alternate screen xterm
+  keeps the cells past the new width, with what they said: read each row to
+  `term.cols` (`screenRows`), or no box is found until the page is reloaded.
+- **A box as wide as the screen reads as wrapped.** xterm marks ZCode's
+  full-width rows as going on to the next, and joined they are no box:
+  `screenRows` keeps rows apart where one ends in a box's edge or blanks.
+- **A turn stopped in a tool call may write no end.** ZCode leaves the call
+  running and says it stopped only in a hidden message; unread, the chat
+  works for good and holds every message after it.
+- **A second Stop can quit.** Ctrl+C in Hermes stops a turn and, at rest or
+  twice in two seconds, leaves the CLI: `stopQuitsMs` in its catalog entry has
+  the chat wait, and refuse a Stop, saying so, while the screen is silent: a key
+  held by a dead link would arrive at the prompt.
 
 ## 7. Proving it live
 

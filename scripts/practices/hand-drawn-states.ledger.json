@@ -1,0 +1,18 @@
+{
+  "apps/web/src/auth/screens/oauth-consent/oauth-consent.tsx": 1,
+  "apps/web/src/automations/dialogs/automation-editor-dialog/new-automation.tsx": 1,
+  "apps/web/src/bots/bot-open-tab/listed-bot-tab.tsx": 1,
+  "apps/web/src/bots/bot-open-tab/shown-bot-tab.tsx": 1,
+  "apps/web/src/bots/dialogs/bot-computer-file.tsx": 1,
+  "apps/web/src/bots/screens/bots-landing/bots-landing-greeting/bots-landing-greeting.tsx": 1,
+  "apps/web/src/bots/screens/person-memory/kept-fact-row.tsx": 1,
+  "apps/web/src/calendar/calendar-sidebar/google-accounts-card.tsx": 1,
+  "apps/web/src/installations/screens/onboarding-github/installation-connection.tsx": 1,
+  "apps/web/src/organizations/screens/onboarding-ready/onboarding-ready.tsx": 1,
+  "apps/web/src/projects/dialogs/project/project-editor/project-repositories-field.tsx": 1,
+  "apps/web/src/sessions/session-tabs/shown-session-tab.tsx": 1,
+  "apps/web/src/tasks/dialogs/milestone/milestone-body.tsx": 1,
+  "apps/web/src/tasks/dialogs/start-session/start-session-draft.tsx": 1,
+  "apps/web/src/tasks/dialogs/task/task-editor.tsx": 1,
+  "apps/web/src/tasks/dialogs/task/task-sessions-row/task-sessions-row.tsx": 1
+}

@@ -9,9 +9,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { CqrsModule } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
+import { AllExceptionsFilter, AppError, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -25,8 +25,8 @@ import { RenameGithubTokenCommandHandler } from '../commands/rename-github-token
 import { RenameGithubTokenHttpController } from '../commands/rename-github-token/rename-github-token.http.controller';
 import type { GithubTokenRecord } from '../database/github-token.repository.port';
 import { GithubErrors } from '../domain/github.errors';
+import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
-import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
@@ -132,7 +132,6 @@ describe('a person’s GitHub token over HTTP', () => {
   let inspect: GithubTokensPort['inspect'];
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     rows = [
       kept({ id: OTHER, label: 'older', createdAt: new Date('2026-09-01T00:00:00.000Z') }),
       kept({ id: MISSING, userId: 'bruno' }),
@@ -148,13 +147,14 @@ describe('a person’s GitHub token over HTTP', () => {
         RenameGithubTokenHttpController,
       ],
       providers: [
+        { provide: Clock, useValue: new FakeClock(Time.fromDate(NOW)) },
         AddGithubTokenCommandHandler,
         CheckGithubTokenCommandHandler,
         RenameGithubTokenCommandHandler,
         FindGithubTokenQueryHandler,
         FindGithubTokensQueryHandler,
         GithubTokenResolver,
-        GithubTokenMapper,
+        GithubTokenResponseMapper,
         { provide: GITHUB_TOKEN_REPOSITORY, useValue: tokensOf(rows) },
         { provide: GITHUB_TOKENS, useValue: github },
         { provide: USER_TOKEN_SEALER, useValue: sealer },
@@ -182,7 +182,6 @@ describe('a person’s GitHub token over HTTP', () => {
   });
 
   afterEach(async () => {
-    vi.useRealTimers();
     await app?.close();
   });
 

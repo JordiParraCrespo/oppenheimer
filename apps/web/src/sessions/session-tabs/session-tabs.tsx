@@ -71,7 +71,7 @@ const TABS_GROUP = 'tabs';
  * on screen keeps its tab whatever the lists say, drawn from the session
  * itself (`ShownSessionTab`): one deleted and opened from an old link, one
  * just created, or any while the list loads or has failed. A bot's tab is
- * drawn by the route (`bot`): it is the bots feature's.
+ * drawn by the route (`bot`): it is the bots module's.
  */
 export function SessionTabs({
   shown,

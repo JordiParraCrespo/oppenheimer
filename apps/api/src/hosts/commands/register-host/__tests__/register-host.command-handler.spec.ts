@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,11 +12,12 @@ import type { HostPairingTokenRepositoryPort } from '../../../database/host-pair
 import { HostEntity } from '../../../domain/host.entity';
 import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
 import { hashPairingTokenSecret } from '../../../domain/pairing/pairing-token-secret.factory';
-import { HostMapper } from '../../../host.mapper';
 import { keyFingerprint } from '../../../infrastructure/host-assertion.util';
 import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { RegisterHostCommand } from '../register-host.command';
 import { RegisterHostCommandHandler } from '../register-host.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
  * Redemption: a first pairing, a retry, and the refusals.
@@ -136,8 +138,8 @@ describe('RegisterHostCommandHandler', () => {
     handler = new RegisterHostCommandHandler(
       hostRepositoryFake(hosts),
       hostPairingTokenRepositoryFake(tokens),
-      new HostMapper(),
       release,
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 
@@ -189,11 +191,11 @@ describe('RegisterHostCommandHandler', () => {
     expect(registered.capabilities).toEqual(FACTS);
   });
 
-  it('spends the token by digest, and never by the secret', async () => {
+  it('spends the token by digest, never by the secret, as of now', async () => {
     await handler.execute(command());
 
     expect(hosts.redeemAndRegister).toHaveBeenCalledWith(
-      expect.objectContaining({ tokenHash: TOKEN_HASH, redeemedFromIp: '198.51.100.4' }),
+      expect.objectContaining({ tokenHash: TOKEN_HASH, redeemedFromIp: '198.51.100.4', now: NOW }),
     );
   });
 

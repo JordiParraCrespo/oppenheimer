@@ -2,7 +2,13 @@ import { createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, CapabilitiesService, type KeySealer } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  CapabilitiesService,
+  FakeClock,
+  type KeySealer,
+  Time,
+} from '@oppenheimer/backend-core';
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
@@ -42,6 +48,7 @@ import {
  */
 
 const scope = emptyScope('owner-1', 'org-1');
+const NOW = new Date('2026-12-30T10:00:00.000Z');
 /** A sealer that only marks the secret, so the test reads what was kept. */
 const sealer: KeySealer = {
   isConfigured: () => true,
@@ -61,6 +68,7 @@ function setup(
     emailVerified?: boolean;
   } = {},
 ) {
+  const clock = new FakeClock(Time.fromDate(NOW));
   const routine = AutomationEntity.createRoutine({
     organizationId: 'org-1',
     ownerUserId: 'owner-1',
@@ -70,7 +78,7 @@ function setup(
     triggers: options.triggers ?? [webhookTrigger()],
     active: true,
     credentialScopes: null,
-    now: new Date(),
+    now: NOW,
   });
   let stored: (IssuedRoutineWebhook & { lastReceivedAt: Date | null }) | null = null;
   const webhooks: AutomationWebhookRepositoryPort = {
@@ -81,7 +89,7 @@ function setup(
         automationId: webhook.automationId,
         tokenPrefix: webhook.tokenPrefix,
         signed: webhook.signingSecretSealed !== null,
-        issuedAt: new Date(),
+        issuedAt: webhook.issuedAt,
         lastReceivedAt: null,
       };
     }),
@@ -95,7 +103,7 @@ function setup(
         automationId: stored.automationId,
         tokenPrefix: stored.tokenPrefix,
         signed: stored.signingSecretSealed !== null,
-        issuedAt: new Date(),
+        issuedAt: stored.issuedAt,
         lastReceivedAt: stored.lastReceivedAt,
         signingSecretSealed: stored.signingSecretSealed,
       };
@@ -151,6 +159,7 @@ function setup(
     webhooks,
     keySealer,
     new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
+    clock,
   );
   // What the replay guard claims a signature in.
   const cache = memoryCacheFake();
@@ -159,6 +168,7 @@ function setup(
     webhooks,
     runs,
     limits,
+    clock,
   );
   const post = (
     token: string,
@@ -184,7 +194,7 @@ function setup(
         signed: signed ?? undefined,
       }),
     );
-  return { routine, fired, webhooks, issueUrl, post, cache, getStored: () => stored };
+  return { routine, fired, runs, webhooks, issueUrl, post, cache, getStored: () => stored };
 }
 
 function sign(secret: string, body: string, at: Date): string {
@@ -204,15 +214,22 @@ async function codeOf(promise: Promise<unknown>): Promise<string | null> {
 
 describe("a routine's webhook", () => {
   it('keeps only the hash of the token it shows once, and runs the routine on a POST', async () => {
-    const { issueUrl, post, fired, getStored, routine } = setup();
+    const { issueUrl, post, fired, getStored, routine, runs, webhooks } = setup();
     const issued = await issueUrl();
+    expect(getStored()?.issuedAt).toEqual(NOW);
     expect(issued.token).toMatch(/^owh_/);
     expect(getStored()?.tokenHash).not.toContain(issued.token);
     expect(issued.signingSecret).toBeNull();
 
     const answer = await post(issued.token, '{"deploy":"web","status":"failed"}');
     expect(answer).toEqual({ runId: fired[0]?.id, status: 'queued', skipReason: null });
+    // Weighed against the hour before the POST, and may start from then on.
+    expect(vi.mocked(runs.fireUnderCaps).mock.calls[0]?.[2]).toEqual(
+      new Date('2026-12-30T09:00:00.000Z'),
+    );
+    expect(webhooks.markReceived).toHaveBeenCalledWith('org-1', routine.id, NOW);
     expect(fired[0]).toMatchObject({
+      availableAt: NOW,
       cause: 'event',
       triggerId: routine.triggers[0]?.id,
       inboundEventId: null,
@@ -277,7 +294,7 @@ describe("a routine's webhook", () => {
     const { token, signingSecret } = await issueUrl(true);
     if (!signingSecret) throw new Error('no secret');
     const body = '{"ok":true}';
-    const now = new Date();
+    const now = NOW;
     expect(await codeOf(post(token, body))).toBe('AUTOMATIONS_011');
     expect(await codeOf(post(token, body, { signature: sign('owhsec_other', body, now) }))).toBe(
       'AUTOMATIONS_011',
@@ -304,7 +321,7 @@ describe("a routine's webhook", () => {
     const { token, signingSecret } = await issueUrl(true);
     if (!signingSecret) throw new Error('no secret');
     const body = '{"deploy":42}';
-    const signature = sign(signingSecret, body, new Date());
+    const signature = sign(signingSecret, body, NOW);
     expect((await post(token, body, { signature })).status).toBe('queued');
     expect(await codeOf(post(token, body, { signature }))).toBe('AUTOMATIONS_011');
     expect(await codeOf(post(token, body, { signature, idempotencyKey: 'fresh' }))).toBe(
@@ -317,7 +334,7 @@ describe("a routine's webhook", () => {
     ).toBeGreaterThanOrEqual(600);
 
     // The sender signing again, at a new second, is a new request.
-    const later = sign(signingSecret, body, new Date(Date.now() + 1000));
+    const later = sign(signingSecret, body, new Date('2026-12-30T10:00:01.000Z'));
     expect((await post(token, body, { signature: later })).status).toBe('queued');
   });
 
@@ -329,7 +346,7 @@ describe("a routine's webhook", () => {
     const { token, signingSecret } = await issueUrl(true);
     if (!signingSecret) throw new Error('no secret');
     const body = '{"deploy":43}';
-    const signature = sign(signingSecret, body, new Date());
+    const signature = sign(signingSecret, body, NOW);
     expect((await post(token, body, { signature })).status).toBe('queued');
     expect(await codeOf(post(token, body, { signature: `t=1,${signature}` }))).toBe(
       'AUTOMATIONS_011',
@@ -338,7 +355,7 @@ describe("a routine's webhook", () => {
       'AUTOMATIONS_011',
     );
 
-    const fresh = sign(signingSecret, body, new Date(Date.now() + 1000));
+    const fresh = sign(signingSecret, body, new Date('2026-12-30T10:00:01.000Z'));
     const doubled = `${fresh.split(',')[0]},${fresh}`;
     expect(await codeOf(post(token, body, { signature: doubled }))).toBe('AUTOMATIONS_011');
     expect(fired).toHaveLength(1);
@@ -388,7 +405,7 @@ describe("a routine's webhook", () => {
   it('runs nothing for a paused routine, or one whose webhook trigger was removed', async () => {
     const paused = setup();
     const { token } = await paused.issueUrl();
-    paused.routine.pause('user', new Date());
+    paused.routine.pause('user', NOW);
     expect(await codeOf(paused.post(token, '{}'))).toBe('AUTOMATIONS_013');
     expect(paused.fired).toHaveLength(0);
 
@@ -403,7 +420,7 @@ describe("a routine's webhook", () => {
           ),
         ],
       },
-      new Date(),
+      NOW,
     );
     expect(await codeOf(edited.post(issued.token, '{}'))).toBe('AUTOMATIONS_010');
     expect(edited.fired).toHaveLength(0);

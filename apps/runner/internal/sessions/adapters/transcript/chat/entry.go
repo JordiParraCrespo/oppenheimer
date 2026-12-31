@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
@@ -20,15 +21,26 @@ const (
 // as Claude Code's own, so the console reads one shape, with everything the
 // view does not draw left out.
 type Entry struct {
-	Type             string `json:"type"`
+	Type string `json:"type"`
+	// Subtype says what a `system` entry is (Claude Code's `away_summary`);
+	// none for a message.
+	Subtype          string `json:"subtype,omitempty"`
 	UUID             string `json:"uuid,omitempty"`
 	Timestamp        string `json:"timestamp,omitempty"`
 	IsMeta           bool   `json:"isMeta,omitempty"`
 	IsSidechain      bool   `json:"isSidechain,omitempty"`
 	IsCompactSummary bool   `json:"isCompactSummary,omitempty"`
+	// TranscriptOnly marks a note the CLI wrote without handing it to the
+	// agent, which starts no turn (Claude Code's own name for it).
+	TranscriptOnly bool `json:"queueTranscriptOnly,omitempty"`
 	// AgentID is the subagent whose conversation the line is, with
 	// IsSidechain (SubagentEntryType); none for the session's own.
-	AgentID string  `json:"agentId,omitempty"`
+	AgentID string `json:"agentId,omitempty"`
+	// Version and Cwd are the CLI's version and the folder it ran in, on what
+	// the person sent: the console heads the chat with the first ones, as the
+	// CLI heads its terminal.
+	Version string  `json:"version,omitempty"`
+	Cwd     string  `json:"cwd,omitempty"`
 	Message Message `json:"message"`
 }
 
@@ -56,6 +68,9 @@ type Block struct {
 	Truncated bool   `json:"truncated,omitempty"`
 	// Source is an image's preview (PreviewImage); none when it did not fit.
 	Source *ImageSource `json:"source,omitempty"`
+	// Ref names an image left for the console to ask for (NameImages); none
+	// with a Source.
+	Ref *ImageRef `json:"ref,omitempty"`
 	// Images are the images a tool's result carried, in order, each with
 	// its preview when it fit (a screenshot the agent read).
 	Images []Image `json:"images,omitempty"`
@@ -77,9 +92,10 @@ func (b *Block) Slots() []**ImageSource {
 	return slots
 }
 
-// Image is one image of a tool's result.
+// Image is one image of a tool's result: its preview, or where it is.
 type Image struct {
 	Source *ImageSource `json:"source,omitempty"`
+	Ref    *ImageRef    `json:"ref,omitempty"`
 }
 
 // Usage is the tokens an assistant message was sent and wrote, in
@@ -160,6 +176,14 @@ func Truncate(s string, max int) (string, bool) {
 // numbers, read from it on this host: no credential is read and nothing is
 // asked of Anthropic.
 const StatusEntryType = "oppenheimer.status"
+
+// IsStatus is whether an encoded entry is a status.
+func IsStatus(entry []byte) bool {
+	var kind struct {
+		Type string `json:"type"`
+	}
+	return bytes.Contains(entry, []byte(StatusEntryType)) && json.Unmarshal(entry, &kind) == nil && kind.Type == StatusEntryType
+}
 
 // Interrupted is the line the chat reads as a turn the person stopped.
 const Interrupted = "[Request interrupted by user]"

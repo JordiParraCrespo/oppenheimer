@@ -16,8 +16,8 @@ import (
 // What the runner knows of one coding agent lives in that agent's folder,
 // `sessions/adapters/agents/<agent>`, and everything else asks it. Without a
 // check it spreads: one agent was once a dozen files, and adding one meant
-// knowing all of them. The first of these two tests counts down the names still
-// outside the folders, and the second keeps every file inside.
+// knowing all of them. The first of these two tests counts the names outside
+// the folders, and the second keeps every file inside.
 
 // agentsDeclaredIn is where the agents are declared, which names them all.
 const agentsDeclaredIn = "sessions/domain/session.go"
@@ -30,32 +30,34 @@ var agentLists = []string{
 	"sessions/adapters/transcript/agents.go",
 }
 
-// agentNamesLeft is how often each file outside an agent's folder still
-// names one: a `domain.Agent<Name>` constant or the agent's id as a string.
-// It only gets shorter: a new name belongs in the agent's folder.
+// agentNamesLeft is how often each file outside an agent's folder names one:
+// a `domain.Agent<Name>` constant or the agent's id as a string. A new agent
+// raises at most two of the counts, its tool's in `host/domain/facts.go` and
+// its home's in `cli/agent_homes.go`. No other goes up: any other new name
+// belongs in the agent's folder.
 var agentNamesLeft = map[string]int{
-	"cli/agent_homes.go":                  5,
-	"daemon/link_hello.go":                1,
-	"daemon/link_cloud.go":                2,
-	"daemon/link_cloud_antigravity.go":    2,
-	"daemon/link_cloud_codex.go":          1,
-	"cli/mcp.go":                          1,
-	"command/sessions_create.go":          1,
-	"host/adapters/system/claude_help.go": 1,
-	"host/app/bot_turn.go":                1,
-	"host/domain/facts.go":                11,
-	"sessions/adapters/cloud/cloud.go":    1,
-	"sessions/adapters/cloud/codex.go":    2,
-	"sessions/adapters/cloud/reply.go":    1,
-	"sessions/app/children.go":            1,
-	"sessions/app/conversations.go":       1,
-	"sessions/app/create.go":              1,
-	"sessions/app/record.go":              1,
-	"sessions/cloud.go":                   1,
-	"sessions/domain/briefing.go":         3,
-	"sessions/domain/agent_server.go":     2,
-	"sessions/domain/launch.go":           1,
-	"sessions/domain/launch_args.go":      2,
+	"cli/agent_homes.go":                               5,
+	"daemon/link_hello.go":                             1,
+	"daemon/link_cloud.go":                             1,
+	"cli/mcp.go":                                       1,
+	"command/sessions_create.go":                       1,
+	"host/adapters/system/claude_help.go":              1,
+	"host/app/bot_turn.go":                             1,
+	"host/domain/facts.go":                             11,
+	"sessions/adapters/cloud/cloud.go":                 1,
+	"sessions/adapters/cloud/codex.go":                 2,
+	"sessions/adapters/cloud/reply.go":                 1,
+	"sessions/adapters/cloudsessions/antigravity.go":   2,
+	"sessions/adapters/cloudsessions/cloudsessions.go": 2,
+	"sessions/app/children.go":                         1,
+	"sessions/app/conversations.go":                    1,
+	"sessions/app/create.go":                           1,
+	"sessions/app/record.go":                           1,
+	"sessions/cloud.go":                                1,
+	"sessions/domain/briefing.go":                      3,
+	"sessions/domain/agent_server.go":                  2,
+	"sessions/domain/launch.go":                        1,
+	"sessions/domain/launch_args.go":                   2,
 }
 
 func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {

@@ -10,7 +10,7 @@ const org = (id: string) => ({
   slug: id,
   logo: null,
   metadata: null,
-  createdAt: new Date('2026-01-01T00:00:00Z'),
+  createdAt: '2026-01-01T00:00:00.000Z',
 });
 
 function handlerListing(ids: string[]) {

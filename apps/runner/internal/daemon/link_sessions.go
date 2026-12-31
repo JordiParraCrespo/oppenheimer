@@ -3,7 +3,7 @@ package daemon
 // The session verbs of the link, mapped onto the sessions service: what
 // `session.create`, `stop`, `restart`, `close`, `window.open`, `window.close`,
 // `host.preflight` and `host.update` do on this host. The socket, the epoch and
-// the event keys are `link.go`'s; the PTYs are `link_attachments.go`'s.
+// the event keys are `link.go`'s; the PTYs are `sessions/adapters/terminal`'s.
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 
 func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	if m.Cloud != nil {
-		h.createCloud(ctx, m)
+		h.cloud.Create(ctx, m)
 		return
 	}
 	in, err := createInput(m, h.account())

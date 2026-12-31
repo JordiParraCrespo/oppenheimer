@@ -2,6 +2,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import {
   GithubAppNotConfiguredError,
@@ -41,6 +42,7 @@ export class HandleGithubWebhookCommandHandler
     private readonly configService: ConfigService,
     private readonly commandBus: CommandBus,
     private readonly events: EventEmitter2,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: HandleGithubWebhookCommand): Promise<void> {
@@ -73,13 +75,11 @@ export class HandleGithubWebhookCommandHandler
 
     const facts = { githubInstallationId: delivery.githubInstallationId, action: delivery.action };
     if (!delivery.occurredAt) {
-      this.logger.warn({
-        message: 'Installation webhook carries no time; using receipt',
-        ...facts,
-      });
+      this.logger.warn({ message: 'Installation webhook has no time; using receipt', ...facts });
     }
-    const change = installationStatusChange(delivery, new Date());
-    const result = await this.installations.applyStatusChange(change);
+    const now = this.clock.now().toDate();
+    const change = installationStatusChange(delivery, now);
+    const result = await this.installations.applyStatusChange(change, now);
 
     if (result === 'missing') {
       this.logger.warn({

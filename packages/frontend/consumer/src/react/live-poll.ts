@@ -5,7 +5,7 @@ import { useStreamCovers } from './workspace-stream-status';
  * Every poll the console runs against the API: how often it asks, and whether
  * it keeps asking while the tab is hidden. A query hook in this package spreads
  * {@link usePollWhile} with its query key; nothing else names an interval, and
- * a feature asks for the hook that already polls (`useHostPresence`). A poll
+ * an app asks for the hook that already polls (`useHostPresence`). A poll
  * stands down while the workspace event stream carries its fact, and only a
  * kind that says so (`streamCanCover: true`) whose read the stream announces
  * in full (`workspace-events.ts`): a new kind keeps polling until someone has
@@ -262,7 +262,7 @@ export const CLOSE_WATCH_MS = 60_000;
  *
  * A restart records a request, not an outcome: the row stays stopped until the
  * host says it brought the terminal back, which is a clone-free relaunch and
- * takes seconds. Without the watch the pane sits on "the turn has ended" until
+ * takes seconds. Without the watch the pane sits on its skeleton until
  * something else refetches, which is a reload the reader should not have to
  * think of. A host that is offline never answers, and the watch stops asking.
  */

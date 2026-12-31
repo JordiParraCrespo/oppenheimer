@@ -36,6 +36,7 @@ export class InboxMarkEntity extends AggregateRoot<InboxMarkProps> {
    */
   static place(props: InboxMarkProps, now: Date): InboxMarkEntity {
     const mark = new InboxMarkEntity({ id: randomUUID(), props: { ...props } });
+    mark.setUpdatedAt(now);
     mark.validate();
     if (inboxMarkProblem(props, now) === 'until_past') {
       throw new ArgumentInvalidException('A snooze ends in the future');

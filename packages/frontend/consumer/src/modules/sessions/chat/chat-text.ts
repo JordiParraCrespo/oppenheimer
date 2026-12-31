@@ -1,4 +1,4 @@
-import { CODING_AGENTS } from '@oppenheimer/shared/agents';
+import { CODING_AGENTS, MODEL_EFFORT_SUFFIX } from '@oppenheimer/shared/agents';
 import type { ChatCommandTail } from './agent-activity';
 import type { ChatToolCall } from './session-chat-types';
 
@@ -40,7 +40,8 @@ export function firstLine(text: string | null): string | null {
   return line ?? null;
 }
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** A command without its spaces: a screen that wraps one breaks a long path too, where it had none. */
+const squash = (text: string) => text.replace(/\s+/g, '');
 
 /**
  * What a running command printed, off the agent's screen, if it is this
@@ -63,14 +64,18 @@ export function tailLinesOf(
  * front of it (`anthropic/`), which is how OpenCode names the model that
  * answered.
  */
-const MODEL_LABELS: ReadonlyMap<string, string> = new Map(
-  Object.values(CODING_AGENTS).flatMap((agent) =>
+const MODEL_LABELS: ReadonlyMap<string, string> = new Map([
+  ...Object.values(CODING_AGENTS).flatMap((agent) =>
     agent.models.flatMap((model): [string, string][] => [
       [model.id, model.label],
       [model.id.slice(model.id.indexOf('/') + 1), model.label],
     ]),
   ),
-);
+  // Additional models agy 1.6.5 serves (`agy models`) beyond the picker catalog.
+  ['gemini-helium', 'Gemini Helium'],
+  ['gemini-pro-orchestrator-neon', 'Orchestrator (Neon)'],
+  ['gemini-pro-orchestrator', 'Orchestrator (Carbon)'],
+]);
 
 /**
  * A model id as people say it: the catalog's name for it ("GPT-6.1 Sol"),
@@ -79,7 +84,7 @@ const MODEL_LABELS: ReadonlyMap<string, string> = new Map(
  */
 export function modelName(model: string | null): string | null {
   if (!model) return null;
-  const known = MODEL_LABELS.get(model);
+  const known = MODEL_LABELS.get(model) ?? MODEL_LABELS.get(model.replace(MODEL_EFFORT_SUFFIX, ''));
   if (known) return known;
   const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(model);
   if (!match) return model;

@@ -5,6 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteBotDialog } from '../../dialogs/delete-bot';
+import { useBotPresence } from '../../hooks/use-bot-presence';
 import { useBotRowItem } from '../../hooks/use-bot-row-item';
 import { useBotUnread } from '../../hooks/use-bot-unread';
 import { SECTION_NAMES } from '../../lib/section-names';
@@ -17,8 +18,8 @@ import { SectionBotRowMenu } from './section-bot-row-menu';
  * row's tooltip, opening its chat where the section opens one
  * (`useSectionBotChat`). Its ellipsis opens
  * Settings, hides it from this section (`onHide`, the heading's write) or
- * deletes it for good, behind the same confirmation as in Employees. A
- * section because it subscribes to the route, to light up on its own chat.
+ * deletes it for good, behind the same confirmation as in Employees. It
+ * subscribes to the route itself, to light up on its own chat.
  * The row drags by itself (a click still opens the chat) on its heading's
  * drag layer, unless `dragDisabled`. A right-click opens the row's menu at its ellipsis.
  */
@@ -39,12 +40,14 @@ export function SectionBotRow({
   const menu = useRowMenu();
   const [deleting, setDeleting] = useState(false);
   const item = useBotRowItem(bot);
+  const { mood } = useBotPresence(bot);
   const mark = useBotUnread(bot.id);
 
   return (
     <>
       <SortableBotItem
         {...item}
+        mood={mood}
         disabled={dragDisabled}
         active={active}
         menuOpen={menu.open}

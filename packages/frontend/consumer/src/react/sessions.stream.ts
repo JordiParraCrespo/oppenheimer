@@ -54,7 +54,7 @@ export function useCloudChatFeed(sessionId: string): (
   chat: SessionChat,
   callbacks: {
     onPending: (pending: readonly PendingCloudReply[]) => void;
-    onReplyFailed: (error: unknown) => void;
+    onReplyFailed: (error: unknown, text: string) => void;
   },
 ) => Promise<CloudChatFeed> {
   const app = useConsumerApp();

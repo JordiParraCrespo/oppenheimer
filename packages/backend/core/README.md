@@ -25,7 +25,6 @@ wired into the API.
 | `LoggingModule`                                           | Hardened request logging (`nestjs-pino`): no headers/query/bodies, `userId` + credential scopes on every line; with `file`, also JSON lines to that file for a log shipper |
 | `createAuthRouteLoggingMiddleware`                        | Request logging for Better Auth routes (its `middleware` option)        |
 | `toPageMeta`, `PageMeta`                                  | A paginated response's `meta` from a repository's `Paginated` result    |
-| `PaginatedResponseDto(Item, Meta)`                        | Base class for a paginated response DTO's `data` / `meta`               |
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
 | `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |
@@ -34,9 +33,11 @@ wired into the API.
 | `HttpMetricsModule.register`, `httpMetricRoute`           | `http_requests_total` / `http_request_duration_seconds` by route group  |
 | `UpstreamLimiter`, `upstreamRateLimitOf`                  | The one exchange per system we call: in-flight cap, shared pause, budget, rate refusals as the module's own 429 (`.agents/rules/integrations.md`) |
 | `fetchUpstream`                                           | The one `fetch` inside that exchange: a total deadline, a body cap and the caller's cancellation, the body read before it answers |
+| `untilAborted`                                            | What some work answers, or the signal's reason once it aborts: only this caller's wait stops, and the work goes on for whoever shares it |
 | `GoogleOAuthClient`                                       | A Google grant (Gmail, the calendar) over both: consent, tokens, and every call made with them |
 | `Time`, `Duration`                                        | Immutable instants and elapsed spans in checked whole milliseconds; a day is 24 elapsed hours |
 | `Clock`, `systemClock`, `FakeClock`                       | Where now comes from: `Clock` is the injection token, `FakeClock` moves only when told |
+| `ClockModule`                                             | Binds `Clock` to the system clock, globally, once per application |
 
 ## Usage
 
@@ -60,13 +61,13 @@ re-exported; here they throw this package's argument exceptions. Time is read
 from a clock, so a test can pin it:
 
 ```ts
-import { Clock, Duration, FakeClock, systemClock, Time } from "@oppenheimer/backend-core";
+import { ClockModule, Duration, FakeClock, Time } from "@oppenheimer/backend-core";
 
-const cutoff = Time.now().subtract(Duration.days(30)); // 30 × 24 elapsed hours, not calendar days
+const cutoff = this.clock.now().subtract(Duration.days(30)); // 30 × 24 elapsed hours, not calendar days
 const since = cutoff.toDate(); // a fresh Date; Time.fromDate(d) copies on the way in
 
-// a module binds the token; a handler takes `private readonly clock: Clock`
-@Module({ providers: [{ provide: Clock, useValue: systemClock }] })
+// the application imports `ClockModule` once; a handler takes `private readonly clock: Clock`
+@Module({ imports: [ClockModule] })
 export class SomeModule {}
 
 // its spec passes a clock that moves only when told
@@ -117,7 +118,7 @@ Who owns what under `src/upstream/`:
 
 | Where | Owns | Never |
 | --- | --- | --- |
-| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap and the budget | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
+| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap, the budget and a wait that one caller can leave | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
 | `src/upstream/google/google-oauth.client.ts` | A Google grant: its config keys, the consent URL, the tokens, and the call that carries them | Decides what a quota refusal means |
 | `src/upstream/google/google-quota.ts` | Google's buckets, its reasons for a quota refusal, and which bucket each one pauses | Sends a call |
 | `src/upstream/google/google-json.ts` | Reading a Google body whose shape is not certain | Knows what a field means |

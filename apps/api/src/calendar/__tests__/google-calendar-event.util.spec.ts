@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cpuMillisOf } from '../../__tests__/cpu-time.spec-support';
 import { googleEventsToProvider } from '../infrastructure/google-calendar-event.util';
 
 /**
@@ -81,9 +82,10 @@ describe('googleEventsToProvider', () => {
       googleEventsToProvider({ items }, range).map((e) => [e.id, e.date]);
 
     it('draws a centuries-long event on the week only, without walking its other days', () => {
-      const started = performance.now();
-      const events = days([allDay('forever', '1000-01-01', '9999-12-31')], week);
-      const elapsed = performance.now() - started;
+      let events: string[][] = [];
+      const millis = cpuMillisOf(() => {
+        events = days([allDay('forever', '1000-01-01', '9999-12-31')], week);
+      });
       expect(events).toEqual([
         ['forever:2026-10-05', '2026-10-05'],
         ['forever:2026-10-06', '2026-10-06'],
@@ -93,7 +95,7 @@ describe('googleEventsToProvider', () => {
         ['forever:2026-10-10', '2026-10-10'],
         ['forever:2026-10-11', '2026-10-11'],
       ]);
-      expect(elapsed).toBeLessThan(100);
+      expect(millis).toBeLessThan(100);
     });
 
     it('keeps the event’s end exclusive and both ends of the range inclusive', () => {

@@ -43,7 +43,7 @@ pnpm install --frozen-lockfile
 Run these and keep their full output:
 
 ```bash
-node scripts/check-api-structure.mjs
+node scripts/checks/api/structure.mjs
 pnpm turbo run arch --filter=@oppenheimer/api
 pnpm --filter @oppenheimer/api exec vitest run src/__tests__/error-catalog-coverage.spec.ts src/__tests__/route-policy-coverage.spec.ts
 ```
@@ -61,7 +61,7 @@ violating lines); do not re-derive it by reading code.
 
 Known violations are ledgered in two places:
 
-- `LEDGER` in `scripts/check-api-structure.mjs`
+- `LEDGER` in `scripts/checks/api/structure/ledger.mjs`
 - every `pathNot` list in `apps/api/.dependency-cruiser.cjs` that names a
   specific file (the file itself says these are ledger entries, not exemptions)
 
@@ -74,7 +74,7 @@ Count the ledgers with these exact commands, never by eye, so the number is
 comparable from one day to the next:
 
 ```bash
-grep -cE "path: 'apps/api/src/" scripts/check-api-structure.mjs              # structure
+grep -cE "path: 'apps/api/src/" scripts/checks/api/structure/ledger.mjs       # structure
 grep -oE "'\^src/[^']*\\\\\.ts\\$'" apps/api/.dependency-cruiser.cjs | wc -l  # dependency
 ```
 
@@ -88,7 +88,8 @@ controller that is already ledgered as `route-outside-slice`.
 follows the contract, not only the code that changed today, so the review
 covers:
 
-- every directory under `apps/api/src/` that contains a `*.module.ts`, in full;
+- every directory under `apps/api/src/` that contains a `*.module.ts`, in full
+  (one in the `modules/` of another is a module of its own);
 - `packages/backend/ddd/src/**`, the building blocks those modules extend.
 
 Skip `*.spec.ts`, `migrations/` and generated files. `--module <name>` narrows
@@ -98,9 +99,9 @@ List the directories in scope with their size, one row each, so the split is
 by lines and not by count:
 
 ```bash
-{ for m in $(find apps/api/src -mindepth 2 -name '*.module.ts' -printf '%h\n' | cut -d/ -f1-4 | sort -u); do echo "$m"; done
+{ find apps/api/src -mindepth 2 -name '*.module.ts' -printf '%h\n' | sort -u
   echo packages/backend/ddd/src; } | while read -r d; do
-  n=$(find "$d" -name '*.ts' ! -name '*.spec.ts' ! -path '*/migrations/*' -print0 | wc -l --files0-from=- | tail -1 | awk '{print $1}')
+  n=$(find "$d" -path "$d/modules" -prune -o -name '*.ts' ! -name '*.spec.ts' ! -path '*/migrations/*' -print0 | wc -l --files0-from=- | tail -1 | awk '{print $1}')
   echo "$d ${n:-0}"
 done
 ```
@@ -268,7 +269,7 @@ Everything else stays in the issue only. When in doubt, leave it out.
 4. Prove it before pushing. All of these must pass:
    ```bash
    pnpm --filter @oppenheimer/api lint                 # Biome
-   node scripts/check-api-structure.mjs
+   node scripts/checks/api/structure.mjs
    pnpm turbo run arch build --filter=@oppenheimer/api # build = typecheck
    pnpm --filter @oppenheimer/api test
    ```

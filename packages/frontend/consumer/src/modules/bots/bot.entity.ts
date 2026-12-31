@@ -11,7 +11,6 @@ import type {
   BotAuthor,
   BotAvatarColor,
   BotDocumentName,
-  BotFace,
   BotMemoryScope,
   BotMemoryTier,
   BotPermission,
@@ -23,7 +22,7 @@ import type {
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
 
-type BotAvatarFace = { color: BotAvatarColor; seed: string; parts: BotFace | null };
+type BotAvatarFace = { color: BotAvatarColor };
 
 /**
  * Each entity's `face`, built once. Keyed outside the instance: an own field
@@ -52,10 +51,7 @@ export type BotEntityProps = Pick<
   | 'lastActivityAt'
 > &
   Partial<
-    Pick<
-      BotEntity,
-      'lastMessagePreview' | 'sections' | 'avatarFace' | 'unread' | 'urgentNoticesTo' | 'runtime'
-    >
+    Pick<BotEntity, 'lastMessagePreview' | 'sections' | 'unread' | 'urgentNoticesTo' | 'runtime'>
   >;
 
 /**
@@ -90,8 +86,6 @@ export class BotEntity {
   readonly lastMessagePreview: string | null = null;
   /** The console sections whose sidebar lists it beside Employees, in catalog order. */
   readonly sections: BotSection[] = [];
-  /** The face its owner picked; `null` wears the one its id picks. */
-  readonly avatarFace: BotFace | null = null;
   /** Whether its chat has a message newer than the person last read it, on any device. */
   readonly unread: boolean = false;
   /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
@@ -104,14 +98,14 @@ export class BotEntity {
   }
 
   /**
-   * What its avatar draws: its colour, its id (which picks a face) and the
-   * face it was given. One object per instance, so a row that reads it on
-   * every render hands its avatar the same prop.
+   * What its avatar draws: its colour, which is its character. One object per
+   * instance, so a row that reads it on every render hands its avatar the same
+   * prop.
    */
   get face(): BotAvatarFace {
     let face = faces.get(this);
     if (!face) {
-      face = { color: this.avatarColor, seed: this.id, parts: this.avatarFace };
+      face = { color: this.avatarColor };
       faces.set(this, face);
     }
     return face;
@@ -301,8 +295,6 @@ export interface UpdateBotInput {
   name?: string;
   description?: string;
   avatarColor?: BotAvatarColor;
-  /** `null` goes back to the face its id picks. */
-  avatarFace?: BotFace | null;
   groupId?: string | null;
   position?: number;
   homeHostId?: string | null;
@@ -459,6 +451,11 @@ export class BotRoutineEntity {
     /** Why it is paused; null when it is not. */
     public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
+
+  /** When its triggers run it next; null while they are paused or have no run ahead. */
+  get comingRunAt(): Date | null {
+    return this.isPaused ? null : this.nextRunAt;
+  }
 
   /** Paused for a reason someone has to fix first, not by a person's switch. */
   get pausedForAReason(): boolean {

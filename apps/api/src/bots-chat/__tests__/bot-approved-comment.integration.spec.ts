@@ -7,13 +7,13 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { AddIssueCommentCommand } from '../../github/commands/add-issue-comment/add-issue-comment.command';
 import { GithubHttp } from '../../github/infrastructure/github-http.adapter';
@@ -23,22 +23,26 @@ import { FindIssueQuery } from '../../github/queries/find-issue/find-issue.query
 import { AddPullRequestCommentCommand } from '../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';
 import { BotApprovedCallResolver } from '../application/approvals/bot-approved-call.resolver';
-import { BotIssueToolsFactory } from '../application/github/bot-issue-tools.factory';
-import { BotPullRequestToolsFactory } from '../application/github/bot-pull-request-tools.factory';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import { RunApprovedCallCommand } from '../commands/run-approved-call/run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../commands/run-approved-call/run-approved-call.command-handler';
+import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
+import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import type { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import {
+  botRepositoryLookupResolverFake,
+  botSessionWatchResolverFake,
+} from '../modules/work/__tests__/work-collaborators.spec-support';
+import { BotIssueToolsFactory } from '../modules/work/application/github/bot-issue-tools.factory';
+import { BotPullRequestToolsFactory } from '../modules/work/application/github/bot-pull-request-tools.factory';
 import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
   botTurnRepository,
@@ -49,11 +53,10 @@ import {
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
 import {
+  botApprovalRequestFactoryFake,
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
-  botRepositoryLookupResolverFake,
-  botSessionWatchResolverFake,
 } from './bots-chat-collaborators.spec-support';
 
 /**
@@ -227,6 +230,7 @@ describe('an approved GitHub comment (integration)', () => {
         }),
         botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
         store,
+        botApprovalRequestFactoryFake(),
       ),
     );
     return (approvalId: string) =>

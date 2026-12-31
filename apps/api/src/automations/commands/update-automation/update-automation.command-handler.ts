@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   AutomationNotFoundError,
@@ -26,6 +26,7 @@ export class UpdateAutomationCommandHandler
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
     private readonly plan: AutomationPlanFactory,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UpdateAutomationCommand): Promise<AggregateID> {
@@ -37,7 +38,7 @@ export class UpdateAutomationCommandHandler
     // The editor's routes are a session automation's; a bot routine changes through its bot.
     sessionTargetOf(automation);
     if (automation.version !== input.version) throw new AutomationVersionConflictError();
-    const now = new Date();
+    const now = this.clock.now().toDate();
 
     const revision: Partial<RevisionInput> = {};
     if (input.place !== undefined || input.agent !== undefined || input.hostId !== undefined) {

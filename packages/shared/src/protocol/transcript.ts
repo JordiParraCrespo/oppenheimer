@@ -93,7 +93,7 @@ export type TranscriptReadMessage = z.infer<typeof transcriptReadSchema>;
  * `continues`, the byte of the text it starts at; every piece but the last is
  * `truncated`. The control plane joins them back where each starts where the
  * text so far ends, and keeps one after a gap (a piece past the page's
- * bounds) apart, cut (`session-transcript.mapper.ts`).
+ * bounds) apart, cut (`transcript-entries.factory.ts`).
  */
 export const transcriptPageSchema = z.object({
   type: z.literal('transcript.page'),
@@ -117,8 +117,10 @@ export const transcriptPageSchema = z.object({
   dropped: z.number().int().nonnegative().optional(),
   /**
    * Lines in the page's range that a transcriber reading from the middle
-   * could not place (a tool result whose call came before the page). Codex's
-   * transcriber carries state from line to line; Claude Code's does not.
+   * could not place (a tool result whose call came before the page). The
+   * transcribers of Codex, Grok and Antigravity carry state from line to line
+   * within a turn, so a page that opens inside one is partial; Claude Code's
+   * does not.
    */
   partial: z.boolean().optional(),
 });

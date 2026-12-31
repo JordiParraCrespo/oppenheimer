@@ -4,6 +4,7 @@
  * the only place a dollar figure is made from tokens.
  */
 import { SafeMath } from '@oppenheimer/math';
+import { MODEL_EFFORT_SUFFIX } from '../agents/effort-levels.js';
 import { decimalOf } from '../decimal/index.js';
 import { MODEL_PRICES, type ModelPrice } from './model-prices.js';
 
@@ -16,7 +17,9 @@ const DATE_SUFFIX = /-\d{8}$/;
 export function priceOf(model: string | null | undefined): ModelPrice | null {
   if (!model) return null;
   const id = model.trim().toLowerCase().replace(DATE_SUFFIX, '');
-  return Object.hasOwn(MODEL_PRICES, id) ? (MODEL_PRICES[id] ?? null) : null;
+  if (Object.hasOwn(MODEL_PRICES, id)) return MODEL_PRICES[id] ?? null;
+  const base = id.replace(MODEL_EFFORT_SUFFIX, '');
+  return Object.hasOwn(MODEL_PRICES, base) ? (MODEL_PRICES[base] ?? null) : null;
 }
 
 /** Tokens of one model, the way a turn or a meter bucket counts them. */

@@ -1,8 +1,8 @@
 import {
-  type ChatActivity,
   type ChatFeedbackDraft,
   type ChatPermissionPrompt,
   createResizeCoalescer,
+  readAgentAsking,
   type SessionStream,
 } from '@oppenheimer/frontend-consumer';
 import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
@@ -11,11 +11,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import type { ILinkHandler } from '@xterm/xterm';
-import { bindAgentActivity } from './agent-activity';
+import { type AgentActivityWatch, bindAgentActivity } from './agent-activity';
+import { watchAgentStart } from './agent-start';
 import { CursorFrames } from './cursor-frames';
 import { bindFeedbackDraft } from './feedback-draft';
 import { bindPermissionPrompt } from './permission-prompt';
 import { bindPromptSuggestion } from './prompt-suggestion';
+import { screenRows } from './screen-rows';
 import { createSnapshotHandover } from './snapshot-handover';
 import { bindTerminalEcho } from './terminal-echo';
 import { bindFilePaste } from './terminal-files';
@@ -48,6 +50,8 @@ export interface SessionTerminalOptions {
    * caller uses this to tell a slow start from a broken one.
    */
   onFirstOutput?: () => void;
+  /** The agent has drawn its screen and reads what is typed (`watchAgentStart`); called once. */
+  onAgentStarted?: () => void;
   /**
    * A watcher's pane, through a read-only share link: xterm takes no input.
    * The relay and the host drop a watcher's keystrokes as well; this only
@@ -77,10 +81,11 @@ export interface SessionTerminalOptions {
   /** Hands the pane's picture over as it unmounts, to be the next `snapshot`. */
   keepSnapshot?: (snapshot: string) => void;
   /**
-   * What the agent's spinner line says as the screen changes, for the chat
-   * drawn over the grid (`bindAgentActivity`); none once it is gone.
+   * What the agent's screen says of its work as it changes, for the chat drawn
+   * over the grid (`bindAgentActivity`): its spinner line, whether it is back at
+   * its prompt and why its turn failed, and whether it asks something.
    */
-  onActivity?: (activity: ChatActivity | null) => void;
+  activity?: AgentActivityWatch;
   /**
    * The next message the agent suggests in its input box, for the chat's
    * composer to offer (`bindPromptSuggestion`); none once it is gone.
@@ -326,6 +331,12 @@ export function mountSessionTerminal(
       write: ({ chunk, consumed }) => term.write(cursorFrames.frame(chunk), consumed),
     },
   );
+  const start = options.onAgentStarted
+    ? watchAgentStart(
+        options.onAgentStarted,
+        () => readAgentAsking(screenRows(term), options.activity?.agent) === null,
+      )
+    : undefined;
   const offData = stream.onData((chunk, consumed) => {
     echo.received();
     // Scanned only while something waits on it: the scan is not free per frame.
@@ -333,7 +344,9 @@ export function mountSessionTerminal(
     if (!announcedOutput && visible) {
       announcedOutput = true;
       options.onFirstOutput?.();
+      start?.drew();
     }
+    start?.wrote();
     handover.pass({ chunk, consumed }, visible);
   });
   // The replay a fresh attachment opens with is written into the buffer the
@@ -355,9 +368,7 @@ export function mountSessionTerminal(
     term.scrollToBottom();
   });
   const input = term.onData(send);
-  const unbindActivity = options.onActivity
-    ? bindAgentActivity(term, options.onActivity)
-    : undefined;
+  const unbindActivity = options.activity ? bindAgentActivity(term, options.activity) : undefined;
   const unbindSuggestion = options.onSuggestion
     ? bindPromptSuggestion(term, options.onSuggestion)
     : undefined;
@@ -370,6 +381,7 @@ export function mountSessionTerminal(
 
   return () => {
     history?.dispose();
+    start?.stop();
     unbindActivity?.();
     unbindSuggestion?.();
     unbindFeedback?.();
@@ -479,8 +491,9 @@ const ESCAPE_PATTERNS = [
   /\u001b[P^_X][\s\S]*?(?:\u0007|\u001b\\)/g,
   // CSI: ESC [ parameters intermediates final
   /\u001b\[[0-?]*[ -/]*[@-~]/g,
-  // Whatever escape is left is ESC plus one character.
-  /\u001b[\s\S]/g,
+  // Whatever escape is left is ESC, its intermediates and a final: tmux picks
+  // the character set (`ESC ( B`) as it attaches, before anything is drawn.
+  /\u001b[ -/]*[\s\S]/g,
   // The C0 controls and DEL.
   /[\u0000-\u001f\u007f]/g,
 ];

@@ -11,7 +11,7 @@ import {
   keysInStoredOrder,
   keysInTurnOrder,
 } from '../domain/model-access/model-provider-key-order.policy';
-import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
+import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from './model-provider-credential.orm-entity';
 import type {
   AddModelProviderKeyOutcome,

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import { VIEWED_IMAGES_PER_TURN } from '../../domain/messages/bot-image-view.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
@@ -9,6 +8,7 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+import { turnImageOf } from '../turns/bot-engine-input.factory';
 import { BotChatImageResolver } from './bot-chat-image.resolver';
 
 /**
@@ -26,10 +26,7 @@ export class BotImageToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists it: it reads only the bot's own chat. */
   readonly group = 'self' as const;
 
-  constructor(
-    private readonly chatImages: BotChatImageResolver,
-    private readonly mapper: BotAttachmentMapper,
-  ) {}
+  constructor(private readonly chatImages: BotChatImageResolver) {}
 
   definitions(): readonly BotToolDefinition[] {
     return [
@@ -77,7 +74,7 @@ export class BotImageToolsFactory implements BotToolArea {
           const data = read.data;
           return {
             content: promptText('core/tools-images.viewed', { name: image.name }),
-            modelImages: [this.mapper.toTurnImage(image, data)],
+            modelImages: [turnImageOf(image, data)],
           };
         },
       }),

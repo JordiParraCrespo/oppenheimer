@@ -51,7 +51,7 @@ function ChatMarker({
       )}
     >
       {icon}
-      <span className="min-w-0">{children}</span>
+      <div className="min-w-0">{children}</div>
       {meta ? <span className="figures font-mono text-[12px] text-fg-subtle">{meta}</span> : null}
     </div>
   );

@@ -40,6 +40,8 @@ type usageMeter struct {
 	limits map[string]domain.UsageLimit
 	// status is the version of the Claude Code status file last read.
 	status statusVersion
+	// own is the agent's own meter, for one that keeps no files of lines.
+	own chat.SessionMeter
 }
 
 type toolTally struct {
@@ -72,8 +74,16 @@ func newUsageMeter() *usageMeter {
 
 // Usage implements app.UsageReader: the session's running totals so far,
 // read from where the last call stopped. An agent whose files do not say
-// (chat.UsageSource) has none.
+// (chat.UsageSource, chat.SessionUsageSource) has none.
 func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
+	if agent, ok := r.agents[session.Agent].(chat.SessionUsageSource); ok {
+		meter := r.meterOf(session.ID)
+		if meter.own == nil {
+			meter.own = agent.NewSessionMeter()
+		}
+		meter.own.Measure(session, meter)
+		return meter.totals()
+	}
 	source, ok := r.agents[session.Agent].(chat.Source)
 	if !ok {
 		return domain.UsageTotals{}
@@ -86,16 +96,7 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 	if !ok {
 		return domain.UsageTotals{}
 	}
-	r.mu.Lock()
-	if r.meters == nil {
-		r.meters = map[string]*usageMeter{}
-	}
-	meter := r.meters[session.ID]
-	if meter == nil {
-		meter = newUsageMeter()
-		r.meters[session.ID] = meter
-	}
-	r.mu.Unlock()
+	meter := r.meterOf(session.ID)
 
 	if main := find(); main != "" {
 		meter.mains[main] = true
@@ -105,11 +106,20 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 			meter.mains[main] = true
 		}
 	}
+	keyOf := usageSource
+	if keyed, ok := source.(chat.UsageSourceKey); ok {
+		keyOf = func(path string) string {
+			if key := keyed.SourceKey(path); key != "" {
+				return clampSource(key)
+			}
+			return usageSource(path)
+		}
+	}
 	for main := range meter.mains {
-		meter.read(main, usage.NewMeter)
+		meter.read(main, keyOf(main), usage.NewMeter)
 		if subs, ok := source.(chat.SubagentSource); ok {
 			for _, sub := range subs.Subagents(main) {
-				meter.read(sub.Path, usage.NewMeter)
+				meter.read(sub.Path, keyOf(sub.Path), usage.NewMeter)
 			}
 		}
 	}
@@ -122,6 +132,21 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 		totals = meter.wholeOnly(totals)
 	}
 	return totals
+}
+
+// meterOf is the session's meter, made when there is none.
+func (r *Reader) meterOf(session string) *usageMeter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.meters == nil {
+		r.meters = map[string]*usageMeter{}
+	}
+	meter := r.meters[session]
+	if meter == nil {
+		meter = newUsageMeter()
+		r.meters[session] = meter
+	}
+	return meter
 }
 
 // PruneUsage implements app.UsageReader: it forgets the meters of the
@@ -139,10 +164,10 @@ func (r *Reader) PruneUsage(keep map[string]bool) {
 // read measures what was appended to the file at path since the last read.
 // A file that shrank was replaced: it is read again from its start, which
 // counts nothing twice because its messages are kept by id.
-func (m *usageMeter) read(path string, newLines func() chat.LineMeter) {
+func (m *usageMeter) read(path, source string, newLines func() chat.LineMeter) {
 	file := m.files[path]
 	if file == nil {
-		file = &meteredFile{source: usageSource(path), lines: newLines()}
+		file = &meteredFile{source: source, lines: newLines()}
 		m.files[path] = file
 	}
 	info, err := os.Stat(path)
@@ -202,7 +227,10 @@ func keepPartial(data []byte) []byte {
 // usageSource is a file's name as the report keys its buckets by: the
 // conversation's id for a conversation, the subagent's file name for one.
 func usageSource(path string) string {
-	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	return clampSource(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+}
+
+func clampSource(name string) string {
 	if len(name) > domain.UsageSourceMax {
 		name = name[len(name)-domain.UsageSourceMax:]
 	}

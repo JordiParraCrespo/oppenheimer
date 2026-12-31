@@ -80,7 +80,8 @@
 
    The system in one sentence: the product is the work, and the design system
    is the silence around it. Achromatic by default, colour rationed to one
-   blue for actions and one for links, status hues only as run state, one
+   blue for actions, one for links and a pastel of it for the person's own
+   messages, status hues only as run state, one
    typeface with size and tracking carrying the hierarchy, no shadow on any
    surface, six radii and no others.
 
@@ -258,8 +259,11 @@
        frame draws its chat on the same card as its terminal). The chat's
        cards (the composer, the code) keep their hairlines to stand on it. */
     --chat-ground: var(--term-bg);
-    /* The chat's one wash: the person's bubble, a code block, inline code and
-       a table's header row: the palette's lightest grey, which reads on the
+    /* The person's own message, in a bot's chat and a session's: a pastel of
+       the action blue, opaque so it is one colour on any ground, on which the
+       ink and the link blue both hold 4.5:1. */
+    --chat-own: #dbeafd;
+    /* The chat's one wash: a code block, inline code and a table's header row: the palette's lightest grey, which reads on the
        white ground without a hairline. A pane that stands its chat on that
        same grey (a bot's) sets the wash to the card on its own root. */
     --chat-wash: var(--op-gray-50);
@@ -390,12 +394,11 @@
     --file-icon-solidity: var(--file-icon-gray);
     --file-icon-vim: var(--file-icon-green);
 
-    /* A bot's avatar: its drawn face (or its initials) on one of the
-       export's eight colours (`AV_COLORS`), an identity like a file's mark,
-       never a state. The same in both themes so a bot keeps its face; the
-       ink is dark on every one of them, which all sit at or above 0.70
-       lightness. The face's darker ground is the same colour mixed toward
-       black, in `internal/bot-face.tsx`. */
+    /* A bot's avatar: one of the export's eight colours (`AV_COLORS`),
+       under its character while the picture loads, an identity like a file's
+       mark, never a state. The same in both themes so a bot keeps its face;
+       the ink is dark on every one of them, which all sit at or above 0.70
+       lightness. */
     --avatar-mint: oklch(0.74 0.13 175);
     --avatar-tangerine: oklch(0.72 0.18 50);
     --avatar-snow: oklch(0.96 0 0);
@@ -413,7 +416,11 @@
 
     /* ---- Elevation ----------------------------------------------------
        Surfaces never cast shadows; depth is tonal. Only three transient
-       layers detach from the page, all soft and ambient, never directional. */
+       layers detach from the page, all soft and ambient, never directional.
+       `float` is what stays over a page that scrolls under it (a bot's face,
+       its name and the round buttons): close and small, so it reads as a
+       button on the page and not as an open layer. */
+    --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.08);
     --shadow-popover: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 12px 32px -8px rgba(16, 16, 16, 0.16);
     --shadow-modal: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 32px 80px -16px rgba(16, 16, 16, 0.26);
     --glass: rgba(255, 255, 255, 0.72);
@@ -507,7 +514,8 @@
     --term-status-h: 36px;
 
     /* =====================================================================
-       Radii — six, and no others: type into a 10, press a pill, read in a 12
+       Radii — six, and no others: type into a 10, press a pill, read in a 12.
+       Only a bot's whole character has its own (`Avatar`, radius `face`).
        ================================================================== */
     --radius-xs: 6px; /* swatches, tag dots, inline code */
     --radius-sm: 10px; /* inputs, menu items, small controls */
@@ -533,10 +541,6 @@
     /* How long a loading placeholder waits before it shows: a read that lands
        sooner never flashes one. Not motion, so reduced motion keeps it. */
     --delay-placeholder: 300ms;
-    /* A bot face's idle beats; `BotFace` starts each face part-way through them. */
-    --bot-blink-beat: 5.2s;
-    --bot-hat-beat: 7s;
-    --bot-glance-beat: 9s;
     /* A dragged item picked up: tilted and a touch larger, as a card off a table. */
     --drag-lift: rotate(1.6deg) scale(1.025);
     --transition-control:
@@ -734,6 +738,7 @@
     --term-border: #262629;
     --term-accent: var(--op-blue-400);
     --chat-ground: var(--term-bg);
+    --chat-own: #1e2f45;
     --chat-wash: #242427;
     --chat-code: #b7d6fc;
     --chat-spinner: #d97757;
@@ -760,6 +765,7 @@
     --file-icon-pink: #ff678d;
     --file-icon-mauve: #79697b;
 
+    --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 2px 10px rgba(0, 0, 0, 0.4);
     --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px -8px rgba(0, 0, 0, 0.7);
     --shadow-modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 32px 80px -16px rgba(0, 0, 0, 0.8);
     --glass: rgba(66, 66, 69, 0.72);
@@ -914,6 +920,7 @@
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-md: none;
+  --shadow-float: var(--shadow-float);
   --shadow-popover: var(--shadow-popover);
   --shadow-modal: var(--shadow-modal);
   --shadow-menu: var(--shadow-popover);
@@ -945,11 +952,6 @@
   --animate-agent-glyph: op-agent-glyph 1.2s linear infinite;
   --animate-verb-shimmer: op-verb-shimmer 2.4s linear infinite;
   --animate-caret: op-caret 1s steps(2) infinite;
-  /* A bot's drawn face, idling: it blinks now and then, and its hat sways
-     on a longer beat. Behind `motion-safe:` like the chat's. */
-  --animate-bot-blink: op-bot-blink var(--bot-blink-beat) ease-in-out infinite;
-  --animate-bot-hat: op-bot-hat var(--bot-hat-beat) ease-in-out infinite;
-  --animate-bot-glance: op-bot-glance var(--bot-glance-beat) ease-in-out infinite;
   --ease-out: var(--ease-out);
   --ease-in: var(--ease-in);
   /* `duration-*` reads Tailwind's `--transition-duration-*` namespace. */
@@ -1006,6 +1008,7 @@
   --color-device-screen-fg: var(--device-screen-fg);
   --color-device-screen-fg-muted: var(--device-screen-fg-muted);
   --color-chat-ground: var(--chat-ground);
+  --color-chat-own: var(--chat-own);
   --color-chat-wash: var(--chat-wash);
   --color-chat-code: var(--chat-code);
   --color-chat-spinner: var(--chat-spinner);
@@ -1126,7 +1129,8 @@
   }
 
   /* Focus is always visible: a 2px offset outline everywhere, and fields
-     add their own 3px halo. Never `outline: none` without a replacement. */
+     add their own 3px halo. Never `outline: none` without a replacement.
+     `data-pointer-focus`, at the end of this file, hides it after a click. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -1310,54 +1314,6 @@
   }
   50% {
     opacity: 0;
-  }
-}
-
-/* A blink is the last 4% of the beat: the eyes close to a line and open. */
-@keyframes op-bot-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  97% {
-    transform: scaleY(0.1);
-  }
-}
-
-/* The hat lifts a hair and tips one way, then settles and tips the other. */
-@keyframes op-bot-hat {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  25% {
-    transform: translateY(-1px) rotate(-4deg);
-  }
-  50% {
-    transform: translateY(0) rotate(0deg);
-  }
-  75% {
-    transform: translateY(-0.5px) rotate(3deg);
-  }
-}
-
-/* The eyes look one way, back, the other way, back, holding each look. */
-@keyframes op-bot-glance {
-  0%,
-  22%,
-  48%,
-  72%,
-  100% {
-    transform: translate(0, 0);
-  }
-  27%,
-  43% {
-    transform: translate(-2.5px, 0.5px);
-  }
-  77%,
-  93% {
-    transform: translate(2.5px, -0.5px);
   }
 }
 
@@ -1598,6 +1554,12 @@
   mask-image: linear-gradient(90deg, #000 calc(100% - --spacing(4)), transparent);
 }
 
+/* What scrolls under a chat's floating head (`ChatFloatingHead`) fades before
+   it reaches the face: a trace of it behind, whole again just under the name. */
+@utility fade-under-head {
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.12) 60px, #000 132px);
+}
+
 /* No scrollbar at all, for a list that scrolls but draws its own edges — the
    console's sessions sidebar. The pane still scrolls by wheel, touch and keys. */
 @utility no-scrollbar {
@@ -1685,4 +1647,14 @@
   [contenteditable]:not([contenteditable='false']) {
     font-size: max(16px, 1em);
   }
+}
+
+/* The app sets this on <html> while the person works with the pointer
+   (`trackPointerFocus` in packages/frontend/web): the browser still matches
+   `:focus-visible` when a menu opened with the mouse closes after a key press,
+   and hands focus back to its button. Text fields keep what they draw. Outside
+   any layer, so it wins over the `focus-visible:outline-2` utilities. */
+:root[data-pointer-focus]
+  :focus-visible:not(input, textarea, [contenteditable]) {
+  outline-style: none;
 }

@@ -9,10 +9,10 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarEventMapper } from '../../calendar-event.mapper';
 import { ApiDayRangeQuery } from '../../decorators/api-day-range-query.decorator';
 import type { CalendarEventEntity } from '../../domain/calendar-event.entity';
 import { CalendarEventResponseDto } from '../../dtos/calendar-event.response.dto';
+import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { FindCalendarEventsQuery } from './find-calendar-events.query';
 import { FindCalendarEventsRequest } from './find-calendar-events.request.dto';
 
@@ -25,7 +25,7 @@ import { FindCalendarEventsRequest } from './find-calendar-events.request.dto';
 export class FindCalendarEventsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarEventMapper,
+    private readonly mapper: CalendarEventResponseMapper,
   ) {}
 
   @Get('events')

@@ -1,15 +1,22 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
+export { lastMovedAt, sessionsOfBot } from './bot-sessions';
+export type { ChatActivity, ChatCommandTail } from './chat/agent-activity';
 export {
-  type ChatActivity,
-  type ChatCommandTail,
+  type ChatAsking,
+  type ChatPicker,
   readAgentActivity,
-} from './chat/agent-activity';
+  readAgentAsking,
+  readAgentAtRest,
+  readAgentFailure,
+  readAgentPicker,
+} from './chat/agent-screens';
 export {
   answerTextOf,
   blocksOf,
   type ChangedFile,
   type ChatBlock,
   foldedBlocks,
+  onlyNamesImages,
   shownImages,
 } from './chat/chat-blocks';
 export {
@@ -28,7 +35,7 @@ export {
   planParts,
   tailLinesOf,
 } from './chat/chat-text';
-export { speedOf, workingSince } from './chat/chat-timing';
+export { speedOf, workedMs, workingSince } from './chat/chat-timing';
 export type {
   CloudChatFeed,
   CloudChatReply,
@@ -42,7 +49,7 @@ export {
   readFeedbackDraft,
 } from './chat/feedback-draft';
 export { patchOfEdits } from './chat/file-patch';
-export { type PermissionChoice, permissionChoices } from './chat/permission-choices';
+export { dismissalOf, type PermissionChoice, permissionChoices } from './chat/permission-choices';
 export {
   type ChatPendingPermission,
   type ChatPermissionPrompt,
@@ -55,20 +62,29 @@ export {
   readPromptSuggestion,
   type ScreenRow,
 } from './chat/prompt-suggestion';
-export { type ChatBatch, type ChatQueued, type ChatState, SessionChat } from './chat/session-chat';
+export {
+  type ChatBatch,
+  type ChatState,
+  holdsQueue,
+  SessionChat,
+} from './chat/session-chat';
 export type { ChatSharedFile } from './chat/session-chat-files';
+export type { ChatImageAnswer, ChatImageState } from './chat/session-chat-images';
+export type { AnswerDropped } from './chat/session-chat-question';
+export type { ChatQueued } from './chat/session-chat-queue';
 export type { ChatSending } from './chat/session-chat-sending';
 export { writingIsTimed } from './chat/session-chat-speed';
+export type { ChatStart } from './chat/session-chat-start';
 export type { ChatLimit, ChatStatus } from './chat/session-chat-status';
 export { latestTodos } from './chat/session-chat-tasks';
 export type {
+  ChatAskedImage,
   ChatFileEdit,
   ChatPrompt,
   ChatQuestion,
   ChatStep,
   ChatSubagent,
   ChatSubagentState,
-  ChatTaskStatus,
   ChatTodo,
   ChatTodoStatus,
   ChatToolCall,
@@ -83,6 +99,7 @@ export {
   subagentStateOf,
   subagentTurnOf,
 } from './chat/subagent-calls';
+export type { ChatTaskStatus } from './chat/task-status';
 export { canContinueOnHost, continueOnHost } from './cloud-continue';
 export { cannotStartCloud, hostCloudHost } from './launch/host-cloud';
 export {
@@ -149,13 +166,20 @@ export {
 } from './session-groups';
 export { type AgentReportWord, agentNoteFor, attentionFor } from './session-needs';
 export { isSessionNotFound } from './session-not-found';
-export { type SessionStateWord, stateWordFor } from './session-state-word';
+export {
+  type SessionDotTone,
+  type SessionStateWord,
+  sessionDotOf,
+  stateWordFor,
+} from './session-state-word';
 export type {
+  SessionFirstTask,
   SessionStartProgress,
   SessionStartStep,
   SessionStartStepId,
   SessionStartStepState,
 } from './session-steps';
+export { startedRecently } from './session-steps';
 export { agentsBeside, windowAgent } from './session-windows';
 export { localTerminalsModule, SessionsModule } from './sessions.module';
 export { SessionsService } from './sessions.service';

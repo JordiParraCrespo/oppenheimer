@@ -19,22 +19,16 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WEATHER_WINDOW_MAX_MS } from '../../../apps/api/src/bots-chat/domain/places/weather-forecast.policy';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { WEATHER_WINDOW_MAX_MS } from '../../../apps/api/src/bots-chat/modules/places/domain/weather-forecast.policy';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -177,7 +171,11 @@ function grade(item: Case, calls: Call[], answer: string): { right: boolean; why
   return { right: true, why: 'ok' };
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case, withTool: boolean) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const withTool = !flag('without-tool');
+const via = transport(process.env.BOT_WEATHER_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const tools = withTool ? [weatherTool(item, data), ...STUBS] : STUBS;
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -196,52 +194,27 @@ async function runOnce(via: Transport, data: Cases, item: Case, withTool: boolea
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, item.message),
     tools,
     maxTurns: 5,
   });
-  return { ...grade(item, turn.calls, turn.answer), calls: turn.calls, answer: turn.answer };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const withTool = !process.argv.includes('--without-tool');
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_WEATHER_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item, withTool).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(16)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      console.log(`      ${run.right ? 'ok ' : 'no '} ${run.why}: ${JSON.stringify(run.calls)}`);
-      console.log(`          ${JSON.stringify(run.answer.slice(0, 400))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  // A run without the tool shows the cases fail without it; it is not the change's eval.
-  if (withTool) {
-    console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  }
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: {
+    model: via.model,
+    engine: via.engine,
+    ...(!withTool ? { tools: 'without the weather tool' } : {}),
+  },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade: (turn, item) => {
+    const { right, why } = grade(item, turn.calls, turn.answer);
+    return [check('answers as the case expects', right, why)];
+  },
+  show: (turn) => turnLine(turn),
 });

@@ -2,10 +2,10 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { checkBackTurn } from '../../domain/follow-ups/bot-check-back.policy';
+import { wakeTurnOf } from '../../domain/turns/bot-wake-turn.factory';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { WakeOnCheckBackCommand } from './wake-on-check-back.command';
 
@@ -29,7 +29,6 @@ export class WakeOnCheckBackCommandHandler
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly access: BotModelAccessResolver,
     private readonly owners: BotOwnerScopeResolver,
-    private readonly mapper: BotTurnMapper,
   ) {}
 
   async execute({ look, metadata }: WakeOnCheckBackCommand): Promise<void> {
@@ -46,10 +45,7 @@ export class WakeOnCheckBackCommandHandler
       return;
     }
 
-    const { turn, opening } = checkBackTurn(
-      this.mapper.toCheckBackTurnProps(look, bot, ownerUserId),
-      look,
-    );
+    const { turn, opening } = checkBackTurn(wakeTurnOf(look, bot, ownerUserId), look);
     const queued = await this.turns.enqueueOnce(turn, opening, metadata.correlationId, null);
     if (queued.outcome === 'staged' || queued.outcome === 'waiting') {
       await this.stream.publish(bot.id, { type: 'turn', turnId: queued.turnId, status: 'queued' });

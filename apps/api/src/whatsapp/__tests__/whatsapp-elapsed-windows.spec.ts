@@ -23,7 +23,6 @@ import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account
 import type { WhatsappKnownChatRepositoryPort } from '../database/whatsapp-known-chat.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 
 /**
  * The three elapsed windows the module reads off the clock: a bot's sends in
@@ -120,7 +119,6 @@ function sendHandler(account: WhatsappAccountEntity, messages: WhatsappMessageRe
     accountsOf(account),
     messages,
     whatsappDeviceFake(device),
-    new WhatsappMessageMapper(),
     new WhatsappSendGuardResolver(messages, grants),
   );
   return { handler, device };
@@ -209,7 +207,6 @@ describe.each([
     return new ReceiveWhatsappMessagesCommandHandler(
       accountsOf(account),
       messages,
-      new WhatsappMessageMapper(),
       whatsappAnswerResolverFake(answers),
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages: [] }));
   }

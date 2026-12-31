@@ -375,7 +375,7 @@ func TestCloseAnswersAgainForASessionAlreadyClosed(t *testing.T) {
 }
 
 // Attach opens a live session's window. That detaching leaves the session
-// running is tmux's to prove (tmux_test.go).
+// running is tmux's to prove (adapters/tmux/tmux_test.go).
 func TestAttachOpensALiveWindow(t *testing.T) {
 	h := newFakeHarness(t)
 	session := h.open(t)
@@ -611,8 +611,8 @@ func TestPasteFileSavesItAndPastesItsPathIntoTheWindow(t *testing.T) {
 	if got := h.files.Saved[session.ID][fileCommand+".png"]; string(got) != string(png) {
 		t.Fatal("the bytes were not the ones saved")
 	}
-	if len(h.terminals.Pastes) != 1 || h.terminals.Pastes[0] != path {
-		t.Fatalf("pastes = %q, want the path, pasted rather than typed", h.terminals.Pastes)
+	if len(h.terminals.Pastes) != 1 || h.terminals.Pastes[0] != path+" " {
+		t.Fatalf("pastes = %q, want the path and a space, pasted rather than typed", h.terminals.Pastes)
 	}
 }
 

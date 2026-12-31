@@ -9,7 +9,9 @@ import { requireApp } from '../app-address.policy';
  */
 describe('an address a review session, a merge or a review needs the App for', () => {
   it('is GITHUB_022, with its title and detail, for one read through a token', () => {
-    expect(() => requireApp({ kind: 'tokens', githubRepoId: 99, number: 5 })).toThrow(
+    const tokens = { kind: 'tokens' as const, githubRepoId: 99, number: 5 };
+
+    expect(() => requireApp(tokens)).toThrow(
       expect.objectContaining({
         code: 'GITHUB_022',
         title: 'This repository is read through your token; act on it on GitHub',

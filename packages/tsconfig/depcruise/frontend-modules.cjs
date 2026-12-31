@@ -10,7 +10,7 @@
  * - `components/`, `hooks/` and `lib/` at the module's root hold what several
  *   units use.
  *
- * The import rules (`frontend-app.cjs`) and `scripts/check-frontend-structure.mjs`
+ * The import rules (`frontend-app.cjs`) and `scripts/checks/frontend/structure/`
  * both read the tree through this file, so they cannot disagree on it.
  */
 const { existsSync, readdirSync } = require('node:fs');
@@ -31,6 +31,8 @@ const FAMILIES = ['screens', 'tables', 'dialogs', 'forms'];
 const SHARED = ['components', 'hooks', 'lib', '__tests__'];
 /** Where a unit keeps its own hooks and plain helpers, whatever their number. */
 const UNIT_DIRS = ['hooks', 'lib'];
+/** What takes props and never reads, by its path in the module: `components/`, `forms/` and the files directly in `tables/`. */
+const TAKES_PROPS = 'components/|forms/|tables/[^/]+$';
 
 const entriesOf = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []);
 const dirsOf = (dir) =>
@@ -46,7 +48,7 @@ function modulesIn(src) {
 
 /**
  * A module's folder units, nested ones included, as paths under the module:
- * `tables/runs-table`, `dialogs/automation-editor/trigger-step`.
+ * `tables/runs-table`, `dialogs/automation-editor-dialog/editor-trigger-step`.
  */
 function unitsIn(moduleDir) {
   const units = [];
@@ -71,4 +73,13 @@ function publicFilesOf(unit, { exposes = [] } = {}) {
   return [nameOf(unit), `${nameOf(unit)}-skeleton`, ...exposes];
 }
 
-module.exports = { FAMILIES, SHARED, UNIT_DIRS, modulesIn, nameOf, publicFilesOf, unitsIn };
+module.exports = {
+  FAMILIES,
+  SHARED,
+  TAKES_PROPS,
+  UNIT_DIRS,
+  modulesIn,
+  nameOf,
+  publicFilesOf,
+  unitsIn,
+};

@@ -1,31 +1,30 @@
 import { useGlobalEvent } from '@oppenheimer/design-system-web';
 import type { ApprovalDecisionLook } from '@oppenheimer/frontend-consumer';
+import { inField } from '@oppenheimer/frontend-web';
 import type { BotApprovalDecision } from '@oppenheimer/shared/schemas/bot';
+import type { RefObject } from 'react';
 import { decisionForKey } from '../lib/approval-decisions';
 
-/** Whether a key press lands where someone writes: then it is a letter, not a decision. */
-function inField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
+/** Where the card's keys are heard: anywhere on the bot's own page, or on the card alone beside a session. */
+export type ApprovalKeysFrom = 'page' | 'card';
 
 /**
- * The card's keys (`y`, `p`, `a`, `n`, `c`, as each button shows): a bare
- * press anywhere but a field picks that decision. Off while `enabled` is
- * false (a request in flight, the note open).
+ * The card's keys (`y`, `p`, `a`, `n`, `c`, as each row's tile shows): a bare
+ * press anywhere but a field picks that decision, or, beside a session, where
+ * the rest of the screen is the session's, only one pressed inside the card's
+ * `within`. Off while `enabled` is false (a request in flight, the note open).
  */
 export function useApprovalShortcuts(
   looks: readonly ApprovalDecisionLook[],
   enabled: boolean,
+  within: RefObject<HTMLElement | null> | null,
   onDecide: (decision: BotApprovalDecision) => void,
 ): void {
   const press = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.repeat) return;
+    if (within && !(event.target instanceof Node && within.current?.contains(event.target))) {
+      return;
+    }
     const decision = decisionForKey(looks, {
       key: event.key,
       ctrlKey: event.ctrlKey,

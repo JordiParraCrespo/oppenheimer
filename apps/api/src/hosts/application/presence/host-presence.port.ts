@@ -29,21 +29,21 @@ export interface HostPresencePort {
   /**
    * Record a hello or heartbeat: live numbers to the narrow `host_presence` row,
    * static facts to `host_inventory` only when changed, with the change on the
-   * timeline. `at` is when this process received the report, never the runner's
-   * clock, which a skewed host would use to take itself offline. An unknown or
+   * timeline. It is dated by this process's clock, never the runner's,
+   * which a skewed host would use to take itself offline. An unknown or
    * unpaired host is ignored, not resurrected, and reported `unpaired` so the caller
    * closes its link for good. A host whose owner may not act (banned or deactivated,
    * `isAccessAllowed`) is ignored as `owner_refused`: its link is closed, but not as
    * unpaired, because lifting the ban lets the same host back in.
    */
-  observe(hostId: string, report: PresenceReport, at?: Date): Promise<PresenceOutcome>;
+  observe(hostId: string, report: PresenceReport): Promise<PresenceOutcome>;
 
   /**
-   * Record the public address a link came from, as this process saw it —
+   * Record the public address a link opened at `at` came from, as this process saw it —
    * never an address the runner reports. It becomes the host's current
    * network, placed with the deployment's IP database when there is one, and
    * a move to another country or network operator mails the owner. An unknown
    * or unpaired host is ignored.
    */
-  connectedFrom(hostId: string, address: string, at?: Date): Promise<void>;
+  connectedFrom(hostId: string, address: string, at: Date): Promise<void>;
 }

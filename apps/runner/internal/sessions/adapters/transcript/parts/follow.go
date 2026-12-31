@@ -36,8 +36,15 @@ type Options struct {
 	// chat shows; nil keeps that one while it is listed, else takes the newest.
 	Pick func(ctx context.Context, roots []Session, shown string) string
 
+	// Questions is the agent whose dialog the console answers a `question` in
+	// (chat.QuestionTool); "" for one it does not, whose question stays a call.
+	Questions string
+
 	EntryMax, BatchMax int
-	Emit               func(app.ChatBatch) error
+	// Older is asks for the turns before an entry (app.ChatAsks); nil sends
+	// the whole history.
+	Older <-chan int64
+	Emit  func(app.ChatBatch) error
 }
 
 // Follow follows the session's conversation until ctx ends. A store that does
@@ -67,6 +74,9 @@ type follower struct {
 	directory string
 	pick      func(ctx context.Context, roots []Session, shown string) string
 	entryMax  int
+	// questions is Options.Questions.
+	questions string
+	older     <-chan int64
 	out       *chat.Outbox
 
 	session string
@@ -75,7 +85,9 @@ type follower struct {
 	// newest is the newest message id read, and full asks the next check for
 	// the whole history rather than its last lastRead messages.
 	newest string
-	full   bool
+	// idle is what readEnd waits on.
+	idle idleSeen
+	full bool
 	// windowed is off once a window read did not reach the newest message
 	// already read: a store that pages from the oldest, read whole.
 	windowed bool
@@ -111,7 +123,8 @@ const childTries = 5
 func newFollower(opts Options) *follower {
 	return &follower{
 		api: opts.Store, since: opts.Since, directory: opts.Directory, pick: opts.Pick, entryMax: opts.EntryMax,
-		out:  &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true},
+		questions: opts.Questions, older: opts.Older,
+		out:  &chat.Outbox{EntryMax: opts.EntryMax, BatchMax: opts.BatchMax, Emit: opts.Emit, Reset: true, History: chat.HistoryComing},
 		sent: map[string]int{}, windowed: true, children: map[string]*subagent{},
 	}
 }
@@ -140,6 +153,8 @@ func (f *follower) run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-poll.C:
+		case before := <-f.older:
+			f.out.AskEarlier(before)
 		case <-changed:
 			// Several events in a burst are one read.
 			select {
@@ -153,6 +168,7 @@ func (f *follower) run(ctx context.Context) error {
 
 // check reads what changed and sends it. An error is the store not answering.
 func (f *follower) check(ctx context.Context) error {
+	f.out.FlushOlder()
 	if len(f.out.Pending) > 0 && !f.out.Flush() {
 		return nil
 	}
@@ -160,14 +176,16 @@ func (f *follower) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if session != f.session {
+	starts := session != f.session
+	if starts {
 		// Another conversation (the first, or `/new`): its history from the top.
 		f.session, f.sent, f.newest, f.full = session, map[string]int{}, "", true
-		f.out.Pending, f.out.Reset = nil, true
+		f.out.Restart()
 		f.children, f.order = map[string]*subagent{}, nil
 	}
 	if session == "" {
 		// Nothing said yet: say so once, so the view can wait for it.
+		f.out.HistoryIn()
 		f.out.Flush()
 		return nil
 	}
@@ -175,12 +193,22 @@ func (f *follower) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, message := range messages {
+	for i, message := range messages {
 		f.read(message)
+		if i < len(messages)-1 && message.cut() {
+			f.interrupted(message.Info)
+		}
 	}
 	if err := f.readChildren(ctx); err != nil {
 		return err
 	}
+	if n := len(messages); n > 0 {
+		f.readEnd(ctx, messages[n-1])
+	}
+	if starts && f.older != nil {
+		f.out.KeepEarlier()
+	}
+	f.out.HistoryIn()
 	f.out.Flush()
 	return nil
 }
@@ -206,7 +234,8 @@ func (f *follower) readChildren(ctx context.Context) error {
 		}
 		if child.read == nil {
 			child.read = &follower{
-				api: f.api, entryMax: f.entryMax, out: f.out, session: id, agent: id,
+				questions: f.questions,
+				api:       f.api, entryMax: f.entryMax, out: f.out, session: id, agent: id,
 				sent: map[string]int{}, full: true, windowed: true,
 			}
 		}
@@ -389,7 +418,7 @@ func (f *follower) readAssistant(message Message) {
 		}
 		switch part.Type {
 		case "text", "reasoning":
-			if !ended || part.Synthetic || part.Ignored {
+			if info.Mode == Compaction || !ended || part.Synthetic || part.Ignored {
 				continue
 			}
 			f.sent[part.ID] = sentAll
@@ -435,35 +464,53 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	if state.Time != nil {
 		start, end = state.Time.Start, state.Time.End
 	}
+	var input any
+	_ = json.Unmarshal(state.Input, &input)
 	if f.agent == "" {
-		var raw any
-		_ = json.Unmarshal(state.Input, &raw)
-		f.noteChild(part, raw)
+		f.noteChild(part, input)
+	}
+	uses := toolUses(part.Tool, input)
+	if f.asks(part) {
+		uses = []use{{chat.QuestionTool, chat.QuestionInput(f.questions, questionsOf(state.Input))}}
 	}
 	if f.sent[part.ID] < sentCall {
-		var input any
-		_ = json.Unmarshal(state.Input, &input)
-		name, input := tool(part.Tool, input)
-		input, cut := chat.CompactValue(input, chat.ToolInputMax)
-		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
+		for n, one := range uses {
+			input, cut := chat.CompactValue(one.input, chat.ToolInputMax)
+			say(useID(part.ID, n), start, chat.Block{Type: "tool_use", ID: useID(part.CallID, n), Name: one.name, Input: input, Truncated: cut})
+		}
 		f.sent[part.ID] = sentCall
 	}
-	if state.Status != "completed" && state.Status != "error" {
+	if !hasEnded(part) {
 		return
 	}
 	f.sent[part.ID] = sentAll
-	output, failed := state.Output, state.Status == "error"
-	if failed {
+	output := state.Output
+	if state.Status == "error" {
 		output = state.Error
+	} else if f.asks(part) {
+		if said, ok := answersOf(state.Input, state.Metadata); ok {
+			output = said
+		}
 	}
-	failed = failed || exitedBadly(part)
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
-	f.add(chat.Entry{
-		Type: "user", UUID: part.ID + ":result", Timestamp: stamp(end),
-		Message: chat.Message{Role: "user", Content: []chat.Block{{
-			Type: "tool_result", ToolUseID: part.CallID, IsError: failed, Content: text, Truncated: cut,
-		}}},
-	})
+	for n := range uses {
+		f.add(chat.Entry{
+			Type: "user", UUID: useID(part.ID, n) + ":result", Timestamp: stamp(end),
+			Message: chat.Message{Role: "user", Content: []chat.Block{{
+				Type: "tool_result", ToolUseID: useID(part.CallID, n), IsError: failed(part), Content: text, Truncated: cut,
+			}}},
+		})
+	}
+}
+
+// hasEnded reports whether a call has its result.
+func hasEnded(part Part) bool {
+	return part.State.Status == "completed" || part.State.Status == "error"
+}
+
+// failed reports whether a call that ended did so badly.
+func failed(part Part) bool {
+	return part.State.Status == "error" || exitedBadly(part)
 }
 
 // exitedBadly reports whether part is a command the store calls completed

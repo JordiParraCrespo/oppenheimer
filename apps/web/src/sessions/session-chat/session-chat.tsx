@@ -9,10 +9,10 @@ import {
   useChatOlder,
   useChatTurnIds,
 } from '../hooks/use-session-chat';
-import type { ChatAttach } from '../lib/chat-view';
+import type { ChatAttach, ChatStart } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
-import { useJumpToTurn } from './hooks/use-jump-to-turn';
+import { useKeptPlace } from './hooks/use-kept-place';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatConversation } from './session-chat-conversation';
 import { SessionChatFind } from './session-chat-find';
@@ -28,9 +28,9 @@ import { SessionChatSend } from './session-chat-send/session-chat-send';
  * workspace's dictation, spelling the files the agent touched as written.
  * With `attach` (a member's own session), a message carries files too: they
  * go to the host and into the agent's prompt ahead of its words. A long
- * conversation draws its latest turns, and scrolling to its top shows a
- * spinner there and then the earlier ones above, drawn without moving what the
- * reader is on (`useDrawnTurns`).
+ * conversation draws its latest turns, and the earlier ones above as the reader
+ * nears the first, drawn without moving what they are on (`useDrawnTurns`); one
+ * who leaves the session up there comes back to the same turn (`useKeptPlace`).
  * It scrolls the whole pane, its scrollbar at the pane's edge, and its turns
  * and composer stand in the terminal grid's `TerminalColumn`, so Terminal /
  * Chat moves neither edge of the text. While the agent works, its own word
@@ -45,28 +45,46 @@ export function SessionChat({
   chat,
   agent,
   readOnly,
+  sessionId,
   attach,
+  coming = false,
+  isDown = false,
+  start = null,
+  waitingSince,
   onOpenTerminal,
 }: {
   chat: Chat;
   /** Whose conversation it is; none where the reader is not told (a guest on a share). */
   agent: SessionAgent | null;
   readOnly: boolean;
+  /**
+   * The reader's own session, which what they write and do not send is kept
+   * for; with `attach` it is `attach`'s, and a guest has none.
+   */
+  sessionId?: string;
   attach?: ChatAttach;
+  /** The host has not sent the chat yet: its start stands in the conversation's place, or the ghost of its turns. */
+  coming?: boolean;
+  /** The session has no terminal to type into, while a kept conversation is read: a message is held back. */
+  isDown?: boolean;
+  /** The session was started a moment ago: drawn until its first turn comes. */
+  start?: ChatStart | null;
+  /** Since when the host says the agent waits on the person; null while it does not. */
+  waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's review of a drafted report opens. */
   onOpenTerminal?: () => void;
 }) {
   // The ids alone: each turn subscribes to its own record, so a line the
   // agent writes redraws the turn it lands in and not the list.
   const ids = useChatTurnIds(chat);
-  const loading = useChatLoading(chat);
+  const loading = useChatLoading(chat) || coming;
   const older = useChatOlder(chat);
   // Only whether there is any: a first message has no turn to stand under.
   const sending = useChatHasSending(chat);
   const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
 
-  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, jump });
+  useKeptPlace({ chat, scroller, atLatest, jump });
 
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({
@@ -101,13 +119,15 @@ export function SessionChat({
             chat={chat}
             scroller={scroller}
             atLatest={atLatest}
-            onJump={jumpTo}
+            draw={turns.drawFrom}
+            jump={jump}
           />
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             <SessionChatConversation
               chat={chat}
               agent={agent}
               loading={loading}
+              start={start}
               empty={ids.length === 0 && !sending}
               first={turns.first}
               shown={turns.shown}
@@ -126,6 +146,8 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               attach={attach}
+              coming={coming || isDown}
+              waitingSince={waitingSince}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />
@@ -133,6 +155,7 @@ export function SessionChat({
             <SessionChatSend
               chat={chat}
               agent={agent}
+              sessionId={sessionId}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />

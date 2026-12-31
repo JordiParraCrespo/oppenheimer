@@ -114,6 +114,22 @@ describe('sessionChatItems', () => {
     expect(turns[1]?.completedAt).toBeNull();
   });
 
+  it('says a turn stopped or cut off was interrupted, and not one that ends on a summary', () => {
+    const [turn] = toTurns([
+      user('u1', 'Fix it'),
+      assistant('a1', [{ type: 'text', text: 'Done.' }]),
+    ]);
+    if (!turn) throw new Error('a prompt opens a turn');
+    const statusOn = (notice: 'interrupted' | 'cut' | 'compacted') => {
+      const step = { kind: 'notice' as const, id: 'n', at: null, notice };
+      return sessionChatItems([{ ...turn, working: false, steps: [...turn.steps, step] }])[0]
+        ?.status;
+    };
+    expect(statusOn('interrupted')).toBe('interrupted');
+    expect(statusOn('cut')).toBe('interrupted');
+    expect(statusOn('compacted')).toBe('completed');
+  });
+
   it('is what the shared schema accepts', () => {
     for (const turn of turns) expect(chatItemTurnSchema.safeParse(turn).success).toBe(true);
   });
@@ -132,5 +148,28 @@ describe('sessionChatItems', () => {
       { type: 'event', event: 'command_output', status: 'failed', text: 'Unknown model: nope' },
     ]);
     for (const turn of turns) expect(chatItemTurnSchema.parse(turn)).toEqual(turn);
+  });
+
+  it('carries a recap as a notice with its text, and leaves an interrupted turn interrupted', () => {
+    const [turn] = sessionChatItems(
+      toTurns([
+        user('u1', 'Go'),
+        user('i', '[Request interrupted by user]', '2026-10-21T09:01:00.000Z'),
+        {
+          type: 'system',
+          subtype: 'away_summary',
+          uuid: 's',
+          timestamp: '2026-10-21T09:04:00.000Z',
+          message: { role: 'system', content: 'Stopped half way.' },
+        },
+      ]),
+    );
+    expect(chatItemTurnSchema.safeParse(turn).success).toBe(true);
+    expect(turn?.status).toBe('interrupted');
+    expect(turn?.items.at(-1)).toMatchObject({
+      type: 'event',
+      event: 'notice',
+      text: 'Stopped half way.',
+    });
   });
 });

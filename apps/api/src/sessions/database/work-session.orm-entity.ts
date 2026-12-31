@@ -296,14 +296,14 @@ export class WorkSessionOrmEntity {
    * The pull requests the agent asked to be woken by (`SessionWatchedPull[]`),
    * folded from `pull.watched`; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   watchedPulls!: unknown;
 
   /**
    * The files the agent shared (`SessionSharedFile[]`), folded from
    * `file.shared`, the last 20; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   sharedFiles!: unknown;
 
   /**

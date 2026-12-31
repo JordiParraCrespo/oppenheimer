@@ -10,9 +10,9 @@ import {
 } from '../../domain/naming/session-name.policy';
 import { redactEntry } from '../../domain/transcript/session-transcript.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionTranscriptMapper } from '../../session-transcript.mapper';
 import { SESSION_CLOUD_CHAT_REPOSITORY, SESSION_TRANSCRIPT } from '../../sessions.di-tokens';
 import type { SessionTranscriptPort } from '../transcript/session-transcript.port';
+import { typedEntriesOf } from '../transcript/transcript-entries.factory';
 
 /** What the namer read of a conversation: how far it had gone, and the prompts to title it from. */
 export interface ConversationRead extends PromptsToTitle {
@@ -140,5 +140,5 @@ function titled(
 
 /** These transcript lines as entries, redacted, oldest first. */
 function entriesIn(lines: readonly string[]): SessionTranscriptEntry[] {
-  return SessionTranscriptMapper.toTypedEntries(lines).map((entry) => redactEntry(entry).entry);
+  return typedEntriesOf(lines).map((entry) => redactEntry(entry).entry);
 }

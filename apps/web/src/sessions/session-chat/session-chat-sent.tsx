@@ -9,11 +9,10 @@ export function SessionChatSent({ sent }: { sent: ChatSending }) {
   const { t } = useTranslation();
   const urls = useObjectUrls(sent.images);
   const named = sent.files - sent.images.length;
-  // Faded around the card: its rise ends at full opacity, holding its last frame.
+  // Faded around the bubble: its rise ends at full opacity, holding its last frame.
   return (
     <div className="opacity-60">
       <ChatUserMessage
-        tone="wash"
         aria-busy
         className="motion-safe:animate-appear"
         time={t('sessions.chat.sending')}

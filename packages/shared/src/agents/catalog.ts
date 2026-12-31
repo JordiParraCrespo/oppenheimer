@@ -67,7 +67,16 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // paste once they are a few hundred characters, and leaves them in its
     // prompt, unsent (2.1.358). The network can join the two writes, so the
     // chat brackets every message; a `/command` and a `!command` run the same.
-    input: BRACKETED_INPUT,
+    //
+    // Stopped before its first word, it takes the message back into its
+    // prompt, which the next one would be sent joined to. Ctrl+U takes the
+    // line up to the cursor, or the break before it, and the cursor is left at
+    // the end: 32 emptied one line, three, and one wrapped over four rows, and
+    // do nothing to an empty prompt (watched, 2.1.358).
+    input: Object.freeze({
+      ...BRACKETED_INPUT,
+      clear: Object.freeze({ keys: '\u0015'.repeat(32), settleMs: 100 }),
+    }),
     loginTargets: Object.freeze([
       Object.freeze({ host: 'claude.ai' }),
       Object.freeze({ host: 'console.anthropic.com' }),
@@ -295,7 +304,7 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'opencode',
     label: 'OpenCode',
     command: 'opencode',
-    input: TYPED_INPUT,
+    input: Object.freeze({ ...TYPED_INPUT, stopAgainMs: 200 }),
     // OpenCode is not one vendor: `opencode auth login` signs in to whichever
     // provider is picked, so it prints OpenCode Zen's own login or that
     // provider's — Anthropic's, OpenAI's, or GitHub Copilot's device flow.
@@ -394,7 +403,15 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // xAI's Grok Build CLI (`@xai-official/grok`, or `x.ai/cli/install.sh`),
     // whose binary is `grok`.
     command: 'grok',
-    input: TYPED_INPUT,
+    // Escape only answers "Press Ctrl+c to cancel the turn", so its stop is
+    // Ctrl+C, which at rest does no more than clear the prompt (1.0.122,
+    // watched). Stopped before its first word it puts the message back in the
+    // prompt; Ctrl+U empties it whole, several lines too.
+    input: Object.freeze({
+      ...TYPED_INPUT,
+      stop: '\u0003',
+      clear: Object.freeze({ keys: '\u0015', settleMs: 100 }),
+    }),
     // `grok login` signs in through `accounts.x.ai/sign-in`, and `--oauth`
     // through `auth.x.ai`: the two hosts grok 1.0.41 carries for a login.
     // `grok.com` and `console.x.ai` are what it links for a subscription or an
@@ -514,6 +531,22 @@ export function isCodingAgentId(value: unknown): value is CodingAgentId {
  */
 export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
+}
+
+/** The keys that stop `agent`'s turn; Escape for one the catalog does not know. */
+export function stopOf(agent: string): string {
+  const input = isCodingAgentId(agent) ? CODING_AGENTS[agent].input : undefined;
+  return (input ?? TYPED_INPUT).stop;
+}
+
+/** How long after the first `agent` takes the second key that stops it (`CodingAgentInput.stopAgainMs`). */
+export function stopAgainMsOf(agent: string): number | undefined {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopAgainMs : undefined;
+}
+
+/** How long after one the key that stops `agent` would quit it (`CodingAgentInput.stopQuitsMs`). */
+export function stopQuitsMsOf(agent: string): number | undefined {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.stopQuitsMs : undefined;
 }
 
 /** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */

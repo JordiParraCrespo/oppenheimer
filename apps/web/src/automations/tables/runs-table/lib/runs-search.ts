@@ -1,4 +1,5 @@
 import { addDays, searchPage, searchText } from '@oppenheimer/frontend-web';
+import { lastCalendarDaysOf } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 
 /** The Runs tab's status pills, in the frames' order. */
@@ -38,16 +39,9 @@ export function runDaysOf(range: RunRange, today: string): { from: string; to: s
   return { from: addDays(to, -(days - 1)), to };
 }
 
-const DAY_MS = 86_400_000;
-
 /** A picked period, in order; past its longest, it keeps its last days. */
 export function clampedRunDays(from: string, to: string): { from: string; to: string } {
-  const [first, last] = from <= to ? [from, to] : [to, from];
-  const days =
-    Math.round((Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / DAY_MS) + 1;
-  return days > RUN_PICKED_MAX_DAYS
-    ? { from: addDays(last, -(RUN_PICKED_MAX_DAYS - 1)), to: last }
-    : { from: first, to: last };
+  return lastCalendarDaysOf(from, to, RUN_PICKED_MAX_DAYS);
 }
 
 /** A calendar day that exists, or nothing. */

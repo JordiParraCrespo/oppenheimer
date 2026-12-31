@@ -8,10 +8,10 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
-import { PlanEventMapper } from '../plan-event.mapper';
-import { SUMMARY_COLUMNS, TaskMapper } from '../task.mapper';
 import { TaskResource } from '../tasks.resource';
+import { PlanEventMapper } from './plan-event.mapper';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
+import { SUMMARY_COLUMNS, TaskMapper } from './task.mapper';
 import { TaskOrmEntity } from './task.orm-entity';
 import type {
   TaskAttachOutcome,

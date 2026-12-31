@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
@@ -14,7 +14,6 @@ import { InstallationClaimResolver } from '../../../application/installations/in
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubErrors } from '../../../domain/github.errors';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import { GithubInstallationMapper } from '../../../github-installation.mapper';
 import type {
   GithubAppPort,
   GithubInstallationClaim,
@@ -22,6 +21,9 @@ import type {
 } from '../../../infrastructure/github-app.port';
 import { ConnectInstallationCommand } from '../connect-installation.command';
 import { ConnectInstallationCommandHandler } from '../connect-installation.command-handler';
+
+const NOW = new Date('2026-12-30T10:00:00Z');
+const EARLIER = new Date('2026-12-29T10:00:00Z');
 
 /**
  * Three things are asserted here, and they fail independently: the install
@@ -73,6 +75,7 @@ interface Rows {
 const STATE = 'the-install-state-nonce';
 
 function build(rows: Rows = {}) {
+  const clock = new FakeClock(Time.fromDate(NOW));
   const installations = {
     insert: vi.fn().mockImplementation(() => {
       if (rows.insertFails) return Promise.reject(rows.insertFails);
@@ -130,12 +133,12 @@ function build(rows: Rows = {}) {
 
   const handler = new ConnectInstallationCommandHandler(
     githubInstallationRepositoryFake(installations),
-    new GithubInstallationMapper(),
     installState,
     new InstallationClaimResolver(githubAppFake(github), githubUserGrantResolverFake(userGrants)),
+    clock,
   );
 
-  return { handler, installations, github, cache, userGrants };
+  return { handler, installations, github, cache, userGrants, clock };
 }
 
 function command(overrides: Partial<ConnectInstallationCommand> = {}) {
@@ -150,15 +153,18 @@ function command(overrides: Partial<ConnectInstallationCommand> = {}) {
 }
 
 function connected(organizationId: string, suspendedAt: Date | null = null) {
-  return GithubInstallationEntity.connect({
-    organizationId,
-    githubInstallationId: CLAIM.githubInstallationId,
-    accountLogin: 'acme-labs',
-    accountType: 'Organization',
-    repositorySelection: 'all',
-    installedByUserId: 'someone',
-    suspendedAt,
-  });
+  return GithubInstallationEntity.connect(
+    {
+      organizationId,
+      githubInstallationId: CLAIM.githubInstallationId,
+      accountLogin: 'acme-labs',
+      accountType: 'Organization',
+      repositorySelection: 'all',
+      installedByUserId: 'someone',
+      suspendedAt,
+    },
+    EARLIER,
+  );
 }
 
 describe('the install state', () => {
@@ -211,7 +217,11 @@ describe('the claim proof', () => {
     expect(short.installations.insert).not.toHaveBeenCalled();
   });
 
-  it('records what GitHub says, not what the request body said', async () => {
+  it('records what GitHub says, not what the request body said, and dates the row by the answer', async () => {
+    subject.github.readInstallation.mockImplementation(async () => {
+      subject.clock.advance(Duration.minutes(1));
+      return CLAIM;
+    });
     const id = await subject.handler.execute(command());
 
     expect(subject.github.listUserInstallations).toHaveBeenCalledWith('the-oauth-code');
@@ -221,6 +231,8 @@ describe('the claim proof', () => {
     // Only the id was ever the caller's to name; the rest is GitHub's answer.
     expect(inserted.accountLogin).toBe('acme-labs');
     expect(inserted.repositorySelection).toBe('selected');
+    const answeredAt = new Date('2026-12-30T10:01:00Z');
+    expect(inserted).toMatchObject({ createdAt: answeredAt, updatedAt: answeredAt });
   });
 
   it('refuses an installation GitHub does not list for the caller', async () => {
@@ -257,7 +269,7 @@ describe('the claim proof: control of the installation’s account', () => {
   /** Each place a proven claim can land: a new row, a live row here, a disconnected row here. */
   const landings = (): [string, Pick<Rows, 'live' | 'disconnected'>][] => {
     const disconnected = connected('org-acme');
-    disconnected.disconnect();
+    disconnected.disconnect(EARLIER);
     return [
       ['a new connect', {}],
       ['a refresh of this workspace’s live row', { live: connected('org-acme') }],
@@ -363,20 +375,38 @@ describe('which row the claim lands on', () => {
 
   it('revives this workspace’s own disconnected row', async () => {
     const existing = connected('org-acme');
-    existing.disconnect();
+    existing.disconnect(EARLIER);
     const subject = build({ disconnected: existing });
 
     const id = await subject.handler.execute(command());
 
     expect(id).toBe(existing.id);
-    expect(existing.deletedAt).toBeNull();
+    expect(existing).toMatchObject({ deletedAt: null, updatedAt: NOW });
     expect(subject.installations.insert).not.toHaveBeenCalled();
     expect(subject.installations.saveReconnect).toHaveBeenCalledTimes(1);
   });
 
+  // What breaks this: a suspension that came while GitHub was asked overwritten by the older claim.
+  it('saves a claim as of before GitHub was asked, and dates the row by the answer', async () => {
+    const existing = connected('org-acme');
+    const subject = build({ live: existing });
+    subject.github.readInstallation.mockImplementation(async () => {
+      subject.clock.advance(Duration.minutes(1));
+      return CLAIM;
+    });
+
+    await subject.handler.execute(command());
+
+    expect(subject.installations.saveReconnect).toHaveBeenCalledWith(existing, {
+      from: 'live',
+      askedAt: NOW,
+    });
+    expect(existing.updatedAt).toEqual(new Date('2026-12-30T10:01:00Z'));
+  });
+
   it('refreshes the live row when another reconnect revived it first', async () => {
     const existing = connected('org-acme');
-    existing.disconnect();
+    existing.disconnect(EARLIER);
     const revived = connected('org-acme');
     const subject = build({ disconnected: existing });
     subject.installations.saveReconnect.mockResolvedValueOnce(false);
@@ -385,6 +415,7 @@ describe('which row the claim lands on', () => {
       .mockResolvedValueOnce(Some(revived));
 
     await expect(subject.handler.execute(command())).resolves.toBe(revived.id);
+    expect(revived.updatedAt).toEqual(NOW);
 
     expect(subject.installations.saveReconnect.mock.calls.map(([, { from }]) => from)).toEqual([
       'disconnected',

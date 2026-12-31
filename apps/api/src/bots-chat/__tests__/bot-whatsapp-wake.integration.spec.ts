@@ -5,13 +5,13 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
 import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
@@ -19,20 +19,20 @@ import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake
 import { BotWhatsappContactWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-contact-wake.domain-event-handler';
 import { BotWhatsappWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-wake.domain-event-handler';
 import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
-import { BotConversationMapper } from '../bot-conversation.mapper';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import type { WakeOnWhatsappCommand } from '../commands/wake-on-whatsapp/wake-on-whatsapp.command';
 import { WakeOnWhatsappCommandHandler } from '../commands/wake-on-whatsapp/wake-on-whatsapp.command-handler';
 import type { WakeOnWhatsappContactCommand } from '../commands/wake-on-whatsapp-contact/wake-on-whatsapp-contact.command';
 import { WakeOnWhatsappContactCommandHandler } from '../commands/wake-on-whatsapp-contact/wake-on-whatsapp-contact.command-handler';
+import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
+import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
+import { BotLoopMapper } from '../database/bot-loop.mapper';
 import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotMessageRepository } from '../database/bot-message.repository';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import {
@@ -54,7 +54,7 @@ import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
  * queued at once with the marker its run replaces with the note's words; and
  * nothing for a bot the number's owner did not make. The schema is the
  * migrations'. Hearing the note when the turn runs is
- * `bot-whatsapp-voice-note.resolver.spec.ts`.
+ * `bot-opening-media.resolver.spec.ts`.
  */
 describe('waking a bot on WhatsApp (integration)', () => {
   let dataSource: DataSource;

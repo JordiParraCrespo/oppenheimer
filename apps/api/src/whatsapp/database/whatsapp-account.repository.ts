@@ -7,7 +7,7 @@ import { Repository } from 'typeorm';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WHATSAPP_OWNER_CODE_ATTEMPTS } from '../domain/whatsapp-owner-code.policy';
 import { WhatsappResource } from '../whatsapp.resource';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
+import { WhatsappAccountMapper } from './whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from './whatsapp-account.orm-entity';
 import type { WhatsappAccountRepositoryPort } from './whatsapp-account.repository.port';
 

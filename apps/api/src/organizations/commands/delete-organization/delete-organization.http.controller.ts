@@ -1,7 +1,7 @@
 import { Controller, Delete, Param, ParseUUIDPipe, Req, UseGuards, Version } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -34,6 +34,11 @@ export class DeleteOrganizationHttpController {
       'Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.',
   })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'It still holds sessions; nothing was deleted',
+    code: 'ORG_017',
+  })
   remove(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

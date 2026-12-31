@@ -1,29 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
-import { ApiTokenMapper } from '../api-tokens.mapper';
 import { RevokeApiTokenCommand } from '../commands/revoke-api-token/revoke-api-token.command';
 import { RevokeApiTokenCommandHandler } from '../commands/revoke-api-token/revoke-api-token.command-handler';
 import { ApiTokenOrmEntity } from '../database/api-token.orm-entity';
 import { ApiTokenRepository } from '../database/api-token.repository';
+import { ApiTokenMapper } from '../database/api-tokens.mapper';
 import { OrganizationMembershipRepository } from '../database/organization-membership.repository';
+import { ApiTokenEntity } from '../domain/api-token.entity';
 
 /**
  * Revoking one token, on the real repository and Postgres, with another write
- * to its row landing between the command's read and its own; and the
- * memberships a mint is checked against. That a revoked token stops
- * authenticating, and the bulk revocations, are `api-tokens.integration.spec.ts`.
+ * to its row landing between the command's read and its own; the memberships a
+ * mint is checked against, and the times a minted token's row holds. That a
+ * revoked token stops authenticating, and the bulk revocations, are
+ * `api-tokens.integration.spec.ts`.
  */
 describe('revoking an API token (integration)', () => {
   const READ = /FROM "api_token"/;
   const MINTED = new Date('2026-11-01T10:00:00.000Z');
   const USED = new Date('2026-11-02T10:00:00.000Z');
+  const REVOKED = Time.fromDate(new Date('2026-11-03T10:00:00.000Z'));
 
   let writes: InterleavedWrites;
   let ownerId: string;
   let tokenId: string;
+  let clock: FakeClock;
 
   beforeAll(async () => {
     writes = await InterleavedWrites.open([ApiTokenOrmEntity, MemberOrmEntity]);
@@ -34,6 +39,7 @@ describe('revoking an API token (integration)', () => {
   });
 
   beforeEach(async () => {
+    clock = new FakeClock(REVOKED);
     ownerId = await seedUser();
     tokenId = randomUUID();
     await writes.rival.query(
@@ -61,7 +67,7 @@ describe('revoking an API token (integration)', () => {
     );
 
   const revokeOn = (on: DataSource, props: { userId?: string; tokenId?: string } = {}) =>
-    new RevokeApiTokenCommandHandler(repositoryOn(on)).execute(
+    new RevokeApiTokenCommandHandler(repositoryOn(on), clock).execute(
       new RevokeApiTokenCommand({ userId: ownerId, tokenId, ...props }),
     );
 
@@ -83,32 +89,30 @@ describe('revoking an API token (integration)', () => {
       write: () => repositoryOn(writes.rival).touchLastUsedAt(tokenId, USED),
     });
 
-    expect(await row()).toEqual({ revokedAt: expect.any(Date), lastUsedAt: USED });
+    expect(await row()).toEqual({ revokedAt: REVOKED.toDate(), lastUsedAt: USED });
   });
 
   it('is announced once, under its first time, when two requests revoke at once', async () => {
-    let first: Date | null = null;
-
     await writes.during(() => revokeOn(writes.subject), {
       after: READ,
       write: async () => {
+        clock.advance(Duration.seconds(1));
         await revokeOn(writes.rival);
-        first = (await row()).revokedAt;
+        clock.advance(Duration.seconds(1));
       },
     });
 
-    expect(first).toBeInstanceOf(Date);
-    expect((await row()).revokedAt).toEqual(first);
+    expect((await row()).revokedAt).toEqual(REVOKED.add(Duration.seconds(1)).toDate());
     expect(await writes.eventsOf(tokenId)).toEqual(['ApiTokenRevokedDomainEvent']);
   });
 
   it('answers a repeated revoke, and changes nothing', async () => {
     await revokeOn(writes.subject);
-    const before = await row();
+    clock.advance(Duration.days(1));
 
     await expect(revokeOn(writes.subject)).resolves.toBe(tokenId);
 
-    expect(await row()).toEqual(before);
+    expect(await row()).toEqual({ revokedAt: REVOKED.toDate(), lastUsedAt: MINTED });
     expect(await writes.eventsOf(tokenId)).toHaveLength(1);
   });
 
@@ -134,6 +138,24 @@ describe('revoking an API token (integration)', () => {
     });
 
     expect((await row()).revokedAt).toBeNull();
+  });
+
+  // Breaks when the row's times are the database's: a token then says it was
+  // created at another moment than the one its lifetime is counted from.
+  it('stores a minted token as created at the instant it was issued', async () => {
+    const { token } = ApiTokenEntity.issue({
+      userId: ownerId,
+      name: 'ci',
+      scopes: ['tokens:read'],
+      now: MINTED,
+    });
+    await repositoryOn(writes.subject).insertWithinLimit(token, 50, MINTED);
+
+    const [stored] = await writes.rival.query(
+      `SELECT "createdAt", "updatedAt", "issuedAt" FROM "api_token" WHERE "id" = $1`,
+      [token.id],
+    );
+    expect(stored).toEqual({ createdAt: MINTED, updatedAt: MINTED, issuedAt: MINTED });
   });
 
   it('checks a mint against the organizations of its own account only', async () => {

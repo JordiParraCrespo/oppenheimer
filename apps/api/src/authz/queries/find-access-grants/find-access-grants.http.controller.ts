@@ -8,10 +8,10 @@ import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
-import { AccessGrantMapper } from '../../authz.mapper';
 import { CurrentAccessScope } from '../../decorators/current-access-scope.decorator';
 import type { AccessGrantEntity } from '../../domain/access-grant.entity';
 import { PaginatedAccessGrantsResponseDto } from '../../dtos/access-grant.response.dto';
+import { AccessGrantResponseMapper } from '../../dtos/authz-response.mapper';
 import { AccessScopeInterceptor } from '../../interceptors/access-scope.interceptor';
 import { FindAccessGrantsQuery } from './find-access-grants.query';
 import { FindAccessGrantsRequest } from './find-access-grants.request.dto';
@@ -30,7 +30,7 @@ import { FindAccessGrantsRequest } from './find-access-grants.request.dto';
 export class FindAccessGrantsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AccessGrantMapper,
+    private readonly mapper: AccessGrantResponseMapper,
   ) {}
 
   @Get()

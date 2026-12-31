@@ -1,3 +1,4 @@
+import { useUnsavedInput } from '@oppenheimer/frontend-core/react';
 import { SESSION_FILE_MAX_BYTES, sessionFileOffered } from '@oppenheimer/shared/protocol';
 import { useState } from 'react';
 import type { FileRefusal } from '../lib/session-files';
@@ -14,11 +15,15 @@ export interface HeldFile {
  * goes through `hold` and one rule, `sessionFileOffered`, shared with the
  * running session's terminal: an image, a PDF or text, or no type at all (a
  * pasted screenshot often has none; the API judges the bytes). A file is
- * refused for that, for size or for count, never silently dropped.
+ * refused for that, for size or for count, never silently dropped. `initial`
+ * is what it opens with.
  */
-export function useHeldFiles(max: number) {
-  const [files, setFiles] = useState<HeldFile[]>([]);
+export function useHeldFiles(max: number, initial: readonly HeldFile[] = []) {
+  const [files, setFiles] = useState<HeldFile[]>(() => [...initial]);
   const [refusal, setRefusal] = useState<FileRefusal | null>(null);
+
+  // The words beside them come back after a switch of account; the files would not, so it asks first.
+  useUnsavedInput(files.length > 0);
 
   function hold(incoming: File[]) {
     const accepted: HeldFile[] = [];

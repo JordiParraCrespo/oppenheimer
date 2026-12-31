@@ -37,6 +37,7 @@
       "agent": {
         "label": "Iniciar {{agent}}",
         "doing": "Lanzando en tmux…",
+        "coming": "Iniciando {{agent}}…",
         "doingCloud": "Iniciando en la nube…",
         "done": "Listo",
         "shell": "Iniciar shell"
@@ -459,7 +460,6 @@
     "inviteSubmit": "Invitar",
     "inviting": "Invitando…",
     "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-    "live": "Compartida",
     "generalAccess": "Acceso general",
     "audiencesShort": {
       "people": "Solo invitados",
@@ -535,7 +535,7 @@
     },
     "loading": {
       "title": "Cargando la conversación",
-      "lead": "El historial del agente está llegando desde el host."
+      "sendLater": "Aún no se ha enviado: el chat todavía no está listo. Tu mensaje se conserva; envíalo cuando lo esté."
     },
     "empty": {
       "title": "Todavía no se ha dicho nada",
@@ -597,8 +597,10 @@
     "tasks_one": "{{done}} de {{count}} tarea hecha",
     "tasks_other": "{{done}} de {{count}} tareas hechas",
     "tasks_many": "{{done}} de {{count}} tareas hechas",
+    "recap": "Resumen:",
     "notice": {
       "interrupted": "Detuviste este turno",
+      "cut": "Este turno se cortó",
       "compacted": "Contexto compactado",
       "model": "Modelo cambiado a <model>{{model}}</model>"
     },
@@ -606,6 +608,7 @@
       "completed": "Tarea en segundo plano terminada",
       "failed": "Tarea en segundo plano fallida",
       "killed": "Tarea en segundo plano detenida",
+      "stopped": "Tarea en segundo plano sin terminar",
       "unknown": "Tarea en segundo plano finalizada"
     },
     "verb": {
@@ -682,7 +685,17 @@
     "question": {
       "waiting": "Esperando tu respuesta",
       "dismissed": "Descartaste las preguntas",
-      "noAnswer": "No se pudo leer la respuesta"
+      "noAnswer": "No se pudo leer la respuesta",
+      "closed": "La pregunta no se abrió. Borra el texto sin enviar que hay en el terminal y vuelve a intentarlo.",
+      "lost": "El agente no recibió la respuesta completa. Termínala en el terminal.",
+      "cramped": "En el terminal del agente no cabe esta respuesta entera, así que el chat no puede comprobarla. Responde en el terminal, acorta la respuesta o ensancha la ventana."
+    },
+    "stopNotHeard": "Puede que no haya llegado al agente: su terminal no respondía. Vuelve a intentarlo.",
+    "terminalWait": {
+      "title": "{{agent}} te está esperando",
+      "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+      "open": "Abrir Terminal",
+      "dismiss": "Seguir escribiendo aquí"
     },
     "permission": {
       "command": "¿Ejecutar este comando?",
@@ -695,14 +708,17 @@
       "deny": "Denegar",
       "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
       "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+      "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
       "withNote": "Denegar con una nota",
       "note": "¿Qué debería hacer {{agent}} en su lugar?",
       "noteLabel": "Tu nota para {{agent}}",
       "noteHint": "Enter para enviar · Esc para volver",
       "sendNote": "Denegar y enviar",
       "back": "Volver",
+      "opening": "Respondiendo…",
       "allowed": "Permitido · {{agent}} sigue",
       "denied": "Denegado · {{agent}} se detiene aquí",
+      "declined": "Denegado · {{agent}} continúa",
       "caution": "Revísalo bien: puede borrar o sobrescribir trabajo",
       "truncated": "El resto de este cambio es más largo de lo que muestra el chat"
     },
@@ -741,10 +757,6 @@
       "previous": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
       "close": "Cerrar búsqueda"
-    },
-    "navigator": {
-      "label": "Mensajes de este chat",
-      "working": "Trabajando en ello"
     },
     "feedback": {
       "label": "Comentario redactado",

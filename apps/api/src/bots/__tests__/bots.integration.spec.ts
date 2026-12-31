@@ -5,34 +5,37 @@ import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
 import { NewBotProviderResolver } from '../application/model-access/new-bot-provider.resolver';
-import { BotMapper } from '../bot.mapper';
-import { BotDocumentMapper } from '../bot-document.mapper';
-import { BotGroupMapper } from '../bot-group.mapper';
-import { BotMemoryFactMapper } from '../bot-memory-fact.mapper';
-import { BotSkillMapper } from '../bot-skill.mapper';
 import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
 import { CreateBotCommandHandler } from '../commands/create-bot/create-bot.command-handler';
 import { DeleteBotCommand } from '../commands/delete-bot/delete-bot.command';
 import { DeleteBotCommandHandler } from '../commands/delete-bot/delete-bot.command-handler';
 import { DeleteModelProviderCredentialCommand } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command';
 import { DeleteModelProviderCredentialCommandHandler } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command-handler';
+import { BotMapper } from '../database/bot.mapper';
 import { BotOrmEntity } from '../database/bot.orm-entity';
 import { BotRepository } from '../database/bot.repository';
+import { BotDocumentMapper } from '../database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from '../database/bot-document-revision.orm-entity';
+import { BotGroupMapper } from '../database/bot-group.mapper';
 import { BotGroupOrmEntity } from '../database/bot-group.orm-entity';
 import { BotGroupRepository } from '../database/bot-group.repository';
+import { BotMemoryFactMapper } from '../database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository';
+import { BotSkillMapper } from '../database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from '../database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
+import { PersonMemoryMapper } from '../database/person-memory.mapper';
 import { PersonMemoryOrmEntity } from '../database/person-memory.orm-entity';
 import { PersonMemoryRepository } from '../database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from '../database/utility-model-settings.orm-entity';
@@ -44,8 +47,6 @@ import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
-import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
-import { PersonMemoryMapper } from '../person-memory.mapper';
 import { botRepositoryFake, providerKeySealerFake } from './bots-ports.spec-support';
 
 /**
@@ -805,6 +806,16 @@ describe('bots (integration)', () => {
 
     await dataSource.query(`UPDATE whatsapp_account SET "answeringBotId" = NULL`);
     expect(await deleting(onWhatsapp)).toBe(onWhatsapp.id);
+  });
+
+  it('refuses to delete a bot that answers in an allowed WhatsApp chat: BOTS_043', async () => {
+    const { botId } = await allowWhatsappChat(dataSource, { userId, organizationId });
+    const remove = new DeleteBotCommandHandler(new BotLookupResolver(bots), bots);
+
+    await expect(
+      remove.execute(new DeleteBotCommand({ scope: scope(), botId })),
+    ).rejects.toMatchObject({ code: 'BOTS_043' });
+    expect((await bots.findOneById(scope(), botId)).isSome()).toBe(true);
   });
 
   describe('skills', () => {

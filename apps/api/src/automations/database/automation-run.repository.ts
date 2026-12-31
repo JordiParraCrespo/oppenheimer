@@ -12,7 +12,6 @@ import {
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
 import type {
   AutomationRunDigest,
@@ -21,6 +20,7 @@ import type {
   RunReadModel,
 } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { AutomationRunMapper } from './automation-run.mapper';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
   AutomationRunDayCount,
@@ -158,8 +158,8 @@ export async function insertRunWithin(
     `INSERT INTO "automation_run"
        ("id", "organizationId", "automationId", "revisionId", "triggerId", "cause", "causeKey",
         "causeSummary", "inboundEventId", "scheduledFor", "outcome", "skipReason",
-        "availableAt", "attempts", "requestedByUserId", "webhookPayload")
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+        "availableAt", "attempts", "requestedByUserId", "webhookPayload", "createdAt", "updatedAt")
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
      ON CONFLICT ("automationId", "causeKey") DO NOTHING
      RETURNING "id"`,
     [
@@ -179,6 +179,8 @@ export async function insertRunWithin(
       record.attempts,
       record.requestedByUserId,
       record.webhookPayload,
+      record.createdAt,
+      record.updatedAt,
     ],
   );
   if (inserted.length === 0) return false;
@@ -384,20 +386,24 @@ export class AutomationRunRepository
     return existing[0]?.id ?? run.id;
   }
 
-  async restageStalled(staleBefore: Date, batch: number): Promise<number> {
+  async restageStalled({
+    staleBefore,
+    now,
+    batch,
+  }: Parameters<AutomationRunRepositoryPort['restageStalled']>[0]): Promise<number> {
     return this.outbox.transaction(async (manager) => {
       // IDX_automation_run_pending; SKIP LOCKED so replicas sweep disjoint rows.
       // Destructured: TypeORM answers an UPDATE with `[rows, affected]`, not the
       // rows (`PostgresQueryRunner.query`); the restage-stalled spec guards it.
       const [due]: [{ id: string; automationId: string; cause: string }[], number] =
         await manager.query(
-          `UPDATE "automation_run" r SET "availableAt" = now(), "updatedAt" = now()
+          `UPDATE "automation_run" r SET "availableAt" = $3, "updatedAt" = $3
            FROM (SELECT "id" FROM "automation_run"
                   WHERE "outcome" = 'pending' AND "availableAt" < $1
                   ORDER BY "availableAt" LIMIT $2 FOR UPDATE SKIP LOCKED) due
           WHERE r."id" = due."id"
           RETURNING r."id", r."automationId", r."cause"`,
-          [staleBefore, batch],
+          [staleBefore, batch, now],
         );
       await this.outbox.stageJobs(
         manager,
@@ -460,7 +466,7 @@ export class AutomationRunRepository
         `UPDATE "automation_run"
             SET "outcome" = $2, "skipReason" = $3, "availableAt" = $4, "attempts" = $5,
                 "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = COALESCE($8, "revisionId"), "botTurnId" = $9,
-                "updatedAt" = now()
+                "updatedAt" = $11
           WHERE "id" = $1 AND "outcome" = ANY($10)`,
         [
           record.id,
@@ -476,6 +482,7 @@ export class AutomationRunRepository
           // Another job may have settled the run first, and that stands, except
           // that a session that did start is recorded over a skip or an expiry.
           record.outcome === 'dispatched' ? ['pending', 'skipped', 'expired'] : ['pending'],
+          record.updatedAt,
         ],
       );
       if (affected === 0) return;
@@ -592,7 +599,7 @@ export class AutomationRunRepository
       // running, and a host's from a vendor while its claim is fresh, since its
       // session may be starting. The job that lost comes back.
       const [, affected]: [unknown[], number] = await manager.query(
-        `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = now()
+        `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = $2
           WHERE "id" = $1 AND "outcome" = 'pending'
             AND ("claimedAt" IS NULL OR "revisionId" = $3
               OR NOT EXISTS (SELECT 1 FROM "automation_revision" kept

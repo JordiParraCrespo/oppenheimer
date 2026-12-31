@@ -1,8 +1,8 @@
-import { FloatingChip } from '@oppenheimer/design-system-web';
+import { cn, FloatingChip } from '@oppenheimer/design-system-web';
 import { ChevronDown } from '@oppenheimer/design-system-web/icons';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChatScroll } from '../hooks/use-sent-glide';
+import { ChatPaneContext, ChatPlaceContext } from '../hooks/use-chat-pane';
 import { useStickToBottom } from './hooks/use-stick-to-bottom';
 
 /**
@@ -10,23 +10,36 @@ import { useStickToBottom } from './hooks/use-stick-to-bottom';
  * bottom, and when you scroll up to read, a round chevron floats over its
  * foot, just above the composer, to take you back (the Bots frame). Whether
  * you are at the bottom is its state alone: the transcript is its parent's
- * element, so scrolling redraws the button and nothing in the chat. The
- * transcript reaches the pane through `ChatScroll`, to glide a message you
- * send to its top (`useSentGlide`) in the room after it.
+ * element, so scrolling redraws the button and nothing in the chat. A message
+ * you send stays at the foot, over the composer, and the answer grows under
+ * it. The transcript reaches the pane through `ChatPaneContext`, and your
+ * messages' marks in its margin where you are through `ChatPlaceContext`.
+ * A `head` floats over its top: the messages start under it, a jump lands
+ * under it (`scroll-pt`), and what scrolls past it fades.
  */
-export function BotChatScroller({ children }: { children: ReactNode }) {
+export function BotChatScroller({ head, children }: { head?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
-  const { scroller, content, hold, atLatest, toLatest } = useStickToBottom();
-  const room = useRef<HTMLDivElement>(null);
+  const { scroller, content, jump, atLatest, toLatest } = useStickToBottom();
   return (
-    <ChatScroll value={{ scroller, room, hold }}>
+    <ChatPaneContext value={scroller}>
       {/* The gutter follows the chat's own width, as the box's does: narrow
-          beside a session, the page's 32px on its own. */}
-      <div className="@container relative flex min-h-0 flex-1 flex-col">
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 pt-6 pb-10 @2xl:px-8">
-          <div ref={content}>{children}</div>
-          <div ref={room} aria-hidden />
+          beside a session, the page's 32px on its own. A size container,
+          so the marks in the margin stand as tall as the pane. */}
+      <div className="@container-[size] relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scroller}
+          className={cn(
+            // `--chat-lead` is the room over the first message, which the marks stand clear of too.
+            'min-h-0 flex-1 overflow-y-auto px-3 pt-(--chat-lead) pb-4 [--chat-lead:--spacing(6)] @2xl:px-8',
+            head &&
+              'fade-under-head scroll-pt-32.5 [--chat-lead:--spacing(34)] max-md:[--chat-lead:--spacing(31)]',
+          )}
+        >
+          <div ref={content}>
+            <ChatPlaceContext value={{ atLatest, jump }}>{children}</ChatPlaceContext>
+          </div>
         </div>
+        {head}
         {atLatest ? null : (
           <FloatingChip
             variant="round"
@@ -39,6 +52,6 @@ export function BotChatScroller({ children }: { children: ReactNode }) {
           </FloatingChip>
         )}
       </div>
-    </ChatScroll>
+    </ChatPaneContext>
   );
 }

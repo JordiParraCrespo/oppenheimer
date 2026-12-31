@@ -80,8 +80,8 @@ func TestACodexSubagentsRolloutIsFollowedAsTheSessionsSubagent(t *testing.T) {
 
 // A subagent's line is sent the same, byte for byte, by every attachment,
 // however far into its file each starts sending, so the console holds it
-// once. Regression: Codex numbers a rollout's lines, and the subagent's
-// lines were numbered from where an attachment started (its tail of a long
+// once. Regression: a rollout's lines were numbered, and the subagent's
+// were numbered from where an attachment started (its tail of a long
 // file, or again after a batch the link refused), so a reconnect drew a
 // Codex subagent's steps twice.
 func TestACodexSubagentsLineReadsTheSameToEveryAttachment(t *testing.T) {

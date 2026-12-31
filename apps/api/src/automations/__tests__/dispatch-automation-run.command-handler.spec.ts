@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,8 @@ import {
 } from './automations-ports.spec-support';
 
 const ownerScope = emptyScope('user-1', 'org-1');
+const NOW = Time.fromDate(new Date('2026-12-30T10:00:00Z'));
+const LAUNCH_TAKES = Duration.minutes(2);
 
 /**
  * The dispatcher's seam with what a run starts: the
@@ -61,11 +63,15 @@ function automation(active = true) {
       ),
     ],
     active,
-    now: new Date(),
+    now: NOW.toDate(),
   });
 }
 
-function pendingRun(automationId: string, cause: 'manual' | 'schedule' = 'schedule') {
+function pendingRun(
+  automationId: string,
+  cause: 'manual' | 'schedule' = 'schedule',
+  firedAt = NOW,
+) {
   return AutomationRunEntity.fire(
     {
       organizationId: 'org-1',
@@ -79,7 +85,7 @@ function pendingRun(automationId: string, cause: 'manual' | 'schedule' = 'schedu
       scheduledFor: null,
       requestedByUserId: 'user-1',
     },
-    new Date(),
+    firedAt.toDate(),
   );
 }
 
@@ -102,6 +108,7 @@ function stubTarget(
 }
 
 function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stubTarget()) {
+  const clock = new FakeClock(NOW);
   const save = vi.fn(async () => undefined);
   const runs = automationRunRepositoryFake({
     findOneForSystem: vi.fn(async () => Some(run)),
@@ -131,18 +138,24 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
       // These runs fire on a schedule, so no event is ever looked up.
       inboundEventLookupFake(),
     ),
+    clock,
   );
-  const dispatch = () => handler.execute(new DispatchAutomationRunCommand({ runId: run.id }));
-  return { dispatch, target, save, saveForSystem };
+  const dispatch = () =>
+    handler.execute(
+      new DispatchAutomationRunCommand({ runId: run.id, metadata: { correlationId: 'job-corr' } }),
+    );
+  return { dispatch, target, save, saveForSystem, clock };
 }
 
 describe('dispatching a run through its target', () => {
   it('records the session the target launched, with what the target decided to launch', async () => {
     const entity = automation();
     const run = pendingRun(entity.id);
-    const { dispatch, target } = setup(entity, run);
+    const { dispatch, target, save } = setup(entity, run);
 
     await expect(dispatch()).resolves.toBe('dispatched');
+    // Its events stay traceable to the job that dispatched it.
+    expect(save).toHaveBeenCalledWith(run, 'job-corr');
 
     expect(target.launch).toHaveBeenCalledWith(
       expect.objectContaining({ run, automation: entity, scope: ownerScope }),
@@ -155,6 +168,43 @@ describe('dispatching a run through its target', () => {
     });
   });
 
+  // What breaks this: a launch that took minutes recorded as if it had started when it was decided.
+  it('dates a launch, and a refusal with its pause, by when the target answered', async () => {
+    const answered = NOW.add(LAUNCH_TAKES).toDate();
+    const started = automation();
+    const run = pendingRun(started.id);
+    const launching = setup(started, run);
+    vi.mocked(launching.target.launch).mockImplementation(async () => {
+      launching.clock.advance(LAUNCH_TAKES);
+      return { kind: 'session', sessionId: 'session-1' };
+    });
+    await launching.dispatch();
+    expect(run).toMatchObject({ dispatchedAt: answered, updatedAt: answered });
+
+    const entity = automation();
+    const refusedRun = pendingRun(entity.id);
+    const refusing = setup(entity, refusedRun);
+    vi.mocked(refusing.target.launch).mockImplementation(async () => {
+      refusing.clock.advance(LAUNCH_TAKES);
+      throw new AppError(HostErrors.NOT_FOUND);
+    });
+    await refusing.dispatch();
+    expect(refusedRun).toMatchObject({ outcome: 'skipped', updatedAt: answered });
+    expect(entity.pausedAt).toEqual(answered);
+  });
+
+  it('leaves a run whose turn is more than a second away to its own job', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    run.defer(NOW.add(Duration.milliseconds(1_001)).toDate(), NOW.toDate());
+    const { dispatch, target, clock } = setup(entity, run);
+    await expect(dispatch()).resolves.toBe('not-yet');
+    expect(target.launch).not.toHaveBeenCalled();
+
+    clock.advance(Duration.milliseconds(1));
+    await expect(dispatch()).resolves.toBe('dispatched');
+  });
+
   it('never asks the target about a run the shared guards turned away', async () => {
     const entity = automation(false);
     const run = pendingRun(entity.id);
@@ -163,13 +213,17 @@ describe('dispatching a run through its target', () => {
     await expect(dispatch()).resolves.toBe('paused');
 
     expect(target.decide).not.toHaveBeenCalled();
-    expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'paused' });
+    expect(run).toMatchObject({
+      outcome: 'skipped',
+      skipReason: 'paused',
+      updatedAt: NOW.toDate(),
+    });
   });
 
   // What breaks this: a guard weighed before what an earlier attempt launched.
   it('records what an earlier attempt launched before any guard, at the revision it launched', async () => {
     const entity = automation(false);
-    const run = pendingRun(entity.id);
+    const run = pendingRun(entity.id, 'schedule', NOW.subtract(Duration.minutes(5)));
     const { dispatch, target, save } = setup(
       entity,
       run,
@@ -190,7 +244,22 @@ describe('dispatching a run through its target', () => {
       outcome: 'dispatched',
       sessionId: 'session-earlier',
       revisionId: 'r-earlier',
+      dispatchedAt: NOW.toDate(),
+      updatedAt: NOW.toDate(),
     });
+  });
+
+  // What breaks this: a run too old to start left pending, which every sweep queues again.
+  it('expires a run too old to start, and launches nothing', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id, 'schedule', NOW.subtract(Duration.days(2)));
+    const { dispatch, target, save } = setup(entity, run);
+
+    await expect(dispatch()).resolves.toBe('expired');
+
+    expect(run).toMatchObject({ outcome: 'expired', updatedAt: NOW.toDate() });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(target.launch).not.toHaveBeenCalled();
   });
 
   // What breaks this: a paused automation's run reaching the target's launch, whatever recovery says.
@@ -229,7 +298,7 @@ describe('dispatching a run through its target', () => {
   it('keeps a deferral the target asks for, and launches nothing', async () => {
     const entity = automation();
     const run = pendingRun(entity.id);
-    const until = new Date(Date.now() + 60_000);
+    const until = NOW.add(Duration.minutes(1)).toDate();
     const { dispatch, target } = setup(
       entity,
       run,
@@ -239,7 +308,11 @@ describe('dispatching a run through its target', () => {
     await expect(dispatch()).resolves.toBe('deferred');
 
     expect(target.launch).not.toHaveBeenCalled();
-    expect(run).toMatchObject({ outcome: 'pending', availableAt: until });
+    expect(run).toMatchObject({
+      outcome: 'pending',
+      availableAt: until,
+      updatedAt: NOW.toDate(),
+    });
   });
 
   it('skips a run the target refused at launch, and pauses the automation when it would keep failing', async () => {

@@ -49,25 +49,40 @@ type ImageSource struct {
 // standard library reads or nothing fits. A screenshot the agent read stays
 // whole on the host; the chat shows what the link has room for.
 func PreviewImage(raw json.RawMessage, budget int) *ImageSource {
-	var source struct {
-		Type string `json:"type"`
-		Data string `json:"data"`
-	}
-	if json.Unmarshal(raw, &source) != nil || source.Type != "base64" || source.Data == "" {
+	encoded, ok := base64Of(raw)
+	if !ok {
 		return nil
 	}
-	data, err := base64.StdEncoding.DecodeString(source.Data)
+	data, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
 		return nil
 	}
 	return PreviewBytes(data, budget)
 }
 
+// base64Of is the base64 a transcript's image source holds; false for a source
+// that holds none (an address).
+func base64Of(raw json.RawMessage) (string, bool) {
+	var source struct {
+		Type string `json:"type"`
+		Data string `json:"data"`
+	}
+	if json.Unmarshal(raw, &source) != nil || source.Type != "base64" || source.Data == "" {
+		return "", false
+	}
+	return source.Data, true
+}
+
+// previewable is whether an image of this size is decoded at all.
+func previewable(config image.Config) bool {
+	return config.Width > 0 && config.Height > 0 && config.Width*config.Height <= previewDecodeMax
+}
+
 // PreviewBytes is PreviewImage over an image's own bytes: a file an agent
-// shares (`shared.go`) is read off the disk, not out of a transcript.
+// shares (`transcript/shared.go`) is read off the disk, not out of a transcript.
 func PreviewBytes(data []byte, budget int) *ImageSource {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width*config.Height > previewDecodeMax {
+	if err != nil || !previewable(config) {
 		return nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))

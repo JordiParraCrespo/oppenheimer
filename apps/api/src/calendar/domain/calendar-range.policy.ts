@@ -1,14 +1,9 @@
 import { CALENDAR_RANGE_MAX_DAYS } from '@oppenheimer/shared';
-import { calendarDaysBetween } from '@oppenheimer/shared/time';
-
-/** Days from `from` to `to`, both `YYYY-MM-DD`, both included. */
-export function daysInRange(from: string, to: string): number {
-  return calendarDaysBetween(from, to) + 1;
-}
+import { calendarDaysCovered } from '@oppenheimer/shared/time';
 
 /** Whether one read may cover the range: forwards, and no wider than a month view needs. */
 export function isReadableRange(from: string, to: string): boolean {
-  const days = daysInRange(from, to);
+  const days = calendarDaysCovered(from, to);
   return days >= 1 && days <= CALENDAR_RANGE_MAX_DAYS;
 }
 

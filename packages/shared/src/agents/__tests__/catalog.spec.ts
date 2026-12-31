@@ -4,11 +4,13 @@ import {
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
+  clearOf,
   defaultModelFor,
   effortFor,
   effortLevelFor,
   isCodingAgentId,
   SESSION_PERMISSIONS,
+  stopOf,
 } from '../catalog.js';
 import { AGENT_HOST_SETUP } from '../host-setup.js';
 import { loginUrlPattern } from '../login.js';
@@ -62,6 +64,25 @@ describe('coding agent catalog', () => {
       expect(keys, JSON.stringify(moves)).not.toContain(moves);
     }
     expect(keys.split('\u001bd').join('')).not.toContain('\u001b');
+  });
+
+  // What breaks this: Grok answers Escape with "Press Ctrl+c to cancel the
+  // turn" and works on, and Hermes, which does nothing on it in a turn.
+  it('stops Grok and Hermes with Ctrl+C, and the others with Escape', () => {
+    expect(stopOf('grok')).toBe('\u0003');
+    expect(stopOf('hermes')).toBe('\u0003');
+    for (const agent of ['claude-code', 'codex', 'opencode', 'qwen', 'no-agent']) {
+      expect(stopOf(agent), agent).toBe('\u001b');
+    }
+  });
+
+  // What breaks this: Grok or Claude Code putting back a stopped message, which
+  // the next one is then sent joined to.
+  it('empties the prompt of the agents that put a stopped message back', () => {
+    for (const agent of ['claude-code', 'grok', 'qwen']) {
+      expect(clearOf(agent), agent).toBeDefined();
+    }
+    expect(clearOf('codex')).toBeUndefined();
   });
 
   it('starts Qwen Code interactive with its task in one word, and reopens it by id once saved', () => {

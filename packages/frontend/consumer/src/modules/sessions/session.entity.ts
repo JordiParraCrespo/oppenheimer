@@ -16,6 +16,7 @@ import {
 import type { SessionAgentId, SessionPlace } from '@oppenheimer/shared/schemas/session';
 import type { SessionAgentReport } from '@oppenheimer/shared/schemas/session-agent-report';
 import type { SessionDecision } from '@oppenheimer/shared/schemas/session-decision';
+import type { SessionHostReadState } from '@oppenheimer/shared/schemas/session-host-read';
 import type {
   OpenedSessionWindowResponse,
   SessionTerminalWindow,
@@ -153,7 +154,7 @@ export interface SessionPort {
  * nothing (no link now, or a runner that cannot list them).
  */
 export interface SessionPorts {
-  state: 'listed' | 'host_offline' | 'not_supported';
+  state: SessionHostReadState;
   ports: SessionPort[];
 }
 
@@ -486,7 +487,7 @@ export class SessionEntity {
 
   /**
    * `repo · branch` for the status line, with a count when there are more; the
-   * folder's path for a folder session (`folderLabel` shortens it under home);
+   * folder's path for a folder session (shortened under home where it is drawn);
    * the repository and, once it pushed one, the vendor's branch for a cloud one.
    */
   get scopeLabel(): string | null {

@@ -16,14 +16,15 @@ import {
 } from './sessions-filter-menu';
 
 /**
- * The sidebar's head. The filters and the settled query are the section's
- * state, because the list below is what they narrow; the half-typed query is
- * the search box's own. It draws under the sidebar's Suspense boundary, so
- * the count and the filter menu's options are always the answered ones. The
- * count is the sessions the list below draws, pinned ones included.
+ * The sidebar's head. The filters and the settled query are the state of
+ * `SessionsSidebarBody`, because the list below is what they narrow; the
+ * half-typed query is the search box's own. It draws under the sidebar's
+ * Suspense boundary, so the count and the filter menu's options are always the
+ * answered ones. The count is the sessions the list below draws, pinned ones
+ * included.
  * While rows are picked, `selectionBar` takes the Sessions line's place.
  * Projects are edited in Plan's Projects view; the filter menu only starts a
- * new one (`onNewProject`), the dialog being the section's.
+ * new one (`onNewProject`), in the console's own dialog.
  * The Sessions label folds the list away (`open`), and the search and the
  * chips with it, since they narrow nothing while it is folded. The settled
  * query comes back down as the field's `value`, so the box a fold remounts

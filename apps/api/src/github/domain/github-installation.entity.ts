@@ -73,9 +73,11 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
   }
 
   /** Claim an installation for a workspace, with a generated id. */
-  static connect(props: ConnectInstallationProps): GithubInstallationEntity {
+  static connect(props: ConnectInstallationProps, now: Date): GithubInstallationEntity {
     const installation = new GithubInstallationEntity({
       id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
       props: {
         organizationId: props.organizationId,
         githubInstallationId: props.githubInstallationId,
@@ -135,7 +137,7 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
    * arrives with the same `githubInstallationId`, so this workspace's row is
    * revived rather than duplicated.
    */
-  reconnect(props: RefreshInstallationProps): void {
+  reconnect(props: RefreshInstallationProps, now: Date): void {
     const wasDisconnected = this.props.deletedAt !== null;
     this.props.accountLogin = props.accountLogin;
     this.props.accountType = props.accountType;
@@ -143,29 +145,15 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
     this.props.installedByUserId = props.installedByUserId;
     this.props.suspendedAt = props.suspendedAt;
     this.props.deletedAt = null;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
     if (wasDisconnected) this.raiseConnected();
   }
 
   /** The workspace gave the installation up. GitHub keeps its own copy. */
-  disconnect(at: Date = new Date()): void {
-    this.props.deletedAt = at;
-    this.setUpdatedAt(new Date());
-    this.validate();
-  }
-
-  /** `installation.suspend` — the App is installed but cannot be exercised. */
-  suspend(at: Date = new Date()): void {
-    this.props.suspendedAt = at;
-    this.setUpdatedAt(new Date());
-    this.validate();
-  }
-
-  /** `installation.unsuspend`. */
-  unsuspend(): void {
-    this.props.suspendedAt = null;
-    this.setUpdatedAt(new Date());
+  disconnect(now: Date): void {
+    this.props.deletedAt = now;
+    this.setUpdatedAt(now);
     this.validate();
   }
 

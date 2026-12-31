@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
 import type {
@@ -6,7 +6,6 @@ import type {
   GithubTokenRepositoryPort,
 } from '../../database/github-token.repository.port';
 import { GithubErrors } from '../../domain/github.errors';
-import { GithubTokenMapper } from '../../github-token.mapper';
 import type {
   GithubTokenInspection,
   GithubTokensPort,
@@ -88,8 +87,10 @@ function build(
     seal: (plaintext) => Buffer.from(`sealed:${plaintext}`),
     open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
   };
+  const clock = new FakeClock(Time.fromDate(NOW));
   return {
-    resolver: new GithubTokenResolver(store, github, sealer, new GithubTokenMapper()),
+    clock,
+    resolver: new GithubTokenResolver(store, github, sealer, clock),
     store,
     github,
   };
@@ -253,12 +254,15 @@ describe('the credential that reads a repository', () => {
   // GitHub revoking a token is found by a read, not by a check: marked there,
   // the next read is made with another token that opens the repository.
   it('marks the token refused when a read with it gets a 401', async () => {
-    const { resolver, store } = build({ tokens: [record('t1', [repository(7, 'acme/a')])] });
+    const { resolver, store, clock } = build({
+      tokens: [record('t1', [repository(7, 'acme/a')])],
+    });
 
     const credential = await resolver.credentialFor('ana', 7, NOW);
+    const refusedAt = clock.advance(Duration.minutes(1)).toDate();
     await credential.onUnauthorized?.();
 
-    expect(store.recordRefusal).toHaveBeenCalledWith('ana', 't1', expect.any(Date));
+    expect(store.recordRefusal).toHaveBeenCalledWith('ana', 't1', refusedAt);
   });
 
   it('is GITHUB_023 when the only token that opened the repository was refused', async () => {

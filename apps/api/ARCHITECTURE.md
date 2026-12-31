@@ -32,21 +32,38 @@ what is described here. When they disagree, fix the code or update both together
 
 - **Domain** depends on nothing but `@oppenheimer/backend-ddd/domain`,
   `@oppenheimer/backend-authz`, `@oppenheimer/shared`, another module's
-  `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
+  `domain/` and the part of node core that does no input or output, which the
+  import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a few
+  more). No NestJS, no TypeORM, no `oxide.ts`, no `express`.
   (`backend-authz` is in that list because the resource declaration a module's
   domain owns is written against it. The ddd package's root also loads its
   TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
-  policy `/paging`; a type-only import of the root is allowed. `domain-stays-pure` and
-  `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
-  statement of this.)
+  policy `/paging`; a type-only import of the root is allowed.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
-  never on the concrete repository.
+  never on the concrete repository, and runs no statement of its own: it hands the
+  `manager` of a transaction on to its ports. A command, a query or a handler names no
+  controller, request DTO, guard, decorator or interceptor, and nothing of Express.
+  Neither does what handlers share in `application/`, which names no response DTO either.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
+  Like `application/`, it imports no handler, and names no controller or
+  request DTO, not even with `import type`.
 - **Interface adapters** (controllers) only translate HTTP ↔ command/query bus.
+  They call no handler and inject no port.
+
+`.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
+no import shows, and a practice holds each: that a use case runs no statement
+(`statement-in-a-use-case`), and that a controller is handed the buses and what builds
+its answer, and nothing else of `application/` (`controller-skips-the-bus`). A mapper
+builds it, and has no port. Where an answer needs one, a factory in `application/`
+builds it: `SessionResponseFactory`, which the import rule
+`application-knows-no-interface` lets through by name. Four controllers of `profile`
+ask the avatar storage themselves. `controllers-inject-no-port` names those four,
+until `GetProfileQuery` answers with the avatar's link.
 
 ## The module contract
 
-Every directory under `src/` is a module, and every module is cut the same way.
+Every directory under `src/` is a module, and so is every one in the `modules/`
+of a module (below). Every module is cut the same way.
 There is **one shape**, and nothing in it is optional in the sense of "you may
 put this elsewhere" — only in the sense that **a directory appears when it has
 something to hold**. There are no placeholder directories: a module with
@@ -58,7 +75,6 @@ What a module's root may carry, and nothing else:
 | File                     | What it is                                     |
 | ------------------------ | ---------------------------------------------- |
 | `<module>.module.ts`     | the NestJS module — exactly one, and required   |
-| `*.mapper.ts`            | one mapper per aggregate, named after it        |
 | `*.di-tokens.ts`         | the `Symbol` tokens its ports are bound to      |
 | `*.resource.ts`          | the CASL resource it owns                       |
 
@@ -68,12 +84,12 @@ holding only the file names that layer admits:
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
 | `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, `*.data.ts` (a table of facts, no rule in it), and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
-| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
-| `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
+| `database/`                   | `*.orm-entity.ts`, `*.mapper.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
+| `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.mapper.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
 | `queries/<use-case>/`         | `<use-case>.query.ts`, `.query-handler.ts`, `.http.controller.ts`, `.request.dto.ts`       |
 | `application/`                | `*.factory.ts`, `*.policy.ts`, `*.resolver.ts`, `*.registry.ts`, `*.port.ts`, and `event-handlers/*.domain-event-handler.ts` |
-| `dtos/`                       | `*.response.dto.ts`                                                                        |
+| `dtos/`                       | `*.response.dto.ts`, `*-response.mapper.ts`                                                |
 | `guards/`                     | `*.guard.ts`                                                                               |
 | `decorators/`                 | `*.decorator.ts`                                                                           |
 | `interceptors/`               | `*.interceptor.ts`                                                                         |
@@ -86,6 +102,15 @@ capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
 it. The folder holds what the layer holds, the same name means the same
 capability in both layers, and `domain/events/`, `application/event-handlers/`
 and the specs stay where they are.
+
+A module too large to read may hold smaller ones, in its `modules/`:
+`<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
+`*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
+it is another module to it: a part imports only what that one publishes. The one
+around it never imports a part (`scripts/checks/api/module-graph.mjs` refuses it); what it
+needs back, the part contributes at start ([CONTRIBUTING.md](./CONTRIBUTING.md),
+`BotsChatModule.contributeTools`). A part owns something, as every module does:
+rows, a vendor, a word of the product. What only sorts files is a capability folder.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
@@ -147,6 +172,7 @@ users/
 │   ├── events/user-deleted.domain-event.ts
 │   └── user.errors.ts
 ├── database/                         # infrastructure (the adapters)
+│   ├── user.mapper.ts                    # toPersistence / toDomain
 │   ├── user.orm-entity.ts                # TypeORM persistence model
 │   ├── user.repository.port.ts           # the PORT (interface)
 │   └── user.repository.ts                # TypeORM adapter implements the port
@@ -154,8 +180,9 @@ users/
 │   ├── user-access.policy.ts             # row-level authorization
 │   └── event-handlers/
 │       └── user-deleted.domain-event-handler.ts
-├── dtos/user.response.dto.ts         # response contract (@ApiProperty)
-├── user.mapper.ts                    # toPersistence / toDomain / toResponse
+├── dtos/
+│   ├── user.response.dto.ts              # response DTO via createZodDto
+│   └── user-response.mapper.ts           # toResponse
 ├── user.di-tokens.ts                 # Symbol tokens (e.g. USER_REPOSITORY)
 └── user.module.ts                    # wires CqrsModule + handlers + repo binding
 ```
@@ -170,16 +197,17 @@ All base classes come from `@oppenheimer/backend-ddd`.
 
 Extends `AggregateRoot`/`Entity`. Always valid: invariants live in `validate()`.
 State changes go through methods that may raise domain events. No `@nestjs/*`,
-no `typeorm`.
+no `typeorm`. `now` is the instant that the handler read from the injected `Clock`:
+`users` itself still reads the system clock, and `api-tokens` is the module to copy.
 
 ```typescript
 export class UserEntity extends AggregateRoot<UserProps> {
   static create(create: CreateEntityProps<UserProps>): UserEntity {
     return new UserEntity(create);
   }
-  updateProfile(props: UpdateUserProps): void {
+  updateProfile(props: UpdateUserProps, now: Date): void {
     if (props.firstName !== undefined) this.props.firstName = props.firstName;
-    this.setUpdatedAt(new Date());
+    this.setUpdatedAt(now);
     this.validate();
   }
   delete(): void {
@@ -274,14 +302,20 @@ export class UpdateUserCommandHandler implements ICommandHandler<
 > {
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
+    @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
+    private readonly clock: Clock,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
+    const now = this.clock.now().toDate();
     // The change is made on the row as it is now, held until it is committed.
     const found = await this.repo.edit(command.userId, (user) =>
-      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }, now),
     );
     // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
-    return requireFound(found, UserNotFoundError).id; // commands return only the id
+    const user = requireFound(found, UserNotFoundError);
+    // Better Auth judges each request by the copy of the account in the cached session.
+    await this.sessionCache.refreshUser(user.id);
+    return user.id; // commands return only the id
   }
 }
 ```
@@ -301,12 +335,21 @@ to return the full DTO. Needs `@ApiTags`/`@ApiOperation`/`@ApiResponse`,
 
 ### Mapper (`*.mapper.ts`)
 
-Implements `Mapper<DomainEntity, OrmEntity, ResponseDto>`:
-`toPersistence` (write only app-owned columns), `toDomain`, `toResponse` (never
-leak sensitive fields). Field-by-field translation between representations lives
+A mapper is in the layer it serves:
+
+| Mapper | In | Named | Implements |
+| --- | --- | --- | --- |
+| rows ↔ domain | `database/` | `<name>.mapper.ts` | `PersistenceMapper<Entity, OrmEntity>` |
+| domain → the answer, its page included | `dtos/` | `<name>-response.mapper.ts` | `ResponseMapper<Entity, ResponseDto>` |
+| what a vendor answers → our own shape | `infrastructure/` | `<name>.mapper.ts` | nothing |
+
+The first has `toPersistence` (write only app-owned columns) and `toDomain`, the
+second `toResponse` (never leak sensitive fields). So `database/` names no response
+DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` holds
+both. `projects/` is the example. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
-as `OrganizationMapper` does with Better Auth's. A mapper may add methods
-beyond the three interface ones for these cross-boundary shapes.
+as `OrganizationAuthMapper` does with Better Auth's. A mapper may add methods
+beyond the interface's for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
 owes a session's log are `domain/session-log-entry.factory.ts`, not a
@@ -322,11 +365,12 @@ the log through `SessionCheckoutRepository`, `SessionCloudRunRepository`,
 `SessionTurnRepository` and `WorkSessionEventRepository`. Those are plain
 classes the adapter constructs, not providers: nothing else may write a
 member table, and every write runs on the transaction the adapter opened.
-Each member's shapes are its own mapper at the module root
+Each member's rows are its own mapper's in `database/`
 (`session-checkout.mapper.ts`, `session-cloud-run.mapper.ts`,
 `session-turn.mapper.ts`, `work-session-event.mapper.ts`), static and
 framework-free; `WorkSessionMapper` keeps the root row and assembles the
-aggregate from the members' mappers.
+aggregate from the members' mappers. `WorkSessionResponseMapper` in `dtos/`
+builds the answer from the members' response mappers the same way.
 
 ## Request flow
 
@@ -349,14 +393,15 @@ that answers a bare array either names what keeps it small on a
 `// Bounded: <why>` line or fails `pnpm check:api-structure` as
 `list-route-unbounded`; the arrays older readers still hold are in that
 check's `LEDGER`, inventoried below, each served a page at a time beside it.
+How any other whole list states its bound is `CONTRIBUTING.md`, section 3.
 
 ### The paging primitives
 
 | Shape | In | Out | Built from | Model |
 | --- | --- | --- | --- | --- |
-| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering `Paginated<T>` (`@oppenheimer/backend-ddd`), `toPageMeta` and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `users/queries/find-users` |
+| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering the rows and their `total` (`Paginated<T>`, `@oppenheimer/backend-ddd`), `toPageMeta` in the mapper and `pageSchema(item, meta)` (`@oppenheimer/api-contracts/common`) | `whatsapp/queries/find-whatsapp-chat-routes` |
 | Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` (`@oppenheimer/backend-ddd/paging`) in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
-| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `inbox/queries/find-inbox-marks-page` with `inbox/application/inbox-mark-cursor.policy.ts` |
+| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `pageSchema(item, listPageMetaSchema)` (`@oppenheimer/api-contracts/common`) and `toListPageResponse` (`src/config/list-page.dto.ts`) | `roles/queries/find-user-roles-page` with `roles/application/user-role-cursor.policy.ts` |
 | A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
 
 A keyset page fits a history ordered by time, where rows arrive at the top
@@ -366,23 +411,28 @@ in and whose total the reader shows. The client side is one walk,
 `stoppedShort`; a row is read by its id (`GET /things/:id`, `?ids=`), never
 found in a walk.
 
+`find-inbox-reports` leaves out one thing a new page must have: the documented 400
+of a cursor the list did not issue. Copy that from `find-user-roles-page`.
+
 ### Moving a bare array to a page
 
 1. **Make the order total first.** A keyset needs a unique `(key, id)`, and
    so does an offset page, or a tie on the key repeats or skips a row at a
    page edge. Adding `id` as the last sort key changes no contract: a tie has
-   no promised order today.
-2. **The wire changes in place**, as the pagination campaign changed it
-   (`product/decisions.md`, 2026-12-19 and 2026-12-20): the route answers
-   the page, `pnpm generate:api-client` regenerates the client, and every
-   consumer listed below moves in the same change. A reader of the whole
-   list walks; a reader that looks a row up by id or name reads it by id or
-   counts the name on the server. `opp` and the MCP server are consumers
-   like the console.
-3. **A history cut becomes a page with no cap.** The constant it was cut at
-   is removed with it; a reader that needs an old row asks for it by key, as
+   no promised order today. Any other order is a new parameter.
+2. **The array is not changed in place: it gains a page beside it**,
+   `GET <list>/page`, declared right after the array's controller, with the array's
+   own scopes and policies. The array answers older readers as it did, cut
+   included, and keeps its ledger entry until none is left. The routes below
+   went this way.
+3. **Every reader of ours moves to the page in the same change**, `opp` and the
+   MCP server like the console, after `pnpm generate:api-client`. A reader of the
+   whole list walks; a reader that looks a row up by id or name reads it by id or
+   counts the name on the server.
+4. **A history cut becomes a page with no cap.** The constant it was cut at goes
+   when the array does; a reader that needs an old row asks for it by key, as
    the Inbox does with `POST /v1/inbox/marks/lookup`.
-4. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
+5. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
    1.6 reads at most `advanced.database.defaultFindManyLimit` rows, 100 when
    unset as here, with no `ORDER BY` (`@better-auth/core`'s adapter factory),
    so its organization lists are cut at 100 rows in no defined order, before
@@ -390,12 +440,6 @@ found in a walk.
    Auth's tables directly, as `profile`'s `SessionRepository` does; the
    admin gateway's `listSessions` stays off `auth.api.*` too, through Better
    Auth's adapter with its own limit, order and offset.
-5. **An array older readers hold gains a page beside it** instead of rule 2
-   when it cannot change in place: `GET <list>/page`, declared right after the
-   array's controller, with the array's own scopes and policies. The array
-   answers as it did, cut included, and keeps its ledger entry until no reader
-   is left; every reader of ours moves to the page. The 22 routes below went
-   this way.
 6. **A bound proven on write keeps the array.** When a cap enforced in the
    insert's transaction bounds the whole list (a count under an advisory
    lock, a unique index), the route says so on a `// Bounded:` line and
@@ -406,7 +450,7 @@ found in a walk.
 Each of these answers a bare array and, at the same path with `/page`, the
 page in the last column, its total counted by the same predicate. Every page
 is walked whole over HTTP, past the array's old cut, with ties and a row
-written mid-walk, by `config/__tests__/list-pages.integration.spec.ts` (the two
+written mid-walk, by `config/__tests__/list-pages.integration.spec.ts` (the
 offset pages by their mapper's spec). A row whose key changes during a walk
 (`updatedAt` on a mark or a notice) moves to the top, where a walk already
 past it does not see it: the reader's next read does.
@@ -460,7 +504,8 @@ shows what it changed.
 | Repository port    | `<module>.repository.port.ts`   |
 | Repository adapter | `<module>.repository.ts`        |
 | Response DTO       | `<module>.response.dto.ts`      |
-| Mapper             | `<module>.mapper.ts`            |
+| Mapper of rows     | `<module>.mapper.ts`            |
+| Mapper of an answer | `<module>-response.mapper.ts`  |
 | DI tokens          | `<module>.di-tokens.ts`         |
 | Domain policy/rule | `<name>.policy.ts`              |
 | Domain factory     | `<name>.factory.ts`             |
@@ -477,18 +522,21 @@ Run the `/scaffold-module` skill to generate a compliant skeleton, then fill in
 the domain. Manual checklist:
 
 1. `domain/` — aggregate (+ value objects), events, `errors.ts`. Keep it pure.
-2. `database/` — `*.orm-entity.ts`, `*.repository.port.ts` (extends
+2. `database/` — `*.orm-entity.ts`, `*.mapper.ts`, `*.repository.port.ts` (extends
    `RepositoryPort`, or declares scoped methods for tenant data),
    `*.repository.ts` (extends `TypeOrmRepositoryBase` for non-tenant data or
    `ScopedRepositoryBase` for tenant data; multi-statement writes go through
    `outbox.transaction`).
 3. One folder per use case under `commands/` and `queries/`.
-4. `*.mapper.ts`, `*.di-tokens.ts`, `dtos/*.response.dto.ts`.
+4. `*.di-tokens.ts`, `dtos/*.response.dto.ts`, `dtos/*-response.mapper.ts`.
 5. `*.module.ts` — import `CqrsModule` + `TypeOrmModule.forFeature([OrmEntity])`,
    register handlers, bind `{ provide: X_REPOSITORY, useClass: XRepository }`.
+   Then name the module in the `imports` of `src/app.module.ts`, one inside
+   another module too: Nest loads none that no other names.
 6. Reuse Zod schemas from `@oppenheimer/shared` for request DTOs.
 7. After endpoint changes: `pnpm generate:api-client`. Add a changeset.
-8. `pnpm check:api-structure` and `pnpm --filter @oppenheimer/api arch` must pass.
+8. `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch` and
+   `pnpm check:practices` must pass.
 
 A module whose records live in an external system skips steps 1 and 2: there is
 no aggregate to write and no table to map. It still gets a port
@@ -542,40 +590,67 @@ through one `UpstreamLimiter.exchange`, with buckets named for what the
 provider counts, and a rate limit answers the module's own `429` code. The
 rule is `.agents/rules/integrations.md`.
 
+## How a browser reaches a host
+
+A browser opens a terminal, a desktop, a device's screen or a preview with a
+ticket that is good once, for sixty seconds. `relay/` redeems it, joins the
+browser to its host's link, and judges it again every minute while it is open:
+the session, the membership, the account, the host. When it closes the
+attachment, the runner ends the direct path to that browser too.
+
+`links/` holds the live links, owns no table and imports no other module.
+`delivered` means queued on a live link, never done: what became of it is what
+the host reports. A module that asks something of a host declares a port of its
+own and implements it over `links/`, in a `relay-*.adapter.ts`, so no module
+imports `relay/`. What the link promises both sides is in
+[`packages/shared/AGENTS.md`](../../packages/shared/AGENTS.md).
+
 ## Enforcement
 
-Two checks, and they answer different questions. The structure check says
+Three checks, and they answer different questions. The structure check says
 **where a file may live and what it may be called**; the dependency check says
-**what it is then allowed to know about**. Neither subsumes the other: a file
-in the right directory can still import the wrong thing, and a correct import
-graph can still be unnavigable.
+**what it is then allowed to know about**; the practices say **how the code in it
+is written**, as far as a script can see. None subsumes another: a file in the
+right directory can still import the wrong thing, and a correct import graph can
+still be unnavigable.
 
-- **`scripts/check-api-structure.mjs`** is the module contract above, executable
+- **`scripts/checks/api/structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
-  completeness, the dissolved buckets, the route rule, the line caps and the
-  mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
+  completeness, the name of a controller, the dissolved buckets, the route rule,
+  the line caps and the mapper rule, each rule a class in `structure/` beside it.
+  Its `LEDGER` (`structure/ledger.mjs`) lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
-  **`scripts/check-api-module-graph.mjs`** holds the module graph on
+  **`scripts/checks/api/module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
-  module may import from which (`auth` and `authz` are the kernel and need no entry). A
+  module may import from which (`auth` and `authz` are the kernel and need no entry;
+  one inside another goes by its path, `<module>/modules/<part>`). A
   module that starts importing from one it is not listed against fails, so a
   new coupling between features is a reviewed edit to that file; a listed
   edge nothing uses any more fails until it is deleted, so the graph only
   shrinks on its own. A cycle between modules fails too, listed or not. Run
   `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
-  outward domain imports, handlers use ports not adapters, controllers go
-  through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
-  and no cross-module internals). Run `pnpm --filter @oppenheimer/api arch`.
-- **Ledger entries.** Where a dependency rule carries a `pathNot` naming
-  specific files under a "Ledger" comment, those are known violations awaiting
-  a refactor, not exemptions, and the comment says what each is waiting for.
-  The accepted exceptions are few and say so: the sign-up handler in the auth
-  kernel, `app.module.ts` and `database/seed.ts` as composition roots. Adding a
-  name to one of those lists deserves the same scrutiny as deleting the rule.
-- **`pnpm ci:local`** runs both in its lint job, before a push. Pull requests
+  import of an outer layer, handlers and guards use ports not adapters,
+  controllers go through the bus, TypeORM, Better Auth and all other input and
+  output stay behind adapters, no cross-slice and no cross-module internals).
+  It does not refuse a handler that calls a `*.util.ts` or a `*.config.ts` of
+  `infrastructure/` which reads a file or calls out itself, with no port between them.
+  Run `pnpm --filter @oppenheimer/api arch`. `module-boundary-rules.spec.ts`
+  shows each rule what it has to refuse, and fails for a rule with no case.
+- **Ledger entries.** Where a dependency rule carries a `pathNot` naming a
+  specific file, the comment says why the file is accepted, or which change it
+  waits for. Adding a name to one of those lists deserves the same scrutiny as
+  deleting the rule.
+- **`pnpm check:practices`** holds the rules of `CONTRIBUTING.md` and
+  `.agents/rules/` that a script can see. Each practice is a file in
+  `scripts/practices/`, its old breaches counted in a ledger beside it
+  (`CONTRIBUTING.md`, section 18).
+- **`pnpm ci:local`** runs them in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run
   on `main` repeats it.
-- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same check
-  when a task touches `apps/api/src`, so violations are caught in-loop.
+- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs them, all but
+  the module graph, at the end of a turn that leaves uncommitted changes in
+  `apps/api/src`, so violations are caught in-loop, and runs one that failed
+  until it passes. What else the turn has committed, it does not look at, and
+  `pnpm ci:local` does.
 - **`.agents/rules/`** surface the conventions to the agent while editing.

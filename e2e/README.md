@@ -10,10 +10,12 @@ stack. Two projects share one runner:
 
 ## Where it runs
 
-CI runs the **`api` project** on every pull request, in the `End-to-End Tests
-(API)` job: Postgres and Redis as service containers, migrations, the API
-started from its build, then `e2e:api`. No browser is involved, so that job
-needs none.
+`pnpm ci:local` runs the **`api` project** before a branch is pushed, when the
+branch changes the API, a package the API is built from, or this one
+(`scripts/ci/plan.mjs`). The `services` job starts Postgres, Redis and the
+stubs, runs the migrations and starts the API the commit builds, and the `e2e`
+job then runs `e2e:api`. The scheduled workflow does the same on `main` every
+four hours. No browser is involved, so neither needs one.
 
 The **`web` project passes but is not a CI row yet.** Run
 `pnpm --filter @oppenheimer/e2e e2e:web` locally when you touch the browser
@@ -67,7 +69,9 @@ problem-document filter and its Postgres are all the real ones.
 
 All three run before the API, because the API reads their URLs at boot — and the
 configuration that points it at them is generated rather than committed, since
-it includes a GitHub App key and a control-plane signing key:
+it includes a GitHub App key and a control-plane signing key. These lines are for
+the test stack alone: they switch the sign-in limit off and let a client name its own
+address, so take them out of a `.env` that anything else will read.
 
 ```bash
 node --experimental-strip-types e2e/support/stub-env.ts >> .env   # keys, per run
@@ -76,9 +80,9 @@ node --experimental-strip-types e2e/support/namer-stub.ts &       # :4320
 node --experimental-strip-types e2e/support/cursor-stub.ts &      # :4321
 ```
 
-CI does exactly this in the `End-to-End Tests (API)` job, which is why the
-sessions create path runs there now instead of skipping: it needed a connected
-installation, and a deployment with no App has none.
+`stack.mjs up` does the same, and `pnpm ci:local` starts the stack with it,
+which is why the sessions create path runs there instead of skipping: it needs
+a connected installation, and a deployment with no App has none.
 
 The GitHub stub has one endpoint GitHub does not:
 `PUT /__stub/installations/{id}` claims an installation id. Each test claims its
@@ -90,7 +94,7 @@ mint-and-redeem flow.
 An environment that already ships a Chromium — a container image, a sandbox —
 can say where it is instead of downloading the build this Playwright pins; one
 at `/opt/pw-browsers/chromium` is used without being named
-(`scripts/chromium.mjs`, which the extension's suite and `pnpm screens` share):
+(`scripts/lib/chromium.mjs`, which the extension's suite and `pnpm screens` share):
 
 ```bash
 PLAYWRIGHT_CHROMIUM_PATH=/path/to/chromium pnpm e2e:web
@@ -204,7 +208,7 @@ already listening rather than starting its own.
 
 Overridable via environment: `API_URL` (default `http://localhost:3001`),
 `WEB_URL` (`http://localhost:3000`), `API_LOG` (`.stack/api.log`, where
-`stack.mjs` writes it; CI captures its API elsewhere and says so).
+`stack.mjs` writes it).
 
 Database settings are **not** a separate knob. `support/db.ts` imports
 `@oppenheimer/env/load` and reads the same `DB_HOST` / `DB_PORT` / `DB_USERNAME` /
@@ -254,6 +258,12 @@ state change that arrives without one (`MISSING_OR_NULL_ORIGIN`) — its CSRF
 defence. Browsers always send one; a bare API client does not, so `newContext()`
 in `support/auth.ts` sends the web app's origin, which the API trusts. A new
 helper that builds its own request context needs the same header.
+
+`newContext()` also sends an `X-Forwarded-For` of its own, and the stack trusts one
+proxy (`TRUST_PROXY=1`, from `support/stub-env.ts`). So the API's limits per address,
+five host registrations a minute among them, count each context on its own, and no
+test that pairs through it waits for another's. Against an API that trusts no proxy
+the header is ignored, and those tests wait for the limit instead.
 
 ## The rate-limit test
 

@@ -1,32 +1,47 @@
-import { type ChatActivity, readAgentActivity } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatActivity,
+  type ChatAsking,
+  type ChatPicker,
+  readAgentActivity,
+  readAgentAsking,
+  readAgentAtRest,
+  readAgentFailure,
+  readAgentPicker,
+} from '@oppenheimer/frontend-consumer';
 import type { Terminal } from '@xterm/xterm';
+import { screenRows } from './screen-rows';
 import { watchScreen } from './screen-watch';
 
-/**
- * Reads the agent's spinner line off the grid as output lands, and hands
- * what it says to `onActivity` (`readAgentActivity`): none once it is gone.
- * Only the screen's rows are read, never the scrollback, so a spinner the
- * agent left behind in its history is not taken for one running now.
- */
+/** Who hears what the agent's screen says of its work, and whose screen it is. */
+export interface AgentActivityWatch {
+  agent: string | undefined;
+  /** What its spinner line says (`readAgentActivity`); none once it is gone. */
+  onActivity: (activity: ChatActivity | null) => void;
+  /** Whether it is back at its prompt (`readAgentAtRest`), and why its turn failed (`readAgentFailure`). */
+  onAtRest: (atRest: boolean, failure: string | null) => void;
+  /** The question it ends on (`readAgentAsking`); none when it asks nothing. */
+  onAsking: (asking: ChatAsking | null) => void;
+  /** The picker of its question (`readAgentPicker`). */
+  onPicker: (picker: ChatPicker | null) => void;
+}
+
+/** Reads the agent's screen off the grid as output lands, the way `agent` draws it. */
 export function bindAgentActivity(
   term: Terminal,
-  onActivity: (activity: ChatActivity | null) => void,
+  { agent, onActivity, onAtRest, onAsking, onPicker }: AgentActivityWatch,
 ): () => void {
   const stop = watchScreen(term, () => {
-    const buffer = term.buffer.active;
-    // A row xterm wrapped onto is joined to the one it continues, so a
-    // spinner line wider than the grid reads as the one line it is.
-    const rows: string[] = [];
-    for (let row = 0; row < term.rows; row++) {
-      const line = buffer.getLine(buffer.baseY + row);
-      const text = line?.translateToString(true) ?? '';
-      if (line?.isWrapped && rows.length > 0) rows[rows.length - 1] += text;
-      else rows.push(text);
-    }
-    onActivity(readAgentActivity(rows));
+    const rows = screenRows(term);
+    onActivity(readAgentActivity(rows, agent));
+    onAtRest(readAgentAtRest(rows, agent), readAgentFailure(rows, agent));
+    onAsking(readAgentAsking(rows, agent));
+    onPicker(readAgentPicker(rows, agent));
   });
   return () => {
     stop();
     onActivity(null);
+    onAtRest(false, null);
+    onAsking(null);
+    onPicker(null);
   };
 }

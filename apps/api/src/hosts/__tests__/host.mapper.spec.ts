@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { HostMapper } from '../database/host.mapper';
+import { HostMetadataMapper } from '../database/host-metadata.mapper';
 import { type HostCapabilities, HostEntity } from '../domain/host.entity';
-import { HostMapper } from '../host.mapper';
-import { HostMetadataMapper } from '../host-metadata.mapper';
+import { HostResponseMapper } from '../dtos/host-response.mapper';
 
 function host(unpairedAt: Date | null = null, capabilities: HostCapabilities | null = null) {
   return HostEntity.create({
@@ -23,24 +24,25 @@ function host(unpairedAt: Date | null = null, capabilities: HostCapabilities | n
   });
 }
 
-describe('HostMapper.toResponse', () => {
+describe('HostResponseMapper.toResponse', () => {
   const mapper = new HostMapper();
+  const responseMapper = new HostResponseMapper();
 
   it('carries the running count and the status read off it', () => {
-    const dto = mapper.toResponse(host(), { online: true, runningSessions: 2 });
+    const dto = responseMapper.toResponse(host(), { online: true, runningSessions: 2 });
 
     expect(dto.runningSessionCount).toBe(2);
     expect(dto.status).toBe('running');
   });
 
   it('reads a host with no view as offline with nothing running', () => {
-    const dto = mapper.toResponse(host());
+    const dto = responseMapper.toResponse(host());
 
     expect(dto).toMatchObject({ online: false, runningSessionCount: 0, status: 'offline' });
   });
 
   it('reads a removed host as unpaired', () => {
-    const dto = mapper.toResponse(host(new Date()), { online: true, runningSessions: 0 });
+    const dto = responseMapper.toResponse(host(new Date()), { online: true, runningSessions: 0 });
 
     expect(dto.status).toBe('unpaired');
   });
@@ -54,9 +56,9 @@ describe('HostMapper.toResponse', () => {
     });
     const view = { online: true, liveCapabilities: ['session.cloud'] as const };
 
-    expect(mapper.toResponse(host(null, tools({})), view).startsCloudSessions).toBe(false);
+    expect(responseMapper.toResponse(host(null, tools({})), view).startsCloudSessions).toBe(false);
     expect(
-      mapper.toResponse(host(null, tools({ path: '/usr/local/bin/claude' })), view)
+      responseMapper.toResponse(host(null, tools({ path: '/usr/local/bin/claude' })), view)
         .startsCloudSessions,
     ).toBe(true);
   });
@@ -73,17 +75,17 @@ describe('HostMapper.toResponse', () => {
       ],
     });
 
-    const dto = mapper.toResponse(withCodex, view);
+    const dto = responseMapper.toResponse(withCodex, view);
     expect(dto.startsCodexCloudSessions).toBe(true);
     expect(dto.startsCloudSessions).toBe(false);
   });
 
   it('names the claude.ai account the host’s claude is signed in as, and none without one', () => {
-    expect(mapper.toResponse(host(null, { claudeAccount: 'ana@example.com' })).claudeAccount).toBe(
-      'ana@example.com',
-    );
-    expect(mapper.toResponse(host(null, { tools: [] })).claudeAccount).toBeNull();
-    expect(mapper.toResponse(host()).claudeAccount).toBeNull();
+    expect(
+      responseMapper.toResponse(host(null, { claudeAccount: 'ana@example.com' })).claudeAccount,
+    ).toBe('ana@example.com');
+    expect(responseMapper.toResponse(host(null, { tools: [] })).claudeAccount).toBeNull();
+    expect(responseMapper.toResponse(host()).claudeAccount).toBeNull();
   });
 
   it('answers the whole host, its live disk reading over the report’s and pg’s bigints as numbers', () => {
@@ -144,7 +146,7 @@ describe('HostMapper.toResponse', () => {
     record.createdAt = at('06:00:00');
     record.updatedAt = at('06:30:00');
     const read = mapper.toDomain(record, { inventory, vitals, network, online: true });
-    const dto = mapper.toResponse(read, { online: true, inventory, vitals, network });
+    const dto = responseMapper.toResponse(read, { online: true, inventory, vitals, network });
 
     expect(JSON.parse(JSON.stringify(dto))).toMatchInlineSnapshot(`
       {

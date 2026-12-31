@@ -31,8 +31,8 @@ export function AnalyticsSkeleton() {
       <PanelGrid>
         <Panel title={t('analytics.ai.bySource.title')}>{chart}</Panel>
         <Panel title={t('analytics.ai.efficiency.title')}>
-          {/* A block stands in here: the three figures are one shape until they land. */}
-          <Skeleton shape="sm" className="h-20 w-full opacity-60" />
+          {/* A block stands in here: the ring and the message's parts are one shape until they land. */}
+          <Skeleton shape="sm" className="h-48 w-full opacity-60" />
         </Panel>
       </PanelGrid>
       <Panel title={t('analytics.activity.title')}>

@@ -3,8 +3,8 @@
 `.github/workflows/ci.yml` runs `pnpm ci:local --all` on `main` on the
 schedule its `cron` sets. Pull requests get no GitHub CI; each one carries a
 `pnpm ci:local` report instead (`.agents/skills/steward/SKILL.md`). A red
-scheduled run opens the `main-red` issue with the failed rows, and the next
-green run closes it. This routine runs about ninety minutes after each
+scheduled run opens the `main-red` issue with what failed, a Docker image
+that did not build included, and the next green run closes it. This routine runs about ninety minutes after each
 scheduled run (GitHub starts a scheduled run up to half an hour late, and a
 run takes up to half an hour), and it is the owner of that issue. When the
 fix is obvious (step 4), it merges its own pull request: `main` is merged
@@ -40,6 +40,12 @@ pnpm ci:local --all
 The scheduled run ran this same command, so it should fail the same way;
 go to step 3.
 
+When only a "Build Docker Images" job failed, that command has nothing to
+show: the images are built after it passed. Run
+`docker build -f apps/<app>/Dockerfile .` for the one that failed (the others
+are cancelled with it). A registry that refused or dropped the connection is
+not a bug here: re-run the workflow, and say so on the issue.
+
 When it passes here, the difference is the machine, not the program, and
 that difference is the bug to find. Read the failing step's log in the run,
 then look for what the runner has and this checkout does not: load (run the
@@ -66,7 +72,7 @@ push only on green, and put the report in the pull request.
 ## 4. Merge it yourself when the fix is obvious
 
 The person who owns this repository asked for this: an obvious fix to a red
-`main` lands without waiting for review. Merge your pull request only when
+`main` lands without waiting for them. It still waits for its reviews. Merge your pull request only when
 **every** one of these holds; when one does not, leave it open, comment on
 the issue in one line which rule kept it open, and stop.
 
@@ -89,6 +95,8 @@ the issue in one line which rule kept it open, and stop.
      `.github/workflows/`), the CI plan (`scripts/ci/`), the hooks
      (`.agents/hooks/`, `.claude/settings.json`), or a migration that is
      already released;
+   - what a person sees on a screen, or anything else in `steward`, "What waits
+     for the user";
    - a revert of someone's pull request (that drops their work; say on the
      issue which one broke `main` and leave the choice to a person);
    - a race, a flake or a failure that passes here and fails on the runner.
@@ -96,6 +104,10 @@ the issue in one line which rule kept it open, and stop.
    `origin/main` (merge it in if `main` moved, and run again), `pnpm
    ci:local --all` is green on the head, and its report is in the pull
    request.
+5. **Its reviews have finished** on that head, with nothing left unanswered:
+   `steward`, "No merge without a finished review". The verdict comes from a
+   fresh agent, as `go` step 3 asks for it. A review still running is one to
+   wait for, not a reason to stop.
 
 Before you merge, read the pull request's whole diff yourself and check that
 every commit on its branch is one this routine made; a label or a branch

@@ -4,13 +4,14 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { ProjectMapper } from '../../projects/database/project.mapper';
 import { ProjectOrmEntity } from '../../projects/database/project.orm-entity';
 import { ProjectRepository } from '../../projects/database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../../projects/database/project-repository.orm-entity';
-import { ProjectMapper } from '../../projects/project.mapper';
 import { SessionLookupResolver } from '../application/session-lookup.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
@@ -28,8 +29,6 @@ import {
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { TURN_EVENT_KINDS } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
-import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**
  * The log, the fold and the composite keys, against a real Postgres: what the
@@ -1354,7 +1353,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     it('answers where a session runs and whether it still does, off its one row', async () => {
       const work = session();
       await repository.createIfUnclaimed(work, requested());
-      const lookup = new SessionLookupResolver(repository, sessionShareRepositoryFake());
+      const lookup = new SessionLookupResolver(repository);
       const attach = () => lookup.findAttachTarget(work.id);
       const target = { id: work.id, organizationId, hostId };
 
@@ -1759,7 +1758,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       const work = session();
 
       const [archive, create] = await Promise.allSettled([
-        projects.archiveIfUnused(scope(), projectId, () =>
+        projects.archiveIfUnused(scope(), projectId, new Date(), () =>
           repository.countUnresolvedForProject(scope(), projectId).then((open) => open > 0),
         ),
         repository.createIfUnclaimed(work, requested()),

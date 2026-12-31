@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { chatCommandSchema } from './chat-command.js';
+import { chatImageRefSchema } from './chat-image.js';
 import { DEVICE_CHOICES_MAX, deviceChoiceSchema, deviceSwipeDurationSchema } from './devices.js';
 import { attachTicketHintSchema } from './hint.js';
 import {
@@ -8,10 +9,12 @@ import {
   CHAT_BATCH_MAX_ENTRIES,
   CHAT_COMMANDS_MAX,
   CHAT_ENTRY_MAX_BYTES,
+  CHAT_IMAGE_MAX_BYTES,
   DEVICE_BUTTONS,
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
+import { catalogCodeSchema } from './primitives.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two
@@ -35,6 +38,12 @@ export const attachResizeSchema = z.object({
    * to a console that predates it.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * This browser asks for a chat's images as it draws them (`chat.image`), so
+   * its host may name them instead of sending their previews. Read off the
+   * resize that starts the attach; absent, the previews come in the entries.
+   */
+  chatImages: z.boolean().optional(),
   /**
    * This browser's name for everything this terminal types, the same on every
    * reconnect. Read off the resize that starts the attach, and relayed as
@@ -105,13 +114,21 @@ export const attachDeviceSelectSchema = z.object({
 
 /**
  * The turns of the chat before `before`, the offset the console holds its
- * conversation from (`chat`'s `before`): the reader scrolled to its top.
+ * conversation from (`chat`'s `before`): the reader nears its top.
  * Relayed as `attachment.chat.older`; answered with `chat` batches marked
  * `older`.
  */
 export const attachChatOlderSchema = z.object({
   type: z.literal('chat.older'),
   before: z.number().int().positive(),
+});
+
+/**
+ * The preview of one image an entry of the chat named (`ref`). Relayed as
+ * `attachment.chat.image`; answered with `chat.image.data`.
+ */
+export const attachChatImageSchema = chatImageRefSchema.extend({
+  type: z.literal('chat.image'),
 });
 
 /**
@@ -143,6 +160,7 @@ export const attachClientMessageSchema = z.discriminatedUnion('type', [
   attachDeviceInputSchema,
   attachDeviceSelectSchema,
   attachChatOlderSchema,
+  attachChatImageSchema,
   attachHistoryAskSchema,
   attachDesktopControlSchema,
 ]);
@@ -206,7 +224,7 @@ export const attachHintSchema = attachTicketHintSchema.extend({
 /** The runner refused the attach (`command.failed`), with its catalog code. */
 export const attachRefusedSchema = z.object({
   type: z.literal('refused'),
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
@@ -239,6 +257,15 @@ export const attachChatSchema = z.object({
   entries: z.array(z.string().min(1).max(CHAT_ENTRY_MAX_BYTES)).max(CHAT_BATCH_MAX_ENTRIES),
   /** The runner's `commands`: the project's slash commands, on a `reset`. */
   commands: z.array(chatCommandSchema).max(CHAT_COMMANDS_MAX).optional(),
+});
+
+/**
+ * The runner's `attachment.chat.image.data`, relayed as it came: the JPEG
+ * preview asked for with `chat.image`, or no `data` when the host has none.
+ */
+export const attachChatImageDataSchema = chatImageRefSchema.extend({
+  type: z.literal('chat.image.data'),
+  data: z.base64().max(CHAT_IMAGE_MAX_BYTES).optional(),
 });
 
 /**
@@ -313,6 +340,7 @@ export const attachServerMessageSchema = z.discriminatedUnion('type', [
   attachDirectUnavailableSchema,
   attachDirectPathSchema,
   attachChatSchema,
+  attachChatImageDataSchema,
   attachHistorySchema,
   attachInputReceivedSchema,
   attachDeviceSchema,
@@ -342,4 +370,6 @@ export const ATTACH_CLOSE_CODES = Object.freeze({
   REFUSED: 4409,
   /** The runner's link dropped while attached. */
   LINK_LOST: 4504,
+  /** The host closed this attachment and the terminal is still there: attach again. */
+  REATTACH: 4505,
 });

@@ -8,8 +8,6 @@ import { CloudAgentResolver } from './application/cloud-agent.resolver';
 import { CloudAgentProviderRegistry } from './application/cloud-agent-provider.registry';
 import { CloudRunsResolver } from './application/cloud-runs.resolver';
 import { CursorCloudAgentResolver } from './application/cursor-cloud-agent.resolver';
-import { CloudAgentCredentialMapper } from './cloud-agent-credential.mapper';
-import { CloudAgentRepositoryMapper } from './cloud-agent-repository.mapper';
 import {
   CLOUD_AGENT_CREDENTIAL_REPOSITORY,
   CLOUD_RUNS,
@@ -21,8 +19,11 @@ import { PutCloudAgentCredentialCommandHandler } from './commands/put-cloud-agen
 import { PutCloudAgentCredentialHttpController } from './commands/put-cloud-agent-credential/put-cloud-agent-credential.http.controller';
 import { RemoveCloudAgentCredentialCommandHandler } from './commands/remove-cloud-agent-credential/remove-cloud-agent-credential.command-handler';
 import { RemoveCloudAgentCredentialHttpController } from './commands/remove-cloud-agent-credential/remove-cloud-agent-credential.http.controller';
+import { CloudAgentCredentialMapper } from './database/cloud-agent-credential.mapper';
 import { CloudAgentCredentialOrmEntity } from './database/cloud-agent-credential.orm-entity';
 import { CloudAgentCredentialRepository } from './database/cloud-agent-credential.repository';
+import { CloudAgentCredentialResponseMapper } from './dtos/cloud-agent-credential-response.mapper';
+import { CloudAgentRepositoryResponseMapper } from './dtos/cloud-agent-repository-response.mapper';
 
 import { CursorCloudAgentsGateway } from './infrastructure/cursor-cloud-agents.gateway';
 import { FindCloudAgentModelsHttpController } from './queries/find-cloud-agent-models/find-cloud-agent-models.http.controller';
@@ -75,7 +76,8 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     CloudAgentCredentialMapper,
-    CloudAgentRepositoryMapper,
+    CloudAgentCredentialResponseMapper,
+    CloudAgentRepositoryResponseMapper,
     CloudAgentResolver,
     CursorCloudAgentResolver,
     // The vendors, in the order the console lists them. A new one is a

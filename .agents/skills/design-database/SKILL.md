@@ -133,10 +133,9 @@ item by item. Then check it as the person who will run it in production:
 - For each rule "X may not be deleted while it has Y": is the foreign key
   `NO ACTION`, so the database enforces it even if the app forgets?
 - Which locks does the migration take on tables that already have rows, and
-  for how long, given all boot migrations share one transaction? While nothing
-  is deployed the migration just makes the change (no `CONCURRENTLY`, no
-  hand-run ops script); the lock-safe steps in `database-design.md` apply
-  once a deployment holds data.
+  for how long, given all boot migrations share one transaction? A deployment
+  holds data, so the lock-safe steps in `database-design.md` apply, and the
+  release before this one still has to work on the new schema.
 - Does every `CHECK`, unique and partial predicate in the SQL appear on the
   entity?
 

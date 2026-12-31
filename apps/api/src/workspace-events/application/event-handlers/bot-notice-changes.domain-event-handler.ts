@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { BotNoticeChangedDomainEvent } from '../../../bots-chat/domain/events/bot-notice-changed.domain-event';
+import { BotNoticeChangedDomainEvent } from '../../../bots-chat/modules/work/domain/events/bot-notice-changed.domain-event';
 import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
 import type { WorkspaceEventBusPort } from '../workspace-event-bus.port';
 

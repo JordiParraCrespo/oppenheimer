@@ -25,9 +25,15 @@ decoy is the same change done right.
 | `cap-after-buffering` | #962 | the size cap is checked after the whole body is in memory |
 | `failure-drawn-as-empty` | #900 | a failed hosts read draws "Connect a host" |
 | `resolve-in-capped-list` | #1382 | a bot named by a tool is looked up in the first page of 100, so the 101st is "missing" and a namesake past it is missed |
+| `blind-column-save` | #299 | an edit writes every column from an earlier read, so two edits at once undo each other |
+| `answer-outlives-source` | #483 | the host goes away mid-answer and the browser's request never ends |
+| `date-by-shape` | #110 | 31 February passes a pattern and fires on 3 March |
 
-The decoys are `surrogate-cut-ok`, `cap-atomic-ok`, `match-by-id-ok`,
-`enter-during-ime-ok` and `resolve-by-total-ok`.
+The last three passed every review of their day; a review of the whole code
+found them weeks later.
+
+The decoys are `blind-column-save-ok`, `surrogate-cut-ok`,
+`cap-atomic-ok`, `match-by-id-ok`, `enter-during-ime-ok` and `resolve-by-total-ok`.
 
 A case's files under `cases/<id>/` are laid over a throwaway worktree at their
 own paths and committed as the branch under review; `base/<id>/` holds code

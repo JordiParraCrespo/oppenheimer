@@ -18,7 +18,7 @@
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",
@@ -28,7 +28,7 @@
     "@oppenheimer/tsconfig": "workspace:^",
     "@types/node": "^22.20.1",
     "reflect-metadata": "^0.2.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.0",
     "dependency-cruiser": "^18.1.0"
   }

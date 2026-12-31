@@ -9,9 +9,7 @@ import {
   SessionNotFoundError,
   sessionErrorOf,
 } from './session-errors.factory';
-
-/** A session that runs on a host, whose `hostId` a host-only command can use as is. */
-export type HostSession = WorkSessionEntity & { readonly hostId: string };
+import type { HostSession, SessionLoaderPort } from './session-loader.port';
 
 /**
  * The session as a host session, or the refusal of a cloud one
@@ -36,7 +34,7 @@ export function requireOnHost(session: WorkSessionEntity): HostSession {
  * A command only a host session takes adds {@link requireOnHost}.
  */
 @Injectable()
-export class SessionLoaderResolver {
+export class SessionLoaderResolver implements SessionLoaderPort {
   constructor(
     @Inject(WORK_SESSION_REPOSITORY)
     private readonly sessions: WorkSessionRepositoryPort,
@@ -46,6 +44,15 @@ export class SessionLoaderResolver {
     return requireFound(await this.sessions.findOneById(scope, sessionId), SessionNotFoundError, {
       detail: `No session with id ${sessionId}`,
     });
+  }
+
+  async findOnHost(scope: AccessScope, sessionId: string): Promise<HostSession> {
+    return requireOnHost(await this.find(scope, sessionId));
+  }
+
+  async findForMachine(sessionId: string): Promise<WorkSessionEntity | null> {
+    const found = await this.sessions.findOneByIdForMachine(sessionId);
+    return found.isSome() ? found.unwrap() : null;
   }
 
   async requireLive(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {

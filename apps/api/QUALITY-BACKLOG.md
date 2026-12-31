@@ -12,11 +12,11 @@ of scope. Paths are under `apps/api/src/` unless they start elsewhere.
 counted by a command or a text scan, which is approximate. *Reported*: written
 down by whoever did the work beside it, and not rechecked here.
 
-**Priority.** *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep,
-with no wrong behavior today, or a wrong answer that is rare and recoverable.
-No P1 (a lost or wrong write that touches access) is open.
+**Priority.** *P1*: a lost or wrong write that touches access; none is open.
+*P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
+behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 38 modules, with 22
+The structure holds: `check:api-structure` passes over 45 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -30,7 +30,7 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 splitting them would spread one transaction over several files. The modules with a
 crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
 `voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
-`infrastructure/` stay flat, 66 files in `bots-chat/database`. Three mappers in `bots-chat`
+`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places`, `web`, `mail` and `work` so far. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
@@ -41,7 +41,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
-| B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
 | B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
 | B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
@@ -50,7 +49,9 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
 | B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
 | B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
-| B-20 | A platform `admin` may delete, ban or set the password of a `superadmin`: the admin plugin checks what the caller may do, never whom to, so setting that password and signing in with it gains the `set-role` that `adminRoleAc` withholds. Who may act on whom is a product decision | `auth/infrastructure/better-auth.config.ts` | P1, read |
+| B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
+| B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
+| B-23 | Old code works an instant or a length out by hand, in 39 places in production and many more in specs, 14 rules or calls leave the instant to the clock, and the reads in the ledger of `clock-not-injected` ask the system for the time instead of the injected `Clock` (`api-tokens`, `automations`, `github`, `hosts`, `inbox` and `projects` are moved). A new one is refused | the ledgers of the practices `raw-time`, `clock-in-domain` and `clock-not-injected` | P3, measured |
 
 ## Closed
 
@@ -70,7 +71,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | A-14 · The email queue was built at import | #1505 |
 | A-15 · WhatsApp names were looked up one at a time | #1513 |
 | A-16 · Internal reads that load every row | #1542 reads sessions in batches; the reads left whole say in their ports what bounds them |
-| A-17 · Failures that lost their cause | #1545, #1555; the few raises left without one are mostly deliberate |
+| A-17 · Failures that lost their cause | #1545, #1555; the practice `lost-cause` refuses a new one and lists the few left, mostly deliberate |
 | A-18 · Small rules written many times | `uniqueViolationOf` and `foreignKeyViolationOf` in `backend-ddd`, `escapeLike` in `backend-core` |
 | A-22 · Two listeners had no retry decision | #1547 |
 | A-23 · Leftover casts and names | #1531, #1535, #1545 |
@@ -79,8 +80,8 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
 | A preview hung when its host went away | #1560 |
 | A one-time schedule took days that do not exist | #1563 |
-| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts` |
-| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`) |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-22 is what is left |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-23 is what is left |
 
 ## Tracked elsewhere
 
@@ -101,7 +102,7 @@ someone approved.
 - **The 22 public array routes.** They answer a bare array because clients read
   them that way. Each has a paged sibling for new clients. Removing or capping one
   is **not** authorized here. The list is `LEDGER` in
-  `scripts/check-api-structure.mjs`, and the reason is in
+  `scripts/checks/api/structure/ledger.mjs`, and the reason is in
   [ARCHITECTURE.md](./ARCHITECTURE.md).
 
   | Module | Queries |
@@ -132,7 +133,9 @@ someone approved.
 From the repository root:
 
 ```bash
-node scripts/check-api-structure.mjs                 # modules, and the 22 holds
+node scripts/checks/api/structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
-node scripts/check-duplication.mjs --list            # copied code, largest first
+node scripts/checks/repo/duplication.mjs --list            # copied code, largest first
+node scripts/checks/repo/practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
+node scripts/checks/repo/practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain, --only clock-not-injected
 ```

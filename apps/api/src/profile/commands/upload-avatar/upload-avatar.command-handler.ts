@@ -7,8 +7,8 @@ import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
+import { ProfileNotFoundError } from '../../infrastructure/profile-error.util';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { ProfileNotFoundError } from '../../profile-error.mapper';
 import { UploadAvatarCommand } from './upload-avatar.command';
 
 /**

@@ -17,8 +17,8 @@ import {
   UNASSIGNED_PROJECT_NAME,
   UNASSIGNED_PROJECT_SLUG,
 } from '../domain/project.entity';
-import { ProjectMapper } from '../project.mapper';
 import { ProjectResource } from '../projects.resource';
+import { ProjectMapper } from './project.mapper';
 import { ProjectOrmEntity } from './project.orm-entity';
 import type {
   ArchiveOutcome,
@@ -107,12 +107,12 @@ export class ProjectRepository
       // TypeORM's Postgres driver returns `[rows, affectedCount]` for an UPDATE.
       const [updated]: [ProjectOrmEntity[], number] = await manager.query(
         `UPDATE "${table}"
-            SET ${assignments.join('')}"updatedAt" = now()
+            SET ${assignments.join('')}"updatedAt" = $${at + 2 + columns.length}
           WHERE "id" = $${at + 1}
             AND "archivedAt" IS NULL
             AND "id" IN (${reachable})
           RETURNING *`,
-        [...parameters, entity.id, ...columns.map((column) => entity[column])],
+        [...parameters, entity.id, ...columns.map((column) => entity[column]), entity.updatedAt],
       );
       // Nothing written, nothing announced.
       if (updated.length === 0) {
@@ -141,6 +141,7 @@ export class ProjectRepository
   archiveIfUnused(
     scope: AccessScope,
     projectId: string,
+    now: Date,
     stillInUse: () => Promise<boolean>,
   ): Promise<ArchiveOutcome> {
     return this.withLockedProject(scope, projectId, async (project, manager) => {
@@ -150,16 +151,16 @@ export class ProjectRepository
       if (project.isUnassigned) return { result: 'unassigned' as const, project };
       if (await stillInUse()) return { result: 'in-use' as const, project };
 
-      project.archive(new Date());
+      project.archive(now);
       return { result: 'archived' as const, project: await this.writeArchivedAt(manager, project) };
     });
   }
 
-  restoreIfArchived(scope: AccessScope, projectId: string): Promise<RestoreOutcome> {
+  restoreIfArchived(scope: AccessScope, projectId: string, now: Date): Promise<RestoreOutcome> {
     return this.withLockedProject(scope, projectId, async (project, manager) => {
       if (!project.isArchived) return { result: 'active' as const, project };
 
-      project.restore();
+      project.restore(now);
       return { result: 'restored' as const, project: await this.writeArchivedAt(manager, project) };
     });
   }
@@ -205,10 +206,10 @@ export class ProjectRepository
   ): Promise<ProjectEntity> {
     const table = this.repository.metadata.tableName;
     const [updated]: [ProjectOrmEntity[], number] = await manager.query(
-      `UPDATE "${table}" SET "archivedAt" = $2, "updatedAt" = now()
+      `UPDATE "${table}" SET "archivedAt" = $2, "updatedAt" = $3
         WHERE "id" = $1
       RETURNING *`,
-      [project.id, project.archivedAt],
+      [project.id, project.archivedAt, project.updatedAt],
     );
     await this.outbox.stageEvents(manager, project.domainEvents);
     project.clearEvents();

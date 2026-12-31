@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, expect, type Page, test } from '@playwright/test';
-import { chromiumPath } from '../../../scripts/chromium.mjs';
+import { chromiumPath } from '../../../scripts/lib/chromium.mjs';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { query } from '../../support/db';
@@ -22,7 +22,7 @@ import {
   resetLegStats,
 } from '../../support/netsim';
 import { connectInstallation, createSession, mintPairingToken } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * How typing feels from different places to hosts behind different internet
@@ -132,6 +132,7 @@ function quantile(sorted: number[], q: number): number {
 
 /** Types `KEYS` keys, each once the last one's echo is in. */
 async function typeAndRead(page: Page): Promise<Reading> {
+  await showTerminal(page);
   await page.locator('.xterm').first().click();
   const samples: number[] = [];
   for (let i = 0; i < KEYS; i += 1) {

@@ -13,7 +13,7 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery } from '../../../config/list-page.dto';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { SlackAccountPageResponseDto } from '../../dtos/slack-account.response.dto';
-import { SlackAccountMapper } from '../../slack-account.mapper';
+import { SlackAccountResponseMapper } from '../../dtos/slack-account-response.mapper';
 import { FindSlackAccountsPageQuery } from './find-slack-accounts-page.query';
 import { FindSlackAccountsPageRequest } from './find-slack-accounts-page.request.dto';
 
@@ -26,7 +26,7 @@ import { FindSlackAccountsPageRequest } from './find-slack-accounts-page.request
 export class FindSlackAccountsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: SlackAccountMapper,
+    private readonly mapper: SlackAccountResponseMapper,
   ) {}
 
   @Get('accounts/page')

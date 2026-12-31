@@ -24,13 +24,13 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch",
+    "build": "node ../../tsconfig/tsc-native.mjs -p tsconfig.json",
+    "dev": "node ../../tsconfig/tsc-native.mjs -p tsconfig.json --watch",
     "clean": "rm -rf dist",
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",

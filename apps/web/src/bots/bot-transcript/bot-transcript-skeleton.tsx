@@ -9,13 +9,13 @@ const SECOND_REPLY = ['w-4/5', 'w-2/3'];
  * to come on the transcript's own column, your message a bubble on the right
  * at its 15px line, the bot's reply as prose lines of varied widths on the
  * left, fading as it goes down. Hidden from assistive technology: the screen
- * or section that draws it says it is loading.
+ * or pane that draws it says it is loading.
  */
 export function BotTranscriptSkeleton() {
   return (
     <ChatTranscript aria-hidden>
       <div className="flex justify-end pt-2 opacity-80">
-        <span className="flex h-12 w-60 items-center rounded-md bg-chat-wash px-5">
+        <span className="flex h-12 w-60 items-center rounded-xl bg-chat-own px-4">
           <Skeleton shape="sm" className="h-3 w-full" />
         </span>
       </div>
@@ -28,7 +28,7 @@ export function BotTranscriptSkeleton() {
         ))}
       </div>
       <div className="flex justify-end pt-2 opacity-40">
-        <span className="flex h-12 w-44 items-center rounded-md bg-chat-wash px-5">
+        <span className="flex h-12 w-44 items-center rounded-xl bg-chat-own px-4">
           <Skeleton shape="sm" className="h-3 w-full" />
         </span>
       </div>

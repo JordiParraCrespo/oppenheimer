@@ -21,7 +21,7 @@ import { ArtifactsErrors } from '../../../artifacts/domain/artifacts.errors';
 import { FindArtifactQuery } from '../../../artifacts/queries/find-artifact/find-artifact.query';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
-import { NOT_ON_A_GITHUB_ASK } from '../../domain/github/bot-github-ask.policy';
+import { NOT_ON_A_GITHUB_ASK } from '../../domain/channels/bot-github-answer.policy';
 import { artifactShareLink } from '../../domain/messages/bot-artifact-link.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {

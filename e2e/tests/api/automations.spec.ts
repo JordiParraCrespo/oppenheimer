@@ -161,8 +161,8 @@ const PR_TRIGGER = {
 };
 
 test.describe('Automations', () => {
-  // One workspace, host and installation for the file: pairing a host spends
-  // the per-IP registration limit every spec shares, so the file pays it once.
+  // One workspace, host and installation for the file: pairing a host may
+  // wait for the registration limit (`THROTTLE_WINDOW_MS`), so the file pays it once.
   // The tests stay independent — each reads only its own automation's runs.
   test.describe.configure({ mode: 'default' });
   let shared: Awaited<ReturnType<typeof setUp>>;

@@ -22,7 +22,7 @@ Open **Sessions → New session**. The page is one box ("What should we work on?
 
 Write the first task and press Send. You can attach files to the first task (images, PDFs, text files, up to 5 MB each). For a blank terminal the text only names the session.
 
-The host starts preparing the clone as soon as a host and repository are picked; a repository's first session on a host takes longer. While it starts, the pane shows the steps (connect, clone, check out, start the agent) and which one failed, if any.
+The host starts preparing the clone as soon as a host and repository are picked; a repository's first session on a host takes longer. The chat shows your message and its step until the agent speaks; **Terminal**, a failed start, a cloud one and an agent with no chat list the steps.
 
 A worktree session works on a new branch, `oppenheimer/<slug>`, cut from the base you chose, with git access through one-hour tokens scoped to its repositories ([GitHub](./github.md)).
 
@@ -53,12 +53,12 @@ Sessions that need input, failed, or have not started after a minute also appear
 
 ## Terminal and Chat
 
-The session pane has a bar with the name, the state, **Terminal / Chat**, the preview toggle and **Share**.
+The session pane has a bar with the name, the state, **Chat / Terminal**, the preview toggle and **Share**.
 
-- **Terminal** (the default) is the agent's real terminal. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
-- **Chat** shows the same conversation read from the agent's transcript on the host: your messages, the agent's replies, its tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. You can write to the agent and attach files from the chat's composer. After a turn, when Claude Code suggests your next message in its own input box, the chat's empty composer shows that suggestion; press **Tab** to put it in the composer, then edit it or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes (read from Hermes' own database, `~/.hermes/state.db`), Qwen Code (from its conversation files, `~/.qwen/projects/`) and Antigravity (from its conversation transcripts, `~/.gemini/antigravity-cli/brain/`); Pi and Oh My Pi are terminal only for now, and a blank terminal has none.
+- **Terminal** is the agent's real terminal. A shared session, or one whose agent has no chat, opens here. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
+- **Chat** (the default) shows the same conversation, read from its transcript on the host: messages, tool calls grouped ("read 3 files, ran 2 commands"), images, shared files and Claude Code's recap. Write and attach files in its composer; what you send while the agent works or asks waits its turn. Sending clears words left unsent in the terminal (Claude Code, Grok, Qwen Code, ZCode). Answer the agent's permissions and questions there too, in your own words if you like (in ZCode and Hermes, only its questions). When only the terminal shows what it waits on, the chat says so, with **Open Terminal**. The empty composer shows the next message Claude Code suggests; press **Tab** to take it. Every agent has a chat but Pi, Oh My Pi, fx, Muse and a blank terminal.
 
-The console shows window 0, the agent's window. Extra shell windows can be made from the host with `runner sessions window`, but the console has no tab strip for them yet.
+The console shows window 0, the agent's window. `runner sessions window` makes extra shell windows on the host; the console has no tab strip for them yet.
 
 ## Preview: Browser and Simulator
 
@@ -78,7 +78,7 @@ The preview toggle opens a pane beside the terminal:
 
 ## Stopping, restarting, deleting
 
-- **Stopped**: the agent and terminal end, the checkout stays. Opening its page restarts it (**Restarting**) on its conversation; the sidebar and side pane never do. If its host is offline or that fails, **Restart** and the reason show.
+- **Stopped**: the agent and terminal end, the checkout stays. Opening its page restarts it on its conversation; the sidebar and side pane never do. If its host is offline or that fails, **Restart** and the reason show.
 - **Idle**: a session finished or at its prompt for 2 hours, unwatched, is stopped (never deleted). Working, waiting, attached and kept sessions are left alone. `RUNNER_IDLE_STOP`, set before `runner install`, changes the wait (`4h`) or turns it `off`.
 - **Delete** stops the session, pushes each checkout's branch if it has commits, removes the worktree and session folder from the host, and drops the transcript. Commits already pushed stay on the remote. If there is work that is not pushed, delete stops unless you tick **Also discard work that is not pushed**. Oppenheimer never commits for you.
 - Deleting a folder session only ends its terminal; the folder stays. If the host is offline, the session is removed when the host is back.

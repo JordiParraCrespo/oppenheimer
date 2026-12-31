@@ -1,0 +1,7 @@
+{
+  "apps/api/src/organizations/database/invitation.repository.ts": 1,
+  "apps/api/src/organizations/database/organization.repository.ts": 1,
+  "apps/api/src/organizations/database/workspace-lookup.repository.ts": 1,
+  "apps/api/src/roles/database/role.repository.ts": 2,
+  "apps/api/src/sessions/database/session-cloud-chat.repository.ts": 4
+}

@@ -218,6 +218,17 @@ func (s *Service) Attach(ctx context.Context, id string, window int, size Size, 
 	return &watchedAttachment{Attachment: pty, release: s.presence.attach(id, s.now)}, nil
 }
 
+// WindowOpen reports whether a session's window still runs in tmux. One that
+// cannot be asked about has not.
+func (s *Service) WindowOpen(ctx context.Context, id string, window int) bool {
+	session, err := s.recorded(id)
+	if err != nil {
+		return false
+	}
+	windows, err := s.terminals.Windows(ctx, session.TmuxName())
+	return err == nil && slices.ContainsFunc(windows, func(w domain.Window) bool { return w.Index == window })
+}
+
 // Send types into a window, which is how the browser's keystrokes arrive
 // while nothing is attached.
 func (s *Service) Send(ctx context.Context, id string, window int, keys string) error {
@@ -270,7 +281,9 @@ func (s *Service) PasteFile(ctx context.Context, id string, window int, commandI
 	if err != nil {
 		return "", domain.ErrFile.WithDetail("write the file: %v", err).WithCause(err)
 	}
-	if err := s.terminals.Paste(ctx, session.Target(window), commandID, path); err != nil {
+	// With a space after it, as a terminal puts after a file dropped on it:
+	// the next path or the words would join it into another file's name.
+	if err := s.terminals.Paste(ctx, session.Target(window), commandID, path+" "); err != nil {
 		_ = s.files.Delete(session.ID, name)
 		return "", err
 	}

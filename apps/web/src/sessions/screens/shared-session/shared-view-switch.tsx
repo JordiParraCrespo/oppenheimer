@@ -3,7 +3,7 @@ import { useChatReading } from '../../hooks/use-session-chat';
 import type { PaneReading } from '../../lib/chat-view';
 
 /**
- * Terminal / Chat in a guest's bar, as in a member's: the two icons, once
+ * Chat / Terminal in a guest's bar, as in a member's: the two icons, once
  * the transcript has come and the chat is offered. A leaf of its own, so the
  * chat's arrival redraws the switch and not the bar.
  */

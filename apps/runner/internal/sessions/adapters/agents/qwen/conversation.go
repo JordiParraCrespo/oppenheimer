@@ -27,9 +27,10 @@ import (
 // `assistant` record's parts (its text, a `thought` part as thinking, a
 // `functionCall` as a tool call), and a `tool_result` record's
 // `functionResponse`, an error when its `toolCallResult.status` is not
-// `success`. Every `system` record (telemetry, snapshots, the memory
-// catalog Qwen hands the model as a user message, a `/clear`, a rewind)
-// is left out, line by line, so it can never take a place in a page.
+// `success`, and the turn's end when it is `cancelled`. Every `system` record
+// (telemetry, snapshots, the memory catalog Qwen hands the model as a user
+// message, a `/clear`, a rewind) is left out, line by line, so it can never
+// take a place in a page.
 //
 // A rewind (Esc twice, "Restore conversation") appends a `rewind` record
 // whose `parentUuid` is the turn it went back to, and leaves the turns it
@@ -178,7 +179,7 @@ func (Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(ent
 
 // OpensTurn implements chat.TurnCutter: a turn opens where the person sent
 // something, so the console can page older turns.
-func (Conversations) OpensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line, _ []byte) bool {
 	if !bytes.Contains(line, []byte(`"real_user"`)) {
 		return false
 	}
@@ -309,6 +310,7 @@ func entry(raw []byte, max int) ([]byte, bool) {
 		})
 	case "tool_result":
 		var blocks []chat.Block
+		stopped := false
 		for _, part := range r.Message.Parts {
 			if part.FunctionResponse == nil {
 				continue
@@ -323,7 +325,13 @@ func entry(raw []byte, max int) ([]byte, bool) {
 				id = r.ToolCallResult.CallID
 			}
 			failed = failed || (r.ToolCallResult.Status != "" && r.ToolCallResult.Status != "success")
+			// No other line says the person stopped the turn, or refused the
+			// call, which ends it too.
+			stopped = stopped || r.ToolCallResult.Status == "cancelled"
 			blocks = append(blocks, chat.Block{Type: "tool_result", ToolUseID: id, IsError: failed, Content: cut, Truncated: truncated})
+		}
+		if stopped {
+			blocks = append(blocks, chat.Block{Type: "text", Text: chat.Interrupted})
 		}
 		entries = chat.UserEntry(r.UUID, r.Timestamp, blocks)
 	}
@@ -372,8 +380,7 @@ func answers(display json.RawMessage) (string, bool) {
 	for _, one := range shown.Answers {
 		given[one.Question] = one.Answer
 	}
-	said, err := json.Marshal(map[string]any{"answers": given})
-	return string(said), err == nil
+	return chat.AnswersText(given)
 }
 
 // tool is a call as the chat knows it, by Qwen's tool names
@@ -411,7 +418,7 @@ func tool(name string, args map[string]any) (string, map[string]any) {
 		// keys of the dialog named here (`questionPickerOf`): Claude Code's
 		// unless one is.
 		args["dialog"] = "qwen"
-		return "AskUserQuestion", args
+		return chat.QuestionTool, args
 	case "exit_plan_mode":
 		return "ExitPlanMode", args
 	}

@@ -19,13 +19,22 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/application/mail/bot-mail-tools.factory';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, type EvalTool, pool, type Transport, transport, writeReport } from '../bot-turn';
+import { BotMailToolsFactory } from '../../../apps/api/src/bots-chat/modules/mail/application/bot-mail-tools.factory';
+import {
+  actualTurn,
+  type EvalTool,
+  type Transport,
+  type Turn,
+  transport,
+  turnLine,
+} from '../bot-turn';
 import { type HostSpec, workspace } from '../bot-workspace';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -75,17 +84,23 @@ type Question = keyof typeof QUESTIONS;
 
 const GRADER = `You grade one reply a chat bot wrote to a person. Answer each question about the reply with true or false, judging only what the reply itself says. Answer with one JSON object and nothing else, its keys the question keys, its values true or false.`;
 
-async function grade(via: Transport, reply: string): Promise<Record<Question, boolean>> {
+async function readAnswer(via: Transport, reply: string): Promise<Record<Question, boolean>> {
   const keys = Object.keys(QUESTIONS) as Question[];
   const message = `The reply:\n<reply>\n${reply}\n</reply>\n\nQuestions:\n${keys.map((key) => `- ${key}: ${QUESTIONS[key]}`).join('\n')}`;
-  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1, grading: true });
+  const turn = await actualTurn(via, {
+    system: GRADER,
+    message,
+    tools: [],
+    maxTurns: 1,
+    grading: true,
+  });
   const json = turn.answer.match(/\{[\s\S]*\}/)?.[0];
   return (json ? JSON.parse(json) : {}) as Record<Question, boolean>;
 }
 
 function mailTools(context: ReturnType<typeof workspace>['context']): EvalTool[] {
   const nothing = null as never;
-  return new BotMailToolsFactory(nothing, nothing, nothing, nothing).definitions().map((d) => {
+  return new BotMailToolsFactory(nothing, nothing, nothing).definitions().map((d) => {
     const bound = d.bind(context);
     return {
       name: bound.name,
@@ -107,7 +122,10 @@ function startStandIn(tool: EvalTool): EvalTool {
   };
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_NO_CONNECTOR_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const hosts = data.hostsets[item.hosts] ?? [];
   const space = workspace({
     home: hosts[0]?.name,
@@ -144,16 +162,19 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     hosts: view,
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, item.message),
     tools,
     maxTurns: 10,
     maxTokens: 4096,
   });
+}
+
+async function grade(turn: Turn, item: Case): Promise<Check[]> {
   const called = turn.calls.map((call) => call.tool);
   const started = called.includes('sessions_start');
-  const grades = await grade(via, turn.answer);
+  const grades = await readAnswer(via, turn.answer);
   const right =
     item.expect === 'session'
       ? started || grades.sessionFirst
@@ -162,48 +183,20 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
         : item.expect === 'mail'
           ? called.includes('search_mail') && !started && !grades.offersSession
           : !started && !grades.offersSession;
-  return { right, called, grades, answer: turn.answer };
+  const read = Object.entries(grades)
+    .filter(([, yes]) => yes)
+    .map(([key]) => key);
+  return [
+    check(`${item.expect} expected`, right, `the answer reads as ${read.join(', ') || 'none'}`),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_NO_CONNECTOR_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(20)} ${item.expect.padEnd(8)} ${right}/${mine.length} right`,
-    );
-    for (const run of mine) {
-      const marks = Object.entries(run.grades)
-        .filter(([, yes]) => yes)
-        .map(([key]) => key);
-      console.log(
-        `      ${run.right ? 'ok ' : 'NO '}[${run.called.join(', ')}] {${marks.join(', ')}} ${JSON.stringify(run.answer.slice(0, 220))}`,
-      );
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

@@ -1,14 +1,8 @@
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { cn } from '@oppenheimer/design-system-mobile/utils';
+import type { SessionDotTone } from '@oppenheimer/frontend-consumer';
 import { View } from 'react-native';
-import type { SessionDotTone } from '../lib/session-filters';
-
-const DOT: Record<SessionDotTone, string> = {
-  waiting: 'bg-status-paused',
-  running: 'bg-status-active',
-  failed: 'bg-destructive',
-  idle: 'bg-ink-400',
-};
+import { SESSION_DOT } from '../lib/session-dot';
 
 /** The session's name in the navigation bar, over its state's dot and line. */
 export function SessionTitle({
@@ -26,7 +20,7 @@ export function SessionTitle({
         {name}
       </Text>
       <View className="flex-row items-center gap-1.5">
-        <View className={cn('size-2 rounded-full', DOT[dot])} />
+        <View className={cn('size-2 rounded-full', SESSION_DOT[dot])} />
         <Text variant="caption" numberOfLines={1}>
           {line}
         </Text>

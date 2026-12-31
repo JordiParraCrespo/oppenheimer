@@ -2,12 +2,13 @@ import { defineAbilitiesFromPermissions, type PermissionDefinition } from '@oppe
 import { None } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { configStub } from '../../../../config/__tests__/config-stub';
 import { abilityFactoryFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import { RoleGrantPolicy } from '../../../application/role-grant.policy';
 import type { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
-import { RoleMapper } from '../../../roles.mapper';
+import { RoleResponseMapper } from '../../../dtos/roles-response.mapper';
 import type { CreateRoleCommand } from '../create-role.command';
 import { CreateRoleCommandHandler } from '../create-role.command-handler';
 import { CreateRoleHttpController } from '../create-role.http.controller';
@@ -33,6 +34,7 @@ describe('CreateRoleHttpController with no active organization', () => {
         abilityFactoryFake({
           createForUser: vi.fn().mockResolvedValue(ability),
         }),
+        configStub(),
       ),
     );
     const commandBus = {
@@ -44,7 +46,7 @@ describe('CreateRoleHttpController with no active organization', () => {
     const controller = new CreateRoleHttpController(
       commandBusFake(commandBus.execute),
       queryBusFake(queryBus.execute),
-      new RoleMapper(),
+      new RoleResponseMapper(),
     );
     // What the guards leave on the request: the caller's ability, and no tenant.
     const request = { headers: {}, ability, tenant: { organizationId: null } };

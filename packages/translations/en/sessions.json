@@ -37,6 +37,7 @@
       "agent": {
         "label": "Start {{agent}}",
         "doing": "Launching in tmux…",
+        "coming": "Starting {{agent}}…",
         "doingCloud": "Starting in the cloud…",
         "done": "Ready",
         "shell": "Start shell"
@@ -452,7 +453,6 @@
     "inviteSubmit": "Invite",
     "inviting": "Inviting…",
     "inviteNarrows": "Inviting someone limits the link to the people you invite.",
-    "live": "Shared",
     "generalAccess": "General access",
     "audiencesShort": {
       "people": "Invited only",
@@ -528,7 +528,7 @@
     },
     "loading": {
       "title": "Loading conversation",
-      "lead": "The agent's history is on its way from the host."
+      "sendLater": "Not sent yet: the chat is not ready. Your message is kept, so send it once it is."
     },
     "empty": {
       "title": "Nothing said yet",
@@ -587,8 +587,10 @@
     "files_other": "{{count}} files attached",
     "tasks_one": "{{done}} of {{count}} task done",
     "tasks_other": "{{done}} of {{count}} tasks done",
+    "recap": "Recap:",
     "notice": {
       "interrupted": "You stopped this turn",
+      "cut": "This turn was cut off",
       "compacted": "Context compacted",
       "model": "Model changed to <model>{{model}}</model>"
     },
@@ -596,6 +598,7 @@
       "completed": "Background task finished",
       "failed": "Background task failed",
       "killed": "Background task stopped",
+      "stopped": "Background task didn't finish",
       "unknown": "Background task ended"
     },
     "verb": {
@@ -660,7 +663,17 @@
     "question": {
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
-      "noAnswer": "No answer read"
+      "noAnswer": "No answer read",
+      "closed": "The question did not open. Clear the words left unsent in the terminal, then try again.",
+      "lost": "The agent did not take the whole answer. Finish it in the terminal.",
+      "cramped": "The agent's terminal has no room to show this answer whole, so the chat can't check it. Answer in the terminal, or make the answer shorter or the window wider."
+    },
+    "stopNotHeard": "That may not have reached the agent: its terminal was not answering. Try again.",
+    "terminalWait": {
+      "title": "{{agent}} is waiting for you",
+      "description": "The chat can't show what it asks. Read it and answer in the terminal.",
+      "open": "Open Terminal",
+      "dismiss": "Keep writing here"
     },
     "permission": {
       "command": "Run this command?",
@@ -673,14 +686,17 @@
       "deny": "Deny",
       "denyHint": "Stop, and tell {{agent}} what to do instead",
       "keys": "{{first}}–{{last}} to choose · Esc to deny",
+      "keysBack": "{{first}}–{{last}} to choose · Esc to go back",
       "withNote": "Deny with a note",
       "note": "What should {{agent}} do instead?",
       "noteLabel": "Your note for {{agent}}",
       "noteHint": "Enter to send · Esc to go back",
       "sendNote": "Deny and send",
       "back": "Back",
+      "opening": "Answering…",
       "allowed": "Allowed · {{agent}} goes on",
       "denied": "Denied · {{agent}} stops here",
+      "declined": "Denied · {{agent}} carries on",
       "caution": "Look closely: this can delete or overwrite work",
       "truncated": "The rest of this change is longer than the chat shows"
     },
@@ -716,10 +732,6 @@
       "previous": "Previous match",
       "next": "Next match",
       "close": "Close find"
-    },
-    "navigator": {
-      "label": "Messages in this chat",
-      "working": "Working on it"
     },
     "feedback": {
       "label": "Drafted feedback",

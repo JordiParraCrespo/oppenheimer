@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 
@@ -39,6 +39,12 @@ function harness(rows: { id: string; automationId: string; cause: string }[]) {
   return { repository, staged };
 }
 
+const SWEEP = {
+  staleBefore: new Date('2026-09-29T17:00:00Z'),
+  now: new Date('2026-09-29T17:15:00Z'),
+  batch: 100,
+};
+
 const due = [
   { id: 'run-1', automationId: 'automation-1', cause: 'schedule' },
   { id: 'run-2', automationId: 'automation-2', cause: 'event' },
@@ -48,7 +54,7 @@ describe('AutomationRunRepository.restageStalled', () => {
   it('stages one dispatch per run that was due, carrying its id', async () => {
     const { repository, staged } = harness(due);
 
-    const restaged = await repository.restageStalled(new Date('2026-09-29T17:00:00Z'), 100);
+    const restaged = await repository.restageStalled(SWEEP);
 
     expect(restaged).toBe(2);
     expect(staged).toEqual([
@@ -68,7 +74,7 @@ describe('AutomationRunRepository.restageStalled', () => {
   it('stages nothing when no run was due', async () => {
     const { repository, staged } = harness([]);
 
-    expect(await repository.restageStalled(new Date('2026-09-29T17:00:00Z'), 100)).toBe(0);
+    expect(await repository.restageStalled(SWEEP)).toBe(0);
     expect(staged).toEqual([]);
   });
 });

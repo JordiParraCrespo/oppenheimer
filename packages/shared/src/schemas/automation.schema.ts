@@ -18,7 +18,7 @@ import {
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
-import { calendarDaysBetween, Duration } from '../time/index.js';
+import { calendarDaysCovered, Duration } from '../time/index.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import {
@@ -416,11 +416,6 @@ const runDaySchema = z
     return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
   });
 
-/** The days from `from` to `to`, both included. */
-function runDaysIn(from: string, to: string): number {
-  return calendarDaysBetween(from, to) + 1;
-}
-
 /**
  * The rule for picked days, wherever a query takes them: both ends or
  * neither, in order, and at most `RUN_RANGE_MAX_DAYS`.
@@ -433,7 +428,7 @@ function checkPickedDays(query: { from?: string; to?: string }, ctx: z.Refinemen
   if (!query.from || !query.to) return;
   if (query.from > query.to) {
     ctx.addIssue({ code: 'custom', path: ['to'], message: 'to is before from' });
-  } else if (runDaysIn(query.from, query.to) > RUN_RANGE_MAX_DAYS) {
+  } else if (calendarDaysCovered(query.from, query.to) > RUN_RANGE_MAX_DAYS) {
     ctx.addIssue({
       code: 'custom',
       path: ['from'],

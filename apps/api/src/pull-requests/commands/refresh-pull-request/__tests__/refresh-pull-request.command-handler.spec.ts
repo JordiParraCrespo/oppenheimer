@@ -12,8 +12,6 @@ import {
   openSnapshot,
   REPO,
 } from '../../../__tests__/stored-pull-request.spec-support';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
 import { RefreshPullRequestCommand } from '../refresh-pull-request.command';
 import { RefreshPullRequestCommandHandler } from '../refresh-pull-request.command-handler';
 
@@ -38,7 +36,6 @@ function setup(read: ReturnType<typeof openSnapshot> | Error, watched = true) {
     watchedRepositoryRepositoryFake(watches),
     pullRequestRepositoryFake(pulls),
     pullRequestReadFake(reads),
-    new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const run = () =>
     handler.execute(

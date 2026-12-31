@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ANTIGRAVITY_AGENT } from '../../agents/antigravity';
 import { CODEX_MODELS } from '../../agents/codex-models';
+import { OPENCODE_MODELS } from '../../agents/opencode-models';
 import { BOT_PROVIDER_CATALOG } from '../../schemas/bot.schema';
 import { CostTally, costOf, costWeightOf, priceOf } from '../index';
 
@@ -122,13 +123,20 @@ describe('priceOf', () => {
     expect(priceOf('claude-opus-4-5-20251101')?.output).toBe(25);
   });
 
+  // Antigravity appends its effort level (`gemini-4-neon-high`) in its transcript.
+  it('finds an effort-suffixed Antigravity model id under its base row', () => {
+    expect(priceOf('gemini-4-neon-high')).toEqual(priceOf('gemini-4-neon'));
+    expect(priceOf('gemini-4-hydrogen-medium')).toEqual(priceOf('gemini-4-hydrogen'));
+    expect(priceOf('gemini-3.8-flash-xhigh')).toEqual(priceOf('gemini-3.8-flash'));
+  });
+
   // A name that only looks like a table key on a prototype is not a model.
   it('finds nothing for a name that is not a row', () => {
     expect(priceOf('constructor')).toBeNull();
     expect(priceOf('claude-opus')).toBeNull();
   });
 
-  // A model a bot, Codex or Antigravity offers is priced, or known to have no
+  // A model a bot, Codex, Antigravity or OpenCode offers is priced, or known to have no
   // published price. Regression: a model added to a picker without its price,
   // so everything it did dropped out of the cost.
   it('prices every model the pickers offer, but for those with no published price', () => {
@@ -136,8 +144,15 @@ describe('priceOf', () => {
       ...Object.values(BOT_PROVIDER_CATALOG).flatMap((provider) => provider.models),
       ...CODEX_MODELS,
       ...ANTIGRAVITY_AGENT.models,
+      // OpenCode writes the model without the provider it is picked under.
+      ...OPENCODE_MODELS.map((model) => ({ id: model.id.slice(model.id.indexOf('/') + 1) })),
     ].map((model) => model.id);
     const unpriced = [...new Set(offered)].filter((id) => priceOf(id) === null);
-    expect(unpriced).toEqual(['grok-build-0.1']);
+    expect(unpriced).toEqual([
+      'grok-build-0.1',
+      'glm-5.3-highspeed',
+      'qwen3.8-max',
+      'qwen3.8-flash',
+    ]);
   });
 });

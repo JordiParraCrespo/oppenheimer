@@ -48,15 +48,18 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-const installation = GithubInstallationEntity.connect({
-  organizationId: 'org-acme',
-  githubInstallationId: 45678901,
-  accountLogin: 'acme-labs',
-  accountType: 'Organization',
-  repositorySelection: 'selected',
-  installedByUserId: 'ana',
-  suspendedAt: null,
-});
+const installation = GithubInstallationEntity.connect(
+  {
+    organizationId: 'org-acme',
+    githubInstallationId: 45678901,
+    accountLogin: 'acme-labs',
+    accountType: 'Organization',
+    repositorySelection: 'selected',
+    installedByUserId: 'ana',
+    suspendedAt: null,
+  },
+  new Date('2026-09-01T09:00:00Z'),
+);
 
 /** A promise the test resolves when it chooses: the barrier a GitHub read waits on. */
 function deferred<T>() {

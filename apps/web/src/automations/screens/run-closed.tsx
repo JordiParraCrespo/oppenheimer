@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
  * Restart and New session, and neither sentence is a run's. A run's turn ends;
  * its session does not. What a reader wants from a finished run is to see what
  * it did and, if they mean to carry on, to take the session over interactively
- * — "Open in terminal", which is the same `--resume` a restart uses, described
+ * — "Open session", which is the same `--resume` a restart uses, described
  * the way a run's reader thinks about it. Starting an unrelated session is not
  * a step from here, so there is no New session; the way out is back to the
  * automation that owns the run.
@@ -23,13 +23,11 @@ import { useTranslation } from 'react-i18next';
 export function RunClosed({
   branch,
   onOpen,
-  opening,
   backToAutomation,
 }: {
   /** The run's branch, when its worktree still names one. */
   branch: string | null;
   onOpen: () => void;
-  opening: boolean;
   backToAutomation: ReactElement;
 }) {
   const { t } = useTranslation();
@@ -48,11 +46,7 @@ export function RunClosed({
         </EmptyState.Description>
       </EmptyState.Header>
       <EmptyState.Content>
-        <Button
-          onClick={onOpen}
-          pending={opening}
-          pendingLabel={t('automations.runClosed.opening')}
-        >
+        <Button onClick={onOpen}>
           <Terminal />
           {t('automations.runClosed.open')}
         </Button>

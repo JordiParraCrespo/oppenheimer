@@ -1,12 +1,14 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { GithubErrors } from '../../domain/github.errors';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubIssuesAdapter } from '../github-issues.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
 import { GithubRestAdapter } from '../github-rest.adapter';
+
+const NOW = new Date('2026-09-19T11:00:00Z');
 
 /**
  * The adapter is the only thing in this module that talks to GitHub, and it
@@ -67,6 +69,7 @@ function build(answers: Answer[], options: { configured?: boolean } = {}) {
       configWith(),
       capabilities,
       new GithubHttp(configWith(), http.impl),
+      new FakeClock(Time.fromDate(NOW)),
     ),
     http,
   };
@@ -125,13 +128,13 @@ describe('the App JWT', () => {
 
     const header = JSON.parse(Buffer.from(rawHeader, 'base64url').toString('utf8'));
     const payload = JSON.parse(Buffer.from(rawPayload, 'base64url').toString('utf8'));
-    const now = Math.floor(Date.now() / 1000);
+    const now = NOW.getTime() / 1000;
 
     expect(header).toEqual({ alg: 'RS256', typ: 'JWT' });
     expect(payload.iss).toBe('1234567');
-    expect(payload.exp - payload.iat).toBeLessThanOrEqual(600);
-    expect(payload.iat).toBeLessThanOrEqual(now);
-    expect(payload.exp).toBeGreaterThan(now);
+    // Backdated a minute, and under the ten minutes GitHub allows from issue to expiry.
+    expect(payload.iat).toBe(now - 60);
+    expect(payload.exp).toBe(now + 540);
   });
 
   it('restores escaped newlines in a single-line private key', async () => {
@@ -141,6 +144,7 @@ describe('the App JWT', () => {
       configWith(escaped),
       new CapabilitiesService({ github_app: true }),
       new GithubHttp(configWith(escaped), http.impl),
+      new FakeClock(Time.fromDate(NOW)),
     );
 
     await expect(adapter.mintRepositoryToken(45678901, 831004242)).resolves.toMatchObject({
@@ -222,6 +226,7 @@ describe('minting a repository token', () => {
       configWith(),
       new CapabilitiesService({ github_app: true }),
       new GithubHttp(configWith(), failing),
+      new FakeClock(Time.fromDate(NOW)),
     );
 
     await expect(adapter.mintRepositoryToken(45678901, 831004242)).rejects.toMatchObject({
@@ -345,9 +350,32 @@ describe('the installation claim proof', () => {
     expect(authorization.installations.items).toEqual([{ githubInstallationId: 45678901 }]);
     // Who authorized, and the tokens kept (sealed) to act in their name.
     expect(authorization.user).toEqual({ githubUserId: 583231, login: 'ana' });
-    expect(authorization.tokens).toMatchObject({
+    // Eight hours from when GitHub answered; no lapse named for the refresh token is none known.
+    expect(authorization.tokens).toEqual({
       accessToken: 'ghu_user',
+      accessExpiresAt: new Date('2026-09-19T19:00:00Z'),
       refreshToken: 'ghr_user',
+      refreshExpiresAt: null,
+    });
+  });
+
+  it('reads each lapse of a refreshed grant from its own field, in seconds', async () => {
+    const { adapter } = build([
+      {
+        body: {
+          access_token: 'ghu_new',
+          expires_in: 3600,
+          refresh_token: 'ghr_new',
+          refresh_token_expires_in: 86_400,
+        },
+      },
+    ]);
+
+    await expect(adapter.refreshUserToken('ghr_old')).resolves.toEqual({
+      accessToken: 'ghu_new',
+      accessExpiresAt: new Date('2026-09-19T12:00:00Z'),
+      refreshToken: 'ghr_new',
+      refreshExpiresAt: new Date('2026-09-20T11:00:00Z'),
     });
   });
 
@@ -542,6 +570,7 @@ describe('GitHub’s rate limit', () => {
       configWith(),
       new CapabilitiesService({ github_app: true }),
       client,
+      new FakeClock(Time.fromDate(NOW)),
     );
 
     await expect(

@@ -1,0 +1,26 @@
+---
+import { ChevronDown } from '@oppenheimer/design-system-web/icons';
+import copy from '@oppenheimer/translations/en/landing.json';
+import Heading from './Heading.astro';
+import Section from './Section.astro';
+---
+
+<Section id="questions" class="grid gap-10 lg:grid-cols-2 lg:gap-12">
+  <Heading title={copy.questions.title} />
+  <div class="divide-y divide-border-subtle border-y border-border-subtle">
+    {
+      Object.values(copy.questions.items).map(({ question, answer }) => (
+        <details class="group">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xs py-4 text-body font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+            {question}
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 text-fg-subtle transition-transform duration-fast group-open:rotate-180"
+            />
+          </summary>
+          <p class="pb-5 text-body text-fg-muted">{answer}</p>
+        </details>
+      ))
+    }
+  </div>
+</Section>

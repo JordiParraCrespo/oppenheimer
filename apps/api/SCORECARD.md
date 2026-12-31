@@ -14,6 +14,12 @@ The numbers below come from the commands at [the end of this
 page](#how-to-measure). This is a snapshot, not a page kept current. A table with
 no "Now" column has not changed since "After".
 
+Since then `pnpm check:practices` reads more than these commands count: a response
+written out as a literal, a double cast or written by hand in any spec, a length of
+time spelled out in digits. What it found is in its ledgers
+([what they are](./CONTRIBUTING.md#18-what-is-enforced-and-what-is-not)), so a zero
+below is a zero of what was counted here.
+
 The bot-memory evaluation, which has to pass on a live model before `main`,
 passed on the final candidate. A later change to the bots needs it again:
 [the run and what it covers](#required-before-main).
@@ -79,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; the [backlog](./QUALITY-BACKLOG.md#open-findings) (A-25) says why they stay |
+| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/checks/api/structure/clock-readers.mjs` says why each may |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |
@@ -164,15 +170,15 @@ What each one left behind:
 
 | Assignment | Pull request | Left behind |
 | --- | --- | --- |
-| REF-061 response DTOs | #1462 | nothing in the ledger |
+| REF-061 response DTOs | #1462 | nothing in the structure check's ledger; 29 responses written out as literals, in the ledger of `hand-built-response` |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
-| REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic. #1512 moved the last hand-written expiries and elapsed times |
+| REF-065 time | #1469 | `Clock` was bound nowhere in the API then; `ClockModule` binds it now, and the practice `clock-not-injected` counts the reads that go round it. #1512 moved the hand-written expiries and elapsed times that it found; B-23 is what is left, and the practice `raw-time` refuses new ones |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
-| REF-068 test doubles | #1482 | some small ports still listed by hand |
-| REF-069 named errors | #1466 | typed error arguments, and raises without a `cause`, gap 9 |
+| REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |
+| REF-069 named errors | #1466 | typed error arguments, gap 9 |
 | REF-070 logs | #1464 | two prose lines |
 | REF-071 cache | #1465 | a caller that joined a load before an invalidation still gets its answer, once |
 | REF-072 transport | #1475 | Resend, S3 and SMTP have no deadline of ours |
@@ -194,12 +200,13 @@ that event again, so each of them has to be safe to repeat.
 
 ## Gaps
 
-The first guide listed 13 gaps that no assignment covered. Eleven are closed:
+The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 
 | Gap | Closed by |
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. The older routes that leave one out are in its ledger |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |
@@ -209,11 +216,11 @@ The first guide listed 13 gaps that no assignment covered. Eleven are closed:
 | 11. Two outside calls that could go wrong after a crash | #1487 and #1488 |
 | 12. A stall warning that could not fire | #1486 |
 
-Two are open:
+One is open:
 
-- **3. `@ApiProblemResponse` is not compared** with what a route can raise.
 - **9. Errors.** Typed error arguments and a check for undocumented `extensions`
-  do not exist. A few raises in a `catch` still pass no `cause`, most on purpose.
+  do not exist. A raise in a `catch` that drops its `cause` is refused now
+  (`lost-cause`); the few older ones are in its ledger.
 
 What is left to do in the code is in the [backlog](./QUALITY-BACKLOG.md).
 
@@ -227,14 +234,16 @@ A=apps/api/src
 prod()  { find $A -name '*.ts' -not -name '*.spec.ts' -not -path '*/__tests__/*' \
             -not -name '*.gen.ts' -not -path '*/migrations/*'; }
 specs() { find $A -name '*.spec.ts' -o -path '*/__tests__/*.ts'; }
+# The modules that those files are in, one inside another by its own path
+modules() { sed -E "s#^$A/([^/]+/modules/[^/]+|[^/]+)/.*#\1#" | sort -u; }
 
 # The ledger, by kind
-node scripts/check-api-structure.mjs
-grep -oE "kind: '[a-z-]+'" scripts/check-api-structure.mjs | sort | uniq -c
+node scripts/checks/api/structure.mjs
+grep -oE "kind: '[a-z-]+'" scripts/checks/api/structure/ledger.mjs | sort | uniq -c
 
 # Size, and the mappers
 prod | wc -l; prod | xargs cat | wc -l
-find $A -maxdepth 2 -name '*.mapper.ts' | xargs wc -l | sort -rn | head
+prod | grep '\.mapper\.ts$' | xargs wc -l | sort -rn | head
 
 # Edges between modules. The check above fails on a cycle
 node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().length"
@@ -242,14 +251,14 @@ node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().l
 # Adoption
 prod | xargs grep -lE "backend-ddd/domain'" | wc -l
 prod | grep /domain/ | xargs grep -lE "from '@oppenheimer/backend-ddd'" | wc -l
-prod | xargs grep -lE 'namedCatalogErrors\(' | cut -d/ -f4 | sort -u | wc -l
+prod | xargs grep -lE 'namedCatalogErrors\(' | modules | wc -l
 prod | xargs grep -o 'new AppError(' | wc -l
 prod | grep -E -- '-log\.(factory|util)\.ts' | xargs grep -hE '^export (function|const) \w+Log\b' | wc -l
 prod | xargs cat | tr '\n' ' ' | grep -oE "logger\.(log|warn|error|debug)\(\s*[\`']" | wc -l
 prod | xargs grep -l 'fetchUpstream(' | wc -l
 prod | xargs grep -E '(^|[^.A-Za-z_])fetch\(' | grep -v 'signal: AbortSignal' | wc -l
 prod | xargs grep -lE 'cacheKey(<|\()' | wc -l
-ls -d $A/*/queries/*-page | wc -l
+find $A -path '*/queries/*-page' -type d | wc -l
 prod | xargs grep -oE 'logger\.(log|warn|error|debug)\(' | wc -l
 prod | xargs grep -lE '\b(Duration|Time)\.(days|hours|minutes|seconds|milliseconds|now|of|from)' | wc -l
 prod | xargs grep -l 'Date.now()' | wc -l
@@ -259,7 +268,7 @@ prod | xargs grep -hE '^\s*@OnEvent\(' | wc -l
 prod | xargs grep -hA4 -E '^\s*@OnEvent\(' | grep -c 'suppressErrors: false'   # retried
 prod | xargs grep -hA4 -E '^\s*@OnEvent\(' | grep -c 'suppressErrors: true'    # loss accepted
 
-ls $A/*/domain/*.errors.ts | cut -d/ -f4 | sort -u | wc -l
+prod | grep '/domain/[^/]*\.errors\.ts$' | modules | wc -l
 prod | xargs grep -nE 'new (NotFound|Forbidden|Unauthorized|BadRequest|Conflict|Http)Exception\(' | wc -l
 node -p "require('./apps/api/.dependency-cruiser.cjs').forbidden.length"   # needs pnpm install
 
@@ -269,11 +278,8 @@ node -p "let n = 0; (function w(x) { if (x && typeof x === 'object') { if (x.nul
 # Tests, and duplication
 find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l
 specs | xargs grep -hvE '^\s*(\*|//|/\*)' | grep -oE '\bas (unknown as|never\b|any\b)' | wc -l   # not in comments
-node scripts/check-duplication.mjs
+node scripts/checks/repo/duplication.mjs
 ```
-
-The `kind:` count also lists two kinds the checker raises about the ledger
-itself, once each. They are not entries.
 
 **To refresh this page**: merge the target into the branch, run the block, move
 the "After" commit, and move each finished row from *pending* to *shipped* with

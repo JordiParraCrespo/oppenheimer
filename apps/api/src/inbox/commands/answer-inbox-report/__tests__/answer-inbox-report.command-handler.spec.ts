@@ -1,9 +1,12 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
 import { AnswerInboxReportCommand } from '../answer-inbox-report.command';
 import { AnswerInboxReportCommandHandler } from '../answer-inbox-report.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
  * POST /inbox/reports/:id/answer: a report takes one answer. A second is
@@ -15,7 +18,10 @@ function setup(report: InboxReportEntity | null) {
     findOne: vi.fn(async (_organizationId: string, _id: string) => (report ? Some(report) : None)),
     saveAnswer: vi.fn(async (_report: InboxReportEntity) => true),
   } satisfies Partial<InboxReportRepositoryPort>;
-  const handler = new AnswerInboxReportCommandHandler(inboxReportRepositoryFake(reports));
+  const handler = new AnswerInboxReportCommandHandler(
+    inboxReportRepositoryFake(reports),
+    new FakeClock(Time.fromDate(NOW)),
+  );
   const answer = (text = 'Roll it back') =>
     handler.execute(
       new AnswerInboxReportCommand({
@@ -55,6 +61,7 @@ describe('AnswerInboxReportCommandHandler', () => {
       status: 'answered',
       answer: 'Roll it back',
       answeredByUserId: 'owner-1',
+      answeredAt: NOW,
     });
     expect(saved.domainEvents).toHaveLength(1);
   });

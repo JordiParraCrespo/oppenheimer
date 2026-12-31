@@ -8,19 +8,27 @@ import {
 } from '@oppenheimer/design-system-web';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
+import {
+  bracketedOf,
+  clearOf,
+  stopAgainMsOf,
+  stopOf,
+  stopQuitsMsOf,
+} from '@oppenheimer/shared/agents';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatCover } from '../components/chat-cover';
 import { TerminalColumn } from '../components/terminal-column';
 import { TerminalFailure } from '../components/terminal-failure';
+import { useChatReturning } from '../hooks/use-chat-returning';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useChatReading } from '../hooks/use-session-chat';
 import type { PaneReading } from '../lib/chat-view';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
 import { TerminalHostLink } from '../terminal-host-link/terminal-host-link';
+import { useNoChat } from './hooks/use-no-chat';
 import { useSessionRefresh } from './hooks/use-session-refresh';
 import { useTerminal } from './hooks/use-terminal';
 import { takeFilePaste } from './lib/terminal-files';
@@ -49,13 +57,17 @@ const AGENT_WINDOW = 0;
  * of its own, the view switch and Share when it does not.
  *
  * **Chat** (0.7, behind `session_chat_view`): the pane hands in a chat
- * (`reading`). This stream feeds it and lends it its input, and once the host
- * sends the agent's transcript the status bar offers Terminal / Chat; Chat
+ * (`reading`). This stream feeds it and lends it its input, and for an agent
+ * whose transcript the host sends the status bar offers Chat / Terminal; Chat
  * draws the pane's `cover` over the grid, which stays mounted under it at its
  * size, so tmux is never resized. What the cover is, is the pane's: this
- * section owns the terminal and only makes room, and takes the files pasted
+ * component owns the terminal and only makes room, and takes the files pasted
  * on it as it takes the grid's. While it shows, the terminal
  * paints no ground of its own, so its status bar sits on the cover's.
+ *
+ * A session still starting, or coming back (`reading.beforeUp`), attaches to
+ * nothing and draws that in the grid's place, under its chat: the host sends the chat only to a terminal attached once
+ * the agent is up, and the chat that stands there through it never remounts.
  *
  * **There is no prompt row of ours.** The artboard draws one, but a real
  * agent draws its own prompt inside the grid, and a second field gave the pane
@@ -86,20 +98,39 @@ export function SessionTerminal({
   const refresh = useSessionRefresh(sessionId);
   const upload = useFilePaste(sessionId, AGENT_WINDOW);
   const { chat, cover } = reading;
-  const { shown: chatShown } = useChatReading(reading);
+  const { offered: chatOffered, shown: chatShown } = useChatReading(reading);
+  const returning = useChatReturning(chatShown);
+  // Once offered, the chat stays behind the terminal even when it turns out not
+  // to come, so what was typed in it is there if a slow host sends it after all.
+  const [chatHeld, setChatHeld] = useState(chatOffered);
+  if (chatOffered && !chatHeld) setChatHeld(true);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
+  const isDown = Boolean(reading.beforeUp);
   const terminal = useTerminal(createStream, {
-    chat,
-    chatClear: clearOf(agent),
-    chatBracketed: bracketedOf(agent),
-    chatPermission: permissionPromptOf(agent),
+    chat: chat && {
+      chat,
+      agent,
+      clear: clearOf(agent),
+      bracketed: bracketedOf(agent),
+      stop: stopOf(agent),
+      stopAgainMs: stopAgainMsOf(agent),
+      stopQuitsMs: stopQuitsMsOf(agent),
+      permission: permissionPromptOf(agent),
+    },
     onEnd: refresh,
     agentWindow: true,
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
+    held: isDown,
   });
-  const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
+  const { containerRef, status, hasOutput, hostWrote, ended, retryNow, awaySince } = terminal;
+  // The kept picture of a terminal that stopped is not the one coming back.
+  const isBlank = !hostWrote && !ended;
+  const ghost = reading.beforeUp || (isBlank && reading.whileBlank);
+  const isSlow = status === 'live' && !hasOutput && !ghost;
+  // Held again mid-start, the link's last word may still be `live`.
+  useNoChat(reading, status === 'live' && !isDown);
   const phase = hostLinkPhaseOf({
     status,
     away: awaySince !== null,
@@ -134,7 +165,7 @@ export function SessionTerminal({
             tell a slow start from a broken session without this. It covers
             the grid rather than replacing it, so the terminal stays mounted
             and keeps its size, and the first glyph takes it away. */}
-          {status === 'live' && !hasOutput ? (
+          {isSlow ? (
             <div className="absolute inset-0 flex items-center justify-center bg-term-bg">
               <EmptyState>
                 <EmptyState.Header>
@@ -146,12 +177,21 @@ export function SessionTerminal({
               </EmptyState>
             </div>
           ) : null}
-          {chatShown ? (
+          {ghost && !chatShown ? (
+            <div className="absolute inset-0 flex flex-col overflow-y-auto bg-term-bg font-sans text-base leading-normal text-fg">
+              {ghost}
+            </div>
+          ) : null}
+          {chatHeld ? (
             // Typing in the chat moves focus off the grid, so a paste there
             // never reaches the grid's listener: the cover takes its files
             // for the chat's composer. On the way down, as the grid does, so
             // nothing in the chat can swallow it.
-            <ChatCover onPasteCapture={(event) => takeFilePaste(event, takeFiles)}>
+            <ChatCover
+              shown={chatShown}
+              returning={returning}
+              onPasteCapture={(event) => takeFilePaste(event, takeFiles)}
+            >
               {cover}
             </ChatCover>
           ) : null}
@@ -188,7 +228,8 @@ export function SessionTerminal({
             phase={phase}
             awaySince={awaySince}
             host={host}
-            showLive={showLive}
+            // Nothing is attached until it is up, so nothing is live.
+            showLive={showLive && !isDown}
             onRetryNow={retryNow}
           >
             {upload.sending ? (

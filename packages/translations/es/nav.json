@@ -37,7 +37,7 @@
   "signOutAll": "Cerrar sesión en todas las cuentas",
   "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
   "switchAccountTitle": "¿Cambiar a {{name}}?",
-  "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+  "switchAccountDescription": "Se perderán el texto que no hayas guardado y los archivos que no hayas enviado en esta página.",
   "switchAccount": "Cambiar de cuenta",
   "leavePageTitle": "¿Salir de esta página?",
   "leavePage": "Salir de la página"

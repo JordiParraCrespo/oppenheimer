@@ -24,8 +24,8 @@ export function BotSteerMessage({
     <div data-slot="bot-steer" className="flex flex-col items-end">
       <ChatMarker icon={<CornerDownRight aria-hidden />}>{t('bots.chat.steered')}</ChatMarker>
       <ChatUserMessage
-        tone="wash"
         data-message-id={message.id}
+        data-sent-message={message.id}
         className="w-full"
         time={time}
         actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}

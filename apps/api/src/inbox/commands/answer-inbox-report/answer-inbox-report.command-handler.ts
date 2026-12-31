@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import {
   InboxReportAlreadyAnsweredError,
   InboxReportNotFoundError,
@@ -21,6 +21,7 @@ export class AnswerInboxReportCommandHandler
 {
   constructor(
     @Inject(INBOX_REPORT_REPOSITORY) private readonly reports: InboxReportRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: AnswerInboxReportCommand): Promise<string> {
@@ -35,7 +36,7 @@ export class AnswerInboxReportCommandHandler
       detail: `Report ${reportId} has its answer`,
     });
     if (report.status === 'answered') throw alreadyAnswered;
-    report.answerWith(text, userId, new Date());
+    report.answerWith(text, userId, this.clock.now().toDate());
     if (!(await this.reports.saveAnswer(report))) throw alreadyAnswered;
     return report.id;
   }

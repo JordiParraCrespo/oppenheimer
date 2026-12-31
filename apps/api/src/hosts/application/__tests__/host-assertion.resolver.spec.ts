@@ -1,7 +1,8 @@
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
   type CredentialOwnerFake,
@@ -87,13 +88,7 @@ describe('HostAssertionResolver', () => {
   let legacyMarkers: { isBurned: Mock<LegacyReplayMarkerPort['isBurned']> };
   let current: ReturnType<typeof keypair>;
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
     current = keypair();
     const paired = hostWith({
       publicKey: current.base64,
@@ -109,6 +104,7 @@ describe('HostAssertionResolver', () => {
       new ConfigService({ 'hosts.controlPlaneUrl': CONTROL_PLANE }),
       owners,
       legacyMarkers,
+      new FakeClock(Time.fromDate(NOW)),
     );
   });
 

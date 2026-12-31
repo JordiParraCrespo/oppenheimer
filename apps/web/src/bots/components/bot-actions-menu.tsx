@@ -10,29 +10,35 @@ import { Copy, Ellipsis, Settings2, Trash2 } from '@oppenheimer/design-system-we
 import { useTranslation } from 'react-i18next';
 
 /**
- * The ellipsis over a bot's chat or its settings: Settings where there is
+ * The ellipsis at the top of a bot's panel or its settings: Settings where there is
  * somewhere to go, Duplicate, then Delete bot. Props in, choice out.
  */
 export function BotActionsMenu({
   onSettings,
   onDuplicate,
   onDelete,
+  align = 'end',
+  size = 'sm',
 }: {
   /** Left out on the settings themselves. */
   onSettings?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** The side of the button its menu lines up with: `start` where it stands at the left. */
+  align?: 'start' | 'end';
+  /** `md` over the panel, whose corners stand alone. */
+  size?: 'sm' | 'md';
 }) {
   const { t } = useTranslation();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<IconButton aria-label={t('bots.chat.actions')} size="sm" variant="quiet" />}
+        render={<IconButton aria-label={t('bots.chat.actions')} size={size} variant="quiet" />}
       >
-        <Ellipsis />
+        <Ellipsis className={size === 'md' ? 'size-4.5' : undefined} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-45">
+      <DropdownMenuContent align={align} className="min-w-45">
         {onSettings ? (
           <DropdownMenuItem onClick={onSettings}>
             <Settings2 />

@@ -8,6 +8,12 @@ import { HighlightedCode, useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
+ * As wide as the choices, its words over their tiles. A long command scrolls
+ * on its own, so the choices under it stay in sight.
+ */
+const COMMAND = '-mx-2.5 scrollbar-thin px-2.5 max-h-[24dvh] overflow-y-auto';
+
+/**
  * What a permission asks about, the hero of its card. A command is the
  * command itself, coloured as shell, under the agent's own words for it; an
  * edit or a write is the file and a short diff of what it would put there;
@@ -21,17 +27,22 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
   const { call, prompt } = pending;
 
   if (!call) {
-    const said = prompt.detail.join('\n');
-    return said ? <ApprovalCommand>{said}</ApprovalCommand> : null;
+    // The terminal does not show all of it, so the card says where lines are missing.
+    const said = [
+      ...(prompt.cut === 'top' ? ['…'] : []),
+      ...prompt.detail,
+      ...(prompt.cut === 'bottom' ? ['…'] : []),
+    ].join('\n');
+    return said ? <ApprovalCommand className={COMMAND}>{said}</ApprovalCommand> : null;
   }
 
   if (call.kind === 'command' && call.target) {
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         {call.description ? (
-          <p className="m-0 text-[13px] text-fg-muted leading-snug">{call.description}</p>
+          <p className="m-0 text-[13.5px] text-fg-muted leading-normal">{call.description}</p>
         ) : null}
-        <ApprovalCommand>
+        <ApprovalCommand className={COMMAND}>
           <HighlightedCode code={call.target} language="bash" />
         </ApprovalCommand>
       </div>
@@ -45,7 +56,7 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
       <div className="flex flex-col gap-2">
         <ApprovalFile name={name} folder={folder || undefined} />
         {patch ? (
-          <div className="max-h-56 overflow-y-auto rounded-sm border border-border-subtle">
+          <div className="-mx-2.5 max-h-56 overflow-y-auto rounded-lg border border-border-subtle">
             <DiffView patch={patch} colorScheme={resolvedTheme} />
           </div>
         ) : null}
@@ -56,5 +67,5 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
     );
   }
 
-  return <ApprovalCommand>{call.target ?? call.label}</ApprovalCommand>;
+  return <ApprovalCommand className={COMMAND}>{call.target ?? call.label}</ApprovalCommand>;
 }

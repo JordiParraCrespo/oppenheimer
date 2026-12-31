@@ -1778,34 +1778,6 @@ export const restoreProject = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * What a shared session’s address opens
- *
- * The session’s name and state, what the share lets the caller do and until when, and who shared it.
- */
-export const findSharedSession = <ThrowOnError extends boolean = false>(options: Options<FindSharedSessionData, ThrowOnError>): RequestResult<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError> => (options.client ?? client).post<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError>({
-    url: '/api/v1/shared-sessions/lookup',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Mint a terminal ticket for a shared session
- *
- * Single use, 60 seconds, the agent’s window (0) only, as `POST /sessions/{id}/attach-ticket`. The relay re-checks the share, and that whoever shared it may still open the session, at redemption and every minute after.
- */
-export const issueSharedAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueSharedAttachTicketData, ThrowOnError>): RequestResult<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError>({
-    url: '/api/v1/shared-sessions/attach-ticket',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * List the sessions in the caller’s workspace
  *
  * Last activity first unless `sort` says otherwise. Each session’s `state` is the derived group the sidebar shows; `lifecycle` is the stored fold of its log.
@@ -1892,73 +1864,6 @@ export const findSessionTranscript = <ThrowOnError extends boolean = false>(opti
 export const issueAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueAttachTicketData, ThrowOnError>): RequestResult<IssueAttachTicketResponses, IssueAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueAttachTicketResponses, IssueAttachTicketErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/sessions/{id}/attach-ticket',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Open one of a session's ports in a preview
- *
- * A URL on the port's own preview origin carrying a single-use ticket (60 seconds). The origin redeems it, keeps the reader in a cookie of its own, and serves the session's dev server through its host's runner, as if from `localhost:<port>`. Judged again at redemption and every minute after, as a terminal is.
- */
-export const issueSessionPreview = <ThrowOnError extends boolean = false>(options: Options<IssueSessionPreviewData, ThrowOnError>): RequestResult<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError> => (options.client ?? client).post<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/previews',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Set who a session is shared with
- *
- * The people a share for specific people names, nothing else changed. To remove the last one, stop sharing.
- */
-export const setSessionSharePeople = <ThrowOnError extends boolean = false>(options: Options<SetSessionSharePeopleData, ThrowOnError>): RequestResult<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError> => (options.client ?? client).patch<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share/people',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Stop sharing this session
- *
- * Its address opens nothing again, and a terminal already open through it closes within a minute. Sharing again makes a new address.
- */
-export const stopSessionShare = <ThrowOnError extends boolean = false>(options: Options<StopSessionShareData, ThrowOnError>): RequestResult<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError> => (options.client ?? client).delete<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
-    ...options
-});
-
-/**
- * How this session is shared
- *
- * Its address, who may open it, what they may do and until when; `null` if it is not shared.
- */
-export const findSessionShare = <ThrowOnError extends boolean = false>(options: Options<FindSessionShareData, ThrowOnError>): RequestResult<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError> => (options.client ?? client).get<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
-    ...options
-});
-
-/**
- * Share this session’s terminal
- *
- * Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.
- */
-export const putSessionShare = <ThrowOnError extends boolean = false>(options: Options<PutSessionShareData, ThrowOnError>): RequestResult<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError> => (options.client ?? client).put<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/share',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -2319,65 +2224,6 @@ export const moveSession = <ThrowOnError extends boolean = false>(options: Optio
         'Content-Type': 'application/json',
         ...options.headers
     }
-});
-
-/**
- * List a folder on a host
- *
- * The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.
- */
-export const findHostFolders = <ThrowOnError extends boolean = false>(options: Options<FindHostFoldersData, ThrowOnError>): RequestResult<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/folders',
-    ...options
-});
-
-/**
- * Read a host’s settings
- *
- * Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.
- */
-export const findHostPreferences = <ThrowOnError extends boolean = false>(options: Options<FindHostPreferencesData, ThrowOnError>): RequestResult<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError> => (options.client ?? client).get<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/preferences',
-    ...options
-});
-
-/**
- * Change a host’s settings
- *
- * Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.
- */
-export const updateHostPreferences = <ThrowOnError extends boolean = false>(options: Options<UpdateHostPreferencesData, ThrowOnError>): RequestResult<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError> => (options.client ?? client).put<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/preferences',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Search the folders on a host
- *
- * The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.
- */
-export const searchHostFolders = <ThrowOnError extends boolean = false>(options: Options<SearchHostFoldersData, ThrowOnError>): RequestResult<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/hosts/{id}/folders/search',
-    ...options
-});
-
-/**
- * List the ports a session listens on
- *
- * The TCP ports the session's own processes listen on, from 1024 up, asked of its host's runner now: what its Browser tab can open. Nothing is cached.
- */
-export const findSessionPorts = <ThrowOnError extends boolean = false>(options: Options<FindSessionPortsData, ThrowOnError>): RequestResult<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError> => (options.client ?? client).get<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/ports',
-    ...options
 });
 
 /**
@@ -3040,6 +2886,160 @@ export const findCloudAgentRepositoriesPage = <ThrowOnError extends boolean = fa
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/cloud-agents/providers/{provider}/repositories/page',
     ...options
+});
+
+/**
+ * Read a host’s settings
+ *
+ * Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.
+ */
+export const findHostPreferences = <ThrowOnError extends boolean = false>(options: Options<FindHostPreferencesData, ThrowOnError>): RequestResult<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError> => (options.client ?? client).get<FindHostPreferencesResponses, FindHostPreferencesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/preferences',
+    ...options
+});
+
+/**
+ * Change a host’s settings
+ *
+ * Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.
+ */
+export const updateHostPreferences = <ThrowOnError extends boolean = false>(options: Options<UpdateHostPreferencesData, ThrowOnError>): RequestResult<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError> => (options.client ?? client).put<UpdateHostPreferencesResponses, UpdateHostPreferencesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/preferences',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List a folder on a host
+ *
+ * The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.
+ */
+export const findHostFolders = <ThrowOnError extends boolean = false>(options: Options<FindHostFoldersData, ThrowOnError>): RequestResult<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<FindHostFoldersResponses, FindHostFoldersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/folders',
+    ...options
+});
+
+/**
+ * Search the folders on a host
+ *
+ * The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.
+ */
+export const searchHostFolders = <ThrowOnError extends boolean = false>(options: Options<SearchHostFoldersData, ThrowOnError>): RequestResult<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hosts/{id}/folders/search',
+    ...options
+});
+
+/**
+ * List the ports a session listens on
+ *
+ * The TCP ports the session's own processes listen on, from 1024 up, asked of its host's runner now: what its Browser tab can open. Nothing is cached.
+ */
+export const findSessionPorts = <ThrowOnError extends boolean = false>(options: Options<FindSessionPortsData, ThrowOnError>): RequestResult<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError> => (options.client ?? client).get<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/ports',
+    ...options
+});
+
+/**
+ * Open one of a session's ports in a preview
+ *
+ * A URL on the port's own preview origin carrying a single-use ticket (60 seconds). The origin redeems it, keeps the reader in a cookie of its own, and serves the session's dev server through its host's runner, as if from `localhost:<port>`. Judged again at redemption and every minute after, as a terminal is.
+ */
+export const issueSessionPreview = <ThrowOnError extends boolean = false>(options: Options<IssueSessionPreviewData, ThrowOnError>): RequestResult<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError> => (options.client ?? client).post<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/previews',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Mint a terminal ticket for a shared session
+ *
+ * Single use, 60 seconds, the agent’s window (0) only, as `POST /sessions/{id}/attach-ticket`. The relay re-checks the share, and that whoever shared it may still open the session, at redemption and every minute after.
+ */
+export const issueSharedAttachTicket = <ThrowOnError extends boolean = false>(options: Options<IssueSharedAttachTicketData, ThrowOnError>): RequestResult<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError> => (options.client ?? client).post<IssueSharedAttachTicketResponses, IssueSharedAttachTicketErrors, ThrowOnError>({
+    url: '/api/v1/shared-sessions/attach-ticket',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Stop sharing this session
+ *
+ * Its address opens nothing again, and a terminal already open through it closes within a minute. Sharing again makes a new address.
+ */
+export const stopSessionShare = <ThrowOnError extends boolean = false>(options: Options<StopSessionShareData, ThrowOnError>): RequestResult<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError> => (options.client ?? client).delete<StopSessionShareResponses, StopSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options
+});
+
+/**
+ * How this session is shared
+ *
+ * Its address, who may open it, what they may do and until when; `null` if it is not shared.
+ */
+export const findSessionShare = <ThrowOnError extends boolean = false>(options: Options<FindSessionShareData, ThrowOnError>): RequestResult<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError> => (options.client ?? client).get<FindSessionShareResponses, FindSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options
+});
+
+/**
+ * Share this session’s terminal
+ *
+ * Named people, or anyone signed in with the address. `read` watches; `write` types, as you, for named people only and for 24 hours at most. Sharing again replaces the settings and keeps the address.
+ */
+export const putSessionShare = <ThrowOnError extends boolean = false>(options: Options<PutSessionShareData, ThrowOnError>): RequestResult<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError> => (options.client ?? client).put<PutSessionShareResponses, PutSessionShareErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set who a session is shared with
+ *
+ * The people a share for specific people names, nothing else changed. To remove the last one, stop sharing.
+ */
+export const setSessionSharePeople = <ThrowOnError extends boolean = false>(options: Options<SetSessionSharePeopleData, ThrowOnError>): RequestResult<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError> => (options.client ?? client).patch<SetSessionSharePeopleResponses, SetSessionSharePeopleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/share/people',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * What a shared session’s address opens
+ *
+ * The session’s name and state, what the share lets the caller do and until when, and who shared it.
+ */
+export const findSharedSession = <ThrowOnError extends boolean = false>(options: Options<FindSharedSessionData, ThrowOnError>): RequestResult<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError> => (options.client ?? client).post<FindSharedSessionResponses, FindSharedSessionErrors, ThrowOnError>({
+    url: '/api/v1/shared-sessions/lookup',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -3874,17 +3874,6 @@ export const findBotUsage = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * The workspace's Google Places calls this month
- *
- * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
- */
-export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/places-usage',
-    ...options
-});
-
-/**
  * Read a bot's latest dream of its memory
  *
  * `latest` is null before its first; `pending` while one its owner asked for is under way.
@@ -3969,28 +3958,6 @@ export const findWorkspaceBotApprovalsPage = <ThrowOnError extends boolean = fal
 export const findBotActivity = <ThrowOnError extends boolean = false>(options?: Options<FindBotActivityData, ThrowOnError>): RequestResult<FindBotActivityResponses, FindBotActivityErrors, ThrowOnError> => (options?.client ?? client).get<FindBotActivityResponses, FindBotActivityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/bot-activity',
-    ...options
-});
-
-/**
- * The workspace's bot notices
- *
- * Each bot's latest line to the person (its `notify` tool), on the bots you may read, newest first: every one, since a bot keeps one at most. A newer notice replaces a bot's last one under a new id.
- */
-export const findWorkspaceBotNotices = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/bot-notices',
-    ...options
-});
-
-/**
- * The workspace's bot notices, a page at a time
- *
- * Each bot's latest line to the person, on the bots you may read, newest first. A notice that replaces a bot's last one between two pages goes to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
- */
-export const findWorkspaceBotNoticesPage = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesPageData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/bot-notices/page',
     ...options
 });
 
@@ -4818,6 +4785,39 @@ export const mergePullRequest = <ThrowOnError extends boolean = false>(options: 
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * The workspace's Google Places calls this month
+ *
+ * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
+ */
+export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/places-usage',
+    ...options
+});
+
+/**
+ * The workspace's bot notices
+ *
+ * Each bot's latest line to the person (its `notify` tool), on the bots you may read, newest first: every one, since a bot keeps one at most. A newer notice replaces a bot's last one under a new id.
+ */
+export const findWorkspaceBotNotices = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot-notices',
+    ...options
+});
+
+/**
+ * The workspace's bot notices, a page at a time
+ *
+ * Each bot's latest line to the person, on the bots you may read, newest first. A notice that replaces a bot's last one between two pages goes to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
+ */
+export const findWorkspaceBotNoticesPage = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesPageData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot-notices/page',
+    ...options
 });
 
 /**

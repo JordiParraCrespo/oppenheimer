@@ -3,15 +3,26 @@
   // leaves out and Vitest strips of their types. Strictness and module
   // resolution are the build's; what differs is only what Vitest runs a spec
   // as: an ES module, on the Node version `engines` names, with its globals.
+  //
+  // TypeScript 7 (`tsc-native.mjs`) runs it; the build, ts-node and the
+  // Swagger tooling need the JavaScript API of 6 (`typescript`).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
     "rootDir": ".",
     "module": "ESNext",
+    // 7 dropped the build's `node10`. This is the same lookup under a name it
+    // has: `exports` and `imports` maps stay unread, as the build leaves them.
+    "moduleResolution": "bundler",
+    "resolvePackageJsonExports": false,
+    "resolvePackageJsonImports": false,
+    // Unset what the build's config sets and 7 refuses.
+    "baseUrl": null,
+    "ignoreDeprecations": null,
     "lib": ["ES2024"],
     "types": ["node", "vitest/globals"],
     "paths": {
-      "@/*": ["src/*"],
+      "@/*": ["./src/*"],
       // Ships its types behind an `exports` map, which this resolution does not read.
       "dependency-cruiser/config-utl/extract-ts-config": [
         "../../node_modules/dependency-cruiser/types/config-utl/extract-ts-config.d.mts"

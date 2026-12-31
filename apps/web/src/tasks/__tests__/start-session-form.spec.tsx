@@ -1,4 +1,4 @@
-import type { StartSessionValues } from '@oppenheimer/frontend-consumer';
+import { HostEntity, type StartSessionValues } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StartSessionForm } from '../dialogs/start-session/start-session-form';
@@ -18,6 +18,22 @@ vi.mock('react-i18next', () => ({
 vi.mock('../dialogs/start-session/start-session-engine', () => ({
   StartSessionEngine: () => null,
 }));
+// The folder chip reads the picked host's folders; here it opens one of them.
+vi.mock('../dialogs/start-session/start-session-folder', () => ({
+  StartSessionFolder: (props: {
+    hostId: string;
+    value: string | null;
+    onValueChange: (path: string) => void;
+  }) => (
+    <button type="button" onClick={() => props.onValueChange(`/${props.hostId}/code`)}>
+      folder {props.value ?? 'home'}
+    </button>
+  ),
+}));
+
+const hostNamed = (id: string, online: boolean) =>
+  new HostEntity(id, id, online, null, 'macos', null, null, null, new Date('2026-01-01T09:00:00Z'));
+const NO_REPOSITORIES = { repositories: [], repositoriesStatus: null };
 
 afterEach(cleanup);
 
@@ -39,19 +55,9 @@ function open({ pending = false, ...values }: Partial<StartSessionValues> & { pe
   render(
     <StartSessionForm
       values={{ ...VALUES, ...values }}
-      repositories={[]}
-      repositoriesStatus={null}
-      hosts={[{ value: 'h-1', label: 'mac' }]}
-      cloudHosts={[]}
-      places={[]}
-      online={() => false}
-      offline={() => null}
-      homeOffline={() => 'home offline'}
-      account={() => null}
-      branch={() => null}
-      folder={() => null}
-      favourites={[]}
-      onFavouritesChange={() => {}}
+      repositories={NO_REPOSITORIES}
+      hosts={[hostNamed('h-1', false)]}
+      vendors={[]}
       voice={{ available: false, transcribe: async () => null }}
       pending={pending}
       error={null}
@@ -75,7 +81,7 @@ describe.each([
 ])('Start session by %s', (_name, press) => {
   it('waits for an offline host with no repository or folder, as the button does', async () => {
     const onSubmit = open({ repository: null });
-    expect(screen.getByText('home offline')).toBeTruthy();
+    expect(screen.getByText('tasks.start.homeOffline')).toBeTruthy();
     expect(button('tasks.start.start').disabled).toBe(true);
 
     press();
@@ -108,30 +114,16 @@ describe.each([
  * the task's own text, on another host, with more freedom than was picked.
  */
 describe('Start session when its defaults change while it is open', () => {
-  const HOSTS = ['mac', 'linux', 'mini'].map((label) => ({ value: label, label }));
+  const HOSTS = ['mac', 'linux', 'mini'].map((id) => hostNamed(id, true));
   const START = { ...VALUES, hostId: 'mac', repository: null };
   function live() {
     const onSubmit = vi.fn();
     const form = (values: Partial<StartSessionValues>) => (
       <StartSessionForm
         values={{ ...START, ...values }}
-        repositories={[]}
-        repositoriesStatus={null}
+        repositories={NO_REPOSITORIES}
         hosts={HOSTS}
-        cloudHosts={[]}
-        places={[{ value: 'host', label: 'On a host' }]}
-        online={() => true}
-        offline={() => null}
-        homeOffline={() => null}
-        account={() => null}
-        branch={() => null}
-        folder={(hostId, value, onValueChange) => (
-          <button type="button" onClick={() => onValueChange(`/${hostId}/code`)}>
-            folder {value ?? 'home'}
-          </button>
-        )}
-        favourites={[]}
-        onFavouritesChange={() => {}}
+        vendors={[]}
         voice={{ available: false, transcribe: async () => null }}
         pending={false}
         error={null}

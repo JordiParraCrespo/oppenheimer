@@ -61,16 +61,6 @@ export function filterCounts(sessions: readonly SessionEntity[]): Record<Session
   return counts;
 }
 
-export type SessionDotTone = 'waiting' | 'running' | 'failed' | 'idle';
-
-/** The dot beside a row, decided by the same predicates as the chips. */
-export function dotOf(session: SessionEntity): SessionDotTone {
-  if (needsInput(session)) return 'waiting';
-  if (isFailed(session)) return 'failed';
-  if (session.isWorking) return 'running';
-  return 'idle';
-}
-
 /**
  * The first word of a row's line under its project: a delete its host refused
  * says so, since that is why it is red; any other session says its state.

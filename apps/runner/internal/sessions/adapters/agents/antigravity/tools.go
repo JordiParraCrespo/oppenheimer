@@ -50,21 +50,88 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		return "LS", map[string]any{"path": args["DirectoryPath"]}
 	case "search_web":
 		return "WebSearch", map[string]any{"query": args["query"]}
+	case "google_search":
+		return "WebSearch", map[string]any{"query": firstOrJoin(args["queries"], ", ")}
 	case "read_url_content":
 		return "WebFetch", map[string]any{"url": args["Url"]}
+	case "browse", "google:browse":
+		return "WebFetch", map[string]any{"url": firstString(args["urls"])}
+	case "manage_task":
+		switch action, _ := args["Action"].(string); action {
+		case "kill":
+			return "KillShell", map[string]any{"shell_id": args["TaskId"]}
+		case "status", "send_input":
+			return "BashOutput", map[string]any{"bash_id": args["TaskId"]}
+		}
 	case "update_steps":
 		return "TodoWrite", map[string]any{"todos": todosOf(args["steps"])}
+	case questionTool:
+		return questionUse(args)
 	case "invoke_subagent":
-		return "Task", map[string]any{
-			"subagent_type": args["TypeName"],
-			"description":   args["Role"],
-			"prompt":        args["Prompt"],
+		sub := args
+		if batch := subagentBatch(args); len(batch) > 0 {
+			sub = batch[0]
+		}
+		return "Task", subagentInput(sub)
+	case "send_message":
+		return "send_message", map[string]any{
+			"recipient": args["Recipient"],
+			"message":   args["Message"],
 		}
 	}
 	if name == "" {
 		name = "tool"
 	}
 	return name, args
+}
+
+func subagentBatch(args map[string]any) []map[string]any {
+	list, ok := args["Subagents"].([]any)
+	if !ok || len(list) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, raw := range list {
+		if item, ok := raw.(map[string]any); ok {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func subagentInput(sub map[string]any) map[string]any {
+	return map[string]any{
+		"subagent_type": sub["TypeName"],
+		"description":   sub["Role"],
+		"prompt":        sub["Prompt"],
+	}
+}
+
+func firstString(raw any) string {
+	items, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	for _, item := range items {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func firstOrJoin(raw any, sep string) string {
+	items, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	var out []string
+	for _, item := range items {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, sep)
 }
 
 // editsOf maps the changes one call makes to a file to `MultiEdit`'s, each
@@ -80,7 +147,8 @@ func editsOf(changes []any, from, to string) []any {
 }
 
 // todosOf maps Antigravity's `update_steps` items (`{title, status}` with
-// `done`) to the `TodoWrite` shape (`{content, status}` with `completed`).
+// `done` and `skipped`) to the `TodoWrite` shape (`{content, status}` with
+// `completed`).
 func todosOf(raw any) []any {
 	items, ok := raw.([]any)
 	if !ok {
@@ -100,7 +168,7 @@ func todosOf(raw any) []any {
 		switch s, _ := row["status"].(string); s {
 		case "in_progress":
 			status = "in_progress"
-		case "done", "completed":
+		case "done", "completed", "skipped":
 			status = "completed"
 		}
 		todos = append(todos, map[string]any{"content": title, "status": status})

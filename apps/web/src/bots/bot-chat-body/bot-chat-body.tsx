@@ -13,6 +13,7 @@ import { BotChatScroller } from './bot-chat-scroller';
 import { BotEngine } from './bot-engine';
 import { BotFormCard } from './bot-form-card/bot-form-card';
 import { BotHello } from './bot-hello';
+import { BotHelloLine } from './bot-hello-line';
 import { BotPermissionChip } from './bot-permission-chip';
 import { BotQuestionCard } from './bot-question-card';
 import { BotUsage } from './bot-usage';
@@ -26,12 +27,13 @@ import { useReadBotOnOpen } from './hooks/use-read-bot-on-open';
  * up, and the composer, whose chips are how the bot's turns start (its model,
  * effort and approval level), each saved on the bot as it is picked, after
  * the meter of the room the bot has left (`BotUsage`). An empty chat greets
- * quietly (`BotHello`) over the composer's one-row layout. Its own page draws
- * it under the `PageBar` (`BotChat`); a session's side pane under its tab.
+ * quietly (`BotHello`) over the composer's one-row layout. Its own page gives it
+ * the bot's face to stand over the messages (`head`), and the greeting is then
+ * its line alone; a session's side pane draws it under its tab, with none.
  * `children` lead the transcript: the head's failure to read the bot again.
  *
  * The chips are made here, not in the composer, so the draft the composer
- * owns never re-renders them; and this section owns their save. The save
+ * owns never re-renders them; and this component owns their save. The save
  * writes the pick into the bot it reads, so a picked value shows at once, a
  * refused one snaps back and says why above the box. A bot left on a provider
  * with no key, while another has one, is moved onto it the same way.
@@ -40,16 +42,21 @@ export function BotChatBody({
   bot,
   toolCallsShown,
   dropsOn,
+  head,
   children,
 }: {
   bot: BotEntity;
   /** Whether the transcript shows each turn's tool calls, the head's choice. */
   toolCallsShown: boolean;
   /**
-   * Where a dropped image is taken: anywhere on the `pane` on the bot's own
-   * page, on its `box` alone beside a session, where the rest is the session's.
+   * What of the screen is the bot's, for a dropped image, Escape and an
+   * approval's keys: the whole `pane` on its own page, its `box` and cards
+   * alone beside a session, where the rest is the session's, and under a
+   * panel that covers it.
    */
   dropsOn: 'pane' | 'box';
+  /** What floats over the top of the messages: the bot's face (`ChatFloatingHead`). */
+  head?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -66,7 +73,7 @@ export function BotChatBody({
   return (
     <>
       <ToolCallsShownContext value={toolCallsShown}>
-        <BotChatScroller>
+        <BotChatScroller head={head}>
           {children}
           <QueryState>
             <QueryState.Pending>
@@ -78,7 +85,7 @@ export function BotChatBody({
             <QueryState.Data>
               <BotTranscript
                 botId={bot.id}
-                hello={<BotHello name={bot.name} initials={bot.initials} face={bot.face} />}
+                hello={head ? <BotHelloLine name={bot.name} /> : <BotHello bot={bot} />}
               />
             </QueryState.Data>
           </QueryState>
@@ -90,7 +97,11 @@ export function BotChatBody({
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
-            <BotApprovalCard botId={bot.id} name={bot.name} />
+            <BotApprovalCard
+              botId={bot.id}
+              name={bot.name}
+              keysFrom={dropsOn === 'box' ? 'card' : 'page'}
+            />
             <BotQuestionCard botId={bot.id} />
             <BotFormCard botId={bot.id} name={bot.name} />
             <ErrorAlert

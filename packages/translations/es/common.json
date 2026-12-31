@@ -72,6 +72,7 @@
     },
     "queue": {
       "queued": "En cola",
+      "afterAnswer": "Se envía tras tu respuesta",
       "sendNow": "Enviar ahora",
       "edit": "Editar",
       "remove": "Quitar de la cola",
@@ -115,12 +116,18 @@
     "question": {
       "ownAnswer": "O escribe tu propia respuesta…",
       "ownAnswerLabel": "Tu respuesta",
-      "several": "Marca con 1–{{last}} todas las que apliquen",
-      "one": "Elige una con 1–{{last}}, o responde con tus palabras",
+      "several": "Marca con A–{{last}} todas las que apliquen",
+      "one": "Elige una con A–{{last}}, o responde con tus palabras",
+      "missing": "Responde la pregunta {{n}} antes de enviar",
       "next": "Siguiente",
-      "submit": "Enviar respuestas",
+      "submit_one": "Enviar respuesta",
+      "submit_other": "Enviar respuestas",
+      "submit_many": "Enviar respuestas",
+      "recommended": "Recomendada",
       "dismiss": "Descartar",
-      "sending": "Enviando tus respuestas…",
+      "sending_one": "Enviando tu respuesta…",
+      "sending_many": "Enviando tus respuestas…",
+      "sending_other": "Enviando tus respuestas…",
       "previous": "Pregunta anterior",
       "nextQuestion": "Pregunta siguiente",
       "of": "{{n}} de {{total}}"
@@ -165,6 +172,10 @@
       "more": "Más emoji",
       "yourReaction": "Tu reacción: {{emoji}}",
       "reactFailed": "No se pudo guardar la reacción"
+    },
+    "navigator": {
+      "label": "Mensajes de este chat",
+      "working": "Trabajando en ello"
     }
   },
   "search": {

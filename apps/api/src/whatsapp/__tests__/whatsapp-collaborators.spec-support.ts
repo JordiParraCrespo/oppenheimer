@@ -4,7 +4,6 @@ import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappReplyResolver } from '../application/whatsapp-reply.resolver';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 import {
   whatsappAccountRepositoryFake,
   whatsappChatGrantRepositoryFake,
@@ -22,11 +21,7 @@ export function whatsappReplyResolverFake(answers: Partial<WhatsappReplyResolver
   const fake = fakeOf<WhatsappReplyResolver>('WhatsappReplyResolver');
   return fake.track(
     Object.assign(
-      new WhatsappReplyResolver(
-        whatsappDeviceFake(),
-        whatsappMessageRepositoryFake(),
-        new WhatsappMessageMapper(),
-      ),
+      new WhatsappReplyResolver(whatsappDeviceFake(), whatsappMessageRepositoryFake()),
       {
         send: vi.fn(answers.send ?? fake.unexpected('send')),
         sendVoice: vi.fn(answers.sendVoice ?? fake.unexpected('sendVoice')),

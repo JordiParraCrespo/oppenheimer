@@ -9,8 +9,8 @@ import {
   EMAIL_JOB_OPTIONS,
 } from '../config/queue-options.config';
 import { ProfileModule } from '../profile/profile.module';
-import { EmailJobMapper } from './email-job.mapper';
 import { EmailProcessor } from './infrastructure/email.processor';
+import { EmailJobMapper } from './infrastructure/email-job.mapper';
 import { JobFailureReportingAdapter } from './infrastructure/job-failure-reporting.adapter';
 import { OUTBOX_ONE_PENDING_PER_AGGREGATE, OUTBOX_QUEUES } from './queue.di-tokens';
 

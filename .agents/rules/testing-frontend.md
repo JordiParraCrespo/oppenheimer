@@ -3,6 +3,7 @@ paths:
   - "apps/web/**/__tests__/**"
   - "apps/web/src/**/*.tsx"
   - "packages/frontend/**/__tests__/**"
+  - "packages/frontend/**/*.spec.{ts,tsx}"
 ---
 
 # Frontend Testing Rules
@@ -30,20 +31,36 @@ behavior it protects and the change that breaks it.
   first. A mock that replaces `@oppenheimer/frontend-core/react` whole takes
   the shared hooks with it.
 - A route's guard or remembered filter is proved with that route's own
-  `beforeLoad`, under a memory history.
+  `beforeLoad`, under a memory history. The spec goes in
+  `apps/web/src/__tests__/`, since a module's own may not import a route.
 
 ## Which spec holds what
 
 | What the change decides | The spec |
 | --- | --- |
-| a calculation, a rule of the product | plain, beside its function in the package or `lib/`: each edge as a value |
+| a calculation, a rule of the product | plain, with the other specs of its package, and in the console in the module's `__tests__/`: each edge as a value |
 | what a person reads, presses or hears | rendered, in the module's `__tests__/` |
 | the wait, the first failure and its retry, the empty answer, a refetch that fails | rendered, one case each |
 | what one keystroke, poll or tick redraws | `*-render.spec.tsx` ("a component whose cost is the point", `frontend-architecture.md`) |
 | a screen wired to the API | `e2e/tests/web/` |
 
+## Specs that share their modules
+
+In `apps/web` and `packages/frontend/web`, a `*.spec.ts` that names no DOM and
+no module mock runs in Node, in one module graph per worker (the `logic`
+project of `vitest-frontend.mjs`, which picks them from their source).
+
+- One that leaves fake timers on, `process.env` changed or a global replaced
+  fails: undo it in `afterEach`, or use `vi.stubEnv`/`vi.stubGlobal`. State
+  kept in a module (a store, a cache) reaches the next file too: reset it.
+- One whose code needs a browser, or asks `typeof window` and is tested for
+  the browser's answer, starts with `// @vitest-environment jsdom`.
+- A `vi.mock` goes in the spec itself; one in a helper stops the run.
+
 ## Prove the spec
 
-For each thing the ticket asks for, delete the line that mounts or wires it
-and run the spec. If nothing fails, nothing is tested. Say in the summary which
-lines you broke.
+`node scripts/review/tests-prove.mjs` breaks the conditions and the values of the lines
+you added, and lists the breaks that no spec noticed. It takes out no element
+that is always drawn, and no prop. Do that by hand: for each thing the ticket
+asks for, delete the line that mounts or wires it and run the spec. If nothing
+fails, nothing is tested. Say in the summary which lines you broke.

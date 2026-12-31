@@ -7,7 +7,7 @@ const task = (
     status: TaskEntity['status'];
     rank: string;
     dueDate: string | null;
-    sessions: TaskEntity['sessions'];
+    priority: TaskEntity['priority'];
   }>,
 ) =>
   taskEntity({
@@ -17,15 +17,15 @@ const task = (
     rank: overrides.rank ?? 'V',
     title: 'Title',
     dueDate: overrides.dueDate ?? null,
-    sessions: overrides.sessions ?? [],
+    priority: overrides.priority ?? null,
+    sessions: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   });
 
 /**
  * What the board reads off a task. A regression here shows a Done task as
- * overdue in red, orders a column by locale instead of by key, or sends the
- * card's session line to a session linked later instead of the one it started.
+ * overdue in red, or orders a column by locale instead of by key.
  */
 describe('TaskEntity', () => {
   it('is overdue only while open and due before today', () => {
@@ -39,19 +39,19 @@ describe('TaskEntity', () => {
     expect(ranks.sort(compareRank).map((t) => t.rank)).toEqual(['V', 'V0', 'Z', 'a']);
   });
 
-  it('leads with the session it started, else the latest linked', () => {
-    const linked = { sessionId: 'l', origin: 'linked' as const, linkedAt: new Date() };
-    const started = { sessionId: 's', origin: 'started' as const, linkedAt: new Date() };
-    expect(task({ sessions: [linked, started] }).primarySessionId).toBe('s');
-    expect(task({ sessions: [linked] }).primarySessionId).toBe('l');
-    expect(task({}).primarySessionId).toBeNull();
+  it('keeps the person’s order whatever the priorities, so an urgent task never jumps the queue', () => {
+    const rows = [
+      task({ rank: 'c' }),
+      task({ rank: 'b', priority: 'urgent' }),
+      task({ rank: 'a', priority: 'low' }),
+    ];
+    expect(rows.sort(compareRank).map((t) => t.rank)).toEqual(['a', 'b', 'c']);
   });
 });
 
 describe('MilestoneEntity', () => {
-  it('is complete only when it has tasks and all are done', () => {
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).isComplete).toBe(false);
+  it('is at the share of its tasks done, and at 0 with no tasks', () => {
+    expect(new MilestoneEntity('g', 'p', 'G', null, null, 0, 0, new Date()).percent).toBe(0);
     expect(new MilestoneEntity('g', 'p', 'G', null, null, 1, 4, new Date()).percent).toBe(25);
-    expect(new MilestoneEntity('g', 'p', 'G', null, null, 2, 2, new Date()).isComplete).toBe(true);
   });
 });

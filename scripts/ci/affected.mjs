@@ -18,9 +18,12 @@
  *   filters   `--filter=<name>` per package, empty when scope is "all"
  *   images    JSON array of apps whose Docker image to build
  *
- *   lint_only JSON array of the changed files only the lint job reads
- *   api_suites "false" when the API is affected only through copy it never
+ *   lint_only JSON array of the changed files that the lint job reads and that
+ *             force no full run
+ *   api_suites "false" when the API is affected only by files that neither suite
  *             reads, so its integration and e2e suites have nothing to check
+ *   go        "false" when nothing the Go job reads changed; always "true"
+ *             without a base
  *   audit_eval "false" when neither the frontend audit eval nor a check it
  *             uses changed; always "true" without a base
  *   console_files JSON array of the files whose reach decides which of the
@@ -30,7 +33,7 @@
  *   node scripts/ci/affected.mjs --base origin/main   # locally
  *   node scripts/ci/affected.mjs --base origin/main --dirty   # with uncommitted work
  *
- * Which paths outside the packages count, and how, is `selection.mjs`.
+ * Which paths have no package, or count for more than theirs, is `selection.mjs`.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -39,6 +42,7 @@ import {
   auditEvalNeeded,
   classify,
   consoleFilesToFollow,
+  goNeeded,
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
@@ -98,6 +102,7 @@ let reason = 'push to the default branch';
 let packages;
 let lintOnly = [];
 let apiSuites = true;
+let go = true;
 /** The scheduled run has no base, and always validates the audit eval. */
 let auditEval = true;
 /** Null: the console's whole suite, when it runs at all. */
@@ -150,6 +155,7 @@ if (base) {
     reason = `a change outside every package: ${global.slice(0, 5).join(', ')}${global.length > 5 ? ', …' : ''}`;
   } else {
     scope = 'affected';
+    go = goNeeded(changed);
     reason = `${changed.length} changed file(s) since ${base}`;
     // Turborepo counts uncommitted files as changed whatever TURBO_SCM_HEAD says.
     packages = turboPackages(['--affected'], { TURBO_SCM_BASE: base, TURBO_SCM_HEAD: 'HEAD' });
@@ -181,6 +187,7 @@ const outputs = {
   images: JSON.stringify(images),
   lint_only: JSON.stringify(lintOnly),
   api_suites: String(apiSuites),
+  go: String(go),
   audit_eval: String(auditEval),
   console_files: JSON.stringify(consoleFiles),
 };
@@ -189,9 +196,7 @@ const summary = [
   `**Scope:** ${scope} (${reason})`,
   `**Packages (${packages.length}):** ${packages.join(', ') || 'none'}`,
   `**Images:** ${images.join(', ') || 'none'}`,
-  ...(apiSuites
-    ? []
-    : ['**API suites:** skipped; the API is affected only through copy it never reads']),
+  ...(apiSuites ? [] : ['**API suites:** skipped; nothing that they check has changed']),
 ].join('\n\n');
 console.log(summary);
 

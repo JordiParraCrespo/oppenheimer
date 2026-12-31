@@ -83,7 +83,7 @@ export function HostRow({ host }: { host: HostEntity }) {
         seen={host.online || host.lastSeenAt ? <HostSeen host={host} /> : null}
         problems={host.online ? <HostProblems key={host.runnerVersion} hostId={host.id} /> : null}
         action={
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             {host.online ? (
               <Button
                 variant="secondary"

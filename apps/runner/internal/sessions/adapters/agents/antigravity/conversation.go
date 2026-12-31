@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -50,7 +51,11 @@ type Conversations struct {
 	Home string
 }
 
-var _ chat.Source = Conversations{}
+var (
+	_ chat.Source     = Conversations{}
+	_ chat.TurnCutter = Conversations{}
+	_ chat.PageSource = Conversations{}
+)
 
 func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
@@ -67,6 +72,23 @@ func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 
 func (a Conversations) Transcriber() chat.Transcriber {
 	return &reading{home: a.Home}
+}
+
+// OpensTurn implements chat.TurnCutter: a prompt clears what the turn before
+// it left waiting.
+func (Conversations) OpensTurn(line, _ []byte) bool {
+	if !bytes.Contains(line, []byte(`"USER_INPUT"`)) {
+		return false
+	}
+	var step record
+	return json.Unmarshal(line, &step) == nil && step.typed()
+}
+
+// PageTranscriber implements chat.PageSource: a page says each request
+// that failed, where the chat view waits for the last. One with no line in
+// the transcript is said once the next prompt is there.
+func (a Conversations) PageTranscriber() chat.Transcriber {
+	return &reading{home: a.Home, paged: true}
 }
 
 type search struct {

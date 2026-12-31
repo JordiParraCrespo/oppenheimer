@@ -7,6 +7,7 @@ import { META_GIVES_WAY, ROW_BUTTON_WITH_ACTION, SidebarRow } from '../internal/
 import { cn } from '../lib/utils';
 import { BotAvatar, type BotFaceSpec } from './avatar-picker';
 import { useSortableControl } from './drag';
+import type { MascotMood } from './mascot';
 import { Skeleton } from './skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 import { variedWidth } from '../internal/varied-width';
@@ -17,7 +18,7 @@ function BotList({ className, ...props }: React.ComponentProps<'div'>) {
 
 /**
  * BotItem — an employee in the sidebar, on one line: a 20px square photo
- * (initials in ink until it loads) with a 9px green dot on its corner while
+ * (its character's face until it loads, moving when given a `mood`) with a 9px green dot on its corner while
  * the bot is `live`, then the name at 14px, which breathes while it is
  * `working` as a working `SessionItem`'s does (`animate-shimmer`). The last message is the row's
  * tooltip, beside it on hover ("You: …" when it was yours). An unread chat
@@ -39,6 +40,7 @@ function BotItem({
   initials,
   image,
   face,
+  mood,
   preview,
   live = false,
   working = false,
@@ -56,8 +58,10 @@ function BotItem({
   name: string;
   initials: string;
   image?: string;
-  /** The bot's colour and id: with no photo, its drawn face; without, its initials. */
+  /** The bot's colour: with no photo, its character's face; without, its initials. */
   face?: BotFaceSpec;
+  /** What the character acts out; without it the face is still. */
+  mood?: MascotMood;
   /** The last message, shown in the row's tooltip. */
   preview?: React.ReactNode;
   /** The bot is live: the green dot on the photo. */
@@ -96,7 +100,7 @@ function BotItem({
       {...props}
     >
       <span className="relative flex shrink-0">
-        <BotAvatar option={{ image, initials }} size={20} face={face} />
+        <BotAvatar option={{ image, initials }} size={20} face={face} mood={mood} />
         {live ? (
           // The dot's cutout is the row's ground: the sidebar, under the
           // row's own wash when it is hovered, its menu is open, or it is the

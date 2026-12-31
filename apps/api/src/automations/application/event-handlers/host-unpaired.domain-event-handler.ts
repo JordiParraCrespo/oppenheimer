@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { HostUnpairedDomainEvent } from '../../../hosts/domain/events/host-unpaired.domain-event';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
@@ -18,11 +19,12 @@ export class HostUnpairedPausesAutomationsDomainEventHandler {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'aggregateId'>): Promise<void> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const affected = await this.automations.findLiveOnHostForSystem(event.aggregateId);
     let paused = 0;
     const failures: unknown[] = [];

@@ -4,15 +4,23 @@
   "private": true,
   "files": [
     "depcruise/*.cjs",
+    "tsc-native.mjs",
     "tsconfig.*.json",
     "vite-chunks.d.mts",
     "vite-chunks.mjs",
-    "vitest-frontend.mjs"
+    "vitest-frontend.mjs",
+    "vitest-logic-guard.mjs",
+    "vitest-module-mock.d.mts",
+    "vitest-module-mock.mjs",
+    "vitest-node-location.mjs",
+    "vitest-shared-world.d.mts",
+    "vitest-shared-world.mjs"
   ],
   "scripts": {
     "test": "node --test depcruise/*.test.mjs"
   },
   "devDependencies": {
-    "dependency-cruiser": "^18.1.0"
+    "dependency-cruiser": "^18.1.0",
+    "typescript-native": "npm:typescript@^7.1.2"
   }
 }

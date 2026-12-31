@@ -3,22 +3,46 @@ import { shareEntities, useFeatureFlag, useOnUnmount } from '@oppenheimer/fronte
 import { useState, useSyncExternalStore } from 'react';
 import type { PaneReading } from '../lib/chat-view';
 import { sessionChatFor } from '../lib/session-chats';
+import { sessionDrafts } from '../lib/session-drafts';
 
 /**
  * One terminal pane's chat view (0.7): the store the pane's stream feeds
  * (`useTerminal`'s `onChat`), the one this tab keeps for the session under
  * `key` (`session-chats.ts`), so a pane mounted again draws what it held.
  * The pane holds it without reading it, so a batch re-renders only what
- * subscribes below.
+ * subscribes below. Messages still waiting for the agent when the pane goes are
+ * never typed out of sight: their words go back to `sessionId`'s composer,
+ * ahead of what is being written there (a guest's go nowhere). What the
+ * Compact button queued is no words of theirs.
  */
-export function useSessionChat(key: string): SessionChat {
+export function useSessionChat(key: string, sessionId?: string): SessionChat {
   const [chat] = useState(() => sessionChatFor(key));
+  // Made now: by the time the pane goes, the tab may be another account's.
+  const [giveBack] = useState(() => sessionId && sessionDrafts.returning(sessionId));
   // The kept chat outlives this pane, so the pane hands it back on
   // unmount (`SessionChat.detach`). React runs this cleanup just before its
   // terminal's, in the same commit; the stream feeds the chat only from its
   // socket's messages, so nothing reaches it between the two.
-  useOnUnmount(() => chat.detach());
+  useOnUnmount(() => {
+    const words = chat.snapshot().queued.filter(({ text }) => text !== '/compact');
+    if (giveBack && words.length > 0) giveBack(words.map(({ text }) => text).join('\n'));
+    chat.detach();
+  });
   return chat;
+}
+
+/**
+ * One reading of the chat, drawn again when it changes. It is read once more as
+ * the subscription starts: behind the terminal the chat view listens to nothing
+ * (`ChatCover`), and React does not look again at a store that moved meanwhile.
+ */
+function useChatRead<T>(chat: SessionChat, read: () => T): T {
+  const subscribe = (changed: () => void) => {
+    const stop = chat.subscribe(changed);
+    changed();
+    return stop;
+  };
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /** Each chat's reading, kept so every batch is shared against the last one drawn. */
@@ -48,6 +72,10 @@ function sharedRead(chat: SessionChat): () => ChatState {
         next.available === shared.available &&
         next.queued === shared.queued &&
         next.sending === shared.sending &&
+        next.starting === shared.starting &&
+        next.asking === shared.asking &&
+        next.answering === shared.answering &&
+        next.pasting === shared.pasting &&
         next.status === shared.status &&
         next.older === shared.older &&
         next.interruptible === shared.interruptible &&
@@ -67,7 +95,7 @@ function sharedRead(chat: SessionChat): () => ChatState {
 /** The chat as it stands, for the view that draws it; external store: `SessionChat`. */
 export function useChatState(chat: SessionChat): ChatState {
   const read = sharedRead(chat);
-  return useSyncExternalStore(chat.subscribe, read, read);
+  return useChatRead(chat, read);
 }
 
 /** The turns of one shared snapshot by id, built once per snapshot for every turn that looks itself up. */
@@ -90,7 +118,7 @@ function turnOf(turns: readonly ChatTurn[], id: string): ChatTurn | undefined {
 export function useChatTurn(chat: SessionChat, id: string): ChatTurn | undefined {
   const read = sharedRead(chat);
   const select = () => turnOf(read().turns, id);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
 }
 
 /**
@@ -126,7 +154,7 @@ const turnIds = turnList((turns) => turns.map((turn) => turn.id));
 /** The chat's turn ids, in order, for the list that lays the turns out. */
 export function useChatTurnIds(chat: SessionChat): readonly string[] {
   const select = turnIds(chat);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
 }
 
 /** One of the person's messages: the turn it opened, and what it says. */
@@ -142,19 +170,40 @@ const promptLines = turnList<ChatPromptLine>((turns) =>
 /** What the person sent, in order. The work before the first message has none. */
 export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
   const select = promptLines(chat);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
+}
+
+/** Whether the chat has held a turn since this tab began keeping it (`session-chats.ts`), also once it is emptied. */
+export function useChatSpoken(chat: SessionChat): boolean {
+  return useChatRead(chat, () => chat.snapshot().spoken);
 }
 
 /** Whether the host holds turns before the first one the chat holds, and whether a page of them is coming. */
 export function useChatOlder(chat: SessionChat): ChatState['older'] {
   const older = () => chat.snapshot().older;
-  return useSyncExternalStore(chat.subscribe, older, older);
+  return useChatRead(chat, older);
+}
+
+/** What the agent said of itself as the conversation started, for the chat's head. */
+export function useChatStart(chat: SessionChat): ChatState['start'] {
+  const start = () => chat.snapshot().start;
+  return useChatRead(chat, start);
+}
+
+/** Where the conversation is: its first message on its way, the agent in a turn, or neither. */
+export function useChatPhase(chat: SessionChat): 'sending' | 'working' | 'settled' {
+  const phase = () => {
+    const last = chat.snapshot().turns.at(-1);
+    if (!last) return 'sending';
+    return last.working ? 'working' : 'settled';
+  };
+  return useChatRead(chat, phase);
 }
 
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
 export function useChatSending(chat: SessionChat): ChatState['sending'] {
   const sending = () => chat.snapshot().sending;
-  return useSyncExternalStore(chat.subscribe, sending, sending);
+  return useChatRead(chat, sending);
 }
 
 /**
@@ -169,30 +218,30 @@ export function useChatHasSending(chat: SessionChat): boolean {
 /** Whether a first load's history is still arriving, for the chat to wait for it. */
 export function useChatLoading(chat: SessionChat): boolean {
   const loading = () => chat.snapshot().loading;
-  return useSyncExternalStore(chat.subscribe, loading, loading);
+  return useChatRead(chat, loading);
 }
 
 /** Whether the host sends this session's chat at all, for the toggle that offers it. */
-function useChatAvailable(chat: SessionChat): boolean {
+export function useChatAvailable(chat: SessionChat): boolean {
   const available = () => chat.snapshot().available;
-  return useSyncExternalStore(chat.subscribe, available, available);
+  return useChatRead(chat, available);
 }
 
 /**
  * What a terminal does with the pane's reading: whether it offers Terminal /
- * Chat (the host sends the transcript and `session_chat_view` is on) and
+ * Chat (the host sends the transcript, or is about to, and `session_chat_view` is on) and
  * whether the chat is the view on screen. One decision for every terminal
  * that hosts a chat, a member's and a guest's.
  */
 export function useChatReading(reading: PaneReading): { offered: boolean; shown: boolean } {
   const available = useChatAvailable(reading.chat);
   const flag = useFeatureFlag('session_chat_view');
-  const offered = available && flag;
+  const offered = (available || reading.coming === true) && flag;
   return { offered, shown: offered && reading.view === 'chat' };
 }
 
 /** What the agent's spinner says this moment, for the line at the chat's foot; external store: `SessionChat`. */
 export function useChatActivity(chat: SessionChat): ChatState['activity'] {
   const activity = () => chat.snapshot().activity;
-  return useSyncExternalStore(chat.subscribe, activity, activity);
+  return useChatRead(chat, activity);
 }

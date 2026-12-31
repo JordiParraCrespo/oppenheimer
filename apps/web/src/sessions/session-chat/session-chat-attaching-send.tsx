@@ -15,12 +15,17 @@ export function SessionChatAttachingSend({
   chat,
   agent,
   attach,
+  coming,
+  waitingSince,
   onOpenTerminal,
   onSent,
 }: {
   chat: Chat;
   agent: SessionAgent | null;
   attach: ChatAttach;
+  /** Nothing takes a message yet: the chat, or the session's terminal, is on its way. */
+  coming?: boolean;
+  waitingSince?: Date | null;
   onOpenTerminal?: () => void;
   onSent: () => void;
 }) {
@@ -29,9 +34,13 @@ export function SessionChatAttachingSend({
     <SessionChatSend
       chat={chat}
       agent={agent}
+      sessionId={attach.sessionId}
       files={attach.files}
+      unsent={attach.unsent}
       upload={(file) => paste.mutateAsync(file)}
       hostCommands
+      coming={coming}
+      waitingSince={waitingSince}
       onOpenTerminal={onOpenTerminal}
       onSent={onSent}
     />

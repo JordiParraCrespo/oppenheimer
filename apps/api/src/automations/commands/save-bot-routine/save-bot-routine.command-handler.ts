@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import { type AggregateID, ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
@@ -29,12 +30,13 @@ export class SaveBotRoutineCommandHandler
     private readonly automations: AutomationRepositoryPort,
     private readonly plan: AutomationPlanFactory,
     private readonly routines: BotRoutineResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: SaveBotRoutineCommand): Promise<AggregateID> {
     const { scope, changes } = command;
     requireTenant(scope);
-    const now = new Date();
+    const now = this.clock.now().toDate();
     if (changes.triggers) await this.plan.assertMailAccounts(scope, changes.triggers);
     const slackAccountId = changes.triggers
       ? await this.plan.assertSlackChannels(scope, command.botId, changes.triggers)

@@ -12,7 +12,7 @@ import type { InboxReportStatus } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { InboxReportEntity } from '../domain/inbox-report.entity';
-import { InboxReportMapper } from '../inbox-report.mapper';
+import { InboxReportMapper } from './inbox-report.mapper';
 import { InboxReportOrmEntity } from './inbox-report.orm-entity';
 import type { InboxReportRepositoryPort } from './inbox-report.repository.port';
 
@@ -90,12 +90,13 @@ export class InboxReportRepository implements InboxReportRepositoryPort {
       const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE inbox_report
             SET status = 'answered', answer = $1, "answeredByUserId" = $2, "answeredAt" = $3,
-                "updatedAt" = now()
-          WHERE id = $4 AND "organizationId" = $5 AND status = 'open'`,
+                "updatedAt" = $4
+          WHERE id = $5 AND "organizationId" = $6 AND status = 'open'`,
         [
           report.answer,
           report.answeredByUserId,
           report.answeredAt,
+          report.updatedAt,
           report.id,
           report.organizationId,
         ],

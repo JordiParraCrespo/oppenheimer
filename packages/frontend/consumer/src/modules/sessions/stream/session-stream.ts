@@ -1,5 +1,10 @@
-import { ATTACH_CLOSE_CODES, type AttachClientMessage } from '@oppenheimer/shared/protocol';
+import {
+  ATTACH_CLOSE_CODES,
+  type AttachClientMessage,
+  type ChatImageRef,
+} from '@oppenheimer/shared/protocol';
 import type { ChatBatch } from '../chat/session-chat';
+import type { ChatImageAnswer } from '../chat/session-chat-images';
 import {
   openAttachSocket,
   readAttachMessage,
@@ -79,6 +84,13 @@ export interface SessionStream {
    */
   askOlderChat?(before: number): void;
   /**
+   * The preview of an image asked for with `askChatImage`: a JPEG in base64,
+   * or no `data` when the host has none to show. Optional, as `onChat` is.
+   */
+  onChatImage?(listener: (image: ChatImageAnswer) => void): () => void;
+  /** Asks the host for the preview of an image one of the chat's entries named. Optional, as `onChat` is. */
+  askChatImage?(ref: ChatImageRef): void;
+  /**
    * A page of the pane's scrollback asked for with `askHistory`: its lines
    * and its screen, with their colours, the screen's last. `truncated` says
    * its oldest lines were left out; `failed` that the host could not read
@@ -101,8 +113,8 @@ export interface SessionStream {
   /**
    * Skip the rest of the wait before the next reconnect and dial now: the
    * reader pressed Retry, the browser came back online, or the tab became
-   * visible again. Does nothing while a dial is already in flight, once the
-   * stream is live, or once it has ended.
+   * visible again. A dial already in flight goes on, and if it fails the next
+   * one comes soon. Does nothing once the stream is live or has ended.
    */
   reconnectNow(): void;
   dispose(): void;
@@ -181,6 +193,9 @@ function endOfMintFailure(error: unknown): StreamEnd | null {
   }
 }
 
+/** How long an attachment holds before the host's closing it is no longer a pattern. */
+const SETTLED_MS = 10_000;
+
 type DataListener = (chunk: Uint8Array | string, consumed: () => void) => void;
 
 /**
@@ -200,6 +215,7 @@ export class AttachSessionStream implements SessionStream {
   private readonly statusListeners = new Set<(status: StreamStatus) => void>();
   private readonly endListeners = new Set<(reason: StreamEnd) => void>();
   private readonly chatListeners = new Set<(batch: ChatBatch) => void>();
+  private readonly chatImageListeners = new Set<(image: ChatImageAnswer) => void>();
   /** Whether the host reads a watcher's scrollback; said on each `attached`. */
   private answersHistory = false;
   private readonly historyListeners = new Set<
@@ -221,8 +237,11 @@ export class AttachSessionStream implements SessionStream {
   /** What was typed and may not have reached the host. */
   private readonly keys = new TypedKeys();
   private attempt = 0;
+  /** When the host took this attachment, and how many it closed soon after in a row. */
+  private liveAt = 0;
+  private closedEarly = 0;
   private cancelRetry: (() => void) | null = null;
-  /** Between a failed dial and the next one, the one time `reconnectNow` may act. */
+  /** Between a failed dial and the next one, when `reconnectNow` dials. */
   private waiting = false;
   private viewport: { cols: number; rows: number } | null = null;
   /** The reason a `closed` control frame named, read back when the close follows. */
@@ -264,6 +283,11 @@ export class AttachSessionStream implements SessionStream {
   onChat(listener: (batch: ChatBatch) => void): () => void {
     this.chatListeners.add(listener);
     return () => this.chatListeners.delete(listener);
+  }
+
+  onChatImage(listener: (image: ChatImageAnswer) => void): () => void {
+    this.chatImageListeners.add(listener);
+    return () => this.chatImageListeners.delete(listener);
   }
 
   onEnd(listener: (reason: StreamEnd) => void): () => void {
@@ -329,6 +353,10 @@ export class AttachSessionStream implements SessionStream {
     this.tell({ type: 'chat.older', before });
   }
 
+  askChatImage(ref: ChatImageRef): void {
+    this.tell({ type: 'chat.image', ...ref });
+  }
+
   onHistory(
     listener: (page: { text: string; truncated: boolean; failed: boolean }) => void,
   ): () => void {
@@ -345,16 +373,25 @@ export class AttachSessionStream implements SessionStream {
   resize(cols: number, rows: number): void {
     if (cols < 1 || rows < 1) return;
     this.viewport = { cols, rows };
-    this.tell({ type: 'resize', cols, rows, chatTail: true, inputStream: this.keys.stream });
+    this.tell({
+      type: 'resize',
+      cols,
+      rows,
+      chatTail: true,
+      chatImages: true,
+      inputStream: this.keys.stream,
+    });
   }
 
   reconnectNow(): void {
-    if (this.disposed || !this.waiting) return;
+    if (this.disposed) return;
+    // A fresh start: the reader or the network said now, so the next failure
+    // waits the ladder's first step rather than its thirty seconds. So does
+    // that of a dial in flight, which left before they said it.
+    this.attempt = 0;
+    if (!this.waiting) return;
     this.cancelRetry?.();
     this.waiting = false;
-    // A fresh start: the reader or the network said now, so the next failure
-    // waits the ladder's first step rather than its thirty seconds.
-    this.attempt = 0;
     void this.connect();
   }
 
@@ -366,6 +403,7 @@ export class AttachSessionStream implements SessionStream {
     this.dataListeners.clear();
     this.endListeners.clear();
     this.chatListeners.clear();
+    this.chatImageListeners.clear();
     this.historyListeners.clear();
     this.paths.dispose();
     this.keys.clear();
@@ -423,6 +461,7 @@ export class AttachSessionStream implements SessionStream {
   private async connect(): Promise<void> {
     if (this.disposed) return;
     const thisEpoch = ++this.epoch;
+    this.keys.away();
     this.attached = false;
     this.typing = false;
     this.closedReason = null;
@@ -451,6 +490,7 @@ export class AttachSessionStream implements SessionStream {
       if (thisEpoch !== this.epoch) return;
       // `chatTail`: this stream can ask for a chat's older turns
       // (`askOlderChat`), so its host may send the conversation tail first.
+      // `chatImages`: and for its images (`askChatImage`), so it may name them.
       if (this.viewport) this.resize(this.viewport.cols, this.viewport.rows);
     };
     ws.onmessage = (event: MessageEvent) => {
@@ -470,6 +510,7 @@ export class AttachSessionStream implements SessionStream {
     ws.onclose = (event: CloseEvent) => {
       if (thisEpoch !== this.epoch) return;
       this.socket = null;
+      this.keys.away();
       this.attached = false;
       this.typing = false;
       this.paths.reset();
@@ -478,6 +519,11 @@ export class AttachSessionStream implements SessionStream {
       if (final) {
         this.end(final);
         return;
+      }
+      if (event.code === ATTACH_CLOSE_CODES.REATTACH) {
+        // One that is closed again each time it opens waits longer each time.
+        this.closedEarly = Date.now() - this.liveAt < SETTLED_MS ? this.closedEarly + 1 : 0;
+        this.attempt = this.closedEarly;
       }
       // Host offline, link lost, a relay restart, a dropped radio: the ladder.
       this.retry(event.code === ATTACH_CLOSE_CODES.HOST_OFFLINE ? 'offline' : 'connecting');
@@ -495,6 +541,7 @@ export class AttachSessionStream implements SessionStream {
         this.attached = true;
         this.answersHistory = message.history === true;
         this.attempt = 0;
+        this.liveAt = Date.now();
         this.setStatus('live');
         // A host that counts says what it has first (`input.received`).
         this.counted = message.input === true;
@@ -520,6 +567,9 @@ export class AttachSessionStream implements SessionStream {
         return;
       case 'chat':
         for (const listener of this.chatListeners) listener(message);
+        return;
+      case 'chat.image.data':
+        for (const listener of this.chatImageListeners) listener(message);
         return;
       case 'history': {
         const page = {

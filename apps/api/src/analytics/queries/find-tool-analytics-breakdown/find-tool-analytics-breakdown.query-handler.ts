@@ -3,7 +3,7 @@ import { requireTenant } from '@oppenheimer/backend-authz';
 import { ToolSourcesResolver } from '../../application/tool-sources.resolver';
 import { breakdownPage } from '../../domain/analytics-breakdown.policy';
 import type { ToolAnalyticsBreakdownResponseDto } from '../../dtos/tool-analytics-breakdown.response.dto';
-import { ToolAnalyticsMapper } from '../../tool-analytics.mapper';
+import { ToolAnalyticsResponseMapper } from '../../dtos/tool-analytics-response.mapper';
 import { FindToolAnalyticsBreakdownQuery } from './find-tool-analytics-breakdown.query';
 
 /**
@@ -17,7 +17,7 @@ export class FindToolAnalyticsBreakdownQueryHandler
 {
   constructor(
     private readonly sources: ToolSourcesResolver,
-    private readonly mapper: ToolAnalyticsMapper,
+    private readonly mapper: ToolAnalyticsResponseMapper,
   ) {}
 
   async execute({

@@ -3,6 +3,9 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelBody,
+  ActivityPanelHead,
+  ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
@@ -10,7 +13,7 @@ export {
 export type { AgendaEntryData } from './components/agenda-calendar';
 export { AgendaCalendar, agendaSlot, agendaSlotId } from './components/agenda-calendar';
 export type { AgentId } from './components/agent-mark';
-export { AgentMark } from './components/agent-mark';
+export { AgentMark, ClaudeCodeMascot } from './components/agent-mark';
 export type {
   AgentModel,
   AgentModelEffort,
@@ -36,12 +39,10 @@ export {
 export type {
   AvatarColor,
   AvatarOption,
-  BotFaceParts,
   BotFaceSpec,
 } from './components/avatar-picker';
-export { AvatarColorPicker, AvatarPicker, BotAvatar } from './components/avatar-picker';
+export { AvatarPicker, BotAvatar, BotCharacterPicker } from './components/avatar-picker';
 export { Badge, badgeVariants } from './components/badge';
-export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
@@ -130,8 +131,8 @@ export {
   ApprovalCommand,
   ApprovalFile,
   ApprovalPanel,
-  ChoiceRow,
-  ComposerApproval,
+  optionLetter,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from './components/chat-decisions';
 export type { ChatCodeBlockLabels, ChatJsonBlockLabels } from './components/chat-elements';
@@ -147,6 +148,9 @@ export {
 export type { ThreadFindLabels } from './components/chat-header';
 export {
   ChatEmptyState,
+  ChatFace,
+  ChatFaceSkeleton,
+  ChatFloatingHead,
   ChatHeader,
   ChatHeaderTag,
   ChatTab,
@@ -160,7 +164,10 @@ export {
   ChatImage,
   ChatImageButton,
   ChatImageRemove,
+  ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from './components/chat-image';
 export type { ChatNavigatorItem } from './components/chat-navigator';
@@ -392,7 +399,6 @@ export {
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
   InboxSnoozedRow,
   type InboxSwipe,
@@ -418,6 +424,8 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
+export type { MascotMood, MascotName } from './components/mascot';
+export { Mascot, MascotFace } from './components/mascot';
 export type {
   MilestoneTimelineControls,
   TimelineMilestone,
@@ -529,6 +537,7 @@ export {
   SettingsGroup,
   SettingsHeading,
   SettingsListRow,
+  SettingsListRowOpen,
   SettingsListRowSkeleton,
   SettingsRow,
   SettingsSaveRow,
@@ -634,6 +643,7 @@ export { useDebouncedValue } from './hooks/use-debounced-value';
 export { useElement } from './hooks/use-element';
 export { useFileDrag } from './hooks/use-file-drag';
 export { useGlobalEvent } from './hooks/use-global-event';
+export { useMediaQuery } from './hooks/use-media-query';
 export { useIsMobile } from './hooks/use-mobile';
 export { useNow } from './hooks/use-now';
 export { useRowMenu } from './hooks/use-row-menu';

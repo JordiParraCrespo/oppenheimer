@@ -5,7 +5,7 @@ markup" in [`.agents/rules/frontend-ui.md`](../rules/frontend-ui.md), split
 out so the rule file stays short. Each row is a rule: when you need what the
 first column says, use the second, never the third. Read
 `packages/frontend/design-system/web/src/index.ts` in full as well.
-`pnpm check:ui-catalog` (`scripts/ui-catalog.mjs`) fails a row whose Use
+`pnpm check:ui-catalog` (`scripts/checks/frontend/ui-catalog.mjs`) fails a row whose Use
 column names a component that is not a public export, and a design-system
 module that no Use column here or in the rule names, unless it opens with
 `// uncatalogued: <why>`.
@@ -21,6 +21,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | Label / value facts before moving on | `SummaryCard` | a `Card` of `div`s |
 | An onboarding step's opening | `StepHeader` | a hand-built eyebrow row |
 | A coding agent's logo | `AgentMark` | an `<img>` of a copied PNG |
+| The head of a Claude Code chat | `ClaudeCodeMascot`, once, where the conversation starts | a larger `AgentMark`, a redrawn character |
 | A text trigger in the composer's foot row | `ComposerToolButton` | a `Button variant="ghost"` |
 | Which agent and model drive a session | `AgentModelSelect` | two pickers |
 | How hard the agent thinks | `EffortPicker` | a dropdown of five words |
@@ -86,12 +87,13 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | A sidebar list head that folds its list (a section's Bots) | `SidebarFoldLabel` as the `SidebarListHead`'s `label` and the list in a `SidebarFoldPanel` given the same `open`, so it closes on its height; the fold kept with `useStoredList` + `withFold` from the kit | a `button` and chevron of the feature's own, a fold mode on `SidebarListHead`, `{open ? list : null}` (it jumps) |
 | Employees' group heads, and the list before the first bot | `SidebarProjectHeader tone="eyebrow"` (`marker` for the Built-in lock); `SidebarEmptyCard` | an uppercase `span`, a `Callout` in the sidebar |
 | A bot's photo | `AvatarPicker` (`compact` in a popover, `wide` on Profile); `BotAvatar` to draw one | a grid of `Avatar` buttons |
-| A bot's colour, and its drawn face | `AvatarColorPicker`; `BotAvatar` / `BotItem` with `face` (its colour, id and picked parts) | a row of coloured `div`s, a hex from the database |
-| A bot's face, picked part by part | `BotFacePicker` | a grid of hand-drawn faces, a free-text seed |
+| A bot's face, at any size, and what it is doing | `BotAvatar` / `BotItem` with `face` (its colour, which is its character); a `mood` makes a small one move | an `img` or `video` of a character laid by hand, a coloured `div` |
+| One of the eight characters, with no bot behind it | `Mascot` (whole, moving), `MascotFace` (close up, still without a `mood`) | a file of `@oppenheimer/mascots` imported in an app |
+| Which character a bot is | `BotCharacterPicker` | a grid of `BotAvatar` buttons |
 | A file edited in place (a bot's SOUL.md, INSTRUCTIONS.md) | `Textarea variant="code"`; `PillTab mono` to switch files | a `Textarea` restyled to mono |
-| What a bot is doing and what happened under the hood, beside its chat, and the list one of its rows opens | `ActivityPanel` + `ActivityPanelSection` + `ActivityPanelRow` (`ActivityPanelText` for a recap); the list an `ActivityFeed` of `ActivityFeedRow`s, what came of each a compact `StatusDot` | a `Card` of `div`s, a `TranscriptDivider` per event in the chat |
+| Who a bot is and what it is doing, beside its chat, and the list one of its rows opens | `ActivityPanel` + `ActivityPanelHead` (`leading` for its menu) + `ActivityPanelBody` (the part that scrolls, keyed by tab) around `ActivityPanelSection` (it folds) + `ActivityPanelRow`, and `ActivityPanelMore` for the way to all of it (`ActivityPanelText` for a recap); the list an `ActivityFeed` of `ActivityFeedRow`s, what came of each a compact `StatusDot` | a `Card` of `div`s, a `TranscriptDivider` per event in the chat |
 | A bot's own routine | `RoutineCard` | a `RoutineItem`, a `Card` of `div`s |
-| Records in a settings card (revisions, facts, connectors) and adding one | `SettingsListRow` + `SettingsAddRow` | a `SettingsRow` per record, an `Input` and a `Button` |
+| Records in a settings card (revisions, facts, connectors) and adding one | `SettingsListRow` + `SettingsAddRow`; a record that opens takes `opens`, and `SettingsListRowOpen` as its text | a `SettingsRow` per record, an `Input` and a `Button` |
 | The bar over one thing's own settings | `SettingsTopBar` | a `PageHeader`, a hand-built header |
 | The agent chat's transcript | `ChatTranscript` with `ChatUserMessage`, `TurnHeader`, `ChatReply`, `MessageTrail` | a `Card` per message, `Prose` alone |
 | The `/command` a message starts with, sent or being written | `ChatCommandText` (the `ChatCommand` mark) in the bubble, `ChatComposer`'s `command` in the field | a coloured `span`, a `ChatMention` (its padding moves the field's text) |
@@ -102,8 +104,9 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | What a bot said to another bot, and the instructions it proposes for itself | `BotExchange` + `BotExchangeTurn`; `ProposedFile` + `ProposedFileLine` (`ProposedFileAction` for its quiet choices, `outcome` once decided) | a `ChatUserMessage`, a `DiffView` of one file |
 | A boundary, a failed turn, a run notice, a floating pointer in the chat | `TranscriptDivider`, `ChatErrorBanner`, `ChatNotice`, `FloatingChip` (`round` for a bot chat's way back to the latest turn) | `Alert`, `ErrorAlert`, `Callout`, a `Separator` with a label |
 | Panels on top of the chat composer, or one notice there | `ComposerStack` + `ComposerStackRow`, `ComposerTaskList`; `ComposerNotice` | a `Card` above the `Composer` |
-| A blocking approval or question in the chat | `ApprovalPanel`, `QuestionPanel`; in a bot's chat, `ComposerApproval` in `ChatComposer`'s `above` | a `Dialog`, a `RadioGroup`, an `ApprovalPanel` stacked over the composer |
+| A blocking approval or question in the chat | `ApprovalPanel`, `QuestionPanel` with `QuestionOwnAnswer` as its `answer`; in the composer's place in a session, over the composer in a bot's chat | a `Dialog`, a `RadioGroup`, a `Textarea` under the options, a `Card` with a row of buttons |
 | A field someone writes prose into (a prompt, notes, a comment, a document) | dictation: a host that frames its own field (`Composer`, `ChatComposer`) takes `dictation={dictationSlots(useDictation(…))}`, a plain `Textarea` sits in the kit's `DictationField`; the text goes in through `dictateInto` / `dictateIntoField`, the `voice` is the product package's `useVoiceDictation()`, one per screen | a recorder of the feature's own, a mic `IconButton`, `getUserMedia` in a feature, an append written by hand |
 | The context meter, the `/` and `@` menus | `ComposerContextMeter`, `ComposerMenu` | a `Command`, a `Progress` |
-| The chat's header, open things (a session's or a bot's tab over Sessions, a side pane's), find, jumping between a long chat's messages, an empty thread | `ChatHeader`, `ChatTabStrip` + `ChatTab`, `ThreadFindBar`, `ChatNavigator` + `ChatNavigatorPreview` (marks in the margin), `ChatEmptyState` (`align="center"` for a new bot) | a tab strip of your own |
+| The chat's header, open things (a session's or a bot's tab over Sessions, a side pane's), find, jumping between a long chat's messages, an empty thread | `ChatHeader`, `ChatTabStrip` + `ChatTab`, `ThreadFindBar`, `ChatNavigator` + `ChatNavigatorPreview` (marks in the margin; an agent's chat takes the kit's `ChatMessagesNavigator` + `ChatMessagePreview`, which place it and do the jump), `ChatEmptyState` (`align="center"` for a new bot) | a tab strip of your own |
+| A bot's chat, which has no bar: its face centred over the messages, a round button in each corner | `ChatFloatingHead` around a `ChatFace` (`ChatFaceSkeleton` while it loads), its corners `IconButton variant="floating"` (the sidebar's is the kit's `SidebarToggle`); the scroller under it takes `fade-under-head` and a `scroll-pt` | a `PageBar` with a face in it, a `div` with `absolute` buttons |
 | What an empty pane offers to open (the session's side pane) | `Launcher` + `LauncherItem` (`detail` on the right, `busy` while it opens), `LauncherHeading` over a group offered only sometimes | `ChipSelectItem` rows in an `EmptyState`, a column of buttons of your own |

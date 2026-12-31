@@ -14,7 +14,7 @@ import {
 import { GithubInstallationAlreadyConnectedError } from '../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { InstallationResource } from '../github.resource';
-import { GithubInstallationMapper } from '../github-installation.mapper';
+import { GithubInstallationMapper } from './github-installation.mapper';
 import { GithubInstallationOrmEntity } from './github-installation.orm-entity';
 import type {
   GithubInstallationRepositoryPort,
@@ -73,8 +73,15 @@ export class GithubInstallationRepository
     entity: GithubInstallationEntity,
     { from, askedAt }: ReconnectCondition,
   ): Promise<boolean> {
-    const { id, accountLogin, accountType, repositorySelection, installedByUserId, suspendedAt } =
-      this.mapper.toPersistence(entity);
+    const {
+      id,
+      accountLogin,
+      accountType,
+      repositorySelection,
+      installedByUserId,
+      suspendedAt,
+      updatedAt,
+    } = this.mapper.toPersistence(entity);
     const won = await this.claiming(entity, () =>
       this.outbox.transaction(async (manager) => {
         const result = await manager
@@ -88,6 +95,7 @@ export class GithubInstallationRepository
             suspendedAt: () =>
               'CASE WHEN "statusChangedAt" > :askedAt THEN "suspendedAt" ELSE :suspendedAt END',
             deletedAt: null,
+            updatedAt,
           })
           .where({ id, deletedAt: from === 'live' ? IsNull() : Not(IsNull()) })
           .setParameters({ askedAt, suspendedAt })
@@ -104,7 +112,7 @@ export class GithubInstallationRepository
   async saveDisconnect(entity: GithubInstallationEntity): Promise<void> {
     await this.repository.update(
       { id: entity.id, deletedAt: IsNull() },
-      { deletedAt: entity.deletedAt },
+      { deletedAt: entity.deletedAt, updatedAt: entity.updatedAt },
     );
   }
 
@@ -172,6 +180,7 @@ export class GithubInstallationRepository
 
   async applyStatusChange(
     change: InstallationStatusChange,
+    now: Date,
   ): Promise<InstallationStatusChangeResult> {
     const patch: Partial<GithubInstallationOrmEntity> = {};
     if (change.suspendedAt !== undefined) patch.suspendedAt = change.suspendedAt;
@@ -186,7 +195,7 @@ export class GithubInstallationRepository
     const update = this.repository
       .createQueryBuilder()
       .update(GithubInstallationOrmEntity)
-      .set({ ...patch, updatedAt: new Date() })
+      .set({ ...patch, updatedAt: now })
       .where('"githubInstallationId" = :githubInstallationId', { githubInstallationId })
       .andWhere('"deletedAt" IS NULL');
     if (ordered) {

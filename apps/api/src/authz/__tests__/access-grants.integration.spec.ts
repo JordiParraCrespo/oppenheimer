@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource, type Logger } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
-import { AccessGrantMapper } from '../authz.mapper';
 import { AccessGrantOrmEntity } from '../database/access-grant.orm-entity';
 import { AccessGrantRepository } from '../database/access-grant.repository';
+import { AccessGrantMapper } from '../database/authz.mapper';
 import { AccessGrantEntity } from '../domain/access-grant.entity';
 
 /**

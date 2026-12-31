@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func followAsking(t *testing.T, projects string, sink *batches) chan<- int64 {
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, older, sink.Emit)
+			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, app.ChatAsks{Older: older}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	return older
@@ -226,5 +227,104 @@ func TestATurnLongerThanOneReadIsCutAtALine(t *testing.T) {
 	}
 	if before == 0 || !starts {
 		t.Fatalf("the tail starts at %d, not at a line past the first", before)
+	}
+}
+
+// heavyTurns is n turns that each read a screenshot of size bytes, which the
+// chat only names, and say reply.
+func heavyTurns(n, size int, reply string) []string {
+	shot := strings.Repeat("A", size)
+	var lines []string
+	for i := range n {
+		lines = append(lines,
+			fmt.Sprintf(`{"type":"user","uuid":"p%d","message":{"role":"user","content":"Prompt %d"}}`, i, i),
+			fmt.Sprintf(`{"type":"user","uuid":"r%d","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t%d","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"%s"}}]}]}}`, i, i, shot),
+			fmt.Sprintf(`{"type":"assistant","uuid":"a%d","message":{"role":"assistant","content":[{"type":"text","text":"%s"}]}}`, i, reply),
+		)
+	}
+	return lines
+}
+
+// askPage asks for the turns before before, and gives the page's uuids, what
+// it sent and where it says it starts.
+func askPage(t *testing.T, sink *batches, older chan<- int64, before int64) (got []string, sent int, start int64) {
+	t.Helper()
+	sink.Mu.Lock()
+	from := len(sink.Got)
+	sink.Mu.Unlock()
+	older <- before
+	page := olderPage(t, sink, from)
+	for _, batch := range page {
+		for _, entry := range batch.Entries {
+			sent += len(entry)
+		}
+	}
+	return uuids(page), sent, page[len(page)-1].Before
+}
+
+// Regression: a page stopped at 4MB of transcript, which a few screenshots
+// fill, so a reader scrolling up got a turn or two at a time.
+func TestAPageOfScreenshotsHoldsItsFortyTurns(t *testing.T) {
+	lines := heavyTurns(60, 110<<10, "Done")
+	sink := &batches{}
+	older := followAsking(t, write(t, lines...), sink)
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) > 0 })
+
+	got, _, start := askPage(t, sink, older, offsetOf(lines, 50*3))
+	if len(got) != 120 || got[0] != "p10" || got[119] != "a49" || start != offsetOf(lines, 30) {
+		t.Fatalf("the page is %d entries from %v, starting at %d: not turns 10..49", len(got), got[:1], start)
+	}
+}
+
+func TestAPageStopsBeforeTheTurnThatWouldSendTooMuch(t *testing.T) {
+	// 60KB a turn: 2MB is reached at 34 of them, and the next page goes on
+	// from there with none lost.
+	lines := heavyTurns(60, 10, strings.Repeat("z", 60<<10))
+	sink := &batches{}
+	older := followAsking(t, write(t, lines...), sink)
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) > 0 })
+
+	end, last := offsetOf(lines, 60*3), 59
+	for end > 0 {
+		got, sent, start := askPage(t, sink, older, end)
+		if sent > 2<<20 || len(got) == 0 || got[len(got)-1] != fmt.Sprintf("a%d", last) {
+			t.Fatalf("a page of %d bytes ends on %v, want a%d within 2MB", sent, got[len(got)-1:], last)
+		}
+		if !strings.HasPrefix(got[0], "p") {
+			t.Fatalf("a page starts at %s, inside a turn", got[0])
+		}
+		_, _ = fmt.Sscanf(got[0], "p%d", &last)
+		last--
+		end = start
+	}
+	if last != -1 {
+		t.Fatalf("the pages stop at turn %d", last+1)
+	}
+}
+
+func TestATurnThatSendsTooMuchIsPagedALineAtATime(t *testing.T) {
+	// Short turns, then a prompt and 6MB of the agent's words: the pages are
+	// cut inside that turn, and together hold every line once. What breaks
+	// this: a cut turn's first lines skipped for the short turns before it.
+	lines := append(turnLines(5), `{"type":"user","uuid":"big","message":{"role":"user","content":"Go"}}`)
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf(`{"type":"assistant","uuid":"b%d","message":{"role":"assistant","content":[{"type":"text","text":"%s"}]}}`, i, strings.Repeat("z", 60<<10)))
+	}
+	sink := &batches{}
+	older := followAsking(t, write(t, lines...), sink)
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) > 0 })
+
+	var all []string
+	for end := offsetOf(lines, len(lines)); end > 0; {
+		got, sent, start := askPage(t, sink, older, end)
+		if sent > 2<<20 || len(got) == 0 || start >= end {
+			t.Fatalf("a page of %d bytes and %d entries starts at %d, asked before %d", sent, len(got), start, end)
+		}
+		all = append(got, all...)
+		end = start
+	}
+	want := uuids([]app.ChatBatch{{Entries: lines}})
+	if !slices.Equal(all, want) {
+		t.Fatalf("the pages hold %d lines of %d", len(all), len(want))
 	}
 }

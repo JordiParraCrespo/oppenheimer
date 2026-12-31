@@ -73,7 +73,7 @@ export function SessionCloudChat({ session }: { session: SessionEntity }) {
           lines above leave it, or it runs past the pane's foot and clips
           the composer's footer. */}
       <div className="min-h-0 flex-1">
-        <SessionChat chat={chat} agent="claude-code" readOnly={false} />
+        <SessionChat chat={chat} agent="claude-code" readOnly={false} sessionId={session.id} />
       </div>
     </div>
   );

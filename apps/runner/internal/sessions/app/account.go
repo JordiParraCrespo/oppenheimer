@@ -15,8 +15,8 @@ import (
 //
 // A session of another account that reaches the view anyway (a writer
 // handed one from elsewhere) is the bug this type exists to catch: Admit
-// refuses it and calls Foreign, which the composition root logs as an error
-// and a test fails on.
+// refuses it and calls foreign, which the daemon logs as an error and a test
+// fails on.
 type AccountSessions struct {
 	svc     *Service
 	account string
@@ -49,13 +49,6 @@ func (v *AccountSessions) Admit(session domain.Session) error {
 		v.foreign(session)
 	}
 	return domain.ErrNotFound.WithDetail("no session %q on this host", session.ID)
-}
-
-// Owns reports whether id is a session of this account, recorded or still
-// being created.
-func (v *AccountSessions) Owns(id string) bool {
-	session, err := v.svc.Get(id)
-	return err == nil && v.owns(session)
 }
 
 // HeldElsewhere reports whether id is a session this machine holds for
@@ -195,6 +188,11 @@ func (v *AccountSessions) Attach(ctx context.Context, id string, window int, siz
 	return v.svc.Attach(ctx, id, window, size, readOnly)
 }
 
+// WindowOpen is Service.WindowOpen on one of the account's sessions.
+func (v *AccountSessions) WindowOpen(ctx context.Context, id string, window int) bool {
+	return v.check(id) == nil && v.svc.WindowOpen(ctx, id, window)
+}
+
 // Send is Service.Send on one of the account's sessions.
 func (v *AccountSessions) Send(ctx context.Context, id string, window int, keys string) error {
 	if err := v.check(id); err != nil {
@@ -274,11 +272,11 @@ func (v *AccountSessions) Conversations(c *Conversations) AccountConversations {
 }
 
 // FollowChat is Conversations.FollowChat on one of the account's sessions.
-func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(ChatBatch) error) error {
+func (a AccountConversations) FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, asks ChatAsks, emit func(ChatBatch) error) error {
 	if err := a.view.check(id); err != nil {
 		return err
 	}
-	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, older, emit)
+	return a.conversations.FollowChat(ctx, id, entryMax, batchMax, commandsMax, asks, emit)
 }
 
 // ReadTranscript is Conversations.ReadTranscript on one of the account's

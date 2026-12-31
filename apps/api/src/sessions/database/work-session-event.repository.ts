@@ -4,8 +4,8 @@ import { type ConversationMark, conversationMarkOf } from '../domain/naming/sess
 import { readFirstPrompt } from '../domain/session-log-entry.factory';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
-import { type AppendedEventRow, WorkSessionEventMapper } from '../work-session-event.mapper';
 import type { NewSessionEvent, SessionEventPage } from './work-session.repository.port';
+import { type AppendedEventRow, WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventOrmEntity } from './work-session-event.orm-entity';
 
 /**

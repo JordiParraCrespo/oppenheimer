@@ -1,12 +1,14 @@
 # design-system — Agent Instructions
 
 Shared design system. This directory is a **container for the publishable
-package**, one per platform:
+packages**, one per platform:
 
 - [`web/`](./web) → `@oppenheimer/design-system-web` — Base UI + Tailwind v4 (used by `apps/web`, `apps/web-showcase`, `packages/frontend/web`)
+- [`mobile/`](./mobile) → `@oppenheimer/design-system-mobile` — NativeWind + rn-primitives (used by `apps/mobile`, `packages/frontend/mobile`); its rules are [`mobile/AGENTS.md`](./mobile/AGENTS.md)
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) first. There is no package.json
-> at this level — work inside `web/`.
+> at this level: work inside `web/` or `mobile/`. What follows is written for
+> `web/`, whose component API `mobile/` mirrors.
 
 ## The system
 
@@ -19,8 +21,10 @@ sentence still holds:
 
 - **Colour is rationed.** One blue for actions (`--primary`), one for links
   (`--link`). Status hues (green, amber, red) appear only as run state, never
-  as decoration and never as a CTA. Everything else is achromatic. One primary
-  button per view.
+  as decoration and never as a CTA. Everything else is achromatic, but for the
+  chip on the option an agent recommends (`QuestionPanel`), in `--info`, and
+  the person's own messages, in a pastel of it (`--chat-own`). One
+  primary button per view.
 - **Two layers of colour.** The raw palette (`--op-gray-500`, `--op-blue-500`)
   is never referenced in product code. Semantic aliases (`--fg-muted`,
   `--card`, `--border-subtle`) re-point under `.dark` / `[data-theme="dark"]`,
@@ -46,7 +50,8 @@ sentence still holds:
   height. The three share one size map (`internal/control-size.ts`).
   A smaller or larger field is a `size` the caller asks for, never a height
   of the component's own.
-- **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl). Type into a 10,
+- **Six radii and no others**: 6 · 10 · 10 · 12 · 16 · pill (xs, sm, md, lg, xl),
+  but for a bot's whole character (`BotAvatar` from 56px), softer: 30% of its side. Type into a 10,
   press a pill, read inside a 12. The navigation column (every sidebar
   and the settings nav) is one radius, `--radius-nav` (`rounded-nav`, the
   6): its rows, group heads, search and row actions, whatever their
@@ -91,7 +96,9 @@ sentence still holds:
   DeepSeek and OpenAI's for ChatGPT (it
   publishes none of its own), in the vendor's colour where it has one
   and the current ink otherwise. An agent with no published mark takes the
-  neutral glyph; never a redrawn imitation.
+  neutral glyph; never a redrawn imitation. `ClaudeCodeMascot`, the
+  character at the head of a Claude Code chat, is the CLI's own block
+  glyphs, quadrant by quadrant.
 - **The composer's foot row reads scope of action, then engine.** Left:
   attach and the `PermissionMenu`. Right: `AgentModelSelect`, one button
   for agent, model and effort (a tab per agent and one of starred
@@ -213,8 +220,8 @@ sentence still holds:
   colour the dot already has.
 - **A section is a `Card`.** `Panel` and `StatCard` compose `Card`; a
   numbered sequence is `Stepper`; a share of a whole is `StatBar`, wherever
-  it sits; a weight in ink (a pull request's lane) is a `Badge` variant (`strong`, `soft`), not a component
-  per meaning.
+  it sits; a weight in ink (the mark on the default model provider) is a
+  `Badge` variant (`strong`, `soft`), not a component per meaning.
 - **Data colours are one set of tones.** Charts, stat bars and fact dots
   take a `DataTone` (`chart-1` to `chart-5`, the status hues, `muted`);
   `--chart-1` to `--chart-3` are a categorical order validated for
@@ -273,8 +280,8 @@ sentence still holds:
   time left in mono, the owner first and fixed, a link a row of its own.
 - **A list page's facet is a `FacetSelect`**, unset on its first option and
   lit on the selected wash once narrowed: `pill` on Plan's board, `labelled`
-  in the pull-request queue. Several facets of one menu stay
-  `DropdownMenuSub`s.
+  where every facet's name stays in sight (a bot's permissions). Several
+  facets of one menu stay `DropdownMenuSub`s.
 - **Time on Plan.** Milestones lie on a `MilestoneTimeline` (diamonds on a
   track per project, today a line through every row), marked elsewhere by
   `MilestoneGlyph`; Stats reports over a `DateRangePicker` period, and
@@ -290,15 +297,16 @@ sentence still holds:
   `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
-  export's portraits are of real people and never ship. Until there is a
-  set we may use, a bot's face is drawn: a hatted face in one of the
-  export's eight colours (`--avatar-*`, the same in both themes), cut out
-  like a sticker on a darker shade of it, the hat, eyes and mouth picked
-  from the bot's id (`internal/bot-face.tsx`). `BotAvatar` and `BotItem`
-  take `face` (the colour, the id and any `parts` its owner picked);
-  without it, the initials. Profile picks the colour with
-  `AvatarColorPicker` and the face with `BotFacePicker` (a row each for
-  hat, eyes and mouth).
+  export's portraits are of real people and never ship. A bot is one of the
+  eight plush scientists of `@oppenheimer/mascots`, one for each of the
+  export's colours (`--avatar-*`, the same in both themes). `BotAvatar` and
+  `BotItem` take `face` (the colour); without it, the initials. Up to 44px
+  that is the character's face, still unless given a `mood`, as a sidebar row
+  gives it; from 56px the whole character moves as `mood` says (`Mascot`),
+  its still in place of the clip under reduced
+  motion. That idle motion is the product's character, picked by its
+  owner; nothing else moves to look alive. Profile picks one with
+  `BotCharacterPicker`.
   A bot's routine is a `RoutineCard`, read and edited in place
   (`RoutineItem` is the workspace's, in the sidebar); records in a settings
   card are `SettingsListRow`s over a `SettingsAddRow`; `SettingsTopBar`
@@ -307,19 +315,22 @@ sentence still holds:
   chat stands on its terminal's ground instead, `--chat-ground`, and in its
   grid's column, the console's `TerminalColumn`, scrolling the whole pane, so
   Terminal / Chat changes no colour and moves neither edge of the text). The
-  person's turns are cards on the right, the agent's are unboxed prose
+  person's turns are blue bubbles on the right (`--chat-own`), the agent's are unboxed prose
   opened by a `TurnHeader` on its hairline; what the agent did (tool calls,
   reasoning) is in muted ink so it never reads as the answer. Work in
-  flight breathes (`animate-shimmer`) and a streaming reply has its caret
+  flight breathes (`animate-shimmer` for words; it paints through the text,
+  so an image's empty tile takes `animate-pulse`) and a streaming reply has its caret
   (`animate-caret`), both behind `motion-safe:`. Panels on the composer
   fuse onto its top (`ComposerStack`, `ComposerNotice`); a blocking
   request takes the composer's place (`ApprovalPanel`, `QuestionPanel`),
-  and its number keys pick only while focus is inside it. In a bot's chat
-  the request fuses onto the composer instead (`ComposerApproval` in
-  `ChatComposer`'s `above`, under a Needs input line), so it can be answered
-  in words.
-- **A bot's chat is the Bots frame and AI Elements.** Your turns are
-  28px bubbles, their time and copy on hover; the bot's answer has no
+  and its number keys (a question's letters too) pick only while focus is
+  inside it. In a bot's chat
+  the request stands over the composer instead, so it can be answered in
+  words, and an approval's rows carry their own keys (`shortcut`).
+- **A bot's chat is the Bots frame and AI Elements.** It has no bar: the
+  bot's face stands centred over the messages (`ChatFloatingHead`,
+  `ChatFace`), which fade as they pass under it, and pressing it opens the
+  panel. Your turns are 16px bubbles, their time and copy on hover; the bot's answer has no
   header: a `Trace` line per tool call at 13px in subtle ink, under the reply, each
   opening to its `TraceOutput` (numbered mono lines on the card) or a
   `TraceNote`, failures in red, then the reply, its fenced code a

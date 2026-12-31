@@ -84,6 +84,7 @@ const openStream = () => {
 };
 
 type Options = NonNullable<Parameters<typeof useTerminal>[1]>;
+type Chat = NonNullable<Options['chat']>;
 let terminal: ReturnType<typeof useTerminal>;
 
 function Terminal({
@@ -96,7 +97,7 @@ function Terminal({
 
 function Pane({ chatKey }: { chatKey: string }) {
   const chat = useSessionChat(chatKey);
-  return <Terminal chat={chat} />;
+  return <Terminal chat={{ chat }} />;
 }
 
 const host = () => opened[opened.length - 1];
@@ -155,21 +156,24 @@ describe('a terminal and the chat on its stream', () => {
 });
 
 describe('what a terminal is built from', () => {
-  const clear = { kind: 'a' } as unknown as Options['chatClear'];
-  const permission = { kind: 'b' } as unknown as Options['chatPermission'];
+  const chat: Chat = {
+    chat: sessionChatFor('built'),
+    clear: { kind: 'a' } as unknown as Chat['clear'],
+    bracketed: false,
+    permission: { kind: 'b' } as unknown as Chat['permission'],
+  };
   const base: Options = {
     agentWindow: true,
     readOnly: false,
     snapshotKey: 'k',
-    chat: sessionChatFor('built'),
-    chatClear: clear,
-    chatBracketed: false,
-    chatPermission: permission,
+    chat,
   };
 
   it('is kept by a render that changes none of it', () => {
     const { rerender } = render(<Terminal {...base} />);
-    rerender(<Terminal {...base} onEnd={() => {}} onFiles={() => {}} hostId="h" />);
+    rerender(
+      <Terminal {...base} chat={{ ...chat }} onEnd={() => {}} onFiles={() => {}} hostId="h" />,
+    );
     expect(opened).toHaveLength(1);
   });
 
@@ -178,10 +182,14 @@ describe('what a terminal is built from', () => {
     ['another window', { agentWindow: false }],
     ['watching only', { readOnly: true }],
     ['another picture', { snapshotKey: 'k2' }],
-    ['another chat', { chat: sessionChatFor('built-2') }],
-    ['another way to clear', { chatClear: { ...clear } as Options['chatClear'] }],
-    ['another way to paste', { chatBracketed: true }],
-    ['another dialog', { chatPermission: { ...permission } as Options['chatPermission'] }],
+    ['another chat', { chat: { ...chat, chat: sessionChatFor('built-2') } }],
+    ['another way to clear', { chat: { ...chat, clear: { ...chat.clear } as Chat['clear'] } }],
+    ['another key to stop', { chat: { ...chat, stop: '\u0003' } }],
+    ['another way to paste', { chat: { ...chat, bracketed: true } }],
+    [
+      'another dialog',
+      { chat: { ...chat, permission: { ...chat.permission } as Chat['permission'] } },
+    ],
   ])('opens a new stream for %s, once the last is disposed', (_name, change) => {
     const { rerender } = render(<Terminal {...base} />);
     log = [];
@@ -244,6 +252,24 @@ describe('what a terminal says of its link', () => {
     host().emit('connecting');
     expect(terminal.slowDial).toBe(false);
     act(() => vi.advanceTimersByTime(DIAL_GRACE_MS));
+    expect(terminal.slowDial).toBe(true);
+  });
+
+  // What breaks this: a terminal attached before its session is made, which the
+  // host sends no chat to, or one called slow though nothing was dialled.
+  it('attaches to nothing while held, and counts its dial from when it is let go', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Terminal held />);
+    act(() => vi.advanceTimersByTime(DIAL_GRACE_MS * 2));
+    expect(opened).toHaveLength(0);
+    expect(log).toEqual([]);
+    expect(terminal.slowDial).toBe(false);
+    rerender(<Terminal held={false} />);
+    expect(opened).toHaveLength(1);
+    expect(log).toEqual(['mount']);
+    act(() => vi.advanceTimersByTime(DIAL_GRACE_MS - 1));
+    expect(terminal.slowDial).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
     expect(terminal.slowDial).toBe(true);
   });
 

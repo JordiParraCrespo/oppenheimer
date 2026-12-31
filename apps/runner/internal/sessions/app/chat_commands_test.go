@@ -12,7 +12,7 @@ import (
 // replayedTranscripts follows a conversation as a reset and one live batch.
 type replayedTranscripts struct{ typedTranscripts }
 
-func (*replayedTranscripts) Follow(_ context.Context, _ domain.Session, _, _ int, _ <-chan int64, emit func(app.ChatBatch) error) error {
+func (*replayedTranscripts) Follow(_ context.Context, _ domain.Session, _, _ int, _ app.ChatAsks, emit func(app.ChatBatch) error) error {
 	if err := emit(app.ChatBatch{Reset: true, History: app.HistoryEnd}); err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func TestTheProjectsCommandsRideTheChatsReset(t *testing.T) {
 				Sessions: h.svc, Transcripts: &replayedTranscripts{}, Commands: commands,
 			})
 			var batches []app.ChatBatch
-			err = conversations.FollowChat(context.Background(), session.ID, 1024, 16, 200, nil, func(batch app.ChatBatch) error {
+			err = conversations.FollowChat(context.Background(), session.ID, 1024, 16, 200, app.ChatAsks{}, func(batch app.ChatBatch) error {
 				batches = append(batches, batch)
 				return nil
 			})

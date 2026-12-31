@@ -24,6 +24,9 @@ const BY_UPSTREAM_CODE: Readonly<Record<string, ErrorDefinition>> = {
   YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
   INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
 
+  // The app's own, raised by `organization-delete-hook.util.ts`.
+  ORGANIZATION_HOLDS_SESSIONS: OrganizationErrors.HOLDS_SESSIONS,
+
   MEMBER_NOT_FOUND: OrganizationErrors.MEMBER_NOT_FOUND,
   USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.ALREADY_A_MEMBER,
 
