@@ -34,6 +34,7 @@ export function BotFormFieldControl({
       label={field.label}
       hint={field.required ? null : t('bots.chat.form.optional')}
       wide={field.kind === 'textarea'}
+      invalid={invalid}
       error={<FieldError errors={[fieldState.error]} />}
     >
       <BotFormFieldInput

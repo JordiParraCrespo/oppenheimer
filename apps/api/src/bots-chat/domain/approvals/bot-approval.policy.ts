@@ -14,6 +14,7 @@ import { Duration, Time } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../messages/bot-message.entity';
 import { type BotStepOutcome, failedBecause } from '../messages/bot-step-outcome.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
+import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
 import { BotTurnEntity } from '../turns/bot-turn.entity';
 import type { BotApprovalEntity } from './bot-approval.entity';
 
@@ -78,15 +79,21 @@ export interface ApprovedCallAnswer {
   content: string;
   isError: boolean;
   outcome?: BotStepOutcome;
+  /** The limit of a system it called, met before it was done; maybe after part of it. */
+  rateLimit?: BotRateLimit;
 }
 
 /**
  * Why an approved call did not do its work, on one line, or null when it did.
  * A command that ended with an error, or a host that refused, answers like any
  * other call: its outcome says so, as it does for a call nobody was asked
- * about.
+ * about. A limit is named by its system: the answer's own words are advice to
+ * the model.
  */
 export function approvedCallFailure(answer: ApprovedCallAnswer): string | null {
+  if (answer.rateLimit) {
+    return `${answer.rateLimit.system} is limiting requests, so some of it may not be done.`;
+  }
   if (answer.isError) return failedBecause(answer.content).reason;
   return answer.outcome?.kind === 'failed' ? (answer.outcome.reason ?? '') : null;
 }

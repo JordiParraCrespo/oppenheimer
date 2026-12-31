@@ -58,18 +58,20 @@ export function BotFormCard({ botId, name }: { botId: string; name: string }) {
   }
   if (!form) return null;
   const failed = submit.error ?? dismiss.error;
+  const dismissing = dismiss.isPending ? 'dismiss' : null;
+  const inFlight = submit.isPending ? 'submit' : dismissing;
   return (
     <div key={form.id} className="flex flex-col gap-2 motion-safe:animate-appear">
       <BotFormFill
         name={name}
         spec={form.spec}
-        isPending={submit.isPending || dismiss.isPending}
+        inFlight={inFlight}
         onSubmit={(values) => submit.mutate({ id: botId, formId: form.id, values })}
         onDismiss={() => dismiss.mutate({ id: botId, formId: form.id })}
       />
       <ErrorAlert
         error={failed}
-        fallback={t('bots.chat.form.failed')}
+        fallback={t(submit.error ? 'bots.chat.form.failed' : 'bots.chat.form.dismissFailed')}
         onDismiss={() => {
           submit.reset();
           dismiss.reset();

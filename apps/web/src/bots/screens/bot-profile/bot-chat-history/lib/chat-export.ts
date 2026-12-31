@@ -113,7 +113,8 @@ function body(message: BotMessageEntity, words: Omit<ChatExportWords, 'botName'>
   const { event } = message;
   if (message.role === 'event' && event?.kind === 'routine') return routineEventText(event, t);
   if (message.role === 'event' && event?.kind === 'approval') {
-    return t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
+    const line = t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary });
+    return event.reason ? `${line}\n${event.reason}` : line;
   }
   if (message.role === 'event' && event?.kind === 'question') return questionEventText(event, t);
   if (message.role === 'event' && event?.kind === 'form') return formEventText(event, t);

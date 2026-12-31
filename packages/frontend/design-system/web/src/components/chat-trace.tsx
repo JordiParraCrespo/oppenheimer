@@ -31,8 +31,8 @@ import { cn } from '../lib/utils';
  *   outside the fold's trigger, so using it never opens the step.
  * - `TraceEvent`: what woke the agent or was decided while it waited (you
  *   approved a call, a session finished, another bot wrote), as a line of the
- *   same trace: only its glyph takes the `tone`, `detail` (why, in mono) goes
- *   under the words, and `children` (what the other bot said) fold under them.
+ *   same trace: its glyph takes the `tone`, its words never do, `detail` (why,
+ *   in mono, red with `danger`) goes under them, and `children` (what the other bot said) fold under them.
  * - `TraceCommand`: a command in a step's `target`, mono in full ink, whole
  *   in its tooltip; `quiet` when the title says what it is for.
  * - `TraceOutput`: what a step returned, mono 12px starting under the words,
@@ -221,14 +221,15 @@ function TraceStep({
 const EVENT_GLYPH = { default: '', warning: 'text-warning', danger: 'text-danger' } as const;
 
 /**
- * The words wrap to a second line, where a step's are cut: an event has
- * nothing to open that would say the rest. So its glyph and its action stand
- * on the first line's 20px, inside the trace's 28.
+ * The words wrap to three lines, where a step's are cut at one, the whole of
+ * them the tooltip, and why is never cut. So the glyph and the action stand on
+ * the first line's 20px, inside the trace's 28.
  */
 function TraceEvent({
   icon,
   tone = 'default',
   title,
+  tooltip = typeof title === 'string' ? title : undefined,
   detail,
   action,
   defaultOpen = false,
@@ -240,6 +241,8 @@ function TraceEvent({
   tone?: keyof typeof EVENT_GLYPH;
   /** What happened, a sentence; a name in a `strong` takes muted ink. */
   title: React.ReactNode;
+  /** What the words leave out (a job's command, a loop's prompt); the words themselves when left out. */
+  tooltip?: string;
   /** Why, under the words; red with the `danger` tone. */
   detail?: string | null;
   /** A small control after the words (a ghost `xs` Button); never inside the trigger. */
@@ -253,7 +256,7 @@ function TraceEvent({
       <span aria-hidden className={cn('flex h-5 shrink-0 items-center [&_svg]:size-3.5', EVENT_GLYPH[tone])}>
         {icon}
       </span>
-      <span className="line-clamp-2 min-w-0 text-left leading-5 break-words [&_strong]:font-medium [&_strong]:text-fg-muted">
+      <span title={tooltip} className="line-clamp-3 min-w-0 text-left leading-5 break-words [&_strong]:font-medium [&_strong]:text-fg-muted">
         {title}
       </span>
     </>
@@ -271,9 +274,8 @@ function TraceEvent({
       </div>
       {detail ? (
         <p
-          title={detail}
           className={cn(
-            'm-0 mb-1 line-clamp-3 font-mono text-xs break-words',
+            'm-0 mb-1 font-mono text-xs break-words',
             tone === 'danger' ? 'text-danger' : 'text-fg-subtle',
             UNDER_WORDS,
           )}

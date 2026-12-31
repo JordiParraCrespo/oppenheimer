@@ -2261,6 +2261,7 @@
         "dismissed": "You dismissed: {{title}}",
         "blank": "Left blank",
         "failed": "Could not send the form.",
+        "dismissFailed": "Could not dismiss the form.",
         "fixFields": "Check the highlighted fields.",
         "loadFailed": "Could not read the form this bot is waiting on."
       },
@@ -2301,6 +2302,7 @@
         "routinePausedBecause": "Paused routine “{{name}}”: {{reason}}",
         "routineResumed": "Resumed routine “{{name}}”",
         "routineDeleted": "Deleted routine “{{name}}”",
+        "routineDidNotRun": "Routine “{{name}}” did not run",
         "routineFailed": "Routine “{{name}}” did not run: {{reason}}",
         "openRoutines": "Open routines",
         "peerMessage": "From <bot>{{name}}</bot>",

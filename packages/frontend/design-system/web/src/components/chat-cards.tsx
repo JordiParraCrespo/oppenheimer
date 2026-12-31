@@ -15,7 +15,7 @@ import { IconButton } from './icon-button';
 /**
  * The cards a turn leaves in the transcript (Chat Components, Cards):
  * what it changed, what it proposes, what it asked, and
- * the objects it made or was given, what it said to another bot, and the
+ * the objects it made or was given, and the
  * instructions it proposes for itself.
  */
 

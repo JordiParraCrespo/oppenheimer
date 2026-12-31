@@ -1743,8 +1743,8 @@ export type IssueRoutineWebhookDto = z.infer<typeof issueRoutineWebhookSchema>;
 
 /**
  * A Needs input card: one call of an asking tool, waiting for the owner.
- * `pending` until they decide; `approved` once the call ran on their yes,
- * `failed` when it ran and failed; `denied`; `expired` when they wrote to the
+ * `pending` until they decide; `approved` once the call did its work on their
+ * yes, `failed` when it did not or nothing confirmed that it did; `denied`; `expired` when they wrote to the
  * bot instead of answering.
  */
 export const BOT_APPROVAL_STATUSES = [

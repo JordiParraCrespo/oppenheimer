@@ -55,7 +55,10 @@ const event = (
 describe('BotEventLine', () => {
   it('says what was decided from the event’s fields, whatever its words say', () => {
     render(<BotEventLine message={event('denied', 'Ana approved: something else')} />);
-    expect(screen.getByText('bots.chat.event.denied|Start it')).toBeTruthy();
+    expect(screen.getByText('bots.chat.event.denied|Start it').title).toBe(
+      'bots.chat.event.denied|Start it',
+    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('draws a failed call apart from one that ran', () => {
@@ -200,21 +203,15 @@ describe('BotEventLine', () => {
       />,
     );
     expect(tone()).toBe('warning');
-    expect(
-      screen.getByText(
-        'bots.chat.event.routinePausedBecause|Morning PR digest|bots.chat.routineReason.bot_provider_missing',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('bots.chat.event.routinePaused|Morning PR digest')).toBeTruthy();
+    expect(screen.getByText('bots.chat.routineReason.bot_provider_missing')).toBeTruthy();
     expect(screen.getByText('open')).toBeTruthy();
     cleanup();
 
     render(<BotEventLine message={routine('failed', 'something-new')} />);
     expect(tone()).toBe('danger');
-    expect(
-      screen.getByText(
-        'bots.chat.event.routineFailed|Morning PR digest|bots.chat.routineReason.unknown',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('bots.chat.event.routineDidNotRun|Morning PR digest')).toBeTruthy();
+    expect(screen.getByText('bots.chat.routineReason.unknown')).toBeTruthy();
   });
 
   it('links the session an approved call started, in a new tab', () => {
@@ -257,6 +254,7 @@ describe('BotEventLine', () => {
     const { container } = render(<BotEventLine message={asked} />);
     expect(screen.getByText('bots.chat.event.peerAsk|Ada')).toBeTruthy();
     expect(container.textContent).toContain('Which task is PR 412?\nThanks.');
+    expect(container.querySelector('[data-message-id="e2"]')).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: /bots\.chat\.event\.peerAsk\|Ada/ })
@@ -366,7 +364,7 @@ describe('BotEventLine', () => {
     expect(screen.getByText(/^bots\.chat\.event\.goal\.met/)).toBeTruthy();
     expect(screen.getByText(/CI is green on main/)).toBeTruthy();
     render(<BotEventLine message={goal('stopped', 'failed')} />);
-    expect(screen.queryByText(/· failed/)).toBeNull();
+    expect(screen.queryByText('failed')).toBeNull();
   });
 
   const JOB: Omit<Extract<BotMessageEvent, { kind: 'job' }>, 'state'> = {
@@ -378,6 +376,12 @@ describe('BotEventLine', () => {
     durationMs: 7_000,
     published: [],
   };
+  const APPROVAL = {
+    kind: 'approval',
+    tool: 'sessions_start',
+    summary: 'Start it',
+    sessionId: null,
+  } as const;
   const ASK = {
     kind: 'github_ask',
     installationId: 'i-1',
@@ -390,6 +394,9 @@ describe('BotEventLine', () => {
 
   // What breaks this: a failure in the quiet ink of what went well, or what went well in red.
   it.each<[string, BotMessageEvent, string]>([
+    ['approved', { ...APPROVAL, outcome: 'approved' }, 'default'],
+    ['denied', { ...APPROVAL, outcome: 'denied' }, 'danger'],
+    ['failed', { ...APPROVAL, outcome: 'failed' }, 'danger'],
     ['checkBack', checkBackEvent(), 'default'],
     ['dream', dreamEvent(), 'default'],
     ['loop', loopEvent({ activity: 'ran' }), 'default'],
@@ -406,6 +413,11 @@ describe('BotEventLine', () => {
       'danger',
     ],
     [
+      'peerAnswered',
+      { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Ada', outcome: 'answered' },
+      'default',
+    ],
+    [
       'peerMessage',
       { kind: 'bot_message', fromBotId: 'b2', fromBotName: 'Ada', expectsReply: false },
       'default',
@@ -419,7 +431,21 @@ describe('BotEventLine', () => {
     expect(tone()).toBe(colour);
   });
 
-  it('links an ask on GitHub to where it was asked', () => {
+  // What breaks this: a loop's line that says it ran, and what it runs nowhere.
+  it('keeps what a loop runs in the tooltip of its line', () => {
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'w',
+          role: 'event',
+          event: loopEvent({ activity: 'ran', prompt: 'Check the deploy' }),
+        })}
+      />,
+    );
+    expect(screen.getByTitle('Check the deploy')).toBeTruthy();
+  });
+
+  it('links an ask on GitHub to where it was asked, and to nowhere when it is unknown', () => {
     const url = 'https://github.com/acme/app/pull/128#c1';
     render(
       <BotEventLine
@@ -427,5 +453,16 @@ describe('BotEventLine', () => {
       />,
     );
     expect(screen.getByRole('link').getAttribute('href')).toBe(url);
+    cleanup();
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'w',
+          role: 'event',
+          event: { ...ASK, via: 'mention', url: null },
+        })}
+      />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

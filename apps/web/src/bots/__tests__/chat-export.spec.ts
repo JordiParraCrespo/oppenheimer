@@ -278,6 +278,33 @@ describe('chatExportHeader and chatExportChunk', () => {
     expect(chatExportChunk(answered, words)).toBe('\n**Grace** · 10:06\n\nTask 7.\n');
   });
 
+  // What breaks this: "It failed" in the export, and the why only on the screen.
+  it('say why an approved call failed, under its line', () => {
+    const failed = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'failed',
+        tool: 'run_on_host',
+        summary: 'Run pnpm test',
+        sessionId: null,
+        stage: 'finished',
+        reason: 'Exit code 1',
+      },
+    });
+    expect(chatExportChunk(failed, words)).toContain('(Run pnpm test)\nExit code 1\n');
+    const ran = message('event', 'Ana approved a call', 5, {
+      event: {
+        kind: 'approval',
+        outcome: 'approved',
+        tool: 'run_on_host',
+        summary: 'Run pnpm test',
+        sessionId: null,
+        stage: 'finished',
+      },
+    });
+    expect(chatExportChunk(ran, words).endsWith('(Run pnpm test)\n')).toBe(true);
+  });
+
   it('leave out a message with nothing to say', () => {
     expect(chatExportChunk(message('assistant', '  ', 5), words)).toBe('');
   });

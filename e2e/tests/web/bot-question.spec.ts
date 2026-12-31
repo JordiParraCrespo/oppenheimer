@@ -70,6 +70,12 @@ test('answers half-given on a bot’s questions are there on coming back, and ar
   const send = page.getByRole('button', { name: 'Send answers' });
   await page.setViewportSize({ width: 390, height: 480 });
   await expect(send).toBeInViewport({ ratio: 1 });
+  // On a phone the card stands whole under the bot's face, over the tab bar.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(send).toBeInViewport({ ratio: 1 });
+  const card = await page.locator('[data-slot="question-panel"]').boundingBox();
+  const head = await page.locator('[data-slot="chat-floating-head"]').boundingBox();
+  expect(card?.y).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0));
   await page.setViewportSize({ width: 1280, height: 720 });
   await send.click();
   await expect(own).toBeHidden();

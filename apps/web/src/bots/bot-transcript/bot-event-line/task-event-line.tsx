@@ -51,7 +51,7 @@ const COLUMN_KEYS = {
 
 /**
  * A task on a project or milestone the bot follows that woke it: "“Ship the
- * docs” moved from Not started to In progress", in red when it was blocked.
+ * docs” moved from Not started to In progress", its glyph red when it was blocked.
  * Drawn from what Plan logged.
  */
 export function TaskEventLine({ event }: { event: BotTaskEvent }) {

@@ -304,7 +304,7 @@ function Choices({ children }: { children: React.ReactNode }) {
 }
 
 type ApprovalChoice = Choice & {
-  /** A key of its own ("Y"), which whoever draws the panel listens for; without one, its number, which the panel does. */
+  /** A key of its own ("Y"), which whoever draws the panel listens for; without one, its number, which `ApprovalPanel` hears, and the Inbox's deck for `DecisionChoices` alone. */
   shortcut?: string;
   /** What the row goes to, as a link element; it is no answer, so `onChoose` never hears it. */
   render?: useRender.ComponentProps<'button'>['render'];
@@ -581,23 +581,22 @@ function FormPanel({
   title,
   description,
   foot,
-  className,
   children,
 }: {
   /** Who asks, over the title. */
   header: React.ReactNode;
-  title: React.ReactNode;
+  title: string;
   /** What the agent says before the fields. */
   description?: React.ReactNode;
   /** The buttons (Not now, Send). */
   foot: React.ReactNode;
-  className?: string;
   /** `FormPanelField`s, two to a row where the card is wide enough. */
   children: React.ReactNode;
 }) {
   return (
     <DecisionCard
       slot="form-panel"
+      aria-label={title}
       header={<DecisionHeader icon={<ClipboardListIcon aria-hidden />}>{header}</DecisionHeader>}
       title={
         <span className="flex flex-col gap-1.5">
@@ -609,7 +608,7 @@ function FormPanel({
       }
       count={0}
       foot={foot}
-      className={cn('@container', className)}
+      className="@container"
     >
       <div className="-mx-2.5 grid grid-cols-1 gap-x-3 gap-y-4 pt-1 pb-3 @md:grid-cols-2">{children}</div>
     </DecisionCard>
@@ -622,6 +621,7 @@ function FormPanelField({
   label,
   hint,
   error,
+  invalid = false,
   wide = false,
   children,
 }: {
@@ -631,13 +631,14 @@ function FormPanelField({
   hint?: React.ReactNode;
   /** A `FieldError`, under the box. */
   error?: React.ReactNode;
+  invalid?: boolean;
   /** The card's whole width: a paragraph. */
   wide?: boolean;
   /** The control, its box padded 9px at the sides (`px-2.25`). */
   children: React.ReactNode;
 }) {
   return (
-    <div data-slot="form-panel-field" className={cn('flex min-w-0 flex-col gap-1.5', wide && '@md:col-span-2')}>
+    <div data-slot="form-panel-field" data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', wide && '@md:col-span-2')}>
       <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2 text-[13.5px] text-fg', FIELD_INSET)}>
         <span className="min-w-0 break-words">{label}</span>
         {hint ? <span className="shrink-0 text-fg-subtle">{hint}</span> : null}

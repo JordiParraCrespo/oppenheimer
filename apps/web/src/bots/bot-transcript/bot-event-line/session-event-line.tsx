@@ -41,7 +41,7 @@ const SESSION_ICONS = {
 
 /**
  * A session the bot follows that woke it: "Session “Research” finished"
- * with Open session, in red when it failed; or its terminal printed what
+ * with Open session, its glyph red when it failed; or its terminal printed what
  * the bot watches for: the pattern and how many lines matched, never the
  * lines; "looks stuck" when its stall check found it so; "Checked on" for
  * its regular look at a task still running; or that its agent sent a

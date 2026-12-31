@@ -10,7 +10,8 @@ import { toAnswers } from './lib/inbox-answer';
  * How the session's wait is answered on the card: a permission dialog by one
  * of its options, a questionnaire one question at a time, and with neither,
  * Open session alone. Each decision's own picks start afresh (keyed by its
- * id). `alert` is a refused answer, `open` the Open session link.
+ * id). `alert` is a refused answer, `open` the Open session
+ * link, which a permission has as its last row.
  */
 export function InboxSessionAnswer({
   sessionId,

@@ -28,7 +28,7 @@ const PULL_REQUEST_ICONS = {
 
 /**
  * A pull request the bot follows that woke it: "Pull request #128 of
- * acme/app: checks failed", in red when a check failed. Drawn from what
+ * acme/app: checks failed", its glyph red when a check failed. Drawn from what
  * GitHub's metadata said, never anyone's words.
  */
 export function PullRequestEventLine({ event }: { event: BotPullRequestEvent }) {

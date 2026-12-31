@@ -59,6 +59,8 @@ function setup(
     blocked?: boolean;
     /** The call answers, and says it did not do its work. */
     notDone?: boolean;
+    /** A system's limit stops the call after part of it. */
+    limited?: boolean;
     tool?: string;
   } = {},
 ) {
@@ -100,6 +102,12 @@ function setup(
       return {
         content: 'build-02 refused.',
         fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
+      };
+    }
+    if (options.limited) {
+      return {
+        content: 'Archived 3 of 10.',
+        rateLimit: { system: 'Gmail', resetAt: new Date() },
       };
     }
     if (options.notDone) return notDone('It ran.\nExit code 1', 'Exit code 1');
@@ -277,9 +285,23 @@ describe('RunApprovedCallCommandHandler', () => {
   });
 
   it('ends failed, and says so, when the call throws', async () => {
-    const { approval, execute } = setup({ fails: true });
+    const { approval, execute, effects } = setup({ fails: true });
     await execute();
     expect(approval.status).toBe('failed');
+    const opening = effects().continuation?.opening;
+    expect(opening?.event).toMatchObject({ outcome: 'failed', reason: expect.any(String) });
+    expect(opening?.content).toContain('It ran and failed');
+  });
+
+  // What breaks this: a mailbox half archived, told as done.
+  it('ends failed, naming the system, when a limit stopped the call partway', async () => {
+    const { approval, execute, effects } = setup({ limited: true });
+    await execute();
+    expect(approval.status).toBe('failed');
+    expect(effects().continuation?.opening.event).toMatchObject({
+      outcome: 'failed',
+      reason: expect.stringContaining('Gmail'),
+    });
   });
 
   // What breaks this: the chat says "Done: Run pnpm test" over tests that failed.

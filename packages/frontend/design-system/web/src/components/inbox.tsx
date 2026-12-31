@@ -416,7 +416,7 @@ function inboxDeckAnswer(deck: HTMLElement | null, n: number): HTMLElement | nul
  * swipe. `leaving` sends the card off that way (right, left or up) over the
  * base duration; the caller swaps in the next item once it has gone. The
  * answers wear their number from 1 where there is a keyboard to press them
- * with (`inboxDeckAnswer`).
+ * with (`inboxDeckAnswer`); a decision's rows carry their own, on touch too.
  */
 function InboxDeck({
   behind = 0,
@@ -823,7 +823,7 @@ function InboxMessageFacts({ className, ...props }: React.ComponentProps<'div'>)
 }
 
 /**
- * The card's answers, the first one the main one: full-width rows of the
+ * The card's answers where it is not a decision (`DecisionChoices`), the first one the main one: full-width rows of the
  * control height, two side by side when there are exactly two, else one
  * under the other. Each answer is a `Button` the caller styles (the first
  * `primary`, the rest `secondary`); where there is a keyboard the deck wears

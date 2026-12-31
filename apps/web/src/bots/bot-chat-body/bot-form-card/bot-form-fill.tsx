@@ -21,14 +21,15 @@ import { formInputDefaults, formValuesOf } from './lib/form-values';
 export function BotFormFill({
   name,
   spec,
-  isPending,
+  inFlight,
   onSubmit,
   onDismiss,
 }: {
   /** The bot that asks. */
   name: string;
   spec: BotFormSpec;
-  isPending: boolean;
+  /** What the person pressed, while it is on its way. */
+  inFlight: 'submit' | 'dismiss' | null;
   onSubmit: (values: BotFormValues) => void;
   onDismiss: () => void;
 }) {
@@ -52,14 +53,16 @@ export function BotFormFill({
               variant="ghost"
               size="sm"
               onClick={onDismiss}
-              disabled={isPending}
+              pending={inFlight === 'dismiss'}
+              disabled={inFlight === 'submit'}
             >
               {t('bots.chat.form.dismiss')}
             </Button>
             <Button
               type="submit"
               size="sm"
-              pending={isPending}
+              pending={inFlight === 'submit'}
+              disabled={inFlight === 'dismiss'}
               pendingLabel={t('bots.chat.form.sending')}
             >
               {spec.submitLabel || t('bots.chat.form.submit')}
@@ -72,7 +75,7 @@ export function BotFormFill({
             key={field.id}
             field={field}
             control={control}
-            disabled={isPending}
+            disabled={inFlight !== null}
             autoFocus={index === 0}
           />
         ))}

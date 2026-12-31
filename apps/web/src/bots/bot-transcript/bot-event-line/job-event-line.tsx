@@ -17,11 +17,8 @@ export function JobEventLine({ event }: { event: BotJobEvent }) {
     <TraceEvent
       icon={isJobFailure(event) ? <CircleAlert /> : <Terminal />}
       tone={isJobFailure(event) ? 'danger' : 'default'}
-      title={
-        <span title={event.command}>
-          {jobEventText(event, formatTimeAway(event.durationMs, locale), t)}
-        </span>
-      }
+      title={jobEventText(event, formatTimeAway(event.durationMs, locale), t)}
+      tooltip={event.command}
     />
   );
 }

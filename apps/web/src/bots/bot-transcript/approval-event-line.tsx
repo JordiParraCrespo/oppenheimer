@@ -18,8 +18,8 @@ const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
 /**
  * A decided approval as a trace line (the AI Elements export's decided
  * Confirmation): "You approved: Start Claude Code on build-02…" with a
- * check, a denial in red with a cross, a denial that stopped the turn in red
- * with a stop sign, an approved call that failed in red; one that started a
+ * check, a red cross for a denial, a red stop sign for one that stopped the
+ * turn, a red alert for an approved call that failed; one that started a
  * session carries Open session. An approved call has two lines: the yes
  * ("You approved: …") when it starts, and "Done: …" (or "It failed: …")
  * over the turn that reports it, with why it failed. While the tool calls are hidden, a call

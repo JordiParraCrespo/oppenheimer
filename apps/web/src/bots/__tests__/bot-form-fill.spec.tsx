@@ -43,7 +43,7 @@ describe('BotFormFill', () => {
       <BotFormFill
         name="Release Bot"
         spec={SPEC}
-        isPending={false}
+        inFlight={null}
         onSubmit={vi.fn()}
         onDismiss={vi.fn()}
       />,
@@ -58,13 +58,49 @@ describe('BotFormFill', () => {
     );
   });
 
+  it('is titled by the form, says what the bot said, and offers Send where it named no button', () => {
+    render(
+      <BotFormFill
+        name="Release Bot"
+        spec={{ ...SPEC, description: 'Before I tag it.', submitLabel: null }}
+        inFlight={null}
+        onSubmit={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Release details')).toBeTruthy();
+    expect(screen.getByText('Before I tag it.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'bots.chat.form.submit' })).toBeTruthy();
+  });
+
+  // What breaks this: Not now drawn as sending, or a second answer taken over the first.
+  it('marks what was pressed as on its way and holds the other', () => {
+    const card = (inFlight: 'submit' | 'dismiss') => (
+      <BotFormFill
+        name="Release Bot"
+        spec={SPEC}
+        inFlight={inFlight}
+        onSubmit={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+    const { rerender } = render(card('dismiss'));
+    const dismiss = screen.getByRole('button', { name: 'bots.chat.form.dismiss' });
+    expect(dismiss.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Cut it' }).hasAttribute('disabled')).toBe(true);
+    rerender(card('submit'));
+    expect(dismiss.getAttribute('aria-busy')).toBeNull();
+    expect(dismiss.hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cut it' })).toBeNull();
+  });
+
   it('says what is wrong where it is, in translated words, and sends nothing', async () => {
     const onSubmit = vi.fn();
     render(
       <BotFormFill
         name="Release Bot"
         spec={SPEC}
-        isPending={false}
+        inFlight={null}
         onSubmit={onSubmit}
         onDismiss={vi.fn()}
       />,
@@ -84,7 +120,7 @@ describe('BotFormFill', () => {
       <BotFormFill
         name="Release Bot"
         spec={SPEC}
-        isPending={false}
+        inFlight={null}
         onSubmit={onSubmit}
         onDismiss={vi.fn()}
       />,
@@ -106,7 +142,7 @@ describe('BotFormFill', () => {
       <BotFormFill
         name="Release Bot"
         spec={SPEC}
-        isPending={false}
+        inFlight={null}
         onSubmit={vi.fn()}
         onDismiss={onDismiss}
       />,

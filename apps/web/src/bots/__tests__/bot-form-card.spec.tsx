@@ -1,75 +1,137 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BotFormCardEntity } from '@oppenheimer/frontend-consumer';
+import { AppError } from '@oppenheimer/frontend-core';
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { botFormSpecSchema } from '@oppenheimer/shared/schemas/bot';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotFormCard } from '../bot-chat-body/bot-form-card/bot-form-card';
 
 /**
- * The card for a form a bot waits on. What breaks this: the request for the
- * waiting form failing and the chat drawing nothing, so the bot waits on a
- * form nobody can see or fill, and no way to ask again; or a form just sent
- * said so for no time at all, or for good.
+ * The card for a form a bot waits on, over a fake API. What breaks this: the
+ * request for the waiting form failing and the chat drawing nothing, so the
+ * bot waits on a form nobody can see or fill, and no way to ask again; what
+ * was typed sent to another form, or lost when the send is refused; a decline
+ * refused in the words of a send; or a form just sent said so for no time at
+ * all, or for good.
  */
 
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-const state = vi.hoisted(() => ({
-  error: null as Error | null,
-  refetch: vi.fn(),
-  onSent: (_card: { title: string }) => {},
-}));
+const SPEC = botFormSpecSchema.parse({
+  title: 'Trip details',
+  fields: [{ id: 'city', kind: 'text', label: 'City', required: true }],
+});
+const formOf = (status: 'pending' | 'submitted'): BotFormCardEntity => ({
+  id: 'f-1',
+  turnId: 't-1',
+  spec: SPEC,
+  status,
+  createdAt: new Date(0),
+  title: SPEC.title,
+});
+/** The API answered, and said no. */
+const REFUSED = new AppError({ code: '', message: 'refused' }, { status: 500 });
 
-vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBotPendingForm: () => ({
-    data: undefined,
-    error: state.error,
-    isFetching: false,
-    refetch: state.refetch,
-  }),
-  useSubmitBotForm: ({ onSuccess }: { onSuccess: (card: { title: string }) => void }) => {
-    state.onSent = onSuccess;
-    return { mutate: vi.fn(), error: null, reset: vi.fn() };
-  },
-  useDismissBotForm: () => ({ mutate: vi.fn(), error: null, reset: vi.fn() }),
-}));
+const api = {
+  findPendingForm: vi.fn<() => Promise<BotFormCardEntity | null>>(),
+  submitForm: vi.fn<(...sent: unknown[]) => Promise<BotFormCardEntity>>(),
+  dismissForm: vi.fn<(...sent: unknown[]) => Promise<BotFormCardEntity>>(),
+};
+const app = kernelResolving((token) =>
+  token === 'BotsRepository' ? api : { capture: () => undefined, findAll: async () => [] },
+);
 
-vi.mock('@oppenheimer/frontend-web', () => ({
-  ErrorAlert: ({ fallback, action }: { fallback: string; action?: React.ReactNode }) => (
-    <div role="alert">
-      {fallback}
-      {action}
-    </div>
-  ),
-}));
-
+beforeEach(() => {
+  api.findPendingForm.mockReset().mockResolvedValue(formOf('pending'));
+  api.submitForm.mockReset().mockResolvedValue(formOf('submitted'));
+  api.dismissForm.mockReset().mockResolvedValue(formOf('submitted'));
+});
 afterEach(() => {
   cleanup();
-  state.error = null;
-  state.refetch.mockReset();
+  vi.useRealTimers();
 });
 
+function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <OppenheimerProvider app={app}>
+        <BotFormCard botId="bot-1" name="Release Bro" />
+      </OppenheimerProvider>
+    </QueryClientProvider>,
+  );
+}
+const city = () => screen.findByLabelText<HTMLInputElement>(/^City/);
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
 describe('BotFormCard', () => {
-  it('says the waiting form could not be read, and reads it again on Retry', () => {
-    state.error = new Error('offline');
-    render(<BotFormCard botId="bot-1" name="Release Bro" />);
-    expect(screen.getByRole('alert').textContent).toContain('bots.chat.form.loadFailed');
-    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
-    expect(state.refetch).toHaveBeenCalledOnce();
+  it('says the waiting form could not be read, and reads it again on Retry', async () => {
+    api.findPendingForm.mockRejectedValueOnce(REFUSED);
+    open();
+    expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.form.loadFailed');
+    press('common.retry');
+    expect(await city()).toBeTruthy();
   });
 
-  it('says the form was sent for a moment, then gives way to the chat', () => {
-    vi.useFakeTimers();
-    const { container } = render(<BotFormCard botId="bot-1" name="Release Bro" />);
-    act(() => state.onSent({ title: 'Trip details' }));
-    act(() => vi.advanceTimersByTime(1_300));
-    expect(screen.getByRole('status').textContent).toContain('Trip details');
-    act(() => vi.advanceTimersByTime(200));
+  it('sends what was typed to the form that waits, and says so for a moment', async () => {
+    const { container } = open();
+    fireEvent.change(await city(), { target: { value: 'Lugo' } });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.findPendingForm.mockResolvedValue(null);
+    press('bots.chat.form.submit');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Trip details'));
+    expect(api.submitForm.mock.calls).toEqual([['bot-1', 'f-1', { city: 'Lugo' }]]);
+    await act(() => vi.advanceTimersByTimeAsync(1_600));
     expect(container.innerHTML).toBe('');
-    vi.useRealTimers();
   });
 
-  it('draws nothing while no form waits', () => {
-    const { container } = render(<BotFormCard botId="bot-1" name="Release Bro" />);
+  it('keeps what was typed when the send is refused, and says so', async () => {
+    api.submitForm.mockRejectedValue(REFUSED);
+    open();
+    fireEvent.change(await city(), { target: { value: 'Lugo' } });
+    press('bots.chat.form.submit');
+    expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.form.failed');
+    expect((await city()).value).toBe('Lugo');
+  });
+
+  it('declines the form that waits, and says so in its own words when refused', async () => {
+    api.dismissForm.mockRejectedValue(REFUSED);
+    open();
+    await city();
+    press('bots.chat.form.dismiss');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'bots.chat.form.dismissFailed',
+    );
+    expect(api.dismissForm.mock.calls).toEqual([['bot-1', 'f-1']]);
+    expect(api.submitForm).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a slow send that reads as nothing pressed, or a decline sent over it.
+  it.each([
+    ['submitForm', 'bots.chat.form.submit', 'bots.chat.form.dismiss'],
+    ['dismissForm', 'bots.chat.form.dismiss', 'bots.chat.form.submit'],
+  ] as const)('holds the form while %s is on its way', async (call, pressed, other) => {
+    api[call].mockReturnValue(new Promise(() => {}));
+    open();
+    const input = await city();
+    fireEvent.change(input, { target: { value: 'Lugo' } });
+    const button = screen.getByRole('button', { name: pressed });
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+    expect(screen.getByRole('button', { name: other }).hasAttribute('disabled')).toBe(true);
+    expect(input.disabled).toBe(true);
+  });
+
+  it('draws nothing while no form waits', async () => {
+    api.findPendingForm.mockResolvedValue(null);
+    const { container } = open();
+    await waitFor(() => expect(api.findPendingForm).toHaveBeenCalled());
+    await act(async () => {});
     expect(container.innerHTML).toBe('');
   });
 });

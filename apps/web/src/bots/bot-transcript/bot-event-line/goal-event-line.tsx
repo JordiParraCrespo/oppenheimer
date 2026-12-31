@@ -52,8 +52,8 @@ function keyOf(event: BotGoalEvent): (typeof GOAL_KEYS)[keyof typeof GOAL_KEYS] 
  * ("2 of 5" for a goal set with a limit), how the goal ended when the bot
  * did not end it (the reviewer found it met or out of reach, you stopped
  * it, it ran out of continuations, its owner lost access), or that it
- * paused, and why, or you resumed it. The reviewer's reason follows, muted,
- * where it gave one (never for `stopped` or `paused`, whose reason is a
+ * paused, and why, or you resumed it. The reviewer's reason stands under
+ * it where it gave one (never for `stopped` or `paused`, whose reason is a
  * code: a pause's is in its words).
  */
 export function GoalEventLine({ event }: { event: BotGoalEvent }) {
@@ -70,6 +70,7 @@ export function GoalEventLine({ event }: { event: BotGoalEvent }) {
         limit: event.limit,
         why: pauseWords(event, t),
       })}
+      tooltip={event.objective}
       detail={reason}
     />
   );

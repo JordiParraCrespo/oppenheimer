@@ -187,6 +187,17 @@ describe('approvedCallFailure', () => {
     ).toBe('SESSIONS_010: Host offline.');
   });
 
+  // What breaks this: "Done" over a call Gmail stopped, or the advice to the model shown as the reason.
+  it('names the system that limited the call, whether it errored or stopped partway', () => {
+    const rateLimit = { system: 'Gmail', resetAt: NOW };
+    const reason = 'Gmail is limiting requests, so some of it may not be done.';
+    for (const isError of [true, false]) {
+      expect(
+        approvedCallFailure({ content: 'MAIL_008: wait, do not retry', isError, rateLimit }),
+      ).toBe(reason);
+    }
+  });
+
   it('is null for a call that did its work, or put another on a card', () => {
     expect(approvedCallFailure({ content: 'Sent', isError: false })).toBeNull();
     expect(approvedCallFailure({ content: 'Asked', isError: false, outcome: ASKED })).toBeNull();
@@ -203,7 +214,15 @@ describe('approvalEventOf', () => {
     expect(approvalEventOf(approval)).toMatchObject({ outcome: 'approved', sessionId: SESSION });
   });
 
-  it('carries no session for a call that started none, a failed call or a denied one', () => {
+  // What breaks this: "it may have done it" about a terminal, and no way to the terminal.
+  it('keeps the session of a call that may have reached it and was not confirmed', () => {
+    const unsure = pending();
+    unsure.approve('user-1', NOW);
+    unsure.recordResult('The host did not answer in time; it may have done it.', true, SESSION);
+    expect(approvalEventOf(unsure)).toMatchObject({ outcome: 'failed', sessionId: SESSION });
+  });
+
+  it('carries no session for a call that reached none, or a denied one', () => {
     const quiet = pending();
     quiet.approve('user-1', NOW);
     quiet.recordResult(`Started session ${SESSION} on host h-1.`, false);
@@ -211,7 +230,7 @@ describe('approvalEventOf', () => {
 
     const failed = pending();
     failed.approve('user-1', NOW);
-    failed.recordResult('SESSIONS_010: Host offline.', true, SESSION);
+    failed.recordResult('SESSIONS_010: Host offline.', true);
     expect(approvalEventOf(failed)).toMatchObject({ outcome: 'failed', sessionId: null });
 
     const denied = pending();

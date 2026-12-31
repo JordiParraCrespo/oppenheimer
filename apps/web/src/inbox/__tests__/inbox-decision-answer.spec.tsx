@@ -24,10 +24,14 @@ import {
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     children,
-    to: _to,
-    params: _params,
+    to,
+    params,
     ...props
-  }: ComponentProps<'a'> & { to: string; params: unknown }) => <a {...props}>{children}</a>,
+  }: ComponentProps<'a'> & { to: string; params: { sessionId: string } }) => (
+    <a {...props} href={to.replace('$sessionId', params.sessionId)}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -170,6 +174,7 @@ describe('InboxPermissionAnswer', () => {
 
     fireEvent.click(option("Yes, and don't ask again for pnpm commands"));
     expect(onChoose).toHaveBeenCalledWith(1);
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/sessions/s-1');
   });
 
   // What breaks this: the pressed option reading as nothing happened, or a second one pressed over it.
