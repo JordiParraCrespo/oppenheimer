@@ -2,10 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
-import { DataSource, In, Repository, type SelectQueryBuilder } from 'typeorm';
+import { BOT_WORD_ROLES } from '@oppenheimer/shared';
+import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import { BotResource } from '../../bots/bots.resource';
-import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
+import type {
+  BotChatStateRepositoryPort,
+  BotRef,
+  BotWordsLeft,
+} from '../../bots/database/bot-chat-state.repository.port';
 import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
 import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
@@ -25,6 +30,7 @@ import {
   messageParameters,
 } from './bot-message-write.repository';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
+import { lockBot } from './bot-turn.repository';
 
 @Injectable()
 export class BotMessageRepository
@@ -161,6 +167,8 @@ export class BotMessageRepository
   ): Promise<void> {
     if (messageIds.length === 0) return;
     await this.dataSource.transaction(async (manager) => {
+      // Words said meanwhile wait to write the bot's line until this has.
+      if (!(await lockBot(manager, turn))) return;
       // PK_bot_message; only the turn's own words.
       await manager.query(
         `DELETE FROM bot_message
@@ -168,7 +176,7 @@ export class BotMessageRepository
         [turn.organizationId, turn.id, messageIds],
       );
       // The sidebar's line: the newest words left.
-      await this.chatState.refreshWordsWithin(manager, turn);
+      await this.chatState.replaceWordsWithin(manager, turn, await wordsLeftWithin(manager, turn));
     });
   }
 
@@ -209,7 +217,7 @@ export class BotMessageRepository
     // can use it.
     const records = await this.scopedQuery(scope)
       .andWhere('message.conversationId = :conversationId', { conversationId })
-      .andWhere(`message.role IN ('user', 'assistant')`)
+      .andWhere('message.role IN (:...words)', { words: BOT_WORD_ROLES })
       .andWhere(
         `to_tsvector('simple', message.content) @@ websearch_to_tsquery('simple', :query)`,
         {
@@ -446,4 +454,24 @@ export function isDataException(error: unknown): boolean {
 /** A message whose turn is gone. */
 function isTurnGone(error: unknown): boolean {
   return foreignKeyViolationOf(error) === 'FK_bot_message_turn';
+}
+
+/** The newest words of the bot's chats, and when it last spoke itself. */
+async function wordsLeftWithin(
+  manager: EntityManager,
+  { organizationId, botId }: BotRef,
+): Promise<BotWordsLeft> {
+  const [last]: NonNullable<BotWordsLeft['last']>[] = await manager.query(
+    `SELECT content, "createdAt" AS at FROM bot_message
+      WHERE "organizationId" = $1 AND "botId" = $2 AND role = ANY($3) AND content <> ''
+      ORDER BY "createdAt" DESC, position DESC
+      LIMIT 1`,
+    [organizationId, botId, BOT_WORD_ROLES],
+  );
+  const [{ lastReplyAt }]: Pick<BotWordsLeft, 'lastReplyAt'>[] = await manager.query(
+    `SELECT max("createdAt") AS "lastReplyAt" FROM bot_message
+      WHERE "organizationId" = $1 AND "botId" = $2 AND role = 'assistant' AND content <> ''`,
+    [organizationId, botId],
+  );
+  return { last: last ?? null, lastReplyAt };
 }

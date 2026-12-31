@@ -1626,6 +1626,18 @@ describe('bots chat (integration)', () => {
     const narration = word(second.turn.id, 'Still closed, and you know.', 1);
     await messages.insert(narration);
 
+    // Another bot of the workspace says the newest words of all.
+    const other = await create('Grace');
+    const elsewhere = sent(other, 'Hello, Grace.');
+    await turns.enqueue(elsewhere.turn, elsewhere.message, null);
+    await messages.insert(
+      BotMessageEntity.createNew({
+        ...word(elsewhere.turn.id, 'Hello.', 1).getProps(),
+        botId: other.id,
+        conversationId: other.id,
+      }),
+    );
+
     // Another turn's id for the same message removes nothing.
     await messages.removeTurnWords(first.turn, [narration.id]);
     expect(await messages.findTurnTexts(organizationId, second.turn.id)).toHaveLength(1);
@@ -1633,11 +1645,53 @@ describe('bots chat (integration)', () => {
     await messages.removeTurnWords(second.turn, [narration.id]);
     expect(await messages.findTurnTexts(organizationId, second.turn.id)).toEqual([]);
     expect(await messages.findTurnTexts(organizationId, first.turn.id)).toEqual(['On it.']);
-    const [{ lastMessagePreview }] = await dataSource.query(
-      `SELECT "lastMessagePreview" FROM bot WHERE id = $1`,
-      [bot.id],
-    );
-    expect(lastMessagePreview).toBe('Run the check.');
+    const line = async (id: string) => (await bots.findOneById(scope(), id)).unwrap().getProps();
+    const stored = await messages.findConversation(scope(), bot.id, 10);
+    const saidAt = (content: string) =>
+      stored.find((message) => message.content === content)?.createdAt;
+    // The unread dot goes back too: the bot last replied with the words that stay.
+    expect(await line(bot.id)).toMatchObject({
+      lastMessagePreview: 'Run the check.',
+      lastMessageAt: saidAt('Run the check.'),
+      lastReplyAt: saidAt('On it.'),
+    });
+    expect((await line(other.id)).lastMessagePreview).toBe('Hello.');
+
+    await messages.removeTurnWords(first.turn, [kept.id]);
+    expect((await line(bot.id)).lastReplyAt).toBeNull();
+  });
+
+  // What breaks this: a quiet turn's words taken back while the bot says new
+  // ones elsewhere, and the older line written over them.
+  it('leaves words said while a quiet turn’s are taken back as the sidebar line', async () => {
+    const bot = await create('Glm Bot');
+    const quiet = sent(bot, 'Run the check.');
+    await turns.enqueue(quiet.turn, quiet.message, null);
+    const word = (content: string, position: number) =>
+      BotMessageEntity.createNew({
+        ...quiet.message.getProps(),
+        role: 'assistant',
+        content,
+        position,
+      });
+    const narration = word('Still closed.', 1);
+    await messages.insert(narration);
+
+    let removal: Promise<void> | undefined;
+    await dataSource.transaction(async (manager) => {
+      await messageWrites.insertWithin(manager, word('The site is down.', 2));
+      removal = messages.removeTurnWords(quiet.turn, [narration.id]);
+      await vi.waitFor(async () => {
+        const waiting: unknown[] = await dataSource.query(
+          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(waiting).toHaveLength(1);
+      });
+    });
+    await removal;
+
+    const stored = (await bots.findOneById(scope(), bot.id)).unwrap();
+    expect(stored.lastMessagePreview).toBe('The site is down.');
   });
 
   // What breaks this: a tool's words written as they came, so a
@@ -4017,6 +4071,36 @@ describe('bots chat (integration)', () => {
         continuations: 0,
         credentialScopes: ['bots:read'],
       });
+    });
+
+    // What breaks this: a turn still working when the person ran /goal putting
+    // its own goal in place of theirs; or the same turn, once it has taken the
+    // person's next message, refused what they asked for in it.
+    it('leaves a goal set since the turn last heard from the person, until it hears from them', async () => {
+      const bot = await create('Newer');
+      const working = await runningTurn(bot);
+      const yours = sent(bot, '/goal Ship it');
+      const goal = goalFor(bot, yours.turn.id, 'Ship it');
+      await turns.enqueueWithGoal(yours.turn, yours.message, goal, null);
+
+      expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toBe('newer');
+      expect(await goals.findForBot(bot.organizationId, bot.id)).toMatchObject({ id: goal.id });
+
+      const next = sent(bot, 'Drop that, triage the bugs', { steer: true });
+      await turns.enqueue(next.turn, next.message, null);
+      const taken = await turns.takeSteers(working, (waiting) => waiting.id === next.turn.id);
+      expect(taken).toHaveLength(1);
+      expect(await goals.set(goalFor(bot, working.id, 'Triage the bugs'))).toMatchObject({
+        id: goal.id,
+      });
+    });
+
+    it('answers a goal tool’s turn with when it began, whatever another workspace asks', async () => {
+      const bot = await create('Caller');
+      const turn = await runningTurn(bot);
+      const caller = await goals.findCaller(bot.organizationId, turn.id);
+      expect(caller).toEqual({ id: turn.id, sourceKey: null, heardAt: turn.startedAt });
+      expect(await goals.findCaller(randomUUID(), turn.id)).toBeNull();
     });
 
     // What breaks this: a /goal's turn queued in one transaction and its goal
