@@ -1,6 +1,7 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formattedMarkdown,
   formattedMarkdownView,
@@ -33,8 +34,29 @@ function stateOf(doc: string, selection = EditorSelection.single(0)): EditorStat
   });
 }
 
-function run(marked: string, command: StateCommand): string {
-  let state = open(marked);
+/**
+ * `open`, but the editor's own first parse runs out of time after its first
+ * piece, as on a busy machine: the library reads `Date.now` for its deadline,
+ * then after each piece, and the second reading comes late.
+ */
+function openParsedShort(marked: string): EditorState {
+  const now = Date.now();
+  const clock = vi
+    .spyOn(Date, 'now')
+    .mockReturnValueOnce(now)
+    .mockReturnValueOnce(now + 1000);
+  try {
+    const state = open(marked);
+    // Were the editor's parse not cut short, the case would prove nothing.
+    expect(syntaxTree(state).length).toBeLessThan(state.doc.length);
+    return state;
+  } finally {
+    clock.mockRestore();
+  }
+}
+
+function run(marked: string, command: StateCommand, opened = open): string {
+  let state = opened(marked);
   command({
     state,
     dispatch: (transaction) => {
@@ -177,6 +199,20 @@ describe('Backspace over what is hidden', () => {
     expect(run('a **|bold**', deleteBackward)).toBe('a**|bold**');
     expect(run('a **b**|', deleteBackward)).toBe('a |');
     expect(run('a **👍🏽**|', deleteBackward)).toBe('a |');
+  });
+});
+
+// What breaks this: a key that reads only the tree the editor had time to parse.
+describe('past what the editor parsed when the file opened', () => {
+  const code = 'x\n\n    code';
+  it('knows a block of code', () => {
+    expect(run(`${code}\n\n|two`, deleteBackward, openParsedShort)).toBe(`${code}|\n\ntwo`);
+  });
+
+  it('knows a bold word', () => {
+    expect(run(`${code}\n\na **wo|rd** b`, toggleInline('bold'), openParsedShort)).toBe(
+      `${code}\n\na wo|rd b`,
+    );
   });
 });
 

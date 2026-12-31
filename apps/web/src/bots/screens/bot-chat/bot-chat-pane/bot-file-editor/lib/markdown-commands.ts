@@ -1,5 +1,4 @@
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
-import { syntaxTree } from '@codemirror/language';
 import {
   type ChangeSpec,
   EditorSelection,
@@ -9,13 +8,18 @@ import {
   type StateCommand,
   type Transaction,
 } from '@codemirror/state';
-import type { SyntaxNode } from '@lezer/common';
+import type { SyntaxNode, Tree } from '@lezer/common';
 import { formattedMarkdown, inTypedBlock } from './formatted-markdown';
 import { type BlockStyle, INLINE_STYLES, type InlineStyle, type TextStyle } from './text-styles';
 
 const BLOCK_SIGNS = /^([ \t]*)(#{1,6}[ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
 const INLINE_SIGN: Record<InlineStyle, string> = { bold: '**', italic: '*' };
 const INLINE_NODE: Record<InlineStyle, string> = { bold: 'StrongEmphasis', italic: 'Emphasis' };
+
+/** The tree the file is drawn from, which reaches further than the editor's own parse. */
+function drawnTree(state: EditorState): Tree {
+  return state.field(formattedMarkdown).tree;
+}
 
 /** The signs of words that are bold and italic. */
 const BOTH_SIGNS = '***';
@@ -46,7 +50,7 @@ const UNDERLINE = /^\s*(-+|=+)\s*$/;
 
 /** Whether a line is in a block drawn as typed: asked at its words, since a block in an item starts after the indent. */
 const typedLine = (state: EditorState, line: Line): boolean =>
-  inTypedBlock(state, line.from + (line.text.length - line.text.trimStart().length));
+  inTypedBlock(drawnTree(state), line.from + (line.text.length - line.text.trimStart().length));
 
 /** The line under a list item or a heading and all its words: an item may be written over several lines. */
 function lineUnder(state: EditorState, line: Line): Line | null {
@@ -188,7 +192,7 @@ function pickedWords(state: EditorState): Span[] {
 
 /** The stretch of inline code that `at` is inside of, where every sign is a letter. */
 function codeAround(state: EditorState, at: number): Span | null {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(at);
+  let node: SyntaxNode | null = drawnTree(state).resolveInner(at);
   while (node && node.name !== 'InlineCode') node = node.parent;
   return node && node.from < at && at < node.to ? node : null;
 }
@@ -211,7 +215,7 @@ function withoutOverlap(spans: Span[], { from, to }: Span): Span[] {
 /** The stretches of `name` (bold, italic) that `span` is in or reaches into. */
 function styledIn(state: EditorState, span: Span, name: string): SyntaxNode[] {
   const found: SyntaxNode[] = [];
-  syntaxTree(state).iterate({
+  drawnTree(state).iterate({
     from: span.from,
     to: span.to,
     enter: (ref) => {
@@ -242,7 +246,7 @@ function pastStyles(state: EditorState, styles: readonly InlineStyle[]): number 
   const end = beforeSigns(state, head);
   const ending: SyntaxNode[] = [];
   for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(end, -1);
+    let node: SyntaxNode | null = drawnTree(state).resolveInner(end, -1);
     node;
     node = node.parent
   )
@@ -271,7 +275,7 @@ function endStyles(state: EditorState, styles: readonly InlineStyle[]): Transact
     return state.update({ selection: EditorSelection.cursor(past), scrollIntoView: true });
   }
   // Before a stretch of its own the sign opens, and ends nothing.
-  let next: SyntaxNode | null = syntaxTree(state).resolveInner(head, 1);
+  let next: SyntaxNode | null = drawnTree(state).resolveInner(head, 1);
   while (next && !EMPHASIS.has(next.name)) next = next.parent;
   if (next?.from === head) return null;
   const from = head - spaces.length;
@@ -295,7 +299,7 @@ function beforeStyle(state: EditorState): number | null {
   const { head } = state.selection.main;
   const start = beforeSigns(state, head);
   if (start === head) return null;
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1);
+  let node: SyntaxNode | null = drawnTree(state).resolveInner(start, 1);
   while (node && node.from === start && node.to <= head) node = node.parent;
   return node?.from === start ? start : null;
 }
@@ -326,7 +330,7 @@ export function toggleInline(style: InlineStyle): StateCommand {
   return ({ state, dispatch }) => {
     const { main } = state.selection;
     const sign = INLINE_SIGN[style];
-    if (main.empty && !inTypedBlock(state, main.head)) {
+    if (main.empty && !inTypedBlock(drawnTree(state), main.head)) {
       const ended = endStyles(state, [style]);
       if (ended) {
         dispatch(ended);
@@ -339,7 +343,7 @@ export function toggleInline(style: InlineStyle): StateCommand {
       }
     }
     const spans = pickedWords(state)
-      .filter((span) => !inTypedBlock(state, span.from))
+      .filter((span) => !inTypedBlock(drawnTree(state), span.from))
       .map((span) => roundCode(state, span))
       .reduce(withoutOverlap, [])
       .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
@@ -404,7 +408,7 @@ const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false
 export const newParagraph: StateCommand = (target) => {
   const { dispatch } = target;
   let { state } = target;
-  if (inTypedBlock(state, state.selection.main.head)) return false;
+  if (inTypedBlock(drawnTree(state), state.selection.main.head)) return false;
   const emptied = state.selection.main.empty ? withoutEmptyStyles(state) : null;
   if (emptied) {
     const plain = state.update({ changes: emptied, userEvent: 'input.format' });
@@ -450,7 +454,7 @@ function onlySigns(state: EditorState, from: number, to: number): boolean {
 /** What goes with the letter from `from` to `to`: every style it was the last letter of. */
 function emptiedBy(state: EditorState, from: number, to: number) {
   let emptied = { from, to };
-  let style: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1);
+  let style: SyntaxNode | null = drawnTree(state).resolveInner(from, 1);
   while (style && onlySigns(state, style.from, from) && onlySigns(state, to, style.to)) {
     emptied = { from: style.from, to: style.to };
     style = style.parent;
@@ -471,7 +475,7 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
   if (!main.empty) return false;
   const line = state.doc.lineAt(main.head);
-  if (inTypedBlock(state, main.head) || (line.length > 0 && typedLine(state, line))) {
+  if (inTypedBlock(drawnTree(state), main.head) || (line.length > 0 && typedLine(state, line))) {
     if (main.head !== line.from || line.number < 3) return false;
     const gap = state.doc.line(line.number - 1);
     const above = state.doc.line(line.number - 2);
@@ -546,7 +550,7 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   if (!main.empty) return false;
   const line = state.doc.lineAt(main.head);
   if (main.head === line.to && endsTypedBlock(state, line)) return wordsUnder(state, line) !== null;
-  if (inTypedBlock(state, main.head)) return false;
+  if (inTypedBlock(drawnTree(state), main.head)) return false;
   const remove = (from: number, to: number, gap: Change[] = []) => {
     dispatch(
       state.update({
