@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionAttentionRepository } from '../database/session-attention.repository';
@@ -14,9 +16,9 @@ import { SessionAttentionRepository } from '../database/session-attention.reposi
 describe('sessions: time on a session (integration)', () => {
   let dataSource: DataSource;
   let attention: SessionAttentionRepository;
-  const organizationId = randomUUID();
-  const [userId, otherUserId] = [randomUUID(), randomUUID()];
-  const [sessionId, otherSessionId] = [randomUUID(), randomUUID()];
+  const organizationId = newId<OrganizationId>();
+  const [userId, otherUserId] = [newId<UserId>(), newId<UserId>()];
+  const [sessionId, otherSessionId] = [newId<SessionId>(), newId<SessionId>()];
   const hostId = randomUUID();
   const hourStart = new Date('2026-12-04T10:00:00Z');
   const owner = { organizationId, userId, sessionId };

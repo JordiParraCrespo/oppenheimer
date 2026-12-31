@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { foreignKeyViolationOf, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { In } from 'typeorm';
 import type { OrganizationErasurePort } from '../../auth/application/organization-erasure.port';
 import { SESSION_SELECTION } from '../../auth/auth.di-tokens';
@@ -42,7 +43,7 @@ export class PersonalWorkspaceRepository
     private readonly sessions: SessionSelectionRepositoryPort,
   ) {}
 
-  async erase(organizationIds: readonly string[]): Promise<void> {
+  async erase(organizationIds: readonly OrganizationId[]): Promise<void> {
     if (organizationIds.length === 0) return;
     await this.outbox.transaction(async (manager) => {
       const { raw } = await manager
@@ -52,7 +53,7 @@ export class PersonalWorkspaceRepository
         .where({ id: In([...organizationIds]) })
         .returning('id')
         .execute();
-      const erased: { id: string }[] = raw;
+      const erased: { id: OrganizationId }[] = raw;
       await this.outbox.stageEvents(
         manager,
         erased.map(({ id }) => new OrganizationDeletedDomainEvent({ aggregateId: id })),
@@ -60,7 +61,7 @@ export class PersonalWorkspaceRepository
     });
   }
 
-  async eraseUnlessHeld(organizationId: string): Promise<boolean> {
+  async eraseUnlessHeld(organizationId: OrganizationId): Promise<boolean> {
     try {
       await this.erase([organizationId]);
       return true;

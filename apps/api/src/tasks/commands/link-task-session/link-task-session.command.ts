@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { TaskOrigin, TaskStatus } from '@oppenheimer/shared';
+import type { SessionId, TaskId, TaskOrigin, TaskStatus, UserId } from '@oppenheimer/shared';
 import type { PlanActor } from '../../domain/plan-change.types';
 
 export class LinkTaskSessionCommand extends CommandBase {
@@ -9,9 +9,9 @@ export class LinkTaskSessionCommand extends CommandBase {
   readonly actor: PlanActor;
   /** Whether the person made the request or an agent did: only the person's takes up an agent's task. */
   readonly origin: TaskOrigin;
-  readonly userId: string;
-  readonly taskId: string;
-  readonly sessionId: string;
+  readonly userId: UserId;
+  readonly taskId: TaskId;
+  readonly sessionId: SessionId;
   readonly seenStatus: TaskStatus;
 
   constructor(props: CommandProps<LinkTaskSessionCommand>) {

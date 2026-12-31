@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { In, Repository } from 'typeorm';
 import { type WorkspaceLimits, workspaceLimitsOf } from '../domain/automation-limits.policy';
 import { AutomationSettingsOrmEntity } from './automation-settings.orm-entity';
@@ -12,11 +13,13 @@ export class AutomationSettingsRepository implements AutomationSettingsRepositor
     private readonly repository: Repository<AutomationSettingsOrmEntity>,
   ) {}
 
-  async find(organizationId: string): Promise<WorkspaceLimits> {
+  async find(organizationId: OrganizationId): Promise<WorkspaceLimits> {
     return workspaceLimitsOf(await this.repository.findOneBy({ organizationId }));
   }
 
-  async findMany(organizationIds: readonly string[]): Promise<Map<string, WorkspaceLimits>> {
+  async findMany(
+    organizationIds: readonly OrganizationId[],
+  ): Promise<Map<string, WorkspaceLimits>> {
     if (organizationIds.length === 0) return new Map();
     const records = await this.repository.findBy({ organizationId: In([...organizationIds]) });
     const byWorkspace = new Map(records.map((record) => [record.organizationId, record]));
@@ -25,7 +28,7 @@ export class AutomationSettingsRepository implements AutomationSettingsRepositor
     );
   }
 
-  async upsert(organizationId: string, limits: WorkspaceLimits): Promise<void> {
+  async upsert(organizationId: OrganizationId, limits: WorkspaceLimits): Promise<void> {
     await this.repository.upsert({ organizationId, ...limits }, ['organizationId']);
   }
 }

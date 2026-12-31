@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { BOT_LOOP_SELF_PACED_MAX_MINUTES } from '@oppenheimer/shared';
+import {
+  BOT_LOOP_SELF_PACED_MAX_MINUTES,
+  type BotId,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { z } from 'zod';
 import { BOT_LOOP_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
@@ -34,8 +38,8 @@ export class BotLoopToolsFactory implements BotToolArea {
 
   /** The bot's loop, when the calling turn may act on it; null otherwise. */
   private async loopFor(context: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
   }): Promise<BotLoopEntity | null> {
     const found = await this.loops.findForBot(context.organizationId, context.botId);

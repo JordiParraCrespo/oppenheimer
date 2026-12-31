@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { monotonicClock } from '../../__tests__/monotonic-clock.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
@@ -39,7 +40,7 @@ function harness() {
         release.push(() => resolve(command.messages.map((m) => m.key))),
       ),
   );
-  const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
+  const link = runnerLinkFake({ hostId: testId('host-1'), send: vi.fn().mockReturnValue(true) });
   const clock = monotonicClock();
   const processor = new TelegramLinkProcessor(commandBusFake(execute));
   return { clock, execute, link, processor, release };

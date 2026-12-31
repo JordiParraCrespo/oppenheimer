@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
-import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  DEFAULT_VOICE_SETTINGS,
+  type OrganizationId,
+  type VoiceSettings,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { VoiceSettingsOrmEntity } from '../database/voice-settings.orm-entity';
 import { VoiceSettingsRepository } from '../database/voice-settings.repository';
@@ -24,8 +29,8 @@ describe('VoiceSettingsRepository (integration)', () => {
     polishModel: null,
   };
 
-  async function workspace(): Promise<string> {
-    const id = randomUUID();
+  async function workspace(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id}`],
@@ -50,9 +55,9 @@ describe('VoiceSettingsRepository (integration)', () => {
 
   it('answers every choice automatic until the workspace saves one, and another saving changes nothing', async () => {
     const [mine, theirs] = [await workspace(), await workspace()];
-    await settings.put(theirs, chosen);
+    await settings.put(testId(theirs), chosen);
 
-    expect(await settings.find(mine)).toEqual(DEFAULT_VOICE_SETTINGS);
+    expect(await settings.find(testId(mine))).toEqual(DEFAULT_VOICE_SETTINGS);
     expect(await settings.find(theirs)).toEqual(chosen);
   });
 

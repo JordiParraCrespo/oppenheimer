@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { userIdSchema } from './ids.js';
 import { uuidSchema } from './scalars.js';
 
 /**
@@ -17,11 +18,11 @@ export const ACCOUNT_QUERY_PARAM = 'account';
 /** How many accounts one device holds at once (Better Auth's `multiSession` cap). */
 export const DEVICE_ACCOUNTS_MAX = 5;
 
-export const accountIdSchema = uuidSchema;
+export const accountIdSchema = userIdSchema;
 
 /** One account signed in on this device. Never carries a session token. */
 export const deviceAccountSchema = z.object({
-  userId: accountIdSchema,
+  userId: uuidSchema,
   name: z.string(),
   email: z.string(),
   image: z.string().nullable(),

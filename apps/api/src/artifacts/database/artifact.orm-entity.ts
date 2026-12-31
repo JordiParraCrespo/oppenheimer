@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { ARTIFACT_CONTENT_MAX, ARTIFACT_FORMATS, ARTIFACT_TITLE_MAX } from '@oppenheimer/shared';
 import {
   Check,
@@ -24,11 +25,11 @@ export class ArtifactOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** The bot that published it; null once that bot is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   @Column({ type: 'varchar', length: ARTIFACT_TITLE_MAX })
   title!: string;

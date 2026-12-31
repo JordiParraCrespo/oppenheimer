@@ -1,5 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { AllowWhatsappChatHttpController } from '../commands/allow-whatsapp-chat/allow-whatsapp-chat.http.controller';
 import { ConfirmWhatsappOwnerHttpController } from '../commands/confirm-whatsapp-owner/confirm-whatsapp-owner.http.controller';
@@ -19,10 +21,10 @@ import { WhatsappChatGrantResponseMapper } from '../dtos/whatsapp-chat-grant-res
  * a plain `Error`, an uncoded 500 the console can only call unexpected.
  */
 describe('a WhatsApp row removed between the write and its answer', () => {
-  const ID = '6f0f3f0a-5a0e-4a52-9d0c-0d4c8f1f2a11';
+  const ID = testId<HostId>('6f0f3f0a-5a0e-4a52-9d0c-0d4c8f1f2a11');
   const scope: AccessScope = {
-    userId: 'ana',
-    organizationId: 'acme',
+    userId: testId('ana'),
+    organizationId: testId('acme'),
     teamIds: [],
     grants: new Map(),
     bypass: false,

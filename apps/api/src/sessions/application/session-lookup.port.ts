@@ -1,4 +1,5 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
+import type { HostId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 
 /** Where an attach ticket is kept in the cache, until it is redeemed. */
 export function attachTicketKey(ticket: string): CacheKey<AttachTicket> {
@@ -12,14 +13,14 @@ export function attachTicketKey(ticket: string): CacheKey<AttachTicket> {
  * and a person, the lookup says whether that session can still be attached to.
  */
 export interface AttachTicket {
-  sessionId: string;
-  organizationId: string;
+  sessionId: SessionId;
+  organizationId: OrganizationId;
   window: number;
   /**
    * The person the attach is judged as. Through a share, whoever shared the
    * session: a share opens what they could open, and no more.
    */
-  userId: string;
+  userId: UserId;
   /** Present when the attach came through a share. */
   share?: AttachTicketShare;
   /**
@@ -37,13 +38,13 @@ export interface AttachTicketShare {
   /** `read` access: the relay drops the attachment's input, the host attaches read-only. */
   readOnly: boolean;
   /** The signed-in guest, judged again on each re-check. */
-  viewerUserId: string;
+  viewerUserId: UserId;
 }
 
 export interface SessionAttachTarget {
   id: string;
-  organizationId: string;
-  hostId: string;
+  organizationId: OrganizationId;
+  hostId: HostId;
   /**
    * Three answers, because they end differently on the socket: `live` attaches;
    * `stopped` is tmux gone with the checkouts kept, so the console offers
@@ -55,13 +56,13 @@ export interface SessionAttachTarget {
 
 /** What a `credentials.token` ask resolves to, before anything is minted. */
 export interface SessionCredentialTarget {
-  hostId: string;
+  hostId: HostId;
   installationId: string;
   githubRepoId: number;
   /** `false` once the checkout was retired or the session resolved. */
   live: boolean;
   /** Who started the session: the person a token minted for it acts for. */
-  createdByUserId: string;
+  createdByUserId: UserId;
 }
 
 /**
@@ -74,10 +75,10 @@ export interface SessionCredentialTarget {
  */
 export interface SessionLookupPort {
   /** Unscoped: the ticket already proved who asked, and the caller re-checks membership. */
-  findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null>;
+  findAttachTarget(sessionId: SessionId): Promise<SessionAttachTarget | null>;
   /** Unscoped: the runner proved which host it is, and the caller checks it matches. */
   findCredentialTarget(
-    sessionId: string,
+    sessionId: SessionId,
     checkoutId: string,
   ): Promise<SessionCredentialTarget | null>;
 }

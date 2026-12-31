@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { HostDiagnosisMessage } from '@oppenheimer/shared/protocol';
 
 /** One thing the runner looked at on its host, and what it found. */
@@ -16,5 +17,5 @@ export type HostDiagnosisOutcome =
 
 /** Asks a host's runner, now, for the checks `runner doctor` makes. */
 export interface HostDiagnosisPort {
-  diagnose(hostId: string): Promise<HostDiagnosisOutcome>;
+  diagnose(hostId: HostId): Promise<HostDiagnosisOutcome>;
 }

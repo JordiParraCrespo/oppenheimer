@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import {
   BotDocumentConflictError,
   BotDocumentNotFoundError,
@@ -23,7 +23,7 @@ import { UpdateBotDocumentCommand } from './update-bot-document.command';
  */
 @CommandHandler(UpdateBotDocumentCommand)
 export class UpdateBotDocumentCommandHandler
-  implements ICommandHandler<UpdateBotDocumentCommand, AggregateID>
+  implements ICommandHandler<UpdateBotDocumentCommand, BotId>
 {
   constructor(
     private readonly lookup: BotLookupResolver,
@@ -33,7 +33,7 @@ export class UpdateBotDocumentCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateBotDocumentCommand): Promise<AggregateID> {
+  async execute(command: UpdateBotDocumentCommand): Promise<BotId> {
     const { scope, botId, name, input } = command;
     const documentName = this.lookup.documentName(name);
     const bot = await this.lookup.bot(scope, botId);

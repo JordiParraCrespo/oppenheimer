@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
 import type { StoredExternalEvent } from '../domain/external-event.types';
@@ -16,7 +17,7 @@ export class InboundEventLookupResolver implements InboundEventLookupPort {
     private readonly store: InboundEventRepositoryPort,
   ) {}
 
-  findOne(organizationId: string, id: string): Promise<Option<StoredExternalEvent>> {
+  findOne(organizationId: OrganizationId, id: string): Promise<Option<StoredExternalEvent>> {
     return this.store.findOne(organizationId, id);
   }
 

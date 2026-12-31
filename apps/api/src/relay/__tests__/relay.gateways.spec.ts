@@ -1,3 +1,11 @@
+import {
+  defineAbilitiesFromPermissions,
+  type HostId,
+  type OrganizationId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
@@ -19,7 +27,6 @@ import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, systemClock, Time } from '@oppenheimer/backend-core';
-import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   ATTACHMENT_CREDIT_WINDOW_BYTES,
@@ -95,11 +102,11 @@ const remoteControl: HostRemoteControlPort = {
  * a socket with no credential must be closed before any frame is handled.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SESSION = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
-const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const SESSION = testId<SessionId>('c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4');
+const ORG = testId<OrganizationId>('b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d');
 const INPUT_STREAM = '0b3f8d52-6c1e-4f7a-9a55-2d8e4c7b1f60';
-const USER = 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c';
+const USER = testId<UserId>('a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c');
 const FINGERPRINT = 'f'.repeat(64);
 
 const hostFacts = {
@@ -988,7 +995,9 @@ describe('runner link', () => {
   });
 
   it('answers a session.spawn with the child the sessions module made, for the host that asked', async () => {
-    h.spawnPort.spawn.mockResolvedValueOnce({ sessionId: 'c0ffee00-0000-4000-8000-000000000021' });
+    h.spawnPort.spawn.mockResolvedValueOnce({
+      sessionId: testId('c0ffee00-0000-4000-8000-000000000021'),
+    });
     const runner = await runnerUp(h);
     sockets.push(runner);
     const ask = {
@@ -2118,9 +2127,9 @@ describe('browser attach socket', () => {
 
   describe('through a share', () => {
     const SHARE = 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b';
-    const VIEWER = 'f0e1d2c3-b4a5-4697-8a9b-cadbecfd0e1f';
+    const VIEWER = testId<UserId>('f0e1d2c3-b4a5-4697-8a9b-cadbecfd0e1f');
 
-    function shareTicket(readOnly: boolean, viewerUserId: string = VIEWER): string {
+    function shareTicket(readOnly: boolean, viewerUserId: UserId = VIEWER): string {
       const ticket = `s-${Math.random().toString(36).slice(2)}`;
       h.tickets.set(`attach:${ticket}`, {
         sessionId: SESSION,

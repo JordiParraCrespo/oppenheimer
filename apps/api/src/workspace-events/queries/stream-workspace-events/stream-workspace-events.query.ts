@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { WorkspaceEventType } from '@oppenheimer/shared/workspace-events';
 
 /**
@@ -6,13 +7,13 @@ import type { WorkspaceEventType } from '@oppenheimer/shared/workspace-events';
  * hosts', narrowed to the kinds the caller may read.
  */
 export class StreamWorkspaceEventsQuery extends QueryBase {
-  readonly userId: string;
-  readonly organizationId: string | null;
+  readonly userId: UserId;
+  readonly organizationId: OrganizationId | null;
   readonly types: ReadonlySet<WorkspaceEventType>;
 
   constructor(props: {
-    userId: string;
-    organizationId: string | null;
+    userId: UserId;
+    organizationId: OrganizationId | null;
     types: ReadonlySet<WorkspaceEventType>;
   }) {
     super();

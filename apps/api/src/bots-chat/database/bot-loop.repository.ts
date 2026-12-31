@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
@@ -35,7 +35,7 @@ export class BotLoopRepository
     super();
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<Option<BotLoopEntity>> {
+  async findForBot(organizationId: OrganizationId, botId: BotId): Promise<Option<BotLoopEntity>> {
     // UQ_bot_loop_bot.
     const record = await this.repository.findOne({ where: { organizationId, botId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
@@ -167,7 +167,7 @@ export async function stageLoopRunWithin(
  */
 export async function owesLoopWithin(
   manager: EntityManager,
-  turn: { organizationId: string; id: string; sourceKey: string | null },
+  turn: { organizationId: OrganizationId; id: string; sourceKey: string | null },
 ): Promise<boolean> {
   if (turn.sourceKey?.startsWith(LOOP_KEY_PREFIX)) return true;
   const set: unknown[] = await manager.query(

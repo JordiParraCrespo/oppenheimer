@@ -10,9 +10,12 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import {
   BOT_ACTIVE_TURN_STATUSES,
+  type BotId,
   type BotProvider,
   type BotTurnLane,
+  type OrganizationId,
   QUEUE_NAMES,
+  type UserId,
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
@@ -434,7 +437,7 @@ export class BotTurnRepository
     }
   }
 
-  async findOne(scope: AccessScope, botId: string, turnId: string): Promise<Option<BotTurnEntity>> {
+  async findOne(scope: AccessScope, botId: BotId, turnId: string): Promise<Option<BotTurnEntity>> {
     const record = await this.scopedQuery(scope)
       .andWhere('turn.botId = :botId AND turn.id = :turnId', { botId, turnId })
       .getOne();
@@ -443,7 +446,7 @@ export class BotTurnRepository
 
   async findHolding(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     messageId: string,
   ): Promise<Option<BotTurnEntity>> {
     // PK_bot_message, then PK_bot_turn.
@@ -463,8 +466,8 @@ export class BotTurnRepository
   }
 
   async findQueuedBySourcePrefix(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     prefix: string,
   ): Promise<BotTurnEntity[]> {
     // IDX_bot_turn_bot narrows to the bot; its queued turns are a handful.
@@ -479,7 +482,10 @@ export class BotTurnRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findLastContext(organizationId: string, botId: string): Promise<Option<BotTurnContext>> {
+  async findLastContext(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<Option<BotTurnContext>> {
     // IDX_bot_turn_bot, read backwards from the newest turn to the first that
     // has a context. `getOne` sends no LIMIT of its own.
     const record = await this.repository
@@ -498,8 +504,8 @@ export class BotTurnRepository
   }
 
   async findLastTimeZone(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     until: Date,
   ): Promise<Option<string>> {
     // One person's turns, through IDX_bot_turn_requested_by.
@@ -521,8 +527,8 @@ export class BotTurnRepository
   }
 
   async findHeartbeatView(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     routinePrefix: string,
     ownSourceKey: string,
   ): Promise<HeartbeatView> {
@@ -543,8 +549,8 @@ export class BotTurnRepository
   }
 
   async findLastOnProvider(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     provider: BotProvider,
   ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_ended, read backwards to the first match: an ended turn
@@ -570,7 +576,7 @@ export class BotTurnRepository
 
   async findForConversation(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     turnIds: string[],
   ): Promise<BotTurnEntity[]> {
     // IDX_bot_turn_bot, and IDX_bot_turn_active for the second half: the
@@ -713,7 +719,7 @@ export class BotTurnRepository
   }
 
   async findRunningIn(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
   ): Promise<Option<BotTurnEntity>> {
     // IDX_bot_turn_conversation.
@@ -727,7 +733,7 @@ export class BotTurnRepository
 
   async findWorkingBotIds(scope: AccessScope): Promise<string[]> {
     // IDX_bot_turn_active: a workspace's queued and running turns are a handful per bot.
-    const rows: { botId: string }[] = await this.scopedQuery(scope)
+    const rows: { botId: BotId }[] = await this.scopedQuery(scope)
       .select('turn.botId', 'botId')
       .distinct(true)
       .andWhere('turn.status IN (:...active)', { active: BOT_ACTIVE_TURN_STATUSES })
@@ -738,7 +744,7 @@ export class BotTurnRepository
   async findBotIdsWithUnreadFailure(scope: AccessScope): Promise<string[]> {
     // From the workspace's bots (a handful), each one's last ended turn through
     // IDX_bot_turn_ended: never the turns' history.
-    const rows: { botId: string }[] = await applyAccessScope(
+    const rows: { botId: BotId }[] = await applyAccessScope(
       this.repository.manager.createQueryBuilder(BotOrmEntity, 'bot'),
       BotResource,
       scope,
@@ -775,7 +781,10 @@ export class BotTurnRepository
     return Boolean(record?.cancelRequestedAt);
   }
 
-  clearConversation(organizationId: string, botId: string): Promise<BotConversationClearOutcome> {
+  clearConversation(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<BotConversationClearOutcome> {
     return this.outbox.transaction(async (manager) => {
       // The lock a send takes: no turn can be queued between the check and the deletes.
       if (!(await lockBot(manager, { organizationId, botId }))) return 'missing';
@@ -953,8 +962,8 @@ async function holdReplyWithin(manager: EntityManager, turn: BotTurnEntity): Pro
  */
 export async function waitingCardWithin(
   manager: EntityManager,
-  organizationId: string,
-  botId: string,
+  organizationId: OrganizationId,
+  botId: BotId,
 ): Promise<string | null> {
   // UQ_bot_approval_pending, UQ_bot_question_pending, UQ_bot_form_pending.
   const rows: { summary: string }[] = await manager.query(
@@ -977,7 +986,7 @@ export async function waitingCardWithin(
 async function stageRun(
   outbox: OutboxService,
   manager: EntityManager,
-  botId: string,
+  botId: BotId,
   turnId: string,
   lane: BotTurnLane,
   correlationId: string | null,
@@ -1027,12 +1036,12 @@ async function stageNext(
  */
 async function chainStateWithin(
   manager: EntityManager,
-  organizationId: string,
+  organizationId: OrganizationId,
   chainId: string,
 ): Promise<BotChainState> {
   // PK_bot_turn for the first turn, IDX_bot_turn_chain for the rest; an OR
   // of the two would scan the workspace's turns instead.
-  const bots: { botId: string }[] = await manager.query(
+  const bots: { botId: BotId }[] = await manager.query(
     `SELECT "botId" FROM bot_turn WHERE id = $2 AND "organizationId" = $1
      UNION
      SELECT "botId" FROM bot_turn WHERE "organizationId" = $1 AND "chainId" = $2`,

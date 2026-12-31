@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import { BotConversationResponseMapper } from '../dtos/bot-conversation-response.mapper';
@@ -10,9 +11,9 @@ describe('BotConversationResponseMapper', () => {
     const messages = new BotMessageResponseMapper();
     const turns = new BotTurnResponseMapper();
     const turn = BotTurnEntity.queue({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      requestedByUserId: 'user-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      requestedByUserId: testId('user-1'),
       provider: 'anthropic',
       model: 'claude-opus-5-5',
       effort: null,
@@ -20,8 +21,8 @@ describe('BotConversationResponseMapper', () => {
       credentialScopes: null,
     });
     const line = BotMessageEntity.createNew({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       turnId: turn.id,
       role: 'user',
       content: 'Hi',

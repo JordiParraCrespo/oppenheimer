@@ -1,3 +1,4 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import { endClearedGoalWithin, recordClearedCardsWithin } from './bot-ledger.repository';
@@ -12,8 +13,8 @@ import { clearModelCallsWithin } from './bot-usage.repository';
 export async function clearConsoleChatWithin(
   manager: EntityManager,
   conversations: BotConversationRepositoryPort,
-  organizationId: string,
-  botId: string,
+  organizationId: OrganizationId,
+  botId: BotId,
 ): Promise<void> {
   await recordClearedCardsWithin(manager, organizationId, botId);
   await endClearedGoalWithin(manager, organizationId, botId);

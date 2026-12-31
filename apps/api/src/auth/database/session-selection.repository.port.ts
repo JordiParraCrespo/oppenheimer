@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 
 /**
@@ -8,10 +9,19 @@ import type { EntityManager } from 'typeorm';
  */
 export interface SessionSelectionRepositoryPort {
   /** Opens `organizationId` in the sessions of `userId` that have none open. */
-  selectWhereNone(userId: string, organizationId: string, manager: EntityManager): Promise<void>;
+  selectWhereNone(
+    userId: UserId,
+    organizationId: OrganizationId,
+    manager: EntityManager,
+  ): Promise<void>;
   /**
    * Moves the sessions of `userId` that have `from` open to `to` (`null`: to
    * none), and clears their selected workspace, which was one of `from`.
    */
-  moveFrom(userId: string, from: string, to: string | null, manager: EntityManager): Promise<void>;
+  moveFrom(
+    userId: UserId,
+    from: OrganizationId,
+    to: OrganizationId | null,
+    manager: EntityManager,
+  ): Promise<void>;
 }

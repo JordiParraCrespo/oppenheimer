@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   type CredentialApi,
   credentialFlows,
@@ -41,7 +42,7 @@ describe('Admin delete-user (integration)', () => {
     return row.n;
   };
 
-  const workspaceOf = async (userId: string): Promise<string> => {
+  const workspaceOf = async (userId: UserId): Promise<OrganizationId> => {
     const [row] = await api.dataSource.query(
       `SELECT "organizationId" FROM "member" WHERE "userId" = $1`,
       [userId],
@@ -49,7 +50,7 @@ describe('Admin delete-user (integration)', () => {
     return row.organizationId;
   };
 
-  const connectGithub = (userId: string, organizationId: string) =>
+  const connectGithub = (userId: UserId, organizationId: OrganizationId) =>
     api.dataSource.query(
       `INSERT INTO "github_installation"
          ("organizationId", "githubInstallationId", "accountLogin", "accountType",
@@ -59,8 +60,8 @@ describe('Admin delete-user (integration)', () => {
     );
 
   async function startSession(
-    userId: string,
-    organizationId: string,
+    userId: UserId,
+    organizationId: OrganizationId,
     startedBy = userId,
   ): Promise<void> {
     const [host] = await api.dataSource.query(
@@ -111,11 +112,15 @@ describe('Admin delete-user (integration)', () => {
   });
 
   it.each([
-    ['a session', (userId: string, organizationId: string) => startSession(userId, organizationId)],
+    [
+      'a session',
+      (userId: UserId, organizationId: OrganizationId) => startSession(userId, organizationId),
+    ],
     ['a GitHub installation', connectGithub],
     [
       'a session on their host',
-      (userId: string, organizationId: string) => startSession(userId, organizationId, admin.id),
+      (userId: UserId, organizationId: OrganizationId) =>
+        startSession(userId, organizationId, admin.id),
     ],
   ])('refuses one that %s in another’s workspace names, and erases nothing', async (what, hold) => {
     const owner = await signUp(`${what.replaceAll(' ', '-')}@example.com`);

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
 import { foreignKeyViolationOf, OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
-import type { TaskStatus } from '@oppenheimer/shared';
+import type { OrganizationId, ProjectId, SessionId, TaskId, TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
@@ -125,7 +125,7 @@ export class TaskRepository
       .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
       .groupBy('GROUPING SETS ((task.projectId), (task.milestoneId))')
       .getRawMany<{
-        projectId: string | null;
+        projectId: ProjectId | null;
         milestoneId: string | null;
         total: number;
         done: number;
@@ -343,7 +343,7 @@ export class TaskRepository
     }
   }
 
-  async detach(task: TaskEntity, sessionId: string): Promise<void> {
+  async detach(task: TaskEntity, sessionId: SessionId): Promise<void> {
     task.detach();
     await this.writing(task, async (manager) => {
       await manager
@@ -510,7 +510,7 @@ export class TaskRepository
   ): Promise<Map<string, TaskSessionOrmEntity[]>> {
     const byTask = new Map<string, TaskSessionOrmEntity[]>();
     if (tasks.length === 0) return byTask;
-    const idsByOrganization = new Map<string, string[]>();
+    const idsByOrganization = new Map<OrganizationId, TaskId[]>();
     for (const task of tasks) {
       const ids = idsByOrganization.get(task.organizationId) ?? [];
       ids.push(task.id);

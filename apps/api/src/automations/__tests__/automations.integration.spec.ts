@@ -2,6 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type {
+  AutomationId,
+  BotId,
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+  UserId,
+} from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -62,12 +72,12 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   let settings: AutomationSettingsRepository;
   let tick: FireDueSchedulesCommandHandler;
   let events: FireEventTriggersCommandHandler;
-  let organizationId: string;
-  let otherOrganizationId: string;
-  let projectId: string;
-  let otherProjectId: string;
-  let userId: string;
-  let hostId: string;
+  let organizationId: OrganizationId;
+  let otherOrganizationId: OrganizationId;
+  let projectId: ProjectId;
+  let otherProjectId: ProjectId;
+  let userId: UserId;
+  let hostId: HostId;
 
   /**
    * No queue here: the outbox's transaction is the data source's own, a staged
@@ -143,10 +153,10 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
-    otherOrganizationId = randomUUID();
-    userId = randomUUID();
-    hostId = randomUUID();
+    organizationId = newId();
+    otherOrganizationId = newId();
+    userId = newId();
+    hostId = newId();
     for (const [id, name] of [
       [organizationId, 'Acme'],
       [otherOrganizationId, 'Other'],
@@ -170,8 +180,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     otherProjectId = await insertProject(otherOrganizationId, 'atlas');
   });
 
-  async function insertProject(org: string, slug: string): Promise<string> {
-    const id = randomUUID();
+  async function insertProject(org: string, slug: string): Promise<ProjectId> {
+    const id = newId<ProjectId>();
     await dataSource.query(
       `INSERT INTO "project" ("id", "organizationId", "name", "slug") VALUES ($1, $2, $3, $4)`,
       [id, org, slug, slug],
@@ -222,8 +232,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   async function createAutomation(
     triggers: AutomationTriggerProps[],
     overrides: {
-      org?: string;
-      project?: string;
+      org?: OrganizationId;
+      project?: ProjectId;
       maxRunsPerHour?: number;
       now?: Date;
       where?: Partial<Pick<RevisionInput, 'place' | 'hostId' | 'agent'>>;
@@ -311,9 +321,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     session: { state?: string; turn?: string; costUsd?: string } = {},
   ): Promise<void> {
     const createdAt = Time.now().subtract(Duration.days(daysAgo)).toDate();
-    let sessionId: string | null = null;
+    let sessionId: SessionId | null = null;
     if (outcome === 'dispatched') {
-      sessionId = randomUUID();
+      sessionId = newId();
       await dataSource.query(
         `INSERT INTO "work_session"
            ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name", "slug",
@@ -595,7 +605,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       automation: AutomationEntity,
       runId: string,
       liveFor = Duration.days(1),
-      host: string | null = hostId,
+      host: HostId | null = hostId,
     ) => {
       const now = new Date();
       return runs.claimSlot({
@@ -651,7 +661,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
      * before the other was written.
      */
     const claimTogether = async (
-      claims: { automation: AutomationEntity; runId: string; host?: string | null }[],
+      claims: { automation: AutomationEntity; runId: string; host?: HostId | null }[],
     ): Promise<boolean[]> => {
       const holder = dataSource.createQueryRunner();
       await holder.startTransaction();
@@ -742,7 +752,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         waiting.push(claim(held, heldRun));
         await expect.poll(() => sessionsWaitingForALock(dataSource), { timeout: 10_000 }).toBe(1);
 
-        expect(await claim(other, otherRun, Duration.days(1), randomUUID())).toBe(true);
+        expect(await claim(other, otherRun, Duration.days(1), newId())).toBe(true);
         // On the host of the one held, it waits its turn, and finds both places taken.
         const next = await createAutomation([hourly(0)]);
         waiting.push(claim(next, await pendingRun(next)));
@@ -957,7 +967,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     const named = async (
       name: string,
       triggers: AutomationTriggerProps[],
-      overrides: { org?: string; project?: string; paused?: boolean } = {},
+      overrides: { org?: OrganizationId; project?: ProjectId; paused?: boolean } = {},
     ) => {
       const automation = await createAutomation(triggers, overrides);
       await dataSource.query(
@@ -1070,8 +1080,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   });
 
   describe('bot routines', () => {
-    async function insertBot(org = organizationId): Promise<string> {
-      const id = randomUUID();
+    async function insertBot(org = organizationId): Promise<BotId> {
+      const id = newId<BotId>();
       await dataSource.query(
         `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Ava')`,
         [id, org],
@@ -1141,6 +1151,23 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       );
       expect(ids(everyRoutine.items)).toContain(routine.id);
       expect(everyRoutine.items.every((automation) => automation.runTarget === 'bot')).toBe(true);
+    });
+
+    // Analytics' Automations chart. What breaks it: a routine's runs counted
+    // as a session automation's, or without the bot they are of.
+    it("counts a routine's runs as its bot's", async () => {
+      const { botId, routine } = await insertBotRoutine('Digest', 'List them.', 5);
+      await fireByHand(routine, new Date('2026-12-01T10:00:00Z'));
+
+      const counted = await runs.countsByDay(scope(), {
+        from: '2026-12-01',
+        to: '2026-12-01',
+        timeZone: 'UTC',
+      });
+
+      expect(counted.filter((row) => row.automationId === routine.id)).toEqual([
+        expect.objectContaining({ day: '2026-12-01', runTarget: 'bot', botId, runs: 1 }),
+      ]);
     });
 
     // The chat's panel asks for the two soonest: sorting in the browser needed
@@ -1311,7 +1338,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const resetAt = new Date('2026-12-01T10:00:00.000Z');
       const justAfter = new Date('2026-12-01T10:00:00.001Z');
       const issue = (
-        automationId: string,
+        automationId: AutomationId,
         hash: string,
         issuedVerified: boolean,
         issuedAt = resetAt,
@@ -1515,7 +1542,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           catchUp: true,
         }),
       ).toBe(1);
-      const runs: { automationId: string }[] = await dataSource.query(
+      const runs: { automationId: AutomationId }[] = await dataSource.query(
         `SELECT "automationId" FROM automation_run WHERE "organizationId" = $1`,
         [organizationId],
       );
@@ -1734,7 +1761,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const vendor = await createAutomation([hourly(0)], {
         where: { place: 'cursor', hostId: null, agent: 'cursor' },
       });
-      const claim = async (automation: AutomationEntity, host: string | null) => {
+      const claim = async (automation: AutomationEntity, host: HostId | null) => {
         await run(automation, 0, 'pending');
         const [pending]: { id: string }[] = await dataSource.query(
           `SELECT "id" FROM "automation_run" WHERE "automationId" = $1 AND "outcome" = 'pending'`,
@@ -1907,7 +1934,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       // A session that started all the same is not lost to the skip.
       const other = await createAutomation([hourly(0)]);
       await run(other, 0, 'dispatched');
-      const [[{ sessionId }]]: [{ sessionId: string }[]] = await dataSource.query(
+      const [[{ sessionId }]]: [{ sessionId: SessionId }[]] = await dataSource.query(
         `DELETE FROM "automation_run" WHERE "automationId" = $1 RETURNING "sessionId"`,
         [other.id],
       );

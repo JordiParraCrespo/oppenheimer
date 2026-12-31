@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { TranscriptPageMessage } from '@oppenheimer/shared/protocol';
 
 /** One page as its runner read it (`transcript.page` without its envelope). */
@@ -31,8 +32,8 @@ export type SessionTranscriptOutcome =
  */
 export interface SessionTranscriptPort {
   read(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     request: HostTranscriptRequest,
   ): Promise<SessionTranscriptOutcome>;
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { botFormSpecSchema } from '@oppenheimer/shared';
+import { botFormSpecSchema, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -78,8 +78,8 @@ describe('bot ledger (integration)', () => {
   let goals: BotGoalRepository;
   let usage: BotUsageRepository;
   let ledger: BotLedgerRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();

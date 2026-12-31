@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID, DomainEvent } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
@@ -15,17 +16,20 @@ export interface SlackAccountRepositoryPort {
   /** One page of them, only one bot's when `botId` names it, and how many there are in all. */
   findOwnPage(
     scope: AccessScope,
-    filter: { botId?: string },
+    filter: { botId?: BotId },
     page: ListPageRequest,
   ): Promise<ListPage<SlackAccountEntity>>;
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<SlackAccountEntity>>;
   /** The caller's own app for one of their bots. */
-  findOwnByBot(scope: AccessScope, botId: string): Promise<Option<SlackAccountEntity>>;
+  findOwnByBot(scope: AccessScope, botId: BotId): Promise<Option<SlackAccountEntity>>;
   /** A bot's app, whoever's: for the events Slack sends it. */
-  findByBotForSystem(botId: string): Promise<Option<SlackAccountEntity>>;
+  findByBotForSystem(botId: BotId): Promise<Option<SlackAccountEntity>>;
   /** An app by its id, whoever's: for the answer its owner's bot owes them. */
-  findByIdForSystem(organizationId: string, id: string): Promise<Option<SlackAccountEntity>>;
+  findByIdForSystem(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<Option<SlackAccountEntity>>;
   /**
    * Inserts a new app, or writes new credentials over the bot's one, which
    * keeps its id and becomes the caller's. As the row has them, its owner stays

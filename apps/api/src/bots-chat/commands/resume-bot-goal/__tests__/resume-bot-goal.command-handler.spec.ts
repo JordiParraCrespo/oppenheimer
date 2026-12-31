@@ -7,7 +7,9 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
@@ -19,11 +21,11 @@ import { BotGoalEntity, type BotGoalProps } from '../../../domain/follow-ups/bot
 import { ResumeBotGoalCommand } from '../resume-bot-goal.command';
 import { ResumeBotGoalCommandHandler } from '../resume-bot-goal.command-handler';
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'glm' as const,
   model: 'glm-5.3',
   effort: null,
@@ -33,8 +35,8 @@ function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({
     id: 'goal-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Triage the bugs',
       limit: null,
@@ -70,7 +72,7 @@ function setup(stored: BotGoalEntity | null, owned = true) {
     botGoalRepositoryFake(goals),
     botGoalResolverFake(goalsOf),
   );
-  const run = () => handler.execute(new ResumeBotGoalCommand({ scope, botId: 'bot-1' }));
+  const run = () => handler.execute(new ResumeBotGoalCommand({ scope, botId: testId('bot-1') }));
   return { lookup, goalsOf, run };
 }
 

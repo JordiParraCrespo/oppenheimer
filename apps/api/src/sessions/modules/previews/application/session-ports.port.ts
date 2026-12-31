@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { PortListingMessage } from '@oppenheimer/shared/protocol';
 
 /** One port a session's processes listen on, as its runner listed it. */
@@ -22,5 +23,5 @@ export type SessionPortsOutcome =
  * waits for the runner's answer, and nothing is cached.
  */
 export interface SessionPortsPort {
-  list(hostId: string, sessionId: string): Promise<SessionPortsOutcome>;
+  list(hostId: HostId, sessionId: SessionId): Promise<SessionPortsOutcome>;
 }

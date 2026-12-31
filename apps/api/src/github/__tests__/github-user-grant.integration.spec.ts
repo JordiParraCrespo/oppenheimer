@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { GithubUserGrantOrmEntity } from '../database/github-user-grant.orm-entity';
 import { GithubUserGrantRepository } from '../database/github-user-grant.repository';
@@ -32,8 +34,8 @@ describe('GitHub user grants (integration)', () => {
 
   const EXPIRES = new Date('2026-12-24T18:00:00Z');
 
-  async function person(): Promise<string> {
-    const id = randomUUID();
+  async function person(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -42,7 +44,7 @@ describe('GitHub user grants (integration)', () => {
     return id;
   }
 
-  const grant = (userId: string, token: string): GithubUserGrantRecord => ({
+  const grant = (userId: UserId, token: string): GithubUserGrantRecord => ({
     userId,
     githubUserId: 583231,
     login: 'ana-dev',
@@ -89,8 +91,8 @@ describe('GitHub user grants (integration)', () => {
   it('drops the grant it read, and nobody else’s', async () => {
     const [ana, ben] = [await person(), await person()];
     // The same sealed bytes: only the person tells the rows apart.
-    await grants.upsert(grant(ana, 'same'));
-    await grants.upsert(grant(ben, 'same'));
+    await grants.upsert(grant(testId(ana), 'same'));
+    await grants.upsert(grant(testId(ben), 'same'));
 
     await grants.replace(grant(ben, 'same'), grant(ben, 'refreshed'));
     await grants.drop(grant(ana, 'same'));

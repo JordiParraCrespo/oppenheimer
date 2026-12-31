@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock, Duration } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import {
   BOT_CHAT_STATE_REPOSITORY,
@@ -62,7 +62,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     private readonly clock: Clock,
   ) {}
 
-  async findState(organizationId: string, botId: string): Promise<DreamState> {
+  async findState(organizationId: OrganizationId, botId: BotId): Promise<DreamState> {
     const [row]: (DreamRow & { pending: boolean })[] = await this.dataSource.query(
       `SELECT ${DREAM_COLUMNS},
               coalesce("requestedAt" > now() - interval '${PENDING_FOR}', false) AS pending
@@ -72,7 +72,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     return { latest: row ? this.mapper.toDomain(row) : null, pending: row?.pending ?? false };
   }
 
-  async weigh(organizationId: string, botId: string): Promise<DreamWeight> {
+  async weigh(organizationId: OrganizationId, botId: BotId): Promise<DreamWeight> {
     const [row]: { rewritable: number; writesSince: number; lastDreamAt: Date | null }[] =
       await this.dataSource.query(
         `SELECT count(f.id) FILTER (WHERE f.source = 'bot')::int AS rewritable,
@@ -114,7 +114,11 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     });
   }
 
-  async undo(organizationId: string, botId: string, max: number): Promise<StoredDream | null> {
+  async undo(
+    organizationId: OrganizationId,
+    botId: BotId,
+    max: number,
+  ): Promise<StoredDream | null> {
     return this.outbox.transaction(async (manager) => {
       if (!(await this.lockBot(manager, organizationId, botId))) return null;
       const [row]: DreamRow[] = await manager.query(
@@ -138,8 +142,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   }
 
   async stageDream(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     intervalMs: number,
     correlationId: string | null,
   ): Promise<boolean> {
@@ -160,7 +164,11 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     });
   }
 
-  isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean> {
+  isCurationDue(
+    organizationId: OrganizationId,
+    botId: BotId,
+    intervalMs: number,
+  ): Promise<boolean> {
     return this.chatState.isCurationDue(
       this.dataSource.manager,
       { organizationId, botId },
@@ -169,8 +177,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   }
 
   async stageCuration(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     timing: { intervalMs: number; delayMs: number },
     correlationId: string | null,
   ): Promise<boolean> {
@@ -195,8 +203,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
   }
 
   async requestDream(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     correlationId: string | null,
   ): Promise<void> {
     await this.outbox.transaction(async (manager) => {
@@ -211,7 +219,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     });
   }
 
-  async settle(organizationId: string, botId: string): Promise<void> {
+  async settle(organizationId: OrganizationId, botId: BotId): Promise<void> {
     await this.dataSource.query(
       `UPDATE bot_memory_dream SET "requestedAt" = NULL, "updatedAt" = now()
         WHERE "organizationId" = $1 AND "botId" = $2 AND "requestedAt" IS NOT NULL`,
@@ -221,8 +229,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
 
   private stageJob(
     manager: EntityManager,
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     force: boolean,
     correlationId: string | null,
   ): Promise<void> {
@@ -246,8 +254,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
    */
   private lockFacts(
     manager: EntityManager,
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
   ): Promise<{ id: string; updatedAt: Date; source: string }[]> {
     return manager.query(
       `SELECT id, "updatedAt", source FROM bot_memory_fact
@@ -295,8 +303,8 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
 
   private async lockBot(
     manager: EntityManager,
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
   ): Promise<boolean> {
     const locked: unknown[] = await manager.query(
       `SELECT id FROM bot WHERE "organizationId" = $1 AND id = $2 FOR NO KEY UPDATE`,

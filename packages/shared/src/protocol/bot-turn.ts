@@ -202,7 +202,7 @@ export const BOT_HOME_SETTINGS_FILES = ['SOUL.md', 'INSTRUCTIONS.md'] as const;
  */
 export const botHomeBackupSchema = z.object({
   type: z.literal('bot.home.backup'),
-  bot: wireUuid(),
+  bot: wireUuid().brand<'BotId'>(),
   /** The commit the backup is of, as the home's git names it. */
   commit: z.string().regex(/^[0-9a-f]{7,64}$/),
   /** The commit's message: `turn <id>` or `settings <id>`. */
@@ -235,7 +235,7 @@ export const botHomeWriteSchema = z.object({
   commandId: commandIdSchema,
   home: botHomeSlug(),
   /** The bot whose home it is, named in the backup that follows. */
-  bot: wireUuid(),
+  bot: wireUuid().brand<'BotId'>(),
   file: z.enum(BOT_HOME_SETTINGS_FILES),
   content: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
   /** What the file should hold now; a missing file holds the empty text. */
@@ -372,7 +372,7 @@ export const BOT_JOB_LOG_TAIL_MAX_CHARS = 4_096;
  */
 export const botJobEndedSchema = z.object({
   type: z.literal('bot.job.ended'),
-  bot: wireUuid(),
+  bot: wireUuid().brand<'BotId'>(),
   /** The turn that started it, or null for one started outside a turn. */
   turn: wireUuid().nullable(),
   job: z.object({

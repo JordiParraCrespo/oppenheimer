@@ -1,4 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A loop's run came due. What breaks this: a job
  * for a run that was already queued, or moved by the bot, queuing a second
@@ -8,8 +7,10 @@ import { Duration, Time } from '@oppenheimer/backend-core';
  * `enqueueLoopRun`). Whether a busy bot skips is the repository's, under its
  * lock (the integration suite).
  */
-
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botStreamFake,
@@ -25,9 +26,9 @@ import { RunBotLoopCommand } from '../run-bot-loop.command';
 import { RunBotLoopCommandHandler } from '../run-bot-loop.command-handler';
 
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -42,8 +43,8 @@ function loop(
   return BotLoopEntity.create({
     id: 'loop-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'check the deploy',
       intervalMinutes: 5,

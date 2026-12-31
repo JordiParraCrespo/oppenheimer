@@ -1,5 +1,7 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { AutomationId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import {
@@ -56,20 +58,20 @@ function github(): AutomationTriggerProps {
 
 function automation(triggers: AutomationTriggerProps[] = [daily()], active = true) {
   return AutomationEntity.createNew({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    ownerUserId: 'user-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    ownerUserId: testId('user-1'),
     name: '  Nightly audit ',
     revision: {
       place: 'host',
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       model: 'claude-sonnet-5',
       permission: 'auto',
       effort: null,
       prompt: 'Audit the manifests.',
       repositories,
-      createdByUserId: 'user-1',
+      createdByUserId: testId('user-1'),
     },
     triggers,
     active,
@@ -105,9 +107,9 @@ describe('the automation aggregate', () => {
     const entity = automation();
     entity.change({ name: 'Renamed', triggers: [daily(6)] }, now);
     expect(entity.revision.number).toBe(1);
-    entity.reviseSession({ revision: { prompt: 'Audit the manifests.' } }, 'user-2', now);
+    entity.reviseSession({ revision: { prompt: 'Audit the manifests.' } }, testId('user-2'), now);
     expect(entity.revision.number).toBe(1); // unchanged value, no revision
-    entity.reviseSession({ revision: { prompt: 'Audit and bump.' } }, 'user-2', now);
+    entity.reviseSession({ revision: { prompt: 'Audit and bump.' } }, testId('user-2'), now);
     expect(entity.revision).toMatchObject({
       number: 2,
       prompt: 'Audit and bump.',
@@ -121,16 +123,16 @@ describe('the automation aggregate', () => {
     const entity = automation();
     entity.reviseSession(
       { revision: { agent: 'codex', model: 'gpt-5.6-sol', effort: 'ultra' } },
-      'user-2',
+      testId('user-2'),
       now,
     );
     expect(sessionRevisionOf(entity).effort).toBe('ultra');
     // Luna has no `ultra`, and the edit names only the model.
-    entity.reviseSession({ revision: { model: 'gpt-5.6-luna' } }, 'user-2', now);
+    entity.reviseSession({ revision: { model: 'gpt-5.6-luna' } }, testId('user-2'), now);
     expect(entity.revision).toMatchObject({ model: 'gpt-5.6-luna', effort: null });
     entity.reviseSession(
       { revision: { agent: 'claude-code', model: 'claude-haiku-4-5', effort: 'high' } },
-      'user-2',
+      testId('user-2'),
       now,
     );
     expect(sessionRevisionOf(entity).effort).toBeNull();
@@ -271,9 +273,9 @@ describe('the guards', () => {
 describe('a bot routine', () => {
   const routine = () =>
     AutomationEntity.createRoutine({
-      organizationId: 'org-1',
-      ownerUserId: 'user-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      ownerUserId: testId('user-1'),
+      botId: testId('bot-1'),
       name: ' Morning PR digest ',
       prompt: 'List the open pull requests.',
       triggers: [daily()],
@@ -296,8 +298,8 @@ describe('a bot routine', () => {
       number: 1,
       prompt: 'List the open pull requests.',
     });
-    expect(entity.isRoutineOf('bot-1')).toBe(true);
-    expect(entity.isRoutineOf('bot-2')).toBe(false);
+    expect(entity.isRoutineOf(testId('bot-1'))).toBe(true);
+    expect(entity.isRoutineOf(testId('bot-2'))).toBe(false);
     expect(entity.nextRunAt()).not.toBeNull();
   });
 
@@ -305,7 +307,7 @@ describe('a bot routine', () => {
     const entity = routine();
     entity.reviseRoutine(
       { prompt: 'List them, oldest first.', credentialScopes: ['automations:read'] },
-      'user-2',
+      testId('user-2'),
       now,
     );
     expect(entity.revision).toMatchObject({
@@ -314,7 +316,7 @@ describe('a bot routine', () => {
       prompt: 'List them, oldest first.',
     });
     expect(entity.target).toMatchObject({ credentialScopes: ['automations:read'] });
-    entity.reviseRoutine({ prompt: 'List them, oldest first.' }, 'user-2', now);
+    entity.reviseRoutine({ prompt: 'List them, oldest first.' }, testId('user-2'), now);
     expect(entity.revision.number).toBe(2);
   });
 
@@ -333,7 +335,7 @@ describe('a bot routine', () => {
 
     entity.clearEvents();
     entity.change({ name: 'Morning PR digest' }, now);
-    entity.reviseRoutine({ prompt: 'List the open pull requests.' }, 'user-2', now);
+    entity.reviseRoutine({ prompt: 'List the open pull requests.' }, testId('user-2'), now);
     entity.pause('bot_provider_missing', now);
     expect(activities(entity)).toEqual([
       ['paused', 'bot-1', 'Morning PR digest', 'bot_provider_missing'],
@@ -341,7 +343,7 @@ describe('a bot routine', () => {
 
     entity.clearEvents();
     entity.change({ name: 'Evening digest', triggers: [daily(18)] }, now);
-    entity.reviseRoutine({ prompt: 'List them.' }, 'user-2', now);
+    entity.reviseRoutine({ prompt: 'List them.' }, testId('user-2'), now);
     entity.resume(now);
     entity.delete(now);
     expect(activities(entity).map(([activity]) => activity)).toEqual([
@@ -358,9 +360,9 @@ describe('a bot routine', () => {
 
   it('refuses a session edit on a routine, and a routine edit on a session automation', () => {
     expect(() =>
-      routine().reviseSession({ revision: { hostId: 'host-9' } }, 'user-2', now),
+      routine().reviseSession({ revision: { hostId: testId('host-9') } }, testId('user-2'), now),
     ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
-    expect(() => automation().reviseRoutine({ prompt: 'x' }, 'user-2', now)).toThrow(
+    expect(() => automation().reviseRoutine({ prompt: 'x' }, testId('user-2'), now)).toThrow(
       expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),
     );
   });
@@ -368,8 +370,8 @@ describe('a bot routine', () => {
 
 describe('the run', () => {
   const props = {
-    organizationId: 'org-1',
-    automationId: 'a-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    automationId: testId<AutomationId>('a-1'),
     revisionId: 'r-1',
     triggerId: null,
     cause: 'manual' as const,
@@ -377,7 +379,7 @@ describe('the run', () => {
     causeSummary: { label: 'Manual run', text: '', eventType: 'manual' },
     inboundEventId: null,
     scheduledFor: null,
-    requestedByUserId: 'user-1',
+    requestedByUserId: testId<UserId>('user-1'),
   };
 
   it('is pending until the dispatcher decides, and records the revision that ran', () => {
@@ -386,7 +388,7 @@ describe('the run', () => {
     expect(run).toMatchObject({ createdAt: now, updatedAt: now });
     run.defer(Time.fromDate(now).add(Duration.minutes(1)).toDate(), now);
     expect(run.attempts).toBe(1);
-    run.dispatched({ kind: 'session', sessionId: 'session-1' }, 'r-2', now);
+    run.dispatched({ kind: 'session', sessionId: testId('session-1') }, 'r-2', now);
     expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1', revisionId: 'r-2' });
     expect(() => run.skip('paused', now)).toThrow(
       expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }),

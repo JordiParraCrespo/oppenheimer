@@ -1,5 +1,7 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Not } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake } from '../../../__tests__/store-fakes.spec-support';
 import { sessionSelectionRepositoryFake } from '../../../auth/__tests__/auth-ports.spec-support';
@@ -7,7 +9,7 @@ import { accessGrantRepositoryFake } from '../../../authz/__tests__/authz-ports.
 import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
 import { OrganizationAccessRepository } from '../organization-access.repository';
 
-function repositoryWith(fallback: { organizationId: string } | null) {
+function repositoryWith(fallback: { organizationId: OrganizationId } | null) {
   const manager = entityManagerFake({
     findOne: vi.fn().mockResolvedValue(fallback),
   });
@@ -32,7 +34,7 @@ describe('OrganizationAccessRepository.revokeFor', () => {
   it('takes the roles, grants and session selection in one transaction', async () => {
     const { repository, manager, outbox, userRoles, grants, sessions } = repositoryWith(null);
 
-    await repository.revokeFor('u1', 'org1');
+    await repository.revokeFor(testId('u1'), testId('org1'));
 
     expect(outbox.transaction).toHaveBeenCalledOnce();
     // Each module writes its own table, on this transaction's manager.
@@ -47,7 +49,7 @@ describe('OrganizationAccessRepository.revokeFor', () => {
   it('stages the ended membership on the outbox, in the same transaction', async () => {
     const { repository, manager, outbox } = repositoryWith(null);
 
-    await repository.revokeFor('u1', 'org1');
+    await repository.revokeFor(testId('u1'), testId('org1'));
 
     expect(outbox.stageEvents).toHaveBeenCalledWith(manager, [
       expect.objectContaining({ aggregateId: 'org1', userId: 'u1' }),
@@ -58,9 +60,11 @@ describe('OrganizationAccessRepository.revokeFor', () => {
   });
 
   it('moves a session to the organization joined first, never the one being left', async () => {
-    const { repository, manager, sessions } = repositoryWith({ organizationId: 'org-first' });
+    const { repository, manager, sessions } = repositoryWith({
+      organizationId: testId('org-first'),
+    });
 
-    await repository.revokeFor('u1', 'org1');
+    await repository.revokeFor(testId('u1'), testId('org1'));
 
     expect(manager.findOne).toHaveBeenCalledWith(expect.anything(), {
       // Excluded by id, not by trusting Better Auth's delete to have landed.

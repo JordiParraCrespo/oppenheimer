@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, PermissionDefinition } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { CreateRoleCommand } from '../commands/create-role/create-role.command';
@@ -33,7 +33,7 @@ describe('writes to a role (integration)', () => {
   const MANAGE_ALL: PermissionDefinition = { action: 'manage', subject: 'all' };
 
   let writes: InterleavedWrites;
-  let organizationId: string;
+  let organizationId: OrganizationId;
   let roleId: string;
 
   beforeAll(async () => {
@@ -45,7 +45,7 @@ describe('writes to a role (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await writes.rival.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId}`],
@@ -84,7 +84,10 @@ describe('writes to a role (integration)', () => {
       assertCanCreateGlobal: async () => undefined,
     });
     return {
-      create: (name: string, scope: { organizationId: string | null } = { organizationId }) =>
+      create: (
+        name: string,
+        scope: { organizationId: OrganizationId | null } = { organizationId },
+      ) =>
         new CreateRoleCommandHandler(roles, everyone).execute(
           new CreateRoleCommand({
             name,
@@ -118,7 +121,7 @@ describe('writes to a role (integration)', () => {
 
   // Breaks when the write goes by id alone: a caller handed the wrong scope
   // would change or remove another organization's role.
-  it.each([null, randomUUID()])(
+  it.each([null, newId<OrganizationId>()])(
     'touches no role outside the scope it is handed (%s)',
     async (elsewhere) => {
       const roles = new RoleRepository(

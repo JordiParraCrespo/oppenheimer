@@ -1,8 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 export class MintPairingTokenCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   /** Scopes the lookup of the token being replaced to the caller's own. */
   readonly scope: AccessScope;
   readonly name: string;

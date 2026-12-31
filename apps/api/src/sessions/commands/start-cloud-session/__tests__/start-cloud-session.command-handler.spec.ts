@@ -1,6 +1,8 @@
 import { AppError, systemClock } from '@oppenheimer/backend-core';
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
@@ -25,8 +27,8 @@ import { StartCloudSessionCommandHandler } from '../start-cloud-session.command-
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -34,14 +36,14 @@ const SCOPE = {
 
 const INPUT = {
   provider: 'cursor' as const,
-  projectId: 'project-1',
+  projectId: testId<ProjectId>('project-1'),
   checkout: { installationId: 'installation-1', githubRepoId: 42 },
   prompt: 'Fix the login redirect loop',
   model: 'grok-4.7',
 };
 
 const project = ProjectEntity.createNew({
-  organizationId: 'org-acme',
+  organizationId: testId('org-acme'),
   name: 'api',
   slug: 'api',
   repositories: [],
@@ -71,7 +73,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
 const command = (idempotencyKey: string | null = null) =>
   new StartCloudSessionCommand({
     scope: SCOPE,
-    userId: 'user-1',
+    userId: testId('user-1'),
     input: INPUT,
     idempotencyKey,
     origin: 'person',
@@ -120,7 +122,7 @@ describe('StartCloudSessionCommandHandler', () => {
   });
 
   it('answers a retry with the session it already started, without asking the vendor again', async () => {
-    const existing = storedSession('session-1', { hostId: null, place: 'cloud' });
+    const existing = storedSession(testId('session-1'), { hostId: null, place: 'cloud' });
     const { handler, runs, sessions } = setup(vi.fn(), existing);
 
     await expect(handler.execute(command('key-1'))).resolves.toEqual({
@@ -154,7 +156,7 @@ describe('StartCloudSessionCommandHandler', () => {
     const { handler, runs, sessions } = setup(vi.fn());
     const recovery = new StartCloudSessionCommand({
       scope: SCOPE,
-      userId: 'user-1',
+      userId: testId('user-1'),
       input: INPUT,
       idempotencyKey: 'automation-run:1',
       origin: 'automation',
@@ -184,7 +186,7 @@ describe('StartCloudSessionCommandHandler', () => {
     for (const prompt of ['Do it', 'Do it differently']) {
       const attempt = new StartCloudSessionCommand({
         scope: SCOPE,
-        userId: 'user-1',
+        userId: testId('user-1'),
         input: { ...INPUT, prompt },
         idempotencyKey: 'automation-run:1',
         origin: 'automation',
@@ -207,7 +209,7 @@ describe('StartCloudSessionCommandHandler', () => {
         handler.execute(
           new StartCloudSessionCommand({
             scope: SCOPE,
-            userId: 'user-1',
+            userId: testId('user-1'),
             input: INPUT,
             idempotencyKey: 'key-1',
             origin,

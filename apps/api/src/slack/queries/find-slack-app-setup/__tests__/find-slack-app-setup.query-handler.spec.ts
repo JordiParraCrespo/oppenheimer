@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
@@ -15,14 +15,14 @@ import { FindSlackAppSetupQueryHandler } from '../find-slack-app-setup.query-han
  * by a server that cannot keep its token.
  */
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: newId(),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 const bot = BotEntity.createNew({
-  organizationId: randomUUID(),
+  organizationId: newId(),
   createdByUserId: scope.userId,
   name: 'Juno',
   description: '',

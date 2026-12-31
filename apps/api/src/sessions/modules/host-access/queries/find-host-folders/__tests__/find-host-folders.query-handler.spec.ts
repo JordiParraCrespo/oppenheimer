@@ -1,5 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import type { HostAccessPort } from '../../../../../../hosts/application/access/host-access.port';
 import { recentFoldersFake } from '../../../../../__tests__/sessions-ports.spec-support';
 import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
@@ -19,8 +21,8 @@ import {
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -46,7 +48,12 @@ function harness(outcome: HostFoldersOutcome) {
 }
 
 const query = (path?: string) =>
-  new FindHostFoldersQuery({ scope: SCOPE, userId: 'user-1', hostId: 'host-1', path });
+  new FindHostFoldersQuery({
+    scope: SCOPE,
+    userId: testId('user-1'),
+    hostId: testId('host-1'),
+    path,
+  });
 
 describe('FindHostFoldersQueryHandler', () => {
   it('answers the runner’s listing and the caller’s own recent folders on that host', async () => {

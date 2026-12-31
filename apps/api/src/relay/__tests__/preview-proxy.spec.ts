@@ -16,10 +16,12 @@ import { connect, type Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
@@ -37,7 +39,7 @@ import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
 
 const BASE = 'http://preview.localhost:3011';
 const CONSOLE = 'http://localhost:3000';
-const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const SESSION = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 const SECRET = 'a-secret-for-the-preview-cookie';
 
 /** A link whose port attachments are real TCP connections to this machine. */
@@ -46,7 +48,7 @@ function bridgeLink(): RunnerLink & { opened: number; drop(): void } {
   const sockets = new Map<number, Socket>();
   let next = 1;
   const link = {
-    hostId: 'host-1',
+    hostId: testId<HostId>('host-1'),
     runId: 'run-1',
     epoch: 1,
     capabilities: ['port.forward'] satisfies RunnerCapability[],
@@ -205,7 +207,7 @@ describe('preview proxy', () => {
     );
     vi.spyOn(attach, 'authorize').mockImplementation(async () =>
       allowed
-        ? { allowed: true, hostId: 'host-1' }
+        ? { allowed: true, hostId: testId('host-1') }
         : { allowed: false, reason: 'forbidden', code: 4403 },
     );
     gateway = new PreviewProxyGateway(
@@ -239,9 +241,9 @@ describe('preview proxy', () => {
     const ticket = `t-${Math.random().toString(36).slice(2)}`;
     tickets.set(ticket, {
       sessionId: SESSION,
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       window: 0,
-      userId: 'user-1',
+      userId: testId('user-1'),
       target: 'preview',
       port,
     });

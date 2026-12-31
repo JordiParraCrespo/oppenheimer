@@ -1,5 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   botConversationSummaryRepositoryFake,
   botMessageRepositoryFake,
@@ -48,9 +49,9 @@ function setup(
     botConversationSummaryRepositoryFake(summaries),
   );
   const turn = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'user-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('user-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -83,8 +84,8 @@ describe('BotSummaryTriggerPolicy', () => {
 
   it('reads only what the summary does not cover', async () => {
     const summary = BotConversationSummaryEntity.first({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       content: 'Earlier.',
       through: { id: 'm-cut', createdAt: new Date('2026-10-01T00:00:00Z') },
     });

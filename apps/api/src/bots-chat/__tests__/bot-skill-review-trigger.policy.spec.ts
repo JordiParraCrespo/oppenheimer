@@ -1,5 +1,6 @@
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { botRepositoryFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotSkillReviewTriggerPolicy } from '../application/skills/bot-skill-review-trigger.policy';
 import { BotTurnEntity, type BotTurnProps } from '../domain/turns/bot-turn.entity';
@@ -13,7 +14,7 @@ import { sentTurn } from './bot-rows.spec-support';
  * after the turns its owner was in, so the bot never learns from them.
  */
 describe('BotSkillReviewTriggerPolicy', () => {
-  const { turn } = sentTurn(botOf(), 'user-1', 'Not like that: squash them');
+  const { turn } = sentTurn(botOf(), testId('user-1'), 'Not like that: squash them');
 
   async function isReviewed(props: Partial<BotTurnProps>, learnAutomatically = true) {
     const reviews = botSkillReviewsFake({ stage: async () => undefined });

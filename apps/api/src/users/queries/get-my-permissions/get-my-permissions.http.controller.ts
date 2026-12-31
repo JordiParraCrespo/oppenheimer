@@ -2,7 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import type { PermissionDefinition, UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -32,7 +32,7 @@ export class GetMyPermissionsHttpController {
   @ApiResponse({ status: 200, type: MyPermissionsResponseDto })
   async permissions(
     @Req() request: ScopedRequest,
-    @CurrentUser() user: { id: string; role?: string },
+    @CurrentUser() user: { id: UserId; role?: string },
   ): Promise<MyPermissionsResponseDto> {
     const permissions = await this.queryBus.execute<GetMyPermissionsQuery, PermissionDefinition[]>(
       new GetMyPermissionsQuery({

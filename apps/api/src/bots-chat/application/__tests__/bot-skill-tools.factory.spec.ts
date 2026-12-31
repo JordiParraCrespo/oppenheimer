@@ -5,7 +5,9 @@ import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_MAX,
+  type BotId,
 } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { botSkillRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
@@ -32,11 +34,11 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * The commands are the bots module's specs; the patch rule's whole table is
  * `bot-skill-learning.policy.spec.ts`.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const BOT_ID = '11111111-1111-4111-8111-111111111111';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const BOT_ID = testId<BotId>('11111111-1111-4111-8111-111111111111');
 const context: BotToolContext = {
   owner,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   botId: BOT_ID,
   conversationId: BOT_ID,
   turnId: 'turn-1',
@@ -56,13 +58,13 @@ function skill(
   writtenBy: 'user' | 'bot' = 'user',
 ) {
   return BotSkillEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     botId: BOT_ID,
     name,
     description: `Does ${name}.`,
     body: `Steps for ${name}.`,
     ...invocable,
-    actor: writtenBy === 'bot' ? { kind: 'bot' } : { kind: 'user', userId: 'owner-1' },
+    actor: writtenBy === 'bot' ? { kind: 'bot' } : { kind: 'user', userId: testId('owner-1') },
   });
 }
 
@@ -131,12 +133,12 @@ describe('BotSkillToolsFactory', () => {
 
   it('hands back a skill of the longest body allowed whole, never cut to fit a tool answer', async () => {
     const long = BotSkillEntity.createNew({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       botId: BOT_ID,
       name: 'a'.repeat(BOT_SKILL_NAME_MAX),
       description: 'd'.repeat(BOT_SKILL_DESCRIPTION_MAX),
       body: `start ${'x'.repeat(BOT_SKILL_BODY_MAX - 10)} end`,
-      actor: { kind: 'user', userId: 'owner-1' },
+      actor: { kind: 'user', userId: testId('owner-1') },
     });
     const { call } = setup([long]);
     const result = await call('use_skill', { name: long.name });

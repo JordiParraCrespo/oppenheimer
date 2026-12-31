@@ -17,7 +17,7 @@ function hitEnvelope(node, file) {
 
 export default {
   rule: '.agents/rules/nestjs-architecture.md#CQRS command/query handlers',
-  fix: 'Return the id (`Promise<AggregateID>`) and have the controller dispatch the query that reads it back, as `bots/commands/create-bot/` does.',
+  fix: 'Return the id (`Promise<AggregateID>`, or `Promise<BotId>` where it has a type) and have the controller dispatch the query that reads it back, as `bots/commands/create-bot/` does.',
   reads: (path) => isApi(path) && /\/commands\/.*\.command(-handler)?\.ts$/.test(path),
   on: {
     MethodDeclaration(node, file) {

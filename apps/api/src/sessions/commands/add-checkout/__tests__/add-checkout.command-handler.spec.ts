@@ -1,6 +1,7 @@
-import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
+import { MAX_SESSION_CHECKOUTS, type OrganizationId, type UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
@@ -23,15 +24,15 @@ import { AddCheckoutCommandHandler } from '../add-checkout.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 
 const PROJECT = ProjectEntity.createNew({
-  organizationId: 'org-acme',
+  organizationId: testId('org-acme'),
   name: 'xrp',
   slug: 'xrp',
   repositories: [],
@@ -39,7 +40,7 @@ const PROJECT = ProjectEntity.createNew({
 
 function checkoutOf(work: WorkSessionEntity, index: number) {
   return SessionCheckoutEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     sessionId: work.id,
     installationId: 'installation-1',
     githubRepoId: String(42 + index),
@@ -52,10 +53,10 @@ function checkoutOf(work: WorkSessionEntity, index: number) {
 
 function sessionWithRepositories(count: number) {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });

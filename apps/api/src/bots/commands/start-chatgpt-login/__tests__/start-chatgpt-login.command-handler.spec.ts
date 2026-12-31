@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { NOW } from '../../../__tests__/bot-clock.spec-support';
 import { chatgptAuthFake, providerKeySealerFake } from '../../../__tests__/bots-ports.spec-support';
 import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
@@ -40,7 +40,7 @@ describe('StartChatgptLoginCommandHandler', () => {
       clock,
     );
 
-    const scope = emptyScope(randomUUID(), randomUUID());
+    const scope = emptyScope(newId(), newId());
     const login = await handler.execute(new StartChatgptLoginCommand({ scope }));
 
     expect(login.expiresAt).toBe('2026-12-02T10:15:08.000Z');

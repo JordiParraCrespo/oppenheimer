@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { GithubAccessResolver } from '../application/credentials/github-access.resolver';
 import { GithubTokenResolver } from '../application/credentials/github-token.resolver';
 import { DisconnectInstallationCommand } from '../commands/disconnect-installation/disconnect-installation.command';
@@ -36,7 +37,7 @@ const NOW = new Date('2026-10-26T12:00:00.000Z');
 const A_MINUTE_LATER = new Date('2026-10-26T12:01:00.000Z');
 const TOKEN: GithubTokenRecord = {
   id: 'token-1',
-  userId: 'ana',
+  userId: testId('ana'),
   label: 'billing',
   kind: 'fine_grained',
   githubUserId: 583231,
@@ -59,7 +60,7 @@ const TOKEN: GithubTokenRecord = {
   refusedAt: null,
   createdAt: new Date('2026-10-01T00:00:00.000Z'),
 };
-const scope = emptyScope('ana', 'org-1');
+const scope = emptyScope(testId('ana'), testId('org-1'));
 
 function setup(at: Date) {
   const clock = new FakeClock(Time.fromDate(at));
@@ -95,11 +96,11 @@ describe('a token of the person’s own that is about to lapse', () => {
       tokens,
       new GithubTokenResponseMapper(),
       clock,
-    ).execute(new FindGithubTokenReadsQuery({ userId: 'ana' }));
+    ).execute(new FindGithubTokenReadsQuery({ userId: testId('ana') }));
     expect(reads.map((read) => read.tokenId)).toEqual([tokenId]);
 
     const page = await new FindGithubTokenReadsPageQueryHandler(tokens, clock).execute(
-      new FindGithubTokenReadsPageQuery({ userId: 'ana' }),
+      new FindGithubTokenReadsPageQuery({ userId: testId('ana') }),
     );
     expect(page.items.map((read) => read.tokenId)).toEqual([tokenId]);
 
@@ -107,11 +108,11 @@ describe('a token of the person’s own that is about to lapse', () => {
       tokens,
       new GithubTokenResponseMapper(),
       clock,
-    ).execute(new FindGithubTokenQuery({ userId: 'ana', tokenId: TOKEN.id }));
+    ).execute(new FindGithubTokenQuery({ userId: testId('ana'), tokenId: TOKEN.id }));
     expect(one.usable).toBe(tokenId !== null);
 
     const own = await new FindGithubTokensPageQueryHandler(tokens, clock).execute(
-      new FindGithubTokensPageQuery({ userId: 'ana', page: { limit: 20 } }),
+      new FindGithubTokensPageQuery({ userId: testId('ana'), page: { limit: 20 } }),
     );
     expect(own.items.map((token) => token.usable)).toEqual([tokenId !== null]);
   });
@@ -134,12 +135,12 @@ describe('disconnecting an installation', () => {
   it('dates it, and its row, by the instant it was given up', async () => {
     const installation = GithubInstallationEntity.connect(
       {
-        organizationId: 'org-1',
+        organizationId: testId('org-1'),
         githubInstallationId: 45678901,
         accountLogin: 'acme-labs',
         accountType: 'Organization',
         repositorySelection: 'all',
-        installedByUserId: 'ana',
+        installedByUserId: testId('ana'),
         suspendedAt: null,
       },
       new Date('2026-09-01T00:00:00.000Z'),

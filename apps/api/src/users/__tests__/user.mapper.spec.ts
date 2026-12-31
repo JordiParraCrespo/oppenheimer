@@ -1,5 +1,6 @@
 import { Paginated } from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { UserMapper } from '../database/user.mapper';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserEntity } from '../domain/user.entity';
@@ -12,7 +13,7 @@ function makeUser(
   ban: { banned: boolean; banExpires: Date | null } = { banned: false, banExpires: null },
 ): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName,

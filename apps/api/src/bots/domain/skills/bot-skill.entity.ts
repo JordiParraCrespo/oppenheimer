@@ -12,12 +12,14 @@ import {
   BOT_SKILL_NAME_PATTERN,
   BOT_SKILL_RESERVED_NAMES,
   type BotAuthor,
+  type BotId,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { authorOf, type BotActor } from '../bot.types';
 
 export interface BotSkillProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** Lowercase, digits and hyphens: what the person types after `/`. */
   name: string;
   /** When to reach for it, as every turn's prompt lists it. */
@@ -84,8 +86,8 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   static createNew(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     name: string;
     description: string;
     body: string;
@@ -114,17 +116,17 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   }
 
   /** The same skill, with the same source, kept by `botId` (a duplicate of its bot), not yet used there. */
-  copyFor(botId: string): BotSkillEntity {
+  copyFor(botId: BotId): BotSkillEntity {
     return new BotSkillEntity({
       id: randomUUID(),
       props: { ...this.props, botId, lastUsedAt: null },
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get name(): string {

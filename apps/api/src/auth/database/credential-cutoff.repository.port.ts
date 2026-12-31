@@ -1,3 +1,4 @@
+import type { UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 
 /**
@@ -7,5 +8,5 @@ import type { Option } from 'oxide.ts';
  */
 export interface CredentialCutoffRepositoryPort {
   /** The account's cutoff, or `None` when its password was never reset. */
-  findCutoff(userId: string): Promise<Option<Date>>;
+  findCutoff(userId: UserId): Promise<Option<Date>>;
 }

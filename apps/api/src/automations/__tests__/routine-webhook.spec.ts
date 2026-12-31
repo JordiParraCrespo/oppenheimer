@@ -10,9 +10,11 @@ import {
   type KeySealer,
   Time,
 } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { testId } from '../../__tests__/ids.spec-support';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
@@ -48,7 +50,7 @@ import {
  * retried POST running twice, or the body reaching the bot as instructions.
  */
 
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const NOW = new Date('2026-12-30T10:00:00.000Z');
 /** A sealer that only marks the secret, so the test reads what was kept. */
 const sealer: KeySealer = {
@@ -71,9 +73,9 @@ function setup(
 ) {
   const clock = new FakeClock(Time.fromDate(NOW));
   const routine = AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name: 'Deploy watch',
     prompt: 'Say whether the deploy went out.',
     triggers: options.triggers ?? [webhookTrigger()],
@@ -144,7 +146,7 @@ function setup(
   );
   const owners: CredentialOwnerPort = {
     findActiveOwner: vi.fn(),
-    requireActiveOwner: vi.fn(async (id: string) => ({
+    requireActiveOwner: vi.fn(async (id: UserId) => ({
       id,
       email: 'owner@example.com',
       firstName: 'Owner',
@@ -191,7 +193,7 @@ function setup(
     issue.execute(
       new IssueRoutineWebhookCommand({
         scope,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         routineId: routine.id,
         signed: signed ?? undefined,
       }),

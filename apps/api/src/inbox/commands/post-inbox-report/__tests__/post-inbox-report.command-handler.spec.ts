@@ -1,3 +1,5 @@
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
 import type { InboxReportEntity } from '../../../domain/inbox-report.entity';
@@ -26,12 +28,12 @@ function setup() {
   const handler = new PostInboxReportCommandHandler(inboxReportRepositoryFake(reports), files);
   const post = (
     images: { data: Buffer; name: string }[],
-    organizationId: string | null = 'org-1',
+    organizationId: OrganizationId | null = testId('org-1'),
   ) =>
     handler.execute(
       new PostInboxReportCommand({
         organizationId,
-        userId: 'user-1',
+        userId: testId('user-1'),
         title: 'Checkout is down',
         body: 'Since 09:00',
         source: 'qa-explorer',

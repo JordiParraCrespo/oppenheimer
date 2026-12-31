@@ -1,11 +1,12 @@
-import { type HostFactsDto } from '@oppenheimer/shared';
+import type { HostId } from '@oppenheimer/shared';
+import { type HostFactsDto, type UserId } from '@oppenheimer/shared';
 import { hostPlatformOf, type RegisterHostProps } from './host.entity';
 
 /** What a runner sends when it registers, before anything has been read out of it. */
 export interface HostRegistration {
   /** The id the redemption statement recorded for this host. */
-  id: string;
-  ownerUserId: string;
+  id: HostId;
+  ownerUserId: UserId;
   /** The name the token carried, or the one the runner detected. */
   name: string;
   publicKey: string;

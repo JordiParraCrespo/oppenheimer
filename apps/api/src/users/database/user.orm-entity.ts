@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { type Role, USERNAME_MAX_LENGTH } from '@oppenheimer/shared';
+import { type Role, USERNAME_MAX_LENGTH, type UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -27,7 +27,7 @@ import {
 @Index('IDX_user_search_trgm', { synchronize: false })
 export class UserOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_user' })
-  id!: string;
+  id!: UserId;
 
   @Column({ type: 'varchar' })
   name!: string;

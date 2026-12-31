@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { GMAIL_LABEL_MAX } from '@oppenheimer/shared';
 import {
   Check,
@@ -29,10 +30,10 @@ export class GmailConnectionOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar', length: 255 })
   googleSubject!: string;

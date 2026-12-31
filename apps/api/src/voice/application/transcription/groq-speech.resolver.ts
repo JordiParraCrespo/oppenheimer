@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
@@ -23,11 +24,11 @@ export class GroqSpeechResolver implements SpeechProvider<TurnCredential> {
     @Inject(GROQ_SPEECH) private readonly gateway: GroqSpeechPort,
   ) {}
 
-  availableFor(organizationId: string): Promise<boolean> {
+  availableFor(organizationId: OrganizationId): Promise<boolean> {
     return this.credentials.has(organizationId, 'groq');
   }
 
-  async grantFor(organizationId: string, now: Date): Promise<SpeechGrant<TurnCredential>> {
+  async grantFor(organizationId: OrganizationId, now: Date): Promise<SpeechGrant<TurnCredential>> {
     return { access: await this.credentials.forTurn(organizationId, 'groq', now), polishOn: null };
   }
 

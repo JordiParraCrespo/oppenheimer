@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { PERSON_MEMORY_REPOSITORY } from '../../bots.di-tokens';
 import type { PersonMemoryRepositoryPort } from '../../database/person-memory.repository.port';
 import { UpdatePersonAboutCommand } from './update-person-about.command';
@@ -12,13 +12,13 @@ import { UpdatePersonAboutCommand } from './update-person-about.command';
  */
 @CommandHandler(UpdatePersonAboutCommand)
 export class UpdatePersonAboutCommandHandler
-  implements ICommandHandler<UpdatePersonAboutCommand, AggregateID>
+  implements ICommandHandler<UpdatePersonAboutCommand, UserId>
 {
   constructor(
     @Inject(PERSON_MEMORY_REPOSITORY) private readonly people: PersonMemoryRepositoryPort,
   ) {}
 
-  async execute({ scope, about }: UpdatePersonAboutCommand): Promise<AggregateID> {
+  async execute({ scope, about }: UpdatePersonAboutCommand): Promise<UserId> {
     const organizationId = scope.organizationId;
     requireOrganization(organizationId);
     await this.people.put(organizationId, scope.userId, about.trim());

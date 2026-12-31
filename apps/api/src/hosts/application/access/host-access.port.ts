@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
 
 /**
  * Whether a caller may put work on a host.
@@ -14,7 +15,7 @@ export interface HostAccessPort {
    * caller can reach and that is still paired. Reports an unreachable host and a
    * missing one identically, so ids stay unprobeable.
    */
-  assertUsable(scope: AccessScope, hostId: string): Promise<UsableHost>;
+  assertUsable(scope: AccessScope, hostId: HostId): Promise<UsableHost>;
 }
 
 /** What a caller that may use a host learns about it. */

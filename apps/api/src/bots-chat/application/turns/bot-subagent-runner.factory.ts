@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
 import { Clock, Time } from '@oppenheimer/backend-core';
-import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
+import type { BotId, BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_STREAM } from '../../bots-chat.di-tokens';
 import {
   composeSubagentPrompt,
@@ -28,7 +28,7 @@ export type BotSubagentEngine = Pick<
 
 /** The turn a runner's children belong to, whose chat watches them. */
 export interface BotSubagentTurn {
-  botId: string;
+  botId: BotId;
   turnId: string;
 }
 

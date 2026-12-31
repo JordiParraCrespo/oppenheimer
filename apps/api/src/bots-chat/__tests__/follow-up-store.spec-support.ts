@@ -1,5 +1,5 @@
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
-import type { BotFollowUpStatus } from '@oppenheimer/shared';
+import type { BotFollowUpStatus, BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
 import type { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
@@ -37,14 +37,14 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
     return { kind: 'started' };
   }
 
-  async findOne(organizationId: string, id: string): Promise<Option<BotFollowUpEntity>> {
+  async findOne(organizationId: OrganizationId, id: string): Promise<Option<BotFollowUpEntity>> {
     const row = this.rows.get(id);
     return row && row.organizationId === organizationId ? Some(this.load(row)) : None;
   }
 
   async findActive(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     conditionKey: string,
   ): Promise<Option<BotFollowUpEntity>> {
     const row = [...this.rows.values()].find(
@@ -58,8 +58,8 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
   }
 
   async findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotFollowUpEntity[]> {
     return [...this.rows.values()]
@@ -75,8 +75,8 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
 
   /** Newest first; the key is the row's ISO time, which is all a store in memory holds. */
   async findPage(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     status: BotFollowUpStatus | undefined,
     limit: number,
     after?: KeysetCursor,

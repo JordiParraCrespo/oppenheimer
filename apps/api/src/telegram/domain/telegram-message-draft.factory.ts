@@ -1,3 +1,4 @@
+import type { BotId } from '@oppenheimer/shared';
 import type { TelegramInbound } from '@oppenheimer/shared/protocol';
 import type { TelegramAccountEntity } from './telegram-account.entity';
 import type {
@@ -43,7 +44,7 @@ export function sentDraftOf(props: {
   replyToId: string | null;
   sent: { id: string; sentAt: Date };
   /** The Oppenheimer bot that wrote it; null for a fixed line Oppenheimer sent itself. */
-  botId: string | null;
+  botId: BotId | null;
 }): TelegramMessageDraft {
   const { account, chat, sent } = props;
   return {

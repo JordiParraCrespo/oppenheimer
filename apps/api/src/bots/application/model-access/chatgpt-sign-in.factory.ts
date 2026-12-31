@@ -1,4 +1,5 @@
 import { parsedRecordOf } from '@oppenheimer/shared/json';
+import { isOrganizationId } from '../../../auth/domain/stored-id.policy';
 import type { ChatgptLoginFlow } from '../../domain/model-access/chatgpt-login.policy';
 import type { ChatgptTokens } from '../../infrastructure/chatgpt-auth.port';
 
@@ -50,9 +51,10 @@ export function loginFlowText(flow: ChatgptLoginFlow): string {
 /** The sign-in an opened `flowId` holds; null for text that is not one. */
 export function loginFlowOf(text: string): ChatgptLoginFlow | null {
   const record = parsedRecordOf(text);
-  const strings = stringsOf(record, ['deviceAuthId', 'userCode', 'organizationId'] as const);
-  const { expiresAt, intervalSeconds } = record;
+  const strings = stringsOf(record, ['deviceAuthId', 'userCode'] as const);
+  const { organizationId, expiresAt, intervalSeconds } = record;
   if (!strings || typeof expiresAt !== 'number') return null;
+  if (!isOrganizationId(organizationId)) return null;
   if (typeof intervalSeconds !== 'number' || !(intervalSeconds > 0)) return null;
-  return { ...strings, expiresAt: new Date(expiresAt), intervalSeconds };
+  return { ...strings, organizationId, expiresAt: new Date(expiresAt), intervalSeconds };
 }

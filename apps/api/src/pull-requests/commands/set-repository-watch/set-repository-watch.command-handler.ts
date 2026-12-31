@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { addressKeyOf } from '../../../github/domain/repository-address.policy';
+import { PullRequestNoActiveOrganizationError } from '../../application/pull-request-errors.factory';
 import type { PullRequestSyncJobsPort } from '../../application/pull-request-sync-jobs.port';
 import { WatchedRepositoriesResolver } from '../../application/watched-repositories.resolver';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
@@ -44,7 +45,8 @@ export class SetRepositoryWatchCommandHandler
         detail: `Repository ${repository.githubRepoId} is not covered by this workspace's installations or opened by your tokens`,
       });
     }
-    const organizationId = scope.organizationId as string;
+    const { organizationId } = scope;
+    if (!organizationId) throw new PullRequestNoActiveOrganizationError();
     const { githubRepoId } = repository;
     if (watching) {
       await this.watches.watch(scope, repository);

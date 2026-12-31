@@ -1,6 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { accessGrantRepositoryFake } from '../../../__tests__/authz-ports.spec-support';
 import { AccessGrantEntity } from '../../../domain/access-grant.entity';
 import { RevokeAccessGrantCommand } from '../revoke-access-grant.command';
@@ -13,7 +15,7 @@ import { RevokeAccessGrantCommandHandler } from '../revoke-access-grant.command-
  */
 describe('RevokeAccessGrantCommandHandler', () => {
   const grant = AccessGrantEntity.issue({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     principalType: 'user',
     principalId: 'colleague',
     resourceType: 'Project',
@@ -23,11 +25,11 @@ describe('RevokeAccessGrantCommandHandler', () => {
 
   const revoke = (
     grants: ReturnType<typeof accessGrantRepositoryFake>,
-    organizationId: string | null = 'org-1',
+    organizationId: OrganizationId | null = testId('org-1'),
   ) =>
     new RevokeAccessGrantCommandHandler(grants).execute(
       new RevokeAccessGrantCommand({
-        scope: emptyScope('granter', organizationId),
+        scope: emptyScope(testId('granter'), organizationId),
         grantId: grant.id,
       }),
     );

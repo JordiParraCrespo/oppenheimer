@@ -1,5 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   sessionIdleCheckAt,
   sessionUnattended,
@@ -49,7 +50,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
         [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(10)],
       ]),
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:2',
       since: startedAt,
       afterMinutes: AFTER,
@@ -64,11 +65,11 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
         [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(11)],
       ]),
     );
-    expect(sessionUnattended('s1', fold, 30, NOW)).toBeNull();
+    expect(sessionUnattended(testId('s1'), fold, 30, NOW)).toBeNull();
     expect(sessionIdleCheckAt(fold, 30)?.at).toEqual(
       Time.fromDate(minutesAgo(11)).add(Duration.minutes(30)).toDate(),
     );
-    expect(sessionUnattended('s1', fold, 5, NOW)?.afterMinutes).toBe(5);
+    expect(sessionUnattended(testId('s1'), fold, 5, NOW)?.afterMinutes).toBe(5);
   });
 
   it('stays quiet before 10 minutes have elapsed', () => {
@@ -78,7 +79,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
         [SESSION_EVENT_KINDS.STARTED, {}, minutesAgo(9)],
       ]),
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toBeNull();
   });
 
   it('preserves the turn:<seq> key when a turn end was the last activity, across done->idle and reading', () => {
@@ -89,7 +90,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.REPORT_ACKNOWLEDGED, { hash: 'turn:4' }, minutesAgo(10)],
       [SESSION_EVENT_KINDS.NAMED, { name: 'Renamed', source: 'user' }, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:turn:4',
       since: minutesAgo(35),
       afterMinutes: AFTER,
@@ -104,7 +105,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(32)],
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'idle' }, minutesAgo(31)],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(32),
       afterMinutes: AFTER,
@@ -119,7 +120,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(10)],
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'idle' }, minutesAgo(9)],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:turn:4',
       since: minutesAgo(35),
       afterMinutes: AFTER,
@@ -132,7 +133,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       { state: 'unknown' },
       minutesAgo(90),
     ]);
-    expect(sessionUnattended('s1', before, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), before, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:2',
       since: minutesAgo(119),
       afterMinutes: AFTER,
@@ -142,10 +143,10 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'unknown' }, minutesAgo(90)],
       [SESSION_EVENT_KINDS.INTERACTED, { source: 'terminal' }, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', interacted, AFTER, NOW)).toBeNull();
+    expect(sessionUnattended(testId('s1'), interacted, AFTER, NOW)).toBeNull();
 
     const later = Time.fromDate(NOW).add(Duration.minutes(6)).toDate();
-    expect(sessionUnattended('s1', interacted, AFTER, later)).toEqual({
+    expect(sessionUnattended(testId('s1'), interacted, AFTER, later)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(5),
       afterMinutes: AFTER,
@@ -168,7 +169,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       foldLive([SESSION_EVENT_KINDS.CLOSED, {}, minutesAgo(60)]),
     ];
     for (const fold of excluded) {
-      expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
+      expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toBeNull();
       expect(sessionIdleCheckAt(fold, AFTER)).toBeNull();
     }
   });
@@ -180,7 +181,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       // The runner's second report confirms the block: the clock does not move.
       [SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' }, minutesAgo(89)],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(90),
       afterMinutes: AFTER,
@@ -194,13 +195,13 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(30)],
     );
     // The stale `working` from before the stop says nothing about a process that ended.
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:4',
       since: minutesAgo(60),
       afterMinutes: AFTER,
     });
     const justStopped = foldLive([SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(3)]);
-    expect(sessionUnattended('s1', justStopped, AFTER, NOW)).toBeNull();
+    expect(sessionUnattended(testId('s1'), justStopped, AFTER, NOW)).toBeNull();
     expect(sessionIdleCheckAt(justStopped, AFTER)).toEqual({
       at: Time.fromDate(minutesAgo(3)).add(Duration.minutes(AFTER)).toDate(),
       activitySeq: 3,
@@ -209,7 +210,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
 
   it('reminds a failed session from its failure', () => {
     const fold = foldLive([SESSION_EVENT_KINDS.FAILED, {}, minutesAgo(60)]);
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:3',
       since: minutesAgo(60),
       afterMinutes: AFTER,
@@ -218,7 +219,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
 
   it('reminds a launch that never became ready, from its request', () => {
     const fold = foldSessionLog(logOf([[SESSION_EVENT_KINDS.REQUESTED, {}, minutesAgo(30)]]));
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toEqual({
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toEqual({
       key: 'unattended:s1:act:1',
       since: minutesAgo(30),
       afterMinutes: AFTER,
@@ -234,7 +235,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
         minutesAgo(59),
       ],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)?.key).toBe('unattended:s1:act:2');
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)?.key).toBe('unattended:s1:act:2');
   });
 
   it('restarts the clock when a stopped session is restarted', () => {
@@ -242,7 +243,7 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
       [SESSION_EVENT_KINDS.STOPPED, {}, minutesAgo(90)],
       [SESSION_EVENT_KINDS.RESTARTED, {}, minutesAgo(5)],
     );
-    expect(sessionUnattended('s1', fold, AFTER, NOW)).toBeNull();
+    expect(sessionUnattended(testId('s1'), fold, AFTER, NOW)).toBeNull();
     expect(sessionIdleCheckAt(fold, AFTER)).toEqual({
       at: Time.fromDate(minutesAgo(5)).add(Duration.minutes(AFTER)).toDate(),
       activitySeq: 4,
@@ -253,10 +254,10 @@ describe('sessionUnattended: the backend idle policy, at the default 10 minutes'
 describe('WorkSessionEntity idle check scheduling', () => {
   const newSession = () =>
     WorkSessionEntity.request({
-      organizationId: 'org-1',
-      projectId: 'proj-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      projectId: testId('proj-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-otter-1a2b3c',
       agent: 'antigravity',
     });
@@ -339,10 +340,10 @@ describe('WorkSessionEntity idle check scheduling', () => {
 describe('a muted session in its reader’s response', () => {
   const quietBlocked = () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org-1',
-      projectId: 'proj-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      projectId: testId('proj-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-otter-1a2b3c',
       agent: 'claude-code',
     });

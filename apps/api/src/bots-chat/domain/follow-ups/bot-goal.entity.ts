@@ -10,6 +10,8 @@ import {
   BOT_GOAL_OBJECTIVE_MAX,
   BOT_GOAL_TOKEN_BUDGET_MIN,
   type BotGoalPauseReason,
+  type BotId,
+  type OrganizationId,
   type Scope,
 } from '@oppenheimer/shared';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
@@ -32,8 +34,8 @@ export function goalKeyPrefix(goalId: string): string {
 }
 
 export interface BotGoalProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The bot's turn that set it. */
   originTurnId: string;
   /** What the bot keeps working toward, in its words. */
@@ -113,10 +115,10 @@ export class BotGoalEntity extends AggregateRoot<BotGoalProps> {
     return goal;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get originTurnId(): string {

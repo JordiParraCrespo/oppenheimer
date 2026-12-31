@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import type { ParkedFilePort } from '../../../../links/application/parked-file.port';
 import { CollectSessionImageCommand } from '../collect-session-image.command';
 import { CollectSessionImageCommandHandler } from '../collect-session-image.command-handler';
@@ -20,7 +21,7 @@ describe('CollectSessionImageCommandHandler', () => {
 
     await expect(
       new CollectSessionImageCommandHandler(images).execute(
-        new CollectSessionImageCommand({ hostId: 'host-a', commandId: 'cmd-1' }),
+        new CollectSessionImageCommand({ hostId: testId('host-a'), commandId: 'cmd-1' }),
       ),
     ).resolves.toBe(image);
     expect(images.collect).toHaveBeenCalledWith('cmd-1', 'host-a');
@@ -36,7 +37,7 @@ describe('CollectSessionImageCommandHandler', () => {
 
     await expect(
       new CollectSessionImageCommandHandler(images).execute(
-        new CollectSessionImageCommand({ hostId: 'host-a', commandId: 'cmd-1' }),
+        new CollectSessionImageCommand({ hostId: testId('host-a'), commandId: 'cmd-1' }),
       ),
     ).rejects.toMatchObject({ code: 'HOSTS_007' });
   });

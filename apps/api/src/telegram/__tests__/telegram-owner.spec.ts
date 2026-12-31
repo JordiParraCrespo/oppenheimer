@@ -1,5 +1,7 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   TELEGRAM_OWNER_LINK_TTL_MS,
   TelegramAccountEntity,
@@ -19,13 +21,13 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
  */
 
 const OWNER = '111';
-const BOT = 'bot-1';
+const BOT = testId<BotId>('bot-1');
 
 function connected(): TelegramAccountEntity {
   const account = TelegramAccountEntity.link({
-    organizationId: 'org',
-    userId: 'user',
-    hostId: 'host',
+    organizationId: testId('org'),
+    userId: testId('user'),
+    hostId: testId('host'),
     label: 'Shop',
   });
   account.report({ state: 'connected', botId: '7000', username: 'shop_bot' }, NOW);

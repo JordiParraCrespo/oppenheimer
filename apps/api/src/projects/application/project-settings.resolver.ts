@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { MAX_PROJECT_REPOSITORIES, type ProjectRepositoryInputDto } from '@oppenheimer/shared';
+import {
+  type HostId,
+  MAX_PROJECT_REPOSITORIES,
+  type ProjectRepositoryInputDto,
+} from '@oppenheimer/shared';
 import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
 import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
@@ -67,7 +71,7 @@ export class ProjectSettingsResolver {
   }
 
   /** Throws the hosts module's not-found problem for a host the caller cannot use. */
-  async assertUsableHost(scope: AccessScope, hostId: string | null | undefined): Promise<void> {
+  async assertUsableHost(scope: AccessScope, hostId: HostId | null | undefined): Promise<void> {
     if (hostId) await this.hosts.assertUsable(scope, hostId);
   }
 }

@@ -2,6 +2,7 @@ import { Body, Controller, Patch, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -40,7 +41,7 @@ export class UpdateProfileHttpController {
     code: 'PROFILE_001',
   })
   async updateProfile(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: UpdateProfileRequest,
   ): Promise<ProfileResponseDto> {
     await this.commandBus.execute(new UpdateProfileCommand({ userId, ...body }));

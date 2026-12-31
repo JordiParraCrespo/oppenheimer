@@ -1,8 +1,10 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { uuidSchema } from '@oppenheimer/shared';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { organizationIdSchema } from '@oppenheimer/shared';
 import type { RequestTenant } from '../domain/request-tenant.types';
 import { pinnedOrganizationIdOf, type ScopeContext } from '../domain/scope-context.types';
+import { isOrganizationId } from '../domain/stored-id.policy';
 import {
   AuthRouteOrganizationInvalidError,
   AuthRouteOrganizationMissingError,
@@ -13,9 +15,6 @@ import {
   type RequestTenantPort,
   type TenantSourceRequest,
 } from './request-tenant.port';
-
-/** The same check `ParseUUIDPipe` makes, before anything reaches Postgres. */
-const ORGANIZATION_ID = uuidSchema;
 
 /**
  * The `REQUEST_TENANT` adapter: the organization a route names through
@@ -54,7 +53,7 @@ export class RequestTenantResolver implements RequestTenantPort {
   private routeOrganizationId(
     context: ExecutionContext,
     request: TenantSourceRequest,
-  ): string | undefined {
+  ): OrganizationId | undefined {
     const scope = this.reflector.getAllAndOverride<OrganizationScope | undefined>(
       ORGANIZATION_PARAM_KEY,
       [context.getHandler(), context.getClass()],
@@ -70,13 +69,15 @@ export class RequestTenantResolver implements RequestTenantPort {
         detail: `The route declares @OrganizationScoped('${scope.param}') but has no "${scope.param}" parameter.`,
       });
     }
-    if (!ORGANIZATION_ID.safeParse(value).success) {
+    // The same check `ParseUUIDPipe` makes, before anything reaches Postgres.
+    const organizationId = organizationIdSchema.safeParse(value);
+    if (!organizationId.success) {
       throw new AuthRouteOrganizationInvalidError({
         detail: `"${scope.param}" must be an organization id (a UUID).`,
         extensions: { param: scope.param },
       });
     }
-    return value as string;
+    return organizationId.data;
   }
 
   /**
@@ -87,10 +88,10 @@ export class RequestTenantResolver implements RequestTenantPort {
   private sessionOrganizationId(
     request: TenantSourceRequest,
     credential: ScopeContext | null | undefined,
-  ): string | null {
+  ): OrganizationId | null {
     if (credential) return pinnedOrganizationIdOf(credential);
     const value = request.session?.activeOrganizationId;
-    return typeof value === 'string' ? value : null;
+    return isOrganizationId(value) ? value : null;
   }
 }
 

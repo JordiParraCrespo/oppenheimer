@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../__tests__/project-errors.spec-support';
 import { projectRepositoryFake } from '../../__tests__/project-repository.spec-support';
 import { ProjectEntity } from '../../domain/project.entity';
@@ -9,8 +10,8 @@ import { ProjectNotFoundError } from '../project-errors.factory';
 import { ProjectLookupResolver } from '../project-lookup.resolver';
 
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -18,7 +19,7 @@ const SCOPE: AccessScope = {
 
 function project(): ProjectEntity {
   return ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'Atlas',
     slug: 'atlas',
     repositories: [
@@ -55,7 +56,7 @@ describe('ProjectLookupResolver', () => {
   });
 
   it('passes a miss through', async () => {
-    expect((await resolverFor(None).findOneById(SCOPE, 'nope')).isNone()).toBe(true);
+    expect((await resolverFor(None).findOneById(SCOPE, testId('nope'))).isNone()).toBe(true);
   });
 
   it('answers PROJECTS_001 when the Unassigned project it just provisioned is not visible', async () => {

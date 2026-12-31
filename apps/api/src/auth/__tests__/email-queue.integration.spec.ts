@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { EmailService } from '@oppenheimer/backend-email';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { QUEUE_NAMES, type UserId } from '@oppenheimer/shared';
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import type { StartedTestContainer } from 'testcontainers';
@@ -84,7 +84,7 @@ describe('the Better Auth email queue (integration)', () => {
   const flows = credentialFlows(running);
 
   /** Sign-up provisions it from a hook nobody awaits, so it may land after the answer. */
-  async function personalWorkspaceOf(userId: string): Promise<{ id: string; name: string }> {
+  async function personalWorkspaceOf(userId: UserId): Promise<{ id: string; name: string }> {
     return vi.waitFor(async () => {
       const [row]: { id: string; name: string }[] = await running().dataSource.query(
         `SELECT o."id", o."name" FROM "organization" o

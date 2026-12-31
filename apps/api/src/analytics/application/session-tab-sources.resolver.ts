@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { analyticsDays } from '@oppenheimer/shared';
+import { analyticsDays, type ProjectId } from '@oppenheimer/shared';
 import type {
   SessionAnalyticsRange,
   SessionAnalyticsReader,
@@ -46,7 +46,7 @@ export class SessionTabSourcesResolver {
 
   async read(
     range: SessionAnalyticsRange,
-    projectId: string | null,
+    projectId: ProjectId | null,
     withTasks: boolean,
   ): Promise<SessionTabSources> {
     const days = analyticsDays(range.from, range.to);

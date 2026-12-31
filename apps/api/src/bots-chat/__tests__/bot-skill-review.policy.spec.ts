@@ -1,4 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * When a turn's skills are reviewed, and what of the reviewer's answer is
  * written. What breaks this: a model call paid after every short turn, or
@@ -9,6 +8,7 @@ import { Duration, Time } from '@oppenheimer/backend-core';
  * skill. Whether the model answers the right change is the eval's
  * (`scripts/evals/bot-skill-review`).
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { BOT_SKILL_NUDGE_AFTER_STEPS } from '../domain/skills/bot-skill-learning.policy';
 import {
   BOT_SKILL_REVIEW_INTERVAL_MS,

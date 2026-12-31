@@ -1,3 +1,4 @@
+import type { SessionId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
@@ -11,7 +12,7 @@ import type { SessionTurnOrmEntity } from './session-turn.orm-entity';
  */
 export class SessionTurnRepository {
   /** The latest turn is folded like the row, so it is read under the same lock. */
-  async findLatest(manager: EntityManager, sessionId: string): Promise<SessionTurnFold | null> {
+  async findLatest(manager: EntityManager, sessionId: SessionId): Promise<SessionTurnFold | null> {
     const [latestTurn]: SessionTurnOrmEntity[] = await manager.query(
       `SELECT * FROM "session_turn" WHERE "sessionId" = $1 ORDER BY "seq" DESC LIMIT 1`,
       [sessionId],
@@ -27,7 +28,7 @@ export class SessionTurnRepository {
    */
   async findLatestForSessions(
     manager: EntityManager,
-    sessionIds: readonly string[],
+    sessionIds: readonly SessionId[],
   ): Promise<Map<string, SessionTurnFold>> {
     if (sessionIds.length === 0) return new Map();
     const rows: SessionTurnOrmEntity[] = await manager.query(

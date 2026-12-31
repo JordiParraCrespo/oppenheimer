@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { AccountErasurePort } from '../../users/application/account-erasure.port';
 import type { PersonalWorkspaceRepositoryPort } from '../database/personal-workspace.repository.port';
 import { PERSONAL_WORKSPACE_REPOSITORY, WORKSPACE_LOOKUP } from '../organizations.di-tokens';
@@ -20,7 +21,7 @@ export class WorkspaceAccountErasure implements AccountErasurePort {
     private readonly repository: PersonalWorkspaceRepositoryPort,
   ) {}
 
-  async eraseFor(userId: string): Promise<void> {
+  async eraseFor(userId: UserId): Promise<void> {
     await this.repository.erase(await this.workspaces.ownedOnlyBy(userId));
   }
 }

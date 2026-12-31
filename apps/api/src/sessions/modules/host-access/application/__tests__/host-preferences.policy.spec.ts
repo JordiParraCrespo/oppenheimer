@@ -4,11 +4,13 @@
  * without `preferences` (it did not take them) read as a host with every
  * setting at its default, or a refusal losing the runner's own code.
  */
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import type { HostSettings } from '../../../../../hosts/application/settings/host-settings.port';
 import { preferencesOrThrow } from '../host-preferences.policy';
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 const switches: HostSettings = {
   browser: 'off',
   computer: 'off',

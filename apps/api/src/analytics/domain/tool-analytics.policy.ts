@@ -1,13 +1,14 @@
 import {
   type AnalyticsSource,
   mcpServerOf,
+  type ProjectId,
   TOOL_FAILURE_RATE_MIN_CALLS,
   TOOL_RANKED_ROWS,
 } from '@oppenheimer/shared';
 
 /** One project's calls of one tool in one day, from the sessions' meter. */
 export interface SessionToolDayRow {
-  projectId: string;
+  projectId: ProjectId;
   day: string;
   tool: string;
   calls: number;
@@ -119,7 +120,7 @@ export function toolReport(
   current: ToolRows,
   previous: ToolRows,
   days: readonly string[],
-  projectId: string | null,
+  projectId: ProjectId | null,
 ): ToolReport {
   const dayIndex = new Map(days.map((day, i) => [day, i]));
   const zeros = () => days.map(() => 0);

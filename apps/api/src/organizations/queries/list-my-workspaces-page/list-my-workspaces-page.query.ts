@@ -1,14 +1,14 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { ResourceScope } from '@oppenheimer/shared';
+import type { ResourceScope, UserId } from '@oppenheimer/shared';
 import type { ListPageParams } from '../../../config/list-page';
 
 export class ListMyWorkspacesPageQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly resourceScope: ResourceScope | undefined;
   readonly page: ListPageParams;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     resourceScope: ResourceScope | undefined;
     page: ListPageParams;
   }) {

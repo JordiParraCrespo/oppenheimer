@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotCompletionRequest, BotProvider } from '@oppenheimer/backend-agents';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { type BotId, botDefaultModel, type OrganizationId } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
@@ -35,24 +35,32 @@ export class BotModelAccessResolver implements BotFinderPort {
   ) {}
 
   /** The workspace's bot; `BOTS_001` when it is gone or another workspace's. */
-  async bot(organizationId: string, botId: string): Promise<BotEntity> {
+  async bot(organizationId: OrganizationId, botId: BotId): Promise<BotEntity> {
     const found = await this.bots.findForTurn(organizationId, botId);
     return requireFound(found, BotsChatNotFoundError);
   }
 
   /** The workspace's bot, or null when it is gone or another workspace's. */
-  async findBot(organizationId: string, botId: string): Promise<BotEntity | null> {
+  async findBot(organizationId: OrganizationId, botId: BotId): Promise<BotEntity | null> {
     const found = await this.bots.findForTurn(organizationId, botId);
     return found.isSome() ? found.unwrap() : null;
   }
 
   /** The credential `provider` runs on in the workspace; `BOTS_013` when there is none this server can open. */
-  credential(organizationId: string, provider: BotProvider, now: Date): Promise<TurnCredential> {
+  credential(
+    organizationId: OrganizationId,
+    provider: BotProvider,
+    now: Date,
+  ): Promise<TurnCredential> {
     return this.credentials.forTurn(organizationId, provider, now);
   }
 
   /** The bot's own provider, model and credential; null when the bot is gone or has none this server can open. */
-  async ownModel(organizationId: string, botId: string, now: Date): Promise<BotModelTarget | null> {
+  async ownModel(
+    organizationId: OrganizationId,
+    botId: BotId,
+    now: Date,
+  ): Promise<BotModelTarget | null> {
     const found = await this.bots.findForTurn(organizationId, botId);
     if (found.isNone()) return null;
     const bot = found.unwrap();

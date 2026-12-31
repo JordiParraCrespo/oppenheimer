@@ -4,9 +4,11 @@ import { loggedStack, requestMemo } from '@oppenheimer/backend-core';
 import {
   type AppAbility,
   defineAbilitiesFromPermissions,
+  type OrganizationId,
   type PermissionDefinition,
   PLATFORM_ROLES,
   SYSTEM_ROLE_PERMISSIONS,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import { type TenantRequest, tenantOrganizationIdOf } from '../../auth/domain/request-tenant.types';
@@ -20,7 +22,7 @@ import { GlobalRoleRegistry } from './global-role.registry';
 
 /** Minimal shape of the authenticated principal the guard hands to the factory. */
 export interface AuthenticatedUser {
-  id?: string;
+  id?: UserId;
   /** Better Auth's `user.role`: platform role names, comma-separated. */
   role?: string;
   [key: string]: unknown;
@@ -57,7 +59,7 @@ export interface AbilityScope {
    * count, and the `${activeOrganizationId}` condition placeholder resolves to
    * it. For a request, its tenant.
    */
-  organizationId?: string | null;
+  organizationId?: OrganizationId | null;
   /** The caller's active workspace/team (from `session.activeTeamId`). */
   activeTeamId?: string | null;
 }
@@ -180,7 +182,10 @@ export class AbilityFactory implements AbilityPort {
     );
   }
 
-  private async resolve(user: AuthenticatedUser, organizationId: string | null): Promise<RoleSet> {
+  private async resolve(
+    user: AuthenticatedUser,
+    organizationId: OrganizationId | null,
+  ): Promise<RoleSet> {
     // First, always: every read below is keyed on these.
     const versions = await this.versions.read(user.id ?? null, organizationId);
 
@@ -205,8 +210,8 @@ export class AbilityFactory implements AbilityPort {
    * in another.
    */
   private async assignedRoles(
-    userId: string,
-    organizationId: string | null,
+    userId: UserId,
+    organizationId: OrganizationId | null,
     versions: AuthzVersions,
   ): Promise<RoleSet> {
     const key = cacheKey<RoleSet>(

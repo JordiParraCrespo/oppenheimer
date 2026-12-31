@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -64,7 +65,7 @@ export class UpdateRoleHttpController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateRoleRequest,
-    @CurrentUser() actor: { id: string; role?: string },
+    @CurrentUser() actor: { id: UserId; role?: string },
     @Req() request: ScopedRequest,
   ): Promise<RoleResponseDto> {
     const roleId = await this.commandBus.execute<UpdateRoleCommand, AggregateID>(

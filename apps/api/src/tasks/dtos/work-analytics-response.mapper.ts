@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import type {
   WorkMilestoneName,
@@ -27,7 +28,7 @@ export class WorkAnalyticsResponseMapper {
     from: string;
     to: string;
     timeZone: string;
-    projectId: string | null;
+    projectId: ProjectId | null;
     days: readonly string[];
     weeks: readonly string[];
     openMilestones: number;

@@ -1,4 +1,4 @@
-import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
+import type { BotId, BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 
 /** What is published as it is: everything but a turn's text, which {@link BotStreamPort.write} places. */
 export type BotStreamNudge = Exclude<BotStreamEvent, { type: 'text' | 'snapshot' }>;
@@ -14,25 +14,25 @@ export type BotStreamNudge = Exclude<BotStreamEvent, { type: 'text' | 'snapshot'
  */
 export interface BotStreamPort {
   /** Never rejects: a turn does not fail because nobody could hear it. */
-  publish(botId: string, event: BotStreamNudge): Promise<void>;
+  publish(botId: BotId, event: BotStreamNudge): Promise<void>;
   /**
    * A delta of the turn's `block`th block: added to what is kept of it, and
    * published with its place (`block`, and the turn's next `seq`). Never
    * rejects.
    */
-  write(botId: string, turnId: string, block: number, text: string): Promise<void>;
+  write(botId: BotId, turnId: string, block: number, text: string): Promise<void>;
   /** The block being written ended: what was kept of it goes, its `seq` stays. Never rejects. */
-  settle(botId: string, turnId: string): Promise<void>;
+  settle(botId: BotId, turnId: string): Promise<void>;
   /** The turn ended: nothing of it is kept. Never rejects. */
-  forget(botId: string, turnId: string): Promise<void>;
+  forget(botId: BotId, turnId: string): Promise<void>;
   /** What each turn of the bot that writes has kept, as a `snapshot` frame; none when Redis cannot say. */
-  inFlight(botId: string): Promise<BotStreamSnapshot[]>;
+  inFlight(botId: BotId): Promise<BotStreamSnapshot[]>;
   /**
    * Resolves once the subscription is in place. `onLost` is called once if it
    * is dropped under the listener, so the stream ends and is dialled again.
    */
   subscribe(
-    botId: string,
+    botId: BotId,
     listener: (event: BotStreamEvent) => void,
     onLost: () => void,
   ): Promise<() => void>;

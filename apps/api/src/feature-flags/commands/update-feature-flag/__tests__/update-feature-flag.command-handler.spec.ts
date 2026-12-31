@@ -1,6 +1,7 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   type FeatureFlagRepositoryFake,
@@ -61,7 +62,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
       ],
       fallthrough: { value: false },
       comment: 'staff first',
-      actorId: 'admin-1',
+      actorId: testId('admin-1'),
       ...overrides,
     });
 

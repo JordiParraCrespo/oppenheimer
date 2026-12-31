@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 
 /**
@@ -27,7 +28,7 @@ export class InProcessLinkRegistry implements LinkRegistryPort {
     if (this.links.get(link.hostId) === link) this.links.delete(link.hostId);
   }
 
-  find(hostId: string): RunnerLink | undefined {
+  find(hostId: HostId): RunnerLink | undefined {
     return this.links.get(hostId);
   }
 
@@ -38,7 +39,7 @@ export class InProcessLinkRegistry implements LinkRegistryPort {
    * many redials as it had epochs. The wall clock in milliseconds is the floor,
    * so the first epoch after a restart is already past every epoch before it.
    */
-  nextEpoch(hostId: string): number {
+  nextEpoch(hostId: HostId): number {
     const epoch = Math.max(
       (this.epochs.get(hostId) ?? 0) + 1,
       this.clock.now().toEpochMilliseconds(),

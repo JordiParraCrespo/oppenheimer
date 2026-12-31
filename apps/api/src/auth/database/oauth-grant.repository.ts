@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { OAuthAccessTokenOrmEntity } from './oauth-access-token.orm-entity';
 import { OAuthConsentOrmEntity } from './oauth-consent.orm-entity';
 import type { OAuthGrantRepositoryPort } from './oauth-grant.repository.port';
@@ -22,7 +23,7 @@ export class OAuthGrantRepository implements OAuthGrantRepositoryPort {
   constructor(private readonly outbox: OutboxService) {}
 
   async revokeAllForUser(
-    userId: string,
+    userId: UserId,
     cutoff: Date,
     owed: readonly DomainEvent[],
   ): Promise<number> {

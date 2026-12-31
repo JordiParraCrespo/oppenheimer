@@ -1,9 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 
 export class DeleteOrganizationCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
 
   constructor(props: CommandProps<DeleteOrganizationCommand>) {
     super(props);

@@ -1,5 +1,5 @@
 import { SafeMath } from '@oppenheimer/math';
-import { recordOf } from '@oppenheimer/shared/json';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { SessionUsageWeek } from './session-usage.repository.port';
 
 /** A sum as the aggregate returns it: a numeric string, a number, or null for nothing summed. */
@@ -14,6 +14,11 @@ function summedDecimal(value: unknown): string {
   return SafeMath.isDecimal(text) ? SafeMath.normalize(text) : '0';
 }
 
+/** A row of the weekly usage aggregate: its project's id, and the rest as the driver sent it. */
+export interface SessionUsageRow extends Record<string, unknown> {
+  projectId: ProjectId;
+}
+
 /** The weekly usage aggregate's rows, as `SessionUsageRepository` reads them. */
 export class SessionUsageMapper {
   /**
@@ -22,11 +27,10 @@ export class SessionUsageMapper {
    * here once rather than at each caller: a count as a number, the cost as the
    * decimal it is.
    */
-  static toWeek(row: unknown): SessionUsageWeek {
-    const record = recordOf(row);
+  static toWeek(record: SessionUsageRow): SessionUsageWeek {
     return {
       weekStart: String(record.weekStart),
-      projectId: String(record.projectId),
+      projectId: record.projectId,
       model: typeof record.model === 'string' ? record.model : null,
       inputTokens: summed(record.inputTokens),
       outputTokens: summed(record.outputTokens),

@@ -11,7 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,10 +49,10 @@ export class SetUserRoleHttpController {
   @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async setRole(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: SetUserRoleRequest,
   ): Promise<AdminUserResponseDto> {
-    await this.commandBus.execute<SetUserRoleCommand, AggregateID>(
+    await this.commandBus.execute<SetUserRoleCommand, UserId>(
       new SetUserRoleCommand({ headers: req.headers, userId: id, role: body.role }),
     );
     return this.queryBus.execute<GetUserQuery, AdminUserResponseDto>(

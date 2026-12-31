@@ -10,9 +10,11 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AllExceptionsFilter, AppError, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { Option } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -73,7 +75,7 @@ const inspection = (): GithubTokenInspection => ({
 
 const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
   id: TOKEN,
-  userId: 'ana',
+  userId: testId('ana'),
   label: 'billing',
   kind: 'classic',
   githubUserId: 583231,
@@ -91,7 +93,7 @@ const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
 
 /** The person's tokens in memory, answered to that person only. */
 function tokensOf(rows: GithubTokenRecord[]) {
-  const own = (userId: string, id: string) =>
+  const own = (userId: UserId, id: string) =>
     rows.find((row) => row.userId === userId && row.id === id);
   return githubTokenRepositoryFake({
     findOwn: async (userId) => rows.filter((row) => row.userId === userId),
@@ -135,7 +137,7 @@ describe('a person’s GitHub token over HTTP', () => {
   beforeEach(async () => {
     rows = [
       kept({ id: OTHER, label: 'older', createdAt: new Date('2026-09-01T00:00:00.000Z') }),
-      kept({ id: MISSING, userId: 'bruno' }),
+      kept({ id: MISSING, userId: testId('bruno') }),
     ];
     inspect = async () => inspection();
     const github: GithubTokensPort = { inspect: (token) => inspect(token) };
@@ -169,7 +171,10 @@ describe('a person’s GitHub token over HTTP', () => {
       .overrideInterceptor(AccessScopeInterceptor)
       .useValue({
         intercept: (context: ExecutionContext, next: CallHandler) => {
-          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope('ana', 'org-1');
+          context.switchToHttp().getRequest()[ACCESS_SCOPE_KEY] = emptyScope(
+            testId('ana'),
+            testId('org-1'),
+          );
           return next.handle();
         },
       })

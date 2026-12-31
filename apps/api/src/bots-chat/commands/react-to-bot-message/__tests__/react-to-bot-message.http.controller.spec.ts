@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import { BotMessageResponseMapper } from '../../../dtos/bot-message-response.mapper';
@@ -6,10 +7,10 @@ import { FindBotMessageQuery } from '../../../queries/find-bot-message/find-bot-
 import { ReactToBotMessageCommand } from '../react-to-bot-message.command';
 import { ReactToBotMessageHttpController } from '../react-to-bot-message.http.controller';
 
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 const message = BotMessageEntity.createNew({
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   turnId: 'turn-1',
   role: 'assistant',
   content: 'Done.',
@@ -25,7 +26,7 @@ describe('PUT /bots/:id/messages/:messageId/reaction', () => {
     const mapper = new BotMessageResponseMapper();
     const answer = await new ReactToBotMessageHttpController(commands, queries, mapper).react(
       scope,
-      'bot-1',
+      testId('bot-1'),
       message.id,
       { emoji: '👍' },
     );
@@ -37,7 +38,7 @@ describe('PUT /bots/:id/messages/:messageId/reaction', () => {
       emoji: '👍',
     });
     expect(queries.execute).toHaveBeenCalledExactlyOnceWith(
-      new FindBotMessageQuery(scope, 'bot-1', message.id),
+      new FindBotMessageQuery(scope, testId('bot-1'), message.id),
     );
     expect(answer).toEqual(mapper.toResponse(message));
   });

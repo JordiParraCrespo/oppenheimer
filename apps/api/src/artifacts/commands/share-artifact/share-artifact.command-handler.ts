@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
 import { AppError, Clock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FeatureFlagErrors } from '../../../feature-flags/domain/feature-flags.errors';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
@@ -68,9 +69,9 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
   }
 
   private async load(
-    organizationId: string,
+    organizationId: OrganizationId,
     artifactId: string,
-    botId: string | null,
+    botId: BotId | null,
   ): Promise<ArtifactEntity> {
     const found = await this.artifacts.findOne(organizationId, artifactId);
     if (found.isNone()) throw notFound(artifactId);

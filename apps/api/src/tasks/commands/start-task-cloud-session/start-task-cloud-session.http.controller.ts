@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@n
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { TaskId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -83,7 +84,7 @@ export class StartTaskCloudSessionHttpController {
   async start(
     @CurrentAccessScope() scope: AccessScope,
     @PlanCaller() caller: PlanCallerOf,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: TaskId,
     @Body() body: StartTaskCloudSessionRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<StartTaskSessionResponseDto> {

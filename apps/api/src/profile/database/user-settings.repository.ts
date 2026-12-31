@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import type { ClaudeRemoteControlLookupPort } from '../application/claude-remote-control-lookup.port';
@@ -25,7 +26,7 @@ export class UserSettingsRepository
     super();
   }
 
-  async findClaudeRemoteControl(userId: string): Promise<Option<boolean>> {
+  async findClaudeRemoteControl(userId: UserId): Promise<Option<boolean>> {
     const row = await this.repository.findOne({
       select: { userId: true, claudeRemoteControl: true },
       where: { userId },
@@ -34,7 +35,7 @@ export class UserSettingsRepository
   }
 
   async edit(
-    userId: string,
+    userId: UserId,
     change: (settings: UserSettingsEntity) => void,
   ): Promise<UserSettingsEntity> {
     return this.outbox.transaction(async (manager) => {

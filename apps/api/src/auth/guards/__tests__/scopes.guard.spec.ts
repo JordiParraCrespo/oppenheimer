@@ -1,8 +1,9 @@
 import { Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
-import { toResourceScope } from '@oppenheimer/shared';
+import { type OrganizationId, toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { httpContext, routeDeclaring } from '../../../__tests__/http-context.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   type CredentialScopeFake,
   credentialScopeFake,
@@ -16,9 +17,9 @@ import { ScopesGuard } from '../scopes.guard';
 const tokenContext = (overrides: Partial<ScopeContext> = {}): ScopeContext => ({
   kind: 'api-token',
   credentialId: 'token-1',
-  userId: 'user-1',
+  userId: testId('user-1'),
   owner: {
-    id: 'user-1',
+    id: testId('user-1'),
     email: 'owner@example.com',
     firstName: 'Owner',
     lastName: 'Example',
@@ -34,8 +35,8 @@ const tokenContext = (overrides: Partial<ScopeContext> = {}): ScopeContext => ({
   ...overrides,
 });
 
-const ORG_1 = '11111111-1111-4111-8111-111111111111';
-const ORG_2 = '22222222-2222-4222-8222-222222222222';
+const ORG_1 = testId<OrganizationId>('11111111-1111-4111-8111-111111111111');
+const ORG_2 = testId<OrganizationId>('22222222-2222-4222-8222-222222222222');
 
 describe('ScopesGuard', () => {
   let guard: ScopesGuard;

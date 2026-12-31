@@ -5,7 +5,9 @@
  * title fenced, the columns, never the notes. The stored row's checks are
  * the integration suite's.
  */
-import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
+import { BOT_TASK_WAKE_DEFAULT, type BotId, type UserId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
+
 import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,
@@ -21,8 +23,8 @@ type PlanProps = Parameters<typeof BotSubscriptionEntity.subscribeToPlan>[0];
 
 function watching(overrides: Partial<PlanProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPlan({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     scope: 'project',
     resourceId: 'project-1',
     taskEvents: BOT_TASK_WAKE_DEFAULT,
@@ -37,14 +39,14 @@ function watching(overrides: Partial<PlanProps> = {}): BotSubscriptionEntity {
 function wake(overrides: Partial<TaskWake> = {}): TaskWake {
   return {
     eventId: 'evt-1',
-    taskId: 'task-1',
+    taskId: testId('task-1'),
     kind: 'status_changed',
-    projectId: 'project-1',
+    projectId: testId('project-1'),
     milestoneId: null,
     title: 'Ship the docs',
     from: 'todo',
     to: 'doing',
-    actor: { type: 'user', userId: 'owner-1' },
+    actor: { type: 'user', userId: testId('owner-1') },
     subscriptionId: 'sub-1',
     scope: 'project',
     followedId: 'project-1',
@@ -83,9 +85,9 @@ describe('a project or milestone subscription', () => {
 
   it('is no plan subscription when it follows a session', () => {
     const session = BotSubscriptionEntity.subscribe({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      sessionId: 'session-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      sessionId: testId('session-1'),
       originTurnId: null,
       purpose: null,
       until: 'closed',
@@ -99,17 +101,21 @@ describe('a project or milestone subscription', () => {
 });
 
 describe('which change wakes the bot', () => {
-  const following = { botId: 'bot-1', taskEvents: BOT_TASK_WAKE_DEFAULT };
+  const following = { botId: testId<BotId>('bot-1'), taskEvents: BOT_TASK_WAKE_DEFAULT };
 
   it('wakes for a change it follows, made by a person or another agent', () => {
-    const person = { type: 'user', userId: 'owner-1' } as const;
-    const otherBot = { type: 'agent', userId: 'owner-1', agentId: 'bot-2' } as const;
+    const person = { type: 'user', userId: testId<UserId>('owner-1') } as const;
+    const otherBot = {
+      type: 'agent',
+      userId: testId<UserId>('owner-1'),
+      agentId: 'bot-2',
+    } as const;
     expect(taskWakeFor(following, { kind: 'completed', actor: person })).toEqual({ kind: 'wake' });
     expect(taskWakeFor(following, { kind: 'blocked', actor: otherBot })).toEqual({ kind: 'wake' });
   });
 
   it('skips a change it did not name: an edit to the due date, by default', () => {
-    const person = { type: 'user', userId: 'owner-1' } as const;
+    const person = { type: 'user', userId: testId<UserId>('owner-1') } as const;
     expect(taskWakeFor(following, { kind: 'rescheduled', actor: person })).toEqual({
       kind: 'skip',
       reason: 'not_followed',
@@ -119,7 +125,7 @@ describe('which change wakes the bot', () => {
   // Regression: a bot that moves a task on a project it follows would wake
   // itself for its own move, and a reply that moves again would loop.
   it('never wakes the bot for its own change', () => {
-    const self = { type: 'agent', userId: 'owner-1', agentId: 'bot-1' } as const;
+    const self = { type: 'agent', userId: testId<UserId>('owner-1'), agentId: 'bot-1' } as const;
     expect(taskWakeFor(following, { kind: 'status_changed', actor: self })).toEqual({
       kind: 'skip',
       reason: 'own_change',
@@ -147,7 +153,7 @@ describe('what a task wake tells the bot', () => {
   // named the project it went to, so the bot would act on the wrong watch.
   it('names what the bot follows, not where the task went', () => {
     const text = taskWakeText(
-      wake({ kind: 'reassigned', projectId: 'project-2', followedId: 'project-1' }),
+      wake({ kind: 'reassigned', projectId: testId('project-2'), followedId: 'project-1' }),
     );
     expect(text).toContain('(project_id project-1)');
     expect(text).not.toContain('project-2');
@@ -161,9 +167,9 @@ describe('what a task wake tells the bot', () => {
   it('opens a background turn whose event line carries the change, not the notes', () => {
     const { turn, opening } = taskWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude',
         effort: null,

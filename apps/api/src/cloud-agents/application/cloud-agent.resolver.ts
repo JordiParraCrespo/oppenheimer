@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { type CloudAgentProviderId, cloudAgentProviderSchema } from '@oppenheimer/shared';
+import {
+  type CloudAgentProviderId,
+  cloudAgentProviderSchema,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import {
   CloudAgentNotConnectedError,
   CloudAgentProviderNotFoundError,
@@ -33,7 +38,7 @@ export class CloudAgentResolver {
 
   /** {@link callFor} on a named person's key in a workspace: whose a session's agent is. */
   async callForOwner(
-    owner: { organizationId: string; userId: string },
+    owner: { organizationId: OrganizationId; userId: UserId },
     id: CloudAgentProviderId,
   ): Promise<ProviderCall> {
     const provider = this.registry.get(id);
@@ -61,7 +66,7 @@ export class CloudAgentResolver {
   }
 }
 
-export function requireOrganization(scope: AccessScope): string {
+export function requireOrganization(scope: AccessScope): OrganizationId {
   requireTenant(scope);
   return scope.organizationId;
 }

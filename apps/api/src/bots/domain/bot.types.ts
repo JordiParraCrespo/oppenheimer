@@ -1,14 +1,21 @@
-import { BOT_AUTHORS, type BotAuthor, type BotDocumentName } from '@oppenheimer/shared';
+import {
+  BOT_AUTHORS,
+  type BotAuthor,
+  type BotDocumentName,
+  type BotId,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { oneOf } from '@oppenheimer/shared/json';
 
 /** Who made a change to a bot's documents or memory: a person, or the bot through its tools. */
-export type BotActor = { kind: 'user'; userId: string } | { kind: 'bot' };
+export type BotActor = { kind: 'user'; userId: UserId } | { kind: 'bot' };
 
-export function userActor(userId: string): BotActor {
+export function userActor(userId: UserId): BotActor {
   return { kind: 'user', userId };
 }
 
-export function authorOf(actor: BotActor): { author: BotAuthor; authorUserId: string | null } {
+export function authorOf(actor: BotActor): { author: BotAuthor; authorUserId: UserId | null } {
   return actor.kind === 'user'
     ? { author: 'user', authorUserId: actor.userId }
     : { author: 'bot', authorUserId: null };
@@ -25,13 +32,13 @@ export type Placement = number | 'last';
 /** One saved version of a document. Append-only: a revert writes a new one. */
 export interface BotDocumentRevision {
   id: string;
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   name: BotDocumentName;
   revision: number;
   content: string;
   author: BotAuthor;
-  authorUserId: string | null;
+  authorUserId: UserId | null;
   note: string;
   /** The revision whose content this one restored, when it is a revert. */
   revertedFrom: number | null;
@@ -44,8 +51,8 @@ export interface BotDocumentRevision {
  * read it and never write it.
  */
 export interface PersonAbout {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   about: string;
   /** When it was last saved; `null` when nothing was ever written. */
   updatedAt: Date | null;

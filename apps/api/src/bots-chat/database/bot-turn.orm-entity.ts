@@ -5,9 +5,12 @@ import {
   BOT_TURN_LANES,
   BOT_TURN_ORIGINS,
   BOT_TURN_STATUSES,
+  type BotId,
   type BotTurnFailure,
   MODEL_ID_MAX,
+  type OrganizationId,
   TIME_ZONE_MAX,
+  type UserId,
 } from '@oppenheimer/shared';
 import {
   Check,
@@ -81,17 +84,17 @@ export class BotTurnOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** Its conversation (`1794241820830-AnswerOnTelegram`): the bot's id for its console chat. */
   @Column({ type: 'uuid' })
   conversationId!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  requestedByUserId!: string | null;
+  requestedByUserId!: UserId | null;
 
   @Column({ type: 'varchar', length: 16, default: 'queued' })
   status!: string;
@@ -167,7 +170,7 @@ export class BotTurnOrmEntity {
 
   /** The bot whose call queued this turn; null on yours, or once that bot is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  askedByBotId!: string | null;
+  askedByBotId!: BotId | null;
 
   @Column({ type: 'uuid', nullable: true })
   askedByTurnId!: string | null;

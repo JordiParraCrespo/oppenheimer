@@ -157,7 +157,7 @@ users/
 ├── commands/                         # state-changing use cases
 │   └── update-user/
 │       ├── update-user.command.ts        # extends CommandBase
-│       ├── update-user.command-handler.ts # @CommandHandler (returns AggregateID)
+│       ├── update-user.command-handler.ts # @CommandHandler (returns the id, UserId)
 │       ├── update-user.http.controller.ts
 │       └── update-user.request.dto.ts    # Zod DTO via createZodDto
 ├── queries/                          # read-only use cases
@@ -250,7 +250,7 @@ declares it, with the arguments that bound it.
 // user.repository.port.ts
 // No `save`: other writers reach this row, so a copy read earlier is never written back.
 export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'save'> {
-  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
+  edit(id: UserId, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }
@@ -289,7 +289,7 @@ stays with the adapter, after the call returns.
 
 ```typescript
 export class UpdateUserCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   // ...
   constructor(props: CommandProps<UpdateUserCommand>) {
     super(props); /* assign */
@@ -299,14 +299,14 @@ export class UpdateUserCommand extends CommandBase {
 @CommandHandler(UpdateUserCommand)
 export class UpdateUserCommandHandler implements ICommandHandler<
   UpdateUserCommand,
-  AggregateID
+  UserId
 > {
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
     @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
     private readonly clock: Clock,
   ) {}
-  async execute(command: UpdateUserCommand): Promise<AggregateID> {
+  async execute(command: UpdateUserCommand): Promise<UserId> {
     const now = this.clock.now().toDate();
     // The change is made on the row as it is now, held until it is committed.
     const found = await this.repo.edit(command.userId, (user) =>

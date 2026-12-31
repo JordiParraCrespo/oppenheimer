@@ -42,6 +42,7 @@ export {
   rootCauseOf,
 } from './logged-error';
 export type { Mapper, ResponseMapper } from './mapper.interface';
+export { newId } from './new-id';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';

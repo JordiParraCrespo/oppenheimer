@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -20,8 +22,8 @@ import { CloseSessionCommandHandler } from '../close-session.command-handler';
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -36,10 +38,10 @@ describe('CloseSessionCommandHandler', () => {
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -73,10 +75,10 @@ describe('CloseSessionCommandHandler', () => {
 
   it('closes a cloud session at once, with nothing sent to its host', async () => {
     const cloud = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-heron-7c2b1d',
       agent: 'claude-code',
       place: 'cloud',

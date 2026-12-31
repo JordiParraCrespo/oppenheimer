@@ -3,6 +3,7 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   calendarRejectionOf,
   expectCalendarError,
@@ -28,8 +29,8 @@ const clock = new FakeClock(Time.fromDate(NOW));
  */
 
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -37,7 +38,7 @@ const scope: AccessScope = {
 
 const lunch = () =>
   CalendarEventEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     title: 'Lunch',
     notes: '',
     date: '2026-12-21',
@@ -45,7 +46,7 @@ const lunch = () =>
     startTime: '12:00',
     endTime: '13:00',
     busy: true,
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
   });
 
 function build(found: CalendarEventEntity | null) {

@@ -1,4 +1,4 @@
-import type { BotPermission } from '@oppenheimer/shared';
+import type { BotPermission, UserId } from '@oppenheimer/shared';
 import { type BotStepCause, causeOf } from '../messages/bot-step-cause.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { cut, neutraliseTags } from '../tools/bot-tool-text.policy';
@@ -117,8 +117,8 @@ export function ownerMessagesFor(
  * revision is left out, and the reviewer reads the owner's messages alone.
  */
 export function ownerInstructionsFor(
-  document: { content: string; updatedBy: string; updatedByUserId: string | null } | undefined,
-  ownerUserId: string | null,
+  document: { content: string; updatedBy: string; updatedByUserId: UserId | null } | undefined,
+  ownerUserId: UserId | null,
 ): string {
   if (
     !document ||

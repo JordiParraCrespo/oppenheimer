@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import {
@@ -19,9 +20,9 @@ import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
  */
 const READ_FAILED = new Error('connection terminated');
 const context: BotToolCallContext = {
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -53,7 +54,9 @@ const raisedBy = (work: Promise<unknown>) =>
 
 describe('BotSessionStartResolver', () => {
   it('keeps why a task could not be read under the refusal to link it', async () => {
-    const raised = await raisedBy(resolverWhoseReadsFail().checkTaskLink('task-1', context));
+    const raised = await raisedBy(
+      resolverWhoseReadsFail().checkTaskLink(testId('task-1'), context),
+    );
     expect(raised).toBeInstanceOf(BotToolRefusal);
     expect(raised).toHaveProperty('cause', READ_FAILED);
     expect(raised).not.toHaveProperty('message', expect.stringContaining(READ_FAILED.message));
@@ -62,7 +65,7 @@ describe('BotSessionStartResolver', () => {
   it('keeps why a project could not be read under the refusal of its batch', async () => {
     const raised = await raisedBy(
       resolverWhoseReadsFail().summarizeBatch(
-        [{ task: 'Review module 2', project_id: 'project-1' }],
+        [{ task: 'Review module 2', project_id: testId('project-1') }],
         context,
       ),
     );

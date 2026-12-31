@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   featureFlagRepositoryFake,
@@ -16,7 +17,12 @@ describe('CreateFlagSegmentCommandHandler', () => {
   let handler: CreateFlagSegmentCommandHandler;
 
   const command = (conditions: CreateFlagSegmentCommand['conditions']) =>
-    new CreateFlagSegmentCommand({ key: 'beta', name: 'Beta', conditions, actorId: 'admin-1' });
+    new CreateFlagSegmentCommand({
+      key: 'beta',
+      name: 'Beta',
+      conditions,
+      actorId: testId('admin-1'),
+    });
 
   beforeEach(() => {
     segments = {

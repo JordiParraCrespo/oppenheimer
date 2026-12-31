@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { SCOPES, type Scope } from '../scopes/index.js';
+import { organizationIdSchema } from './ids.js';
 import { listPageSchema } from './pagination.schema.js';
-import { uuidSchema } from './scalars.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
 export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
@@ -53,7 +53,7 @@ export const createApiTokenSchema = z.object({
    * Restrict the token to these organizations. Omit (or pass an empty array)
    * to let it follow the owner's memberships.
    */
-  organizationIds: z.array(uuidSchema).max(50).optional(),
+  organizationIds: z.array(organizationIdSchema).max(50).optional(),
   /** Lifetime in days. `null` mints a non-expiring token. */
   expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
   /** Optional source-IP allowlist (addresses or CIDR blocks). */

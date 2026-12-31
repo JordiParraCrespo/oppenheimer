@@ -1,3 +1,5 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { type RunnerCapability, sharedPreviewGetSchema } from '@oppenheimer/shared/protocol';
@@ -17,9 +19,9 @@ import {
  * `apps/runner/internal/daemon/link_shared_test.go`.
  */
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const OTHER_HOST = 'e1d7f503-4152-4d6e-9f70-8192a3b4c5d6';
-const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
+const OTHER_HOST = testId<HostId>('e1d7f503-4152-4d6e-9f70-8192a3b4c5d6');
+const SESSION = testId<SessionId>('3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40');
 const FILE = '3f9a7c1e2b4d6a80';
 const JPEG = '/9j/4AAQSkZJRgABAQ==';
 

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -32,7 +33,7 @@ export class GithubInstallationOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** GitHub's own id. A bigint, which the driver exchanges as a string. */
   @Column({ type: 'bigint' })
@@ -50,7 +51,7 @@ export class GithubInstallationOrmEntity {
   repositorySelection!: string;
 
   @Column({ type: 'uuid' })
-  installedByUserId!: string;
+  installedByUserId!: UserId;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   suspendedAt!: Date | null;

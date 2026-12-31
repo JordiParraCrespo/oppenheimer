@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { VoiceProvider } from '@oppenheimer/shared';
+import type { OrganizationId, VoiceProvider } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import { ChatgptSpeechResolver } from '../application/transcription/chatgpt-speech.resolver';
@@ -21,7 +22,7 @@ import type { ChatgptSpeechPort } from '../infrastructure/speech-to-text.port';
  * gateway's spec.
  */
 
-const ORG = 'org-placeholder';
+const ORG = testId<OrganizationId>('org-placeholder');
 const CLIP = { data: Buffer.from('wav') };
 const NOW = new Date('2026-10-17T10:00:00Z');
 

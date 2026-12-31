@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { SessionId, UserId } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../../../bots/domain/bot.entity';
 import { SessionErrors } from '../../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../../sessions/domain/work-session.entity';
@@ -14,7 +15,7 @@ import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subsc
 /** What a wake acts on: the bot, the owner it acts as, and the session as that owner reads it now. */
 export interface WakeSubjectRead {
   bot: BotEntity;
-  ownerUserId: string;
+  ownerUserId: UserId;
   session: WorkSessionEntity;
 }
 
@@ -33,7 +34,7 @@ export class BotSubscriptionSubjectResolver {
   ) {}
 
   async resolve(subscription: BotSubscriptionEntity): Promise<WakeSubjectRead | null> {
-    const sessionId = subscription.resourceId;
+    const sessionId = subscription.sessionId;
     if (!sessionId) return null;
     const acting = await this.resolveOwner(subscription);
     if (!acting) return null;
@@ -48,7 +49,7 @@ export class BotSubscriptionSubjectResolver {
    */
   async resolveOwner(
     subscription: BotSubscriptionEntity,
-  ): Promise<{ bot: BotEntity; ownerUserId: string; owner: AccessScope } | null> {
+  ): Promise<{ bot: BotEntity; ownerUserId: UserId; owner: AccessScope } | null> {
     const bot = await this.bots.findBot(subscription.organizationId, subscription.botId);
     const ownerUserId = bot?.createdByUserId;
     if (!bot || !ownerUserId) return null;
@@ -62,7 +63,7 @@ export class BotSubscriptionSubjectResolver {
    * `SESSIONS_001`, so that refusal is the null; anything else is a fault and
    * throws, for the outbox to retry.
    */
-  private readable(owner: AccessScope, sessionId: string): Promise<WorkSessionEntity | null> {
+  private readable(owner: AccessScope, sessionId: SessionId): Promise<WorkSessionEntity | null> {
     return this.queries
       .execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: owner, sessionId }),

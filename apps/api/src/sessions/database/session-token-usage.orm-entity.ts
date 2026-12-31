@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -24,10 +25,10 @@ import {
 @Check('CHK_session_token_usage_names', `char_length("source") > 0 AND char_length("model") > 0`)
 export class SessionTokenUsageOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_token_usage' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_session_token_usage' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /** The transcript file: a conversation, or a subagent's own file. */
   @PrimaryColumn({

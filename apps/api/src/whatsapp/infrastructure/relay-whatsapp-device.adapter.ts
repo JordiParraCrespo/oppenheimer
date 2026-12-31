@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import {
   WHATSAPP_VOICE_NOTE_MAX_BYTES,
   type WhatsappMediaGetKind,
@@ -58,22 +59,22 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
     private readonly replies: LinkRepliesPort,
   ) {}
 
-  reach(hostId: string): LinkReach {
+  reach(hostId: HostId): LinkReach {
     const link = this.links.find(hostId);
     if (!link) return 'offline';
     return link.capabilities.includes('whatsapp') ? 'online' : 'unsupported';
   }
 
-  link(hostId: string): boolean {
+  link(hostId: HostId): boolean {
     return this.command(hostId, 'whatsapp.link');
   }
 
-  unlink(hostId: string): boolean {
+  unlink(hostId: HostId): boolean {
     return this.command(hostId, 'whatsapp.unlink');
   }
 
   async send(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     text: string,
     replyTo?: WhatsappQuote,
@@ -92,7 +93,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
   }
 
   async sendVoice(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     audio: Buffer,
     seconds: number,
@@ -117,7 +118,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
   }
 
   async react(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     message: WhatsappQuote,
     emoji: string,
@@ -138,7 +139,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
 
   /** A send on the link, waited for: the host's `whatsapp.sent`, or why not. */
   private async sent(
-    hostId: string,
+    hostId: HostId,
     link: RunnerLink,
     message: WhatsappSendMessage | WhatsappSendVoiceMessage | WhatsappReactMessage,
     timeoutMs: number,
@@ -159,11 +160,11 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
     return { kind: 'sent', id: reply.id, sentAt: new Date(reply.sentAt) };
   }
 
-  voiceNote(hostId: string, chatId: string, messageId: string): Promise<WhatsappVoiceNoteOutcome> {
+  voiceNote(hostId: HostId, chatId: string, messageId: string): Promise<WhatsappVoiceNoteOutcome> {
     return this.media(hostId, chatId, messageId, 'voice');
   }
 
-  image(hostId: string, chatId: string, messageId: string): Promise<WhatsappMediaOutcome> {
+  image(hostId: HostId, chatId: string, messageId: string): Promise<WhatsappMediaOutcome> {
     return this.media(hostId, chatId, messageId, 'image');
   }
 
@@ -173,7 +174,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
    * runner that names `whatsapp.image`.
    */
   private async media(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     messageId: string,
     kind: WhatsappMediaGetKind,
@@ -203,7 +204,7 @@ export class RelayWhatsappDeviceAdapter implements WhatsappDevicePort {
     return { kind: 'fetched', data: Buffer.from(reply.data, 'base64'), mimetype: reply.mimetype };
   }
 
-  private command(hostId: string, type: 'whatsapp.link' | 'whatsapp.unlink'): boolean {
+  private command(hostId: HostId, type: 'whatsapp.link' | 'whatsapp.unlink'): boolean {
     const link = this.links.find(hostId);
     if (!link?.capabilities.includes('whatsapp')) return false;
     return link.send({ type, commandId: randomUUID() });

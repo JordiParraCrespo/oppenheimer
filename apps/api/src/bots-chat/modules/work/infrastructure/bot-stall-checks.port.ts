@@ -1,10 +1,11 @@
+import type { BotId, SessionId } from '@oppenheimer/shared';
 import type { LookState } from '../domain/sessions/bot-session-look.policy';
 
 /** One task a bot handed a session, owed its stall check. */
 export interface StallCheck {
   subscriptionId: string;
-  botId: string;
-  sessionId: string;
+  botId: BotId;
+  sessionId: SessionId;
   /** The task handed off. */
   turn: number;
   /** Which check of the task, from 1. */

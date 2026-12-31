@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { isExternalTriggerSource, TRIGGER_SUBJECT_KINDS } from '@oppenheimer/shared/automations';
 import type {
   ExternalEvent,
@@ -46,7 +47,7 @@ export class InboundEventMapper {
 
   /** One event's values for one workspace, in `INBOUND_EVENT_INSERT_COLUMNS` order. */
   eventToInsertValues(
-    organizationId: string,
+    organizationId: OrganizationId,
     inboundDeliveryId: string,
     event: ExternalEvent,
   ): unknown[] {

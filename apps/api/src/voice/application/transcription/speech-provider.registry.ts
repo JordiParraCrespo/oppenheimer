@@ -1,4 +1,4 @@
-import { VOICE_PROVIDERS, type VoiceProvider } from '@oppenheimer/shared';
+import { type OrganizationId, VOICE_PROVIDERS, type VoiceProvider } from '@oppenheimer/shared';
 import type { SpeechProvider } from './speech-provider.port';
 
 /**
@@ -30,7 +30,7 @@ export class SpeechProviderRegistry {
   }
 
   /** The providers this workspace can use now, in order: the console's mic shows when there is one. */
-  async availableFor(organizationId: string): Promise<SpeechProvider[]> {
+  async availableFor(organizationId: OrganizationId): Promise<SpeechProvider[]> {
     const answers = await Promise.all(
       this.providers.map((provider) => provider.availableFor(organizationId)),
     );

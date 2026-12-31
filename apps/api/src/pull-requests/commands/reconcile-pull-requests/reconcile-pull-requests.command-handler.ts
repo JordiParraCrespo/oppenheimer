@@ -2,7 +2,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
-import type { GithubRefusal } from '@oppenheimer/shared';
+import type { GithubRefusal, OrganizationId } from '@oppenheimer/shared';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { RepositoryWalkResolver } from '../../application/repository-walk.resolver';
@@ -96,7 +96,7 @@ export class ReconcilePullRequestsCommandHandler
 
   /** Recorded for the queue to say; a repository gone for this reader also loses its rows. */
   private async refused(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
     refusal: GithubRefusal,
     walk: RepositoryWalk,

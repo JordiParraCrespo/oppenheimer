@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
+import type { HostId } from '@oppenheimer/shared';
 import {
   AUTOMATION_RUN_STATUSES,
   cronToEnglish,
@@ -69,6 +70,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
       input: z.object({
         project_id: z
           .uuid()
+          .brand<'ProjectId'>()
           .optional()
           .describe(promptText('routines/tools-automation.list-automations-project-id')),
         limit: z
@@ -124,6 +126,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
       input: z.object({
         automation_id: z
           .uuid()
+          .brand<'AutomationId'>()
           .describe(promptText('routines/tools-automation.get-automation-automation-id')),
       }),
       run: async (input, context) => {
@@ -176,10 +179,12 @@ export class BotAutomationToolsFactory implements BotToolArea {
       input: z.object({
         automation_id: z
           .uuid()
+          .brand<'AutomationId'>()
           .optional()
           .describe(promptText('routines/tools-automation.run-history-automation-id')),
         project_id: z
           .uuid()
+          .brand<'ProjectId'>()
           .optional()
           .describe(promptText('routines/tools-automation.run-history-project-id')),
         status: z
@@ -372,7 +377,7 @@ function describeRun(run: RunReadModel, context: BotToolCallContext): string {
 }
 
 /** Where an automation's runs go, as a bot reads it. */
-export function describePlace(revision: { place: string; hostId: string | null }): string {
+export function describePlace(revision: { place: string; hostId: HostId | null }): string {
   if (revision.place === 'host') return `on: host ${revision.hostId}`;
   if (revision.place === 'claude-cloud') {
     return promptText('routines/tools-automation.describe-place-claude-codes-cloud', {

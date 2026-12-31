@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import {
   CLOUD_AGENT_STATUSES,
   type CloudAgentProviderId,
@@ -33,10 +34,10 @@ import {
 })
 export class SessionCloudRunOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'varchar', length: 16 })
   provider!: CloudAgentProviderId;

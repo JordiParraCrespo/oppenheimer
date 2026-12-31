@@ -1,3 +1,4 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { Invitation } from '../domain/invitation.types';
 import type { Membership, MembershipUser } from '../domain/membership.types';
 import type { Organization, Workspace, WorkspaceMember } from '../domain/organization.types';
@@ -10,8 +11,8 @@ import type { TeamMemberOrmEntity } from './team-member.orm-entity';
 /** One row of the member ⋈ user read, as `MemberRepository` aliases it. */
 export interface MembershipRow {
   id: string;
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
   role: string;
   createdAt: Date;
   userName: string;

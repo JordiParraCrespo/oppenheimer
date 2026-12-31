@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -43,10 +44,10 @@ export class SessionCheckoutOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   /** The control plane's installation row, which is what mints this repository's token. */
   @Column({ type: 'uuid' })

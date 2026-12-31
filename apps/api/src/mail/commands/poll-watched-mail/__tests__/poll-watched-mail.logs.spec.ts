@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
@@ -51,8 +53,8 @@ const SHIPMENTS = {
 
 function connection(accountEmail: string): GmailConnectionEntity {
   return GmailConnectionEntity.connect({
-    organizationId: 'org-1',
-    userId: 'owner-1',
+    organizationId: testId('org-1'),
+    userId: testId('owner-1'),
     googleSubject: `sub-${accountEmail}`,
     accountEmail,
     label: 'Personal',
@@ -111,7 +113,12 @@ function ledger(): MailWatchStateRepositoryPort {
 }
 
 function subject(read: GmailConnectionEntity, tracked: WatchedSubject['tracked'] = []) {
-  return { organizationId: 'org-1', subjectRef: read.id, filters: [null], tracked };
+  return {
+    organizationId: testId<OrganizationId>('org-1'),
+    subjectRef: read.id,
+    filters: [null],
+    tracked,
+  };
 }
 
 /** The poll over the real reads; the bus is Nest's class, not a port. */

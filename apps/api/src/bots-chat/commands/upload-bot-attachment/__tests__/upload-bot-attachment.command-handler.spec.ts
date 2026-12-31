@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { botAttachmentRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -16,9 +17,10 @@ import { UploadBotAttachmentCommandHandler } from '../upload-bot-attachment.comm
  * refused, with nothing stored, when it is not an image a bot takes, too
  * large, or for a bot whose model reads no images.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -29,7 +31,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 
 function setup(provider: BotEntity['provider'] = 'anthropic') {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Ada',
     description: '',

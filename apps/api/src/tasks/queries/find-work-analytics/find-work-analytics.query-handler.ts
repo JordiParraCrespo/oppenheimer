@@ -35,7 +35,7 @@ export class FindWorkAnalyticsQueryHandler
 
   async execute({ scope, range }: FindWorkAnalyticsQuery): Promise<WorkAnalyticsResponseDto> {
     requireTenant(scope);
-    const organizationId = scope.organizationId as string;
+    const organizationId = scope.organizationId;
     const projectId = range.projectId ?? null;
     const span: WorkRange = {
       organizationId,

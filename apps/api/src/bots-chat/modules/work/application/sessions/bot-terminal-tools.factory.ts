@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { createSessionSchema } from '@oppenheimer/shared';
+import { createSessionSchema, type SessionId } from '@oppenheimer/shared';
 import {
   TERMINAL_HISTORY_MAX_LINES,
   TERMINAL_KEYS,
@@ -41,7 +41,10 @@ import {
   toTerminalDriveRequest,
 } from './bot-terminal-request.factory';
 
-const sessionId = z.uuid().describe(promptText('sessions/tools-terminal.session-id'));
+const sessionId = z
+  .uuid()
+  .brand<'SessionId'>()
+  .describe(promptText('sessions/tools-terminal.session-id'));
 
 const waitFields = {
   wait_for: z
@@ -114,6 +117,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-terminal.open-terminal-folder')),
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('sessions/tools-terminal.open-terminal-host-id')),
         name: z
@@ -128,7 +132,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
         host_id: await this.hosts.usable(input, context),
       }),
       summarize: async (input, context) =>
-        `Open a terminal on ${await this.hosts.name(context, input.host_id ?? '')} in ${input.folder}`,
+        `Open a terminal on ${await this.hosts.name(context, this.hosts.idOf(input, context))} in ${input.folder}`,
       run: async (input, context) => {
         const hostId = await this.hosts.usable(input, context);
         const parsed = createSessionSchema.safeParse({
@@ -229,7 +233,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
   /** A drive's answer, with why its host did not do it, and the switch that would let it through when that is what refused it. */
   private async answer(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     outcome: SessionTerminalOutcome,
   ): Promise<BotToolAnswer> {
     const content = describeTerminal(outcome, sessionId);
@@ -243,7 +247,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
 
   private drive(
     context: BotToolCallContext & { approvalId?: string },
-    input: TerminalToolInput & { session_id: string },
+    input: TerminalToolInput & { session_id: SessionId },
   ): Promise<SessionTerminalOutcome> {
     return this.commandBus.execute<DriveSessionTerminalCommand, SessionTerminalOutcome>(
       new DriveSessionTerminalCommand({

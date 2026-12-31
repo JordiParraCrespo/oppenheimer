@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/model-access/turn-credentials.port';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
@@ -207,9 +208,9 @@ const CREDENTIALS = {
 
 function context(): BotToolContext {
   return {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

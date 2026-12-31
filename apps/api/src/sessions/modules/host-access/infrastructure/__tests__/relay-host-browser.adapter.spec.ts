@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { browserActSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
@@ -9,7 +11,7 @@ import {
   RelayHostBrowserAdapter,
 } from '../relay-host-browser.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 const COMMAND = 'b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 
 function harness(capabilities: RunnerCapability[] = ['browser.use']) {

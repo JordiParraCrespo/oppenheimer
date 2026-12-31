@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expressExchange } from '../../../../__tests__/http-context.spec-support';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AdminUserResponseDto } from '../../../dtos/admin-user.response.dto';
 import { GetUserQuery } from '../../../queries/get-user/get-user.query';
@@ -29,7 +30,7 @@ describe('ImpersonateUserHttpController', () => {
     command.mockResolvedValue(['session=impersonated; Path=/']);
     const { req, res, setHeader } = exchange();
 
-    const result = await controller.impersonate(req, res, 'u1');
+    const result = await controller.impersonate(req, res, testId('u1'));
 
     expect(command.mock.calls[0][0]).toBeInstanceOf(ImpersonateUserCommand);
     expect(command.mock.calls[0][0].userId).toBe('u1');
@@ -43,7 +44,7 @@ describe('ImpersonateUserHttpController', () => {
     command.mockResolvedValue([]);
     const { req, res, setHeader } = exchange();
 
-    await controller.impersonate(req, res, 'u1');
+    await controller.impersonate(req, res, testId('u1'));
 
     expect(setHeader).not.toHaveBeenCalled();
   });

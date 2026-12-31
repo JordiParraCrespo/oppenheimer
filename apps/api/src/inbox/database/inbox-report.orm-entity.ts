@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   INBOX_REPORT_ANSWER_MAX,
   INBOX_REPORT_BODY_MAX,
@@ -45,11 +46,11 @@ export class InboxReportOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** Whose credential sent it; null once that account is gone. */
   @Column({ type: 'uuid', nullable: true })
-  createdByUserId!: string | null;
+  createdByUserId!: UserId | null;
 
   @Column({ type: 'varchar', length: INBOX_REPORT_TITLE_MAX })
   title!: string;
@@ -74,7 +75,7 @@ export class InboxReportOrmEntity {
   answer!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  answeredByUserId!: string | null;
+  answeredByUserId!: UserId | null;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   answeredAt!: Date | null;

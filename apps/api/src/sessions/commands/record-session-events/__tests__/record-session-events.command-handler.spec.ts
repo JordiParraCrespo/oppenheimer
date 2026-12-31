@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionNamingResolverFake } from '../../../__tests__/sessions-collaborators.spec-support';
@@ -39,8 +40,8 @@ function setup(
   );
   const command = new RecordSessionEventsCommand({
     batchId: 'b1',
-    sessionId: 's1',
-    hostId: 'h1',
+    sessionId: testId('s1'),
+    hostId: testId('h1'),
     events: batch,
   });
   return { sessions, naming, meter, handler, command };
@@ -48,7 +49,7 @@ function setup(
 
 describe('RecordSessionEventsCommandHandler', () => {
   it('appends through the host path, with nothing read before the transaction', async () => {
-    const session = storedSession('s1');
+    const session = storedSession(testId('s1'));
     const outcome = { accepted: ['run-1:1', 'run-1:2'], rejected: [], appended: [] };
     const { sessions, naming, handler, command } = setup(Some({ session, outcome }));
 
@@ -91,7 +92,7 @@ describe('RecordSessionEventsCommandHandler', () => {
       payload: '{"tools":[{"source":"c","hour":3600,"tool":"Bash","calls":1}]}',
       occurredAt: '2026-09-28T10:00:02.000Z',
     };
-    const session = storedSession('s1');
+    const session = storedSession(testId('s1'));
     const outcome = { accepted: ['run-1:1'], rejected: [], appended: [] };
     const { sessions, meter, handler, command } = setup(Some({ session, outcome }), [
       events[0],

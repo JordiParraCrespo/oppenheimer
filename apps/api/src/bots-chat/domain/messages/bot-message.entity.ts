@@ -5,16 +5,19 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import type { Visual } from '@oppenheimer/shared';
 import {
   BOT_MESSAGE_IMAGES_MAX,
   BOT_MESSAGE_ROLES,
   type BotAttachment,
+  type BotId,
   type BotMailDraft,
   type BotMessageEvent,
   type BotMessageRole,
   type BotSubagentRun,
   isReactionEmoji,
+  type OrganizationId,
+  type SessionId,
+  type Visual,
 } from '@oppenheimer/shared';
 import type { BotRateLimit } from '../turns/bot-rate-limit.policy';
 import type { BotStepOutcome } from './bot-step-outcome.policy';
@@ -29,7 +32,7 @@ export interface BotToolStep {
   output: string | null;
   isError: boolean;
   /** The session the call reached (`BotToolAnswer.sessionId`), for the chat to name and open; null for any other. */
-  sessionId: string | null;
+  sessionId: SessionId | null;
   /** The children a `delegate` call ran, as they ended; null for any other call, and while it runs. */
   subagents: BotSubagentRun[] | null;
   /**
@@ -79,8 +82,8 @@ export interface BotPendingMedia {
 }
 
 export interface BotMessageProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /**
    * The conversation it belongs to (`bot_conversation`): its turn's, or the
    * bot's console chat, whose id is the bot's own, when left out.
@@ -125,10 +128,10 @@ export class BotMessageEntity extends AggregateRoot<BotMessageProps> {
     return message;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get conversationId(): string {

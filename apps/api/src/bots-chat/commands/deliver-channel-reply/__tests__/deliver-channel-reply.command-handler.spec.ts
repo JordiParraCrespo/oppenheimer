@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { type BotPermission, botFormSpecSchema } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type BotPermission,
+  botFormSpecSchema,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { None, Option, Some } from 'oxide.ts';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
@@ -56,9 +63,9 @@ import { DeliverChannelReplyCommandHandler } from '../deliver-channel-reply.comm
  * Whether the bot still answers there is the channel module's
  * (`ReplyOnTelegramCommandHandler`, `ReplyOnWhatsappCommandHandler`).
  */
-const organizationId = randomUUID();
-const userId = randomUUID();
-const botId = randomUUID();
+const organizationId = newId<OrganizationId>();
+const userId = newId<UserId>();
+const botId = newId<BotId>();
 const telegramAccountId = randomUUID();
 const whatsappAccountId = randomUUID();
 const messageRowId = randomUUID();

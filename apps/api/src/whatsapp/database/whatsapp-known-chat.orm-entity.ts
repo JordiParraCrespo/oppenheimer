@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX, type WhatsappChatKind } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  WHATSAPP_CHAT_KINDS,
+  WHATSAPP_JID_MAX,
+  type WhatsappChatKind,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -25,7 +30,7 @@ export class WhatsappKnownChatOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
   accountId!: string;

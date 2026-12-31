@@ -161,7 +161,7 @@ there; do not lean on the check to catch it.
   its events.
 - **A command.** `<use-case>.command.ts` extends `CommandBase`; the handler
   loads through the port, calls a domain method, saves through the port and
-  answers the id (`AggregateID`). The controller reads the result back with a
+  answers the id (`AggregateID`, or its own type where it has one: `BotId`). The controller reads the result back with a
   query and maps it.
 - **Mappers limited to translation, each in the layer it serves.**
   `database/<module>.mapper.ts` (`implements PersistenceMapper<Entity,
@@ -191,7 +191,7 @@ there; do not lean on the check to catch it.
 │   └── migrations/                    # pnpm migration:new <module> <PascalName>
 ├── commands/<use-case>/
 │   ├── <use-case>.command.ts          # extends CommandBase
-│   ├── <use-case>.command-handler.ts  # @CommandHandler; returns AggregateID
+│   ├── <use-case>.command-handler.ts  # @CommandHandler; returns the id
 │   ├── <use-case>.http.controller.ts  # dispatches via CommandBus, reads back via QueryBus; Swagger + guards + @Version('1')
 │   └── <use-case>.request.dto.ts      # createZodDto(schema from @oppenheimer/shared)
 ├── queries/<use-case>/

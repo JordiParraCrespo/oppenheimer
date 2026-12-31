@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { BOT_AUTHORS, BOT_DOCUMENT_MAX, BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
 import {
   Check,
@@ -22,10 +23,10 @@ import {
 @Check('CHK_bot_document_bot_has_no_user', `"updatedBy" = 'user' OR "updatedByUserId" IS NULL`)
 export class BotDocumentOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @PrimaryColumn({ type: 'varchar', length: 16 })
   name!: string;
@@ -40,7 +41,7 @@ export class BotDocumentOrmEntity {
   updatedBy!: string;
 
   @Column({ type: 'uuid', nullable: true })
-  updatedByUserId!: string | null;
+  updatedByUserId!: UserId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

@@ -1,3 +1,11 @@
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_CHAT_GRANTS_MAX,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import {
   whatsappAccountRepositoryFake,
@@ -6,7 +14,6 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
-import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { WhatsappChatResolver } from '../application/whatsapp-chat.resolver';
@@ -29,10 +36,10 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * its bot), and only on the caller's own number.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const OTHER = '0b3e2a1c-4444-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const OTHER = testId<UserId>('0b3e2a1c-4444-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const SPARE = '34600111222@s.whatsapp.net';
 const OWNER = '34600999888@s.whatsapp.net';
 const FAMILY = '120363000000000001@g.us';
@@ -104,14 +111,14 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
   return {
     rows,
     grants,
-    allow: (wanted: string, props: { botId?: string | null; scope?: AccessScope } = {}) =>
+    allow: (wanted: string, props: { botId?: BotId | null; scope?: AccessScope } = {}) =>
       new AllowWhatsappChatCommandHandler(resolver, grants, queryBus, clock).execute(
         new AllowWhatsappChatCommand({
           scope: props.scope ?? scopeOf(),
           accountId: account.id,
           chat: wanted,
           botId: props.botId,
-          grantedByBotId: 'bot-juno',
+          grantedByBotId: testId('bot-juno'),
         }),
       ),
     revoke: (grantId: string) =>
@@ -159,7 +166,7 @@ describe('AllowWhatsappChatCommandHandler', () => {
       botId: null,
       grantedByBotId: 'bot-juno',
     });
-    const second = await allow(FAMILY, { botId: '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5' });
+    const second = await allow(FAMILY, { botId: testId('0b3e2a1c-5555-4c5d-8e6f-70819203b4c5') });
     expect(second).toBe(first);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.botId).toBe('0b3e2a1c-5555-4c5d-8e6f-70819203b4c5');
@@ -197,7 +204,7 @@ describe('AllowWhatsappChatCommandHandler', () => {
       rows.push(rival);
       return 'taken';
     });
-    const botId = '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5';
+    const botId = testId<BotId>('0b3e2a1c-5555-4c5d-8e6f-70819203b4c5');
 
     expect(await allow(FAMILY, { botId })).toBe(rival.id);
 

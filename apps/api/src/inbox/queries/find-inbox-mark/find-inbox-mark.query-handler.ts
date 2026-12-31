@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { requireOrganization } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
 import { InboxMarkNotFoundError } from '../../application/inbox-errors.factory';
 import type { InboxMarkRepositoryPort } from '../../database/inbox-mark.repository.port';
@@ -15,6 +16,7 @@ export class FindInboxMarkQueryHandler
   constructor(@Inject(INBOX_MARK_REPOSITORY) private readonly marks: InboxMarkRepositoryPort) {}
 
   async execute({ organizationId, userId, itemKey }: FindInboxMarkQuery): Promise<InboxMarkEntity> {
+    requireOrganization(organizationId);
     return requireFound(
       await this.marks.findOne(organizationId, userId, itemKey),
       InboxMarkNotFoundError,

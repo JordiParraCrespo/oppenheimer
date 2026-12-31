@@ -1,5 +1,7 @@
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
 import {
   accessGrantRepositoryFake,
@@ -49,8 +51,8 @@ function resolverWith() {
 }
 
 const input = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   isPlatformAdmin: false,
   hasFullAccess: false,
 };

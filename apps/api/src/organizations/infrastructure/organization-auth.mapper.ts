@@ -5,17 +5,14 @@ import { organizationMetadataOf } from '../domain/organization-metadata.policy';
 import type {
   FullOrganizationResponseDto,
   InvitationResponseDto,
-  MemberResponseDto,
   MemberUserResponseDto,
-  OrganizationResponseDto,
 } from '../dtos/organization.response.dto';
 import { OrganizationResponseMapper } from '../dtos/organization-response.mapper';
-import type {
-  WorkspaceMemberResponseDto,
-  WorkspaceResponseDto,
-} from '../dtos/workspace.response.dto';
+import type { WorkspaceMemberResponseDto } from '../dtos/workspace.response.dto';
 import type { AcceptedInvitation } from './invitation-auth.port';
+import type { RosterMember, RosterOrganization } from './organization-auth.port';
 import { OrganizationUpstreamFailedError } from './organization-error.util';
+import type { RosterWorkspace } from './workspace-auth.port';
 
 const fields = betterAuthFields((cause) => new OrganizationUpstreamFailedError({ cause }));
 
@@ -31,10 +28,10 @@ function parseMetadata(value: unknown): Record<string, unknown> | null {
  * `OrganizationMapper`'s, in `database/`.
  */
 export class OrganizationAuthMapper {
-  static toOrganization(input: unknown): OrganizationResponseDto {
+  static toOrganization(input: unknown): RosterOrganization {
     const o = recordOf(input);
     return {
-      id: fields.id(o, 'id'),
+      id: fields.organizationId(o, 'id'),
       name: fields.text(o, 'name'),
       slug: fields.text(o, 'slug'),
       logo: (o.logo as string | null) ?? null,
@@ -43,7 +40,7 @@ export class OrganizationAuthMapper {
     };
   }
 
-  static toOrganizations(input: unknown): OrganizationResponseDto[] {
+  static toOrganizations(input: unknown): RosterOrganization[] {
     return listOf(input).map(OrganizationAuthMapper.toOrganization);
   }
 
@@ -57,12 +54,12 @@ export class OrganizationAuthMapper {
     };
   }
 
-  static toMember(input: unknown): MemberResponseDto {
+  static toMember(input: unknown): RosterMember {
     const m = recordOf(input);
     return {
       id: fields.id(m, 'id'),
-      organizationId: fields.id(m, 'organizationId'),
-      userId: fields.id(m, 'userId'),
+      organizationId: fields.organizationId(m, 'organizationId'),
+      userId: fields.userId(m, 'userId'),
       role: fields.text(m, 'role'),
       createdAt: fields.date(m, 'createdAt').toISOString(),
       user: m.user ? OrganizationAuthMapper.toMemberUser(m.user) : null,
@@ -93,12 +90,12 @@ export class OrganizationAuthMapper {
     const i = recordOf(input);
     return {
       id: fields.id(i, 'id'),
-      organizationId: fields.id(i, 'organizationId'),
+      organizationId: fields.organizationId(i, 'organizationId'),
       email: fields.text(i, 'email'),
       role: (i.role as string | null) ?? null,
       status: fields.text(i, 'status'),
       teamId: fields.idOrNull(i, 'teamId'),
-      inviterId: fields.id(i, 'inviterId'),
+      inviterId: fields.userId(i, 'inviterId'),
       expiresAt: fields.date(i, 'expiresAt'),
       createdAt: fields.date(i, 'createdAt'),
     };
@@ -108,7 +105,7 @@ export class OrganizationAuthMapper {
   static toAcceptedInvitation(input: unknown): AcceptedInvitation {
     return {
       invitation: OrganizationAuthMapper.toInvitationRecord(unwrap(input, 'invitation')),
-      userId: fields.id(recordOf(unwrap(input, 'member')), 'userId'),
+      userId: fields.userId(recordOf(unwrap(input, 'member')), 'userId'),
     };
   }
 
@@ -128,18 +125,18 @@ export class OrganizationAuthMapper {
     );
   }
 
-  static toWorkspace(input: unknown): WorkspaceResponseDto {
+  static toWorkspace(input: unknown): RosterWorkspace {
     const t = recordOf(input);
     return {
       id: fields.id(t, 'id'),
       name: fields.text(t, 'name'),
-      organizationId: fields.id(t, 'organizationId'),
+      organizationId: fields.organizationId(t, 'organizationId'),
       createdAt: fields.date(t, 'createdAt').toISOString(),
       updatedAt: fields.dateOrNull(t, 'updatedAt')?.toISOString() ?? null,
     };
   }
 
-  static toWorkspaces(input: unknown): WorkspaceResponseDto[] {
+  static toWorkspaces(input: unknown): RosterWorkspace[] {
     return listOf(input).map(OrganizationAuthMapper.toWorkspace);
   }
 

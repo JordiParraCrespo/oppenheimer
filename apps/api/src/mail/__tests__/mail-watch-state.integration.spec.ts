@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MailWatchStateMapper } from '../database/mail-watch-state.mapper';
@@ -16,7 +18,7 @@ import type { MailWatchState } from '../domain/mail-track.types';
 describe('Mail watch state (integration)', () => {
   let dataSource: DataSource;
   let states: MailWatchStateRepository;
-  let organizationId: string;
+  let organizationId: OrganizationId;
   let triggerId: string;
 
   beforeAll(async () => {
@@ -38,7 +40,7 @@ describe('Mail watch state (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     const userId = randomUUID();
     const automationId = randomUUID();
     triggerId = randomUUID();
@@ -119,7 +121,7 @@ describe('Mail watch state (integration)', () => {
   });
 
   it("never keeps a ledger under another workspace's trigger", async () => {
-    const elsewhere = randomUUID();
+    const elsewhere = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
       [elsewhere, `other-${elsewhere.slice(0, 8)}`],

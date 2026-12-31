@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { EntityManager } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
 import type { BotChatStateRepositoryPort } from '../../bots/database/bot-chat-state.repository.port';
@@ -65,7 +66,7 @@ export class BotMessageWriteRepository {
  */
 export async function ensureConsoleWithin(
   manager: EntityManager,
-  owner: { organizationId: string; botId: string; conversationId: string },
+  owner: { organizationId: OrganizationId; botId: BotId; conversationId: string },
 ): Promise<void> {
   if (owner.conversationId !== owner.botId) return;
   // PK_bot_conversation.

@@ -2,6 +2,7 @@ import { Controller, Delete, HttpCode, Param, Query, UseGuards, Version } from '
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -40,7 +41,7 @@ export class DeleteFlagSegmentHttpController {
   async deleteFlagSegment(
     @Param('key') key: string,
     @Query() query: DeleteFlagSegmentRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<void> {
     await this.commandBus.execute(
       new DeleteFlagSegmentCommand({ key, comment: query.comment, actorId: actor.id }),

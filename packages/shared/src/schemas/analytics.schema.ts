@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { PlanLimitWindow } from '../protocol/usage-report.js';
 import { addCalendarDays, calendarDaysCovered } from '../time/index.js';
 import { dateRangeOfAtMost, zonedDateRangeFields } from './date-range.schema.js';
+import { projectIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
-import { uuidSchema } from './scalars.js';
 
 /**
  * `GET /analytics`: a person's time, the agents' tokens and their cost, the
@@ -16,7 +16,7 @@ export const ANALYTICS_MAX_DAYS = 366;
 export const analyticsQuerySchema = z
   .object({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     /** Also answer the totals of the range of the same length just before `from`. */
     compare: z
       .enum(['true', 'false'])
@@ -39,7 +39,7 @@ export type AnalyticsBreakdownGroup = (typeof ANALYTICS_BREAKDOWN_GROUPS)[number
 export const analyticsBreakdownQuerySchema = paginationSchema
   .extend({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
   .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
@@ -54,7 +54,7 @@ export type AnalyticsBreakdownQueryInput = z.input<typeof analyticsBreakdownQuer
 export const analyticsToolsQuerySchema = z
   .object({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
   })
   .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
@@ -76,7 +76,7 @@ export const TOOL_RANKED_ROWS = 8;
 export const analyticsToolsBreakdownQuerySchema = paginationSchema
   .extend({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
   })
   .superRefine(dateRangeOfAtMost(ANALYTICS_MAX_DAYS));
 
@@ -224,7 +224,7 @@ export const SESSION_ANALYTICS_MAX_DAYS = 90;
 export const sessionAnalyticsQuerySchema = z
   .object({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
   })
   .superRefine(dateRangeOfAtMost(SESSION_ANALYTICS_MAX_DAYS));
 
@@ -237,7 +237,7 @@ export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchem
 export const sessionAnalyticsBreakdownQuerySchema = paginationSchema
   .extend({
     ...zonedDateRangeFields,
-    projectId: uuidSchema.optional(),
+    projectId: projectIdSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
   .superRefine(dateRangeOfAtMost(SESSION_ANALYTICS_MAX_DAYS));

@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ExternalEventReceivedDomainEvent } from '../../inbound-events/domain/events/external-event-received.domain-event';
 import { ExternalEventReceivedDomainEventHandler } from '../application/event-handlers/external-event-received.domain-event-handler';
@@ -17,7 +18,7 @@ describe('ExternalEventReceivedDomainEventHandler', () => {
     const handler = new ExternalEventReceivedDomainEventHandler(commandBusFake(execute));
     const event = new ExternalEventReceivedDomainEvent({
       aggregateId: 'event-1',
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       source: 'github',
       eventType: 'pr_opened',
       subjectKind: 'repository',

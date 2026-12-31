@@ -1,13 +1,13 @@
-import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type { AnalyticsBreakdownGroup, ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
 import { compareCosts } from '../../sessions/domain/usage/session-cost.policy';
 import { type AnalyticsSessionRow, type AnalyticsTotals, rollUp } from './analytics-report.policy';
 
 /** One row of a breakdown: a session, a task or a project, and its figures. */
 export interface AnalyticsBreakdownRow extends AnalyticsTotals {
   /** The session's, task's or project's id. */
-  id: string;
+  id: SessionId | TaskId | ProjectId;
   /** The session's project, or the project the row is; null for a task, which spans them. */
-  projectId: string | null;
+  projectId: ProjectId | null;
   /** Sessions counted; 1 for a session's own row. */
   sessions: number;
 }
@@ -33,19 +33,29 @@ const byAttended = (a: AnalyticsBreakdownRow, b: AnalyticsBreakdownRow) =>
 export function breakdownRows(
   group: AnalyticsBreakdownGroup,
   sessions: readonly AnalyticsSessionRow[],
-  taskIdsOf: ReadonlyMap<string, readonly string[]>,
+  taskIdsOf: ReadonlyMap<SessionId, readonly TaskId[]>,
 ): AnalyticsBreakdownRow[] {
   if (group === 'sessions') {
     return sessions
       .map(({ sessionId, ...row }) => ({ ...row, id: sessionId, sessions: 1 }))
       .sort(byAttended);
   }
-  const groups = rollUp(sessions, (row) =>
-    group === 'projects' ? [row.projectId] : (taskIdsOf.get(row.sessionId) ?? []),
-  );
-  return [...groups]
-    .map(([id, totals]) => ({ ...totals, id, projectId: group === 'projects' ? id : null }))
+  if (group === 'projects') {
+    return [...rollUp(sessions, (row) => [row.projectId])]
+      .map(([id, totals]) => ({ ...totals, id, projectId: id }))
+      .sort(byAttended);
+  }
+  return [...rollUp(sessions, (row) => taskIdsOf.get(row.sessionId) ?? [])]
+    .map(([id, totals]) => ({ ...totals, id, projectId: null }))
     .sort(byAttended);
+}
+
+/** Whether a page's rows are sessions, which is what they are when it is grouped by them. */
+export function isPageOfSessions<Row extends { id: string }>(
+  group: AnalyticsBreakdownGroup,
+  _page: AnalyticsBreakdownPage<Row>,
+): _page is AnalyticsBreakdownPage<Row & { id: SessionId }> {
+  return group === 'sessions';
 }
 
 /**

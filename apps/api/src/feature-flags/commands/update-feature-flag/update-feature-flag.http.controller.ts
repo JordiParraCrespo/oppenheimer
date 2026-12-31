@@ -2,6 +2,7 @@ import { Body, Controller, Param, Put, UseGuards, Version } from '@nestjs/common
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { getFlagDefinition } from '@oppenheimer/shared/feature-flags';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -46,7 +47,7 @@ export class UpdateFeatureFlagHttpController {
   async updateFeatureFlag(
     @Param('key') key: string,
     @Body() body: UpdateFeatureFlagRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FeatureFlagResponseDto> {
     await this.commandBus.execute(
       new UpdateFeatureFlagCommand({ key, ...body, actorId: actor.id }),

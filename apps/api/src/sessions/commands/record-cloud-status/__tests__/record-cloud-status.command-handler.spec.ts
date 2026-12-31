@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
@@ -15,8 +17,8 @@ import { RecordCloudStatusCommandHandler } from '../record-cloud-status.command-
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -25,10 +27,10 @@ const CLOUD_ID = 'session_014a8EH8DJs95X1iK8ZH9Y82';
 
 function startedCloudSession(cloudId = CLOUD_ID): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     place: 'cloud',

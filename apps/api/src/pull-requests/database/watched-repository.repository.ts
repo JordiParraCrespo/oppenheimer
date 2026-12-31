@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { type AccessScope, requireTenant, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { IsNull, Repository } from 'typeorm';
 import { addressOf, installationIdOf } from '../../github/domain/repository-address.policy';
 import { PullRequestResource } from '../pull-requests.resource';
@@ -52,7 +53,7 @@ export class WatchedRepositoryRepository
   }
 
   async readerForSystem(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: number,
   ): Promise<RepositoryReader | null> {
     const row = await this.unscopedQuery('the sync names the workspace it reads for')
@@ -69,8 +70,9 @@ export class WatchedRepositoryRepository
   }
 
   private rowOf(scope: AccessScope, watch: RepositoryWatch) {
+    requireTenant(scope);
     return {
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       userId: scope.userId,
       installationId: installationIdOf(watch),
       githubRepoId: String(watch.githubRepoId),

@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../../../../__tests__/session-rows.spec-support';
 import { SessionLoaderResolver } from '../../../../../application/session-loader.resolver';
@@ -12,8 +14,8 @@ import { StopSessionShareCommandHandler } from '../stop-session-share.command-ha
 /** Stopping a share takes a terminal back from everybody it was opened to. */
 
 const SCOPE = {
-  userId: 'user-2',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-2'),
+  organizationId: testId<OrganizationId>('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -22,9 +24,9 @@ const SCOPE = {
 const share = () =>
   SessionShareEntity.share({
     now: new Date(),
-    organizationId: 'org-1',
-    sessionId: 's1',
-    sharedByUserId: 'user-1',
+    organizationId: testId('org-1'),
+    sessionId: testId('s1'),
+    sharedByUserId: testId('user-1'),
     settings: { audience: 'link', access: 'read', lifetime: null },
   });
 
@@ -40,12 +42,12 @@ function harness(work: Option<WorkSessionEntity>, found: Option<SessionShareEnti
   };
 }
 
-const command = () => new StopSessionShareCommand({ scope: SCOPE, sessionId: 's1' });
+const command = () => new StopSessionShareCommand({ scope: SCOPE, sessionId: testId('s1') });
 
 describe('StopSessionShareCommandHandler', () => {
   it.each([
-    ['live', storedSession('s1')],
-    ['closed', storedSession('s1', { state: 'resolved' })],
+    ['live', storedSession(testId('s1'))],
+    ['closed', storedSession(testId('s1'), { state: 'resolved' })],
   ])('deletes the share of a %s session, whichever member made it', async (_what, work) => {
     const shared = share();
     const { handler, shares } = harness(Some(work), Some(shared));
@@ -56,7 +58,7 @@ describe('StopSessionShareCommandHandler', () => {
   });
 
   it('is done already for a session that is not shared', async () => {
-    const { handler, shares } = harness(Some(storedSession('s1')), None);
+    const { handler, shares } = harness(Some(storedSession(testId('s1'))), None);
     await expect(handler.execute(command())).resolves.toBeUndefined();
     expect(shares.delete).not.toHaveBeenCalled();
   });

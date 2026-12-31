@@ -1,7 +1,9 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { GithubInstallationMapper } from '../database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from '../database/github-installation.orm-entity';
@@ -49,7 +51,7 @@ describe('GitHub installation writers (integration)', () => {
   });
 
   async function workspace(): Promise<AccessScope> {
-    const [organizationId, userId] = [randomUUID(), randomUUID()];
+    const [organizationId, userId] = [newId<OrganizationId>(), newId<UserId>()];
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, organizationId],
@@ -68,7 +70,7 @@ describe('GitHub installation writers (integration)', () => {
   ): Promise<GithubInstallationEntity> {
     const installation = GithubInstallationEntity.connect(
       {
-        organizationId: owner.organizationId ?? '',
+        organizationId: owner.organizationId ?? testId(''),
         githubInstallationId,
         accountLogin: 'acme-labs',
         accountType: 'Organization',

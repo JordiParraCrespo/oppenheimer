@@ -16,6 +16,7 @@ import {
   AUTOMATIONS_MAX_LIMIT,
   AUTOMATIONS_PAGE_SIZE,
   BOT_ROUTINE_ORDERS,
+  type BotId,
 } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -73,7 +74,7 @@ export class FindBotRoutinesHttpController {
   })
   async list(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Query() { page, limit, order }: FindBotRoutinesRequest,
   ): Promise<BotRoutinePageResponseDto> {
     const listing = await this.queryBus.execute<FindBotRoutinesQuery, BotRoutineListing>(

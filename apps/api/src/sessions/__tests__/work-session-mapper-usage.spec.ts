@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { SessionTurnMapper } from '../database/session-turn.mapper';
 import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SessionUsageMapper } from '../database/session-usage.mapper';
@@ -80,7 +81,7 @@ describe('a row of the weekly usage aggregate', () => {
     expect(
       SessionUsageMapper.toWeek({
         weekStart: '2026-10-12',
-        projectId: 'p-1',
+        projectId: testId('p-1'),
         model: 'claude-sonnet-4-5-20250929',
         inputTokens: '941',
         outputTokens: '2250',
@@ -111,7 +112,7 @@ describe('a row of the weekly usage aggregate', () => {
     expect(
       SessionUsageMapper.toWeek({
         weekStart: '2026-10-12',
-        projectId: 'p-1',
+        projectId: testId('p-1'),
         model: null,
         inputTokens: null,
         outputTokens: null,
@@ -125,7 +126,8 @@ describe('a row of the weekly usage aggregate', () => {
 });
 
 describe('the cost of a row of the weekly usage aggregate', () => {
-  const costOf = (costUsd: unknown) => SessionUsageMapper.toWeek({ costUsd }).costUsd;
+  const costOf = (costUsd: unknown) =>
+    SessionUsageMapper.toWeek({ projectId: testId('project-1'), costUsd }).costUsd;
 
   // What breaks this: a sum read as a number, which holds 17 digits at most.
   it('keeps every digit Postgres summed', () => {

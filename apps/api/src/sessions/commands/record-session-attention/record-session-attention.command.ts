@@ -1,11 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { AttentionBucketDto } from '@oppenheimer/shared';
+import type { AttentionBucketDto, SessionId } from '@oppenheimer/shared';
 
 /** One drawing of a session's pane, its time per hour so far, from the caller's console. */
 export class RecordSessionAttentionCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
+  readonly sessionId: SessionId;
   readonly spanId: string;
   readonly buckets: AttentionBucketDto[];
 

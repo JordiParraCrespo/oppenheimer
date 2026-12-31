@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
@@ -16,7 +16,7 @@ import { CreateAutomationCommand } from './create-automation.command';
  */
 @CommandHandler(CreateAutomationCommand)
 export class CreateAutomationCommandHandler
-  implements ICommandHandler<CreateAutomationCommand, AggregateID>
+  implements ICommandHandler<CreateAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -25,7 +25,7 @@ export class CreateAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: CreateAutomationCommand): Promise<AggregateID> {
+  async execute(command: CreateAutomationCommand): Promise<AutomationId> {
     const { scope, input } = command;
     requireTenant(scope);
     const now = this.clock.now().toDate();

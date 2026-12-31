@@ -11,7 +11,11 @@ import {
   type BotApprovalDecision,
   type BotApprovalReach,
   type BotApprovalStatus,
+  type BotId,
+  type OrganizationId,
   type Scope,
+  type SessionId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { BotApprovalChangedDomainEvent } from '../events/bot-approval-changed.domain-event';
 import { type BotStepCause, causeWords } from '../messages/bot-step-cause.policy';
@@ -21,8 +25,8 @@ import { BotToolPermissionEntity, type BotToolSubject } from './bot-tool-permiss
 import { decisionsFor, permissionNameOf, reachesFor } from './bot-tool-permission.policy';
 
 export interface BotApprovalProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The turn whose tool call asked. */
   turnId: string;
   /** The asking tool, as the bot knows it (`sessions_start`). */
@@ -47,11 +51,11 @@ export interface BotApprovalProps {
   /** The tool's answer once it ran on a yes; null before, and for a no. */
   result: string | null;
   /** The session the call started, wrote to or answered when it ran on the yes, or may have when nothing confirmed it; null when it reached none. */
-  sessionId: string | null;
+  sessionId: SessionId | null;
   /** The person's note with a no. */
   note: string | null;
   /** Who decided; null while pending, once expired, or once that account is gone. */
-  decidedByUserId: string | null;
+  decidedByUserId: UserId | null;
   /** The deciding credential's scopes; null for a browser session (or while pending). */
   decidedWithScopes: readonly Scope[] | null;
   decidedAt: Date | null;
@@ -91,8 +95,8 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   }
 
   static request(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     turnId: string;
     tool: string;
     input: Record<string, unknown>;
@@ -129,10 +133,10 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
     return approval;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get turnId(): string {
@@ -160,7 +164,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   get result(): string | null {
     return this.props.result;
   }
-  get sessionId(): string | null {
+  get sessionId(): SessionId | null {
     return this.props.sessionId;
   }
   get subject(): BotToolSubject | null {
@@ -196,7 +200,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   get note(): string | null {
     return this.props.note;
   }
-  get decidedByUserId(): string | null {
+  get decidedByUserId(): UserId | null {
     return this.props.decidedByUserId;
   }
   get decidedWithScopes(): readonly Scope[] | null {
@@ -220,7 +224,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
    * Only a pending approval is decided; it then runs.
    */
   approve(
-    userId: string,
+    userId: UserId,
     now: Date,
     scopes: readonly Scope[] | null = null,
     reach: BotApprovalReach = 'once',
@@ -263,7 +267,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
 
   /** The owner said no, with what they added. Only a pending approval is decided. */
   deny(
-    userId: string,
+    userId: UserId,
     now: Date,
     note?: string | null,
     scopes: readonly Scope[] | null = null,
@@ -287,7 +291,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
    * `failed`, and keeps its session: text the host never confirmed may be in
    * that terminal, and the person has to look. Once.
    */
-  recordResult(result: string, failed: boolean, sessionId: string | null = null): void {
+  recordResult(result: string, failed: boolean, sessionId: SessionId | null = null): void {
     if (!this.running) {
       throw new ArgumentInvalidException(`A ${this.props.status} approval has nothing running`);
     }
@@ -309,7 +313,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
 
   private decide(
     status: 'approved' | 'denied',
-    userId: string,
+    userId: UserId,
     now: Date,
     scopes: readonly Scope[] | null,
   ): void {

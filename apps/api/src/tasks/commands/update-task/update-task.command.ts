@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { TaskOrigin, UpdateTaskDto } from '@oppenheimer/shared';
+import type { TaskId, TaskOrigin, UpdateTaskDto } from '@oppenheimer/shared';
 import type { PlanActor } from '../../domain/plan-change.types';
 
 export class UpdateTaskCommand extends CommandBase {
@@ -9,7 +9,7 @@ export class UpdateTaskCommand extends CommandBase {
   readonly actor: PlanActor;
   /** Whether the person made the request or an agent did: only the person's takes up an agent's task. */
   readonly origin: TaskOrigin;
-  readonly taskId: string;
+  readonly taskId: TaskId;
   readonly changes: UpdateTaskDto;
 
   constructor(props: CommandProps<UpdateTaskCommand>) {

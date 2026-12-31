@@ -1,6 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import {
   type ProjectRepositoryFake,
@@ -28,8 +30,8 @@ const NOW = new Date('2026-12-01T10:00:00Z');
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -37,7 +39,7 @@ const SCOPE = {
 
 function project() {
   return ProjectEntity.createNew({
-    organizationId: 'org-acme',
+    organizationId: testId('org-acme'),
     name: 'xrp-mobile',
     slug: 'xrp-mobile',
     repositories: [
@@ -55,7 +57,7 @@ function project() {
 describe('ArchiveProjectCommandHandler', () => {
   let projects: ProjectRepositoryFake;
   let usage: ProjectUsageRegistry;
-  let hasUnresolvedSessions: Mock<(scope: AccessScope, projectId: string) => Promise<boolean>>;
+  let hasUnresolvedSessions: Mock<(scope: AccessScope, projectId: ProjectId) => Promise<boolean>>;
   let handler: ArchiveProjectCommandHandler;
 
   beforeEach(() => {
@@ -77,7 +79,7 @@ describe('ArchiveProjectCommandHandler', () => {
     handler = new ArchiveProjectCommandHandler(projects, usage, new FakeClock(Time.fromDate(NOW)));
   });
 
-  const command = () => new ArchiveProjectCommand({ scope: SCOPE, projectId: 'project-1' });
+  const command = () => new ArchiveProjectCommand({ scope: SCOPE, projectId: testId('project-1') });
 
   it('retires a project nothing is still working in', async () => {
     await expect(handler.execute(command())).resolves.toBeUndefined();

@@ -1,4 +1,5 @@
-import type { BotApprovalDecision } from '@oppenheimer/shared';
+import type { BotApprovalDecision, BotId, OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { decideApproval } from '../approvals/bot-approval-decision.policy';
@@ -13,8 +14,8 @@ import { decideApproval } from '../approvals/bot-approval-decision.policy';
  */
 const NOW = new Date('2026-10-31T10:00:00Z');
 const bot = {
-  id: 'bot-1',
-  organizationId: 'org-1',
+  id: testId<BotId>('bot-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   provider: 'glm' as const,
   model: null,
   effort: null,
@@ -22,9 +23,9 @@ const bot = {
 
 function setup(asking: 'running' | 'completed' | 'gone' = 'completed') {
   const asked = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'user-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('user-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -34,8 +35,8 @@ function setup(asking: 'running' | 'completed' | 'gone' = 'completed') {
   if (asking !== 'gone') asked.start(NOW);
   if (asking === 'completed') asked.end('completed', NOW);
   const approval = BotApprovalEntity.request({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: asked.id,
     tool: 'sessions_start',
     input: { task: 'Fix it', where: 'host' },
@@ -46,7 +47,7 @@ function setup(asking: 'running' | 'completed' | 'gone' = 'completed') {
     decideApproval(
       approval,
       decision,
-      { userId: 'user-1', name: 'Ana', scopes: null, note: 'Not now' },
+      { userId: testId('user-1'), name: 'Ana', scopes: null, note: 'Not now' },
       { bot, asked: asking === 'gone' ? null : asked, now: NOW },
     );
   return { approval, decide };

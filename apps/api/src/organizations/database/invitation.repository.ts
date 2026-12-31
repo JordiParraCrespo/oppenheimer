@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import {
@@ -29,7 +30,7 @@ export class InvitationRepository implements InvitationRepositoryPort {
   }
 
   findPendingForOrganization(
-    organizationId: string,
+    organizationId: OrganizationId,
     page: ListPageRequest,
   ): Promise<ListPage<Invitation>> {
     // IDX_invitation_organizationId.

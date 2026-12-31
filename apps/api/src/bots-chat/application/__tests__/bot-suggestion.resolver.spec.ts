@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
@@ -24,7 +26,7 @@ const recent: SuggestionMessage[] = [
   { id: 'm-1', role: 'user', content: 'run the tests' },
   { id: 'm-2', role: 'assistant', content: 'All green. Open the pull request?' },
 ];
-const bot = { organizationId: 'org-1', id: 'bot-1' };
+const bot = { organizationId: testId<OrganizationId>('org-1'), id: testId<BotId>('bot-1') };
 const KEY = 'bot-suggestion:org-1:bot-1:m-2';
 
 function setup(options: { target?: boolean; answer?: string; fails?: boolean } = {}) {

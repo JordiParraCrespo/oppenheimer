@@ -1,5 +1,6 @@
 import { type AccessScope, emptyScope, ResourceRegistry } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   accessGrantRepositoryFake,
   principalRepositoryFake,
@@ -47,7 +48,7 @@ describe('CreateAccessGrantCommandHandler', () => {
     ) =>
       handler.execute(
         new CreateAccessGrantCommand({
-          scope: { ...emptyScope('granter', 'org-1'), ...scope },
+          scope: { ...emptyScope(testId('granter'), testId('org-1')), ...scope },
           principalType: 'user',
           principalId: 'colleague',
           resourceType: 'Project',

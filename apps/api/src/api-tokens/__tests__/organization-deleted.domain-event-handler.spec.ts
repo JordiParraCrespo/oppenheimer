@@ -6,6 +6,7 @@
 import { Logger } from '@nestjs/common';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { OrganizationDeletedDomainEvent } from '../../organizations/domain/events/organization-deleted.domain-event';
 import { OrganizationDeletedDomainEventHandler } from '../application/event-handlers/organization-deleted.domain-event-handler';
 import { apiTokenRepositoryFake } from './api-tokens-ports.spec-support';
@@ -20,7 +21,7 @@ describe('OrganizationDeletedDomainEventHandler', () => {
     const apiTokens = apiTokenRepositoryFake({ revokeAllPinnedTo: async () => ['token-1'] });
 
     await new OrganizationDeletedDomainEventHandler(apiTokens, new FakeClock(now)).handle({
-      aggregateId: 'org-1',
+      aggregateId: testId('org-1'),
     });
 
     expect(apiTokens.revokeAllPinnedTo).toHaveBeenCalledWith('org-1', now.toDate());
@@ -32,7 +33,7 @@ describe('OrganizationDeletedDomainEventHandler', () => {
       new OrganizationDeletedDomainEventHandler(
         apiTokenRepositoryFake({ revokeAllPinnedTo: async () => revoked }),
         new FakeClock(now),
-      ).handle({ aggregateId: 'org-1' });
+      ).handle({ aggregateId: testId('org-1') });
 
     await deliver([]);
     expect(log).not.toHaveBeenCalled();
@@ -62,7 +63,7 @@ describe('OrganizationDeletedDomainEventHandler', () => {
 
     await expect(
       new OrganizationDeletedDomainEventHandler(apiTokens, new FakeClock(now)).handle({
-        aggregateId: 'org-1',
+        aggregateId: testId('org-1'),
       }),
     ).rejects.toBe(failure);
   });

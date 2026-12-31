@@ -4,6 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { InstallationConnectedDomainEvent } from './events/installation-connected.domain-event';
 
 /** What the installation dialog granted: every repository, or a chosen set. */
@@ -18,7 +19,7 @@ export type AccountType = 'User' | 'Organization';
 
 export interface GithubInstallationProps {
   /** Tenant the installation belongs to. Immutable — a claim never moves. */
-  organizationId: string;
+  organizationId: OrganizationId;
   /** GitHub's own installation id. Unique among live rows, which is what makes
    *  a second workspace's claim a conflict rather than a silent takeover. */
   githubInstallationId: number;
@@ -27,7 +28,7 @@ export interface GithubInstallationProps {
   accountType: AccountType;
   repositorySelection: RepositorySelection;
   /** The account that completed the installation redirect. */
-  installedByUserId: string;
+  installedByUserId: UserId;
   /** Set while GitHub reports the installation suspended. */
   suspendedAt: Date | null;
   /** Set when the installation is uninstalled on GitHub or disconnected here. */
@@ -35,12 +36,12 @@ export interface GithubInstallationProps {
 }
 
 export interface ConnectInstallationProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   githubInstallationId: number;
   accountLogin: string;
   accountType: AccountType;
   repositorySelection: RepositorySelection;
-  installedByUserId: string;
+  installedByUserId: UserId;
   suspendedAt: Date | null;
 }
 
@@ -49,7 +50,7 @@ export interface RefreshInstallationProps {
   accountLogin: string;
   accountType: AccountType;
   repositorySelection: RepositorySelection;
-  installedByUserId: string;
+  installedByUserId: UserId;
   /**
    * GitHub's current answer. Required, not optional: a reconnect that defaulted
    * this to `null` would silently unsuspend an installation GitHub still has
@@ -94,7 +95,7 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
     return installation;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
@@ -114,7 +115,7 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
     return this.props.repositorySelection;
   }
 
-  get installedByUserId(): string {
+  get installedByUserId(): UserId {
     return this.props.installedByUserId;
   }
 

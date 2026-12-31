@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -44,7 +45,7 @@ export class UpdatePersonAboutHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: UpdatePersonAboutRequest,
   ): Promise<PersonAboutResponseDto> {
-    await this.commandBus.execute<UpdatePersonAboutCommand, string>(
+    await this.commandBus.execute<UpdatePersonAboutCommand, UserId>(
       new UpdatePersonAboutCommand({ scope, about: body.about }),
     );
     const about = await this.queryBus.execute<FindPersonAboutQuery, PersonAbout>(

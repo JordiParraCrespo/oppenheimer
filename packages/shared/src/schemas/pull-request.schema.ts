@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
+import { projectIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
-import { uuidSchema } from './scalars.js';
 
 /**
  * The Pull requests area. Pull requests are GitHub's: a request names one by
@@ -200,7 +200,7 @@ export const pullRequestAnalyticsQuerySchema = z.object({
   /** The reader's zone: what `today` starts at, and the day its one bar is. */
   timeZone: timeZoneSchema.default('UTC'),
   /** Only the watched repositories this project holds. */
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
 });
 export type PullRequestAnalyticsQueryDto = z.infer<typeof pullRequestAnalyticsQuerySchema>;
 

@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
@@ -12,8 +14,8 @@ import { StopSessionCommandHandler } from '../stop-session.command-handler';
 /** Stop is the control plane's own decision: recorded first, then sent to the host. */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -42,11 +44,11 @@ function harness(work: WorkSessionEntity | null) {
   };
 }
 
-const command = () => new StopSessionCommand({ scope: SCOPE, sessionId: 's1' });
+const command = () => new StopSessionCommand({ scope: SCOPE, sessionId: testId('s1') });
 
 describe('StopSessionCommandHandler', () => {
   it('records the stop before the host hears of it, and answers even when the host is offline', async () => {
-    const { handler, sessions, order } = harness(storedSession('s1'));
+    const { handler, sessions, order } = harness(storedSession(testId('s1')));
     await expect(handler.execute(command())).resolves.toEqual({
       sessionId: 's1',
       hints: ['host_offline'],
@@ -60,7 +62,7 @@ describe('StopSessionCommandHandler', () => {
 
   it.each([
     ['a session outside the caller’s scope', null, 'SESSIONS_001'],
-    ['a closed session', storedSession('s1', { state: 'resolved' }), 'SESSIONS_005'],
+    ['a closed session', storedSession(testId('s1'), { state: 'resolved' }), 'SESSIONS_005'],
   ])('stops nothing for %s', async (_what, work, code) => {
     const { handler, sessions, dispatch } = harness(work);
     await expect(handler.execute(command())).rejects.toMatchObject({ code });

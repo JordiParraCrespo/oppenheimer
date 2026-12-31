@@ -557,10 +557,10 @@ export function isVendorPlace(place: AutomationPlace): place is AutomationVendor
 const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
 
 /** The host whose slots and disk a session in `place` takes: none once it only starts there. */
-export function hostHeldBy(where: {
+export function hostHeldBy<Id extends string>(where: {
   place: AutomationPlace;
-  hostId: string | null;
-}): string | null {
+  hostId: Id | null;
+}): Id | null {
   return AUTOMATION_PLACE_RULES[where.place].host === 'runs' ? where.hostId : null;
 }
 

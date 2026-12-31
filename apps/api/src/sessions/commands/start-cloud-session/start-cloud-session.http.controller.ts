@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@n
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -85,22 +86,21 @@ export class StartCloudSessionHttpController {
   })
   async start(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: StartCloudSessionRequest,
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<SessionResponseDto> {
+    const command = new StartCloudSessionCommand({
+      scope,
+      userId,
+      input: body,
+      idempotencyKey: idempotencyKey?.trim() || null,
+      origin: 'person',
+    });
     const { sessionId } = await this.commandBus.execute<
       StartCloudSessionCommand,
       SessionCommandResult
-    >(
-      new StartCloudSessionCommand({
-        scope,
-        userId,
-        input: body,
-        idempotencyKey: idempotencyKey?.trim() || null,
-        origin: 'person',
-      }),
-    );
+    >(command);
     const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
       new FindSessionQuery({ scope, sessionId }),
     );

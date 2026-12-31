@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { AttachClientMessage, AttachServerMessage } from '@oppenheimer/shared/protocol';
 import type { AttachmentSignal, RunnerLink } from '../../links/application/link-registry.port';
 
@@ -5,7 +6,7 @@ import type { AttachmentSignal, RunnerLink } from '../../links/application/link-
 export interface DirectPathOffer {
   iceServers: string[];
   /** The host the channel reaches: the browser pins its key under this. */
-  hostId: string;
+  hostId: HostId;
 }
 
 type BrowserSignal = Extract<AttachClientMessage, { type: 'direct.offer' | 'direct.path' }>;

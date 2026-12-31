@@ -11,7 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -51,10 +51,10 @@ export class UpdateOrganizationHttpController {
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
   async update(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: OrganizationId,
     @Body() body: UpdateOrganizationRequest,
   ): Promise<OrganizationResponseDto> {
-    await this.commandBus.execute<UpdateOrganizationCommand, AggregateID>(
+    await this.commandBus.execute<UpdateOrganizationCommand, OrganizationId>(
       new UpdateOrganizationCommand({ headers: req.headers, organizationId: id, data: body }),
     );
     return this.queryBus.execute<FindOrganizationQuery, OrganizationResponseDto>(

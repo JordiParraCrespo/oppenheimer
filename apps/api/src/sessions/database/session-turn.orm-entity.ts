@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import {
   AGENT_SESSION_ID_MAX_LENGTH,
   TURN_MODEL_MAX_LENGTH,
@@ -39,10 +40,10 @@ export class SessionTurnOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  sessionId!: string;
+  sessionId!: SessionId;
 
   @Column({ type: 'integer' })
   seq!: number;

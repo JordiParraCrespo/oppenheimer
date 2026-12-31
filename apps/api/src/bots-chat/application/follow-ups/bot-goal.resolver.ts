@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import type { BotGoalPauseReason } from '@oppenheimer/shared';
-import { botDefaultModel } from '@oppenheimer/shared';
+import { type BotGoalPauseReason, botDefaultModel } from '@oppenheimer/shared';
 import { BOT_GOAL_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';

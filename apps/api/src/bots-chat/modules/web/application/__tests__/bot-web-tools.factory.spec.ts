@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
@@ -38,9 +39,9 @@ import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.facto
  * address checks are the adapter's and the policy's specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,

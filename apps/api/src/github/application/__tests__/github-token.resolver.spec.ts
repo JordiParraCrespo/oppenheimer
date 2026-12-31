@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
 import type {
   GithubTokenRecord,
@@ -35,7 +36,7 @@ const repository = (githubRepoId: number, fullName: string, archived = false) =>
 function record(id: string, repositories: ReturnType<typeof repository>[]): GithubTokenRecord {
   return {
     id,
-    userId: 'ana',
+    userId: testId('ana'),
     label: id,
     kind: 'fine_grained',
     githubUserId: 583231,
@@ -110,7 +111,7 @@ describe('adding a token', () => {
   it('keeps it sealed with what GitHub said it opens', async () => {
     const { resolver, store } = build();
 
-    const id = await resolver.add('ana', 'acme: billing', 'github_pat_secret', NOW);
+    const id = await resolver.add(testId('ana'), 'acme: billing', 'github_pat_secret', NOW);
 
     expect(id).toBe('new-token');
     const kept = store.insert.mock.calls[0]?.[0] as Parameters<
@@ -124,7 +125,7 @@ describe('adding a token', () => {
   it('keeps nothing from a token GitHub refuses', async () => {
     const { resolver, store } = build({ inspect: async () => Promise.reject(refused()) });
 
-    await expect(resolver.add('ana', 'typo', 'ghp_nope', NOW)).rejects.toMatchObject({
+    await expect(resolver.add(testId('ana'), 'typo', 'ghp_nope', NOW)).rejects.toMatchObject({
       code: 'GITHUB_018',
     });
     expect(store.insert).not.toHaveBeenCalled();
@@ -134,7 +135,9 @@ describe('adding a token', () => {
     const { resolver, store } = build();
     store.insert.mockResolvedValue('label_taken');
 
-    await expect(resolver.add('ana', 'acme', 'github_pat_secret', NOW)).rejects.toMatchObject({
+    await expect(
+      resolver.add(testId('ana'), 'acme', 'github_pat_secret', NOW),
+    ).rejects.toMatchObject({
       code: 'GITHUB_020',
     });
   });
@@ -142,7 +145,9 @@ describe('adding a token', () => {
   it('refuses with GITHUB_021 and asks GitHub nothing when there is no key to seal with', async () => {
     const { resolver, github } = build({ configured: false });
 
-    await expect(resolver.add('ana', 'acme', 'github_pat_secret', NOW)).rejects.toMatchObject({
+    await expect(
+      resolver.add(testId('ana'), 'acme', 'github_pat_secret', NOW),
+    ).rejects.toMatchObject({
       code: 'GITHUB_021',
     });
     expect(github.inspect).not.toHaveBeenCalled();
@@ -158,7 +163,9 @@ describe('checking a token again', () => {
       inspect: async () => Promise.reject(refused()),
     });
 
-    await expect(resolver.recheck('ana', 't1', NOW)).rejects.toMatchObject({ code: 'GITHUB_018' });
+    await expect(resolver.recheck(testId('ana'), 't1', NOW)).rejects.toMatchObject({
+      code: 'GITHUB_018',
+    });
     expect(store.recordRefusal).toHaveBeenCalledWith('ana', 't1', NOW);
     expect(store.recordCheck).not.toHaveBeenCalled();
   });
@@ -171,7 +178,7 @@ describe('checking a token again', () => {
       unopenable: ['t1'],
     });
 
-    await expect(resolver.recheck('ana', 't1', NOW)).rejects.toMatchObject({
+    await expect(resolver.recheck(testId('ana'), 't1', NOW)).rejects.toMatchObject({
       code: 'GITHUB_018',
       detail: expect.stringContaining('remove it and add it again'),
     });
@@ -183,7 +190,7 @@ describe('checking a token again', () => {
   it('is GITHUB_019 for a token that is not the person’s', async () => {
     const { resolver, github } = build();
 
-    await expect(resolver.recheck('ana', 'someone-elses', NOW)).rejects.toMatchObject({
+    await expect(resolver.recheck(testId('ana'), 'someone-elses', NOW)).rejects.toMatchObject({
       code: 'GITHUB_019',
     });
     expect(github.inspect).not.toHaveBeenCalled();
@@ -194,14 +201,16 @@ describe('pinning a token to a repository', () => {
   it('refuses, with GITHUB_023, a token that does not open the repository', async () => {
     const { resolver, store } = build({ tokens: [record('t1', [repository(7, 'acme/a')])] });
 
-    await expect(resolver.pin('ana', 8, 't1')).rejects.toMatchObject({ code: 'GITHUB_023' });
+    await expect(resolver.pin(testId('ana'), 8, 't1')).rejects.toMatchObject({
+      code: 'GITHUB_023',
+    });
     expect(store.pin).not.toHaveBeenCalled();
   });
 
   it('keeps the pin when the token opens the repository', async () => {
     const { resolver, store } = build({ tokens: [record('t1', [repository(7, 'acme/a')])] });
 
-    await resolver.pin('ana', 7, 't1');
+    await resolver.pin(testId('ana'), 7, 't1');
 
     expect(store.pin).toHaveBeenCalledWith('ana', { githubRepoId: 7, tokenId: 't1' });
   });
@@ -217,7 +226,7 @@ describe('the repositories a person’s tokens open', () => {
     const oneRepo = record('one-repo', [repository(2, 'acme/b')]);
     const { resolver } = build({ tokens: [orgWide, oneRepo] });
 
-    const { items: listed, stoppedShort } = await resolver.repositoriesOf('ana', NOW);
+    const { items: listed, stoppedShort } = await resolver.repositoriesOf(testId('ana'), NOW);
 
     expect(listed.map((r) => [r.fullName, r.tokenId])).toEqual([
       ['acme/a', 'org-wide'],
@@ -234,7 +243,7 @@ describe('the repositories a person’s tokens open', () => {
       pins: [{ githubRepoId: 2, tokenId: 'org-wide' }],
     });
 
-    const [b] = (await resolver.repositoriesOf('ana', NOW)).items;
+    const [b] = (await resolver.repositoriesOf(testId('ana'), NOW)).items;
 
     expect(b).toMatchObject({ fullName: 'acme/b', tokenId: 'org-wide', pinned: true });
   });
@@ -248,15 +257,15 @@ describe('a token that opens more than a check keeps', () => {
     const whole = record('whole', [repository(9, 'acme/c')]);
     const { resolver } = build({ tokens: [whole, cut] });
 
-    expect((await resolver.repositoriesOf('ana', NOW)).stoppedShort).toBe(true);
+    expect((await resolver.repositoriesOf(testId('ana'), NOW)).stoppedShort).toBe(true);
   });
 
   it('names the limit when it refuses a repository that may be past it', async () => {
     const { resolver } = build({ tokens: [cut] });
     const past = { code: 'GITHUB_023', detail: expect.stringContaining('1000 pushed to last') };
 
-    await expect(resolver.pin('ana', 8, 'wide')).rejects.toMatchObject(past);
-    await expect(resolver.repositoryOf('ana', 8, NOW)).rejects.toMatchObject(past);
+    await expect(resolver.pin(testId('ana'), 8, 'wide')).rejects.toMatchObject(past);
+    await expect(resolver.repositoryOf(testId('ana'), 8, NOW)).rejects.toMatchObject(past);
   });
 });
 
@@ -269,7 +278,7 @@ describe('the credential that reads a repository', () => {
       ],
     });
 
-    expect(await resolver.credentialFor('ana', 2, NOW)).toMatchObject({
+    expect(await resolver.credentialFor(testId('ana'), 2, NOW)).toMatchObject({
       token: 'one-repo',
       bucket: 'user:583231',
       cacheScope: 'token:one-repo',
@@ -283,7 +292,7 @@ describe('the credential that reads a repository', () => {
       tokens: [record('t1', [repository(7, 'acme/a')])],
     });
 
-    const credential = await resolver.credentialFor('ana', 7, NOW);
+    const credential = await resolver.credentialFor(testId('ana'), 7, NOW);
     const refusedAt = clock.advance(Duration.minutes(1)).toDate();
     await credential.onUnauthorized?.();
 
@@ -302,11 +311,13 @@ describe('the credential that reads a repository', () => {
       unopenable: ['pinned', 'narrowest'],
     });
 
-    expect(await resolver.credentialFor('ana', 7, NOW)).toMatchObject({ token: 'added-since' });
+    expect(await resolver.credentialFor(testId('ana'), 7, NOW)).toMatchObject({
+      token: 'added-since',
+    });
     expect(store.recordRefusal).not.toHaveBeenCalled();
     expect([store.findOwn, store.findPins].map((read) => read.mock.calls.length)).toEqual([1, 1]);
     // A second read, as every reconcile makes, says nothing more.
-    await resolver.credentialFor('ana', 7, NOW);
+    await resolver.credentialFor(testId('ana'), 7, NOW);
     // Which token and why, and never what it was sealed as.
     expect(warn.mock.calls.map(([line]) => line)).toEqual(
       ['pinned', 'narrowest'].map((tokenId) => ({
@@ -325,7 +336,7 @@ describe('the credential that reads a repository', () => {
       unopenable: ['t1', 't2'],
     });
 
-    await expect(resolver.credentialFor('ana', 7, NOW)).rejects.toMatchObject({
+    await expect(resolver.credentialFor(testId('ana'), 7, NOW)).rejects.toMatchObject({
       code: 'GITHUB_023',
     });
     expect(store.recordRefusal).not.toHaveBeenCalled();
@@ -336,7 +347,7 @@ describe('the credential that reads a repository', () => {
       tokens: [{ ...record('t1', [repository(7, 'acme/a')]), refusedAt: NOW }],
     });
 
-    await expect(resolver.credentialFor('ana', 7, NOW)).rejects.toMatchObject({
+    await expect(resolver.credentialFor(testId('ana'), 7, NOW)).rejects.toMatchObject({
       code: 'GITHUB_023',
     });
   });

@@ -5,7 +5,9 @@ import {
   type FakeScriptEvent,
 } from '@oppenheimer/backend-agents';
 import { AppError, type Clock, Duration, FakeClock } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../bots/application/model-access/turn-credentials.port';
@@ -65,9 +67,9 @@ class RecordingReporter extends ErrorReporter {
 
 function queued(status: 'queued' | 'running' = 'queued') {
   const turn = BotTurnEntity.queue({
-    organizationId: randomUUID(),
-    botId: randomUUID(),
-    requestedByUserId: randomUUID(),
+    organizationId: newId(),
+    botId: newId(),
+    requestedByUserId: newId(),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -363,11 +365,11 @@ describe('RunBotTurnCommandHandler', () => {
 
   it('puts a steer its sender sent after the line of the call that carried it, and opens a new line after it', async () => {
     const turn = queued();
-    const steerOf = (requestedByUserId: string | null) =>
+    const steerOf = (requestedByUserId: UserId | null) =>
       BotTurnEntity.queue({
         organizationId: turn.organizationId,
         botId: turn.botId,
-        requestedByUserId: requestedByUserId ?? randomUUID(),
+        requestedByUserId: requestedByUserId ?? newId(),
         provider: 'glm',
         model: 'glm-5.3',
         effort: null,

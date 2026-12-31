@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { GitAuthor, SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import type { SessionLaunchFile } from '../../domain/launch/session-launch-file.types';
@@ -181,7 +182,7 @@ export interface SessionDispatchPort {
    * or `not_supported` — or null when it would. Asked first, so no token is
    * minted for a host that cannot take it.
    */
-  prepareRefusal(hostId: string): 'host_offline' | 'not_supported' | null;
+  prepareRefusal(hostId: HostId): 'host_offline' | 'not_supported' | null;
   /** Get a repository ready on a host for a session not yet asked for. */
-  prepare(hostId: string, spec: SessionPrepareSpec): SessionDispatchOutcome;
+  prepare(hostId: HostId, spec: SessionPrepareSpec): SessionDispatchOutcome;
 }

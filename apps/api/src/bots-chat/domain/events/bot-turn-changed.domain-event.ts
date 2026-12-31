@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { BotTurnStatus } from '@oppenheimer/shared';
+import type { BotId, BotTurnStatus, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Raised when a turn is queued or ends: the two moments a bot can start or
@@ -7,8 +7,8 @@ import type { BotTurnStatus } from '@oppenheimer/shared';
  * bots move without a poll. A queued turn starting is neither, and raises nothing.
  */
 export class BotTurnChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
-  readonly botId: string;
+  readonly organizationId: OrganizationId;
+  readonly botId: BotId;
   readonly status: BotTurnStatus;
 
   constructor(props: DomainEventProps<BotTurnChangedDomainEvent>) {

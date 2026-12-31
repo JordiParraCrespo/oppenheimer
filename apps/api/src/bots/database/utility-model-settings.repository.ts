@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { UtilityModelSettings } from '@oppenheimer/shared';
+import type { OrganizationId, UtilityModelSettings } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
 import { UtilityModelSettingsMapper } from './utility-model-settings.mapper';
 import { UtilityModelSettingsOrmEntity } from './utility-model-settings.orm-entity';
@@ -13,13 +13,13 @@ export class UtilityModelSettingsRepository implements UtilityModelSettingsRepos
     private readonly repository: Repository<UtilityModelSettingsOrmEntity>,
   ) {}
 
-  async find(organizationId: string): Promise<UtilityModelSettings> {
+  async find(organizationId: OrganizationId): Promise<UtilityModelSettings> {
     return UtilityModelSettingsMapper.toSettings(
       await this.repository.findOneBy({ organizationId }),
     );
   }
 
-  async put(organizationId: string, settings: UtilityModelSettings): Promise<void> {
+  async put(organizationId: OrganizationId, settings: UtilityModelSettings): Promise<void> {
     await this.repository.upsert({ organizationId, ...settings }, ['organizationId']);
   }
 }

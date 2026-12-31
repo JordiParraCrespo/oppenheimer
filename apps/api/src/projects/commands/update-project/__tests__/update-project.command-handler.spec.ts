@@ -3,6 +3,7 @@ import { FakeClock, Time } from '@oppenheimer/backend-core';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import {
   type ProjectRepositoryFake,
@@ -23,8 +24,8 @@ import { UpdateProjectCommandHandler } from '../update-project.command-handler';
 const NOW = new Date('2026-12-01T10:00:00Z');
 
 const scope: AccessScope = {
-  userId: 'member-1',
-  organizationId: 'org-acme',
+  userId: testId('member-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -46,7 +47,7 @@ describe('UpdateProjectCommandHandler', () => {
 
   beforeEach(() => {
     project = ProjectEntity.createNew({
-      organizationId: 'org-acme',
+      organizationId: testId('org-acme'),
       name: 'xrp-mobile',
       slug: 'xrp-mobile',
       repositories: [XRP],
@@ -98,9 +99,9 @@ describe('UpdateProjectCommandHandler', () => {
 
   it('refuses to rename the Unassigned project itself with PROJECTS_008, and saves nothing', async () => {
     const unassigned = ProjectEntity.create({
-      id: 'project-unassigned',
+      id: testId('project-unassigned'),
       props: {
-        organizationId: 'org-acme',
+        organizationId: testId('org-acme'),
         name: 'Unassigned',
         slug: 'unassigned',
         archivedAt: null,
@@ -127,7 +128,7 @@ describe('UpdateProjectCommandHandler', () => {
   });
 
   it('leaves absent fields as they are and clears a default given null', async () => {
-    project.configure({ defaultAgent: 'codex', defaultHostId: 'host-1' }, NOW);
+    project.configure({ defaultAgent: 'codex', defaultHostId: testId('host-1') }, NOW);
 
     await handler.execute(command({ defaultAgent: null }));
 
@@ -164,7 +165,7 @@ describe('UpdateProjectCommandHandler', () => {
   });
 
   it('checks a default host the caller names', async () => {
-    await handler.execute(command({ defaultHostId: 'host-1' }));
+    await handler.execute(command({ defaultHostId: testId('host-1') }));
 
     expect(settings.assertUsableHost).toHaveBeenCalledWith(scope, 'host-1');
   });

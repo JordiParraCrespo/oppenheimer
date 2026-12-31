@@ -1,8 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { CapabilitiesService, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
@@ -49,7 +51,7 @@ describe('MintPairingTokenCommandHandler', () => {
     emailVerified = true;
     owners = {
       findActiveOwner: vi.fn(),
-      requireActiveOwner: vi.fn(async (id: string) => ({
+      requireActiveOwner: vi.fn(async (id: UserId) => ({
         id,
         email: 'jordi@example.com',
         firstName: 'Jordi',
@@ -68,10 +70,10 @@ describe('MintPairingTokenCommandHandler', () => {
     );
   });
 
-  const scope = emptyScope('jordi');
+  const scope = emptyScope(testId('jordi'));
   const command = (replaces?: string) =>
     new MintPairingTokenCommand({
-      userId: 'jordi',
+      userId: testId('jordi'),
       scope,
       name: 'Dev box',
       createdFromIp: '203.0.113.7',
@@ -98,7 +100,7 @@ describe('MintPairingTokenCommandHandler', () => {
 
   it('revokes the token it replaces inside the same write', async () => {
     const old = HostPairingTokenEntity.mint({
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       intendedName: 'Dev box',
       prefix: 'opr_reg_abcdef',
       tokenHash: 'cd'.repeat(32),

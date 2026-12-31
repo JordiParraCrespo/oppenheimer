@@ -1,5 +1,6 @@
 import { StoredFileMissingError } from '@oppenheimer/backend-storage';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { storageServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { StorageBotHomeBundlesAdapter } from '../infrastructure/storage-bot-home-bundles.adapter';
 
@@ -20,8 +21,8 @@ describe('StorageBotHomeBundlesAdapter', () => {
   it('answers none for a bot whose home was never sent', async () => {
     const bundles = failingWith(new StoredFileMissingError('bot-homes/b.bundle'));
 
-    await expect(bundles.find('b')).resolves.toBeUndefined();
-    await expect(bundles.digest('b')).resolves.toBeUndefined();
+    await expect(bundles.find(testId('b'))).resolves.toBeUndefined();
+    await expect(bundles.digest(testId('b'))).resolves.toBeUndefined();
   });
 
   it('rejects when the storage failed, a missing bucket included', async () => {
@@ -30,7 +31,7 @@ describe('StorageBotHomeBundlesAdapter', () => {
       $metadata: { httpStatusCode: 404 },
     });
 
-    await expect(failingWith(failure).find('b')).rejects.toBe(failure);
-    await expect(failingWith(failure).digest('b')).rejects.toBe(failure);
+    await expect(failingWith(failure).find(testId('b'))).rejects.toBe(failure);
+    await expect(failingWith(failure).digest(testId('b'))).rejects.toBe(failure);
   });
 });

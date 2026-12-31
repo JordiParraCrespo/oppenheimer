@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
@@ -10,7 +11,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm'
 @Index('IDX_github_token_pin_token', ['userId', 'tokenId'])
 export class GithubTokenPinOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_github_token_pin' })
-  userId!: string;
+  userId!: UserId;
 
   /** GitHub's own id. A bigint, which the driver exchanges as a string. */
   @PrimaryColumn({ type: 'bigint', primaryKeyConstraintName: 'PK_github_token_pin' })

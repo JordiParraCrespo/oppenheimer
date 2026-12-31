@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import type { SlackImage } from '../../domain/slack-inbound.policy';
 
 /**
@@ -6,18 +7,18 @@ import type { SlackImage } from '../../domain/slack-inbound.policy';
  * the bytes of each, for the bot to read with the owner's message.
  */
 export class FindSlackImagesQuery extends QueryBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   /** The Oppenheimer bot whose turn they are for: it must still be the app's. */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly images: readonly SlackImage[];
   /** The most bytes one image may have; a larger one is not fetched. */
   readonly maxBytes: number;
 
   constructor(props: {
-    organizationId: string;
+    organizationId: OrganizationId;
     accountId: string;
-    botId: string;
+    botId: BotId;
     images: readonly SlackImage[];
     maxBytes: number;
   }) {

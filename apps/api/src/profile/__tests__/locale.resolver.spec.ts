@@ -1,12 +1,14 @@
 import { I18nService } from '@oppenheimer/backend-i18n';
+import type { UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
 import { LocaleResolver } from '../application/locale.resolver';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
 import { userSettingsRepositoryFake } from './profile-ports.spec-support';
 
-function resolver(saved: UserSettingsEntity | null, userId: string | null = 'user-1') {
+function resolver(saved: UserSettingsEntity | null, userId: UserId | null = testId('user-1')) {
   const i18n = new I18nService({
     bundles: { en: {}, es: {} },
     defaultLocale: 'en',
@@ -23,7 +25,7 @@ function resolver(saved: UserSettingsEntity | null, userId: string | null = 'use
 }
 
 function savedIn(locale: 'en' | 'es'): UserSettingsEntity {
-  const settings = UserSettingsEntity.createDefault('user-1');
+  const settings = UserSettingsEntity.createDefault(testId('user-1'));
   settings.update(
     {
       theme: 'system',
@@ -39,7 +41,7 @@ function savedIn(locale: 'en' | 'es'): UserSettingsEntity {
 
 describe('LocaleResolver', () => {
   it('writes to a user in the language they saved', async () => {
-    await expect(resolver(savedIn('es')).resolveForRecipient('user-1')).resolves.toEqual({
+    await expect(resolver(savedIn('es')).resolveForRecipient(testId('user-1'))).resolves.toEqual({
       locale: 'es',
       timeZone: 'UTC',
     });
@@ -48,7 +50,7 @@ describe('LocaleResolver', () => {
   it('falls back to the default for an account that never chose', async () => {
     // No settings row is provisioned at sign-up; the default must not be a
     // 404 nor a blank the template renders as "undefined".
-    await expect(resolver(null).resolveForRecipient('user-1')).resolves.toEqual({
+    await expect(resolver(null).resolveForRecipient(testId('user-1'))).resolves.toEqual({
       locale: 'en',
       timeZone: 'UTC',
     });

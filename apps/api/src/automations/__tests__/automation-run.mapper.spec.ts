@@ -1,6 +1,8 @@
+import type { AutomationId, ProjectId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { runFiltersOf } from '../application/run-filters.factory';
-import { AutomationRunMapper } from '../database/automation-run.mapper';
+import { AutomationRunMapper, type RunReadRow } from '../database/automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import type { RunReadModel } from '../domain/automation-read.types';
 import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
@@ -23,26 +25,26 @@ const responses = () => new AutomationRunResponseMapper();
 const wire = (value: unknown) => JSON.stringify(value, null, 2);
 
 /** A row of the runs read model with every column a select can fill. */
-function fullRow(): Record<string, unknown> {
+function fullRow(): RunReadRow {
   return {
     id: 'run-1',
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
     automationName: 'Nightly audit',
     automationDeletedAt: '2026-12-05T00:00:00.000Z',
-    projectId: 'project-1',
+    projectId: testId('project-1'),
     status: 'failed',
     outcome: 'dispatched',
     skipReason: null,
     cause: 'event',
     causeSummary: { label: 'Push', text: 'Fix it', ref: 'acme/atlas main', eventType: 'push' },
-    sessionId: 'session-1',
+    sessionId: testId('session-1'),
     sessionName: 'Fix flaky test',
     sessionNameSource: 'agent',
     branch: 'opp/fix-flaky-test',
     revisionNumber: '3',
     agent: 'claude-code',
     model: 'claude-opus-5-5',
-    hostId: 'host-1',
+    hostId: testId('host-1'),
     createdAt: new Date('2026-12-01T08:00:00.000Z'),
     scheduledFor: '2026-12-01T07:59:00.000Z',
     dispatchedAt: '2026-12-01T08:00:01.000Z',
@@ -62,10 +64,13 @@ function fullRow(): Record<string, unknown> {
 }
 
 /** A row of a firing that never became a session, with what it needs and no more. */
-function bareRow(): Record<string, unknown> {
+function bareRow(): RunReadRow {
   return {
     id: 'run-2',
-    automationId: 'automation-1',
+    automationId: testId('automation-1'),
+    projectId: null,
+    sessionId: null,
+    hostId: null,
     status: 'skipped',
     outcome: 'skipped',
     skipReason: 'paused',
@@ -189,8 +194,8 @@ describe('a run’s own row', () => {
   function record(overrides: Partial<AutomationRunOrmEntity> = {}): AutomationRunOrmEntity {
     return {
       id: 'run-1',
-      organizationId: 'org-1',
-      automationId: 'automation-1',
+      organizationId: testId('org-1'),
+      automationId: testId('automation-1'),
       revisionId: 'revision-3',
       triggerId: 'trigger-1',
       cause: 'event',
@@ -205,7 +210,7 @@ describe('a run’s own row', () => {
       attempts: 2,
       sessionId: null,
       botTurnId: 'turn-1',
-      requestedByUserId: 'user-1',
+      requestedByUserId: testId('user-1'),
       dispatchedAt: null,
       claimedAt: new Date('2026-12-01T08:00:02.000Z'),
       createdAt: new Date('2026-12-01T08:00:00.000Z'),
@@ -273,8 +278,8 @@ describe('a stored event', () => {
 describe('the runs list’s filters', () => {
   const now = new Date('2026-12-17T10:00:00.000Z');
   const base = {
-    automationId: 'automation-1',
-    projectId: 'project-1',
+    automationId: testId<AutomationId>('automation-1'),
+    projectId: testId<ProjectId>('project-1'),
     status: ['failed' as const],
     page: 1,
     limit: 10,

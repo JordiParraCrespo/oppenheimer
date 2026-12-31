@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -24,7 +25,7 @@ export class Account {
   id!: string;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar' })
   accountId!: string;

@@ -1,4 +1,6 @@
+import type { HostId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { apiTokenContext } from '../../api-tokens/__tests__/credential-context.spec-support';
 import { credentialIssuedAtOf, type ScopedRequest } from '../domain/scope-context.types';
 
@@ -31,7 +33,7 @@ describe('credentialIssuedAtOf', () => {
     const host = {
       kind: 'host',
       credentialId: 'host-1',
-      hostId: 'host-1',
+      hostId: testId<HostId>('host-1'),
       scopes: [],
       resourceScope: { organizationIds: null },
       expiresAt: null,

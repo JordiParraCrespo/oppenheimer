@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import { offsetInstantSchema } from '@oppenheimer/shared';
+import { type OrganizationId, offsetInstantSchema, type UserId } from '@oppenheimer/shared';
 import { listOf, recordOf } from '@oppenheimer/shared/json';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
+import { z } from 'zod';
 
 /**
  * Helpers for the delegating façade modules (organizations, admin, profile)
@@ -15,6 +16,22 @@ import { fromNodeHeaders } from 'better-auth/node';
 
 export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
   return fromNodeHeaders(headers);
+}
+
+/**
+ * Better Auth types the ids of its rows as any text. They come from `uuid`
+ * columns, so only that they are text is checked: a stricter schema would be a
+ * new refusal in the middle of a sign-in or a revocation.
+ */
+const userIdText = z.string().brand<'UserId'>();
+const organizationIdText = z.string().brand<'OrganizationId'>();
+
+export function userIdOf(id: string): UserId {
+  return userIdText.parse(id);
+}
+
+export function organizationIdOf(id: string): OrganizationId {
+  return organizationIdText.parse(id);
 }
 
 /**
@@ -86,8 +103,18 @@ export function betterAuthFields(failure: (cause: Error) => Error) {
       record[field] == null ? null : read(record, field);
 
   const id = required(idOf);
+  const userId = required((value) => userIdText.safeParse(idOf(value)).data);
+  const organizationId = required((value) => organizationIdText.safeParse(idOf(value)).data);
   const date = required(dateOf);
-  return { id, idOrNull: orNull(id), text: required(textOf), date, dateOrNull: orNull(date) };
+  return {
+    id,
+    userId,
+    organizationId,
+    idOrNull: orNull(id),
+    text: required(textOf),
+    date,
+    dateOrNull: orNull(date),
+  };
 }
 
 /** What a Better Auth `APIError` carries, once narrowed. */

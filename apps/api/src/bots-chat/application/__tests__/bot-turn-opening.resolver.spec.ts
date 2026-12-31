@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
 import {
   botAttachmentFilesFake,
@@ -23,9 +23,9 @@ import { BotTurnOpeningResolver } from '../turns/bot-turn-opening.resolver';
  * read fails the turn (`BOTS_026`) rather than the bot answering without it.
  */
 const turn = BotTurnEntity.queue({
-  organizationId: randomUUID(),
-  botId: randomUUID(),
-  requestedByUserId: randomUUID(),
+  organizationId: newId(),
+  botId: newId(),
+  requestedByUserId: newId(),
   provider: 'anthropic',
   model: 'claude-model',
   effort: null,
@@ -36,7 +36,7 @@ function image(name: string, mimeType: 'image/png' | 'image/jpeg') {
     {
       organizationId: turn.organizationId,
       botId: turn.botId,
-      uploadedByUserId: randomUUID(),
+      uploadedByUserId: newId(),
       mimeType,
       sizeBytes: 3,
       name,

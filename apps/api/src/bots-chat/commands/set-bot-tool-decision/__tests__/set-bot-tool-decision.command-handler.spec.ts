@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { z } from 'zod';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
@@ -15,7 +16,7 @@ import { SetBotToolDecisionCommandHandler } from '../set-bot-tool-decision.comma
  * standing through Settings; `default` stored as a row rather than clearing
  * one. The upsert itself is the integration suite's.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 const bot = storedBot();
 const listed = (name: string, perCallOnly = false) =>
   defineBotTool({

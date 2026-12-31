@@ -1,10 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { UpdateOrganizationDto } from '@oppenheimer/shared';
+import type { OrganizationId, UpdateOrganizationDto } from '@oppenheimer/shared';
 
 export class UpdateOrganizationCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly data: UpdateOrganizationDto;
 
   constructor(props: CommandProps<UpdateOrganizationCommand>) {

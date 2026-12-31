@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards, Version } from '
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -33,7 +34,7 @@ export class GetUserHttpController {
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   getUser(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<AdminUserResponseDto> {
     return this.queryBus.execute<GetUserQuery, AdminUserResponseDto>(
       new GetUserQuery({ headers: req.headers, userId: id }),

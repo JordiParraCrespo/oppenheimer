@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type {
   BotToolCallMessage,
   BotToolListMessage,
@@ -33,7 +34,7 @@ export interface LinkStream {
  * for the same reason the replies are.
  */
 export interface LinkStreamsPort {
-  open(hostId: string, commandId: string): LinkStream;
+  open(hostId: HostId, commandId: string): LinkStream;
   /** Route an inbound frame; true when an open stream took it. */
-  deliver(hostId: string, frame: LinkStreamFrame): boolean;
+  deliver(hostId: HostId, frame: LinkStreamFrame): boolean;
 }

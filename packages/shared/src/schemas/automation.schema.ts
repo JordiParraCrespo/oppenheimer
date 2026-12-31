@@ -22,6 +22,7 @@ import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { calendarDaysCovered, Duration } from '../time/index.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
+import { automationIdSchema, botIdSchema, hostIdSchema, projectIdSchema } from './ids.js';
 import { paginationSchema } from './pagination.schema.js';
 import {
   codingAgentSchema,
@@ -254,7 +255,7 @@ const repositoriesSchema = z
  */
 const automationFields = z.object({
   /** Where it runs: the project it is listed under, its repositories and host. */
-  projectId: uuidSchema,
+  projectId: projectIdSchema,
   repositories: repositoriesSchema,
   /**
    * Where each run's session runs: on the host (the default), in Claude Code's
@@ -263,7 +264,7 @@ const automationFields = z.object({
    */
   place: z.enum(AUTOMATION_PLACES),
   /** The host a run starts on, or starts the cloud session from; null at a vendor. */
-  hostId: uuidSchema.nullable(),
+  hostId: hostIdSchema.nullable(),
   /** Task. */
   name: displayNameSchema,
   /** Trigger: any trigger starts a run. */
@@ -372,7 +373,7 @@ const automationsPageFields = paginationSchema.extend({
  * would show under the other filters.
  */
 export const listAutomationsQuerySchema = automationsPageFields.extend({
-  projectId: uuidSchema.optional(),
+  projectId: projectIdSchema.optional(),
 });
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
@@ -380,7 +381,7 @@ export type ListAutomationsQueryInput = z.input<typeof listAutomationsQuerySchem
 
 /** `GET /automations/routines`: the same page over every bot's routines, narrowed to a bot. */
 export const listRoutinesQuerySchema = automationsPageFields.extend({
-  botId: uuidSchema.optional(),
+  botId: botIdSchema.optional(),
 });
 
 export type ListRoutinesQueryDto = z.infer<typeof listRoutinesQuerySchema>;
@@ -466,8 +467,8 @@ const statusListSchema = z.preprocess(
  */
 export const listAutomationRunsQuerySchema = z
   .object({
-    automationId: uuidSchema.optional(),
-    projectId: uuidSchema.optional(),
+    automationId: automationIdSchema.optional(),
+    projectId: projectIdSchema.optional(),
     status: statusListSchema.optional(),
     window: z.enum(RUN_WINDOWS).default(RUN_WINDOW_DEFAULT),
     /**
@@ -491,8 +492,8 @@ export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQueryS
  */
 export const runHistoryQuerySchema = z
   .object({
-    automationId: uuidSchema.optional(),
-    projectId: uuidSchema.optional(),
+    automationId: automationIdSchema.optional(),
+    projectId: projectIdSchema.optional(),
     days: z.coerce.number<number>().int().min(1).max(RUN_RANGE_MAX_DAYS).default(RUN_HISTORY_DAYS),
     /**
      * Calendar days in `timezone`, both included: the period the runs list

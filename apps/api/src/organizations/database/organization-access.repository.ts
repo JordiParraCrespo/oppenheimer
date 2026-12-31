@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Not } from 'typeorm';
 import { SESSION_SELECTION } from '../../auth/auth.di-tokens';
 import type { SessionSelectionRepositoryPort } from '../../auth/database/session-selection.repository.port';
@@ -32,7 +33,7 @@ export class OrganizationAccessRepository implements OrganizationAccessRepositor
     private readonly outbox: OutboxService,
   ) {}
 
-  async revokeFor(userId: string, organizationId: string): Promise<void> {
+  async revokeFor(userId: UserId, organizationId: OrganizationId): Promise<void> {
     await this.outbox.transaction(async (manager) => {
       await this.userRoles.setRolesForUser(userId, [], organizationId, manager);
       await this.grants.deleteForUser(organizationId, userId, manager);

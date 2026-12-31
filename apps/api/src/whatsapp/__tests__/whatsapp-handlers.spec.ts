@@ -1,3 +1,11 @@
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_ACCOUNTS_MAX,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { WhatsappSendGuardResolver } from '../application/whatsapp-send-guard.resolver';
@@ -20,7 +28,6 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf, soleBotsOf } from '../../bots/__tests__/bot-page.spec-support';
@@ -76,11 +83,11 @@ const clock = new FakeClock(Time.fromDate(NOW));
  * the module's own words.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 
-function scopeOf(userId = USER, organizationId: string | null = ORG): AccessScope {
+function scopeOf(userId = USER, organizationId: OrganizationId | null = ORG): AccessScope {
   return { userId, organizationId, teamIds: [], grants: new Map(), bypass: false };
 }
 
@@ -185,7 +192,7 @@ function storedMessage(over: Partial<WhatsappMessage> = {}): WhatsappMessage {
 }
 
 /** The owner's bots, as the bots' queries answer them. */
-function bots(...named: Array<{ id: string; name: string }>) {
+function bots(...named: Array<{ id: BotId; name: string }>) {
   return named.map((bot) => storedBot({ ...bot, organizationId: ORG, createdByUserId: USER }));
 }
 
@@ -229,7 +236,7 @@ function fakeGrants(allowed: WhatsappChatGrantEntity[] = []): WhatsappChatGrantR
 function grant(
   chatId: string,
   chatKind: 'direct' | 'group',
-  botId: string | null,
+  botId: BotId | null,
 ): WhatsappChatGrantEntity {
   return WhatsappChatGrantEntity.allow({
     organizationId: ORG,
@@ -244,7 +251,7 @@ function grant(
 
 const hosts: HostAccessPort = { assertUsable: vi.fn(async () => ({ probedTools: null })) };
 
-function account(props: { userId?: string; status?: 'connected' | 'logged_out' } = {}) {
+function account(props: { userId?: UserId; status?: 'connected' | 'logged_out' } = {}) {
   const linked = WhatsappAccountEntity.link({
     organizationId: ORG,
     userId: props.userId ?? USER,
@@ -308,7 +315,7 @@ describe('LinkWhatsappCommandHandler', () => {
       Promise.allSettled(
         users.map((user) =>
           new LinkWhatsappCommandHandler(hosts, fakeDevice(), accounts.repository, clock).execute(
-            new LinkWhatsappCommand({ scope: scopeOf(user), hostId: HOST }),
+            new LinkWhatsappCommand({ scope: scopeOf(testId(user)), hostId: HOST }),
           ),
         ),
       );
@@ -334,7 +341,7 @@ describe('LinkWhatsappCommandHandler', () => {
         WhatsappAccountEntity.link({
           organizationId: ORG,
           userId: USER,
-          hostId: `host-${n}`,
+          hostId: testId(`host-${n}`),
           label: 'Spare',
         }),
       ),
@@ -352,7 +359,7 @@ describe('LinkWhatsappCommandHandler', () => {
   });
 
   it('refuses a host holding someone else’s number, an offline host and an older runner', async () => {
-    const taken = fakeAccounts([account({ userId: 'someone-else' })]);
+    const taken = fakeAccounts([account({ userId: testId('someone-else') })]);
     expect(
       await codeOf(
         new LinkWhatsappCommandHandler(hosts, fakeDevice(), taken.repository, clock).execute(
@@ -494,7 +501,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
       accountId,
       chat,
       text: 'Tuesday works.',
-      botId: 'bot-1',
+      botId: testId('bot-1'),
     });
 
   // What breaks this: a bot writing again to someone who said "stop", or
@@ -624,7 +631,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
         accountId,
         chat,
         text: 'Tuesday works.',
-        botId: 'bot-1',
+        botId: testId('bot-1'),
         voice: { audio, seconds: 3 },
       });
 
@@ -728,7 +735,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
   });
 
   it('treats someone else’s number as not linked', async () => {
-    const theirs = account({ userId: 'someone-else', status: 'connected' });
+    const theirs = account({ userId: testId('someone-else'), status: 'connected' });
     expect(
       await codeOf(
         new SendWhatsappMessageCommandHandler(
@@ -745,8 +752,8 @@ describe('SendWhatsappMessageCommandHandler', () => {
 
 describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => {
   const OWNER = '34600999888@s.whatsapp.net';
-  const DEFAULT_BOT = 'bot-default';
-  const SHOP = { id: 'bot-shop', name: 'Shop' };
+  const DEFAULT_BOT = testId<BotId>('bot-default');
+  const SHOP = { id: testId<BotId>('bot-shop'), name: 'Shop' };
 
   function owned() {
     const linked = account({ status: 'connected' });
@@ -893,7 +900,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
   // What breaks this: an ambiguous name silently picking one of two bots.
   it('switches to neither of two bots that share the name', async () => {
     const { staged, drafts } = await receive(
-      bots(SHOP, { id: 'bot-shop-2', name: 'shop' }),
+      bots(SHOP, { id: testId('bot-shop-2'), name: 'shop' }),
       'Shop: what sold?',
     );
     expect(drafts[0]?.switchesToBotId).toBeNull();
@@ -905,7 +912,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
   // that line switches to the one the list held, and /help names no bot.
   it('switches to a bot and names the chat’s bot past any list, and to neither of two across it', async () => {
     const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
-      id: `filler-${at}`,
+      id: testId<BotId>(`filler-${at}`),
       name: `Filler ${at}`,
     }));
     const late = await receive(
@@ -922,7 +929,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     );
 
     const shared = await receive(
-      bots(SHOP, ...fillers, { id: 'bot-shop-2', name: 'shop' }),
+      bots(SHOP, ...fillers, { id: testId('bot-shop-2'), name: 'shop' }),
       'Shop: what sold?',
     );
     expect(shared.drafts[0]?.switchesToBotId).toBeNull();
@@ -1040,7 +1047,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
   const GROUP = '120363000000000001@g.us';
   const MARTA = '34600111333@s.whatsapp.net';
 
-  function owned(defaultBot: string | null) {
+  function owned(defaultBot: BotId | null) {
     const linked = account({ status: 'connected' });
     linked.report({ state: 'connected', phone: NUMBER }, NOW);
     const named = linked.nameOwner(OWNER, NOW);
@@ -1068,7 +1075,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
   });
 
   async function receive(
-    defaultBot: string | null,
+    defaultBot: BotId | null,
     allowed: WhatsappChatGrantEntity[],
     ...messages: ReturnType<typeof inbound>[]
   ) {
@@ -1076,7 +1083,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
   }
 
   async function receiveOn(
-    defaultBot: string | null,
+    defaultBot: BotId | null,
     allowed: WhatsappChatGrantEntity[],
     device: WhatsappDevicePort,
     ...messages: ReturnType<typeof inbound>[]
@@ -1115,7 +1122,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
       send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: NOW })),
     });
     const stop = await receiveOn(
-      'bot-default',
+      testId('bot-default'),
       [marta],
       device,
       inbound('D1', MARTA, { text: 'Deja de escribirme, por favor' }),
@@ -1130,17 +1137,22 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     );
 
     // Saying it again hears nothing more from the number.
-    await receiveOn('bot-default', [marta], device, inbound('D1b', MARTA, { text: 'STOP' }));
+    await receiveOn(
+      testId('bot-default'),
+      [marta],
+      device,
+      inbound('D1b', MARTA, { text: 'STOP' }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(device.send).toHaveBeenCalledTimes(1);
 
     // Written an hour ago and only now here: it may be from before the stop.
     const hourAgo = clock.now().subtract(Duration.hours(1)).toDate().toISOString();
-    await receive('bot-default', [marta], inbound('D1c', MARTA, { sentAt: hourAgo }));
+    await receive(testId('bot-default'), [marta], inbound('D1c', MARTA, { sentAt: hourAgo }));
     expect(marta.isStopped).toBe(true);
 
     const back = await receive(
-      'bot-default',
+      testId('bot-default'),
       [marta],
       inbound('D2', MARTA, { text: 'hola otra vez' }),
     );
@@ -1152,8 +1164,8 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
   // not mention the number; a person the owner allowed unanswered.
   it('wakes the chat’s bot on every message of an allowed group, and of an allowed person', async () => {
     const staged = await receive(
-      'bot-default',
-      [grant(GROUP, 'group', 'bot-family'), grant(MARTA, 'direct', null)],
+      testId('bot-default'),
+      [grant(GROUP, 'group', testId('bot-family')), grant(MARTA, 'direct', null)],
       inbound('G1', GROUP),
       inbound('G2', GROUP, { mentions: [NUMBER], text: '@Juno dinner at 8?' }),
       inbound('D1', MARTA, { text: 'Hi Juno' }),
@@ -1170,7 +1182,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
   it('keeps a contact’s late message as context and wakes no one', async () => {
     const hourAgo = clock.now().subtract(Duration.hours(1)).toDate().toISOString();
     const staged = await receive(
-      'bot-default',
+      testId('bot-default'),
       [grant(MARTA, 'direct', null)],
       inbound('D1', MARTA, { text: 'are you open?', sentAt: hourAgo }),
     );
@@ -1189,7 +1201,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     const decideOn = (
       marta: WhatsappChatGrantEntity,
       stored: string[],
-      defaultBot: string | null,
+      defaultBot: BotId | null,
     ) => {
       const messages = fakeMessages({ findStored: vi.fn(async () => new Set(stored)) });
       return answersOf(messages, [], fakeDevice(), [marta]).decide(
@@ -1200,7 +1212,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     };
 
     const replayed = stoppedMarta();
-    await decideOn(replayed, [`${MARTA}/D9`], 'bot-default');
+    await decideOn(replayed, [`${MARTA}/D9`], testId('bot-default'));
     expect(replayed.isStopped).toBe(true);
 
     const unanswered = stoppedMarta();
@@ -1214,7 +1226,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the chats a number allows', () 
     const silent = await receive(null, [grant(MARTA, 'direct', null)], inbound('D1', MARTA));
     expect(silent).toEqual([]);
     const stranger = await receive(
-      'bot-default',
+      testId('bot-default'),
       [],
       inbound('D1', '34655000000@s.whatsapp.net', { senderId: '34655000000@s.whatsapp.net' }),
     );
@@ -1231,7 +1243,7 @@ describe('NotifyWhatsappOwnerCommandHandler', () => {
     const linked = account({ status: 'connected' });
     const named = linked.nameOwner(OWNER, NOW);
     linked.confirmOwner(named?.code ?? '', NOW);
-    linked.answerAs('bot-1', NOW);
+    linked.answerAs(testId('bot-1'), NOW);
     const device = fakeDevice({
       send: vi.fn(async () => ({ kind: 'sent' as const, id: 'out', sentAt: NOW })),
     });
@@ -1242,24 +1254,24 @@ describe('NotifyWhatsappOwnerCommandHandler', () => {
       new WhatsappAnsweringBotResolver(accounts, messages, fakeGrants()),
       new WhatsappReplyResolver(device, messages),
     );
-    const notify = (botId: string) =>
+    const notify = (botId: BotId) =>
       handler.execute(new NotifyWhatsappOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
 
-    await expect(notify('bot-1')).resolves.toBe(1);
+    await expect(notify(testId('bot-1'))).resolves.toBe(1);
     expect(device.send).toHaveBeenCalledWith(HOST, OWNER, 'Down.', undefined);
-    await expect(notify('bot-2')).resolves.toBe(0);
+    await expect(notify(testId('bot-2'))).resolves.toBe(0);
     expect(device.send).toHaveBeenCalledTimes(1);
 
     // Their number moved to another phone: nothing goes to whoever has it now.
     linked.ownerMoved([{ phone: OWNER, at: clock.now().add(Duration.seconds(1)).toDate() }]);
-    await expect(notify('bot-1')).resolves.toBe(0);
+    await expect(notify(testId('bot-1'))).resolves.toBe(0);
     expect(device.send).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('ReplyOnWhatsappCommandHandler', () => {
   const OWNER = '34600999888@s.whatsapp.net';
-  const BOT = 'bot-1';
+  const BOT = testId<BotId>('bot-1');
 
   function owned(status: 'connected' | 'logged_out' = 'connected') {
     const linked = account({ status: 'connected' });
@@ -1349,7 +1361,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
     expect(switched.device.send).not.toHaveBeenCalled();
 
     const shop = reply(owned(), { findSwitchedBot: vi.fn(async () => Some('bot-shop')) });
-    await expect(shop.run('hello', 'bot-shop')).resolves.toBe(1);
+    await expect(shop.run('hello', testId('bot-shop'))).resolves.toBe(1);
 
     const offline = reply(owned('logged_out'));
     await expect(offline.run('hello')).resolves.toBe(0);
@@ -1361,10 +1373,10 @@ describe('ReplyOnWhatsappCommandHandler', () => {
   it('answers a chat the number allows with that chat’s bot, else the default, and nowhere else', async () => {
     const GROUP = '120363000000000001@g.us';
     const MARTA = '34600111333@s.whatsapp.net';
-    const allowed = [grant(GROUP, 'group', 'bot-family'), grant(MARTA, 'direct', null)];
+    const allowed = [grant(GROUP, 'group', testId('bot-family')), grant(MARTA, 'direct', null)];
 
     const family = reply(owned(), {}, allowed);
-    await expect(family.run('Dinner at 8.', 'bot-family', GROUP)).resolves.toBe(1);
+    await expect(family.run('Dinner at 8.', testId('bot-family'), GROUP)).resolves.toBe(1);
     expect(family.messages.recordBotSend.mock.calls[0]?.[0]).toMatchObject({
       chatId: GROUP,
       chatKind: 'group',
@@ -1386,7 +1398,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
   // would follow it.
   it('sends a voice reply as one note through the same checks, and says when it surely did not go', async () => {
     const GROUP = '120363000000000001@g.us';
-    const allowed = [grant(GROUP, 'group', 'bot-family')];
+    const allowed = [grant(GROUP, 'group', testId('bot-family'))];
     const audio = Buffer.from('ogg');
     const voiceReply = (outcome: Awaited<ReturnType<WhatsappDevicePort['sendVoice']>>) => {
       const linked = owned();
@@ -1401,7 +1413,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
         ),
         new WhatsappReplyResolver(device, messages),
       );
-      const run = (botId: string, chatId = GROUP) =>
+      const run = (botId: BotId, chatId = GROUP) =>
         handler.execute(
           new ReplyOnWhatsappCommand({
             organizationId: ORG,
@@ -1417,7 +1429,7 @@ describe('ReplyOnWhatsappCommandHandler', () => {
     };
 
     const heard = voiceReply({ kind: 'sent', id: '3EBV', sentAt: NOW });
-    await expect(heard.run('bot-family')).resolves.toBe(1);
+    await expect(heard.run(testId('bot-family'))).resolves.toBe(1);
     expect(heard.device.sendVoice).toHaveBeenCalledWith(HOST, GROUP, audio, 2);
     expect(heard.device.send).not.toHaveBeenCalled();
     expect(heard.messages.recordBotSend.mock.calls[0]?.[0]).toMatchObject({
@@ -1432,22 +1444,22 @@ describe('ReplyOnWhatsappCommandHandler', () => {
     const notThisBots = voiceReply({ kind: 'sent', id: '3EBV', sentAt: NOW });
     await expect(notThisBots.run(BOT)).resolves.toBe(0);
     const notAllowed = voiceReply({ kind: 'sent', id: '3EBV', sentAt: NOW });
-    await expect(notAllowed.run('bot-family', '120363000000000002@g.us')).resolves.toBe(0);
+    await expect(notAllowed.run(testId('bot-family'), '120363000000000002@g.us')).resolves.toBe(0);
     expect(notThisBots.device.sendVoice).not.toHaveBeenCalled();
     expect(notAllowed.device.sendVoice).not.toHaveBeenCalled();
 
     const refused = voiceReply({ kind: 'failed', code: 'WA_007' });
-    await expect(refused.run('bot-family')).resolves.toBe(0);
+    await expect(refused.run(testId('bot-family'))).resolves.toBe(0);
     expect(refused.messages.recordBotSend).not.toHaveBeenCalled();
     const unknown = voiceReply({ kind: 'timed_out' });
-    await expect(unknown.run('bot-family')).resolves.toBe(1);
+    await expect(unknown.run(testId('bot-family'))).resolves.toBe(1);
   });
 });
 
 describe('ReactOnWhatsappCommandHandler', () => {
   const OWNER = '34600999888@s.whatsapp.net';
   const GROUP = '120363000000000001@g.us';
-  const BOT = 'bot-1';
+  const BOT = testId<BotId>('bot-1');
   const ROW = '0b3e2a1c-9999-4c5d-8e6f-70819203b4c5';
 
   function owned() {
@@ -1523,7 +1535,7 @@ describe('ReactOnWhatsappCommandHandler', () => {
     expect(other.device.react).not.toHaveBeenCalled();
 
     const notThisBot = reactOn(owned(), { chatId: OWNER, externalId: '3EB0', senderId: OWNER });
-    await expect(notThisBot.run(OWNER, '👍', 'bot-shop')).resolves.toBe(false);
+    await expect(notThisBot.run(OWNER, '👍', testId('bot-shop'))).resolves.toBe(false);
     expect(notThisBot.device.react).not.toHaveBeenCalled();
   });
 
@@ -1549,7 +1561,7 @@ describe('UpdateWhatsappAccountCommandHandler', () => {
       new UpdateWhatsappAccountCommand({
         scope: scopeOf(),
         accountId: linked.id,
-        answeringBotId: 'bot-1',
+        answeringBotId: testId('bot-1'),
       }),
     );
     expect(linked.answeringBotId).toBe('bot-1');
@@ -1566,7 +1578,7 @@ describe('UpdateWhatsappAccountCommandHandler', () => {
           new UpdateWhatsappAccountCommand({
             scope: scopeOf(),
             accountId: linked.id,
-            answeringBotId: 'bot-2',
+            answeringBotId: testId('bot-2'),
           }),
         ),
       ),

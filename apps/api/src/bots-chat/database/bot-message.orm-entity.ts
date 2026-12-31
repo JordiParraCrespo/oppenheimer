@@ -1,5 +1,10 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_MESSAGE_ROLES, BOT_REACTION_MAX } from '@oppenheimer/shared';
+import {
+  BOT_MESSAGE_ROLES,
+  BOT_REACTION_MAX,
+  type BotId,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -29,10 +34,10 @@ export class BotMessageOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** Its conversation (`1794241820830-AnswerOnTelegram`): the bot's id for its console chat. */
   @Column({ type: 'uuid' })

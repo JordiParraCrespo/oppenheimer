@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
@@ -12,8 +14,8 @@ import { RemoveCheckoutCommandHandler } from '../remove-checkout.command-handler
 /** Removing a checkout deletes a worktree on somebody's machine: the named one, once. */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -21,8 +23,8 @@ const SCOPE = {
 
 const checkout = (directoryName: string) =>
   SessionCheckoutEntity.createNew({
-    organizationId: 'org-1',
-    sessionId: 's1',
+    organizationId: testId('org-1'),
+    sessionId: testId('s1'),
     installationId: 'installation-1',
     githubRepoId: '42',
     repositoryFullName: `acme/${directoryName}`,
@@ -33,7 +35,7 @@ const checkout = (directoryName: string) =>
 
 function harness(checkouts: SessionCheckoutEntity[]) {
   const sessions = workSessionRepositoryFake({
-    findOneById: async () => Some(storedSession('s1', { checkouts })),
+    findOneById: async () => Some(storedSession(testId('s1'), { checkouts })),
     retireCheckout: async () => ({ accepted: [], rejected: [], appended: [] }),
   });
   const dispatch = sessionDispatchFake({
@@ -46,7 +48,9 @@ function harness(checkouts: SessionCheckoutEntity[]) {
   );
   return {
     remove: (checkoutId: string) =>
-      handler.execute(new RemoveCheckoutCommand({ scope: SCOPE, sessionId: 's1', checkoutId })),
+      handler.execute(
+        new RemoveCheckoutCommand({ scope: SCOPE, sessionId: testId('s1'), checkoutId }),
+      ),
     sessions,
     dispatch,
   };

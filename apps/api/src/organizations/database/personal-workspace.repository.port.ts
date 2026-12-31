@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
 
 /**
@@ -32,5 +33,5 @@ export interface PersonalWorkspaceRepositoryPort {
    * `OrganizationDeletedDomainEvent` for each one that was there, in the same
    * transaction.
    */
-  erase(organizationIds: readonly string[]): Promise<void>;
+  erase(organizationIds: readonly OrganizationId[]): Promise<void>;
 }

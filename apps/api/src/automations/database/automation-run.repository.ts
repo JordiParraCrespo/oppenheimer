@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService, sqlList } from '@oppenheimer/backend-ddd';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import {
+  type AutomationId,
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  QUEUE_NAMES,
+  type SessionId,
+} from '@oppenheimer/shared';
 import {
   AUTOMATION_PLACES,
   type AutomationRunStatus,
@@ -31,7 +38,7 @@ import {
   COUNTED_RUN_OUTCOMES,
   outcomesGivingWayTo,
 } from '../domain/runs/automation-run.entity';
-import { AutomationRunMapper } from './automation-run.mapper';
+import { AutomationRunMapper, type RunReadRow } from './automation-run.mapper';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
   AutomationRunDayCount,
@@ -93,6 +100,12 @@ const STATUS_SQL = `
     WHEN turn."state" IN (${sqlList(STARTED_TURN_STATES)}) THEN 'running'
     ELSE turn."state"
   END`;
+
+/** A row of the runs' counts by day: its ids, and the rest as the driver sent it. */
+interface RunDayCountRow extends Record<string, unknown> {
+  automationId: AutomationId;
+  botId: BotId | null;
+}
 
 /** The rows `STATUS_SQL` reads a run's status from, joined onto `run`. */
 const STATUS_JOINS = `
@@ -227,7 +240,7 @@ async function stageDispatch(
  */
 export async function lockWorkspaceFiring(
   manager: EntityManager,
-  organizationIds: readonly string[],
+  organizationIds: readonly OrganizationId[],
 ): Promise<void> {
   if (organizationIds.length === 0) return;
   await manager.query(
@@ -257,8 +270,8 @@ export async function lockWorkspaceFiring(
  */
 async function lockDispatch(
   manager: EntityManager,
-  automationId: string,
-  hostId: string | null,
+  automationId: AutomationId,
+  hostId: HostId | null,
 ): Promise<void> {
   await takeDispatchLock(manager, `automation:${automationId}`);
   if (hostId) await takeDispatchLock(manager, hostId);
@@ -274,8 +287,8 @@ async function takeDispatchLock(manager: EntityManager, subject: string): Promis
 /** The last hour's counted firings, for the rate guards — inside the caller's transaction. */
 export async function countRecentWithin(
   manager: EntityManager,
-  organizationId: string,
-  automationId: string,
+  organizationId: OrganizationId,
+  automationId: AutomationId,
   since: Date,
 ): Promise<{ automation: number; workspace: number }> {
   const [row]: { automation: string; workspace: string }[] = await manager.query(
@@ -293,23 +306,26 @@ export async function countRecentWithin(
  */
 export async function countRecentByWorkspaceWithin(
   manager: EntityManager,
-  organizationIds: readonly string[],
+  organizationIds: readonly OrganizationId[],
   since: Date,
 ): Promise<{ byAutomation: Map<string, number>; byWorkspace: Map<string, number> }> {
   const byAutomation = new Map<string, number>();
   const byWorkspace = new Map<string, number>();
   if (organizationIds.length === 0) return { byAutomation, byWorkspace };
-  const rows: { organizationId: string; automationId: string | null; count: string }[] =
-    await manager.query(
-      `SELECT "organizationId",
+  const rows: {
+    organizationId: OrganizationId;
+    automationId: AutomationId | null;
+    count: string;
+  }[] = await manager.query(
+    `SELECT "organizationId",
               CASE WHEN GROUPING("automationId") = 0 THEN "automationId" END AS "automationId",
               count(*) AS "count"
          FROM "automation_run"
         WHERE "organizationId" = ANY($1::uuid[]) AND "createdAt" >= $2
           AND "outcome" IN (${sqlList(COUNTED_RUN_OUTCOMES)})
         GROUP BY GROUPING SETS (("organizationId", "automationId"), ("organizationId"))`,
-      [[...organizationIds], since],
-    );
+    [[...organizationIds], since],
+  );
   for (const row of rows) {
     if (row.automationId === null) byWorkspace.set(row.organizationId, Number(row.count));
     else byAutomation.set(row.automationId, Number(row.count));
@@ -377,8 +393,8 @@ export class AutomationRunRepository
    * transaction-scoped, so it needs no cleanup.
    */
   async fireUnderCaps(
-    organizationId: string,
-    automationId: string,
+    organizationId: OrganizationId,
+    automationId: AutomationId,
     since: Date,
     decide: (recent: { automation: number; workspace: number }) => AutomationRunEntity,
     correlationId: string,
@@ -413,7 +429,7 @@ export class AutomationRunRepository
       // IDX_automation_run_pending; SKIP LOCKED so replicas sweep disjoint rows.
       // Destructured: TypeORM answers an UPDATE with `[rows, affected]`, not the
       // rows (`PostgresQueryRunner.query`); the restage-stalled spec guards it.
-      const [due]: [{ id: string; automationId: string; cause: string }[], number] =
+      const [due]: [{ id: string; automationId: AutomationId; cause: string }[], number] =
         await manager.query(
           `UPDATE "automation_run" r SET "availableAt" = $3, "updatedAt" = $3
            FROM (SELECT "id" FROM "automation_run"
@@ -444,7 +460,7 @@ export class AutomationRunRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>> {
+  async findOneBySessionForSystem(sessionId: SessionId): Promise<Option<AutomationRunEntity>> {
     const record = await this.repository.findOneBy({ sessionId });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
@@ -510,14 +526,14 @@ export class AutomationRunRepository
   }
 
   async countLiveForAutomation(
-    automationId: string,
+    automationId: AutomationId,
     excludingRunId: string,
     since: Date,
   ): Promise<number> {
     return this.countLive(`run."automationId" = $1`, [automationId, excludingRunId, since]);
   }
 
-  async countLiveOnHost(hostId: string, excludingRunId: string, since: Date): Promise<number> {
+  async countLiveOnHost(hostId: HostId, excludingRunId: string, since: Date): Promise<number> {
     // A cloud session holds no place on the host that started it.
     return this.countLive(`rev."hostId" = $1 AND rev."place" = 'host'`, [
       hostId,
@@ -529,9 +545,9 @@ export class AutomationRunRepository
   async findLiveDispatchedBefore(before: Date, notBefore: Date, batch: number): Promise<LiveRun[]> {
     const rows: {
       id: string;
-      organizationId: string;
-      automationId: string;
-      sessionId: string;
+      organizationId: OrganizationId;
+      automationId: AutomationId;
+      sessionId: SessionId;
       dispatchedAt: Date;
     }[] = await this.dataSource.query(
       `SELECT run."id", run."organizationId", run."automationId", run."sessionId", run."dispatchedAt"
@@ -579,8 +595,8 @@ export class AutomationRunRepository
   async claimSlot(params: {
     revisionId: string;
     runId: string;
-    automationId: string;
-    hostId: string | null;
+    automationId: AutomationId;
+    hostId: HostId | null;
     liveRunsPerHost: number;
     liveSince: Date;
     claimFloor: Date;
@@ -694,7 +710,7 @@ export class AutomationRunRepository
   ): Promise<RunPage> {
     const { cte, values } = this.scopedRuns(scope, filters);
     const statuses = [...(filters.statuses ?? LISTED_RUN_STATUSES)];
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunReadRow[] = await this.dataSource.query(
       `${cte} SELECT * FROM runs WHERE "status" = ANY($${values.length + 1})
         ORDER BY "createdAt" DESC, "id" DESC
         LIMIT $${values.length + 2} OFFSET $${values.length + 3}`,
@@ -746,7 +762,7 @@ export class AutomationRunRepository
       .select(`${this.alias}.id`)
       .andWhere(`${this.alias}.id = :runId`, { runId: id })
       .getQueryAndParameters();
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunReadRow[] = await this.dataSource.query(
       `${READ_MODEL_SQL} WHERE run."id" IN (${reachable})`,
       parameters,
     );
@@ -770,7 +786,7 @@ export class AutomationRunRepository
       values.push(...tenant.values);
       where.push(tenant.clause);
     }
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunDayCountRow[] = await this.dataSource.query(
       `SELECT to_char((run."createdAt" AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS "day",
               run."automationId", a."name" AS "automationName", a."runTarget", a."botId",
               a."deletedAt" IS NOT NULL AS "deleted", ${STATUS_SQL} AS "status",
@@ -785,10 +801,10 @@ export class AutomationRunRepository
     );
     return rows.map((row) => ({
       day: String(row.day),
-      automationId: String(row.automationId),
+      automationId: row.automationId,
       automationName: String(row.automationName),
       runTarget: row.runTarget === 'bot' ? 'bot' : 'session',
-      botId: row.botId ? String(row.botId) : null,
+      botId: row.botId,
       deleted: Boolean(row.deleted),
       status: String(row.status) as AutomationRunStatus,
       skipReason: row.skipReason ? (String(row.skipReason) as AutomationSkipReason) : null,
@@ -798,14 +814,14 @@ export class AutomationRunRepository
 
   async digests(
     scope: AccessScope,
-    automationIds: readonly string[],
+    automationIds: readonly AutomationId[],
     since: Date,
     statuses: readonly AutomationRunStatus[] = LISTED_RUN_STATUSES,
   ): Promise<Map<string, AutomationRunDigest>> {
     const digests = new Map<string, AutomationRunDigest>();
     if (automationIds.length === 0) return digests;
     const { cte, values } = this.scopedRuns(scope, { since }, 'any');
-    const rows: Record<string, unknown>[] = await this.dataSource.query(
+    const rows: RunReadRow[] = await this.dataSource.query(
       `${cte}
        SELECT ranked.*, trace."said" AS "turnSaid", trace."noticeSent" AS "turnNoticeSent",
               trace."noticeFailed" AS "turnNoticeFailed"
@@ -823,7 +839,7 @@ export class AutomationRunRepository
       [...values, [...automationIds], [...statuses], [...UNFINISHED_RUN_STATUSES]],
     );
     for (const row of rows) {
-      const automationId = String(row.automationId);
+      const automationId = row.automationId;
       const digest = digests.get(automationId) ?? {
         running: Boolean(row.running),
         runCount: Number(row.runCount),

@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 import {
   HOST_TIMELINE_KINDS,
@@ -28,7 +29,7 @@ export class HostEventOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  hostId!: string;
+  hostId!: HostId;
 
   @Column({ type: 'varchar', length: 32 })
   kind!: HostTimelineKind;

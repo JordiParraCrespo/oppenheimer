@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { AutomationId } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
@@ -47,7 +49,7 @@ const MAIL_TRIGGERS = z.array(
  * later mean another account; a /schedule's own routine asking again for what
  * the person just asked for, or that consent reaching past its create.
  */
-const ROUTINE = '0d9f6a4e-0000-4000-8000-000000000001';
+const ROUTINE = testId<AutomationId>('0d9f6a4e-0000-4000-8000-000000000001');
 
 const routine = AutomationEntity.create({
   id: ROUTINE,
@@ -57,14 +59,14 @@ const routine = AutomationEntity.create({
     triggers: [triggers().schedule],
     target: {
       kind: 'bot',
-      botId: 'bot-1',
+      botId: testId('bot-1'),
       credentialScopes: null,
       revision: {
         kind: 'bot',
         id: 'revision-1',
         number: 1,
         prompt: 'List the open pull requests.',
-        createdByUserId: 'owner-1',
+        createdByUserId: testId('owner-1'),
         createdAt: new Date('2026-12-01T08:00:00Z'),
       },
     },
@@ -72,8 +74,8 @@ const routine = AutomationEntity.create({
 });
 
 const ACCOUNT = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -103,9 +105,9 @@ function setup(ranCommand: string | null = null) {
     })),
   };
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -259,9 +261,9 @@ describe('update_routine', () => {
     await tool.runApproved(
       create,
       {
-        owner: emptyScope('owner-1', 'org-1'),
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        owner: emptyScope(testId('owner-1'), testId('org-1')),
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,

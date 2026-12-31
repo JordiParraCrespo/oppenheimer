@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { slackSubjectRef } from '@oppenheimer/shared/automations';
 import { recordOf } from '@oppenheimer/shared/json';
 import type {
@@ -17,7 +18,7 @@ export const SLACK_DELIVERY_EVENT = 'channel_message';
  * whole callback (its `authorizations`, its other fields).
  */
 export interface SlackDeliveryPayload {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
   teamId: string;
   message: SlackWatchedMessage;
@@ -25,7 +26,7 @@ export interface SlackDeliveryPayload {
 
 /** One watched message as the endpoint hands it to the hub. */
 export function toSlackDelivery(
-  account: { id: string; organizationId: string; teamId: string },
+  account: { id: string; organizationId: OrganizationId; teamId: string },
   message: SlackWatchedMessage,
 ): SlackDeliveryPayload {
   return {
@@ -79,14 +80,13 @@ export function normalizeSlackDelivery(delivery: InboundDelivery): ExternalEvent
   ];
 }
 
-function deliveryOf(value: unknown): SlackDeliveryPayload | null {
+function deliveryOf(value: unknown): Omit<SlackDeliveryPayload, 'organizationId'> | null {
   const record = recordOf(value);
   const message = recordOf(record.message);
   const strings = [record.organizationId, record.accountId, message.channel, message.ts];
   if (!strings.every((item) => typeof item === 'string' && item)) return null;
   if (typeof message.author !== 'string' || !message.author) return null;
   return {
-    organizationId: String(record.organizationId),
     accountId: String(record.accountId),
     teamId: typeof record.teamId === 'string' ? record.teamId : '',
     message: {

@@ -8,7 +8,15 @@
  * limit it was promised; a continuation keyed so that an end delivered twice
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
-import { BOT_GOAL_IDLE_TURNS, type BotTurnFailure } from '@oppenheimer/shared';
+import {
+  BOT_GOAL_IDLE_TURNS,
+  type BotId,
+  type BotTurnFailure,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
+
 import {
   BOT_GOAL_CLAIM_MAX,
   BOT_GOAL_PAUSE_NOTE_MAX,
@@ -37,8 +45,8 @@ function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({
     id: 'goal-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'Get the release branch green',
       limit: null,
@@ -71,9 +79,9 @@ function own(
 }
 
 const CONTINUATION_PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -310,8 +318,8 @@ describe('goalOutcome', () => {
 
 describe('goalFromMessage', () => {
   const turn = {
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
     id: 'turn-9',
     credentialScopes: null,
     timeZone: 'UTC',
@@ -406,8 +414,8 @@ describe('BotGoalEntity', () => {
 
   it('refuses an empty objective and a budget under the least one turn needs', () => {
     const base = {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId<OrganizationId>('org-1'),
+      botId: testId<BotId>('bot-1'),
       originTurnId: 'turn-0',
       credentialScopes: null,
       timeZone: null,

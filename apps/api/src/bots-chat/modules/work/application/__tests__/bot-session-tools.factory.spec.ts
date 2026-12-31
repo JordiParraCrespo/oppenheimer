@@ -1,7 +1,16 @@
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import {
+  type BotId,
+  FIELD_BOUNDS,
+  type HostId,
+  type OrganizationId,
+  type ProjectId,
+  type SessionId,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { FindHostQuery } from '../../../../../hosts/queries/find-host/find-host.query';
@@ -53,9 +62,9 @@ const watch = watchUnexpectedCalls();
  * the session marked as the bot's, and the same call in the same turn
  * starts one session. The commands themselves are the sessions module's.
  */
-const owner = emptyScope('owner-1', 'org-1');
-const HOME = '11111111-1111-4111-8111-111111111111';
-const PROJECT = '22222222-2222-4222-8222-222222222222';
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
+const HOME = testId<HostId>('11111111-1111-4111-8111-111111111111');
+const PROJECT = testId<ProjectId>('22222222-2222-4222-8222-222222222222');
 const INSTALLATION = '44444444-4444-4444-8444-444444444444';
 
 const context = (
@@ -64,8 +73,8 @@ const context = (
   conversationId = 'bot-1',
 ): BotToolContext => ({
   owner,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId,
   turnId: 'turn-1',
   homeHostId: HOME,
@@ -97,9 +106,9 @@ const project = {
 /** A running session whose agent waits on a permission dialog. */
 function blockedSession(): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
@@ -153,11 +162,11 @@ function destructiveSession(): WorkSessionEntity {
 }
 
 /** A session a bot started whose host could not start it: this bot (`bot-1`) by default. */
-function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
+function failedBotSession(botId = testId<BotId>('bot-1')): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'grey-finch-4m2p8x',
     agent: 'claude-code',
@@ -179,11 +188,11 @@ function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
 /** A session Cursor launched on the owner's key, its agent's page at Cursor. */
 function cursorSession(): WorkSessionEntity {
   return WorkSessionEntity.requestCloud({
-    id: 'session-1',
+    id: testId('session-1'),
     cloudRun: SessionCloudRunEntity.launched(
       {
-        organizationId: 'org-1',
-        sessionId: 'session-1',
+        organizationId: testId('org-1'),
+        sessionId: testId('session-1'),
         provider: 'cursor',
         externalId: 'bc-session-1',
         url: 'https://cursor.com/agents?id=bc-session-1',
@@ -198,9 +207,9 @@ function cursorSession(): WorkSessionEntity {
       },
       new Date(),
     ),
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     slug: 'calm-heron-2k8d4q',
     agent: 'cursor',
   });
@@ -213,15 +222,15 @@ function cloudSession(
   origin: 'person' | 'bot' = 'person',
 ): WorkSessionEntity {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     projectId: PROJECT,
-    createdByUserId: 'owner-1',
+    createdByUserId: testId('owner-1'),
     hostId: HOME,
     slug: 'bold-otter-3f9a7k',
     agent,
     place: 'cloud',
     origin,
-    ...(origin === 'bot' ? { botId: 'bot-1' } : {}),
+    ...(origin === 'bot' ? { botId: testId('bot-1') } : {}),
   });
   if (cloudSessionId) {
     session.recordEvents([
@@ -258,8 +267,10 @@ function setup(
   const commandBus = {
     // A prompt or an answer comes back with the log entry it was recorded as.
     execute: vi.fn(
-      async (_command: unknown): Promise<{ sessionId: string; hints: string[]; seq?: number }> => ({
-        sessionId: 'session-1',
+      async (
+        _command: unknown,
+      ): Promise<{ sessionId: SessionId; hints: string[]; seq?: number }> => ({
+        sessionId: testId('session-1'),
         hints: [],
         seq: 7,
       }),
@@ -616,7 +627,10 @@ describe('BotSessionToolsFactory', () => {
 
   it('says it is queued when the host is offline', async () => {
     const { commandBus, call } = setup('full');
-    commandBus.execute.mockResolvedValueOnce({ sessionId: 'session-2', hints: ['host_offline'] });
+    commandBus.execute.mockResolvedValueOnce({
+      sessionId: testId('session-2'),
+      hints: ['host_offline'],
+    });
     const result = await call('sessions_start', { where: 'host', task: 'x', folder: '/srv/app' });
     expect(result.content).toContain('The host is offline: the session is queued');
   });
@@ -660,7 +674,7 @@ describe('BotSessionToolsFactory', () => {
       );
       commandBus.execute.mockImplementation(async (command: unknown) => {
         if (command instanceof LinkTaskSessionCommand) throw new Error('TASKS_009');
-        return { sessionId: 'session-1', hints: [] as string[], seq: 0 };
+        return { sessionId: testId<SessionId>('session-1'), hints: [] as string[], seq: 0 };
       });
       const result = await call('sessions_start', {
         where: 'host',
@@ -742,7 +756,11 @@ describe('BotSessionToolsFactory', () => {
   // unasked (or the reverse), as start_cloud_session and start_session never did.
   describe('sessions_start’s permission, kept apart per place', () => {
     const allowed = (setting: BotToolPermissionEntity) => permissionsOf([setting], []);
-    const base = { organizationId: 'org-1', botId: 'bot-1', userId: 'owner-1' };
+    const base = {
+      organizationId: testId<OrganizationId>('org-1'),
+      botId: testId<BotId>('bot-1'),
+      userId: testId<UserId>('owner-1'),
+    };
 
     it('runs a cloud start the owner allowed for the cloud, and still asks for a host start', async () => {
       const permissions = allowed(
@@ -912,7 +930,10 @@ describe('BotSessionToolsFactory', () => {
 
     it('does not wait on a host that is offline', async () => {
       const { commandBus, queryBus, call } = setup('full');
-      commandBus.execute.mockResolvedValueOnce({ sessionId: 'session-2', hints: ['host_offline'] });
+      commandBus.execute.mockResolvedValueOnce({
+        sessionId: testId('session-2'),
+        hints: ['host_offline'],
+      });
       const result = await call('sessions_start', { task: 'x', project_id: PROJECT });
       expect(result.content).toContain('is offline');
       expect(queryBus.execute).not.toHaveBeenCalledWith(expect.any(FindSessionQuery));
@@ -1170,7 +1191,7 @@ describe('BotSessionToolsFactory', () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         running.now -= 1;
         if (number === failing) throw new Error('Host build-02 refused the checkout');
-        return { sessionId: `session-${number}`, hints: [] as string[], seq: 0 };
+        return { sessionId: testId<SessionId>(`session-${number}`), hints: [] as string[], seq: 0 };
       });
       setupResult.queryBus.execute.mockImplementation(async (query: unknown) => {
         if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
@@ -1456,9 +1477,9 @@ describe('BotSessionToolsFactory', () => {
   it('marks no failure on a restart of a session its offline host never started', async () => {
     const { commandBus, queryBus, call } = setup('full');
     const session = WorkSessionEntity.request({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       projectId: PROJECT,
-      createdByUserId: 'owner-1',
+      createdByUserId: testId('owner-1'),
       hostId: HOME,
       slug: 'swift-wren-7gyezw',
       agent: 'claude-code',
@@ -1753,7 +1774,7 @@ describe('BotSessionToolsFactory', () => {
     it('refuses a session another bot started, under either permission, closing nothing', async () => {
       for (const permission of ['auto', 'full'] as const) {
         const { queryBus, commandBus, approvals, call } = setup(permission);
-        const theirs = failedBotSession('bot-2');
+        const theirs = failedBotSession(testId('bot-2'));
         queryBus.execute.mockResolvedValue(theirs);
         const result = await call('close_session', { session_id: theirs.id });
         expect(result.isError).toBe(true);

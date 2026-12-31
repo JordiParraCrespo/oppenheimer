@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { encodeTimelineCursor } from '../domain/host-timeline-cursor.policy';
 import { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
 import { HostMetadataResponseMapper } from '../dtos/host-metadata-response.mapper';
@@ -13,7 +14,7 @@ import { pairedHost } from './host-rows.spec-support';
  */
 const mapper = new HostPairingTokenResponseMapper();
 const token = HostPairingTokenEntity.mint({
-  ownerUserId: 'user-1',
+  ownerUserId: testId('user-1'),
   issuedVerified: true,
   intendedName: 'studio',
   tokenHash: 'digest',
@@ -40,7 +41,7 @@ describe('a pairing token', () => {
       host: null,
     });
 
-    const host = new HostResponseMapper().toResponse(pairedHost('host-1'));
+    const host = new HostResponseMapper().toResponse(pairedHost(testId('host-1')));
     const paired = mapper.toStatusResponse(token, host);
     expect(paired).toStrictEqual({ ...mapper.toResponse(token), host });
     expect(paired.host).toMatchObject({ id: 'host-1', name: 'Dev box' });

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { PRINCIPAL_REPOSITORY } from '../authz.di-tokens';
 import type { PrincipalRepositoryPort } from '../database/principal.repository.port';
 import type { AccessGrantPrincipalType } from '../domain/access-grant.entity';
@@ -18,7 +19,7 @@ export class PrincipalResidencyChecker {
   ) {}
 
   async assertBelongs(
-    organizationId: string,
+    organizationId: OrganizationId,
     principalType: AccessGrantPrincipalType,
     principalId: string,
   ): Promise<void> {

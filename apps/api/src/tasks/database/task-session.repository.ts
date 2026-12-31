@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
-import { TaskSessionMapper } from './task-session.mapper';
+import { type TaskOfSessionRow, TaskSessionMapper } from './task-session.mapper';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 import type { TaskOfSession, TaskSessionReader } from './task-session.repository.port';
 
@@ -18,11 +19,11 @@ export class TaskSessionRepository implements TaskSessionReader {
   ) {}
 
   async tasksOfSessions(
-    organizationId: string,
-    sessionIds: readonly string[],
+    organizationId: OrganizationId,
+    sessionIds: readonly SessionId[],
   ): Promise<TaskOfSession[]> {
     if (sessionIds.length === 0) return [];
-    const rows: unknown[] = await this.links.query(
+    const rows: TaskOfSessionRow[] = await this.links.query(
       `SELECT l."taskId" AS "taskId", t."title" AS "title", l."sessionId" AS "sessionId"
          FROM "task_session" l
          JOIN "task" t ON t."organizationId" = l."organizationId" AND t."id" = l."taskId"

@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   githubTokenResolverFake,
   githubUserGrantResolverFake,
@@ -26,12 +27,12 @@ const MARGIN = Duration.minutes(5);
 function setup(expiresAt: Date) {
   const installation = GithubInstallationEntity.connect(
     {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       githubInstallationId: 45678901,
       accountLogin: 'acme-labs',
       accountType: 'Organization',
       repositorySelection: 'all',
-      installedByUserId: 'ana',
+      installedByUserId: testId('ana'),
       suspendedAt: null,
     },
     NOW.toDate(),
@@ -49,7 +50,7 @@ function setup(expiresAt: Date) {
     clock,
   );
   const read = async () => {
-    const credential = await access.readCredential(emptyScope('ana', 'org-1'), {
+    const credential = await access.readCredential(emptyScope(testId('ana'), testId('org-1')), {
       kind: 'installation',
       installationId: installation.id,
       githubRepoId: 1,

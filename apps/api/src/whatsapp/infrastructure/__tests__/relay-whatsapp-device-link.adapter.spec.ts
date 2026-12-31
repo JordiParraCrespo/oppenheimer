@@ -8,8 +8,10 @@
  * `transcribe-whatsapp-voice-note` handler's spec.
  */
 
+import type { HostId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import {
   linkRegistryFake,
   linkRepliesFake,
@@ -19,7 +21,7 @@ import type { LinkRegistryPort } from '../../../links/application/link-registry.
 import type { LinkRepliesPort, LinkReply } from '../../../links/application/link-replies.port';
 import { RelayWhatsappDeviceAdapter } from '../relay-whatsapp-device.adapter';
 
-const HOST = 'host-1';
+const HOST = testId<HostId>('host-1');
 const CHAT = '34600999888@s.whatsapp.net';
 
 function setup(opts: {

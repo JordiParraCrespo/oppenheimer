@@ -1,4 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId, ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { sessionAnalyticsReaderFake } from '../../../../sessions/__tests__/sessions-ports.spec-support';
 import type { SessionAnalyticsReader } from '../../../../sessions/database/session-analytics.repository.port';
 import { WorkTaskLogResolver } from '../../../application/work-task-log.resolver';
@@ -13,14 +15,14 @@ import { FindWorkAnalyticsQueryHandler } from '../find-work-analytics.query-hand
  * integration spec's; the arithmetic is the policy spec's.
  */
 
-const ORG = 'org-1';
-const PROJECT = 'project-1';
+const ORG = testId<OrganizationId>('org-1');
+const PROJECT = testId<ProjectId>('project-1');
 const MILESTONE = 'milestone-1';
-const TASK = 'task-1';
-const SESSION = 'session-1';
+const TASK = testId<TaskId>('task-1');
+const SESSION = testId<SessionId>('session-1');
 
 const scope: AccessScope = {
-  userId: 'user-1',
+  userId: testId('user-1'),
   organizationId: ORG,
   teamIds: [],
   grants: new Map(),
@@ -51,7 +53,7 @@ const sessions: Pick<SessionAnalyticsReader, 'attentionByDay' | 'tokensByHour'> 
     {
       sessionId: SESSION,
       projectId: PROJECT,
-      hostId: 'host-1',
+      hostId: testId('host-1'),
       agent: 'claude-code',
       day: '2026-12-02',
       openSeconds: 900,

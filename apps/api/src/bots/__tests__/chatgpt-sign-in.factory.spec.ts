@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import {
   chatgptSecretOf,
   chatgptTokensOf,
@@ -29,7 +30,7 @@ describe('a sealed ChatGPT sign-in', () => {
     const flow = {
       deviceAuthId: 'device-placeholder',
       userCode: 'ABCD-1234',
-      organizationId: randomUUID(),
+      organizationId: newId<OrganizationId>(),
       expiresAt: new Date('2026-10-15T12:15:00.000Z'),
       intervalSeconds: 5,
     };

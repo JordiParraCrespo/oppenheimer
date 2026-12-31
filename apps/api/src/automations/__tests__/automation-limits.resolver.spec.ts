@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Duration } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
 import { automationSettingsRepositoryFake } from './automations-ports.spec-support';
@@ -25,9 +26,9 @@ describe('AutomationLimitsResolver', () => {
     const { limits } = resolver();
     const automation = { maxRunsPerHour: 2, overlap: null };
     expect(limits.resolveWith(saved, automation)).toEqual(
-      await limits.resolve('org-1', automation),
+      await limits.resolve(testId('org-1'), automation),
     );
-    expect(limits.resolveWith(saved)).toEqual(await limits.resolve('org-1'));
+    expect(limits.resolveWith(saved)).toEqual(await limits.resolve(testId('org-1')));
   });
 
   it("names the platform's run ceiling, configured or default", () => {

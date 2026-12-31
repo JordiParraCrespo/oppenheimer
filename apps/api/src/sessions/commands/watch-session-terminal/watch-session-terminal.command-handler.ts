@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import {
   SessionNotFoundError,
@@ -54,7 +55,7 @@ export class WatchSessionTerminalCommandHandler
 
   /** The watch, or the entity's refusal of its pattern as `SESSIONS_042`: the entity owns the rule. */
   private watchOf(
-    session: { organizationId: string; id: string },
+    session: { organizationId: OrganizationId; id: SessionId },
     pattern: string,
   ): SessionTerminalWatchEntity {
     try {

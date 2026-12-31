@@ -1,6 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
+import { testId } from '../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../__tests__/store-fakes.spec-support';
 import { BotMemoryClearRegistry } from '../../bots/application/bot-memory-clear.registry';
 import { BotsChatModule } from '../bots-chat.module';
@@ -31,7 +32,7 @@ describe('BotsChatModule', () => {
 
     await app
       .get(BotMemoryClearRegistry)
-      .clearWithin(manager, { organizationId: 'org-1', botId: 'bot-1' });
+      .clearWithin(manager, { organizationId: testId('org-1'), botId: testId('bot-1') });
 
     expect(manager.query).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('DELETE FROM bot_memory_dream'),

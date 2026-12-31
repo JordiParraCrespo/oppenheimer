@@ -11,6 +11,7 @@ import {
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
   BOTS_QUERY_MAX,
+  type BotId,
   botProvidersOf,
   MODEL_ID_MAX,
   PAGINATION,
@@ -225,7 +226,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       },
       run: async (input, context) => {
         const plan = await this.plan(input, context);
-        const botId = await this.commandBus.execute<CreateBotCommand, string>(
+        const botId = await this.commandBus.execute<CreateBotCommand, BotId>(
           new CreateBotCommand({
             scope: context.owner,
             input: plan.body,
@@ -271,7 +272,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       description: promptText('bots/tools.update-bot', { updateMax: String(BOT_UPDATE_MAX) }),
       input: z.strictObject({
         bot_ids: z
-          .array(z.uuid())
+          .array(z.uuid().brand<'BotId'>())
           .min(1)
           .max(BOT_UPDATE_MAX)
           .describe(promptText('bots/tools.update-bot-bot-ids')),
@@ -507,7 +508,9 @@ export class BotPeerToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'bots:read',
       description: promptText('bots/tools.get-bot'),
-      input: z.strictObject({ bot_id: z.uuid().describe(promptText('bots/tools.get-bot-bot-id')) }),
+      input: z.strictObject({
+        bot_id: z.uuid().brand<'BotId'>().describe(promptText('bots/tools.get-bot-bot-id')),
+      }),
       run: async (input, context) => {
         const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
           new FindBotQuery({ scope: context.owner, botId: input.bot_id }),
@@ -543,7 +546,7 @@ const GROUPS_NAMED_MAX = 25;
 const BOTS_LIMIT_DEFAULT = 25;
 
 const peerMessageInput = z.strictObject({
-  bot_id: z.uuid().describe(promptText('bots/tools.peer-message-bot-id')),
+  bot_id: z.uuid().brand<'BotId'>().describe(promptText('bots/tools.peer-message-bot-id')),
   message: z
     .string()
     .trim()

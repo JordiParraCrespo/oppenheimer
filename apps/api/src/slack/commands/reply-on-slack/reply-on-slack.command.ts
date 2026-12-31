@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 
 /**
  * Send an Oppenheimer bot's answer in the Slack thread it was asked in,
@@ -6,13 +7,13 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * send, so it asks nothing.
  */
 export class ReplyOnSlackCommand extends CommandBase {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   readonly accountId: string;
   /** The conversation's chat: `<channel>:<thread ts>`. */
   readonly chatId: string;
   readonly text: string;
   /** The Oppenheimer bot that wrote it: it must still be the app's. */
-  readonly botId: string;
+  readonly botId: BotId;
 
   constructor(props: CommandProps<ReplyOnSlackCommand>) {
     super(props);

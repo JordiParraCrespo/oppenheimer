@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { LinkRepliesPort, LinkReply, PendingReply } from '../application/link-replies.port';
 
 interface Waiter {
-  hostId: string;
+  hostId: HostId;
   resolve: (reply: LinkReply | null) => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -16,7 +17,7 @@ interface Waiter {
 export class InProcessLinkReplies implements LinkRepliesPort {
   private readonly waiters = new Map<string, Waiter>();
 
-  expect(hostId: string, commandId: string, timeoutMs: number): PendingReply {
+  expect(hostId: HostId, commandId: string, timeoutMs: number): PendingReply {
     let settle: (reply: LinkReply | null) => void = () => {};
     const reply = new Promise<LinkReply | null>((resolve) => {
       settle = resolve;
@@ -35,7 +36,7 @@ export class InProcessLinkReplies implements LinkRepliesPort {
     return { reply, cancel: () => finish(null) };
   }
 
-  settle(hostId: string, reply: LinkReply): boolean {
+  settle(hostId: HostId, reply: LinkReply): boolean {
     const waiter = this.waiters.get(reply.commandId);
     if (!waiter || waiter.hostId !== hostId) return false;
     clearTimeout(waiter.timer);

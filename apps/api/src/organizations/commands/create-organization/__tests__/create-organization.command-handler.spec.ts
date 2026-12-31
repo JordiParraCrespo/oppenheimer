@@ -1,4 +1,6 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
   type OrganizationAnnouncementsFake,
@@ -14,7 +16,7 @@ import { CreateOrganizationCommandHandler } from '../create-organization.command
 
 const headers = { cookie: 'session=abc' };
 const organization = {
-  id: 'org1',
+  id: testId<OrganizationId>('org1'),
   name: 'Acme',
   slug: 'acme',
   logo: null,
@@ -38,7 +40,7 @@ describe('CreateOrganizationCommandHandler', () => {
   let announcements: OrganizationAnnouncementsFake;
   let handler: CreateOrganizationCommandHandler;
 
-  const create = (input: { name: string; slug?: string }, creatorId = 'u1') =>
+  const create = (input: { name: string; slug?: string }, creatorId: UserId = testId('u1')) =>
     handler.execute(new CreateOrganizationCommand({ headers, input, creatorId }));
 
   beforeEach(() => {
@@ -102,7 +104,7 @@ describe('CreateOrganizationCommandHandler', () => {
   });
 
   it('always goes through admit, owned by the authenticated caller', async () => {
-    await create({ name: 'Acme' }, 'u9');
+    await create({ name: 'Acme' }, testId('u9'));
     expect(membershipAccess.admit).toHaveBeenCalledOnce();
     expect(grant).toHaveBeenCalledWith({ userId: 'u9', organizationId: 'org1', role: 'owner' });
   });

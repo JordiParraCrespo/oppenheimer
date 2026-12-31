@@ -1,5 +1,13 @@
-import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type {
+  AnalyticsBreakdownGroup,
+  BotId,
+  HostId,
+  ProjectId,
+  SessionId,
+  TaskId,
+} from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
 import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { breakdownPage, breakdownRows } from '../domain/analytics-breakdown.policy';
@@ -27,22 +35,22 @@ const DAYS = ['2026-12-04', '2026-12-05'];
 const RANGE = { from: '2026-12-04', to: '2026-12-05', timeZone: 'UTC', projectId: null };
 const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-const inProject = (sessionId: string, projectId: string) => ({
+const inProject = (sessionId: SessionId, projectId: ProjectId) => ({
   sessionId,
   projectId,
-  hostId: 'host-a',
+  hostId: testId<HostId>('host-a'),
   agent: 'claude-code',
 });
-const HALF = inProject('half-cent', 'web');
-const TINY = inProject('tiny', 'web');
-const TINIER = inProject('tinier', 'web');
-const MIXED = inProject('mixed', 'mobile');
-const UNPRICED = inProject('unpriced', 'docs');
-const IDLE = inProject('idle', 'docs');
-const LARGE = inProject('large', 'big');
-const LARGER = inProject('large-too', 'big');
-const TIED_A = inProject('tied-a', 'tied');
-const TIED_B = inProject('tied-b', 'tied');
+const HALF = inProject(testId('half-cent'), testId('web'));
+const TINY = inProject(testId('tiny'), testId('web'));
+const TINIER = inProject(testId('tinier'), testId('web'));
+const MIXED = inProject(testId('mixed'), testId('mobile'));
+const UNPRICED = inProject(testId('unpriced'), testId('docs'));
+const IDLE = inProject(testId('idle'), testId('docs'));
+const LARGE = inProject(testId('large'), testId('big'));
+const LARGER = inProject(testId('large-too'), testId('big'));
+const TIED_A = inProject(testId('tied-a'), testId('tied'));
+const TIED_B = inProject(testId('tied-b'), testId('tied'));
 
 const spent = (
   session: typeof HALF,
@@ -64,7 +72,7 @@ const botSpent = (
   model: string,
   tokens: Partial<typeof NO_TOKENS>,
   day = '2026-12-04',
-): BotSpendHour => ({ botId: 'bot-1', day, model, messages: 1, ...NO_TOKENS, ...tokens });
+): BotSpendHour => ({ botId: testId('bot-1'), day, model, messages: 1, ...NO_TOKENS, ...tokens });
 
 const opened = (session: typeof HALF, seconds: number): AttentionDay => ({
   ...session,
@@ -165,10 +173,10 @@ const overview = (current: AnalyticsSources, previous: AnalyticsSources | null) 
     }),
   );
 
-const TASKS_OF = new Map([
-  ['half-cent', ['task-1', 'task-2']],
-  ['mixed', ['task-2']],
-  ['unpriced', ['task-3']],
+const TASKS_OF = new Map<SessionId, TaskId[]>([
+  [testId('half-cent'), [testId('task-1'), testId('task-2')]],
+  [testId('mixed'), [testId('task-2')]],
+  [testId('unpriced'), [testId('task-3')]],
 ]);
 const named = {
   labels: [],
@@ -190,10 +198,10 @@ const breakdown = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) => {
   );
 };
 
-const active = (sessionId: string, projectId: string): SessionActivityRow => ({
+const active = (sessionId: SessionId, projectId: ProjectId): SessionActivityRow => ({
   sessionId,
   projectId,
-  hostId: 'host-a',
+  hostId: testId('host-a'),
   agent: 'claude-code',
   place: 'worktree',
   origin: 'person',
@@ -212,7 +220,7 @@ const sessionsTable = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) =
   const rows = sessionTabRows(
     [
       ...sessions.map((row) => active(row.sessionId, row.projectId)),
-      active('not-metered', 'cloud'),
+      active(testId('not-metered'), testId('cloud')),
     ],
     sessions,
     TASKS_OF,
@@ -403,7 +411,7 @@ describe('GET /analytics/sessions/breakdown, its costs on the wire', () => {
 });
 
 describe('GET /analytics/bots, its costs on the wire', () => {
-  const hour = (botId: string, model: string, tokens: Partial<typeof NO_TOKENS>): BotTabUsage => ({
+  const hour = (botId: BotId, model: string, tokens: Partial<typeof NO_TOKENS>): BotTabUsage => ({
     botId,
     day: '2026-12-04',
     origin: 'message',
@@ -421,10 +429,10 @@ describe('GET /analytics/bots, its costs on the wire', () => {
       days: DAYS,
       bots: new Map([['tiny', 'Feynman']]),
       usage: [
-        hour('tiny', 'claude-haiku-5-5', { inputTokens: 3, cacheReadTokens: 3 }),
-        hour('large', 'claude-haiku-5-5', { cacheReadTokens: 2 ** 53 }),
-        hour('unpriced', 'some-new-model', { outputTokens: 5 }),
-        hour('free', 'claude-haiku-5-5', {}),
+        hour(testId('tiny'), 'claude-haiku-5-5', { inputTokens: 3, cacheReadTokens: 3 }),
+        hour(testId('large'), 'claude-haiku-5-5', { cacheReadTokens: 2 ** 53 }),
+        hour(testId('unpriced'), 'some-new-model', { outputTokens: 5 }),
+        hour(testId('free'), 'claude-haiku-5-5', {}),
       ],
       tools: [],
       turnTimes: [],

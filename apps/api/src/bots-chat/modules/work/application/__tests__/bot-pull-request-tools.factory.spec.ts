@@ -1,4 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { AddPullRequestCommentCommand } from '../../../../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
@@ -28,9 +30,9 @@ const watch = watchUnexpectedCalls();
  * pull-requests module's own commands run in the owner's scope. The
  * commands themselves are that module's specs.
  */
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
-const HOME = '33333333-3333-4333-8333-333333333333';
+const HOME = testId<HostId>('33333333-3333-4333-8333-333333333333');
 const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const PR = { installation_id: INSTALLATION, github_repo_id: 7, number: 412 };
 
@@ -46,7 +48,7 @@ const pull = (overrides: Record<string, unknown> = {}) => ({
 function setup(
   permission: BotToolContext['permission'],
   read: () => unknown = () => pull(),
-  homeHostId: string | null = HOME,
+  homeHostId: HostId | null = HOME,
 ) {
   const queryBus = { execute: vi.fn(async () => read()) };
   const commandBus = {
@@ -66,8 +68,8 @@ function setup(
   };
   const context: BotToolContext = {
     owner,
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId,

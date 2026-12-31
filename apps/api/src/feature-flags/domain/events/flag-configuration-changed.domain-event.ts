@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { UserId } from '@oppenheimer/shared';
 
 export type FlagChangeSubject = 'flag' | 'segment';
 
@@ -20,7 +21,7 @@ export class FlagConfigurationChangedDomainEvent extends DomainEvent {
   readonly subjectType: FlagChangeSubject;
   readonly subjectKey: string;
   readonly action: FlagChangeAction;
-  readonly actorId: string | null;
+  readonly actorId: UserId | null;
   readonly comment: string | null;
   readonly before: Record<string, unknown> | null;
   readonly after: Record<string, unknown> | null;

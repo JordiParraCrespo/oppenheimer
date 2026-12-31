@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { LinkTaskSessionCommand } from '../commands/link-task-session/link-task-session.command';
 import { LinkTaskSessionCommandHandler } from '../commands/link-task-session/link-task-session.command-handler';
 import { TriageTaskCommand } from '../commands/triage-task/triage-task.command';
@@ -15,19 +16,19 @@ import { taskRepositoryFake } from './tasks-ports.spec-support';
  * this: a task that stays in its person's Inbox after they took it up, or a second
  * triage moving the time of the first. Synthetic data.
  */
-const scope = emptyScope('user-1', 'org-1');
-const actor = userActor('user-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
+const actor = userActor(testId('user-1'));
 const NOW = Time.fromDate(new Date('2026-12-07T09:00:00Z'));
 
 function setup(attached: 'attached' | 'session-not-found' = 'attached', found = true) {
   const task = TaskEntity.createNew({
     now: new Date('2026-12-01T09:00:00Z'),
-    organizationId: 'org-1',
-    projectId: 'project-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
     milestoneId: null,
     status: 'todo',
     title: 'Biometric unlock',
-    createdByUserId: 'user-1',
+    createdByUserId: testId('user-1'),
     actor,
     origin: 'agent',
   });
@@ -52,8 +53,8 @@ function setup(attached: 'attached' | 'session-not-found' = 'attached', found = 
           actor,
           origin: 'person',
           taskId: task.id,
-          sessionId: 'session-1',
-          userId: 'user-1',
+          sessionId: testId('session-1'),
+          userId: testId('user-1'),
           seenStatus: 'todo',
         }),
       ),

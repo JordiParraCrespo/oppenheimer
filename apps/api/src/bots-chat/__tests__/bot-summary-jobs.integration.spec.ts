@@ -2,9 +2,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type BotId, type OrganizationId, QUEUE_NAMES } from '@oppenheimer/shared';
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { createTestDatabase, useTestRedis } from '../../__tests__/integration-services';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
@@ -104,11 +105,14 @@ describe('bot summary jobs (integration)', () => {
     });
   }
 
-  const stage = (organizationId: string, botId: string, times: number) =>
+  const stage = (organizationId: OrganizationId, botId: BotId, times: number) =>
     Array.from({ length: times }, () => summaries.stageSummarize(organizationId, botId, null));
 
   it('makes one waiting job per bot of the rows staged at once, and keeps two workspaces’ bots apart', async () => {
-    await Promise.all([...stage('org-1', 'bot-a', 5), ...stage('org-2', 'bot-b', 3)]);
+    await Promise.all([
+      ...stage(testId('org-1'), testId('bot-a'), 5),
+      ...stage(testId('org-2'), testId('bot-b'), 3),
+    ]);
     await delivered();
 
     const waiting = await queue.getJobs(['waiting', 'delayed', 'active']);
@@ -123,10 +127,10 @@ describe('bot summary jobs (integration)', () => {
     work(async () => {
       throw new LlmRateLimitError('anthropic', '429 rate limit reached', resetAt);
     });
-    await Promise.all(stage('org-1', 'bot-c', 1));
+    await Promise.all(stage(testId('org-1'), testId('bot-c'), 1));
     await until(async () => (await queue.getDelayedCount()) === 1);
 
-    await Promise.all(stage('org-1', 'bot-c', 4));
+    await Promise.all(stage(testId('org-1'), testId('bot-c'), 4));
     await delivered();
 
     expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toMatchObject({
@@ -147,10 +151,10 @@ describe('bot summary jobs (integration)', () => {
     const execute = vi.fn<() => Promise<void>>();
     execute.mockImplementationOnce(() => running).mockResolvedValue(undefined);
     work(execute);
-    await Promise.all(stage('org-1', 'bot-d', 1));
+    await Promise.all(stage(testId('org-1'), testId('bot-d'), 1));
     await until(async () => (await queue.getActiveCount()) === 1);
 
-    await Promise.all(stage('org-1', 'bot-d', 3));
+    await Promise.all(stage(testId('org-1'), testId('bot-d'), 3));
     await delivered();
     expect(await queue.getJobCounts('waiting', 'delayed')).toMatchObject({
       waiting: 0,

@@ -1,3 +1,4 @@
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In } from 'typeorm';
 import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
@@ -35,7 +36,7 @@ export class WorkSessionEventRepository {
    */
   async insertBatch(
     manager: EntityManager,
-    sessionId: string,
+    sessionId: SessionId,
     events: NewSessionEvent[],
     now: Date,
   ): Promise<WorkSessionEventEntity[]> {
@@ -83,7 +84,7 @@ export class WorkSessionEventRepository {
   }
 
   async findPage(
-    sessionId: string,
+    sessionId: SessionId,
     afterSeq: number | undefined,
     limit: number,
   ): Promise<SessionEventPage> {
@@ -105,7 +106,7 @@ export class WorkSessionEventRepository {
     };
   }
 
-  async findLatest(sessionId: string, limit: number): Promise<WorkSessionEventEntity[]> {
+  async findLatest(sessionId: SessionId, limit: number): Promise<WorkSessionEventEntity[]> {
     // Backwards along IDX_work_session_event_session_seq, then put back in order.
     const records = await this.manager
       .getRepository(WorkSessionEventOrmEntity)
@@ -123,7 +124,7 @@ export class WorkSessionEventRepository {
    * The kind is a literal: a bound one does not prove the partial index's
    * predicate once Postgres plans the statement generically.
    */
-  async findConversationNameMark(sessionId: string): Promise<Option<ConversationMark>> {
+  async findConversationNameMark(sessionId: SessionId): Promise<Option<ConversationMark>> {
     const record = await this.manager
       .getRepository(WorkSessionEventOrmEntity)
       .createQueryBuilder('event')
@@ -141,7 +142,7 @@ export class WorkSessionEventRepository {
 
   /** Each session's first task, with the images it names, for those that have one. */
   async findFirstPrompts(
-    sessionIds: string[],
+    sessionIds: SessionId[],
   ): Promise<Map<string, { prompt: string; images: SessionLaunchFile[] }>> {
     if (sessionIds.length === 0) return new Map();
     const prompts = await this.manager.getRepository(WorkSessionEventOrmEntity).find({
@@ -158,7 +159,10 @@ export class WorkSessionEventRepository {
     return firstPrompts;
   }
 
-  async deleteForOrganization(manager: EntityManager, organizationId: string): Promise<void> {
+  async deleteForOrganization(
+    manager: EntityManager,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await manager
       .createQueryBuilder()
       .delete()

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import type { CloudReplyMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -34,7 +35,7 @@ export class RelayCloudSessionReplyAdapter implements CloudSessionReplyPort {
   ) {}
 
   async send(
-    hostIds: readonly string[],
+    hostIds: readonly HostId[],
     cloudSessionId: string,
     text: string,
   ): Promise<CloudSessionReplyOutcome> {

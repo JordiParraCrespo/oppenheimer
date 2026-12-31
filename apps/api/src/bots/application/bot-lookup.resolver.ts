@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
-import type { BotDocumentName } from '@oppenheimer/shared';
+import type { BotDocumentName, BotId } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../bots.di-tokens';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import type { BotEntity } from '../domain/bot.entity';
@@ -21,7 +21,7 @@ export class BotLookupResolver implements BotLookupPort {
     private readonly bots: BotRepositoryPort,
   ) {}
 
-  async bot(scope: AccessScope, botId: string): Promise<BotEntity> {
+  async bot(scope: AccessScope, botId: BotId): Promise<BotEntity> {
     return requireFound(await this.bots.findOneById(scope, botId), BotNotFoundError, {
       detail: `No bot with id ${botId}`,
     });

@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@oppenheimer/backend-core';
 import { type Check, check } from '@oppenheimer/evals-sdk';
 import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
+import { testId } from '../../../apps/api/src/__tests__/ids.spec-support';
 import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-tools.factory';
 import { BotAutomationWriteToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-write-tools.factory';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
@@ -65,9 +66,9 @@ const READS: Record<string, string> = {
 
 function context(): BotToolContext {
   return {
-    owner: authz.emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: authz.emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

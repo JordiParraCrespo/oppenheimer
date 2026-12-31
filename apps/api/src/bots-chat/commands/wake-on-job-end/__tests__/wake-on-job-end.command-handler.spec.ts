@@ -6,11 +6,14 @@
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import type { BotJobEndedMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
+import type { BotHomeReader } from '../../../../bots/database/bot.repository.port';
 import {
   botStreamFake,
   botTurnRepositoryFake,
@@ -25,7 +28,7 @@ const watched = watchUnexpectedCalls();
 
 const ENDED: BotJobEndedMessage = {
   type: 'bot.job.ended',
-  bot: '11111111-1111-4111-8111-111111111111',
+  bot: testId('11111111-1111-4111-8111-111111111111'),
   turn: '22222222-2222-4222-8222-222222222222',
   job: {
     id: 'j0123456789ab',
@@ -41,12 +44,12 @@ const ENDED: BotJobEndedMessage = {
 };
 
 /** The turn that started the job, of `botId`. */
-function startedBy(botId: string): BotTurnEntity {
+function startedBy(botId: BotId): BotTurnEntity {
   return BotTurnEntity.queue({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     botId,
     conversationId: 'conv-7',
-    requestedByUserId: 'owner-1',
+    requestedByUserId: testId('owner-1'),
     provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: null,
@@ -55,16 +58,19 @@ function startedBy(botId: string): BotTurnEntity {
   });
 }
 
+const HOST = testId<HostId>('host-1');
+
 function setup(options: {
-  home?: boolean;
-  startedBy?: { botId: string } | null;
+  /** The host whose job ended; the bot's home when absent. */
+  host?: HostId;
+  startedBy?: { botId: BotId } | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
   ended?: BotJobEndedMessage;
 }) {
   const bots = {
-    findForHomeHost: vi.fn(async () =>
-      options.home === false ? None : Some(storedBot({ id: ENDED.bot })),
+    findForHomeHost: vi.fn<BotHomeReader['findForHomeHost']>(async (hostId, botId) =>
+      hostId === HOST && botId === ENDED.bot ? Some(storedBot({ id: ENDED.bot })) : None,
     ),
   };
   const turns = watched(
@@ -77,7 +83,7 @@ function setup(options: {
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
-      options.member === false ? null : emptyScope('owner-1', 'org-1'),
+      options.member === false ? null : emptyScope(testId('owner-1'), testId('org-1')),
     ),
   };
   const handler = new WakeOnJobEndCommandHandler(
@@ -87,7 +93,9 @@ function setup(options: {
     botOwnerScopeResolverFake(owners),
   );
   const run = () =>
-    handler.execute(new WakeOnJobEndCommand({ hostId: 'host-1', ended: options.ended ?? ENDED }));
+    handler.execute(
+      new WakeOnJobEndCommand({ hostId: options.host ?? HOST, ended: options.ended ?? ENDED }),
+    );
   return { bots, turns, stream, run };
 }
 
@@ -138,9 +146,10 @@ describe('WakeOnJobEndCommandHandler', () => {
   // job naming another bot's turn to borrow its conversation and scopes.
   it('wakes nothing for a host that is not the bot’s home, a turn of another bot, or no turn', async () => {
     for (const options of [
-      { home: false },
+      { host: testId<HostId>('host-2') },
+      { ended: { ...ENDED, bot: testId<BotId>('other-bot') } },
       { startedBy: null },
-      { startedBy: { botId: 'other-bot' } },
+      { startedBy: { botId: testId<BotId>('other-bot') } },
       { ended: { ...ENDED, turn: null } },
       { member: false },
     ]) {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Clock } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Repository } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
 import {
@@ -24,7 +25,7 @@ export class AccountSessionRepository implements AccountSessionRepositoryPort {
     private readonly clock: Clock,
   ) {}
 
-  findLivePage(userId: string, page: ListPageRequest): Promise<ListPage<AccountSession>> {
+  findLivePage(userId: UserId, page: ListPageRequest): Promise<ListPage<AccountSession>> {
     // IDX_session_userId.
     const query = this.sessions
       .createQueryBuilder('session')

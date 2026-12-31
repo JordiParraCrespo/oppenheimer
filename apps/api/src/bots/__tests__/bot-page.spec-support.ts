@@ -1,3 +1,4 @@
+import type { BotId, UserId } from '@oppenheimer/shared';
 import type { SoleBotsByName } from '../database/bot.repository.port';
 import { comparableBotName } from '../domain/bot-list.policy';
 import type { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
@@ -7,9 +8,9 @@ import type { FindSoleBotsByNameQuery } from '../queries/find-sole-bots-by-name/
 
 /** The parts of a bot the double below filters on. */
 interface ListedBot {
-  id: string;
+  id: BotId;
   name: string;
-  createdByUserId?: string | null;
+  createdByUserId?: UserId | null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 
 /**
  * Asks which permissions a given principal may put on a credential. The answer
@@ -6,14 +7,14 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  * the token-creation screen reads.
  */
 export class FindGrantablePermissionsQuery extends QueryBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly role?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 
   constructor(props: {
-    userId: string;
+    userId: UserId;
     role?: string;
-    organizationId?: string | null;
+    organizationId?: OrganizationId | null;
   }) {
     super();
     this.userId = props.userId;

@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { FindBranchSessionBotsQuery } from '../../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
 
 /** What an event names, for the question: its workspace, its repository and its attributes. */
 export interface BranchEvent {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** GitHub's repository id: a GitHub event's subject. */
   subjectRef: string;
   /** The repository's `owner/name`, which a cloud session's run is matched by. */

@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import {
   BotDocumentConflictError,
   BotDocumentNotFoundError,
@@ -22,7 +22,7 @@ import { RevertBotDocumentCommand } from './revert-bot-document.command';
  */
 @CommandHandler(RevertBotDocumentCommand)
 export class RevertBotDocumentCommandHandler
-  implements ICommandHandler<RevertBotDocumentCommand, AggregateID>
+  implements ICommandHandler<RevertBotDocumentCommand, BotId>
 {
   constructor(
     private readonly lookup: BotLookupResolver,
@@ -32,7 +32,7 @@ export class RevertBotDocumentCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute({ scope, botId, name, revision }: RevertBotDocumentCommand): Promise<AggregateID> {
+  async execute({ scope, botId, name, revision }: RevertBotDocumentCommand): Promise<BotId> {
     const documentName = this.lookup.documentName(name);
     const bot = await this.lookup.bot(scope, botId);
     const [found, earlier] = await Promise.all([

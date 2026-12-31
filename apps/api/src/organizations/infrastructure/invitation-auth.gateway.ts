@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable } from '@nestjs/common';
-import type { InviteMemberDto } from '@oppenheimer/shared';
+import type { InviteMemberDto, OrganizationId } from '@oppenheimer/shared';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
@@ -12,7 +12,7 @@ import { invokeOrganizationApi } from './organization-error.util';
 export class InvitationAuthGateway implements InvitationAuthPort {
   async invite(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
     input: InviteMemberDto,
   ): Promise<InvitationResponseDto> {
     const result = await invokeOrganizationApi(() =>
@@ -71,7 +71,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
 
   async listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId: string,
+    organizationId: OrganizationId,
   ): Promise<InvitationResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listInvitations({

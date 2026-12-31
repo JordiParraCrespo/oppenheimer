@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import type { BotModelCallPurpose, BotProvider, BotUsage } from '@oppenheimer/shared';
+import type {
+  BotId,
+  BotModelCallPurpose,
+  BotProvider,
+  BotUsage,
+  OrganizationId,
+} from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { type BotModelCall, botUsageOf, tokenCount } from '../domain/turns/bot-usage.policy';
@@ -59,8 +65,8 @@ export class BotUsageRepository
   }
 
   async lastCallAt(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     purpose: BotModelCallPurpose,
   ): Promise<Date | null> {
     // IDX_bot_model_call_bot, scanned backwards to the newest of the purpose.
@@ -72,7 +78,7 @@ export class BotUsageRepository
     return row?.createdAt ?? null;
   }
 
-  async findForBot(organizationId: string, botId: string): Promise<BotUsage> {
+  async findForBot(organizationId: OrganizationId, botId: BotId): Promise<BotUsage> {
     const [turns, calls]: [SumRow[], SumRow[]] = await Promise.all([
       this.repository.query(
         `SELECT provider, model, count(*)::int AS turns, ${TOKEN_SUMS},
@@ -123,8 +129,8 @@ export class BotUsageRepository
  */
 export async function clearModelCallsWithin(
   manager: EntityManager,
-  organizationId: string,
-  botId: string,
+  organizationId: OrganizationId,
+  botId: BotId,
 ): Promise<void> {
   await manager.delete(BotModelCallOrmEntity, { organizationId, botId });
 }

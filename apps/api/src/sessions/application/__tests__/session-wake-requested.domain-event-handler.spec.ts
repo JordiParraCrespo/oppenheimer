@@ -1,5 +1,7 @@
 import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionWakeRequestedDomainEventHandler } from '../event-handlers/session-wake-requested.domain-event-handler';
 
@@ -16,7 +18,7 @@ function harness() {
 }
 
 const event = (at: string, text = 'Check the deploy.') => ({
-  aggregateId: 's-1',
+  aggregateId: testId<SessionId>('s-1'),
   wakeId: 'w1',
   at,
   text,

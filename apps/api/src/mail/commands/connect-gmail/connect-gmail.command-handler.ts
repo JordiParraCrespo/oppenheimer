@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { GMAIL_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { GMAIL_ACCOUNTS_MAX, type OrganizationId } from '@oppenheimer/shared';
 import { GmailConnectStateResolver } from '../../application/gmail-connect-state.resolver';
 import {
   MailGmailAccountLimitReachedError,
@@ -79,7 +79,7 @@ export class ConnectGmailCommandHandler
 
   private async keep(
     scope: ConnectGmailCommand['scope'],
-    organizationId: string,
+    organizationId: OrganizationId,
     grant: GmailGrantProps,
   ): Promise<AggregateID> {
     const held = await this.connections.findAllOwn(scope);

@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { WHATSAPP_CHAT_KINDS, WHATSAPP_JID_MAX, type WhatsappChatKind } from '@oppenheimer/shared';
 import {
   Check,
@@ -31,7 +32,7 @@ export class WhatsappChatGrantOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
   accountId!: string;
@@ -48,11 +49,11 @@ export class WhatsappChatGrantOrmEntity {
 
   /** The bot that answers here; null for the number's default. */
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   /** The bot whose tool allowed it; null when allowed in Settings. `SET NULL` when it is deleted. */
   @Column({ type: 'uuid', nullable: true })
-  grantedByBotId!: string | null;
+  grantedByBotId!: BotId | null;
 
   /** When the person asked the number to stop writing to them; null while they have not. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import {
   TRANSCRIPT_START_CONVERSATION,
   type TranscriptReadMessage,
@@ -38,8 +39,8 @@ export class RelaySessionTranscriptAdapter implements SessionTranscriptPort {
   ) {}
 
   async read(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     request: HostTranscriptRequest,
   ): Promise<SessionTranscriptOutcome> {
     const link = this.links.find(hostId);

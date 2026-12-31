@@ -1,5 +1,11 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_MODEL_CALL_PURPOSES, BOT_PROVIDERS, MODEL_ID_MAX } from '@oppenheimer/shared';
+import {
+  BOT_MODEL_CALL_PURPOSES,
+  BOT_PROVIDERS,
+  type BotId,
+  MODEL_ID_MAX,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -21,10 +27,10 @@ export class BotModelCallOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: 16 })
   purpose!: string;

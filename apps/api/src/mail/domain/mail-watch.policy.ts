@@ -1,4 +1,4 @@
-import type { GmailWatchFailure, GmailWatchState } from '@oppenheimer/shared';
+import type { GmailWatchFailure, GmailWatchState, OrganizationId } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { MailErrors } from './mail.errors';
 
@@ -64,8 +64,8 @@ export function takenMessages(
  * reads nothing.
  */
 export function watchedConnections<
-  C extends { id: string; organizationId: string },
-  S extends { organizationId: string; subjectRef: string },
+  C extends { id: string; organizationId: OrganizationId },
+  S extends { organizationId: OrganizationId; subjectRef: string },
 >(connections: readonly C[], watched: readonly S[]): { connection: C; subject: S }[] {
   return connections.flatMap((connection) => {
     const subject = watched.find(

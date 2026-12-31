@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { SessionState } from '@oppenheimer/shared';
+import type { OrganizationId, SessionId, SessionState } from '@oppenheimer/shared';
 
 /**
  * Raised when the fold moved the stored lifecycle — never when a log entry
@@ -9,8 +9,8 @@ import type { SessionState } from '@oppenheimer/shared';
  * a consumer that sees two of these out of order can tell which is later without
  * a timestamp comparison.
  */
-export class SessionStateChangedDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionStateChangedDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   readonly from: SessionState;
   readonly to: SessionState;
   readonly stateSeq: number;

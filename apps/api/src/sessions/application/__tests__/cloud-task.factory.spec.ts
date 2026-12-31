@@ -1,5 +1,6 @@
 import { fitsPromptBound } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { CloudFilesPort } from '../cloud/cloud-files.port';
 import { CloudTaskFactory } from '../cloud/cloud-task.factory';
@@ -24,10 +25,10 @@ function files(origin: string) {
 
 function session(place: 'cloud' | 'worktree') {
   return WorkSessionEntity.request({
-    organizationId: 'org',
-    projectId: 'project',
-    createdByUserId: 'user',
-    hostId: 'host',
+    organizationId: testId('org'),
+    projectId: testId('project'),
+    createdByUserId: testId('user'),
+    hostId: testId('host'),
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
     place,

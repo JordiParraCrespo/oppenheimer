@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { HostId, UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -20,10 +21,10 @@ import type { HostCapabilities } from '../domain/host.entity';
 @Index(['ownerUserId'])
 export class HostOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  id!: string;
+  id!: HostId;
 
   @Column({ type: 'uuid' })
-  ownerUserId!: string;
+  ownerUserId!: UserId;
 
   @Column({ type: 'varchar', length: 80 })
   name!: string;

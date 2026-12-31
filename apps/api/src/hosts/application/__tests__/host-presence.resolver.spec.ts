@@ -2,6 +2,7 @@ import { Duration, FakeClock, Time } from '@oppenheimer/backend-core';
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { credentialOwnerFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import { pairedHost } from '../../__tests__/host-rows.spec-support';
 import {
@@ -45,7 +46,7 @@ function networkIn(countryCode: string, asn: number): HostNetwork {
 }
 
 function setup(props: Partial<HostProps> | null) {
-  const host = props && pairedHost('host-1', { ownerUserId: 'jordi', ...props });
+  const host = props && pairedHost(testId('host-1'), { ownerUserId: testId('jordi'), ...props });
   const hosts = hostRepositoryFake({
     findOneByIdForMachine: async () => (host ? Some(host) : None),
   });
@@ -88,7 +89,7 @@ describe('HostPresenceResolver', () => {
     const { metadata, resolver } = setup({});
 
     await expect(
-      resolver.observe('host-1', {
+      resolver.observe(testId('host-1'), {
         facts,
         channel: 'stable',
         loadAverage: 1.5,
@@ -110,62 +111,62 @@ describe('HostPresenceResolver', () => {
 
   it('asks the one statement whether the host is paired, and the host row only for its owner, once', async () => {
     const { clock, hosts, metadata, owners, resolver } = setup({});
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     clock.advance(Duration.seconds(15));
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     clock.advance(Duration.seconds(15));
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     expect(metadata.recordVitalsIfPaired).toHaveBeenCalledTimes(3);
     expect(owners.findActiveOwner).toHaveBeenCalledTimes(1);
 
     // The minute's re-check asks about the owner it remembers, without the row.
     clock.advance(Duration.minutes(1));
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     expect(owners.findActiveOwner).toHaveBeenCalledTimes(2);
     expect(hosts.findOneByIdForMachine).toHaveBeenCalledTimes(1);
   });
 
   it('ignores an unpaired host rather than resurrecting it', async () => {
     const { metadata, resolver } = setup({ unpairedAt: new Date('2026-09-20T10:00:00Z') });
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('unpaired');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('unpaired');
     expect(metadata.recordInventory).not.toHaveBeenCalled();
   });
 
   it('answers unpaired from the statement once the owner is known', async () => {
     const { metadata, resolver } = setup({});
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     vi.mocked(metadata.recordVitalsIfPaired).mockResolvedValue(false);
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('unpaired');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('unpaired');
   });
 
   it('ignores a host it does not know', async () => {
     const { metadata, resolver } = setup(null);
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('unpaired');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('unpaired');
     expect(metadata.recordInventory).not.toHaveBeenCalled();
   });
 
   it('skips the inventory on a heartbeat that reports what this process last recorded', async () => {
     const { metadata, resolver } = setup({});
-    await resolver.observe('host-1', { facts, channel: 'stable' });
-    await resolver.observe('host-1', { facts, channel: 'stable' });
+    await resolver.observe(testId('host-1'), { facts, channel: 'stable' });
+    await resolver.observe(testId('host-1'), { facts, channel: 'stable' });
     // A beat that names no channel keeps the one on file, so it is unchanged too.
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     expect(metadata.recordVitalsIfPaired).toHaveBeenCalledTimes(3);
     expect(metadata.recordInventory).toHaveBeenCalledTimes(1);
   });
 
   it('records the inventory again when the facts or the channel move', async () => {
     const { metadata, resolver } = setup({});
-    await resolver.observe('host-1', { facts, channel: 'stable' });
-    await resolver.observe('host-1', { facts, channel: 'beta' });
-    await resolver.observe('host-1', { facts: { ...facts, runnerVersion: '0.15.0' } });
+    await resolver.observe(testId('host-1'), { facts, channel: 'stable' });
+    await resolver.observe(testId('host-1'), { facts, channel: 'beta' });
+    await resolver.observe(testId('host-1'), { facts: { ...facts, runnerVersion: '0.15.0' } });
     expect(metadata.recordInventory).toHaveBeenCalledTimes(3);
   });
 
   it('always reads the inventory on a hello, whatever this process remembers', async () => {
     const { metadata, resolver } = setup({});
-    await resolver.observe('host-1', { facts });
-    await resolver.observe('host-1', { facts, connectedAt: new Date() });
+    await resolver.observe(testId('host-1'), { facts });
+    await resolver.observe(testId('host-1'), { facts, connectedAt: new Date() });
     expect(metadata.recordInventory).toHaveBeenCalledTimes(2);
   });
 
@@ -173,28 +174,28 @@ describe('HostPresenceResolver', () => {
     const { metadata, owners, resolver } = setup({});
     owners.findActiveOwner.mockResolvedValue(null);
 
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('owner_refused');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('owner_refused');
     expect(owners.findActiveOwner).toHaveBeenCalledWith('jordi');
     expect(metadata.recordVitalsIfPaired).not.toHaveBeenCalled();
   });
 
   it('notices a ban on an open link within a minute of heartbeats, and on any hello', async () => {
     const { clock, owners, resolver } = setup({});
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     owners.findActiveOwner.mockResolvedValue(null);
 
     clock.advance(Duration.seconds(30));
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('recorded');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('recorded');
     clock.advance(Duration.milliseconds(OWNER_RECHECK_MS - 30_000));
-    await expect(resolver.observe('host-1', { facts })).resolves.toBe('owner_refused');
+    await expect(resolver.observe(testId('host-1'), { facts })).resolves.toBe('owner_refused');
 
     owners.findActiveOwner.mockResolvedValue({ id: 'jordi' });
     clock.advance(Duration.seconds(1));
-    await resolver.observe('host-1', { facts });
+    await resolver.observe(testId('host-1'), { facts });
     owners.findActiveOwner.mockResolvedValue(null);
     clock.advance(Duration.seconds(1));
     await expect(
-      resolver.observe('host-1', { facts, connectedAt: clock.now().toDate() }),
+      resolver.observe(testId('host-1'), { facts, connectedAt: clock.now().toDate() }),
     ).resolves.toBe('owner_refused');
   });
 
@@ -208,7 +209,7 @@ describe('HostPresenceResolver', () => {
       asnOrg: 'Telefonica',
     });
 
-    await resolver.connectedFrom('host-1', '195.235.113.3', NOW);
+    await resolver.connectedFrom(testId('host-1'), '195.235.113.3', NOW);
 
     expect(metadata.recordNetwork).toHaveBeenCalledWith(
       'host-1',
@@ -220,7 +221,7 @@ describe('HostPresenceResolver', () => {
 
   it('owes the owner a notice only for a move to another country or operator', async () => {
     const { metadata, resolver } = setup({ name: 'optimus' });
-    await resolver.connectedFrom('host-1', '198.51.100.9', NOW);
+    await resolver.connectedFrom(testId('host-1'), '198.51.100.9', NOW);
     const eventsFor = vi.mocked(metadata.recordNetwork).mock.calls[0][3] as NonNullable<
       Parameters<HostMetadataRepositoryPort['recordNetwork']>[3]
     >;
@@ -237,7 +238,7 @@ describe('HostPresenceResolver', () => {
 
   it('records nothing for an unpaired host', async () => {
     const { metadata, resolver } = setup({ unpairedAt: new Date('2026-09-20T10:00:00Z') });
-    await resolver.connectedFrom('host-1', '198.51.100.9', NOW);
+    await resolver.connectedFrom(testId('host-1'), '198.51.100.9', NOW);
     expect(metadata.recordNetwork).not.toHaveBeenCalled();
   });
 });

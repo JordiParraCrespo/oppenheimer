@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Duration } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { BROWSER_UNVERIFIED_ACTIONS, type BrowserActMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../../../links/application/link-replies.port';
@@ -37,7 +38,7 @@ export class RelayHostBrowserAdapter implements HostBrowserPort {
   ) {}
 
   async act(
-    hostId: string,
+    hostId: HostId,
     request: HostBrowserRequest,
     commandId?: string,
   ): Promise<HostBrowserOutcome> {

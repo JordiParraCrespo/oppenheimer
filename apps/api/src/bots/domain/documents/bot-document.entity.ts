@@ -11,19 +11,22 @@ import {
   BOT_REVISION_NOTE_MAX,
   type BotAuthor,
   type BotDocumentName,
+  type BotId,
   botSoulFor,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import { authorOf, type BotActor, type BotDocumentRevision } from '../bot.types';
 
 export interface BotDocumentProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   name: BotDocumentName;
   content: string;
   /** 1 when the bot is created; one more on every saved change. */
   revision: number;
   updatedBy: BotAuthor;
-  updatedByUserId: string | null;
+  updatedByUserId: UserId | null;
 }
 
 /** What a write asks the document to become. */
@@ -65,8 +68,8 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
   /** A new bot's document at revision 1, which the history reads as "Created". */
   static initial(
     props: {
-      organizationId: string;
-      botId: string;
+      organizationId: OrganizationId;
+      botId: BotId;
       name: BotDocumentName;
       content: string;
       actor: BotActor;
@@ -96,7 +99,7 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
    * template that says its name, and the `INSTRUCTIONS.md` given, else empty.
    */
   static firstOf(
-    bot: { organizationId: string; id: string; name: string },
+    bot: { organizationId: OrganizationId; id: BotId; name: string },
     actor: BotActor,
     given: { soul?: string; instructions?: string },
     now: Date,
@@ -119,10 +122,10 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
     );
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get name(): BotDocumentName {
@@ -137,7 +140,7 @@ export class BotDocumentEntity extends AggregateRoot<BotDocumentProps> {
   get updatedBy(): BotAuthor {
     return this.props.updatedBy;
   }
-  get updatedByUserId(): string | null {
+  get updatedByUserId(): UserId | null {
     return this.props.updatedByUserId;
   }
   /** The revision the stored row must still hold for the next write to land. */

@@ -1,6 +1,8 @@
 import { AppError, systemClock } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
@@ -31,21 +33,21 @@ import { SendSessionPromptCommandHandler } from '../send-session-prompt.command-
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
-const SENDER = { kind: 'bot' as const, botId: 'bot-1', turnId: 'turn-1' };
+const SENDER = { kind: 'bot' as const, botId: testId<BotId>('bot-1'), turnId: 'turn-1' };
 
 /** A running session whose agent was last seen in `observed`. */
 function sessionAt(observed: string | null) {
   const session = WorkSessionEntity.request({
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'user-1',
-    hostId: 'host-1',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('user-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -250,11 +252,11 @@ describe('SendSessionPromptCommandHandler', () => {
     /** A Cursor session whose last run is in `status`, folded the way a sync folds it. */
     function cursorSession(status: 'finished' | 'running', createdBy = 'user-1') {
       const session = WorkSessionEntity.requestCloud({
-        id: 'cloud-1',
+        id: testId('cloud-1'),
         cloudRun: SessionCloudRunEntity.launched(
           {
-            organizationId: 'org-acme',
-            sessionId: 'cloud-1',
+            organizationId: testId('org-acme'),
+            sessionId: testId('cloud-1'),
             provider: 'cursor',
             externalId: 'bc-cloud-1',
             url: 'https://cursor.com/agents/bc-cloud-1',
@@ -263,9 +265,9 @@ describe('SendSessionPromptCommandHandler', () => {
           },
           new Date(),
         ),
-        organizationId: 'org-acme',
-        projectId: 'project-1',
-        createdByUserId: createdBy,
+        organizationId: testId('org-acme'),
+        projectId: testId('project-1'),
+        createdByUserId: testId(createdBy),
         slug: 'bold-otter-3f9a7k',
         agent: 'cursor',
       });
@@ -387,10 +389,10 @@ describe('SendSessionPromptCommandHandler', () => {
 
   it('refuses a Claude Code cloud session with SESSIONS_038 and names where to answer it', async () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-heron-1a2b3c',
       agent: 'claude-code',
       place: 'cloud',

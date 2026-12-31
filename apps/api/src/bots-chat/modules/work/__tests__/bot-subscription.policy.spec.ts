@@ -11,6 +11,7 @@
  * are the integration suite's.
  */
 import { BOT_SESSION_WAKE_STATES, SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { BOT_QUIET_CEILING_MS } from '../domain/sessions/bot-session-look.policy';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
@@ -50,7 +51,7 @@ function wake(
 ): SessionWake {
   return {
     subscriptionId: 'sub-1',
-    sessionId: 'session-1',
+    sessionId: testId('session-1'),
     sessionName: 'Cursor skills research',
     purpose: 'research Cursor skills hosted on GitHub',
     ends: overrides.ends ?? true,
@@ -323,7 +324,7 @@ describe('a cloud session waiting on input', () => {
   it('tells the bot to give the person its link, not to answer it', () => {
     const wake = (cloudLink: string | null): SessionWake => ({
       subscriptionId: 'sub-1',
-      sessionId: 'session-1',
+      sessionId: testId('session-1'),
       sessionName: 'Rate limit search',
       purpose: null,
       ends: false,
@@ -371,9 +372,9 @@ describe('a stall', () => {
     expect(wakeSourceKey(stalled)).toBe('subscription:sub-1:1:stalled');
     const { opening } = sessionWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude-sonnet-5-5',
         effort: null,
@@ -475,9 +476,9 @@ describe('a match', () => {
   it('opens a matched session line with the pattern and the count', () => {
     const { opening } = sessionWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude-sonnet-5-5',
         effort: null,
@@ -497,9 +498,9 @@ describe('sessionWakeTurn', () => {
   it('queues a background turn of the bot, keyed once per task and state, opened by a session line', () => {
     const { turn, opening } = sessionWakeTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'owner-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('owner-1'),
         provider: 'anthropic',
         model: 'claude-sonnet-5-5',
         effort: null,

@@ -1,4 +1,5 @@
 import {
+  type AutomationId,
   BOT_ALWAYS_APPROVED_MIN,
   BOT_TURN_ORIGINS,
   type BotAnalyticsAutomation,
@@ -8,6 +9,7 @@ import {
   type BotAnalyticsRunKind,
   type BotAnalyticsSkipReason,
   type BotDecisionKind,
+  type BotId,
   type BotLedgerOrigin,
   type BotTurnFailure,
   type BotTurnOrigin,
@@ -24,7 +26,7 @@ import { CostTally } from '@oppenheimer/shared/pricing';
 
 /** An hour's turns of one bot and kind, with the day it starts in, in the reader's zone. */
 export interface BotTabUsage {
-  botId: string;
+  botId: BotId;
   day: string;
   origin: BotLedgerOrigin;
   status: BotTurnStatus;
@@ -38,13 +40,13 @@ export interface BotTabUsage {
 }
 
 export interface BotTabTools {
-  botId: string;
+  botId: BotId;
   calls: number;
   errors: number;
 }
 
 export interface BotTabTurnTimes {
-  botId: string;
+  botId: BotId;
   turns: number;
   medianMs: number;
   p75Ms: number;
@@ -61,7 +63,7 @@ export interface BotTabDecisionFigures {
 
 /** A bot's cards of one tool. */
 export interface BotTabToolDecisions extends BotTabDecisionFigures {
-  botId: string;
+  botId: BotId;
   kind: BotDecisionKind;
   tool: string;
 }
@@ -79,10 +81,10 @@ export interface BotTabGoals {
 
 export interface BotTabRuns {
   day: string;
-  automationId: string;
+  automationId: AutomationId;
   automationName: string;
   runTarget: 'bot' | 'session';
-  botId: string | null;
+  botId: BotId | null;
   deleted: boolean;
   status: AutomationRunStatus;
   skipReason: AutomationSkipReason | null;
@@ -188,7 +190,7 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
   const zeros = () => sources.days.map(() => 0);
 
   const whole = noSpend();
-  const perBot = new Map<string, Spend>();
+  const perBot = new Map<BotId, Spend>();
   const unpricedModels = new Set<string>();
   const woke = new Map<BotTurnOrigin, number[]>();
   const endings = new Map<string, BotAnalyticsEnding>();

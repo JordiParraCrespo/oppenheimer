@@ -3,6 +3,7 @@ import type { AppError } from '@oppenheimer/backend-core';
 import type { ModelProvider } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { TurnCredentialsResolver } from '../application/model-access/turn-credentials.resolver';
 import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { chatgptCredentialResolverFake } from './bots-collaborators.spec-support';
@@ -21,11 +22,11 @@ const PROVIDER: ModelProvider = 'glm';
 
 function key(secret: string): ModelProviderCredentialEntity {
   return ModelProviderCredentialEntity.createNew({
-    organizationId: 'org-1',
+    organizationId: testId('org-1'),
     provider: PROVIDER,
     sealedKey: Buffer.from(secret),
     keyHint: secret.slice(-4),
-    updatedByUserId: 'ana',
+    updatedByUserId: testId('ana'),
   });
 }
 
@@ -63,7 +64,7 @@ describe('a provider key sealed under a replaced key', () => {
   it('is BOTS_013, saying to store it again, when the provider has no other', async () => {
     const { resolver } = resolverOver([key('sk-before')], ['sk-before']);
 
-    await expect(resolver.forTurn('org-1', PROVIDER, NOW)).rejects.toMatchObject({
+    await expect(resolver.forTurn(testId('org-1'), PROVIDER, NOW)).rejects.toMatchObject({
       code: 'BOTS_013',
       detail: expect.stringContaining('Store it again'),
     });
@@ -73,7 +74,7 @@ describe('a provider key sealed under a replaced key', () => {
     const since = key('sk-since');
     const { resolver } = resolverOver([key('sk-before'), since], ['sk-before']);
 
-    expect(await resolver.forTurn('org-1', PROVIDER, NOW)).toEqual({
+    expect(await resolver.forTurn(testId('org-1'), PROVIDER, NOW)).toEqual({
       apiKey: 'sk-since',
       keyId: since.id,
     });
@@ -85,7 +86,7 @@ describe('a provider key sealed under a replaced key', () => {
     const { resolver, store } = resolverOver([used, key('sk-before'), next], ['sk-before']);
 
     const moved = await resolver.spent(
-      'org-1',
+      testId('org-1'),
       PROVIDER,
       { apiKey: 'sk-used', keyId: used.id },
       NOW,
@@ -100,8 +101,8 @@ describe('a provider key sealed under a replaced key', () => {
     const { resolver, store } = resolverOver([before], ['sk-before']);
     const used = { apiKey: 'sk-before', keyId: before.id };
 
-    expect(await resolver.spent('org-1', PROVIDER, used, NOW)).toBeNull();
-    await resolver.worked('org-1', PROVIDER, used);
+    expect(await resolver.spent(testId('org-1'), PROVIDER, used, NOW)).toBeNull();
+    await resolver.worked(testId('org-1'), PROVIDER, used);
 
     expect(store.markSpent).not.toHaveBeenCalled();
     expect(store.clearSpent).not.toHaveBeenCalled();
@@ -116,8 +117,8 @@ describe('a provider key sealed under a replaced key', () => {
       ['sk-before'],
     );
 
-    expect(await resolver.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(false);
-    expect(await withNext.keyLeftAfter('org-1', PROVIDER, 'usage_limit')).toBe(true);
+    expect(await resolver.keyLeftAfter(testId('org-1'), PROVIDER, 'usage_limit')).toBe(false);
+    expect(await withNext.keyLeftAfter(testId('org-1'), PROVIDER, 'usage_limit')).toBe(true);
   });
 });
 
@@ -126,7 +127,7 @@ describe('which of a provider’s keys a call runs on', () => {
     const first = key('sk-first');
     const { resolver } = resolverOver([first, key('sk-second')]);
 
-    expect(await resolver.forTurn('org-1', PROVIDER, NOW)).toEqual({
+    expect(await resolver.forTurn(testId('org-1'), PROVIDER, NOW)).toEqual({
       apiKey: 'sk-first',
       keyId: first.id,
     });
@@ -136,7 +137,7 @@ describe('which of a provider’s keys a call runs on', () => {
     const spent = spentKey('sk-spent');
     const { resolver } = resolverOver([key('sk-before'), spent], ['sk-before']);
 
-    expect(await resolver.forTurn('org-1', PROVIDER, NOW)).toEqual({
+    expect(await resolver.forTurn(testId('org-1'), PROVIDER, NOW)).toEqual({
       apiKey: 'sk-spent',
       keyId: spent.id,
     });
@@ -147,7 +148,7 @@ describe('which of a provider’s keys a call runs on', () => {
     const { resolver, store } = resolverOver([used, spentKey('sk-spent')]);
 
     const credential = { apiKey: 'sk-used', keyId: used.id };
-    expect(await resolver.spent('org-1', PROVIDER, credential, NOW)).toBeNull();
+    expect(await resolver.spent(testId('org-1'), PROVIDER, credential, NOW)).toBeNull();
     expect(store.markSpent.mock.calls).toEqual([[used, NOW]]);
   });
 
@@ -157,8 +158,8 @@ describe('which of a provider’s keys a call runs on', () => {
     const { resolver, store } = resolverOver([replaced]);
     const used = { apiKey: 'sk-old', keyId: replaced.id };
 
-    expect(await resolver.spent('org-1', PROVIDER, used, NOW)).toBeNull();
-    await resolver.worked('org-1', PROVIDER, used);
+    expect(await resolver.spent(testId('org-1'), PROVIDER, used, NOW)).toBeNull();
+    await resolver.worked(testId('org-1'), PROVIDER, used);
 
     expect(store.markSpent).not.toHaveBeenCalled();
     expect(store.clearSpent).not.toHaveBeenCalled();
@@ -173,7 +174,7 @@ describe('which of a provider’s keys a call runs on', () => {
       const { resolver, sealer } = resolverOver(keys, [], configured);
 
       const refusal = await resolver
-        .forTurn('org-1', PROVIDER, NOW)
+        .forTurn(testId('org-1'), PROVIDER, NOW)
         .catch((error: unknown) => error);
 
       expect(refusal).toMatchObject({ code: 'BOTS_013' });
@@ -188,7 +189,7 @@ it('logs which key did not open and why, and nothing of what it holds', async ()
   const before = key('sk-before');
   const { resolver } = resolverOver([before, key('sk-since')], ['sk-before']);
 
-  await resolver.forTurn('org-1', PROVIDER, NOW);
+  await resolver.forTurn(testId('org-1'), PROVIDER, NOW);
 
   expect(warn.mock.calls).toEqual([
     [

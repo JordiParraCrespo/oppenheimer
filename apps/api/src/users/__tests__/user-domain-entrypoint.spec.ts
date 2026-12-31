@@ -8,6 +8,7 @@
  */
 import * as dddRoot from '@oppenheimer/backend-ddd';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { UserDeactivatedDomainEvent } from '../domain/events/user-deactivated.domain-event';
 import { UserDeletedDomainEvent } from '../domain/events/user-deleted.domain-event';
 import { UserEntity } from '../domain/user.entity';
@@ -18,7 +19,7 @@ const NOW = new Date('2027-01-01T12:00:00.000Z');
 
 function makeUser(isActive = true): UserEntity {
   return UserEntity.create({
-    id: 'user-uuid',
+    id: testId('user-uuid'),
     props: {
       email: new Email({ value: 'adri@example.com' }),
       firstName: 'Adri',

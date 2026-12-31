@@ -6,6 +6,7 @@ import {
   TASK_BLOCKED_REASON_MAX,
   TASK_NOTES_MAX,
   TASK_TITLE_MAX,
+  type TaskId,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary, totalPlan } from '@oppenheimer/shared/plan';
 import { calendarDayIn } from '@oppenheimer/shared/time';
@@ -142,7 +143,10 @@ export class BotPlanToolsFactory implements BotToolArea {
       scope: 'projects:read',
       description: promptText('plan/tools.get-project'),
       input: z.object({
-        project_id: z.uuid().describe(promptText('plan/tools.get-project-project-id')),
+        project_id: z
+          .uuid()
+          .brand<'ProjectId'>()
+          .describe(promptText('plan/tools.get-project-project-id')),
       }),
       run: async (input, context) => {
         const project = await this.queryBus.execute<FindProjectQuery, ProjectEntity>(
@@ -161,7 +165,11 @@ export class BotPlanToolsFactory implements BotToolArea {
       description: promptText('plan/tools.list-tasks', { tasksLimitMax: String(TASKS_LIMIT_MAX) }),
       input: z
         .object({
-          project_id: z.uuid().optional().describe(promptText('plan/tools.list-tasks-project-id')),
+          project_id: z
+            .uuid()
+            .brand<'ProjectId'>()
+            .optional()
+            .describe(promptText('plan/tools.list-tasks-project-id')),
           milestone_id: z
             .uuid()
             .optional()
@@ -219,7 +227,9 @@ export class BotPlanToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'tasks:read',
       description: promptText('plan/tools.get-task'),
-      input: z.object({ task_id: z.uuid().describe(promptText('plan/tools.task-id')) }),
+      input: z.object({
+        task_id: z.uuid().brand<'TaskId'>().describe(promptText('plan/tools.task-id')),
+      }),
       run: async (input, context) => {
         const task = await this.readTask(input.task_id, context);
         return describeTaskInFull(task, context);
@@ -234,7 +244,11 @@ export class BotPlanToolsFactory implements BotToolArea {
       scope: 'tasks:read',
       description: promptText('plan/tools.plan-summary'),
       input: z.object({
-        project_id: z.uuid().optional().describe(promptText('plan/tools.plan-summary-project-id')),
+        project_id: z
+          .uuid()
+          .brand<'ProjectId'>()
+          .optional()
+          .describe(promptText('plan/tools.plan-summary-project-id')),
       }),
       run: async (input, context) => {
         const summaries = await this.queryBus.execute<FindPlanSummaryQuery, ProjectPlanSummary[]>(
@@ -255,7 +269,9 @@ export class BotPlanToolsFactory implements BotToolArea {
           context.owner,
           summaries.map((summary) => summary.projectId),
         );
-        const names = new Map(projects.map((project) => [project.id, project.name]));
+        const names = new Map<string, string>(
+          projects.map((project) => [project.id, project.name]),
+        );
         const totals = totalPlan(summaries);
         const head = promptText('plan/tools.plan-summary-plan-tasks-done', {
           done: String(totals.done),
@@ -297,7 +313,11 @@ export class BotPlanToolsFactory implements BotToolArea {
               defaultColumn: DEFAULT_COLUMN,
             }),
           ),
-          project_id: z.uuid().optional().describe(promptText('plan/tools.create-task-project-id')),
+          project_id: z
+            .uuid()
+            .brand<'ProjectId'>()
+            .optional()
+            .describe(promptText('plan/tools.create-task-project-id')),
           milestone_id: z
             .uuid()
             .optional()
@@ -308,7 +328,7 @@ export class BotPlanToolsFactory implements BotToolArea {
         })
         .refine(dueTimeHasDate, { path: ['due_time'], message: 'due_time needs a due_date' }),
       run: async (input, context) => {
-        const taskId = await this.commandBus.execute<CreateTaskCommand, string>(
+        const taskId = await this.commandBus.execute<CreateTaskCommand, TaskId>(
           new CreateTaskCommand({
             scope: context.owner,
             actor: botActor(context),
@@ -342,7 +362,7 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          task_id: z.uuid().describe(promptText('plan/tools.task-id')),
+          task_id: z.uuid().brand<'TaskId'>().describe(promptText('plan/tools.task-id')),
           expected_version: expectedVersionInput,
           title: titleInput
             .optional()
@@ -350,7 +370,11 @@ export class BotPlanToolsFactory implements BotToolArea {
               promptText('plan/tools.update-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
             ),
           notes: notesInput.optional().describe(promptText('plan/tools.update-task-notes')),
-          project_id: z.uuid().optional().describe(promptText('plan/tools.update-task-project-id')),
+          project_id: z
+            .uuid()
+            .brand<'ProjectId'>()
+            .optional()
+            .describe(promptText('plan/tools.update-task-project-id')),
           milestone_id: z
             .uuid()
             .nullable()
@@ -396,7 +420,7 @@ export class BotPlanToolsFactory implements BotToolArea {
           { message: promptText('plan/tools.update-task-message') },
         ),
       run: async (input, context) => {
-        const taskId = await this.commandBus.execute<UpdateTaskCommand, string>(
+        const taskId = await this.commandBus.execute<UpdateTaskCommand, TaskId>(
           new UpdateTaskCommand({
             scope: context.owner,
             actor: botActor(context),
@@ -432,17 +456,18 @@ export class BotPlanToolsFactory implements BotToolArea {
       scope: 'tasks:write',
       description: promptText('plan/tools.move-task'),
       input: z.object({
-        task_id: z.uuid().describe(promptText('plan/tools.task-id')),
+        task_id: z.uuid().brand<'TaskId'>().describe(promptText('plan/tools.task-id')),
         status: statusInput,
         after_task_id: z
           .uuid()
+          .brand<'TaskId'>()
           .nullable()
           .default(null)
           .describe(promptText('plan/tools.move-task-after-task-id')),
         expected_version: expectedVersionInput,
       }),
       run: async (input, context) => {
-        const taskId = await this.commandBus.execute<MoveTaskCommand, string>(
+        const taskId = await this.commandBus.execute<MoveTaskCommand, TaskId>(
           new MoveTaskCommand({
             scope: context.owner,
             actor: botActor(context),
@@ -467,7 +492,7 @@ export class BotPlanToolsFactory implements BotToolArea {
     });
   }
 
-  private readTask(taskId: string, context: BotToolCallContext): Promise<TaskEntity> {
+  private readTask(taskId: TaskId, context: BotToolCallContext): Promise<TaskEntity> {
     return this.queryBus.execute<FindTaskQuery, TaskEntity>(
       new FindTaskQuery({ scope: context.owner, taskId }),
     );

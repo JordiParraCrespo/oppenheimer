@@ -7,7 +7,9 @@ import {
   NotFoundException,
   VersionConflictException,
 } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { z } from 'zod';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { AutomationErrors } from '../../../automations/domain/automations.errors';
 import { BotErrors } from '../../../bots/domain/bots.errors';
@@ -91,9 +93,9 @@ function setup(
     ),
   };
   const context = (extra: Partial<BotToolContext> = {}): BotToolContext => ({
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -280,9 +282,9 @@ describe('defineBotTool, an asking tool', () => {
     const answer = await tool.runApproved(
       { task: 'deploy' },
       {
-        owner: emptyScope('owner-1', 'org-1'),
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        owner: emptyScope(testId('owner-1'), testId('org-1')),
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
@@ -308,12 +310,12 @@ describe('defineBotTool, a call that starts a session', () => {
     scope: 'sessions:write',
     description: 'Starts a thing.',
     input: z.object({}),
-    run: async () => ({ content: 'The agent is on it.', sessionId: 's-1' }),
+    run: async () => ({ content: 'The agent is on it.', sessionId: testId('s-1') }),
   });
   const context = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
@@ -348,7 +350,12 @@ describe('defineBotTool, a call that starts a session', () => {
 });
 
 describe('defineBotTool, what the owner set for an asking tool', () => {
-  const owner = { organizationId: 'org-1', botId: 'bot-1', userId: 'owner-1', tool: 'start_thing' };
+  const owner = {
+    organizationId: testId<OrganizationId>('org-1'),
+    botId: testId<BotId>('bot-1'),
+    userId: testId<UserId>('owner-1'),
+    tool: 'start_thing',
+  };
   const granted = permissionsOf(
     [
       BotToolPermissionEntity.grant({
@@ -396,9 +403,9 @@ describe('defineBotTool, what the owner set for an asking tool', () => {
 describe('defineBotTool, the owner’s rules', () => {
   const rule = (effect: 'allow' | 'ask', text: string) =>
     BotPermissionRuleEntity.write({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      userId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      userId: testId('owner-1'),
       effect,
       text,
     });
@@ -573,11 +580,11 @@ describe('defineBotTool, Auto’s reviewer', () => {
     const setAsk = permissionsOf(
       [
         BotToolPermissionEntity.decide({
-          organizationId: 'org-1',
-          botId: 'bot-1',
+          organizationId: testId('org-1'),
+          botId: testId('bot-1'),
           tool: 'start_thing',
           decision: 'ask',
-          userId: 'owner-1',
+          userId: testId('owner-1'),
         }),
       ],
       [],
@@ -599,9 +606,9 @@ describe('defineBotTool, Auto’s reviewer', () => {
   it('lets an ask rule win over the reviewer, which is then not asked', async () => {
     const { run, approvals, call } = setup();
     const askProd = BotPermissionRuleEntity.write({
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      userId: 'owner-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
+      userId: testId('owner-1'),
       effect: 'ask',
       text: 'Ask before prod',
     });
@@ -698,9 +705,9 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
   it('tells the model who is limiting and until when, without the provider’s text, and hands the engine the limit', async () => {
     const result = await tool
       .bind({
-        owner: emptyScope('owner-1', 'org-1'),
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        owner: emptyScope(testId('owner-1'), testId('org-1')),
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,

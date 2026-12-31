@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionTurnMapper } from '../session-turn.mapper';
@@ -8,10 +9,10 @@ describe('SessionTurnMapper.toRecordset', () => {
   // refuses, and with it every write of the append.
   it('replaces half an emoji, and keeps the rest of the turn', () => {
     const session = WorkSessionEntity.request({
-      organizationId: 'org-1',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-1'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'calm-heron-2b8c1d',
       agent: 'claude-code',
     });

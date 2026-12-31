@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   HOME,
   INSTALLATION,
@@ -235,7 +236,7 @@ describe('what a plan refuses, in the words the model reads', () => {
   it('names each rejected field once, as the tool’s input spells it', () => {
     expect(
       planSession(
-        { task: '', project_id: PROJECT, host_id: 'build-02', base_branch: '-bad' },
+        { task: '', project_id: PROJECT, host_id: testId('build-02'), base_branch: '-bad' },
         project(),
         null,
       ),
@@ -282,7 +283,7 @@ describe('what a plan refuses, in the words the model reads', () => {
 describe('the host and the repository a call falls back to', () => {
   it('is the host named, then the project’s, then the bot’s home', () => {
     const hosted = project({ defaultHostId: PROJECT_HOST });
-    expect(sessionHostId({ host_id: 'named' }, hosted, HOME)).toBe('named');
+    expect(sessionHostId({ host_id: testId('named') }, hosted, HOME)).toBe('named');
     expect(sessionHostId({}, hosted, HOME)).toBe(PROJECT_HOST);
     expect(sessionHostId({}, project(), HOME)).toBe(HOME);
     expect(sessionHostId({}, null, null)).toBeNull();

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
@@ -17,7 +18,7 @@ export class AccountSessionsGateway implements AccountSessionsPort {
     private readonly delegatedSessions: DelegatedSessionPort,
   ) {}
 
-  async revokeAll(userId: string): Promise<void> {
+  async revokeAll(userId: UserId): Promise<void> {
     const context = await auth.$context;
     // Every session the user holds, devices and delegated bridges alike.
     await context.internalAdapter.deleteUserSessions(userId);

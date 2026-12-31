@@ -1,5 +1,6 @@
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import Redis from 'ioredis';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestRedis } from '../../__tests__/integration-services';
 
 const findUserById = vi.fn();
@@ -79,7 +80,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
 
   it('never brings back the copy of a session revoked meanwhile', async () => {
     const database = heldAtTheDatabase();
-    const refreshing = adapter.refreshUser('user-1');
+    const refreshing = adapter.refreshUser(testId('user-1'));
     await database.asked;
 
     await sessionStore.delete(session.token);
@@ -91,11 +92,11 @@ describe('A session copy refreshed while it changes (integration)', () => {
 
   it('never leaves an older read of the user over a newer one', async () => {
     const database = heldAtTheDatabase();
-    const older = adapter.refreshUser('user-1');
+    const older = adapter.refreshUser(testId('user-1'));
     await database.asked;
 
     findUserById.mockResolvedValueOnce({ id: 'user-1', isActive: false });
-    await adapter.refreshUser('user-1');
+    await adapter.refreshUser(testId('user-1'));
     database.answer({ id: 'user-1', isActive: true });
     await older;
 
@@ -106,7 +107,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
   it('rewrites the copy, with a TTL that ends with the session, when nothing else does', async () => {
     findUserById.mockResolvedValue({ id: 'user-1', name: 'after' });
 
-    await adapter.refreshUser('user-1');
+    await adapter.refreshUser(testId('user-1'));
 
     await expect(cachedUser()).resolves.toMatchObject({ name: 'after' });
     const [key] = await redis.keys('ba:*');

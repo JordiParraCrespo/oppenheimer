@@ -3,10 +3,12 @@ import {
   BOT_PROVIDER_CATALOG,
   type BotGoalActivity,
   type BotGoalPauseReason,
+  type BotId,
   type BotProvider,
   type BotTurnFailure,
   type BotTurnStatus,
   botGoalCommandOf,
+  type OrganizationId,
   parseBotSlashCommand,
   type Scope,
 } from '@oppenheimer/shared';
@@ -49,8 +51,8 @@ export interface EndedTurn {
 
 /** The turn a person's message queued, as the goal it sets keeps it. */
 export interface GoalSettingTurn {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   id: string;
   credentialScopes: readonly Scope[] | null;
   timeZone: string | null;

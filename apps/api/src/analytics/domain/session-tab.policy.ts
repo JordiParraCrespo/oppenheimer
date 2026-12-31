@@ -1,4 +1,4 @@
-import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type { AnalyticsBreakdownGroup, ProjectId, SessionId, TaskId } from '@oppenheimer/shared';
 import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
@@ -8,7 +8,7 @@ export interface SessionTabRow extends SessionActivityRow {
   attendedSeconds: number;
   /** Null when the meter reported no tokens for it, or none of its models has a price; else exact dollars. */
   costUsd: string | null;
-  taskIds: string[];
+  taskIds: TaskId[];
 }
 
 /** Session rows summed by what holds them. */
@@ -27,9 +27,9 @@ export interface SessionTabGroup {
 /** One row of the tab's table: a session, a task or a project, and its figures. */
 export interface SessionTabBreakdownRow extends SessionTabGroup {
   /** The session's, task's or project's id. */
-  id: string;
+  id: SessionId | TaskId | ProjectId;
   /** The session's project, or the project the row is; null for a task, which spans them. */
-  projectId: string | null;
+  projectId: ProjectId | null;
 }
 
 /** Waited on you first, then working, then by id, so a row sits on one page and one only. */
@@ -51,7 +51,7 @@ const byWaited = (
 export function sessionTabRows(
   activity: readonly SessionActivityRow[],
   measured: readonly AnalyticsSessionRow[],
-  taskIdsOf: ReadonlyMap<string, string[]>,
+  taskIdsOf: ReadonlyMap<SessionId, TaskId[]>,
 ): SessionTabRow[] {
   const bySession = new Map(measured.map((row) => [row.sessionId, row]));
   return activity
@@ -81,11 +81,13 @@ export function sessionTabBreakdown(
       .map((row) => ({ ...sumGroup([row]), id: row.sessionId, projectId: row.projectId }))
       .sort(byWaited);
   }
-  const groups = rollUpSessionTab(rows, (row) =>
-    group === 'projects' ? [row.projectId] : row.taskIds,
-  );
-  return [...groups]
-    .map(([id, figures]) => ({ ...figures, id, projectId: group === 'projects' ? id : null }))
+  if (group === 'projects') {
+    return [...rollUpSessionTab(rows, (row) => [row.projectId])]
+      .map(([id, figures]) => ({ ...figures, id, projectId: id }))
+      .sort(byWaited);
+  }
+  return [...rollUpSessionTab(rows, (row) => row.taskIds)]
+    .map(([id, figures]) => ({ ...figures, id, projectId: null }))
     .sort(byWaited);
 }
 
@@ -94,11 +96,11 @@ export function sessionTabBreakdown(
  * tasks counts in both, so groups are not a split of the whole; a pull
  * request two sessions followed counts once.
  */
-export function rollUpSessionTab(
+export function rollUpSessionTab<Group extends string>(
   rows: readonly SessionTabRow[],
-  groupsOf: (row: SessionTabRow) => readonly string[],
-): Map<string, SessionTabGroup> {
-  const members = new Map<string, SessionTabRow[]>();
+  groupsOf: (row: SessionTabRow) => readonly Group[],
+): Map<Group, SessionTabGroup> {
+  const members = new Map<Group, SessionTabRow[]>();
   for (const row of rows) {
     for (const group of new Set(groupsOf(row))) {
       const list = members.get(group);

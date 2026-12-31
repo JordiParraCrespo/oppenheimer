@@ -13,6 +13,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -84,7 +85,7 @@ export class SendBotMessageHttpController {
   async send(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentScope() credential: ScopeContext | null,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: SendBotMessageRequest,
   ): Promise<BotTurnResponseDto> {
     const sent = await this.commandBus.execute<SendBotMessageCommand, SentBotMessage>(

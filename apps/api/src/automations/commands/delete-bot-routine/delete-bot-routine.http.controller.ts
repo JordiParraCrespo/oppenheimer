@@ -12,6 +12,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId, BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -47,10 +48,10 @@ export class DeleteBotRoutineHttpController {
   @ApiProblemResponse({ status: 404, description: 'Routine not found', code: 'AUTOMATIONS_001' })
   async remove(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Param('routineId', new ParseUUIDPipe()) routineId: string,
   ): Promise<void> {
-    await this.commandBus.execute<DeleteBotRoutineCommand, string>(
+    await this.commandBus.execute<DeleteBotRoutineCommand, AutomationId>(
       new DeleteBotRoutineCommand({ scope, botId, routineId }),
     );
   }

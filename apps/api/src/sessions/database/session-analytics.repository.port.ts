@@ -1,11 +1,12 @@
+import type { HostId, OrganizationId, ProjectId, SessionId, UserId } from '@oppenheimer/shared';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import type { ActivitySession } from '../domain/activity/session-activity.policy';
 
 /** One person's range in one workspace, cut into days of `timeZone`. */
 export interface SessionAnalyticsRange {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose time is read; tokens, tools and the plan are the workspace's. */
-  userId: string;
+  userId: UserId;
   /** The first day, `YYYY-MM-DD`, in `timeZone`. */
   from: string;
   /** The last day, included, `YYYY-MM-DD`, in `timeZone`. */
@@ -16,10 +17,10 @@ export interface SessionAnalyticsRange {
 
 /** The session an analytics row is about, with what the read groups it by. */
 interface SessionKey {
-  sessionId: string;
-  projectId: string;
+  sessionId: SessionId;
+  projectId: ProjectId;
   /** Null for a cloud session, which runs on no host of ours. */
-  hostId: string | null;
+  hostId: HostId | null;
   agent: string;
 }
 
@@ -56,7 +57,7 @@ export interface SessionToolTotal extends SessionKey {
 
 /** One project's calls of one tool in one day, every session in it summed. */
 export interface SessionToolDay {
-  projectId: string;
+  projectId: ProjectId;
   /** `YYYY-MM-DD`, in the range's zone. */
   day: string;
   tool: string;
@@ -67,7 +68,7 @@ export interface SessionToolDay {
 
 /** One reading of a plan window on one host for one agent. */
 export interface PlanLimitReading {
-  hostId: string;
+  hostId: HostId;
   agent: string;
   window: PlanLimitWindow;
   /** Epoch milliseconds. */
@@ -79,9 +80,9 @@ export interface PlanLimitReading {
 
 /** A session as an analytics row names it. */
 export interface SessionLabel {
-  sessionId: string;
+  sessionId: SessionId;
   name: string;
-  projectId: string;
+  projectId: ProjectId;
   agent: string;
 }
 
@@ -118,7 +119,7 @@ export interface SessionAnalyticsReader {
    * states, lifecycle and followed pull requests: the last of them before the
    * range, then every one in it, a repeated observation of one state dropped.
    */
-  activity(range: SessionAnalyticsRange, projectId: string | null): Promise<ActivitySession[]>;
+  activity(range: SessionAnalyticsRange, projectId: ProjectId | null): Promise<ActivitySession[]>;
   /** Names of the workspace's sessions among `sessionIds`; others are absent. */
-  labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]>;
+  labels(organizationId: OrganizationId, sessionIds: readonly SessionId[]): Promise<SessionLabel[]>;
 }

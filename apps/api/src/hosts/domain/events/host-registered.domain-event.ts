@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { HostId, UserId } from '@oppenheimer/shared';
 
 /**
  * Raised when a machine finishes pairing and becomes a host.
@@ -8,8 +9,8 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
  * recognises the machine by, and what the machine looked like when it paired,
  * so the notice that describes it needs no read of the host table either.
  */
-export class HostRegisteredDomainEvent extends DomainEvent {
-  readonly ownerUserId: string;
+export class HostRegisteredDomainEvent extends DomainEvent<HostId> {
+  readonly ownerUserId: UserId;
   readonly publicKeyFingerprint: string;
   readonly pairingTokenId: string;
   readonly name: string;

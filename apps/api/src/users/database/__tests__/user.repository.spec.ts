@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserEntity } from '../../domain/user.entity';
@@ -11,7 +12,7 @@ import { UserRepository } from '../user.repository';
 
 function user(): UserEntity {
   return UserEntity.create({
-    id: 'user-1',
+    id: testId('user-1'),
     props: {
       email: new Email({ value: 'ada@example.com' }),
       firstName: 'Ada',
@@ -50,7 +51,7 @@ describe('UserRepository.edit', () => {
     });
     const repository = repositoryWhoseSaveFails(violation);
 
-    const saving = repository.edit('user-1', () => undefined);
+    const saving = repository.edit(testId('user-1'), () => undefined);
 
     await expect(saving).rejects.toBeInstanceOf(AppError);
     await expect(saving).rejects.toMatchObject({
@@ -63,6 +64,6 @@ describe('UserRepository.edit', () => {
     const failure = { code: '23505', constraint: 'UQ_user_email' };
     const repository = repositoryWhoseSaveFails(failure);
 
-    await expect(repository.edit('user-1', () => undefined)).rejects.toBe(failure);
+    await expect(repository.edit(testId('user-1'), () => undefined)).rejects.toBe(failure);
   });
 });

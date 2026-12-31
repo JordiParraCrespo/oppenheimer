@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import type { HostId, OrganizationId, SessionId } from '@oppenheimer/shared';
 import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
 import type {
   HostSessionRow,
@@ -65,10 +66,10 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
   ) {}
 
   async reconcile(
-    hostId: string,
+    hostId: HostId,
     runId: string,
     epoch: number,
-    heldSessionIds: readonly string[],
+    heldSessionIds: readonly SessionId[],
   ): Promise<HostReconciliationOutcome> {
     const held = new Set(heldSessionIds);
     const rows = await this.sessions.findUnresolvedForHostForMachine(hostId);
@@ -136,7 +137,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
    * the owed stop's place and never reached it, a stop it refused, or one started again on
    * the host itself.
    */
-  async settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void> {
+  async settleStops(hostId: HostId, heldSessionIds: readonly SessionId[]): Promise<void> {
     const stopped = await this.sessions.findStoppedToSettleForMachine(hostId, heldSessionIds);
     if (stopped.length === 0) return;
     const held = new Set(heldSessionIds);
@@ -237,7 +238,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
    */
   private async watchAgain(held: readonly WorkSessionEntity[]): Promise<void> {
     const live = held.filter((session) => session.state === 'open' && session.stoppedAt === null);
-    const byOrganization = new Map<string, WorkSessionEntity[]>();
+    const byOrganization = new Map<OrganizationId, WorkSessionEntity[]>();
     for (const session of live) {
       byOrganization.set(session.organizationId, [
         ...(byOrganization.get(session.organizationId) ?? []),

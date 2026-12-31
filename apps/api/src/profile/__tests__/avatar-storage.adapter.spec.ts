@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   type StorageServiceFake,
   storageServiceFake,
@@ -26,22 +27,22 @@ describe('AvatarStorageAdapter', () => {
       ['image/jpeg', 'jpg'],
       ['image/webp', 'webp'],
     ])('stores %s under a key of its own, in the user’s prefix, named .%s', async (type, ext) => {
-      const key = await avatars.store('user-uuid', Buffer.from('x'), type, 1);
+      const key = await avatars.store(testId('user-uuid'), Buffer.from('x'), type, 1);
 
       expect(key).toMatch(new RegExp(`^avatars/user-uuid/[0-9a-f-]{36}\\.${ext}$`));
       expect(storage.upload).toHaveBeenCalledWith(expect.any(Buffer), key, type);
     });
 
     it('never writes over the object the profile currently points at', async () => {
-      const first = await avatars.store('user-uuid', Buffer.from('a'), 'image/png', 1);
-      const second = await avatars.store('user-uuid', Buffer.from('b'), 'image/png', 1);
+      const first = await avatars.store(testId('user-uuid'), Buffer.from('a'), 'image/png', 1);
+      const second = await avatars.store(testId('user-uuid'), Buffer.from('b'), 'image/png', 1);
 
       expect(second).not.toBe(first);
     });
 
     it('rejects a type that is not an accepted image', async () => {
       const error = await avatars
-        .store('user-uuid', Buffer.from('x'), 'application/pdf', 1)
+        .store(testId('user-uuid'), Buffer.from('x'), 'application/pdf', 1)
         .catch((e) => e as AppError);
 
       expect(error).toBeInstanceOf(AppError);
@@ -51,7 +52,7 @@ describe('AvatarStorageAdapter', () => {
 
     it('rejects an image over the size ceiling', async () => {
       const error = await avatars
-        .store('user-uuid', Buffer.from('x'), 'image/png', AVATAR_MAX_BYTES + 1)
+        .store(testId('user-uuid'), Buffer.from('x'), 'image/png', AVATAR_MAX_BYTES + 1)
         .catch((e) => e as AppError);
 
       expect((error as AppError).code).toBe('PROFILE_005');
@@ -60,7 +61,7 @@ describe('AvatarStorageAdapter', () => {
 
     it('accepts an image exactly at the ceiling', async () => {
       await expect(
-        avatars.store('user-uuid', Buffer.from('x'), 'image/webp', AVATAR_MAX_BYTES),
+        avatars.store(testId('user-uuid'), Buffer.from('x'), 'image/webp', AVATAR_MAX_BYTES),
       ).resolves.toMatch(/\.webp$/);
     });
   });

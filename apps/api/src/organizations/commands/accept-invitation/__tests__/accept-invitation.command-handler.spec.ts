@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import {
   type InvitationAuthFake,
@@ -17,12 +19,12 @@ import { AcceptInvitationCommandHandler } from '../accept-invitation.command-han
 const headers = { cookie: 'session=abc' };
 const invitation = {
   id: 'inv1',
-  organizationId: 'org1',
+  organizationId: testId<OrganizationId>('org1'),
   email: 'invitee@x.com',
   role: 'member',
   status: 'pending',
   teamId: null,
-  inviterId: 'u1',
+  inviterId: testId<UserId>('u1'),
   expiresAt: new Date('2024-02-01T00:00:00.000Z'),
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
 };
@@ -35,12 +37,12 @@ describe('AcceptInvitationCommandHandler', () => {
   const membership = (role: string) =>
     Some({
       id: 'm2',
-      organizationId: 'org1',
-      userId: 'u2',
+      organizationId: testId<OrganizationId>('org1'),
+      userId: testId<UserId>('u2'),
       role,
       createdAt: new Date('2024-01-02T00:00:00.000Z'),
       user: {
-        id: 'u2',
+        id: testId<UserId>('u2'),
         name: 'Invited Person',
         email: invitation.email,
         image: null,
@@ -53,7 +55,7 @@ describe('AcceptInvitationCommandHandler', () => {
   const grant = vi.fn();
   let handler: AcceptInvitationCommandHandler;
 
-  const accept = (caller: { id: string; email: string } | null) =>
+  const accept = (caller: { id: UserId; email: string } | null) =>
     handler.execute(new AcceptInvitationCommand({ headers, invitationId: 'inv1', caller }));
 
   beforeEach(() => {
@@ -94,7 +96,7 @@ describe('AcceptInvitationCommandHandler', () => {
   });
 
   it('accepts through Better Auth, grants the role the invitation carries, answers its id', async () => {
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
 
     expect(await accept(null)).toBe('inv1');
     expect(invitationAuth.accept).toHaveBeenCalledWith(headers, 'inv1');
@@ -108,7 +110,7 @@ describe('AcceptInvitationCommandHandler', () => {
   it('passes an invited admin’s organization role for the policy to scope', async () => {
     invitationAuth.accept.mockResolvedValue({
       invitation: { ...invitation, role: 'admin' },
-      userId: 'u2',
+      userId: testId('u2'),
     });
 
     await accept(null);
@@ -118,7 +120,7 @@ describe('AcceptInvitationCommandHandler', () => {
 
   // Not a membership the UI did not expect plus a 4xx: the caller leaves again.
   it('leaves the organization when the role that opens it cannot be granted', async () => {
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
     grant.mockRejectedValue(Object.assign(new Error('x'), { code: 'ROLE_007' }));
 
     await expect(accept(null)).rejects.toMatchObject({ code: 'ROLE_007' });
@@ -128,7 +130,7 @@ describe('AcceptInvitationCommandHandler', () => {
   // Better Auth accepts a pending invitation only: without the reopen a
   // passing failure would use the invitation up.
   it('reopens the invitation before leaving, so a retry can accept it again', async () => {
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
     grant.mockRejectedValue(new Error('grant failed'));
 
     await expect(accept(null)).rejects.toThrow('grant failed');
@@ -141,7 +143,7 @@ describe('AcceptInvitationCommandHandler', () => {
   });
 
   it('keeps the membership and the accepted invitation when the reopen fails', async () => {
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
     grant.mockRejectedValue(new Error('grant failed'));
     invitations.reopen.mockRejectedValue(new Error('reopen failed'));
 
@@ -153,7 +155,7 @@ describe('AcceptInvitationCommandHandler', () => {
   });
 
   it('puts the invitation back to accepted when the membership cannot be left', async () => {
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
     grant.mockRejectedValue(new Error('grant failed'));
     organizations.leave.mockRejectedValue(new Error('leave failed'));
 
@@ -166,7 +168,7 @@ describe('AcceptInvitationCommandHandler', () => {
     invitations.findOneById.mockResolvedValue(Some({ ...invitation, status: 'accepted' }));
     members.findMembership.mockResolvedValue(membership('member'));
 
-    expect(await accept({ id: 'u2', email: 'INVITEE@x.com' })).toBe('inv1');
+    expect(await accept({ id: testId('u2'), email: 'INVITEE@x.com' })).toBe('inv1');
     expect(invitationAuth.accept).not.toHaveBeenCalled();
     expect(organizations.setActive).toHaveBeenCalledWith(headers, 'org1');
     expect(grant).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u2' }));
@@ -181,7 +183,7 @@ describe('AcceptInvitationCommandHandler', () => {
     );
     members.findMembership.mockResolvedValue(membership('member'));
 
-    await accept({ id: 'u2', email: invitation.email });
+    await accept({ id: testId('u2'), email: invitation.email });
 
     expect(grant).toHaveBeenCalledTimes(1);
     expect(grant).toHaveBeenCalledWith(expect.objectContaining({ role: 'member' }));
@@ -192,15 +194,17 @@ describe('AcceptInvitationCommandHandler', () => {
     members.findMembership.mockResolvedValue(membership('member'));
     grant.mockRejectedValue(new Error('grant failed'));
 
-    await expect(accept({ id: 'u2', email: invitation.email })).rejects.toThrow('grant failed');
+    await expect(accept({ id: testId('u2'), email: invitation.email })).rejects.toThrow(
+      'grant failed',
+    );
     expect(organizations.leave).not.toHaveBeenCalled();
   });
 
   it('does not recover an accepted invitation for a different account', async () => {
     invitations.findOneById.mockResolvedValue(Some({ ...invitation, status: 'accepted' }));
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u3' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u3') });
 
-    await accept({ id: 'u3', email: 'other@x.com' });
+    await accept({ id: testId('u3'), email: 'other@x.com' });
 
     expect(organizations.setActive).not.toHaveBeenCalled();
     expect(invitationAuth.accept).toHaveBeenCalled();
@@ -208,9 +212,9 @@ describe('AcceptInvitationCommandHandler', () => {
 
   it('does not recover an accepted invitation that made no membership', async () => {
     invitations.findOneById.mockResolvedValue(Some({ ...invitation, status: 'accepted' }));
-    invitationAuth.accept.mockResolvedValue({ invitation, userId: 'u2' });
+    invitationAuth.accept.mockResolvedValue({ invitation, userId: testId('u2') });
 
-    await accept({ id: 'u2', email: invitation.email });
+    await accept({ id: testId('u2'), email: invitation.email });
 
     expect(members.findMembership).toHaveBeenCalledWith('org1', 'u2');
     expect(invitationAuth.accept).toHaveBeenCalled();

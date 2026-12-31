@@ -4,16 +4,21 @@ import {
   ArgumentInvalidException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
-import { GMAIL_LABEL_MAX, type GmailWatchState } from '@oppenheimer/shared';
+import {
+  GMAIL_LABEL_MAX,
+  type GmailWatchState,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { GmailConnectionChangedDomainEvent } from './events/gmail-connection-changed.domain-event';
 import { type GmailWatchCheck, watchStateOf } from './mail-watch.policy';
 
 export type GmailConnectionStatus = 'active' | 'revoked';
 
 export interface GmailConnectionProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose Gmail it is. Only they, and their bots, use it. */
-  userId: string;
+  userId: UserId;
   /** Google's `sub`: what tells one account from another, whatever its address becomes. */
   googleSubject: string;
   accountEmail: string;
@@ -60,10 +65,10 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
   get googleSubject(): string {

@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards, Version } from '
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { AbilityRequest } from '../../../auth/application/ability.port';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -41,7 +42,7 @@ export class FindUserByIdHttpController {
   })
   async findOne(
     @Req() request: AbilityRequest,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<UserResponseDto> {
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(
       new FindUserByIdQuery(id),

@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   Column,
   CreateDateColumn,
@@ -30,7 +31,7 @@ export class Session {
   id!: string;
 
   @Column({ type: 'uuid' })
-  userId!: string;
+  userId!: UserId;
 
   @Column({ type: 'varchar' })
   token!: string;
@@ -65,7 +66,7 @@ export class Session {
 
   // Better Auth organization plugin: the session's active org/workspace.
   @Column({ type: 'uuid', nullable: true })
-  activeOrganizationId!: string | null;
+  activeOrganizationId!: OrganizationId | null;
 
   @Column({ type: 'uuid', nullable: true })
   activeTeamId!: string | null;

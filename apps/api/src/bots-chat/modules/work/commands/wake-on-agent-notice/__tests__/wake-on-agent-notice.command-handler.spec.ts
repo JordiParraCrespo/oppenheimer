@@ -11,6 +11,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -38,15 +39,15 @@ import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-s
 import { WakeOnAgentNoticeCommand } from '../wake-on-agent-notice.command';
 import { WakeOnAgentNoticeCommandHandler } from '../wake-on-agent-notice.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function session(noticeId: string | null): WorkSessionEntity {
   const work = WorkSessionEntity.request({
-    organizationId: 'org-1',
-    projectId: 'project-1',
-    createdByUserId: 'owner-1',
-    hostId: 'host-1',
+    organizationId: testId('org-1'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('owner-1'),
+    hostId: testId('host-1'),
     slug: 'swift-wren-7gyezw',
     agent: 'claude-code',
   });
@@ -73,8 +74,8 @@ function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscri
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'session',
       resourceId: 'session-1',
       pullRequest: null,

@@ -4,11 +4,12 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { BOT_SUMMARY_MAX, summaryContent } from './bot-summary.policy';
 
 export interface BotConversationSummaryProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** What the conversation said and decided up to the cutoff, in the summarizer's words. */
   content: string;
   /** The newest message the summary covers; a turn's history starts after it. */
@@ -48,8 +49,8 @@ export class BotConversationSummaryEntity extends AggregateRoot<BotConversationS
 
   /** A bot's first summary, through `through`. */
   static first(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     content: string;
     through: SummaryCutoff;
   }): BotConversationSummaryEntity {
@@ -68,10 +69,10 @@ export class BotConversationSummaryEntity extends AggregateRoot<BotConversationS
     return summary;
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get content(): string {

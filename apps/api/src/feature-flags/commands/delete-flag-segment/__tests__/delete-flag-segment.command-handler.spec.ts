@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   type FeatureFlagRepositoryFake,
@@ -44,7 +45,9 @@ describe('DeleteFlagSegmentCommandHandler', () => {
   });
 
   it('deletes an unused segment and audits it', async () => {
-    await handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' }));
+    await handler.execute(
+      new DeleteFlagSegmentCommand({ key: 'staff', actorId: testId('admin-1') }),
+    );
 
     const deleted = segments.delete.mock.calls[0]?.[0];
     expect(segments.delete).toHaveBeenCalledWith(deleted, manager);
@@ -56,7 +59,9 @@ describe('DeleteFlagSegmentCommandHandler', () => {
     vi.spyOn(flags, 'serialized').mockImplementation(async () => 'held');
 
     expect(
-      await handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' })),
+      await handler.execute(
+        new DeleteFlagSegmentCommand({ key: 'staff', actorId: testId('admin-1') }),
+      ),
     ).toBe('held');
     expect(flags.findAll).not.toHaveBeenCalled();
     expect(segments.delete).not.toHaveBeenCalled();
@@ -82,7 +87,7 @@ describe('DeleteFlagSegmentCommandHandler', () => {
     flags.findAll.mockResolvedValue([flag]);
 
     await expect(
-      handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' })),
+      handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: testId('admin-1') })),
     ).rejects.toMatchObject({
       code: FeatureFlagErrors.SEGMENT_IN_USE.code,
       extensions: { usedBy: ['api_token_creation'] },

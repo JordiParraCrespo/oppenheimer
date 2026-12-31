@@ -1171,7 +1171,7 @@
     "Types": {
       "check": ["scripts/practices/faked-by-cast.mjs"],
       "review": ["outside-data-is-parsed-once"],
-      "in part": "an unknown value taken for one of ours (`value as Claim`) in a repository, the frontend or `packages/shared`, and `any` in the JSDoc of a script"
+      "in part": "an unknown value taken for one of ours (`value as Claim`) in a repository, the frontend or `packages/shared`, `any` in the JSDoc of a script, and an id whose name does not say whose it is (`id`, `ownerId`), declared a string"
     },
     "Files and functions": {
       "check": [

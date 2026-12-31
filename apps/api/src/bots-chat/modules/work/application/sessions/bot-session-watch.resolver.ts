@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Clock, Duration, describeError, loggedStack } from '@oppenheimer/backend-core';
 import { RequestContextService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { UnwatchSessionTerminalCommand } from '../../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import {
   WatchSessionTerminalCommand,
@@ -78,7 +79,7 @@ export class BotSessionWatchResolver {
    */
   async follow(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     from: BotWatchFrom,
     watch = true,
   ): Promise<string> {
@@ -137,7 +138,7 @@ export class BotSessionWatchResolver {
   /** Follows a session as the bot asked (`watch_session`): what it says replaces what it followed. */
   watch(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     options: SessionWatchOptions,
   ): Promise<SessionWatch> {
     return this.store(context, sessionId, () => options);
@@ -146,7 +147,7 @@ export class BotSessionWatchResolver {
   /** Stores the watch `choose` decides from the bot's current one of the session, if any. */
   private async store(
     context: BotToolCallContext,
-    sessionId: string,
+    sessionId: SessionId,
     choose: (current: BotSubscriptionEntity | null) => SessionWatchOptions,
   ): Promise<SessionWatch> {
     const session = await this.queries.execute<FindSessionQuery, WorkSessionEntity>(
@@ -189,7 +190,7 @@ export class BotSessionWatchResolver {
     subscription: BotSubscriptionEntity,
     pattern: string,
   ): Promise<string[]> {
-    const sessionId = subscription.resourceId;
+    const sessionId = subscription.sessionId;
     if (!sessionId) throw new BotToolRefusal(promptText('sessions/tools-watch.watch-terminal'));
     const made = await this.commands.execute<
       WatchSessionTerminalCommand,
@@ -216,12 +217,16 @@ export class BotSessionWatchResolver {
    */
   async release(subscription: BotSubscriptionEntity): Promise<void> {
     const watch = subscription.terminalWatch;
-    const sessionId = subscription.resourceId;
+    const sessionId = subscription.sessionId;
     if (watch && sessionId)
       await this.releaseWatch(subscription.organizationId, sessionId, watch.id);
   }
 
-  private async releaseWatch(organizationId: string, sessionId: string, watchId: string) {
+  private async releaseWatch(
+    organizationId: OrganizationId,
+    sessionId: SessionId,
+    watchId: string,
+  ) {
     await this.commands
       .execute(new UnwatchSessionTerminalCommand({ organizationId, sessionId, watchId }))
       .catch(() => undefined);

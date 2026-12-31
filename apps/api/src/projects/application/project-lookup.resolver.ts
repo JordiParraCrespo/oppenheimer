@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
+import type { ProjectId } from '@oppenheimer/shared';
 import { None, type Option } from 'oxide.ts';
 import type { ProjectRepositoryPort } from '../database/project.repository.port';
 import type { ProjectEntity } from '../domain/project.entity';
@@ -14,7 +15,7 @@ export class ProjectLookupResolver implements ProjectLookupPort {
     private readonly projects: ProjectRepositoryPort,
   ) {}
 
-  async findOneById(scope: AccessScope, projectId: string): Promise<Option<ProjectEntity>> {
+  async findOneById(scope: AccessScope, projectId: ProjectId): Promise<Option<ProjectEntity>> {
     return active(await this.projects.findOneById(scope, projectId));
   }
 

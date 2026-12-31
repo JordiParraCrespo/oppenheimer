@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { RunTargetContext } from '../../../automations/application/runs/automation-run-target.port';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
@@ -36,9 +37,9 @@ const now = new Date('2026-11-15T11:00:00Z');
 
 function routine(name = 'Morning PR digest', watchesSlack = false) {
   return AutomationEntity.createRoutine({
-    organizationId: 'org-1',
-    ownerUserId: 'owner-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    ownerUserId: testId('owner-1'),
+    botId: testId('bot-1'),
     name,
     prompt: 'List the open pull requests.',
     triggers: [
@@ -74,9 +75,9 @@ function routine(name = 'Morning PR digest', watchesSlack = false) {
 /** A turn of the bot that failed a minute ago. */
 function failedTurn(failure: 'usage_limit' | 'rate_limit'): BotTurnEntity {
   const turn = BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -104,7 +105,7 @@ function setup(
   const automation = routine(options.name, options.watchesSlack);
   const run = AutomationRunEntity.fire(
     {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       automationId: automation.id,
       revisionId: automation.revision.id,
       triggerId: automation.triggers[0].id,
@@ -164,7 +165,7 @@ function setup(
   const context: RunTargetContext = {
     run,
     automation,
-    scope: emptyScope('owner-1', 'org-1'),
+    scope: emptyScope(testId('owner-1'), testId('org-1')),
     limits: resolveAutomationLimits(DEFAULT_PLATFORM_LIMITS, {}, automation),
     event: options.event ?? null,
     now,

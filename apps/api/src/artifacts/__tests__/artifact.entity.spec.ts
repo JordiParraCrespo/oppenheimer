@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { ArtifactEntity } from '../domain/artifact.entity';
 
 /**
@@ -12,12 +13,16 @@ describe('ArtifactEntity', () => {
     ['a title of only NUL', '\u0000', '# Page'],
   ])('refuses %s', (_why, title, content) => {
     expect(() =>
-      ArtifactEntity.publish('org-1', 'bot-1', { title, format: 'markdown', content }),
+      ArtifactEntity.publish(testId('org-1'), testId('bot-1'), {
+        title,
+        format: 'markdown',
+        content,
+      }),
     ).toThrow(expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' }));
   });
 
   it('keeps a page with NUL among real words', () => {
-    const artifact = ArtifactEntity.publish('org-1', 'bot-1', {
+    const artifact = ArtifactEntity.publish(testId('org-1'), testId('bot-1'), {
       title: 'Deploys',
       format: 'markdown',
       content: 'a\u0000b',

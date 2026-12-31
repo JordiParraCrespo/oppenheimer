@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { LinkReach } from '../../links/application/link-registry.port';
 
 /** The message a send quotes. */
@@ -36,17 +37,17 @@ export type WhatsappVoiceNoteOutcome = WhatsappMediaOutcome;
  */
 export interface WhatsappDevicePort {
   /** Whether the host can be asked anything about its WhatsApp device now. */
-  reach(hostId: string): LinkReach;
+  reach(hostId: HostId): LinkReach;
   /** Ask the host to pair a new device; false when the link would not take the frame. */
-  link(hostId: string): boolean;
+  link(hostId: HostId): boolean;
   /** Ask the host to log its device out and delete its keys; false when nothing reached it. */
-  unlink(hostId: string): boolean;
+  unlink(hostId: HostId): boolean;
   /**
    * Send a text; with `replyTo`, quoting that message (its WhatsApp id and
    * who wrote it). A runner from before quoting sends it unquoted.
    */
   send(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     text: string,
     replyTo?: WhatsappQuote,
@@ -57,7 +58,7 @@ export interface WhatsappDevicePort {
    * before it (`whatsapp.voice.send`).
    */
   sendVoice(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     audio: Buffer,
     seconds: number,
@@ -68,16 +69,16 @@ export interface WhatsappDevicePort {
    * runner from before it (`whatsapp.react`).
    */
   react(
-    hostId: string,
+    hostId: HostId,
     chatId: string,
     message: WhatsappQuote,
     emoji: string,
   ): Promise<WhatsappSendOutcome>;
   /** Fetch a voice note the number received, by its chat and WhatsApp id. */
-  voiceNote(hostId: string, chatId: string, messageId: string): Promise<WhatsappVoiceNoteOutcome>;
+  voiceNote(hostId: HostId, chatId: string, messageId: string): Promise<WhatsappVoiceNoteOutcome>;
   /**
    * Fetch an image the number received, by its chat and WhatsApp id: as
    * WhatsApp holds it, or a JPEG the host scaled down to fit one frame.
    */
-  image(hostId: string, chatId: string, messageId: string): Promise<WhatsappMediaOutcome>;
+  image(hostId: HostId, chatId: string, messageId: string): Promise<WhatsappMediaOutcome>;
 }

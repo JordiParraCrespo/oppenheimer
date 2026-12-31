@@ -1,15 +1,17 @@
+import type { OrganizationId, ProjectId } from '@oppenheimer/shared';
+
 /** A week's count of one kind of change, for one project. */
 export interface PlanEventWeeklyCount {
   /** The Monday the week starts on, in the reader's zone, `YYYY-MM-DD`. */
   weekStart: string;
-  projectId: string;
+  projectId: ProjectId;
   kind: 'created' | 'completed';
   count: number;
 }
 
 export interface PlanEventRangeInput {
-  organizationId: string;
-  projectId?: string;
+  organizationId: OrganizationId;
+  projectId?: ProjectId;
   /** Calendar days, `to` included, read in `timeZone`. */
   from: string;
   to: string;

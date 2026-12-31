@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
-import type { BotApprovalStatus } from '@oppenheimer/shared';
+import type { BotApprovalStatus, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
@@ -39,22 +39,18 @@ export interface BotApprovalRepositoryPort {
   insertPending(approval: BotApprovalEntity): Promise<'inserted' | { waiting: string }>;
 
   /** One approval of a bot in the caller's workspace. */
-  findOne(
-    scope: AccessScope,
-    botId: string,
-    approvalId: string,
-  ): Promise<Option<BotApprovalEntity>>;
+  findOne(scope: AccessScope, botId: BotId, approvalId: string): Promise<Option<BotApprovalEntity>>;
   /** The worker's read: by id alone, the job carries nothing else it can trust. */
   findForRun(approvalId: string): Promise<Option<BotApprovalEntity>>;
   /** The bot's waiting approval, read by its workspace (a turn's tools, a new message). */
-  findPending(organizationId: string, botId: string): Promise<Option<BotApprovalEntity>>;
+  findPending(organizationId: OrganizationId, botId: BotId): Promise<Option<BotApprovalEntity>>;
   /**
    * One page of a bot's approvals in the caller's workspace, newest first, at
    * most `limit`, after `after` when it is given.
    */
   findForBot(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     status: BotApprovalStatus | undefined,
     limit: number,
     after?: KeysetCursor,

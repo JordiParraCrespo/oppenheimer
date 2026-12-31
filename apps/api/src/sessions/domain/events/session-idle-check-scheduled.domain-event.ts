@@ -1,4 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 
 /** The threshold the previous release hard-coded, which its replicas still apply. */
@@ -10,8 +11,8 @@ const PREVIOUS_RELEASE_UNATTENDED_AFTER = Duration.minutes(30);
  * period to a newer activity epoch). The handler stages a delayed job on
  * `session-idle-checks` for `quietSince` plus the deployment's threshold.
  */
-export class SessionIdleCheckScheduledDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+export class SessionIdleCheckScheduledDomainEvent extends DomainEvent<SessionId> {
+  readonly organizationId: OrganizationId;
   readonly activitySeq: number;
   /** When the quiet period began: the session's last conversation activity. */
   readonly quietSince: string;

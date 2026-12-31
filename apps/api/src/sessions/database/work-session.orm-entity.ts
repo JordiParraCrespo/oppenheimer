@@ -1,7 +1,9 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId, ProjectId, UserId } from '@oppenheimer/shared';
 import {
   SESSION_PLACES,
   type SessionEffortDto,
+  type SessionId,
   type SessionPermissionDto,
   type SessionPlace,
   type SessionState,
@@ -89,20 +91,20 @@ export class WorkSessionOrmEntity {
    * host, so one id names the row and the thing it controls.
    */
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: SessionId;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  projectId!: string;
+  projectId!: ProjectId;
 
   @Column({ type: 'uuid' })
-  createdByUserId!: string;
+  createdByUserId!: UserId;
 
   /** Null exactly for a cloud session, which runs at its vendor. */
   @Column({ type: 'uuid', nullable: true })
-  hostId!: string | null;
+  hostId!: HostId | null;
 
   /** Display name. Starts equal to the slug, then the first prompt names it. */
   @Column({ type: 'varchar' })
@@ -330,14 +332,14 @@ export class WorkSessionOrmEntity {
    * Cleared when the bot is deleted: the session stays its owner's.
    */
   @Column({ type: 'uuid', nullable: true })
-  botId!: string | null;
+  botId!: BotId | null;
 
   /**
    * The session whose agent started this one (`AddWorkSessionParent`), in the
    * same workspace by its composite key; null for every other session.
    */
   @Column({ type: 'uuid', nullable: true })
-  parentSessionId!: string | null;
+  parentSessionId!: SessionId | null;
 
   /** How the host keeps a child (`session.create`'s `child`); set exactly when it was spawned. */
   @Column({ type: 'jsonb', nullable: true })

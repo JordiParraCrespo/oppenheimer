@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   roleRepositoryFake,
   userRoleRepositoryFake,
@@ -11,7 +12,7 @@ import { RoleErrors } from '../../../domain/role.errors';
 import { AssignDefaultRoleCommand } from '../assign-default-role.command';
 import { AssignDefaultRoleCommandHandler } from '../assign-default-role.command-handler';
 
-const command = new AssignDefaultRoleCommand({ userId: 'user-uuid' });
+const command = new AssignDefaultRoleCommand({ userId: testId('user-uuid') });
 
 describe('AssignDefaultRoleCommandHandler', () => {
   let service: AssignDefaultRoleCommandHandler;

@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -44,7 +45,7 @@ export class SetUserPasswordHttpController {
   @ApiResponse({ status: 201, type: AdminSuccessResponseDto })
   setPassword(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: SetUserPasswordRequest,
   ): Promise<AdminSuccessResponseDto> {
     return this.commandBus.execute<SetUserPasswordCommand, AdminSuccessResponseDto>(

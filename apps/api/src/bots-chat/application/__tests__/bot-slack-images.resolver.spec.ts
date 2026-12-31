@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import {
   botAttachmentFilesFake,
@@ -23,10 +25,10 @@ const PNG = Buffer.from(
 );
 
 const source = {
-  organizationId: randomUUID(),
-  botId: randomUUID(),
+  organizationId: newId<OrganizationId>(),
+  botId: newId<BotId>(),
   slackAccountId: randomUUID(),
-  ownerUserId: randomUUID(),
+  ownerUserId: newId<UserId>(),
   images: [
     { id: 'F1', name: 'shot.png', url: 'https://files.slack.com/a.png' },
     { id: 'F2', name: 'fake.png', url: 'https://files.slack.com/b.png' },

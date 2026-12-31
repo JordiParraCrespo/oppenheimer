@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -70,7 +71,7 @@ export class CreateAutomationHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Body() body: CreateAutomationRequest,
   ): Promise<AutomationResponseDto> {
-    const automationId = await this.commandBus.execute<CreateAutomationCommand, string>(
+    const automationId = await this.commandBus.execute<CreateAutomationCommand, AutomationId>(
       new CreateAutomationCommand({ scope, input: body }),
     );
     const detail = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(

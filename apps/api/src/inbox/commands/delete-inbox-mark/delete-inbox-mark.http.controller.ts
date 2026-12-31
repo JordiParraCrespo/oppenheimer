@@ -2,6 +2,7 @@ import { Controller, Delete, HttpCode, Param, Req, UseGuards, Version } from '@n
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -34,7 +35,7 @@ export class DeleteInboxMarkHttpController {
   @ApiProblemResponse({ status: 400, description: 'Not an Inbox item key', code: 'INBOX_002' })
   async remove(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Param('itemKey') itemKey: string,
   ): Promise<void> {
     await this.commandBus.execute(

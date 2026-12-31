@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ArchiveProjectCommand } from '../commands/archive-project/archive-project.command';
 import { ArchiveProjectHttpController } from '../commands/archive-project/archive-project.http.controller';
@@ -19,14 +20,14 @@ import { FindProjectQuery } from '../queries/find-project/find-project.query';
  * draws the project it just changed as it was.
  */
 const scope: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-1',
+  userId: testId('user-1'),
+  organizationId: testId('org-1'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
 };
 const project = ProjectEntity.createNew({
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   name: 'Client sites',
   slug: 'client-sites',
   repositories: [],

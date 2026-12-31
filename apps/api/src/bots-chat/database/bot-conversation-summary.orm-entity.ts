@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -17,10 +18,10 @@ import { BOT_SUMMARY_MAX } from '../domain/memory/bot-summary.policy';
 @Check('CHK_bot_conversation_summary_version', `"version" >= 1`)
 export class BotConversationSummaryOrmEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_conversation_summary' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_bot_conversation_summary' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: BOT_SUMMARY_MAX })
   content!: string;

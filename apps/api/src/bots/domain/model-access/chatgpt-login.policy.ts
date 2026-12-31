@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 
 /**
@@ -8,7 +9,7 @@ import { Duration, Time } from '@oppenheimer/shared/time';
 export interface ChatgptLoginFlow {
   deviceAuthId: string;
   userCode: string;
-  organizationId: string;
+  organizationId: OrganizationId;
   expiresAt: Date;
   /** The pace ChatGPT asked polls to keep, in seconds; the API holds every client to it. */
   intervalSeconds: number;
@@ -27,7 +28,7 @@ export function chatgptLoginExpiry(now: Date): Date {
 /** Whether a poll may go on with `flow`: started for this workspace, and not past its time. */
 export function isChatgptLoginOpen(
   flow: ChatgptLoginFlow,
-  organizationId: string,
+  organizationId: OrganizationId,
   now: Date,
 ): boolean {
   return flow.organizationId === organizationId && flow.expiresAt.getTime() > now.getTime();

@@ -2,7 +2,7 @@ import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { API_TOKEN_LIST_STATES } from '@oppenheimer/shared';
+import { API_TOKEN_LIST_STATES, type UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -50,7 +50,7 @@ export class FindApiTokensPageHttpController {
     code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
   })
   async find(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Query() query: FindApiTokensPageRequest,
   ): Promise<ApiTokenPageResponseDto> {
     const page = await this.queryBus.execute<FindApiTokensPageQuery, ListPage<ApiTokenEntity>>(

@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import {
   BOT_PROVIDER_CATALOG,
   type BotAttachment,
+  type BotId,
   type BotProvider,
   botTakesImages,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
@@ -31,8 +33,8 @@ export class BotPeerImagesResolver {
   ) {}
 
   async copy(
-    from: { organizationId: string; botId: string; conversationId: string },
-    to: { id: string; name: string; provider: BotProvider },
+    from: { organizationId: OrganizationId; botId: BotId; conversationId: string },
+    to: { id: BotId; name: string; provider: BotProvider },
     imageIds: readonly string[],
   ): Promise<BotPeerImagesResult> {
     const ids = [...new Set(imageIds)];
@@ -71,7 +73,7 @@ export class BotPeerImagesResolver {
   private async store(
     source: BotAttachmentEntity,
     data: Buffer,
-    toBotId: string,
+    toBotId: BotId,
   ): Promise<BotAttachment> {
     const copy = await this.attachmentStore.store({
       organizationId: source.organizationId,

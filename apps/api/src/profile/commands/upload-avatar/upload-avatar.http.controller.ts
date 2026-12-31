@@ -21,7 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
+import { AVATAR_MAX_BYTES, type UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -83,7 +83,7 @@ export class UploadAvatarHttpController {
     code: 'PROFILE_005',
   })
   async uploadAvatar(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ProfileResponseDto> {
     // `FileUploadInterceptor` has already rejected a request with no file.

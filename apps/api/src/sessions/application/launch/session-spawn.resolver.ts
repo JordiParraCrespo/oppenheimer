@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { type CreateSessionDto, createSessionSchema } from '@oppenheimer/shared';
+import {
+  type CreateSessionDto,
+  createSessionSchema,
+  type HostId,
+  type SessionId,
+} from '@oppenheimer/shared';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
@@ -64,7 +69,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     private readonly commandBus: CommandBus,
   ) {}
 
-  async spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
+  async spawn(hostId: HostId, ask: SessionSpawnMessage): Promise<{ sessionId: SessionId }> {
     const found = await this.sessions.findOneByIdForMachine(ask.parentSessionId);
     const parent = found.isSome() ? found.unwrap() : null;
     if (!parent || parent.hostId !== hostId) throw new SessionNotFoundError();
@@ -127,7 +132,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
 
   private inputFor(
     parent: WorkSessionEntity,
-    hostId: string,
+    hostId: HostId,
     ask: SessionSpawnMessage,
   ): CreateSessionDto {
     const { model, permission, effort } = parent.launch;

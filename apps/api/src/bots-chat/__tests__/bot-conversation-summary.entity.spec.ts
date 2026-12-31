@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
 import { BOT_SUMMARY_MAX } from '../domain/memory/bot-summary.policy';
 
@@ -12,8 +13,8 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
 const at = (iso: string) => new Date(iso);
 function first() {
   return BotConversationSummaryEntity.first({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     content: '  The person runs staging on devbox.  ',
     through: { id: 'm-1', createdAt: at('2026-10-15T09:00:00Z') },
   });
@@ -53,8 +54,8 @@ describe('BotConversationSummaryEntity', () => {
   it('refuses an empty summary, and cuts a long one to what the column holds', () => {
     expect(() =>
       BotConversationSummaryEntity.first({
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         content: '   ',
         through: { id: 'm-1', createdAt: at('2026-10-15T09:00:00Z') },
       }),

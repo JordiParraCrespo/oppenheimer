@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
@@ -10,7 +11,7 @@ import { GetProfileQuery } from '../get-profile.query';
 import { GetProfileQueryHandler } from '../get-profile.query-handler';
 
 const USER = UserEntity.create({
-  id: 'user-uuid',
+  id: testId('user-uuid'),
   props: {
     email: new Email({ value: 'adri@example.com' }),
     firstName: 'Adri',
@@ -40,7 +41,7 @@ describe('GetProfileQueryHandler', () => {
   });
 
   it('reads the caller’s own user record, with its picture as a URL to load', async () => {
-    await expect(handler.execute(new GetProfileQuery('user-uuid'))).resolves.toEqual({
+    await expect(handler.execute(new GetProfileQuery(testId('user-uuid')))).resolves.toEqual({
       user: USER,
       avatarUrl: 'https://cdn.test/avatars/user-uuid/a.png',
     });
@@ -52,7 +53,9 @@ describe('GetProfileQueryHandler', () => {
     // `@ApiProblemResponse` on the endpoint describing a code it never returns.
     vi.mocked(repo.findOneById).mockResolvedValue(None);
 
-    const error = await handler.execute(new GetProfileQuery('ghost')).catch((e) => e as AppError);
+    const error = await handler
+      .execute(new GetProfileQuery(testId('ghost')))
+      .catch((e) => e as AppError);
 
     expect((error as AppError).code).toBe('PROFILE_001');
   });

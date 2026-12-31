@@ -1,4 +1,5 @@
-import { DEFAULT_VOICE_SETTINGS } from '@oppenheimer/shared';
+import { DEFAULT_VOICE_SETTINGS, type OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../bots/application/model-access/turn-credentials.port';
 import { PolishModelResolver } from '../application/polish/polish-model.resolver';
@@ -10,7 +11,7 @@ import { PolishModelResolver } from '../application/polish/polish-model.resolver
  * back to the rule from before there was a choice.
  */
 
-const ORG = 'org-placeholder';
+const ORG = testId<OrganizationId>('org-placeholder');
 const NOW = new Date('2026-11-21T10:00:00Z');
 const BROUGHT = { provider: 'chatgpt' as const, credential: { apiKey: 'access-placeholder' } };
 

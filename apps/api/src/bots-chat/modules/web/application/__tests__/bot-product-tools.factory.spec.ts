@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { type Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { cpuMillisOf } from '../../../../../__tests__/cpu-time.spec-support';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import { codedReason } from '../../../../__tests__/coded-reason.spec-support';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
@@ -53,9 +54,9 @@ const PAGES: Record<string, string> = {
 };
 
 const context = (budget = new BotTurnBudget()): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,

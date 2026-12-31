@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -63,10 +64,10 @@ export class SaveBotMemoryHttpController {
   })
   async save(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: SaveBotMemoryRequest,
   ): Promise<BotMemoryFactResponseDto[]> {
-    await this.commandBus.execute<SaveBotMemoryCommand, string>(
+    await this.commandBus.execute<SaveBotMemoryCommand, BotId>(
       new SaveBotMemoryCommand({ scope, botId, save: body }),
     );
     const facts = await this.queryBus.execute<FindBotMemoryQuery, BotMemoryFactEntity[]>(

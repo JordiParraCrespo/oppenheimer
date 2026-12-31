@@ -9,6 +9,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Option } from 'oxide.ts';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../../../bots/__tests__/stored-bot.spec-support';
@@ -31,15 +32,15 @@ import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-s
 import { WakeOnPullRequestCommand } from '../wake-on-pull-request.command';
 import { WakeOnPullRequestCommandHandler } from '../wake-on-pull-request.command-handler';
 
-const owner = emptyScope('owner-1', 'org-1');
+const owner = emptyScope(testId('owner-1'), testId('org-1'));
 const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
     id: 'sub-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       resourceKind: 'pull_request',
       resourceId: null,
       pullRequest: { githubRepoId: '821374923', repository: 'acme-labs/app', number: 128 },

@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
 import { UpdateUserSettingsCommand } from './update-user-settings.command';
@@ -13,7 +13,7 @@ import { UpdateUserSettingsCommand } from './update-user-settings.command';
  */
 @CommandHandler(UpdateUserSettingsCommand)
 export class UpdateUserSettingsCommandHandler
-  implements ICommandHandler<UpdateUserSettingsCommand, AggregateID>
+  implements ICommandHandler<UpdateUserSettingsCommand, UserId>
 {
   constructor(
     @Inject(USER_SETTINGS_REPOSITORY)
@@ -21,7 +21,7 @@ export class UpdateUserSettingsCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: UpdateUserSettingsCommand): Promise<AggregateID> {
+  async execute(command: UpdateUserSettingsCommand): Promise<UserId> {
     const edited = await this.settingsRepository.edit(command.userId, (settings) =>
       settings.update(
         {

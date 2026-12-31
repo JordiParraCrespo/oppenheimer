@@ -4,6 +4,7 @@ import {
   type BotTurnFailure,
   MODEL_PROVIDER_CATALOG,
   type ModelProvider,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
@@ -14,7 +15,7 @@ import { BotProviderKeyMissingError } from '../bot-errors.factory';
 import { ChatgptCredentialResolver } from './chatgpt-credential.resolver';
 import type { TurnCredential, TurnCredentialsPort } from './turn-credentials.port';
 
-type CredentialSource = (organizationId: string, now: Date) => Promise<TurnCredential>;
+type CredentialSource = (organizationId: OrganizationId, now: Date) => Promise<TurnCredential>;
 
 /**
  * Each provider's way to the credential a turn runs on, declared once: a
@@ -54,17 +55,21 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     };
   }
 
-  forTurn(organizationId: string, provider: ModelProvider, now: Date): Promise<TurnCredential> {
+  forTurn(
+    organizationId: OrganizationId,
+    provider: ModelProvider,
+    now: Date,
+  ): Promise<TurnCredential> {
     return this.sources[provider](organizationId, now);
   }
 
-  async has(organizationId: string, provider: ModelProvider): Promise<boolean> {
+  async has(organizationId: OrganizationId, provider: ModelProvider): Promise<boolean> {
     if (!this.sealer.isConfigured()) return false;
     return (await this.credentials.findForRun(organizationId, provider)).isSome();
   }
 
   async spent(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     used: TurnCredential,
     now: Date,
@@ -77,7 +82,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
   }
 
   async keyLeftAfter(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     failure: BotTurnFailure | null | undefined,
   ): Promise<boolean> {
@@ -89,7 +94,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
   }
 
   async worked(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     used: TurnCredential,
   ): Promise<void> {
@@ -102,7 +107,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
    * sign-in, a key replaced since, or one this server can no longer open.
    */
   private async storedKey(
-    organizationId: string,
+    organizationId: OrganizationId,
     provider: ModelProvider,
     used: TurnCredential,
   ): Promise<ModelProviderCredentialEntity | null> {
@@ -112,7 +117,10 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
     return stored && this.opened(stored)?.apiKey === used.apiKey ? stored : null;
   }
 
-  private async keyFor(organizationId: string, provider: ModelProvider): Promise<TurnCredential> {
+  private async keyFor(
+    organizationId: OrganizationId,
+    provider: ModelProvider,
+  ): Promise<TurnCredential> {
     const keys = await this.credentials.findAllForRun(organizationId, provider);
     if (keys.length === 0 || !this.sealer.isConfigured()) throw new BotProviderKeyMissingError();
     const credential = this.firstOpened(keys);

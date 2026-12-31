@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { ProjectId } from '@oppenheimer/shared';
 import {
   ProjectNameReservedError,
   ProjectSlugUnavailableError,
@@ -23,14 +24,16 @@ import { CreateProjectCommand } from './create-project.command';
  * constraint answers it rather than a check-then-act here. Answers the project's id.
  */
 @CommandHandler(CreateProjectCommand)
-export class CreateProjectCommandHandler implements ICommandHandler<CreateProjectCommand, string> {
+export class CreateProjectCommandHandler
+  implements ICommandHandler<CreateProjectCommand, ProjectId>
+{
   constructor(
     @Inject(PROJECT_REPOSITORY)
     private readonly projects: ProjectRepositoryPort,
     private readonly settings: ProjectSettingsResolver,
   ) {}
 
-  async execute({ scope, input }: CreateProjectCommand): Promise<string> {
+  async execute({ scope, input }: CreateProjectCommand): Promise<ProjectId> {
     const { organizationId } = scope;
     requireOrganization(organizationId);
     if (isReservedProjectName(input.name)) {
@@ -42,7 +45,7 @@ export class CreateProjectCommandHandler implements ICommandHandler<CreateProjec
     await this.settings.assertUsableHost(scope, input.defaultHostId);
     const repositories = await this.settings.repositories(scope, input.repositories);
 
-    const id = randomUUID();
+    const id = newId<ProjectId>();
     for (const slug of projectSlugCandidates(input.name, id)) {
       const project = ProjectEntity.createNew({
         id,

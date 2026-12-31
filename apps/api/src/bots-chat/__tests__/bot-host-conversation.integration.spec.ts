@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotHostConversationOrmEntity } from '../database/bot-host-conversation.orm-entity';
@@ -34,8 +36,8 @@ describe('BotHostConversationRepository (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertBotRow(organizationId: string, userId: string): Promise<string> {
-    const id = randomUUID();
+  async function insertBotRow(organizationId: OrganizationId, userId: UserId): Promise<BotId> {
+    const id = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot (id, "organizationId", "createdByUserId", name, description, "avatarColor", provider, model)
        VALUES ($1, $2, $3, 'Ops', '', 'mint', 'glm', 'glm-5.3')`,
@@ -44,8 +46,8 @@ describe('BotHostConversationRepository (integration)', () => {
     return id;
   }
 
-  async function insertHost(userId: string): Promise<string> {
-    const id = randomUUID();
+  async function insertHost(userId: UserId): Promise<HostId> {
+    const id = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -54,7 +56,7 @@ describe('BotHostConversationRepository (integration)', () => {
     return id;
   }
 
-  let userId: string;
+  let userId: UserId;
   beforeEach(async () => {
     const organizationId = await insertOrganization(dataSource);
     userId = await insertUser(dataSource);

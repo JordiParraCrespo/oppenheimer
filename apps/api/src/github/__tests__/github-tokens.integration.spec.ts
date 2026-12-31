@@ -1,4 +1,6 @@
+import type { UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { WatchedRepositoryOrmEntity } from '../../pull-requests/database/watched-repository.orm-entity';
 import { GithubTokenOrmEntity } from '../database/github-token.orm-entity';
@@ -16,8 +18,8 @@ describe('GitHub tokens schema (integration)', () => {
   let dataSource: DataSource;
   let tokens: GithubTokenRepository;
 
-  const ANA = '33333333-3333-4333-8333-333333333333';
-  const BRUNO = '44444444-4444-4444-8444-444444444444';
+  const ANA = testId<UserId>('33333333-3333-4333-8333-333333333333');
+  const BRUNO = testId<UserId>('44444444-4444-4444-8444-444444444444');
   const ORG = '11111111-1111-4111-8111-111111111111';
 
   beforeAll(async () => {
@@ -54,7 +56,7 @@ describe('GitHub tokens schema (integration)', () => {
     await dataSource?.destroy();
   });
 
-  const token = (userId: string, label: string, repositoryIds: number[] = [7]) => ({
+  const token = (userId: UserId, label: string, repositoryIds: number[] = [7]) => ({
     userId,
     label,
     kind: 'fine_grained' as const,
@@ -75,7 +77,7 @@ describe('GitHub tokens schema (integration)', () => {
     checkedAt: new Date(),
   });
 
-  async function added(userId: string, label: string, repositoryIds?: number[]) {
+  async function added(userId: UserId, label: string, repositoryIds?: number[]) {
     const result = await tokens.insert(token(userId, label, repositoryIds));
     if (result === 'label_taken') throw new Error('label taken');
     return result.id;

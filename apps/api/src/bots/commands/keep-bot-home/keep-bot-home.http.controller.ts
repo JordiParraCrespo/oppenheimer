@@ -12,6 +12,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { NoPolicy } from '@oppenheimer/backend-authz';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId, HostId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import { rawBodyOf } from '../../../config/raw-body-parser';
@@ -60,8 +61,8 @@ export class KeepBotHomeHttpController {
     code: 'GENERIC.PAYLOAD_TOO_LARGE',
   })
   async keep(
-    @CurrentHost() hostId: string,
-    @Param('botId', ParseUUIDPipe) botId: string,
+    @CurrentHost() hostId: HostId,
+    @Param('botId', ParseUUIDPipe) botId: BotId,
     @Req() request: Request,
   ): Promise<void> {
     await this.commandBus.execute(

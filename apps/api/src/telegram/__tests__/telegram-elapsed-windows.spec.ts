@@ -1,3 +1,11 @@
+import {
+  type HostId,
+  type OrganizationId,
+  TELEGRAM_RETENTION_DAYS,
+  TELEGRAM_SENDS_PER_DAY,
+  type UserId,
+} from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { telegramAnswerResolverFake } from './telegram-collaborators.spec-support';
 import {
   telegramAccountRepositoryFake,
@@ -6,7 +14,6 @@ import {
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
-import { TELEGRAM_RETENTION_DAYS, TELEGRAM_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
@@ -30,9 +37,9 @@ import { TelegramAccountEntity } from '../domain/telegram-account.entity';
  * where the boundary falls; the SQL itself is `telegram.integration.spec.ts`.
  */
 
-const ORG = '0b3e2a1c-1111-4c5d-8e6f-70819203b4c5';
-const USER = '0b3e2a1c-2222-4c5d-8e6f-70819203b4c5';
-const HOST = '0b3e2a1c-3333-4c5d-8e6f-70819203b4c5';
+const ORG = testId<OrganizationId>('0b3e2a1c-1111-4c5d-8e6f-70819203b4c5');
+const USER = testId<UserId>('0b3e2a1c-2222-4c5d-8e6f-70819203b4c5');
+const HOST = testId<HostId>('0b3e2a1c-3333-4c5d-8e6f-70819203b4c5');
 const CHAT = '123456789';
 
 const LINKED_AT = new Date('2026-01-01T09:00:00.000Z');
@@ -143,7 +150,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
         chat: { chatId: CHAT, chatKind: 'direct', chatName: 'Marta' },
         text: 'Green since 10:12.',
         replyToId: null,
-        botId: 'bot-1',
+        botId: testId('bot-1'),
       }),
     );
     return { run, messages, device };

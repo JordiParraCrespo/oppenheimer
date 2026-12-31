@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { OnEvent } from '@nestjs/event-emitter';
+import type { OrganizationId, SessionId } from '@oppenheimer/shared';
 import { SessionAgentNotifiedDomainEvent } from '../../../../../sessions/domain/events/session-agent-notified.domain-event';
 import { SessionStateChangedDomainEvent } from '../../../../../sessions/domain/events/session-state-changed.domain-event';
 import { SessionTerminalMatchedDomainEvent } from '../../../../../sessions/domain/events/session-terminal-matched.domain-event';
@@ -83,7 +84,7 @@ export class BotSessionWakeDomainEventHandler {
    * the outbox to deliver the event again: the wakes that went through
    * queue nothing new the second time.
    */
-  private wake(organizationId: string, sessionId: string): Promise<void> {
+  private wake(organizationId: OrganizationId, sessionId: SessionId): Promise<void> {
     return this.wakeEach(
       organizationId,
       sessionId,
@@ -92,8 +93,8 @@ export class BotSessionWakeDomainEventHandler {
   }
 
   private async wakeEach(
-    organizationId: string,
-    sessionId: string,
+    organizationId: OrganizationId,
+    sessionId: SessionId,
     commandFor: (subscriptionId: string) => WakeSubscribedBotCommand | WakeOnAgentNoticeCommand,
   ): Promise<void> {
     const ids = await this.subscriptions.findIdsForSession(organizationId, sessionId);

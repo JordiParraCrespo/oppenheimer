@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type HostId,
+  type OrganizationId,
+  type UserId,
+  WHATSAPP_ACCOUNTS_MAX,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
@@ -59,8 +64,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
   let accounts: WhatsappAccountRepository;
   let messages: WhatsappMessageRepository;
   let resolver: WhatsappAnswerResolver;
-  let organizationId: string;
-  let ana: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
   let account: WhatsappAccountEntity;
 
   beforeAll(async () => {
@@ -151,8 +156,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
     account = await link(ana);
   });
 
-  async function insertOrganization(): Promise<string> {
-    const id = randomUUID();
+  async function insertOrganization(): Promise<OrganizationId> {
+    const id = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [id, `acme-${id}`],
@@ -160,8 +165,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
     return id;
   }
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -171,8 +176,8 @@ describe('deciding a WhatsApp batch (integration)', () => {
   }
 
   /** A number of `userId`'s on a host of its own, its owner confirmed. */
-  async function link(userId: string): Promise<WhatsappAccountEntity> {
-    const hostId = randomUUID();
+  async function link(userId: UserId): Promise<WhatsappAccountEntity> {
+    const hostId = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -189,7 +194,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
   /** Bots of these names, in the Employees order they are given in; answers their ids. */
   async function insertBots(
     names: readonly string[],
-    of: { organizationId?: string; userId?: string | null } = {},
+    of: { organizationId?: OrganizationId; userId?: UserId | null } = {},
   ): Promise<string[]> {
     const ids = names.map(() => randomUUID());
     await dataSource.query(

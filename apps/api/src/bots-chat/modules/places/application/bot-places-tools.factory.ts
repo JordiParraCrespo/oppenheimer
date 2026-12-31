@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '@oppenheimer/backend-core';
-import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
+import { type OrganizationId, PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
 import type { BotStepCauseCode } from '@oppenheimer/shared/schemas/bot-step-cause';
 import { calendarDayIn } from '@oppenheimer/shared/time';
 import { z } from 'zod';
@@ -135,7 +135,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
    * for the person's chat), so the call is never sent and Google never bills the workspace for it.
    */
   private async freeCallRefused(
-    organizationId: string,
+    organizationId: OrganizationId,
     sku: PlacesSku,
     timeZone: string,
     now: Date,
@@ -155,7 +155,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
    * The workspace's Google Places key (Settings → Model providers), opened for
    * one call, or null when it has none: the tools then say so and spend nothing.
    */
-  private async keyOf(organizationId: string, now: Date): Promise<TurnCredential | null> {
+  private async keyOf(organizationId: OrganizationId, now: Date): Promise<TurnCredential | null> {
     if (!(await this.credentials.has(organizationId, 'google_places'))) return null;
     return this.credentials.forTurn(organizationId, 'google_places', now);
   }

@@ -1,3 +1,5 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
+
 /**
  * What the relay calls with a runner's hello: the sessions the host holds, so
  * the control plane can reconcile against its own rows rather than replay a
@@ -16,12 +18,12 @@ export interface HostReconciliationOutcome {
 
 export interface SessionReconciliationPort {
   reconcile(
-    hostId: string,
+    hostId: HostId,
     /** The runner's process id, which with the epoch keys the entries this writes. */
     runId: string,
     /** The link's epoch: one reconciliation per link, however often it is retried. */
     epoch: number,
-    heldSessionIds: readonly string[],
+    heldSessionIds: readonly SessionId[],
   ): Promise<HostReconciliationOutcome>;
 
   /**
@@ -30,5 +32,5 @@ export interface SessionReconciliationPort {
    * lists, and sent again for one still listed well after it; one listed with
    * no stop owed is recorded running.
    */
-  settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void>;
+  settleStops(hostId: HostId, heldSessionIds: readonly SessionId[]): Promise<void>;
 }

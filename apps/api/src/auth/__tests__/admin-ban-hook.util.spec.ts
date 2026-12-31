@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command';
 import { RotateDelegatedSessionsCommandHandler } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command-handler';
 import { standingChangeOf } from '../infrastructure/admin-ban-hook.util';
@@ -43,7 +44,7 @@ describe('RotateDelegatedSessionsCommandHandler', () => {
     const delegated = { invalidateForUser: vi.fn().mockResolvedValue(undefined) };
     const handler = new RotateDelegatedSessionsCommandHandler(delegatedSessionFake(delegated));
 
-    await handler.execute(new RotateDelegatedSessionsCommand({ userId: 'user-1' }));
+    await handler.execute(new RotateDelegatedSessionsCommand({ userId: testId('user-1') }));
 
     expect(delegated.invalidateForUser).toHaveBeenCalledWith('user-1');
   });

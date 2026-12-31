@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /** A subject a trigger watches: a repository today. */
@@ -14,5 +15,5 @@ export class AutomationTriggerSubjectOrmEntity {
   subjectRef!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 }

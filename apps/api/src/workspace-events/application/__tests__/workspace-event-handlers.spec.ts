@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { automationRunRepositoryFake } from '../../../automations/__tests__/automations-ports.spec-support';
 import { AutomationRunEntity } from '../../../automations/domain/runs/automation-run.entity';
 import { AutomationRunChangesDomainEventHandler } from '../event-handlers/automation-run-changes.domain-event-handler';
@@ -20,8 +21,8 @@ describe('SessionChangesDomainEventHandler', () => {
   it("announces the session to its workspace's console", async () => {
     const events = bus();
     await new SessionChangesDomainEventHandler(events).handle({
-      aggregateId: 's-1',
-      organizationId: 'org-1',
+      aggregateId: testId('s-1'),
+      organizationId: testId('org-1'),
     });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
@@ -35,8 +36,8 @@ describe('SessionChangesDomainEventHandler', () => {
     events.publish.mockRejectedValueOnce(new Error('down'));
     await expect(
       new SessionChangesDomainEventHandler(events).handle({
-        aggregateId: 's-1',
-        organizationId: 'org-1',
+        aggregateId: testId('s-1'),
+        organizationId: testId('org-1'),
       }),
     ).rejects.toThrow('down');
   });
@@ -49,8 +50,8 @@ describe('SessionChangesDomainEventHandler', () => {
 describe('AutomationRunChangesDomainEventHandler', () => {
   const run = AutomationRunEntity.fire(
     {
-      organizationId: 'org-1',
-      automationId: 'auto-1',
+      organizationId: testId('org-1'),
+      automationId: testId('auto-1'),
       revisionId: 'rev-1',
       triggerId: null,
       cause: 'manual',
@@ -58,7 +59,7 @@ describe('AutomationRunChangesDomainEventHandler', () => {
       causeSummary: { label: 'Manual run', text: 'Started from the page', eventType: 'manual' },
       inboundEventId: null,
       scheduledFor: null,
-      requestedByUserId: 'user-1',
+      requestedByUserId: testId('user-1'),
     },
     new Date('2026-12-19T10:00:00Z'),
   );
@@ -72,7 +73,11 @@ describe('AutomationRunChangesDomainEventHandler', () => {
 
   it("announces a run's own change", async () => {
     const { events, handler } = setup(null);
-    await handler.onRun({ aggregateId: 'run-1', organizationId: 'org-1', automationId: 'auto-1' });
+    await handler.onRun({
+      aggregateId: 'run-1',
+      organizationId: testId('org-1'),
+      automationId: testId('auto-1'),
+    });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
       { type: 'automationRun.changed', id: 'run-1', automationId: 'auto-1' },
@@ -81,7 +86,7 @@ describe('AutomationRunChangesDomainEventHandler', () => {
 
   it('announces the run a changed automation session belongs to', async () => {
     const { events, handler } = setup(run);
-    await handler.onSession({ aggregateId: 's-1', origin: 'automation' });
+    await handler.onSession({ aggregateId: testId('s-1'), origin: 'automation' });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
       { type: 'automationRun.changed', id: run.id, automationId: 'auto-1' },
@@ -90,7 +95,7 @@ describe('AutomationRunChangesDomainEventHandler', () => {
 
   it("never looks up a person's session, which is no run's", async () => {
     const { runs, events, handler } = setup(run);
-    await handler.onSession({ aggregateId: 's-1', origin: 'person' });
+    await handler.onSession({ aggregateId: testId('s-1'), origin: 'person' });
     expect(runs.findOneBySessionForSystem).not.toHaveBeenCalled();
     expect(events.publish).not.toHaveBeenCalled();
   });
@@ -101,8 +106,8 @@ describe('HostChangesDomainEventHandler', () => {
   it('tells the owner a token was spent, on which machine, and that their list changed', async () => {
     const events = bus();
     await new HostChangesDomainEventHandler(events).onRegistered({
-      aggregateId: 'host-1',
-      ownerUserId: 'jordi',
+      aggregateId: testId('host-1'),
+      ownerUserId: testId('jordi'),
       pairingTokenId: 'token-1',
     });
     expect(events.publish.mock.calls).toEqual([
@@ -114,8 +119,8 @@ describe('HostChangesDomainEventHandler', () => {
   it('tells the owner a host was renamed or unpaired', async () => {
     const events = bus();
     const handler = new HostChangesDomainEventHandler(events);
-    await handler.onRenamed({ aggregateId: 'host-1', ownerUserId: 'jordi' });
-    await handler.onUnpaired({ aggregateId: 'host-2', ownerUserId: 'jordi' });
+    await handler.onRenamed({ aggregateId: testId('host-1'), ownerUserId: testId('jordi') });
+    await handler.onUnpaired({ aggregateId: testId('host-2'), ownerUserId: testId('jordi') });
     expect(events.publish.mock.calls).toEqual([
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-1' }],
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-2' }],
@@ -128,8 +133,8 @@ describe('ChannelChangesDomainEventHandler', () => {
   it('tells the owner alone that a number or an account was lost or came back', async () => {
     const events = bus();
     const handler = new ChannelChangesDomainEventHandler(events);
-    await handler.onWhatsapp({ aggregateId: 'wa-1', userId: 'jordi' });
-    await handler.onGmail({ aggregateId: 'gm-1', userId: 'jordi' });
+    await handler.onWhatsapp({ aggregateId: 'wa-1', userId: testId('jordi') });
+    await handler.onGmail({ aggregateId: 'gm-1', userId: testId('jordi') });
     expect(events.publish.mock.calls).toEqual([
       [{ userId: 'jordi' }, { type: 'whatsappAccount.changed', id: 'wa-1' }],
       [{ userId: 'jordi' }, { type: 'gmailConnection.changed', id: 'gm-1' }],
@@ -143,8 +148,8 @@ describe('BotApprovalChangesDomainEventHandler', () => {
     const events = bus();
     await new BotApprovalChangesDomainEventHandler(events).handle({
       aggregateId: 'ap-1',
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
     });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
@@ -162,8 +167,8 @@ describe('BotNoticeChangesDomainEventHandler', () => {
     const events = bus();
     await new BotNoticeChangesDomainEventHandler(events).handle({
       aggregateId: 'n-1',
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
     });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
@@ -177,7 +182,7 @@ describe('InboxMarkChangesDomainEventHandler', () => {
   it('tells the person, and only them, which occurrence moved', async () => {
     const events = bus();
     await new InboxMarkChangesDomainEventHandler(events).handle({
-      userId: 'jordi',
+      userId: testId('jordi'),
       itemKey: 'approval:ap-1',
     });
     expect(events.publish.mock.calls).toEqual([
@@ -191,7 +196,7 @@ describe('InboxReportChangesDomainEventHandler', () => {
   it("announces the report to its workspace's console", async () => {
     const events = bus();
     await new InboxReportChangesDomainEventHandler(events).handle({
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       reportId: 'r-1',
     });
     expect(events.publish.mock.calls).toEqual([
@@ -210,8 +215,8 @@ describe('ProjectChangesDomainEventHandler', () => {
     async (kind) => {
       const events = bus();
       await new ProjectChangesDomainEventHandler(events)[kind]({
-        aggregateId: 'p-1',
-        organizationId: 'org-1',
+        aggregateId: testId('p-1'),
+        organizationId: testId('org-1'),
       });
       expect(events.publish).toHaveBeenCalledWith(
         { organizationId: 'org-1' },

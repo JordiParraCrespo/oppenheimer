@@ -17,6 +17,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { Clock, Duration, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
@@ -56,7 +57,7 @@ const MAX_AGENTS = 1_000;
 /** Idle connections kept per session's port: a page's next request reuses one rather than opening a port again. */
 const MAX_SOCKETS_PER_PORT = 16;
 
-type Judged = { at: number; verdict: Promise<{ allowed: boolean; hostId?: string }> };
+type Judged = { at: number; verdict: Promise<{ allowed: boolean; hostId?: HostId }> };
 
 /**
  * Sessions' previews: an HTTP

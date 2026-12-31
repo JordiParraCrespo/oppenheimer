@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { HostEntity } from '../domain/host.entity';
 
 const NOW = new Date('2026-12-01T10:00:00Z');
 
 function host() {
   return HostEntity.create({
-    id: 'host-1',
+    id: testId('host-1'),
     props: {
-      ownerUserId: 'jordi',
+      ownerUserId: testId('jordi'),
       name: 'optimus',
       hostname: null,
       os: null,
@@ -42,8 +43,8 @@ describe('HostEntity timeline', () => {
 
   it('describes the machine as it paired', () => {
     const paired = HostEntity.register({
-      id: 'host-1',
-      ownerUserId: 'jordi',
+      id: testId('host-1'),
+      ownerUserId: testId('jordi'),
       name: 'optimus',
       publicKey: 'a'.repeat(44),
       publicKeyFingerprint: 'f'.repeat(64),

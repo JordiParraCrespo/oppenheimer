@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { SessionId } from '@oppenheimer/shared';
 
 export class SetSessionVisibilityCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly sessionId: string;
+  readonly sessionId: SessionId;
   readonly hidden: boolean;
 
   constructor(props: CommandProps<SetSessionVisibilityCommand>) {

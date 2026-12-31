@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   WHATSAPP_VOICE_NOTE_OPENING,
   whatsappMessageRowIdOf,
@@ -16,9 +18,9 @@ const ACCOUNT = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5';
 const ROW = '0b3e2a1c-7777-4c5d-8e6f-70819203b4c5';
 const OTHER_CONVERSATION = '0b3e2a1c-8888-4c5d-8e6f-70819203b4c5';
 const props = {
-  organizationId: 'org',
-  botId: 'bot',
-  requestedByUserId: 'user',
+  organizationId: testId<OrganizationId>('org'),
+  botId: testId<BotId>('bot'),
+  requestedByUserId: testId<UserId>('user'),
   provider: 'anthropic' as const,
   model: 'claude',
   effort: null,

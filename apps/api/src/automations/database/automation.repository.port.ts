@@ -1,5 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { AutomationListStatus } from '@oppenheimer/shared';
+import type {
+  AutomationListStatus,
+  BotId,
+  HostId,
+  OrganizationId,
+  ProjectId,
+} from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import type { AutomationEntity } from '../domain/automation.entity';
@@ -55,7 +61,7 @@ export interface AutomationRepositoryPort {
    * Unbounded on purpose, like the three `…ForSystem` lists below: a person sets
    * each automation up by hand, and 10,000 of them read in well under a second.
    */
-  findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]>;
+  findRoutinesOfBot(scope: AccessScope, botId: BotId): Promise<AutomationEntity[]>;
 
   /** One page of the live automations the caller can reach, oldest first. */
   page(
@@ -92,12 +98,12 @@ export interface AutomationRepositoryPort {
    */
   findWatchedSubjects(
     source: string,
-    only?: { organizationId: string; subjectRef: string },
+    only?: { organizationId: OrganizationId; subjectRef: string },
   ): Promise<WatchedSubject[]>;
 
   /** Live automations whose triggers watch this subject for this event type. */
   findEventCandidates(
-    organizationId: string,
+    organizationId: OrganizationId,
     source: string,
     eventType: string,
     subjectRef: string,
@@ -125,16 +131,19 @@ export interface AutomationRepositoryPort {
   ): Promise<AutomationRunEntity[]>;
 
   /** Live automations that run on a host, unscoped: the host's own lifecycle is asking. */
-  findLiveOnHostForSystem(hostId: string): Promise<AutomationEntity[]>;
+  findLiveOnHostForSystem(hostId: HostId): Promise<AutomationEntity[]>;
 
   /** Live automations in a workspace's project, unscoped. */
   findLiveInProjectForSystem(
-    organizationId: string,
-    projectId: string,
+    organizationId: OrganizationId,
+    projectId: ProjectId,
   ): Promise<AutomationEntity[]>;
 
   /** A bot's live routines, unscoped: the loss of its Slack app is asking. */
-  findRoutinesOfBotForSystem(organizationId: string, botId: string): Promise<AutomationEntity[]>;
+  findRoutinesOfBotForSystem(
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<AutomationEntity[]>;
 
   /**
    * Write a system change (a pause) against the version it was loaded at.
@@ -144,5 +153,5 @@ export interface AutomationRepositoryPort {
   saveForSystem(entity: AutomationEntity): Promise<void>;
 
   /** Account erasure: every automation of a workspace, with its runs. */
-  eraseWorkspace(organizationId: string): Promise<void>;
+  eraseWorkspace(organizationId: OrganizationId): Promise<void>;
 }

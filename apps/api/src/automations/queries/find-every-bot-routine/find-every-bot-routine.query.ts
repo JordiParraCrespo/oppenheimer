@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 
 /**
  * Every live routine of one bot, for the bot's own chat tools: the runs that
@@ -8,9 +9,9 @@ import { QueryBase } from '@oppenheimer/backend-ddd';
  */
 export class FindEveryBotRoutineQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
 
-  constructor(props: { scope: AccessScope; botId: string }) {
+  constructor(props: { scope: AccessScope; botId: BotId }) {
     super();
     this.scope = props.scope;
     this.botId = props.botId;

@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import { SessionCloudRunEntity } from '../../domain/cloud/session-cloud-run.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -12,14 +13,14 @@ import { SessionLoaderResolver } from '../session-loader.resolver';
  * `SESSIONS_039` before anything is sent anywhere; a host session passes.
  */
 
-const SCOPE = emptyScope('user-1', 'org-acme');
+const SCOPE = emptyScope(testId('user-1'), testId('org-acme'));
 
 const cloud = WorkSessionEntity.requestCloud({
-  id: 'cloud-1',
+  id: testId('cloud-1'),
   cloudRun: SessionCloudRunEntity.launched(
     {
-      organizationId: 'org-acme',
-      sessionId: 'cloud-1',
+      organizationId: testId('org-acme'),
+      sessionId: testId('cloud-1'),
       provider: 'cursor',
       externalId: 'bc-cloud-1',
       url: null,
@@ -28,18 +29,18 @@ const cloud = WorkSessionEntity.requestCloud({
     },
     new Date(),
   ),
-  organizationId: 'org-acme',
-  projectId: 'project-1',
-  createdByUserId: 'user-1',
+  organizationId: testId('org-acme'),
+  projectId: testId('project-1'),
+  createdByUserId: testId('user-1'),
   slug: 'bold-otter-3f9a7k',
   agent: 'cursor',
 });
 
 const host = WorkSessionEntity.request({
-  organizationId: 'org-acme',
-  projectId: 'project-1',
-  createdByUserId: 'user-1',
-  hostId: 'host-1',
+  organizationId: testId('org-acme'),
+  projectId: testId('project-1'),
+  createdByUserId: testId('user-1'),
+  hostId: testId('host-1'),
   slug: 'calm-heron-2b8c1d',
   agent: 'claude-code',
 });

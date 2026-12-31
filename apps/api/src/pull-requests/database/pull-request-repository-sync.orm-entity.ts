@@ -1,5 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { GITHUB_REFUSALS } from '@oppenheimer/shared';
+import { GITHUB_REFUSALS, type OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -24,7 +24,7 @@ import type { PendingPull } from '../domain/pull-request-sync.policy';
 @Check('CHK_pull_request_repository_sync_refusal', `refusal IN (${sqlList(GITHUB_REFUSALS)})`)
 export class PullRequestRepositorySyncOrmEntity {
   @PrimaryColumn({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** GitHub's own id. A bigint, which the driver exchanges as a string. */
   @PrimaryColumn({ type: 'bigint' })

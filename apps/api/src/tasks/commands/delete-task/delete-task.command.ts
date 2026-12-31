@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { TaskId } from '@oppenheimer/shared';
 import type { PlanActor } from '../../domain/plan-change.types';
 
 export class DeleteTaskCommand extends CommandBase {
@@ -8,7 +9,7 @@ export class DeleteTaskCommand extends CommandBase {
   readonly actor: PlanActor;
   /** The version the caller read (`If-Match`); null deletes whatever is there. */
   readonly expectedVersion: number | null;
-  readonly taskId: string;
+  readonly taskId: TaskId;
 
   constructor(props: CommandProps<DeleteTaskCommand>) {
     super(props);

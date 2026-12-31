@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
+import { hostIdSchema } from './ids.js';
 import { SHORT_LIST_CURSOR_MAX } from './pagination.schema.js';
 import {
   codingAgentSchema,
@@ -8,7 +9,6 @@ import {
   gitRefSchema,
   installationIdSchema,
 } from './primitives.js';
-import { uuidSchema } from './scalars.js';
 
 /**
  * A project is a **saved scope a person creates**: the repositories its
@@ -67,7 +67,7 @@ const projectFields = {
   name: displayNameSchema,
   repositories: projectRepositoriesSchema,
   /** A host the caller can use. Null clears it. A suggestion, never a grant. */
-  defaultHostId: uuidSchema.nullable(),
+  defaultHostId: hostIdSchema.nullable(),
   /** An agent from the catalog. Null clears it. */
   defaultAgent: codingAgentSchema.nullable(),
 };

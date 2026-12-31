@@ -1,5 +1,6 @@
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { FlagConfigurationChangedDomainEventHandler } from '../application/event-handlers/flag-configuration-changed.domain-event-handler';
 import { FlagConfigurationChangedDomainEvent } from '../domain/events/flag-configuration-changed.domain-event';
 import { flagChangeRepositoryFake, flagSnapshotFake } from './feature-flags-ports.spec-support';
@@ -43,7 +44,7 @@ describe('FlagConfigurationChangedDomainEventHandler', () => {
       subjectType: 'flag',
       subjectKey: 'api_token_creation',
       action: 'toggled',
-      actorId: 'admin-1',
+      actorId: testId('admin-1'),
       comment: null,
       before: null,
       after: null,

@@ -3,7 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, VersionConflictException } from '@oppenheimer/backend-ddd';
-import type { AutomationListStatus } from '@oppenheimer/shared';
+import type {
+  AutomationId,
+  AutomationListStatus,
+  BotId,
+  HostId,
+  OrganizationId,
+  ProjectId,
+} from '@oppenheimer/shared';
 import {
   isExternalTriggerSource,
   TRIGGER_SOURCES,
@@ -213,7 +220,7 @@ export class AutomationRepository
     };
   }
 
-  async findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]> {
+  async findRoutinesOfBot(scope: AccessScope, botId: BotId): Promise<AutomationEntity[]> {
     // IDX_automation_bot.
     const query = this.live(scope).andWhere('automation.botId = :botId', { botId });
     return this.assemble(this.dataSource.manager, await query.getMany());
@@ -275,7 +282,7 @@ export class AutomationRepository
     return this.one(record);
   }
 
-  async findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>> {
+  async findOneByIdForSystem(id: AutomationId): Promise<Option<AutomationEntity>> {
     return this.one(await this.repository.findOneBy({ id }));
   }
 
@@ -287,7 +294,7 @@ export class AutomationRepository
   }
 
   async findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>> {
-    const [run]: { automationId: string; revisionId: string }[] = await this.repository.query(
+    const [run]: { automationId: AutomationId; revisionId: string }[] = await this.repository.query(
       `SELECT "automationId", "revisionId" FROM "automation_run"
         WHERE "id" = $1 AND "outcome" = 'pending' AND "claimedAt" IS NOT NULL`,
       [runId],
@@ -299,12 +306,12 @@ export class AutomationRepository
 
   async findWatchedSubjects(
     source: string,
-    only?: { organizationId: string; subjectRef: string },
+    only?: { organizationId: OrganizationId; subjectRef: string },
   ): Promise<WatchedSubject[]> {
     // IDX_automation_trigger_subject_lookup serves the one-subject read.
     const narrowed = only ? ` AND subject."organizationId" = $3 AND subject."subjectRef" = $4` : '';
     const rows: {
-      organizationId: string;
+      organizationId: OrganizationId;
       subjectRef: string;
       triggerId: string;
       filter: unknown;
@@ -342,7 +349,7 @@ export class AutomationRepository
   }
 
   async findEventCandidates(
-    organizationId: string,
+    organizationId: OrganizationId,
     source: string,
     eventType: string,
     subjectRef: string,
@@ -473,7 +480,7 @@ export class AutomationRepository
     });
   }
 
-  async findLiveOnHostForSystem(hostId: string): Promise<AutomationEntity[]> {
+  async findLiveOnHostForSystem(hostId: HostId): Promise<AutomationEntity[]> {
     const records = await this.repository
       .createQueryBuilder('automation')
       .innerJoin(
@@ -488,8 +495,8 @@ export class AutomationRepository
   }
 
   async findLiveInProjectForSystem(
-    organizationId: string,
-    projectId: string,
+    organizationId: OrganizationId,
+    projectId: ProjectId,
   ): Promise<AutomationEntity[]> {
     // IDX_automation_project ("organizationId", "projectId").
     const records = await this.repository
@@ -502,8 +509,8 @@ export class AutomationRepository
   }
 
   async findRoutinesOfBotForSystem(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
   ): Promise<AutomationEntity[]> {
     // IDX_automation_bot.
     const records = await this.repository
@@ -516,7 +523,7 @@ export class AutomationRepository
     return this.assemble(this.dataSource.manager, records);
   }
 
-  async eraseWorkspace(organizationId: string): Promise<void> {
+  async eraseWorkspace(organizationId: OrganizationId): Promise<void> {
     // Runs, revisions and triggers cascade with their automation.
     await this.repository.delete({ organizationId });
   }

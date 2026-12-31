@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   pullRequestRepositoryFake,
   pullRequestSyncJobsFake,
@@ -12,7 +13,7 @@ const NOW = new Date('2026-12-30T10:00:00Z');
 function setup() {
   const pulls = pullRequestRepositoryFake({
     claimDue: async () =>
-      [1, 2, 3].map((githubRepoId) => ({ organizationId: 'org-1', githubRepoId })),
+      [1, 2, 3].map((githubRepoId) => ({ organizationId: testId('org-1'), githubRepoId })),
   });
   const jobs = pullRequestSyncJobsFake({ reconcile: async () => undefined });
   const run = () =>

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { Logger } from '@nestjs/common';
 import type { WebSocket } from 'ws';
+import { testId } from '../../__tests__/ids.spec-support';
 import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import type { AttachmentSink } from '../../links/application/link-registry.port';
 import { DesktopAttachment } from '../infrastructure/desktop-attachment.util';
@@ -26,7 +27,7 @@ async function toldOf(code: string, detail?: string): Promise<unknown> {
   });
   const socket = new BrowserSocket();
   const desktop = new DesktopAttachment(socket as unknown as WebSocket, link, {
-    authorize: async () => ({ allowed: true, hostId: 'host-1' }),
+    authorize: async () => ({ allowed: true, hostId: testId('host-1') }),
     everyMs: 60_000,
     logger: new Logger('test'),
   });

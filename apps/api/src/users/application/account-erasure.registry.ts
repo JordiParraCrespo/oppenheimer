@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import {
   ACCOUNT_ERASURE_STEPS,
   type AccountErasurePort,
@@ -29,13 +30,13 @@ export class AccountErasureRegistry {
   }
 
   /** Throws `USER_004` when a row in a workspace that stays names the account. */
-  async assertErasable(userId: string): Promise<void> {
+  async assertErasable(userId: UserId): Promise<void> {
     for (const hold of this.holds) {
       if (await hold.holdsAccount(userId)) throw new UserHeldElsewhereError();
     }
   }
 
-  async eraseFor(userId: string): Promise<void> {
+  async eraseFor(userId: UserId): Promise<void> {
     for (const step of ACCOUNT_ERASURE_STEPS) {
       for (const contribution of this.contributions) {
         if (contribution.step === step) await contribution.eraseFor(userId);

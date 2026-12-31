@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { DeleteAutomationCommand } from '../commands/delete-automation/delete-automation.command';
 import { DeleteAutomationCommandHandler } from '../commands/delete-automation/delete-automation.command-handler';
 import { sessionAutomation } from './automation-rows.spec-support';
@@ -11,7 +12,7 @@ import { automationRepositoryFake } from './automations-ports.spec-support';
  * What breaks this: a delete that lost to an edit reported as done, so the automation goes
  * on firing after the person was told it is gone. Synthetic data.
  */
-const scope = emptyScope('user-1', 'org-1');
+const scope = emptyScope(testId('user-1'), testId('org-1'));
 const NOW = new Date('2026-12-30T10:00:00Z');
 
 function setup(outcome: 'saved' | 'conflict', found = true) {

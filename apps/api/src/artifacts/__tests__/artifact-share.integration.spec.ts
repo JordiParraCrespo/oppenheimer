@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { ArtifactMapper } from '../database/artifact.mapper';
@@ -18,7 +19,7 @@ import { ArtifactEntity } from '../domain/artifact.entity';
 describe('Artifact share (integration)', () => {
   let dataSource: DataSource;
   let artifacts: ArtifactRepository;
-  let organizationId: string;
+  let organizationId: OrganizationId;
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -40,7 +41,7 @@ describe('Artifact share (integration)', () => {
   });
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -48,7 +49,7 @@ describe('Artifact share (integration)', () => {
   });
 
   async function published(): Promise<ArtifactEntity> {
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Ledger')`,
       [botId, organizationId],

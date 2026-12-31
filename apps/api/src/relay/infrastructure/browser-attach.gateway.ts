@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatImageDataMessage,
@@ -27,7 +28,7 @@ type AttachClosedReason = Extract<AttachServerMessage, { type: 'closed' }>['reas
  * attachment is open.
  */
 export type AttachVerdict =
-  | { allowed: true; hostId: string }
+  | { allowed: true; hostId: HostId }
   | { allowed: false; reason: AttachClosedReason; code: number };
 
 import type { WebSocket } from 'ws';

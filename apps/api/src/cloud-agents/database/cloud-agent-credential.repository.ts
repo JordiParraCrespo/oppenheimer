@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import type { CloudAgentProviderId } from '@oppenheimer/shared';
+import type { CloudAgentProviderId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import { CloudAgentResource } from '../cloud-agents.resource';
@@ -32,8 +32,8 @@ export class CloudAgentCredentialRepository
   }
 
   async findFor(
-    organizationId: string,
-    userId: string,
+    organizationId: OrganizationId,
+    userId: UserId,
     provider: CloudAgentProviderId,
   ): Promise<Option<CloudAgentCredentialEntity>> {
     const record = await this.repository.findOne({ where: { organizationId, userId, provider } });

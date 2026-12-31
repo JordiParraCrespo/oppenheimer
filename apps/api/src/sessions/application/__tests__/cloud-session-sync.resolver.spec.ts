@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import type { SessionId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { cloudRunsFake } from '../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../cloud-agents/domain/cloud-agents.errors';
@@ -20,12 +22,12 @@ import { CloudSessionSyncResolver } from '../cloud/cloud-session-sync.resolver';
 const NOW = new Date('2026-10-27T12:00:00Z');
 
 function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'running') {
-  const id = `session-${minutesAgo}-${status}`;
+  const id = testId<SessionId>(`session-${minutesAgo}-${status}`);
   return WorkSessionEntity.requestCloud({
     id,
     cloudRun: SessionCloudRunEntity.launched(
       {
-        organizationId: 'org-acme',
+        organizationId: testId('org-acme'),
         sessionId: id,
         provider: 'cursor',
         externalId: `bc-${id}`,
@@ -35,9 +37,9 @@ function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'runn
       },
       Time.fromDate(NOW).subtract(Duration.minutes(minutesAgo)).toDate(),
     ),
-    organizationId: 'org-acme',
-    projectId: 'project-1',
-    createdByUserId: 'launcher',
+    organizationId: testId('org-acme'),
+    projectId: testId('project-1'),
+    createdByUserId: testId('launcher'),
     slug: mintSessionSlug(),
     agent: 'cursor',
   });

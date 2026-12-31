@@ -23,7 +23,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import { BOT_IMAGE_MAX_BYTES, type BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -86,7 +86,7 @@ export class UploadBotAttachmentHttpController {
   })
   async upload(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<BotAttachmentResponseDto> {
     // `BotAttachmentInterceptor` has already refused a request with no file.

@@ -73,6 +73,7 @@ export class SlackLineResolver {
    */
   async namesOf(
     account: SlackAccountEntity,
+    // allow(raw-id): Slack’s ids of the people a line names.
     userIds: readonly string[],
   ): Promise<Map<string, string>> {
     const names = new Map<string, string>();

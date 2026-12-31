@@ -1,4 +1,4 @@
-import type { SynthesisProvider } from '@oppenheimer/shared';
+import type { OrganizationId, SynthesisProvider } from '@oppenheimer/shared';
 
 /** The model and voice the workspace chose for this provider; null is the provider's default. */
 export interface SynthesisChoice {
@@ -22,7 +22,7 @@ export interface SynthesisChoice {
  */
 export interface Synthesizer<A = unknown> {
   readonly id: SynthesisProvider;
-  availableFor(organizationId: string): Promise<boolean>;
-  grantFor(organizationId: string, now: Date): Promise<A>;
+  availableFor(organizationId: OrganizationId): Promise<boolean>;
+  grantFor(organizationId: OrganizationId, now: Date): Promise<A>;
   synthesize(text: string, access: A, choice: SynthesisChoice): Promise<Buffer>;
 }

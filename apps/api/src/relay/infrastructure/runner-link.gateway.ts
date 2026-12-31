@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppError, Clock, loggedError } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import {
   helloSchema,
   knownCapabilities,
@@ -144,7 +145,7 @@ export class RunnerLinkGateway {
       refuseUpgrade(socket, 401, 'a runner presents its boot assertion as a bearer');
       return;
     }
-    let hostId: string;
+    let hostId: HostId;
     let unpaired: boolean;
     try {
       ({ hostId, unpaired } = await this.assertions.verify(bearer));
@@ -179,7 +180,7 @@ export class RunnerLinkGateway {
     this.server.handleUpgrade(request, socket, head, (ws) => this.accept(ws, hostId, address));
   }
 
-  private accept(ws: WebSocket, hostId: string, address: string | null): void {
+  private accept(ws: WebSocket, hostId: HostId, address: string | null): void {
     const timer = setTimeout(
       () => ws.close(RUNNER_LINK_CLOSE_CODES.HELLO_TIMEOUT, 'hello expected'),
       HELLO_TIMEOUT_MS,
@@ -233,7 +234,7 @@ export class RunnerLinkGateway {
 
   private async open(
     ws: WebSocket,
-    hostId: string,
+    hostId: HostId,
     hello: ReturnType<typeof helloSchema.parse>,
     address: string | null,
   ): Promise<void> {

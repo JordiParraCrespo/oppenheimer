@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
@@ -43,9 +44,9 @@ describe('DeleteRoleCommandHandler', () => {
       service.execute(
         new DeleteRoleCommand({
           roleId: 'role-1',
-          actorId: 'actor-1',
+          actorId: testId('actor-1'),
           actorRole: 'admin',
-          organizationId: 'org-1',
+          organizationId: testId('org-1'),
         }),
       ),
     ).rejects.toMatchObject({ code });

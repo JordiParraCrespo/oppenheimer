@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   AUTOMATION_RUNS_PER_HOUR_MAX,
+  type AutomationId,
   CLOUD_AGENT_IDS,
   type CreateAutomationDto,
   createAutomationSchema,
@@ -69,6 +70,7 @@ const createInput = z.object({
     ),
   project_id: z
     .uuid()
+    .brand<'ProjectId'>()
     .describe(promptText('routines/tools-automation-write.automations-create-project-id')),
   agent: z
     .enum([...CODING_AGENT_IDS, ...CLOUD_AGENT_IDS])
@@ -86,6 +88,7 @@ const createInput = z.object({
     .describe(promptText('routines/tools-automation-write.automations-create-place')),
   host_id: z
     .uuid()
+    .brand<'HostId'>()
     .optional()
     .describe(promptText('routines/tools-automation-write.automations-create-host-id')),
   repositories: z
@@ -168,14 +171,14 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
       },
       run: async (call, context) => {
         const input = await this.planned(call, context);
-        const id = await this.commandBus.execute<CreateAutomationCommand, AggregateID>(
+        const id = await this.commandBus.execute<CreateAutomationCommand, AutomationId>(
           new CreateAutomationCommand({ scope: context.owner, input }),
         );
         const { automation } = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(
-          new FindAutomationQuery({ scope: context.owner, automationId: String(id) }),
+          new FindAutomationQuery({ scope: context.owner, automationId: id }),
         );
         return promptText('routines/tools-automation-write.automations-create-saved', {
-          id: String(id),
+          id,
           name: automation.name,
           state: describeState(automation),
           agent: call.agent,
@@ -197,6 +200,7 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
       input: z.object({
         automation_id: z
           .uuid()
+          .brand<'AutomationId'>()
           .describe(promptText('routines/tools-automation-write.automations-run-automation-id')),
       }),
       // A run of an automation at full permission is a card of its own under Ask and Auto.
@@ -229,7 +233,7 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
   }
 
   /** One of the workspace's session automations; a routine, or none, is refused by id. */
-  private async sessionAutomation(automationId: string, context: BotToolCallContext) {
+  private async sessionAutomation(automationId: AutomationId, context: BotToolCallContext) {
     const refusal = (cause?: unknown) =>
       new BotToolRefusal(
         promptText('routines/tools-automation-write.automations-run-not-one', { id: automationId }),

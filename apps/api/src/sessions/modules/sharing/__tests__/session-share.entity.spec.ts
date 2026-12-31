@@ -1,5 +1,7 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { SessionShareEntity, type SessionShareSettings } from '../domain/session-share.entity';
 
 /**
@@ -8,13 +10,17 @@ import { SessionShareEntity, type SessionShareSettings } from '../domain/session
  */
 
 const NOW = new Date('2026-10-13T12:00:00Z');
-const ALICE = { userId: 'u-alice', email: 'Alice@Example.com', emailVerified: true };
+const ALICE = {
+  userId: testId<UserId>('u-alice'),
+  email: 'Alice@Example.com',
+  emailVerified: true,
+};
 
 function share(settings: Partial<SessionShareSettings> = {}) {
   return SessionShareEntity.share({
-    organizationId: 'org-1',
-    sessionId: 'session-1',
-    sharedByUserId: 'u-owner',
+    organizationId: testId('org-1'),
+    sessionId: testId('session-1'),
+    sharedByUserId: testId('u-owner'),
     settings: { audience: 'link', access: 'read', lifetime: '24h', ...settings },
     now: NOW,
   });

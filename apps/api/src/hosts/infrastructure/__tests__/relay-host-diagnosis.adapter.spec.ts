@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+import { testId } from '../../../__tests__/ids.spec-support';
 import 'reflect-metadata';
 import { hostDiagnoseSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +11,7 @@ import {
   RelayHostDiagnosisAdapter,
 } from '../relay-host-diagnosis.adapter';
 
-const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
+const HOST = testId<HostId>('d0c6e4f2-3041-4c5d-8e6f-70819203b4c5');
 
 function harness(capabilities: RunnerCapability[]) {
   const link = runnerLinkFake({

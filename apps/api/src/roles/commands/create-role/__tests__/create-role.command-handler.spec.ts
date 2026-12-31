@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
@@ -31,7 +32,7 @@ describe('CreateRoleCommandHandler', () => {
         name: 'editor',
         description: 'Can edit articles',
         permissions: [{ action: 'update', subject: 'Article' }],
-        organizationId: 'organization-1',
+        organizationId: testId('organization-1'),
       }),
     );
 
@@ -55,8 +56,8 @@ describe('CreateRoleCommandHandler', () => {
         new CreateRoleCommand({
           name: 'escalator',
           permissions: [{ action: 'manage', subject: 'all' }],
-          actorId: 'user-1',
-          organizationId: 'organization-1',
+          actorId: testId('user-1'),
+          organizationId: testId('organization-1'),
         }),
       ),
     ).rejects.toMatchObject({ code: RoleErrors.PERMISSION_NOT_GRANTABLE.code });
@@ -88,7 +89,7 @@ describe('CreateRoleCommandHandler', () => {
         new CreateRoleCommand({
           name: 'editor',
           permissions: [],
-          organizationId: 'organization-1',
+          organizationId: testId('organization-1'),
         }),
       ),
     ).rejects.toMatchObject({ code: RoleErrors.NAME_TAKEN.code });
@@ -105,7 +106,7 @@ describe('CreateRoleCommandHandler', () => {
           new CreateRoleCommand({
             name: 'editor',
             permissions: [],
-            actorId: 'user-1',
+            actorId: testId('user-1'),
             organizationId,
           }),
         ),
@@ -119,7 +120,7 @@ describe('CreateRoleCommandHandler', () => {
         new CreateRoleCommand({
           name: 'auditor',
           permissions: [],
-          actorId: 'user-1',
+          actorId: testId('user-1'),
           actorRole: 'admin',
           organizationId: null,
           global: true,
@@ -146,7 +147,7 @@ describe('CreateRoleCommandHandler', () => {
           new CreateRoleCommand({
             name: 'auditor',
             permissions: [],
-            actorId: 'user-1',
+            actorId: testId('user-1'),
             organizationId: null,
             global: true,
           }),
@@ -160,7 +161,7 @@ describe('CreateRoleCommandHandler', () => {
         new CreateRoleCommand({
           name: 'editor',
           permissions: [],
-          organizationId: 'organization-1',
+          organizationId: testId('organization-1'),
           global: true,
         }),
       );

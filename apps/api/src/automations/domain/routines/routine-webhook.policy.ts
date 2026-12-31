@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   WEBHOOK_BODY_KEPT_CHARS,
   WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
@@ -112,10 +113,10 @@ export const SIGNATURE_REPLAY_TTL_SECONDS = 2 * WEBHOOK_SIGNATURE_TOLERANCE_SECO
  * `verifyWebhookSignature` checked, never parsed again from the header.
  */
 export function signatureReplayParts(
-  automationId: string,
+  automationId: AutomationId,
   timestamp: string,
   rawBody: Buffer,
-): [automationId: string, timestamp: string, bodyDigest: string] {
+): [automationId: AutomationId, timestamp: string, bodyDigest: string] {
   return [automationId, timestamp, createHash('sha256').update(rawBody).digest('hex')];
 }
 

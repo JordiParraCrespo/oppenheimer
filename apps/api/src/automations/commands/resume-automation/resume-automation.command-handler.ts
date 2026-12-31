@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Clock, requireFound } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AutomationId } from '@oppenheimer/shared';
 import {
   AutomationNotFoundError,
   AutomationVersionConflictError,
@@ -18,7 +18,7 @@ import { ResumeAutomationCommand } from './resume-automation.command';
  */
 @CommandHandler(ResumeAutomationCommand)
 export class ResumeAutomationCommandHandler
-  implements ICommandHandler<ResumeAutomationCommand, AggregateID>
+  implements ICommandHandler<ResumeAutomationCommand, AutomationId>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -27,7 +27,7 @@ export class ResumeAutomationCommandHandler
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: ResumeAutomationCommand): Promise<AggregateID> {
+  async execute(command: ResumeAutomationCommand): Promise<AutomationId> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
       AutomationNotFoundError,

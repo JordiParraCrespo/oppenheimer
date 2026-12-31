@@ -11,6 +11,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import type { BotId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { rawBodyOf } from '../../../config/raw-body-parser';
@@ -36,7 +37,7 @@ export class ReceiveSlackEventHttpController {
   @ApiExcludeEndpoint()
   async receive(
     @Req() request: Request,
-    @Query('bot', ParseUUIDPipe) botId: string,
+    @Query('bot', ParseUUIDPipe) botId: BotId,
     @Headers('x-slack-request-timestamp') timestamp: string | undefined,
     @Headers('x-slack-signature') signature: string | undefined,
   ): Promise<ReceivedSlackEvent> {

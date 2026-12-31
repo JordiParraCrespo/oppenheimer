@@ -1,5 +1,5 @@
 import type { Paginated, RepositoryPort } from '@oppenheimer/backend-ddd';
-import type { Role } from '@oppenheimer/shared';
+import type { Role, UserId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { UserEntity } from '../domain/user.entity';
 
@@ -21,7 +21,7 @@ export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'sa
    * current, and what it leaves alone stays as any other writer left it; when it
    * throws, nothing is written. `None` when there is no such account.
    */
-  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
+  edit(id: UserId, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }

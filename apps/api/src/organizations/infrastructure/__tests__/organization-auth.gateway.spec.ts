@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { APIError } from 'better-auth/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 
 const api = vi.hoisted(() => ({
   createOrganization: vi.fn(),
@@ -64,7 +65,7 @@ describe('OrganizationAuthGateway', () => {
 
   it('updates an organization', async () => {
     api.updateOrganization.mockResolvedValue(orgRecord);
-    await gateway.update(headers, 'org1', { name: 'Acme 2' });
+    await gateway.update(headers, testId('org1'), { name: 'Acme 2' });
     expect(api.updateOrganization).toHaveBeenCalledWith(
       expect.objectContaining({
         body: { data: { name: 'Acme 2' }, organizationId: 'org1' },
@@ -74,7 +75,7 @@ describe('OrganizationAuthGateway', () => {
 
   it('deletes an organization', async () => {
     api.deleteOrganization.mockResolvedValue(orgRecord);
-    const result = await gateway.delete(headers, 'org1');
+    const result = await gateway.delete(headers, testId('org1'));
     expect(result.id).toBe('org1');
     expect(api.deleteOrganization).toHaveBeenCalledWith(
       expect.objectContaining({ body: { organizationId: 'org1' } }),
@@ -84,24 +85,24 @@ describe('OrganizationAuthGateway', () => {
   describe('setActive', () => {
     it('maps the organization when Better Auth returns one', async () => {
       api.setActiveOrganization.mockResolvedValue(orgRecord);
-      expect((await gateway.setActive(headers, 'org1'))?.id).toBe('org1');
+      expect((await gateway.setActive(headers, testId('org1')))?.id).toBe('org1');
     });
 
     it('returns null when Better Auth returns a falsy result (cleared active org)', async () => {
       api.setActiveOrganization.mockResolvedValue(null);
-      expect(await gateway.setActive(headers, 'org1')).toBeNull();
+      expect(await gateway.setActive(headers, testId('org1'))).toBeNull();
     });
   });
 
   describe('getFull', () => {
     it('maps a full organization', async () => {
       api.getFullOrganization.mockResolvedValue({ ...orgRecord, members: [memberRecord] });
-      expect((await gateway.getFull(headers, 'org1'))?.members).toHaveLength(1);
+      expect((await gateway.getFull(headers, testId('org1')))?.members).toHaveLength(1);
     });
 
     it('returns null when no organization is found', async () => {
       api.getFullOrganization.mockResolvedValue(null);
-      expect(await gateway.getFull(headers, 'org1')).toBeNull();
+      expect(await gateway.getFull(headers, testId('org1'))).toBeNull();
     });
   });
 
@@ -153,7 +154,11 @@ describe('OrganizationAuthGateway', () => {
 
   it('adds a member forwarding role and teamId', async () => {
     api.addMember.mockResolvedValue({ ...memberRecord, role: 'member' });
-    await gateway.addMember(headers, 'org1', { userId: 'u1', role: 'member', teamId: 'team1' });
+    await gateway.addMember(headers, testId('org1'), {
+      userId: testId('u1'),
+      role: 'member',
+      teamId: 'team1',
+    });
     expect(api.addMember).toHaveBeenCalledWith(
       expect.objectContaining({
         body: { userId: 'u1', role: 'member', organizationId: 'org1', teamId: 'team1' },
@@ -163,7 +168,7 @@ describe('OrganizationAuthGateway', () => {
 
   it('removes a member unwrapping the `{ member }` envelope', async () => {
     api.removeMember.mockResolvedValue({ member: memberRecord });
-    const result = await gateway.removeMember(headers, 'org1', 'm1');
+    const result = await gateway.removeMember(headers, testId('org1'), 'm1');
     expect(result.id).toBe('m1');
     expect(api.removeMember).toHaveBeenCalledWith(
       expect.objectContaining({ body: { memberIdOrEmail: 'm1', organizationId: 'org1' } }),
@@ -172,7 +177,7 @@ describe('OrganizationAuthGateway', () => {
 
   it('updates a member role', async () => {
     api.updateMemberRole.mockResolvedValue(memberRecord);
-    await gateway.updateMemberRole(headers, 'org1', 'm1', 'admin');
+    await gateway.updateMemberRole(headers, testId('org1'), 'm1', 'admin');
     expect(api.updateMemberRole).toHaveBeenCalledWith(
       expect.objectContaining({
         body: { memberId: 'm1', role: 'admin', organizationId: 'org1' },
@@ -191,7 +196,7 @@ describe('OrganizationAuthGateway', () => {
 
   it('leaves the named organization as the caller', async () => {
     api.leaveOrganization.mockResolvedValue(memberRecord);
-    await gateway.leave(headers, 'org1');
+    await gateway.leave(headers, testId('org1'));
     const [[call]] = api.leaveOrganization.mock.calls;
     expect(call.body).toEqual({ organizationId: 'org1' });
     expect(call.headers.get('cookie')).toBe('session=abc');

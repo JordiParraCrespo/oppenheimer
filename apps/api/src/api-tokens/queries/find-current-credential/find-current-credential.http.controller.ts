@@ -2,6 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -40,7 +41,7 @@ export class FindCurrentCredentialHttpController {
   @ApiResponse({ status: 200, type: CurrentCredentialResponseDto })
   async current(
     @Req() request: ScopedRequest,
-    @CurrentUser() user: { id: string; email: string; role?: string },
+    @CurrentUser() user: { id: UserId; email: string; role?: string },
     @CurrentScope() scope: ScopeContext | null,
   ): Promise<CurrentCredentialResponseDto> {
     const credential = personalCredentialOf(scope);

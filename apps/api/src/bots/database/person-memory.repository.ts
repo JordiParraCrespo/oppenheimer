@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
 import type { PersonAbout } from '../domain/bot.types';
 import { PersonMemoryMapper } from './person-memory.mapper';
@@ -19,14 +20,14 @@ export class PersonMemoryRepository implements PersonMemoryRepositoryPort {
     private readonly mapper: PersonMemoryMapper,
   ) {}
 
-  async find(organizationId: string, userId: string): Promise<PersonAbout> {
+  async find(organizationId: OrganizationId, userId: UserId): Promise<PersonAbout> {
     const record = await this.repository.findOneBy({ organizationId, userId });
     return record
       ? this.mapper.toDomain(record)
       : { organizationId, userId, about: '', updatedAt: null };
   }
 
-  async put(organizationId: string, userId: string, about: string): Promise<PersonAbout> {
+  async put(organizationId: OrganizationId, userId: UserId, about: string): Promise<PersonAbout> {
     const [record]: PersonMemoryOrmEntity[] = await this.repository.query(
       `INSERT INTO person_memory ("organizationId", "userId", about)
        VALUES ($1, $2, $3)

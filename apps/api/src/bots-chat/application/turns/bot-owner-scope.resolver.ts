@@ -4,6 +4,7 @@ import {
   SCOPE_RESOLVER,
   type ScopeResolverPort,
 } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
 import type { BotOwnerScopePort } from './bot-owner-scope.port';
@@ -23,7 +24,10 @@ export class BotOwnerScopeResolver implements BotOwnerScopePort {
     @Inject(WORKSPACE_LOOKUP) private readonly workspaces: WorkspaceLookupPort,
   ) {}
 
-  async resolve(organizationId: string, ownerUserId: string | null): Promise<AccessScope | null> {
+  async resolve(
+    organizationId: OrganizationId,
+    ownerUserId: UserId | null,
+  ): Promise<AccessScope | null> {
     if (!ownerUserId) return null;
     if (!(await this.workspaces.isMember(organizationId, ownerUserId))) return null;
     return this.scopes.resolve({

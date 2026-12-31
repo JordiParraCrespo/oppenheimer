@@ -2,6 +2,7 @@ import { type AccessScope, applyAccessScope } from '@oppenheimer/backend-authz';
 import { expectAbility } from '@oppenheimer/backend-authz/testing';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { SessionResource } from '../sessions.resource';
 
@@ -17,8 +18,8 @@ import { SessionResource } from '../sessions.resource';
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    userId: 'member-1',
-    organizationId: 'org-acme',
+    userId: testId('member-1'),
+    organizationId: testId('org-acme'),
     teamIds: [],
     grants: new Map(),
     bypass: false,
@@ -62,7 +63,7 @@ describe('session row scoping (SQL)', () => {
   it('does not narrow to the caller who created the session', () => {
     // Deliberate: a session is the workspace's work, not the author's. If this ever
     // became `own`, a teammate could not open a terminal on a session they can see.
-    expect(whereClausesFor(scope({ userId: 'someone-else' }))).toEqual([
+    expect(whereClausesFor(scope({ userId: testId('someone-else') }))).toEqual([
       'session.organizationId = :authzOrganizationId',
     ]);
   });

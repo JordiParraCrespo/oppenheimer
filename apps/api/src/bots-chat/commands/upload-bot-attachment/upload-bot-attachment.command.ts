@@ -1,9 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 
 export class UploadBotAttachmentCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly file: Buffer;
   /** The file's name as the browser gave it; only shown. */
   readonly name: string;

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import type { ProjectId } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { ProjectErrors } from '../../projects/domain/projects.errors';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
@@ -23,7 +24,7 @@ export class ProjectRepositoriesResolver {
    * is not found, the same refusal for each, so the answer never says
    * whether the id exists elsewhere.
    */
-  async githubRepoIdsOf(scope: AccessScope, projectId: string): Promise<Set<string>> {
+  async githubRepoIdsOf(scope: AccessScope, projectId: ProjectId): Promise<Set<string>> {
     const found = await this.projects.findOneById(scope, projectId);
     if (found.isNone()) {
       throw new AppError(ProjectErrors.NOT_FOUND, { detail: `No project with id ${projectId}` });

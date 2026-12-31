@@ -11,6 +11,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { NoPolicy } from '@oppenheimer/backend-authz';
 import { ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { HostId } from '@oppenheimer/shared';
 import { SESSION_FILE_MEDIA_TYPES } from '@oppenheimer/shared/protocol';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import type { ParkedFile } from '../../../links/application/parked-file.port';
@@ -52,7 +53,7 @@ export class CollectSessionImageHttpController {
   })
   @ApiProblemResponse({ status: 404, description: 'No image is waiting', code: 'HOSTS_007' })
   async collect(
-    @CurrentHost() hostId: string,
+    @CurrentHost() hostId: HostId,
     @Param('commandId', ParseUUIDPipe) commandId: string,
   ): Promise<StreamableFile> {
     const image = await this.commandBus.execute<CollectSessionImageCommand, ParkedFile>(

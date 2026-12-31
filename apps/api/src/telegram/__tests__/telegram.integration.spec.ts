@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
+  TELEGRAM_ACCOUNTS_MAX,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
@@ -32,12 +38,12 @@ describe('telegram (integration)', () => {
   let dataSource: DataSource;
   let accounts: TelegramAccountRepository;
   let messages: TelegramMessageRepository;
-  let organizationId: string;
-  let ana: string;
-  let ben: string;
-  let hostId: string;
+  let organizationId: OrganizationId;
+  let ana: UserId;
+  let ben: UserId;
+  let hostId: HostId;
 
-  const scopeOf = (user: string, bypass = false): AccessScope => ({
+  const scopeOf = (user: UserId, bypass = false): AccessScope => ({
     userId: user,
     organizationId,
     teamIds: [],
@@ -69,8 +75,8 @@ describe('telegram (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -78,8 +84,8 @@ describe('telegram (integration)', () => {
     return id;
   }
 
-  async function insertHost(owner: string): Promise<string> {
-    const id = randomUUID();
+  async function insertHost(owner: string): Promise<HostId> {
+    const id = newId<HostId>();
     await dataSource.query(
       `INSERT INTO "host" ("id", "ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, $2, 'devbox', 'key', $3)`,
@@ -89,7 +95,7 @@ describe('telegram (integration)', () => {
   }
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -99,7 +105,7 @@ describe('telegram (integration)', () => {
     hostId = await insertHost(ana);
   });
 
-  const telegramBot = (userId: string, host = hostId) =>
+  const telegramBot = (userId: UserId, host = hostId) =>
     TelegramAccountEntity.link({ organizationId, userId, hostId: host, label: 'Shop' });
 
   function message(
@@ -160,7 +166,7 @@ describe('telegram (integration)', () => {
     // A full person takes no room from anyone else.
     expect(await accounts.insert(telegramBot(ben), 2)).toBe('inserted');
     // Nor do those of one workspace take room in another.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
       [organizationId, `other-${organizationId.slice(0, 8)}`],
@@ -301,7 +307,7 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
@@ -338,7 +344,7 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
@@ -397,7 +403,7 @@ describe('telegram (integration)', () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine, TELEGRAM_ACCOUNTS_MAX);
     const ref = { organizationId, accountId: mine.id };
-    const botId = randomUUID();
+    const botId = newId<BotId>();
     await dataSource.query(
       `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
       [botId, organizationId],
@@ -562,7 +568,10 @@ describe('telegram (integration)', () => {
       }
 
       /** The same Telegram bot, asked for from a workspace that does not hold it. */
-      const elsewhere = (ref: { accountId: string }) => ({ ...ref, organizationId: randomUUID() });
+      const elsewhere = (ref: { accountId: string }) => ({
+        ...ref,
+        organizationId: newId<OrganizationId>(),
+      });
 
       it('keeps the highest ids past the cap, a batch at a time, in that account alone', async () => {
         const { mine, other, ref } = await twoAccounts();
@@ -787,7 +796,7 @@ describe('telegram (integration)', () => {
     expect(await wroteIn(ref, stranger)).toBe(true);
     expect(await wroteIn(ref, '999')).toBe(true);
     expect(await wroteIn({ organizationId, accountId: theirs.id }, '999')).toBe(false);
-    expect(await wroteIn({ organizationId: randomUUID(), accountId: mine.id }, '999')).toBe(false);
+    expect(await wroteIn({ organizationId: newId(), accountId: mine.id }, '999')).toBe(false);
   });
 
   // What breaks this: a reply that quotes a message of another chat, or of

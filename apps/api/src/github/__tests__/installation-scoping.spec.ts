@@ -5,6 +5,7 @@ import {
   SYSTEM_ROLE_PERMISSIONS,
 } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { InstallationResource } from '../github.resource';
 
@@ -22,8 +23,8 @@ import { InstallationResource } from '../github.resource';
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    userId: 'ana',
-    organizationId: 'org-acme',
+    userId: testId('ana'),
+    organizationId: testId('org-acme'),
     teamIds: [],
     grants: new Map(),
     bypass: false,

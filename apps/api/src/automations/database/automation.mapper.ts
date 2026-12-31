@@ -15,6 +15,13 @@ import type { AutomationRevisionOrmEntity } from './automation-revision.orm-enti
 import { AutomationTriggerMapper } from './automation-trigger.mapper';
 import type { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
 
+/** The id its kind of automation runs on. */
+function held<Id extends string>(id: Id | null, what: string): Id {
+  // allow(plain-error): the table's CHECK holds the column each kind needs, so no stored row gets here
+  if (id === null) throw new Error(`An automation has no ${what}`);
+  return id;
+}
+
 /**
  * The automation aggregate between its rows: the automation, its current
  * revision and its triggers (`AutomationTriggerMapper`). Stored json is
@@ -71,7 +78,7 @@ export class AutomationMapper {
     if (record.runTarget === 'bot') {
       return {
         kind: 'bot',
-        botId: String(record.botId),
+        botId: held(record.botId, 'bot'),
         credentialScopes: Array.isArray(record.credentialScopes)
           ? knownScopes(record.credentialScopes)
           : null,
@@ -90,7 +97,7 @@ export class AutomationMapper {
       : [];
     return {
       kind: 'session',
-      projectId: String(record.projectId),
+      projectId: held(record.projectId, 'project'),
       revision: {
         kind: 'session',
         ...common,

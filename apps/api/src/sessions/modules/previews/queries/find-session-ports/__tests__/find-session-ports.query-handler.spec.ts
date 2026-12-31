@@ -1,5 +1,7 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
 import { workSessionRepositoryFake } from '../../../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../../../application/session-loader.resolver';
@@ -20,8 +22,8 @@ import { FindSessionPortsQueryHandler } from '../find-session-ports.query-handle
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -35,10 +37,10 @@ describe('FindSessionPortsQueryHandler', () => {
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });

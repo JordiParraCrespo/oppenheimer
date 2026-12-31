@@ -1,6 +1,7 @@
 import {
   type BotAttachment,
   type BotChannelOrigin,
+  type BotId,
   type BotTurnLane,
   type BotTurnOrigin,
   isChannelOrigin,
@@ -243,7 +244,7 @@ export const ANSWERS_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
  * turn's.
  */
 export function waitingCardNoticeOf(
-  turn: { id: string; botId: string },
+  turn: { id: string; botId: BotId },
   waiting: {
     approval: { turnId: string } | null;
     form: { turnId: string } | null;
@@ -323,7 +324,7 @@ export function releasedHeldReplies(
 /** A channel conversation's start in a chat, and the bot it is with. */
 export interface ChannelConversationStart {
   id: string;
-  botId: string;
+  botId: BotId;
   /**
    * The message it starts at, in the chat's order, as text: Telegram's id or
    * `whatsapp_message.seq`, either of which passes a JavaScript number.
@@ -346,7 +347,7 @@ export function channelConversationFor(
   latest: ChannelConversationStart | null,
   startsAt: string,
   messageId: string,
-  botId: string,
+  botId: BotId,
 ): { use: string } | { start: string } {
   const current = latest && BigInt(latest.startsAt) >= BigInt(startsAt) ? latest : null;
   if (current?.botId === botId) return { use: current.id };

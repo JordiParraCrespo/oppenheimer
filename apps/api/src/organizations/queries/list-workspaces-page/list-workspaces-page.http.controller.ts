@@ -2,6 +2,7 @@ import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common'
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -50,7 +51,7 @@ export class ListWorkspacesPageHttpController {
   })
   async find(
     @Req() request: TenantRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Query() query: ListPageRequestDto,
   ): Promise<WorkspacePageResponseDto> {
     const page = await this.queryBus.execute<ListWorkspacesPageQuery, ListPage<Workspace>>(

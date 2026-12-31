@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import { storedBot } from '../../../__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
@@ -11,13 +13,13 @@ import { KeepBotHomeCommandHandler } from '../keep-bot-home.command-handler';
  * Who may keep a bot's home: its home host alone. Any other host writing it
  * would replace the home the bot moves with.
  */
-const botId = randomUUID();
+const botId = newId<BotId>();
 
 function setup() {
   const bots = {
     findForHomeHost: vi.fn<BotRepositoryPort['findForHomeHost']>(async (hostId, id) =>
       hostId === 'host-1' && id === botId
-        ? Some(storedBot({ id: botId, homeHostId: 'host-1' }))
+        ? Some(storedBot({ id: botId, homeHostId: testId('host-1') }))
         : None,
     ),
   } satisfies Pick<BotRepositoryPort, 'findForHomeHost'>;
@@ -34,7 +36,7 @@ describe('keeping a bot’s home off its host', () => {
     const { bundles, handler } = setup();
 
     await handler.execute(
-      new KeepBotHomeCommand({ hostId: 'host-1', botId, bundle: Buffer.from('history') }),
+      new KeepBotHomeCommand({ hostId: testId('host-1'), botId, bundle: Buffer.from('history') }),
     );
 
     expect(bundles.keep).toHaveBeenCalledWith(botId, Buffer.from('history'));
@@ -45,7 +47,7 @@ describe('keeping a bot’s home off its host', () => {
 
     await expect(
       handler.execute(
-        new KeepBotHomeCommand({ hostId: 'host-2', botId, bundle: Buffer.from('x') }),
+        new KeepBotHomeCommand({ hostId: testId('host-2'), botId, bundle: Buffer.from('x') }),
       ),
     ).rejects.toMatchObject({ code: 'BOTS_001' });
     expect(bundles.keep).not.toHaveBeenCalled();

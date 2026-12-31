@@ -1,6 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError, Duration, FakeClock, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../__tests__/ids.spec-support';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
 import { SlackLineResolver } from '../application/slack-line.resolver';
@@ -27,14 +29,14 @@ import {
  */
 const NOW = Time.fromDate(new Date('2026-12-01T12:00:00.000Z'));
 const clock = new FakeClock(NOW);
-const scope = emptyScope('ana', 'org-1');
+const scope = emptyScope(testId('ana'), testId('org-1'));
 const IDENTITY = { teamId: 'T1', teamName: 'Acme', botUserId: 'U1', botName: 'juno' };
 
 const app = () =>
   SlackAccountEntity.connect({
-    organizationId: 'org-1',
-    userId: 'ana',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    userId: testId('ana'),
+    botId: testId('bot-1'),
     identity: IDENTITY,
     sealedBotToken: Buffer.from('token'),
     sealedSigningSecret: Buffer.from('secret'),
@@ -74,7 +76,12 @@ describe('the date of a Slack app’s change', () => {
       queryBusFake(async () => undefined),
       clock,
     ).execute(
-      new ConnectSlackCommand({ scope, botId: 'bot-1', botToken: 'xoxb-2', signingSecret: 's2' }),
+      new ConnectSlackCommand({
+        scope,
+        botId: testId('bot-1'),
+        botToken: 'xoxb-2',
+        signingSecret: 's2',
+      }),
     );
 
     expect(held.sealedBotToken.toString()).toBe('xoxb-2');
@@ -94,7 +101,12 @@ describe('the date of a Slack app’s change', () => {
       queryBusFake(async () => undefined),
       clock,
     ).execute(
-      new ConnectSlackCommand({ scope, botId: 'bot-1', botToken: 'xoxb-1', signingSecret: 's1' }),
+      new ConnectSlackCommand({
+        scope,
+        botId: testId('bot-1'),
+        botToken: 'xoxb-1',
+        signingSecret: 's1',
+      }),
     );
     expect(accounts.put).toHaveBeenCalledWith(expect.objectContaining({ id, botId: 'bot-1' }));
   });
@@ -118,9 +130,9 @@ describe('the date of a Slack app’s change', () => {
     ['in ours when Slack gives none', undefined, SlackErrors.TOKEN_REFUSED.message],
   ])('is when Slack refused its token, said %s', async (_, detail, statusReason) => {
     const about = {
-      organizationId: 'org-1',
+      organizationId: testId<OrganizationId>('org-1'),
       chatId: 'C1:1700000000.000100',
-      botId: 'bot-1',
+      botId: testId<BotId>('bot-1'),
     };
     const [replied, reacted] = [app(), app()];
     const slack = slackWebApiFake({ post: refusing(detail), react: refusing(detail) });

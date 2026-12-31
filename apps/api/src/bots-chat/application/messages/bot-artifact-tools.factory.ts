@@ -8,6 +8,8 @@ import {
   ARTIFACT_TITLE_MAX,
   ARTIFACTS_PER_TURN,
   ARTIFACTS_PER_WORKSPACE_MAX,
+  type BotId,
+  type OrganizationId,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
 import {
@@ -212,7 +214,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
   /** One of the bot's own artifacts; another bot's, and one gone, refused as none. */
   private async ownArtifact(
     artifactId: string,
-    context: { organizationId: string; botId: string },
+    context: { organizationId: OrganizationId; botId: BotId },
   ): Promise<ArtifactEntity> {
     const artifact = await this.queryBus
       .execute<FindArtifactQuery, ArtifactEntity>(

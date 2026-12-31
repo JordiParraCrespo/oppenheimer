@@ -1,5 +1,5 @@
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
-import type { InboxReportStatus } from '@oppenheimer/shared';
+import type { InboxReportStatus, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { InboxReportEntity } from '../domain/inbox-report.entity';
 
@@ -8,7 +8,7 @@ export interface InboxReportRepositoryPort {
   insert(report: InboxReportEntity): Promise<void>;
 
   /** One report of the workspace; another workspace's is not found. */
-  findOne(organizationId: string, id: string): Promise<Option<InboxReportEntity>>;
+  findOne(organizationId: OrganizationId, id: string): Promise<Option<InboxReportEntity>>;
 
   /**
    * One page of the workspace's reports in `status`, the newest first, at
@@ -16,7 +16,7 @@ export interface InboxReportRepositoryPort {
    * after it starts, null on the last.
    */
   findPage(
-    organizationId: string,
+    organizationId: OrganizationId,
     status: InboxReportStatus,
     limit: number,
     after?: KeysetCursor,

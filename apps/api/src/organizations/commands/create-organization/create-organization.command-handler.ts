@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { loggedError, loggedStack } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
 import type { OrganizationAnnouncementsPort } from '../../application/organization-announcements.port';
 import { OrganizationCreatedDomainEvent } from '../../domain/events/organization-created.domain-event';
@@ -32,7 +32,7 @@ const DEFAULT_WORKSPACE = 'General';
  */
 @CommandHandler(CreateOrganizationCommand)
 export class CreateOrganizationCommandHandler
-  implements ICommandHandler<CreateOrganizationCommand, AggregateID>
+  implements ICommandHandler<CreateOrganizationCommand, OrganizationId>
 {
   private readonly logger = new Logger(CreateOrganizationCommandHandler.name);
 
@@ -46,7 +46,7 @@ export class CreateOrganizationCommandHandler
     private readonly announcements: OrganizationAnnouncementsPort,
   ) {}
 
-  async execute({ headers, input, creatorId }: CreateOrganizationCommand): Promise<AggregateID> {
+  async execute({ headers, input, creatorId }: CreateOrganizationCommand): Promise<OrganizationId> {
     const slug = input.slug ?? OrganizationSlug.derive(input.name).value;
     const create = () => this.organizations.create(headers, { ...input, slug });
 
@@ -61,8 +61,8 @@ export class CreateOrganizationCommandHandler
 
   private async provisionDefaultWorkspace(
     headers: IncomingHttpHeaders,
-    organizationId: string,
-    creatorId: string,
+    organizationId: OrganizationId,
+    creatorId: UserId,
   ): Promise<void> {
     try {
       const workspace = await this.workspaces.create(headers, {
@@ -81,7 +81,7 @@ export class CreateOrganizationCommandHandler
   }
 
   /** Announce the organization, so it gets its Unassigned project. */
-  private async announce(organizationId: string, creatorId: string): Promise<void> {
+  private async announce(organizationId: OrganizationId, creatorId: UserId): Promise<void> {
     try {
       await this.announcements.announce(
         new OrganizationCreatedDomainEvent({

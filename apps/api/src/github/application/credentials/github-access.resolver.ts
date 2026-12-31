@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { Clock, Duration, Time } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
@@ -146,7 +147,7 @@ export class GithubAccessResolver {
    * the caller's {@link InstallationAddress} already says.
    */
   async writeCredential(
-    userId: string,
+    userId: UserId,
     _repository: InstallationAddress,
   ): Promise<GithubCredential> {
     const actor = await this.userGrants.actorFor(userId);

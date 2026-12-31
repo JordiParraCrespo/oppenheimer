@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
@@ -16,8 +17,8 @@ import { StartReviewSessionCommandHandler } from '../start-review-session.comman
  * module's, covered there.
  */
 const SCOPE: AccessScope = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId('user-1'),
+  organizationId: testId('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -56,9 +57,9 @@ function setup(fromFork = false) {
     handler.execute(
       new StartReviewSessionCommand({
         scope: SCOPE,
-        userId: 'user-1',
+        userId: testId('user-1'),
         address: ADDRESS,
-        hostId: 'host-1',
+        hostId: testId('host-1'),
         idempotencyKey: key,
       }),
     );

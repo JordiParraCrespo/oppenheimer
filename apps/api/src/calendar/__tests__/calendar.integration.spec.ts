@@ -1,7 +1,12 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { systemClock } from '@oppenheimer/backend-core';
-import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import {
+  GOOGLE_CALENDAR_ACCOUNTS_MAX,
+  type OrganizationId,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GoogleCalendarReadResolver } from '../application/google-calendar-read.resolver';
@@ -40,10 +45,10 @@ describe('calendar (integration)', () => {
   let dataSource: DataSource;
   let events: CalendarEventRepository;
   let connections: CalendarConnectionRepository;
-  let organizationId: string;
-  let userId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
 
-  const scopeOf = (user: string): AccessScope => ({
+  const scopeOf = (user: UserId): AccessScope => ({
     userId: user,
     organizationId,
     teamIds: [],
@@ -74,8 +79,8 @@ describe('calendar (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function insertUser(): Promise<string> {
-    const id = randomUUID();
+  async function insertUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName") VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
       [id, `${id}@example.com`],
@@ -84,7 +89,7 @@ describe('calendar (integration)', () => {
   }
 
   beforeEach(async () => {
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [organizationId, `acme-${organizationId.slice(0, 8)}`],
@@ -335,7 +340,7 @@ describe('calendar (integration)', () => {
     const other = await insertUser();
     expect(await connections.insert(calendar('sub-a', 0, other), 1)).toBe('inserted');
     // Nor does the person in another workspace.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Other', $2)`,
       [organizationId, `other-${organizationId.slice(0, 8)}`],

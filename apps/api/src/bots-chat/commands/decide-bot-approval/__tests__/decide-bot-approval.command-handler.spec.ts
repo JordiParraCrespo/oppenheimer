@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type {
+  BotApprovalDecision,
+  BotStreamEvent,
+  OrganizationId,
+  Scope,
+} from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
@@ -27,9 +32,10 @@ import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-
  * conditional write, or arrives on a card already decided, is `BOTS_016` and
  * announces nothing. The race is the integration suite's.
  */
+const ORG = newId<OrganizationId>();
 const scope: AccessScope = {
-  userId: randomUUID(),
-  organizationId: randomUUID(),
+  userId: newId(),
+  organizationId: ORG,
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -47,7 +53,7 @@ function setup(
   } = {},
 ) {
   const bot = BotEntity.createNew({
-    organizationId: scope.organizationId as string,
+    organizationId: ORG,
     createdByUserId: scope.userId,
     name: 'Glm Bot',
     description: '',

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import type { HostId } from '@oppenheimer/shared';
 import { HOST_PREFERENCE_NAMES, type HostSettingsSetMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -28,7 +29,7 @@ export class RelayHostSettingsAdapter implements HostSettingsPort {
   ) {}
 
   async set(
-    hostId: string,
+    hostId: HostId,
     change: HostSettingsChange,
     options: { preferences?: boolean } = {},
   ): Promise<HostSettingsOutcome> {

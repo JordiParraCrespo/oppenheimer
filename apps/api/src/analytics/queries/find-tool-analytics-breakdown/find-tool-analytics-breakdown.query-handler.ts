@@ -27,7 +27,7 @@ export class FindToolAnalyticsBreakdownQueryHandler
     requireTenant(scope);
     const { from, to, timeZone, page, limit } = request;
     const { report } = await this.sources.read({
-      organizationId: scope.organizationId as string,
+      organizationId: scope.organizationId,
       userId: scope.userId,
       from,
       to,

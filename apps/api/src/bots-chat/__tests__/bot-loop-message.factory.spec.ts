@@ -1,3 +1,4 @@
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { loopSourceKey } from '../domain/follow-ups/bot-loop.policy';
 import {
@@ -19,8 +20,8 @@ const SET_AT = new Date('2026-11-03T09:00:00Z');
 function loop(intervalMinutes: number | null): BotLoopEntity {
   return BotLoopEntity.set(
     {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'check the deploy',
       intervalMinutes,
@@ -36,9 +37,9 @@ describe('loopRunTurn', () => {
     const fixed = loop(5);
     const { turn, opening } = loopRunTurn(
       {
-        organizationId: 'org-1',
-        botId: 'bot-1',
-        requestedByUserId: 'user-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
+        requestedByUserId: testId('user-1'),
         provider: 'glm',
         model: 'glm-5.3',
         effort: null,

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { AutomationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
@@ -48,10 +50,10 @@ const LIMITS = {
   diskFloorBytes: 0,
 };
 
-function firedRun(automationId: string, now: Date): AutomationRunEntity {
+function firedRun(automationId: AutomationId, now: Date): AutomationRunEntity {
   return AutomationRunEntity.fire(
     {
-      organizationId: 'org-1',
+      organizationId: testId('org-1'),
       automationId,
       revisionId: 'revision-3',
       triggerId: null,
@@ -60,7 +62,7 @@ function firedRun(automationId: string, now: Date): AutomationRunEntity {
       causeSummary: { label: 'Nightly', text: '', eventType: 'manual' },
       inboundEventId: null,
       scheduledFor: null,
-      requestedByUserId: 'user-1',
+      requestedByUserId: testId('user-1'),
     },
     now,
   );
@@ -90,7 +92,7 @@ describe('reserving an automation run’s slot', () => {
     const automation = sessionAutomation({
       target: {
         kind: 'session',
-        projectId: 'project-1',
+        projectId: testId('project-1'),
         revision: { ...sessionRevision(), place: 'cursor', hostId: null, agent: 'cursor' },
       },
     });
@@ -98,7 +100,7 @@ describe('reserving an automation run’s slot', () => {
     const decision = await target.decide({
       run: firedRun(automation.id, now),
       automation,
-      scope: emptyScope('user-1', 'org-1'),
+      scope: emptyScope(testId('user-1'), testId('org-1')),
       limits: LIMITS,
       event: null,
       now,
@@ -122,8 +124,8 @@ describe('reserving an automation run’s slot', () => {
       const claimed = sessionAutomation({
         target: {
           kind: 'session',
-          projectId: 'project-1',
-          revision: { ...sessionRevision(), place, hostId: 'host-1', agent: 'claude-code' },
+          projectId: testId('project-1'),
+          revision: { ...sessionRevision(), place, hostId: testId('host-1'), agent: 'claude-code' },
         },
       });
       const now = new Date();
@@ -138,7 +140,7 @@ describe('reserving an automation run’s slot', () => {
         target.recover({
           run: firedRun(claimed.id, now),
           automation: claimed,
-          scope: emptyScope('user-1', 'org-1'),
+          scope: emptyScope(testId('user-1'), testId('org-1')),
           limits: LIMITS,
           event: null,
           now,

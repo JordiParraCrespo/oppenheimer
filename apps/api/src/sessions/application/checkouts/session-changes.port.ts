@@ -1,3 +1,4 @@
+import type { HostId, SessionId } from '@oppenheimer/shared';
 import type { SessionChangesMessage, SessionChangesScope } from '@oppenheimer/shared/protocol';
 
 /** One checkout's changes, as its runner read them. */
@@ -23,8 +24,8 @@ export type SessionChangesOutcome =
  */
 export interface SessionChangesPort {
   read(
-    hostId: string,
-    sessionId: string,
+    hostId: HostId,
+    sessionId: SessionId,
     scope: SessionChangesScope,
   ): Promise<SessionChangesOutcome>;
 }

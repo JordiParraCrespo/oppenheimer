@@ -1,17 +1,18 @@
+import type { HostId, OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 
 /** A file (an image, a PDF, text) waiting for its host to pull it. */
 export interface ParkedFile {
-  hostId: string;
-  sessionId: string;
+  hostId: HostId;
+  sessionId: SessionId;
   mediaType: SessionFileMediaType;
   data: Buffer;
 }
 
 /** Whose upload a staged file is: only its uploader, in that workspace, can name it. */
 export interface StagedFileOwner {
-  organizationId: string;
-  userId: string;
+  organizationId: OrganizationId;
+  userId: UserId;
 }
 
 /** A file uploaded for a session that does not exist yet. */
@@ -59,12 +60,12 @@ export interface ParkedFilePort {
   claim(
     ids: readonly string[],
     owner: StagedFileOwner,
-    target: { hostId: string; sessionId: string },
+    target: { hostId: HostId; sessionId: SessionId },
   ): Promise<ClaimedFile[] | undefined>;
   /**
    * Hand a file over **once**, and only to the host it was parked for. A
    * host asking for another host's file gets nothing, and the file stays
    * for its own.
    */
-  collect(imageId: string, hostId: string): Promise<ParkedFile | undefined>;
+  collect(imageId: string, hostId: HostId): Promise<ParkedFile | undefined>;
 }

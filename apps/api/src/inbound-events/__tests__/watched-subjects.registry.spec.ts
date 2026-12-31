@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { WatchedSubjectsPort } from '../application/watched-subjects.port';
 import { WatchedSubjectsRegistry } from '../application/watched-subjects.registry';
 import { InboundEventsModule } from '../inbound-events.module';
@@ -11,7 +13,7 @@ import { InboundEventsModule } from '../inbound-events.module';
  * which drops messages in silence, and a question losing the one subject it names.
  */
 describe('WatchedSubjectsRegistry', () => {
-  const only = { organizationId: 'org-1', subjectRef: 'app-1:C1' };
+  const only = { organizationId: testId<OrganizationId>('org-1'), subjectRef: 'app-1:C1' };
   const subject = { ...only, filters: [null], tracked: [] };
 
   it('passes the question to the contributed reader as it was asked', async () => {

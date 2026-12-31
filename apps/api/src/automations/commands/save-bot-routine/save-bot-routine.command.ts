@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { Scope, TriggerInputDto } from '@oppenheimer/shared';
+import type { BotId, Scope, TriggerInputDto } from '@oppenheimer/shared';
 
 /** What a routine save changes; a create needs the name, the prompt and a trigger. */
 export interface BotRoutineChanges {
@@ -18,7 +18,7 @@ export interface BotRoutineChanges {
  */
 export class SaveBotRoutineCommand extends CommandBase {
   readonly scope: AccessScope;
-  readonly botId: string;
+  readonly botId: BotId;
   readonly routineId: string | null;
   readonly changes: BotRoutineChanges;
   /** The saving credential's scopes; null for a browser session. Its runs get no more. */

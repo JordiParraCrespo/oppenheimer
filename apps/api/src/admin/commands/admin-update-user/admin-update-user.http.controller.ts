@@ -11,7 +11,7 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -49,10 +49,10 @@ export class AdminUpdateUserHttpController {
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   async updateUser(
     @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: UserId,
     @Body() body: AdminUpdateUserRequest,
   ): Promise<AdminUserResponseDto> {
-    await this.commandBus.execute<AdminUpdateUserCommand, AggregateID>(
+    await this.commandBus.execute<AdminUpdateUserCommand, UserId>(
       new AdminUpdateUserCommand({ headers: req.headers, userId: id, data: body }),
     );
     return this.queryBus.execute<GetUserQuery, AdminUserResponseDto>(

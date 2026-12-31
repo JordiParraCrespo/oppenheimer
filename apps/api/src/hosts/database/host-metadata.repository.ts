@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
+import type { HostId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { inventoryChanges } from '../domain/inventory/host-inventory.policy';
@@ -39,7 +40,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
     private readonly outbox: OutboxService,
   ) {}
 
-  async findForHosts(hostIds: readonly string[]): Promise<Map<string, HostMetadata>> {
+  async findForHosts(hostIds: readonly HostId[]): Promise<Map<string, HostMetadata>> {
     const found = new Map<string, HostMetadata>();
     if (hostIds.length === 0) return found;
     const ids = [...hostIds];
@@ -91,7 +92,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
    * unknown host yields no row to insert, nothing is written, and `RETURNING`
    * comes back empty.
    */
-  async recordVitalsIfPaired(hostId: string, report: VitalsReport, at: Date): Promise<boolean> {
+  async recordVitalsIfPaired(hostId: HostId, report: VitalsReport, at: Date): Promise<boolean> {
     // A new link: the last heartbeat of the one before is about to be written over,
     // and it is how long the host was on the network that link came from.
     if (report.connectedAt) await dateCurrentNetwork(this.dataSource, hostId);
@@ -130,7 +131,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
    * writes the row and appends what changed.
    */
   async recordInventory(
-    hostId: string,
+    hostId: HostId,
     inventory: HostInventory,
     at: Date,
   ): Promise<HostTimelineEntry[]> {
@@ -210,7 +211,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
    * on what "before" was, and an unpair that cleared the network meanwhile is seen.
    */
   async recordNetwork(
-    hostId: string,
+    hostId: HostId,
     observation: NetworkObservation,
     at: Date,
     eventsFor?: (movedFrom: HostNetwork, network: HostNetwork) => DomainEvent[],
@@ -287,7 +288,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
 
   /** One row over the page, to know there is more. */
   async findTimeline(
-    hostId: string,
+    hostId: HostId,
     before: TimelineCursor | null,
     limit: number,
   ): Promise<TimelinePage> {
@@ -362,7 +363,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
    */
   async insertTimeline(
     manager: EntityManager,
-    hostId: string,
+    hostId: HostId,
     entries: readonly HostTimelineEntry[],
     at: Date,
   ): Promise<void> {
@@ -382,7 +383,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
     );
   }
 
-  async clearCurrentNetwork(manager: EntityManager, hostId: string): Promise<void> {
+  async clearCurrentNetwork(manager: EntityManager, hostId: HostId): Promise<void> {
     // The presence row first, as `recordNetwork` locks it, so one waits for the other and they never deadlock.
     await manager.query(`SELECT 1 FROM "host_presence" WHERE "hostId" = $1 FOR UPDATE`, [hostId]);
     await dateCurrentNetwork(manager, hostId);
@@ -400,7 +401,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
  */
 async function dateCurrentNetwork(
   database: Pick<EntityManager, 'query'>,
-  hostId: string,
+  hostId: HostId,
 ): Promise<void> {
   await database.query(
     `UPDATE "host_network" n SET "lastSeenAt" = p."lastSeenAt", "updatedAt" = p."lastSeenAt"

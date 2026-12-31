@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { UserDeactivatedDomainEvent } from '../../domain/events/user-deactivated.domain-event';
 import type { AccountSessionsPort } from '../account-sessions.port';
 import { UserDeactivatedDomainEventHandler } from '../event-handlers/user-deactivated.domain-event-handler';
 
 /** The event as the outbox relay delivers it: its payload, a plain object, not the class. */
 const delivered = (): UserDeactivatedDomainEvent => ({
-  ...new UserDeactivatedDomainEvent({ aggregateId: 'user-uuid', reason: 'Account deactivated' }),
+  ...new UserDeactivatedDomainEvent({
+    aggregateId: testId('user-uuid'),
+    reason: 'Account deactivated',
+  }),
 });
 
 describe('UserDeactivatedDomainEventHandler', () => {

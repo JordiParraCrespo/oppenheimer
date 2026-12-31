@@ -1,8 +1,9 @@
+import type { AutomationId } from '@oppenheimer/shared';
 import type { AutomationSkipReason } from '@oppenheimer/shared/automations';
 
 /** A routine's webhook as the Routines tab shows it: never its token or secret. */
 export interface RoutineWebhookView {
-  automationId: string;
+  automationId: AutomationId;
   /** `owh_ab12cd`: the start of the token, to tell one URL from the next. */
   tokenPrefix: string;
   signed: boolean;

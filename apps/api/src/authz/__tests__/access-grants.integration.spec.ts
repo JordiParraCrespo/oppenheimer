@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { DataSource, type Logger } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { AccessGrantOrmEntity } from '../database/access-grant.orm-entity';
@@ -20,8 +22,8 @@ describe('AccessGrantRepository (integration)', () => {
   const parametersOf = new Map<string, unknown[]>();
 
   const ids = {
-    organization: randomUUID(),
-    otherOrganization: randomUUID(),
+    organization: newId<OrganizationId>(),
+    otherOrganization: newId<OrganizationId>(),
     user: randomUUID(),
     otherUser: randomUUID(),
     team: randomUUID(),
@@ -43,7 +45,7 @@ describe('AccessGrantRepository (integration)', () => {
   };
 
   const insertGrant = (
-    organizationId: string,
+    organizationId: OrganizationId,
     principalType: string,
     principalId: string,
     resourceId: string,
@@ -228,7 +230,7 @@ describe('AccessGrantRepository (integration)', () => {
   });
 
   describe('findPageInOrganization', () => {
-    const organizationId = randomUUID();
+    const organizationId = newId<OrganizationId>();
 
     beforeAll(async () => {
       await dataSource.query(

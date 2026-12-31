@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
@@ -25,7 +26,7 @@ import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-p
  * Turns on one replica share one refresh; a refresh held by another replica
  * fails the turn at once with BOTS_021, unless its token already landed.
  */
-const organizationId = randomUUID();
+const organizationId = newId<OrganizationId>();
 const now = new Date('2026-10-15T12:00:00.000Z');
 const sealer: ProviderKeySealerPort = {
   isConfigured: () => true,
@@ -46,7 +47,7 @@ const credentialOf = (tokens: ChatgptTokens) =>
     provider: 'chatgpt',
     sealedKey: sealer.seal(chatgptSecretOf(tokens)),
     keyHint: tokens.accountId.slice(-4),
-    updatedByUserId: randomUUID(),
+    updatedByUserId: newId(),
   });
 
 function setup(
@@ -85,7 +86,7 @@ describe('ChatgptCredentialResolver.connect', () => {
   it('stores the sign-in sealed, with the end of its account id', async () => {
     const tokens = tokensExpiringIn(Duration.hours(1));
     const { resolver, credentials } = setup([], async () => tokens);
-    await resolver.connect(organizationId, randomUUID(), tokens);
+    await resolver.connect(organizationId, newId(), tokens);
     const [[kept]] = vi.mocked(credentials.put).mock.calls;
     expect(chatgptTokensOf(sealer.open(kept.sealedKey))).toEqual(tokens);
     expect(kept.keyHint).toBe('nt-a');

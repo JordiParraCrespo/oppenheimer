@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Duration } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import { AUTOMATION_SETTINGS_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import {
@@ -25,19 +26,21 @@ export class AutomationLimitsResolver {
   ) {}
 
   async resolve(
-    organizationId: string,
+    organizationId: OrganizationId,
     automation: AutomationOverrides = NO_OVERRIDES,
   ): Promise<AutomationLimits> {
     return this.resolveWith(await this.workspace(organizationId), automation);
   }
 
   /** The workspace's saved overrides, read once for a caller that weighs many automations. */
-  workspace(organizationId: string): Promise<WorkspaceLimits> {
+  workspace(organizationId: OrganizationId): Promise<WorkspaceLimits> {
     return this.settings.find(organizationId);
   }
 
   /** Many workspaces' effective limits, with no automation's overrides, in one read. */
-  async resolveMany(organizationIds: readonly string[]): Promise<Map<string, AutomationLimits>> {
+  async resolveMany(
+    organizationIds: readonly OrganizationId[],
+  ): Promise<Map<string, AutomationLimits>> {
     const workspaces = await this.settings.findMany(organizationIds);
     return new Map([...workspaces].map(([id, limits]) => [id, this.resolveWith(limits)]));
   }

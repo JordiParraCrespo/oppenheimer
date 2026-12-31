@@ -1,8 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
+import { testId } from '../../../../../../__tests__/ids.spec-support';
 import {
   type HostAccessFake,
   hostAccessFake,
@@ -27,8 +29,8 @@ import { IssueSessionPreviewCommandHandler } from '../issue-session-preview.comm
  */
 
 const SCOPE = {
-  userId: 'user-1',
-  organizationId: 'org-acme',
+  userId: testId<UserId>('user-1'),
+  organizationId: testId<OrganizationId>('org-acme'),
   teamIds: [],
   grants: new Map(),
   bypass: false,
@@ -43,10 +45,10 @@ describe('IssueSessionPreviewCommandHandler', () => {
 
   beforeEach(() => {
     work = WorkSessionEntity.request({
-      organizationId: 'org-acme',
-      projectId: 'project-1',
-      createdByUserId: 'user-1',
-      hostId: 'host-1',
+      organizationId: testId('org-acme'),
+      projectId: testId('project-1'),
+      createdByUserId: testId('user-1'),
+      hostId: testId('host-1'),
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
@@ -67,7 +69,7 @@ describe('IssueSessionPreviewCommandHandler', () => {
     new IssueSessionPreviewCommand({
       scope: SCOPE,
       sessionId: work.id,
-      userId: 'user-1',
+      userId: testId('user-1'),
       port: 5173,
       path: '/docs',
       embed: true,

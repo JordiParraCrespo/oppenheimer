@@ -11,6 +11,7 @@ import {
   CI_FINDING_RELATIONS,
   CI_FINDING_ROOT_CAUSE_MAX,
   CI_FINDINGS_PER_RECORD_MAX,
+  type HostId,
   MERGE_METHODS,
   REVIEW_COMMENT_MAX,
   REVIEW_COMMENT_PATH_MAX,
@@ -435,6 +436,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
         ...address,
         host_id: z
           .uuid()
+          .brand<'HostId'>()
           .optional()
           .describe(promptText('github/tools-pull-request.start-review-session-host-id')),
         watch: z
@@ -519,7 +521,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
   }
 
   /** The host's name as the owner sees it; its id when they cannot read it. */
-  private async hostName(context: BotToolCallContext, hostId: string): Promise<string> {
+  private async hostName(context: BotToolCallContext, hostId: HostId): Promise<string> {
     const overview = await this.queryBus
       .execute<FindHostQuery, { host: { name: string } }>(
         new FindHostQuery({ scope: context.owner, hostId }),

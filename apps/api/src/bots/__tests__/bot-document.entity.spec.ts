@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import type { BotDocumentRevision } from '../domain/bot.types';
 import { userActor } from '../domain/bot.types';
 import { BotDocumentEntity } from '../domain/documents/bot-document.entity';
@@ -11,14 +14,14 @@ const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
  * unchanged save makes no revision, and a revert appends rather than rewinds.
  * The repository's conditional write is the integration spec's.
  */
-const author = randomUUID();
+const author = newId<UserId>();
 
 function stored(content = 'v2', revision = 2): BotDocumentEntity {
   return BotDocumentEntity.create({
     id: 'bot:instructions',
     props: {
-      organizationId: randomUUID(),
-      botId: 'bot',
+      organizationId: newId(),
+      botId: testId('bot'),
       name: 'instructions',
       content,
       revision,
@@ -48,8 +51,8 @@ describe('BotDocumentEntity', () => {
   it('starts at revision 1 with that revision waiting to be written, so history begins at creation', () => {
     const document = BotDocumentEntity.initial(
       {
-        organizationId: randomUUID(),
-        botId: 'bot',
+        organizationId: newId(),
+        botId: testId('bot'),
         name: 'soul',
         content: '# Soul',
         actor: userActor(author),

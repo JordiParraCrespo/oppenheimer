@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { ProjectId } from '@oppenheimer/shared';
 
 /**
  * What a project is still being used for, answered by whoever owns the thing that uses
@@ -9,5 +10,5 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
  */
 export interface ProjectUsagePort {
   /** Whether the project holds sessions the fold has not moved to `resolved`. */
-  hasUnresolvedSessions(scope: AccessScope, projectId: string): Promise<boolean>;
+  hasUnresolvedSessions(scope: AccessScope, projectId: ProjectId): Promise<boolean>;
 }

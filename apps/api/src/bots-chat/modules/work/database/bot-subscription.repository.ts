@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import type { BotPlanWatchScope } from '@oppenheimer/shared';
+import type {
+  BotId,
+  BotPlanWatchScope,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { BotResource } from '../../../../bots/bots.resource';
@@ -211,7 +217,7 @@ export class BotSubscriptionRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async findIdsForSession(organizationId: string, sessionId: string): Promise<string[]> {
+  async findIdsForSession(organizationId: OrganizationId, sessionId: SessionId): Promise<string[]> {
     // IDX_bot_subscription_resource.
     const records = await this.repository.find({
       select: { id: true },
@@ -221,7 +227,7 @@ export class BotSubscriptionRepository
   }
 
   async findIdsForPullRequest(
-    organizationId: string,
+    organizationId: OrganizationId,
     githubRepoId: string,
     pullNumber: number,
   ): Promise<string[]> {
@@ -234,8 +240,8 @@ export class BotSubscriptionRepository
   }
 
   async findIdsForPlan(
-    organizationId: string,
-    places: { projectIds: readonly string[]; milestoneIds: readonly string[] },
+    organizationId: OrganizationId,
+    places: { projectIds: readonly ProjectId[]; milestoneIds: readonly string[] },
   ): Promise<string[]> {
     // IDX_bot_subscription_resource, once per kind; a change names one or two of each.
     const where: FindOptionsWhere<BotSubscriptionOrmEntity>[] = [];
@@ -259,8 +265,8 @@ export class BotSubscriptionRepository
   }
 
   async findForBot(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     limit: number,
   ): Promise<BotSubscriptionEntity[]> {
     // UQ_bot_subscription_bot_resource; a bot follows at most a few dozen.
@@ -347,7 +353,11 @@ export class BotSubscriptionRepository
     return result.affected === 1;
   }
 
-  async unsubscribe(organizationId: string, botId: string, sessionId: string): Promise<boolean> {
+  async unsubscribe(
+    organizationId: OrganizationId,
+    botId: BotId,
+    sessionId: SessionId,
+  ): Promise<boolean> {
     const result = await this.repository.delete({
       organizationId,
       botId,
@@ -358,8 +368,8 @@ export class BotSubscriptionRepository
   }
 
   async unsubscribePullRequest(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     pull: { githubRepoId: string; number: number },
   ): Promise<boolean> {
     // UQ_bot_subscription_bot_pull_request.
@@ -374,8 +384,8 @@ export class BotSubscriptionRepository
   }
 
   async unsubscribePlan(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     scope: BotPlanWatchScope,
     resourceId: string,
   ): Promise<boolean> {
@@ -389,7 +399,7 @@ export class BotSubscriptionRepository
     return (result.affected ?? 0) > 0;
   }
 
-  async endForMilestone(organizationId: string, milestoneId: string): Promise<number> {
+  async endForMilestone(organizationId: OrganizationId, milestoneId: string): Promise<number> {
     // IDX_bot_subscription_resource.
     const result = await this.repository.delete({
       organizationId,

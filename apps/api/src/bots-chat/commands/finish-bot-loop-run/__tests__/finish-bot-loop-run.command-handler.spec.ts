@@ -1,4 +1,3 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A run of a loop ended. What breaks this: a
  * loop going on after its run was stopped or failed for good; a self-paced
@@ -7,8 +6,10 @@ import { Duration, Time } from '@oppenheimer/backend-core';
  * on after it was read (the end is conditional). The decision table itself is
  * `bot-loop.policy.spec.ts`; this proves the handler acts on it.
  */
-
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import { Option, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botLoopRepositoryFake,
   botTurnRepositoryFake,
@@ -22,9 +23,9 @@ import { FinishBotLoopRunCommand } from '../finish-bot-loop-run.command';
 import { FinishBotLoopRunCommandHandler } from '../finish-bot-loop-run.command-handler';
 
 const PROPS = {
-  organizationId: 'org-1',
-  botId: 'bot-1',
-  requestedByUserId: 'owner-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
+  requestedByUserId: testId<UserId>('owner-1'),
   provider: 'anthropic' as const,
   model: 'claude-sonnet-5-5',
   effort: null,
@@ -34,8 +35,8 @@ function loop(intervalMinutes: number | null, nextRunAt: Date | null): BotLoopEn
   return BotLoopEntity.create({
     id: 'loop-1',
     props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       prompt: 'watch PR 42',
       intervalMinutes,

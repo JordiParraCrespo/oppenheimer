@@ -1,4 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type {
+  AutomationId,
+  BotId,
+  HostId,
+  OrganizationId,
+  ProjectId,
+  SessionId,
+} from '@oppenheimer/shared';
 import type { AutomationRunStatus, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import type { Option } from 'oxide.ts';
 import type { AutomationRunTargetKind } from '../domain/automation.types';
@@ -11,8 +19,8 @@ import type {
 import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 
 export interface RunFilters {
-  automationId?: string;
-  projectId?: string;
+  automationId?: AutomationId;
+  projectId?: ProjectId;
   statuses?: readonly AutomationRunStatus[];
   since: Date;
   /** Excluded; none reads up to now. */
@@ -22,15 +30,15 @@ export interface RunFilters {
 /** A live run, as the run-limit sweep needs it. */
 export interface LiveRun {
   runId: string;
-  organizationId: string;
-  automationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  automationId: AutomationId;
+  sessionId: SessionId;
   dispatchedAt: Date;
 }
 
 /** The session a run started, and the revision the run claimed to start it. */
 export interface StartedSession {
-  sessionId: string;
+  sessionId: SessionId;
   revisionId: string;
 }
 
@@ -45,12 +53,12 @@ export interface RunDayRange {
 export interface AutomationRunDayCount {
   /** `YYYY-MM-DD`, in the range's zone. */
   day: string;
-  automationId: string;
+  automationId: AutomationId;
   automationName: string;
   /** A bot's routine wakes a bot; any other automation starts a session. */
   runTarget: AutomationRunTargetKind;
   /** The bot a routine wakes; null for a session's automation. */
-  botId: string | null;
+  botId: BotId | null;
   deleted: boolean;
   status: AutomationRunStatus;
   skipReason: AutomationSkipReason | null;
@@ -73,7 +81,7 @@ export interface AutomationRunRepositoryPort {
   findOneForSystem(id: string): Promise<Option<AutomationRunEntity>>;
 
   /** The run that started a session, if one did (`UQ_automation_run_session`). */
-  findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>>;
+  findOneBySessionForSystem(sessionId: SessionId): Promise<Option<AutomationRunEntity>>;
 
   /**
    * The session this run's own launch made, whether or not the run recorded
@@ -114,8 +122,8 @@ export interface AutomationRunRepositoryPort {
    * run that cause already made, as {@link insertFiring} does.
    */
   fireUnderCaps(
-    organizationId: string,
-    automationId: string,
+    organizationId: OrganizationId,
+    automationId: AutomationId,
     since: Date,
     decide: (recent: { automation: number; workspace: number }) => AutomationRunEntity,
     correlationId: string,
@@ -127,13 +135,13 @@ export interface AutomationRunRepositoryPort {
    * limit: an older one is being stopped and holds no place).
    */
   countLiveForAutomation(
-    automationId: string,
+    automationId: AutomationId,
     excludingRunId: string,
     since: Date,
   ): Promise<number>;
 
   /** Live automation runs on a host, across workspaces: capacity is the machine's. */
-  countLiveOnHost(hostId: string, excludingRunId: string, since: Date): Promise<number>;
+  countLiveOnHost(hostId: HostId, excludingRunId: string, since: Date): Promise<number>;
 
   /**
    * Reserve the run's slot on `hostId`, atomically, or answer false when there
@@ -148,8 +156,8 @@ export interface AutomationRunRepositoryPort {
   claimSlot(params: {
     revisionId: string;
     runId: string;
-    automationId: string;
-    hostId: string | null;
+    automationId: AutomationId;
+    hostId: HostId | null;
     liveRunsPerHost: number;
     liveSince: Date;
     claimFloor: Date;
@@ -188,7 +196,7 @@ export interface AutomationRunRepositoryPort {
    */
   digests(
     scope: AccessScope,
-    automationIds: readonly string[],
+    automationIds: readonly AutomationId[],
     since: Date,
     statuses?: readonly AutomationRunStatus[],
   ): Promise<Map<string, AutomationRunDigest>>;

@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { CLIENT_FEATURE_FLAG_KEYS } from '@oppenheimer/shared/feature-flags';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   FlagSnapshotResolver,
   SNAPSHOT_POLL_INTERVAL_MS,
@@ -14,7 +15,7 @@ import {
 
 function killSwitchPulled(): FeatureFlagEntity {
   const flag = FeatureFlagEntity.createFor('api_token_creation', true);
-  flag.setEnabled(false, { actorId: 'admin' }, new Date());
+  flag.setEnabled(false, { actorId: testId('admin') }, new Date());
   return flag;
 }
 

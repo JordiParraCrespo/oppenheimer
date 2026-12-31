@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import { botDefaultModel } from '@oppenheimer/shared';
+import {
+  type AutomationId,
+  type BotId,
+  botDefaultModel,
+  type OrganizationId,
+} from '@oppenheimer/shared';
 import { slackSubjectRef } from '@oppenheimer/shared/automations';
 import type {
   AutomationRunTargetPort,
@@ -54,7 +59,7 @@ const REFUSALS: Readonly<Record<string, RunRefusal>> = {
 
 /** The routine's last turn still waits or runs; never reaches a response, only `refusalOf`. */
 class RoutineBusyError extends Error {
-  constructor(automationId: string) {
+  constructor(automationId: AutomationId) {
     super(`Routine ${automationId} still has a turn queued or running`);
   }
 }
@@ -181,8 +186,8 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
    * since the save is a skip the run's row explains, never a turn.
    */
   private async slackReadable(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     event: RunEventView,
   ): Promise<boolean> {
     const channel = event.attributes.channel;
@@ -198,8 +203,8 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
 
   /** Null for an app that has to be connected again: its token no longer opens (`SLACK_001`). */
   private async slackChannel(
-    organizationId: string,
-    botId: string,
+    organizationId: OrganizationId,
+    botId: BotId,
     channel: string,
   ): Promise<SlackChannelsCheck | null> {
     try {

@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { botMessageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import {
   botCompletionResolverFake,
@@ -35,8 +36,8 @@ describe('BotGoalReviewResolver', () => {
       CALL_CLOCK,
     );
     const goal = BotGoalEntity.set({
-      organizationId: 'org-1',
-      botId: 'bot-1',
+      organizationId: testId('org-1'),
+      botId: testId('bot-1'),
       originTurnId: 'turn-0',
       objective: 'ship it',
       tokenBudget: null,

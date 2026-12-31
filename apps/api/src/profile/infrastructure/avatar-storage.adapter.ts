@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { StorageService } from '@oppenheimer/backend-storage';
-import { AVATAR_MAX_BYTES, AVATAR_MIME_TYPES, type AvatarMimeType } from '@oppenheimer/shared';
+import {
+  AVATAR_MAX_BYTES,
+  AVATAR_MIME_TYPES,
+  type AvatarMimeType,
+  type UserId,
+} from '@oppenheimer/shared';
 import type { AvatarStoragePort } from './avatar-storage.port';
 import { ProfileFileTooLargeError, ProfileUnsupportedImageTypeError } from './profile-error.util';
 
@@ -29,7 +34,7 @@ export class AvatarStorageAdapter implements AvatarStoragePort {
    * that streams straight to this service (a test, a future queue consumer)
    * would otherwise bypass the check entirely.
    */
-  async store(userId: string, file: Buffer, mimeType: string, size: number): Promise<string> {
+  async store(userId: UserId, file: Buffer, mimeType: string, size: number): Promise<string> {
     if (!isAcceptedMimeType(mimeType)) {
       throw new ProfileUnsupportedImageTypeError({
         detail: `${mimeType} is not an accepted avatar type. Use one of: ${AVATAR_MIME_TYPES.join(', ')}.`,

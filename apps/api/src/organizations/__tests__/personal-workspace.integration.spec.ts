@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { newId, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, SessionId, UserId } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
+import { testId } from '../../__tests__/ids.spec-support';
 import { Session } from '../../auth/database/session.orm-entity';
 import { SessionSelectionRepository } from '../../auth/database/session-selection.repository';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
@@ -26,7 +28,7 @@ import { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
 describe('the personal workspace (integration)', () => {
   let writes: InterleavedWrites;
   let ownerRoleId: string;
-  let ownerId: string;
+  let ownerId: UserId;
 
   beforeAll(async () => {
     writes = await InterleavedWrites.open([
@@ -50,8 +52,8 @@ describe('the personal workspace (integration)', () => {
     ownerId = await seedUser();
   });
 
-  async function seedUser(): Promise<string> {
-    const id = randomUUID();
+  async function seedUser(): Promise<UserId> {
+    const id = newId<UserId>();
     await writes.rival.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ada', $2, 'Ada', 'L')`,
@@ -60,8 +62,8 @@ describe('the personal workspace (integration)', () => {
     return id;
   }
 
-  async function seedSession(userId: string, organizationId: string | null = null) {
-    const id = randomUUID();
+  async function seedSession(userId: UserId, organizationId: OrganizationId | null = null) {
+    const id = newId<SessionId>();
     await writes.rival.query(
       `INSERT INTO "session" ("id", "userId", "token", "expiresAt", "activeOrganizationId")
        VALUES ($1, $2, $3, now() + interval '1 day', $4)`,
@@ -87,7 +89,7 @@ describe('the personal workspace (integration)', () => {
       writes.rival.getRepository(MemberOrmEntity),
     );
 
-  const workspaceFor = (userId: string) =>
+  const workspaceFor = (userId: UserId) =>
     PersonalWorkspaceEntity.provisionFor({
       ownerId: userId,
       ownerEmail: `${userId}@example.com`,
@@ -95,19 +97,19 @@ describe('the personal workspace (integration)', () => {
       ownerRoleId,
     });
 
-  const selectedBy = async (sessionId: string): Promise<string | null> =>
+  const selectedBy = async (sessionId: SessionId): Promise<string | null> =>
     (
       await writes.rival.query(`SELECT "activeOrganizationId" FROM "session" WHERE "id" = $1`, [
         sessionId,
       ])
     )[0].activeOrganizationId;
 
-  const grantsOf = (userId: string): Promise<unknown[]> =>
+  const grantsOf = (userId: UserId): Promise<unknown[]> =>
     writes.rival.query(`SELECT "roleId", "organizationId" FROM "user_role" WHERE "userId" = $1`, [
       userId,
     ]);
 
-  const exists = async (organizationId: string): Promise<boolean> =>
+  const exists = async (organizationId: OrganizationId): Promise<boolean> =>
     (await lookup().slugOf(organizationId)) !== null;
 
   it('gives the account one it owns, holds the role in, and has open', async () => {
@@ -123,14 +125,14 @@ describe('the personal workspace (integration)', () => {
     expect(await grantsOf(ownerId)).toEqual([
       { roleId: ownerRoleId, organizationId: workspace.id },
     ]);
-    expect(await selectedBy(mine)).toBe(workspace.id);
+    expect(await selectedBy(testId(mine))).toBe(workspace.id);
     expect(await writes.eventsOf(workspace.id)).toEqual([
       'PersonalWorkspaceProvisionedDomainEvent',
     ]);
 
     expect(await lookup().isMember(workspace.id, stranger)).toBe(false);
     expect(await lookup().ownedBy(stranger)).toEqual([]);
-    expect(await selectedBy(theirs)).toBeNull();
+    expect(await selectedBy(testId(theirs))).toBeNull();
   });
 
   // Breaks when the membership is counted without holding the account: sign-up
@@ -208,7 +210,7 @@ describe('the personal workspace (integration)', () => {
   });
 
   it('announces no organization that was not there to erase', async () => {
-    const gone = randomUUID();
+    const gone = newId<OrganizationId>();
 
     await repositoryOn(writes.subject).erase([gone]);
 

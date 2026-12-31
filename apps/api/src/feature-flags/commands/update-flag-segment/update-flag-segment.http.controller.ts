@@ -2,6 +2,7 @@ import { Body, Controller, Param, Patch, UseGuards, Version } from '@nestjs/comm
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -43,7 +44,7 @@ export class UpdateFlagSegmentHttpController {
   async updateFlagSegment(
     @Param('key') key: string,
     @Body() body: UpdateFlagSegmentRequest,
-    @CurrentUser() actor: { id: string },
+    @CurrentUser() actor: { id: UserId },
   ): Promise<FlagSegmentResponseDto> {
     await this.commandBus.execute(
       new UpdateFlagSegmentCommand({ key, ...body, actorId: actor.id }),

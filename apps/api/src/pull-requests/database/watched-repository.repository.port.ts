@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 
 /**
@@ -9,7 +10,7 @@ export type RepositoryWatch = RepositoryAddress;
 
 /** Who reads a repository for a workspace's sync, and how: a watch of theirs. */
 export interface RepositoryReader {
-  userId: string;
+  userId: UserId;
   address: RepositoryAddress;
 }
 
@@ -29,5 +30,8 @@ export interface WatchedRepositoryRepositoryPort {
    * installation before one through a person's tokens, the oldest first;
    * null when nobody in the workspace watches it.
    */
-  readerForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryReader | null>;
+  readerForSystem(
+    organizationId: OrganizationId,
+    githubRepoId: number,
+  ): Promise<RepositoryReader | null>;
 }

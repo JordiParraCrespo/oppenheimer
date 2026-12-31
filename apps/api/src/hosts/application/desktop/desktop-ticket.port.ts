@@ -1,4 +1,5 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
+import type { HostId, OrganizationId, UserId } from '@oppenheimer/shared';
 
 /** Where a desktop ticket is kept in the cache, until it is redeemed. */
 export function desktopTicketKey(ticket: string): CacheKey<DesktopTicket> {
@@ -16,7 +17,7 @@ export const DESKTOP_SOCKET_PATH = '/api/v1/relay/desktop';
  * are one contract.
  */
 export interface DesktopTicket {
-  hostId: string;
-  organizationId: string;
-  userId: string;
+  hostId: HostId;
+  organizationId: OrganizationId;
+  userId: UserId;
 }

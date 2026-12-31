@@ -5,7 +5,12 @@ import {
   describePermission,
   ungrantablePermissions,
 } from '@oppenheimer/backend-authz';
-import { type PermissionDefinition, PLATFORM_ROLES } from '@oppenheimer/shared';
+import type { UserId } from '@oppenheimer/shared';
+import {
+  type OrganizationId,
+  type PermissionDefinition,
+  PLATFORM_ROLES,
+} from '@oppenheimer/shared';
 import { isSuperadmin } from '../../auth/domain/superadmin-protection.policy';
 import type { RoleEntity } from '../domain/role.entity';
 import { AbilityFactory } from './ability.factory';
@@ -16,16 +21,16 @@ import {
 } from './role-errors.factory';
 
 export interface RoleActor {
-  id: string;
+  id: UserId;
   role?: string;
-  organizationId?: string | null;
+  organizationId?: OrganizationId | null;
 }
 
 /** Who asked for a role write, off its command; none for an internal caller (a seed, a backfill). */
 export function roleActorOf(command: {
-  readonly actorId?: string;
+  readonly actorId?: UserId;
   readonly actorRole?: string;
-  readonly organizationId?: string | null;
+  readonly organizationId?: OrganizationId | null;
 }): RoleActor | undefined {
   if (!command.actorId) return undefined;
   return {

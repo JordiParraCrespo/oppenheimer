@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -58,10 +59,10 @@ export class UpdateBotHttpController {
   })
   async update(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) botId: string,
+    @Param('id', new ParseUUIDPipe()) botId: BotId,
     @Body() body: UpdateBotRequest,
   ): Promise<BotResponseDto> {
-    await this.commandBus.execute<UpdateBotCommand, string>(
+    await this.commandBus.execute<UpdateBotCommand, BotId>(
       new UpdateBotCommand({ scope, botId, input: body }),
     );
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(

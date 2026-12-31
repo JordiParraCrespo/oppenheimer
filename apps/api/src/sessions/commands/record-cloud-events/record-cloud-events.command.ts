@@ -1,11 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 import type { CloudChatEvent } from '../../database/session-cloud-chat.repository.port';
 
 export class RecordCloudEventsCommand extends CommandBase {
   readonly scope: AccessScope;
   /** Who the browser extension reads claude.ai for: an adopted session is theirs. */
-  readonly userId: string;
+  readonly userId: UserId;
   /** Claude Code's cloud session id, as the console names it (`session_…`). */
   readonly cloudSessionId: string;
   readonly title: string | undefined;

@@ -3,6 +3,8 @@ import {
   BOT_GOAL_OBJECTIVE_MAX,
   BOT_GOAL_PAUSE_REASONS,
   BOT_GOAL_TOKEN_BUDGET_MIN,
+  type BotId,
+  type OrganizationId,
   TIME_ZONE_MAX,
 } from '@oppenheimer/shared';
 import {
@@ -54,10 +56,10 @@ export class BotGoalOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   /** The bot's turn that set it. */
   @Column({ type: 'uuid' })

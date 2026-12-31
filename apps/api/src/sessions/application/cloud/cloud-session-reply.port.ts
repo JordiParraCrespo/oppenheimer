@@ -1,3 +1,5 @@
+import type { HostId } from '@oppenheimer/shared';
+
 /**
  * What sending a reply to a Claude Code cloud session from a host came back
  * with: Claude Code took it (`sent`); it may have, but did not say so in time
@@ -7,10 +9,10 @@
  * runner's catalog code (`refused`).
  */
 export type CloudSessionReplyOutcome =
-  | { kind: 'sent'; hostId: string }
-  | { kind: 'unconfirmed'; hostId: string; code?: string }
+  | { kind: 'sent'; hostId: HostId }
+  | { kind: 'unconfirmed'; hostId: HostId; code?: string }
   | { kind: 'no_host' }
-  | { kind: 'refused'; hostId: string; code: string; detail?: string };
+  | { kind: 'refused'; hostId: HostId; code: string; detail?: string };
 
 /**
  * What a relay adapter answers over the runner link so a reply typed in a
@@ -25,7 +27,7 @@ export interface CloudSessionReplyPort {
    * answer. Only one host is ever asked.
    */
   send(
-    hostIds: readonly string[],
+    hostIds: readonly HostId[],
     cloudSessionId: string,
     text: string,
   ): Promise<CloudSessionReplyOutcome>;

@@ -1,5 +1,6 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   ApiTokenEntity,
   isLastUseStale,
@@ -10,7 +11,7 @@ import { ApiTokenRevokedDomainEvent } from '../domain/events/api-token-revoked.d
 
 const issue = (overrides: Partial<Parameters<typeof ApiTokenEntity.issue>[0]> = {}) =>
   ApiTokenEntity.issue({
-    userId: 'user-1',
+    userId: testId('user-1'),
     name: 'CI deploy',
     scopes: ['users:read'],
     now: new Date('2026-01-01T00:00:00Z'),
@@ -65,10 +66,10 @@ describe('ApiTokenEntity.issue', () => {
   it('treats an empty organization list as unrestricted, and normalizes a restricted one', () => {
     expect(issue({ organizationIds: [] }).token.organizationIds).toBeNull();
     expect(issue().token.organizationIds).toBeNull();
-    expect(issue({ organizationIds: ['org-b', 'org-a', 'org-b'] }).token.organizationIds).toEqual([
-      'org-a',
-      'org-b',
-    ]);
+    expect(
+      issue({ organizationIds: [testId('org-b'), testId('org-a'), testId('org-b')] }).token
+        .organizationIds,
+    ).toEqual(['org-a', 'org-b']);
   });
 
   it('refuses to mint a token that grants nothing', () => {
@@ -77,7 +78,7 @@ describe('ApiTokenEntity.issue', () => {
 
   it('refuses to mint a token with no name or owner', () => {
     expect(() => issue({ name: '  ' })).toThrow(notProvided);
-    expect(() => issue({ userId: '' })).toThrow(notProvided);
+    expect(() => issue({ userId: testId('') })).toThrow(notProvided);
   });
 });
 

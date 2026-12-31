@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { OrganizationId, ProjectId, TaskId, UserId } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { sessionAnalyticsReaderFake } from '../../sessions/__tests__/sessions-ports.spec-support';
@@ -21,9 +22,9 @@ import { FindWorkMilestonesQueryHandler } from '../queries/find-work-milestones/
 describe('tasks: the Work tab past one read (integration)', () => {
   let dataSource: DataSource;
   let reader: WorkAnalyticsRepository;
-  let organizationId: string;
-  let userId: string;
-  let projectId: string;
+  let organizationId: OrganizationId;
+  let userId: UserId;
+  let projectId: ProjectId;
 
   const scope = (): AccessScope => ({
     userId,
@@ -54,8 +55,8 @@ describe('tasks: the Work tab past one read (integration)', () => {
     await dataSource?.destroy();
   });
 
-  async function workspace(): Promise<{ organizationId: string; projectId: string }> {
-    const org = randomUUID();
+  async function workspace(): Promise<{ organizationId: OrganizationId; projectId: ProjectId }> {
+    const org = newId<OrganizationId>();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
       [org, `acme-${org.slice(0, 8)}`],
@@ -69,7 +70,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
 
   beforeEach(async () => {
     ({ organizationId, projectId } = await workspace());
-    userId = randomUUID();
+    userId = newId();
     await dataSource.query(
       `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
        VALUES ($1, 'Ana', $2, 'Ana', 'Díaz')`,
@@ -84,8 +85,8 @@ describe('tasks: the Work tab past one read (integration)', () => {
   async function seedTasks(
     count: number,
     { done = 0, milestoneId = null }: { done?: number; milestoneId?: string | null } = {},
-  ): Promise<string[]> {
-    const rows: { id: string }[] = await dataSource.query(
+  ): Promise<TaskId[]> {
+    const rows: { id: TaskId }[] = await dataSource.query(
       `INSERT INTO task ("organizationId", "projectId", "milestoneId", status, rank, title, "triagedAt")
        SELECT $1, $2, $3, CASE WHEN i <= $5 THEN 'done' ELSE 'todo' END,
               'r-' || gen_random_uuid(), 'task ' || i, now()
@@ -98,7 +99,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
 
   /** One `kind` event of each task at `at`, filed where the task is. */
   async function logEach(
-    taskIds: readonly string[],
+    taskIds: readonly TaskId[],
     kind: 'created' | 'completed',
     at: string,
     milestoneId: string | null = null,
@@ -163,7 +164,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
         const id = await insertMilestone(name, group.targetDate);
         const done = await seedTasks(4, { done: 1, milestoneId: id });
         for (let p = 0; p < group.pace; p += 1) {
-          await logEach([done[0] as string], 'completed', '2026-12-01T09:00:00Z', id);
+          await logEach(done.slice(0, 1), 'completed', '2026-12-01T09:00:00Z', id);
         }
         expected.push({ id, name, targetDate: group.targetDate, late: group.late });
       }

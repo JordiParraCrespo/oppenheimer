@@ -1,4 +1,5 @@
 import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, UserId } from '@oppenheimer/shared';
 import {
   CI_FINDING_ACTIONS,
   CI_FINDING_CHECK_MAX,
@@ -57,7 +58,7 @@ export class CiFindingOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   /** GitHub's own id. A bigint, which the driver exchanges as a string. */
   @Column({ type: 'bigint' })
@@ -94,10 +95,10 @@ export class CiFindingOrmEntity {
   evidence!: string[];
 
   @Column({ type: 'uuid', nullable: true })
-  recordedByUserId!: string | null;
+  recordedByUserId!: UserId | null;
 
   @Column({ type: 'uuid', nullable: true })
-  recordedByBotId!: string | null;
+  recordedByBotId!: BotId | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

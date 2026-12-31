@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BOT_ACTIVE_TURN_STATUSES } from '@oppenheimer/shared';
+import { BOT_ACTIVE_TURN_STATUSES, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { BOT_CHAT_STATE_REPOSITORY } from '../../bots/bots.di-tokens';
@@ -77,7 +77,7 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
   }
 
   async findChannelChat(
-    organizationId: string,
+    organizationId: OrganizationId,
     conversationId: string,
   ): Promise<Option<BotChannelChat>> {
     // PK_bot_conversation.
@@ -91,7 +91,11 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     return chat ? Some(chat) : None;
   }
 
-  async deleteWithin(manager: EntityManager, organizationId: string, botId: string): Promise<void> {
+  async deleteWithin(
+    manager: EntityManager,
+    organizationId: OrganizationId,
+    botId: BotId,
+  ): Promise<void> {
     const params = [organizationId, botId];
     // Each by its bot index (the summary by its key), children before the
     // turns the caller deletes after, so no row is left to a cascade.

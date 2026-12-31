@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { WhatsappChatKind } from '@oppenheimer/shared';
+import type { BotId, OrganizationId, UserId, WhatsappChatKind } from '@oppenheimer/shared';
 
 /**
  * Someone who is not the number's owner wrote in a chat the number allows,
@@ -10,9 +10,9 @@ import type { WhatsappChatKind } from '@oppenheimer/shared';
  * account.
  */
 export class WhatsappContactWroteDomainEvent extends DomainEvent {
-  readonly organizationId: string;
+  readonly organizationId: OrganizationId;
   /** The person who linked the number: the turn runs on their account, as theirs never is. */
-  readonly userId: string;
+  readonly userId: UserId;
   readonly accountId: string;
   /** The allowed chat, as its JID: a person's or a group's. */
   readonly chatId: string;
@@ -26,7 +26,7 @@ export class WhatsappContactWroteDomainEvent extends DomainEvent {
   /** Its `whatsapp_message.seq`: where it falls in the chat. */
   readonly seq: string;
   /** The chat's bot: the one chosen for it, or the number's default. */
-  readonly botId: string;
+  readonly botId: BotId;
   readonly text: string;
   /**
    * The message is an image (its caption, or `[image]`, is `text`): the turn

@@ -2,6 +2,7 @@ import { Controller, Delete, Param, ParseUUIDPipe, Req, UseGuards, Version } fro
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { UserId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
@@ -40,8 +41,8 @@ export class RemoveUserHttpController {
   })
   removeUser(
     @Req() req: Request,
-    @CurrentUser('id') actorId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: UserId,
+    @Param('id', ParseUUIDPipe) id: UserId,
   ): Promise<AdminSuccessResponseDto> {
     return this.commandBus.execute<RemoveUserCommand, AdminSuccessResponseDto>(
       new RemoveUserCommand({ headers: req.headers, actorId, userId: id }),

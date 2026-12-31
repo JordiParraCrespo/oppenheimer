@@ -2,9 +2,12 @@ import {
   BOT_NAME_MAX,
   type BotGithubAskEvent,
   type BotGithubAskVia,
+  type BotId,
   type BotProvider,
   botDefaultModel,
   escapeRegExp,
+  type OrganizationId,
+  type UserId,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { composeRunPrompt } from '../../../../../automations/domain/runs/run-launch.policy';
@@ -208,8 +211,8 @@ export function githubAskText(ask: GithubAsk): string {
 
 /** The bot an ask wakes, as its turn reads it. */
 export interface GithubAskedBot {
-  id: string;
-  organizationId: string;
+  id: BotId;
+  organizationId: OrganizationId;
   provider: BotProvider;
   model: string | null;
   effort: SessionEffort | null;
@@ -223,7 +226,7 @@ export interface GithubAskedBot {
  */
 export function githubAskTurn(
   bot: GithubAskedBot,
-  ownerUserId: string,
+  ownerUserId: UserId,
   ask: GithubAsk,
 ): { turn: BotTurnEntity; opening: BotMessageEntity } {
   const turn = BotTurnEntity.queue({

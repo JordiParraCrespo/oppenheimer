@@ -11,6 +11,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { BotId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -48,7 +49,7 @@ export class FindSlackAppSetupHttpController {
   })
   async setup(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('botId', ParseUUIDPipe) botId: string,
+    @Param('botId', ParseUUIDPipe) botId: BotId,
   ): Promise<SlackAppSetupResponseDto> {
     return this.queryBus.execute(new FindSlackAppSetupQuery({ scope, botId }));
   }

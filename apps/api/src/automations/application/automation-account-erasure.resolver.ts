@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { UserId } from '@oppenheimer/shared';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
 import type { AccountErasurePort } from '../../users/application/account-erasure.port';
@@ -21,7 +22,7 @@ export class AutomationAccountErasure implements AccountErasurePort {
     private readonly automations: AutomationRepositoryPort,
   ) {}
 
-  async eraseFor(userId: string): Promise<void> {
+  async eraseFor(userId: UserId): Promise<void> {
     for (const workspaceId of await this.workspaces.ownedOnlyBy(userId)) {
       await this.automations.eraseWorkspace(workspaceId);
     }

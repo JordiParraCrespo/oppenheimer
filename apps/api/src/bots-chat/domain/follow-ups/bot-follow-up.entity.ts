@@ -13,13 +13,15 @@ import {
   type BotFollowUpNotify,
   type BotFollowUpOutcome,
   type BotFollowUpStatus,
+  type BotId,
+  type OrganizationId,
   type Scope,
 } from '@oppenheimer/shared';
 import { followUpConditionKey } from './bot-follow-up.policy';
 
 export interface BotFollowUpProps {
-  organizationId: string;
-  botId: string;
+  organizationId: OrganizationId;
+  botId: BotId;
   /** The turn whose `check_back` call made the promise. */
   originTurnId: string;
   /** The conversation that turn ran in: where the person was told about it. */
@@ -65,8 +67,8 @@ export class BotFollowUpEntity extends VersionedAggregateRoot<BotFollowUpProps> 
 
   /** A bot promises to follow something up. Nothing is due until its first look is scheduled. */
   static start(props: {
-    organizationId: string;
-    botId: string;
+    organizationId: OrganizationId;
+    botId: BotId;
     originTurnId: string;
     conversationId: string;
     target: string;
@@ -108,10 +110,10 @@ export class BotFollowUpEntity extends VersionedAggregateRoot<BotFollowUpProps> 
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get botId(): string {
+  get botId(): BotId {
     return this.props.botId;
   }
   get originTurnId(): string {

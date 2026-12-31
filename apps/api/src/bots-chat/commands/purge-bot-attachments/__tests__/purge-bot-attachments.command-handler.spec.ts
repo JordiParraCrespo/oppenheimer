@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { Duration } from '@oppenheimer/backend-core';
-import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
+import { type KeysetCursor, type KeysetPage, newId } from '@oppenheimer/backend-ddd';
 import { configDefaults, configStub } from '../../../../config/__tests__/config-stub';
 import {
   botAttachmentFilesFake,
@@ -24,9 +23,9 @@ const daysAgo = (days: number) => CALL_CLOCK.now().subtract(Duration.days(days))
 function image(createdAt = daysAgo(2).toDate()) {
   const uploaded = BotAttachmentEntity.upload(
     {
-      organizationId: randomUUID(),
-      botId: randomUUID(),
-      uploadedByUserId: randomUUID(),
+      organizationId: newId(),
+      botId: newId(),
+      uploadedByUserId: newId(),
       mimeType: 'image/png',
       sizeBytes: 10,
       name: 'shot.png',

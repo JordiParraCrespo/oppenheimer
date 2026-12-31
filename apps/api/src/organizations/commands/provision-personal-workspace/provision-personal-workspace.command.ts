@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { UserId } from '@oppenheimer/shared';
 
 /**
  * Dispatched on sign-up by `CompleteSignUpCommandHandler` and by the seed. It
@@ -6,7 +7,7 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
  * after the person, and sign-up already holds the freshly created row.
  */
 export class ProvisionPersonalWorkspaceCommand extends CommandBase {
-  readonly userId: string;
+  readonly userId: UserId;
   readonly email: string;
   readonly name?: string | null;
 

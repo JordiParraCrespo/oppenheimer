@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import { SessionErrors } from '../../../domain/sessions.errors';
 import {
   hostAccessErrorOf,
@@ -17,7 +18,7 @@ import type { HostFolderListing, HostFoldersOutcome } from './host-folders.port'
  */
 export function listedOrThrow<T = HostFolderListing>(
   outcome: HostFoldersOutcome<T>,
-  hostId: string,
+  hostId: HostId,
   path: string | undefined,
 ): T {
   const where = path ?? 'the home directory';

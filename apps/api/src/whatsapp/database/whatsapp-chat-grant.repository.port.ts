@@ -1,3 +1,4 @@
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { CappedInsertOutcome } from '../../config/capped-insert';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
@@ -5,7 +6,7 @@ import type { WhatsappRouteChanges } from '../domain/whatsapp-chat-route.policy'
 
 /** A number's place: every read of its grants is by the number, found as its owner first. */
 export interface WhatsappGrantsOf {
-  organizationId: string;
+  organizationId: OrganizationId;
   accountId: string;
 }
 

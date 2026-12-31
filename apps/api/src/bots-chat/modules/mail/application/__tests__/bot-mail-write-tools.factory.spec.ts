@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
+import { testId } from '../../../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../../__tests__/port-fake.spec-support';
 import { CreateMailDraftCommand } from '../../../../../mail/commands/create-mail-draft/create-mail-draft.command';
@@ -40,8 +41,8 @@ const watch = watchUnexpectedCalls();
  * module's spec.
  */
 const ACCOUNT = GmailConnectionEntity.connect({
-  organizationId: 'org-1',
-  userId: 'owner-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
   googleSubject: 'sub-1',
   accountEmail: 'ana@gmail.test',
   label: 'Personal',
@@ -73,9 +74,9 @@ const signal = new AbortController().signal;
 const RECEIPT = BotAttachmentEntity.create({
   id: '7c2f0d2e-4c39-4d8e-9a11-0f5b2b6f1a10',
   props: {
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    uploadedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    uploadedByUserId: testId('owner-1'),
     messageId: null,
     name: 'receipt.png',
     mimeType: 'image/png',
@@ -93,9 +94,9 @@ function setup(
     approvalId: 'approval-1',
   }));
   const context: BotToolContext = {
-    owner: emptyScope('owner-1', 'org-1'),
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    owner: emptyScope(testId('owner-1'), testId('org-1')),
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,

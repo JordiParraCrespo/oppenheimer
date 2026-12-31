@@ -1,3 +1,4 @@
+import type { BotId } from '@oppenheimer/shared';
 import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
 /**
  * Which sessions a bot may end for good: the ones it started itself. One the
@@ -7,8 +8,8 @@ import { promptText } from '../../../../domain/tools/bot-prompt-text.policy';
  * raised.
  */
 export function botSessionRefusal(
-  session: { id: string; origin: string; botId: string | null },
-  botId: string,
+  session: { id: string; origin: string; botId: BotId | null },
+  botId: BotId,
 ): string | null {
   if (session.origin === 'bot') {
     if (session.botId === botId) return null;

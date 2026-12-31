@@ -1,4 +1,5 @@
 import type { BotQuestion } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 
 const INVALID = expect.objectContaining({ code: 'GENERIC.ARGUMENT_INVALID' });
@@ -30,8 +31,8 @@ const SCOPE: BotQuestion = {
 
 const ask = (questions: BotQuestion[] = [REPO, SCOPE]) =>
   BotQuestionEntity.ask({
-    organizationId: 'org-1',
-    botId: 'bot-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
     turnId: 'turn-1',
     questions,
     summary: 'Which repository? (+1 more)',
@@ -41,7 +42,7 @@ const NOW = new Date('2026-10-29T10:00:00Z');
 describe('BotQuestionEntity', () => {
   it('stores one answer per question, picks in order and once, their words trimmed', () => {
     const card = ask();
-    card.answer('owner-1', NOW, [
+    card.answer(testId('owner-1'), NOW, [
       { picks: [1], other: null },
       { picks: [2, 0, 2], other: '  and the README ' },
     ]);
@@ -73,26 +74,28 @@ describe('BotQuestionEntity', () => {
         { picks: [], other: '   ' },
       ]),
     ).toBe('Question 2 is not answered');
-    expect(() => card.answer('owner-1', NOW, [{ picks: [0], other: null }])).toThrow(INVALID);
+    expect(() => card.answer(testId('owner-1'), NOW, [{ picks: [0], other: null }])).toThrow(
+      INVALID,
+    );
     expect(card.status).toBe('pending');
   });
 
   it('takes their own words alone as an answer', () => {
     const card = ask([REPO]);
-    card.answer('owner-1', NOW, [{ picks: [], other: 'acme/docs' }]);
+    card.answer(testId('owner-1'), NOW, [{ picks: [], other: 'acme/docs' }]);
     expect(card.answers).toEqual([{ picks: [], other: 'acme/docs' }]);
   });
 
   it('is dismissed with their note and no answers', () => {
     const card = ask();
-    card.dismiss('owner-1', NOW, '  not now ');
+    card.dismiss(testId('owner-1'), NOW, '  not now ');
     expect(card).toMatchObject({ status: 'dismissed', note: 'not now', answers: null });
   });
 
   it('is decided once: a second answer, a dismissal or an expiry after it throws', () => {
     const card = ask([REPO]);
-    card.answer('owner-1', NOW, [{ picks: [0], other: null }]);
-    expect(() => card.dismiss('owner-1', NOW)).toThrow('already answered');
+    card.answer(testId('owner-1'), NOW, [{ picks: [0], other: null }]);
+    expect(() => card.dismiss(testId('owner-1'), NOW)).toThrow('already answered');
     expect(() => card.expire(NOW)).toThrow('already answered');
   });
 

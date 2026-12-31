@@ -1,3 +1,5 @@
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
+
 /**
  * What another module may ask about a workspace without seeing its tables.
  *
@@ -12,18 +14,18 @@
  */
 export interface WorkspaceLookupPort {
   /** The organization's slug, or `null` for an id that names no workspace. */
-  slugOf(organizationId: string): Promise<string | null>;
-  isMember(organizationId: string, userId: string): Promise<boolean>;
+  slugOf(organizationId: OrganizationId): Promise<string | null>;
+  isMember(organizationId: OrganizationId, userId: UserId): Promise<boolean>;
   /**
    * The workspaces `userId` owns — in the MVP, the one personal workspace
    * sign-up gave them.
    */
-  ownedBy(userId: string): Promise<string[]>;
+  ownedBy(userId: UserId): Promise<OrganizationId[]>;
   /**
    * Those no other account owns too: what deleting `userId` removes, with the
    * work in them. One with another owner is still theirs, and stays.
    */
-  ownedOnlyBy(userId: string): Promise<string[]>;
+  ownedOnlyBy(userId: UserId): Promise<OrganizationId[]>;
   /** The account that owns the workspace (its oldest owner), or `null` for none. */
-  ownerOf(organizationId: string): Promise<string | null>;
+  ownerOf(organizationId: OrganizationId): Promise<UserId | null>;
 }

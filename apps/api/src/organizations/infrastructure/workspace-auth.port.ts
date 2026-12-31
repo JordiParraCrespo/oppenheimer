@@ -1,8 +1,12 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { OrganizationId, UserId } from '@oppenheimer/shared';
 import type {
   WorkspaceMemberResponseDto,
   WorkspaceResponseDto,
 } from '../dtos/workspace.response.dto';
+
+/** A workspace the provider answered, its organization's id typed for what acts on it next. */
+export type RosterWorkspace = WorkspaceResponseDto & { organizationId: OrganizationId };
 
 /**
  * What the workspace use cases need from the identity provider. A workspace is
@@ -13,7 +17,7 @@ import type {
 export interface WorkspaceAuthPort {
   create(
     headers: IncomingHttpHeaders,
-    input: { name: string; organizationId?: string },
+    input: { name: string; organizationId?: OrganizationId },
   ): Promise<WorkspaceResponseDto>;
   rename(headers: IncomingHttpHeaders, teamId: string, name: string): Promise<WorkspaceResponseDto>;
   remove(headers: IncomingHttpHeaders, teamId: string): Promise<void>;
@@ -22,14 +26,14 @@ export interface WorkspaceAuthPort {
   /** An organization's workspaces; the session's organization when none is named. */
   listForOrganization(
     headers: IncomingHttpHeaders,
-    organizationId?: string,
+    organizationId?: OrganizationId,
   ): Promise<WorkspaceResponseDto[]>;
-  listForCaller(headers: IncomingHttpHeaders): Promise<WorkspaceResponseDto[]>;
+  listForCaller(headers: IncomingHttpHeaders): Promise<RosterWorkspace[]>;
   listMembers(headers: IncomingHttpHeaders, teamId: string): Promise<WorkspaceMemberResponseDto[]>;
   addMember(
     headers: IncomingHttpHeaders,
     teamId: string,
-    userId: string,
+    userId: UserId,
   ): Promise<WorkspaceMemberResponseDto>;
-  removeMember(headers: IncomingHttpHeaders, teamId: string, userId: string): Promise<void>;
+  removeMember(headers: IncomingHttpHeaders, teamId: string, userId: UserId): Promise<void>;
 }

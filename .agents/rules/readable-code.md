@@ -40,6 +40,14 @@ that breaks it: follow the rule, not the neighbour.
 
 - **A type is proven, not claimed**: no `any`, no `!`, no cast through `unknown` or
   to `never`, no `{} as X`. JSON is `unknown` until one place narrows it.
+- **The id of an account, workspace, project, bot, work session, host, automation
+  or task has its own type** in `apps/api` (`UserId`, `BotId`, from
+  `packages/shared/src/schemas/ids.ts`), so one kind cannot be passed for another.
+  A string becomes one by its schema (`botIdSchema`), at a route or a column, or
+  from `newId()`; one read back from what we stored, by a guard of
+  `auth/domain/stored-id.policy.ts`; one of Better Auth's, by `userIdOf` or
+  `organizationIdOf`; in a spec or an eval, `testId('bot-1')`. Our other ids, and
+  an id another system gave, stay a `string`.
 
 ## Files and functions
 

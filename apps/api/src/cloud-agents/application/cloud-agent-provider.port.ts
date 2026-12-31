@@ -1,4 +1,9 @@
-import type { CloudAgentProviderId, CloudAgentStatus } from '@oppenheimer/shared';
+import type {
+  CloudAgentProviderId,
+  CloudAgentStatus,
+  OrganizationId,
+  UserId,
+} from '@oppenheimer/shared';
 
 /** What a vendor says about an agent's latest run. */
 export interface CloudAgentRunState {
@@ -72,9 +77,9 @@ export interface CloudAgentRepositoryListing {
  */
 export interface CloudAgentProvider<G = unknown> {
   readonly id: CloudAgentProviderId;
-  availableFor(organizationId: string, userId: string): Promise<boolean>;
+  availableFor(organizationId: OrganizationId, userId: UserId): Promise<boolean>;
   identify(apiKey: string): Promise<CloudAgentKeyOwner>;
-  grantFor(organizationId: string, userId: string): Promise<G>;
+  grantFor(organizationId: OrganizationId, userId: UserId): Promise<G>;
   launch(grant: G, launch: CloudAgentLaunch): Promise<LaunchedCloudAgent>;
   /** The agent already started under a launch's `id`, or null when there is none. Starts nothing. */
   find(grant: G, id: string): Promise<LaunchedCloudAgent | null>;

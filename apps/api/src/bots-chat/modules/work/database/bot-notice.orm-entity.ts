@@ -1,5 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
+import { BOT_NOTICE_TEXT_MAX, type BotId, type OrganizationId } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -21,10 +21,10 @@ export class BotNoticeOrmEntity {
   id!: string;
 
   @Column({ type: 'uuid' })
-  organizationId!: string;
+  organizationId!: OrganizationId;
 
   @Column({ type: 'uuid' })
-  botId!: string;
+  botId!: BotId;
 
   @Column({ type: 'varchar', length: BOT_NOTICE_TEXT_MAX })
   text!: string;

@@ -1,4 +1,6 @@
+import type { BotId, OrganizationId } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
+import { testId } from '../../__tests__/ids.spec-support';
 import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
@@ -29,8 +31,8 @@ const row = {
   id: 'row-1',
   createdAt: at,
   updatedAt: at,
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  botId: testId<BotId>('bot-1'),
   turnId: 'turn-1',
   originTurnId: 'turn-1',
   conversationId: 'conversation-1',
@@ -203,8 +205,8 @@ describe('a stored word this build does not know', () => {
     );
     const noted = BotApprovalEntity.request({
       ...{
-        organizationId: 'org-1',
-        botId: 'bot-1',
+        organizationId: testId('org-1'),
+        botId: testId('bot-1'),
         turnId: 'turn-1',
         tool: 't',
         input: {},
@@ -235,5 +237,41 @@ describe('a stored word this build does not know', () => {
       ).lastState;
     expect(lastStateOf('completed')).toBe('completed');
     expect(lastStateOf('levitating')).toBeNull();
+  });
+});
+
+// What breaks these: a job with no bot or workspace run as one, its queries
+// matching nothing or throwing on every retry.
+describe('a queued job’s payload', () => {
+  const look = {
+    ...row,
+    chainId: 'turn-1',
+    about: 'the release',
+    chainStartedAt: at.toISOString(),
+    at: at.toISOString(),
+    step: 1,
+  };
+  const job = {
+    followUpId: 'follow-up-1',
+    organizationId: 'org-1',
+    step: 0,
+    kind: 'look',
+    at: at.toISOString(),
+  };
+
+  it.each([
+    ['no bot', { botId: undefined }],
+    ['an empty bot', { botId: '' }],
+    ['no workspace', { organizationId: undefined }],
+    ['an empty workspace', { organizationId: '' }],
+  ])('is no check back with %s', (_, missing) => {
+    expect(checkBackOf(look)).toMatchObject({ botId: 'bot-1', organizationId: 'org-1' });
+    expect(checkBackOf({ ...look, ...missing })).toBeNull();
+  });
+
+  it('is no follow-up’s job with no workspace', () => {
+    const mapper = new BotFollowUpMapper();
+    expect(mapper.toJob(job)).toMatchObject({ followUpId: 'follow-up-1', organizationId: 'org-1' });
+    expect(mapper.toJob({ ...job, organizationId: undefined })).toBeNull();
   });
 });

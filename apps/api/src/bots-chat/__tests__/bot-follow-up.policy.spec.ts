@@ -1,10 +1,12 @@
-import { Duration, Time } from '@oppenheimer/backend-core';
 /**
  * A follow-up's rules: what two promises share, when each job is due and
  * what a due job does against the row, and which outcomes the person hears.
  * The row's transitions are `bot-follow-up.entity.spec.ts`; the wake that
  * runs a job is `wake-on-follow-up.command-handler.spec.ts`.
  */
+import { Duration, Time } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
+import { testId } from '../../__tests__/ids.spec-support';
 import {
   BOT_FOLLOW_UP_EXPIRY_GRACE_MS,
   firstFollowUpJob,
@@ -20,7 +22,11 @@ import {
 
 const NOW = new Date('2026-11-29T15:00:00Z');
 const at = (minutes: number) => Time.fromDate(NOW).add(Duration.minutes(minutes)).toDate();
-const FOLLOW_UP = { id: 'f-1', organizationId: 'org-1', deadlineAt: at(180) };
+const FOLLOW_UP = {
+  id: 'f-1',
+  organizationId: testId<OrganizationId>('org-1'),
+  deadlineAt: at(180),
+};
 
 describe('followUpConditionKey', () => {
   // What breaks this: "any news?" answered by a second promise of the same
@@ -84,7 +90,11 @@ describe('firstFollowUpJob and nextFollowUpJob', () => {
 
 describe('how close to its deadline a look counts as the last', () => {
   const deadlineAt = new Date('2026-06-01T12:00:00.000Z');
-  const followUp = { id: 'follow-up-1', organizationId: 'org-1', deadlineAt };
+  const followUp = {
+    id: 'follow-up-1',
+    organizationId: testId<OrganizationId>('org-1'),
+    deadlineAt,
+  };
   const jobAt = (iso: string) => nextFollowUpJob(followUp, 0, new Date(iso));
 
   it('stages the expiry from exactly a minute before, a grace after the later of the two', () => {

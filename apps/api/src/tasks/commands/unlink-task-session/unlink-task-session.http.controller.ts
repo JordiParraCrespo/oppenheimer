@@ -11,6 +11,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { SessionId, TaskId, UserId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -50,9 +51,9 @@ export class UnlinkTaskSessionHttpController {
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   async unlink(
     @CurrentAccessScope() scope: AccessScope,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser('id') userId: UserId,
+    @Param('id', ParseUUIDPipe) id: TaskId,
+    @Param('sessionId', ParseUUIDPipe) sessionId: SessionId,
   ): Promise<TaskResponseDto> {
     await this.commandBus.execute(
       new UnlinkTaskSessionCommand({ scope, actor: userActor(userId), taskId: id, sessionId }),

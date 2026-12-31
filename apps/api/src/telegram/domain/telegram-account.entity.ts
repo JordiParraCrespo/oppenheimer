@@ -5,23 +5,28 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
 import {
+  type BotId,
+  type HostId,
+  type OrganizationId,
   TELEGRAM_LABEL_MAX,
   TELEGRAM_OWNER_LINK_TTL_MINUTES,
   type TelegramAccountStatus,
+  type UserId,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
 import { type TelegramTokenRefusal, telegramTokenRefusal } from './telegram-token.policy';
 
 export interface TelegramAccountProps {
-  organizationId: string;
+  organizationId: OrganizationId;
   /** Whose bot it is. Only they, and their Oppenheimer bots, read and write in it. */
-  userId: string;
+  userId: UserId;
   /** The host whose runner holds the token and polls the Bot API. One Telegram bot per host. */
-  hostId: string;
+  hostId: HostId;
   /** What the person and their bots call it: "Shop", "Family". */
   label: string;
   status: TelegramAccountStatus;
   /** The Telegram bot's own user id, once the host checked its token. */
+  // allow(raw-id): Telegram’s number for the account it runs as a bot.
   botId: string | null;
   /** The Telegram bot's `@username`, without the `@`. */
   username: string | null;
@@ -36,7 +41,7 @@ export interface TelegramAccountProps {
   /**
    * The Oppenheimer bot that answers the owner here; null while none does.
    */
-  answeringBotId: string | null;
+  answeringBotId: BotId | null;
   /** The owner's Telegram user id, recorded by the one-time `start` link; null until then. */
   ownerTelegramId: string | null;
   /** The SHA-256 of the open `start` link's code, and when it stops working; null when none is open. */
@@ -58,6 +63,7 @@ export function hashTelegramOwnerCode(code: string): string {
 /** What the runner reported about its bot (`telegram.state`). */
 export interface TelegramBotReport {
   state: TelegramAccountStatus;
+  // allow(raw-id): Telegram’s number for the account it runs as a bot.
   botId?: string;
   username?: string;
   name?: string;
@@ -80,9 +86,9 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
 
   /** A new bot on a host, waiting for the host to check its token. */
   static link(props: {
-    organizationId: string;
-    userId: string;
-    hostId: string;
+    organizationId: OrganizationId;
+    userId: UserId;
+    hostId: HostId;
     label: string;
   }): TelegramAccountEntity {
     return new TelegramAccountEntity({
@@ -103,13 +109,13 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
     });
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
-  get userId(): string {
+  get userId(): UserId {
     return this.props.userId;
   }
-  get hostId(): string {
+  get hostId(): HostId {
     return this.props.hostId;
   }
   get label(): string {
@@ -118,6 +124,7 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
   get status(): TelegramAccountStatus {
     return this.props.status;
   }
+  // allow(raw-id): Telegram’s number for the account it runs as a bot.
   get botId(): string | null {
     return this.props.botId;
   }
@@ -133,7 +140,7 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
   get isConnected(): boolean {
     return this.props.status === 'connected';
   }
-  get answeringBotId(): string | null {
+  get answeringBotId(): BotId | null {
     return this.props.answeringBotId;
   }
   get ownerTelegramId(): string | null {
@@ -157,7 +164,7 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
   }
 
   /** The Oppenheimer bot that answers here from now on; null for none. */
-  answerAs(botId: string | null, now: Date): void {
+  answerAs(botId: BotId | null, now: Date): void {
     this.props.answeringBotId = botId;
     this.setUpdatedAt(now);
   }

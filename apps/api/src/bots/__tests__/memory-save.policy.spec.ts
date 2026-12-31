@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { SaveBotMemoryDto } from '@oppenheimer/shared';
+import { newId } from '@oppenheimer/backend-ddd';
+import type { BotId, OrganizationId, SaveBotMemoryDto } from '@oppenheimer/shared';
 import { userActor } from '../domain/bot.types';
 import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 import { factsNamedBy, memoryWritesOf } from '../domain/memory/memory-save.policy';
@@ -13,9 +14,9 @@ const READ_AT = new Date('2026-12-30T10:00:00.123Z');
 const SINCE = new Date('2026-12-30T10:00:01.000Z');
 const SAVED_AT = new Date('2026-12-30T10:00:02.000Z');
 const by = {
-  organizationId: randomUUID(),
-  botId: randomUUID(),
-  actor: userActor(randomUUID()),
+  organizationId: newId<OrganizationId>(),
+  botId: newId<BotId>(),
+  actor: userActor(newId()),
   now: SAVED_AT,
 };
 

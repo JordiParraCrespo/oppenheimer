@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards, Version } from '
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import type { OrganizationId } from '@oppenheimer/shared';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -36,7 +37,7 @@ export class ListOrganizationInvitationsHttpController {
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
   list(
     @Req() req: Request,
-    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('orgId', ParseUUIDPipe) orgId: OrganizationId,
   ): Promise<InvitationResponseDto[]> {
     return this.queryBus.execute<ListOrganizationInvitationsQuery, InvitationResponseDto[]>(
       new ListOrganizationInvitationsQuery({ headers: req.headers, organizationId: orgId }),

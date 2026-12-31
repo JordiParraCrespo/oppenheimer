@@ -1,3 +1,4 @@
+import type { HostId } from '@oppenheimer/shared';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import type { WebSocket } from 'ws';
 import type {
@@ -51,7 +52,7 @@ export class SocketRunnerLink implements RunnerLink {
   roundTripMillis: number | null = null;
 
   constructor(
-    readonly hostId: string,
+    readonly hostId: HostId,
     readonly runId: string,
     readonly epoch: number,
     private readonly socket: WebSocket,

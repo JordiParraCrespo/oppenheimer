@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotDocumentName } from '@oppenheimer/shared';
+import type { BotDocumentName, BotId, OrganizationId } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotDocumentRevision } from '../domain/bot.types';
 import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
@@ -15,12 +15,12 @@ export type BotDocumentWriteOutcome = 'saved' | 'conflict';
 
 export interface BotDocumentRepositoryPort {
   /** A bot's documents, soul first. */
-  findAll(scope: AccessScope, botId: string): Promise<BotDocumentEntity[]>;
+  findAll(scope: AccessScope, botId: BotId): Promise<BotDocumentEntity[]>;
   /** A bot's documents, soul first, for a turn the worker runs in the bot's workspace. */
-  findAllForTurn(organizationId: string, botId: string): Promise<BotDocumentEntity[]>;
+  findAllForTurn(organizationId: OrganizationId, botId: BotId): Promise<BotDocumentEntity[]>;
   findOne(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
   ): Promise<Option<BotDocumentEntity>>;
   /**
@@ -31,14 +31,14 @@ export interface BotDocumentRepositoryPort {
   /** Newest first, at most `limit`, below revision `before` when it is given. */
   findRevisions(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
     limit: number,
     before?: number,
   ): Promise<BotDocumentRevisionPage>;
   findRevision(
     scope: AccessScope,
-    botId: string,
+    botId: BotId,
     name: BotDocumentName,
     revision: number,
   ): Promise<Option<BotDocumentRevision>>;

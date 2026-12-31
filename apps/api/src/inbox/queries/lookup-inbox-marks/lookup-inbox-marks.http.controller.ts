@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post, Req, UseGuards, Version } from '@nest
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { INBOX_MARKS_LOOKUP_MAX } from '@oppenheimer/shared';
+import { INBOX_MARKS_LOOKUP_MAX, type UserId } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -40,7 +40,7 @@ export class LookupInboxMarksHttpController {
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async lookup(
     @Req() request: ScopedRequest,
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: UserId,
     @Body() body: LookupInboxMarksRequest,
   ): Promise<InboxMarkResponseDto[]> {
     const marks = await this.queryBus.execute<LookupInboxMarksQuery, InboxMarkEntity[]>(

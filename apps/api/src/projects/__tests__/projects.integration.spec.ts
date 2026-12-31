@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
+import { newId, OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type OrganizationId,
+  type ProjectId,
+  SYSTEM_ROLE_PERMISSIONS,
+  type UserId,
+} from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { ProjectMapper } from '../database/project.mapper';
@@ -21,7 +26,7 @@ describe('projects: the saved scope (integration)', () => {
   let outbox: OutboxService;
   /** The drains the outbox has asked for, so a test can wait for the one it caused. */
   let drains: Promise<void>[];
-  let organizationId: string;
+  let organizationId: OrganizationId;
   let installationId: string;
 
   const held = (githubRepoId: string, isDefault = true) => ({
@@ -33,7 +38,7 @@ describe('projects: the saved scope (integration)', () => {
   });
 
   const scope = () => ({
-    userId: randomUUID(),
+    userId: newId<UserId>(),
     organizationId,
     teamIds: [] as string[],
     grants: new Map<string, Set<string>>(),
@@ -80,7 +85,7 @@ describe('projects: the saved scope (integration)', () => {
     drains = [];
     // A workspace per test: `project.organizationId` has a foreign key, and the
     // slug is unique per workspace.
-    organizationId = randomUUID();
+    organizationId = newId();
     await dataSource.query(
       `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, $2, $3)`,
       [organizationId, 'Acme', `acme-${organizationId.slice(0, 8)}`],
@@ -116,7 +121,7 @@ describe('projects: the saved scope (integration)', () => {
     const project = newProject('xrp-mobile');
     await repository.insert(project);
 
-    const other = { ...caller, organizationId: randomUUID() };
+    const other = { ...caller, organizationId: newId<OrganizationId>() };
     expect((await repository.findPage(other, {}, 50)).items).toEqual([]);
     expect((await repository.findOneById(other, project.id)).isNone()).toBe(true);
 
@@ -398,7 +403,7 @@ describe('projects: the saved scope (integration)', () => {
   });
 
   /** Every write the console should hear of, so the sidebar shows what a bot made from chat. */
-  async function eventsOf(projectId: string): Promise<string[]> {
+  async function eventsOf(projectId: ProjectId): Promise<string[]> {
     await Promise.all(drains);
     const rows: { eventName: string }[] = await dataSource.query(
       `SELECT "eventName" FROM "outbox_message" WHERE "aggregateId" = $1 ORDER BY "createdAt"`,
@@ -495,7 +500,7 @@ describe('projects: the saved scope (integration)', () => {
     const project = newProject('altair');
     await repository.insert(project);
     await repository.archiveIfUnused(scope(), project.id, new Date(), async () => false);
-    const outsider = { ...scope(), organizationId: randomUUID() };
+    const outsider = { ...scope(), organizationId: newId<OrganizationId>() };
 
     const outcome = await repository.restoreIfArchived(outsider, project.id, new Date());
 
@@ -592,7 +597,7 @@ describe('projects: the saved scope (integration)', () => {
     // Regression: the event of an organization deleted since was delivered over and
     // over, each time refused by the foreign key.
     it('gives none to a workspace deleted since', async () => {
-      const gone = randomUUID();
+      const gone = newId<OrganizationId>();
       await repository.provisionUnassigned(gone);
       expect(
         await dataSource.query(`SELECT 1 FROM "project" WHERE "organizationId" = $1`, [gone]),

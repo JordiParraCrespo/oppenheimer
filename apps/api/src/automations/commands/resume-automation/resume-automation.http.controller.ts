@@ -12,6 +12,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import type { AutomationId } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -78,9 +79,9 @@ export class ResumeAutomationHttpController {
   })
   async handle(
     @CurrentAccessScope() scope: AccessScope,
-    @Param('id', new ParseUUIDPipe()) automationId: string,
+    @Param('id', new ParseUUIDPipe()) automationId: AutomationId,
   ): Promise<AutomationResponseDto> {
-    const id = await this.commandBus.execute<ResumeAutomationCommand, string>(
+    const id = await this.commandBus.execute<ResumeAutomationCommand, AutomationId>(
       new ResumeAutomationCommand({ scope, automationId }),
     );
     const detail = await this.queryBus.execute<FindAutomationQuery, AutomationDetail>(

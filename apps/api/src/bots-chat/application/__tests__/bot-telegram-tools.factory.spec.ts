@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { testId } from '../../../__tests__/ids.spec-support';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { TelegramAccountEntity } from '../../../telegram/domain/telegram-account.entity';
 import type { TelegramMessage } from '../../../telegram/domain/telegram-message.types';
@@ -19,9 +20,9 @@ import type { BotToolContext } from '../tools/bot-tool.factory';
  * are its specs.
  */
 const context = (): BotToolContext => ({
-  owner: emptyScope('owner-1', 'org-1'),
-  organizationId: 'org-1',
-  botId: 'bot-1',
+  owner: emptyScope(testId('owner-1'), testId('org-1')),
+  organizationId: testId('org-1'),
+  botId: testId('bot-1'),
   conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
@@ -35,9 +36,9 @@ const context = (): BotToolContext => ({
 });
 
 const SHOP = TelegramAccountEntity.link({
-  organizationId: 'org-1',
-  userId: 'owner-1',
-  hostId: 'host-1',
+  organizationId: testId('org-1'),
+  userId: testId('owner-1'),
+  hostId: testId('host-1'),
   label: 'Shop',
 });
 SHOP.report(
@@ -48,7 +49,7 @@ SHOP.report(
 const HOSTILE: TelegramMessage = {
   id: 'm1',
   accountId: SHOP.id,
-  organizationId: 'org-1',
+  organizationId: testId('org-1'),
   externalId: '42',
   chatId: '123456789',
   chatKind: 'direct',

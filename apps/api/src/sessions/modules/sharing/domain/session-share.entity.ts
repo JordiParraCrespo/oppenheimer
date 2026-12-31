@@ -8,11 +8,14 @@ import {
   generateShareSlug,
 } from '@oppenheimer/backend-ddd/domain';
 import {
+  type OrganizationId,
   SESSION_SHARE_LIFETIME_MS,
+  type SessionId,
   type SessionShareAccess,
   type SessionShareAudience,
   type SessionShareLifetime,
   sessionShareLifetimeAllowed,
+  type UserId,
   WRITE_SHARE_LIFETIMES,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
@@ -23,14 +26,14 @@ export const WRITE_SHARE_MAX_HOURS = Duration.milliseconds(
 ).toHours();
 
 export interface SessionShareProps {
-  organizationId: string;
-  sessionId: string;
+  organizationId: OrganizationId;
+  sessionId: SessionId;
   /**
    * Who last set how the session is shared, and whose access the share acts
    * with: every attach through it is judged as this person's, so their losing
    * the session or the host ends it without anybody stopping it.
    */
-  sharedByUserId: string;
+  sharedByUserId: UserId;
   /** The address, `/s/<slug>`. Stable while the share lives; a new share gets a new one. */
   slug: string;
   audience: SessionShareAudience;
@@ -50,7 +53,7 @@ export interface SessionShareSettings {
 
 /** Who is opening a share: an account, or nobody signed in. */
 export interface SessionShareViewer {
-  userId: string;
+  userId: UserId;
   email: string;
   emailVerified: boolean;
 }
@@ -68,7 +71,7 @@ function normalisedPeople(people: string[] | undefined): string[] {
 
 /** The props a share's settings set, or why they cannot be set. */
 function settingsProps(
-  sharedByUserId: string,
+  sharedByUserId: UserId,
   settings: SessionShareSettings,
   now: Date,
 ): Pick<SessionShareProps, 'sharedByUserId' | 'audience' | 'access' | 'people' | 'expiresAt'> {
@@ -108,9 +111,9 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
 
   /** A new share, at a new address; storing it over one the session has keeps that one's. */
   static share(props: {
-    organizationId: string;
-    sessionId: string;
-    sharedByUserId: string;
+    organizationId: OrganizationId;
+    sessionId: SessionId;
+    sharedByUserId: UserId;
     settings: SessionShareSettings;
     now: Date;
   }): SessionShareEntity {
@@ -134,15 +137,15 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
     this.validate();
   }
 
-  get organizationId(): string {
+  get organizationId(): OrganizationId {
     return this.props.organizationId;
   }
 
-  get sessionId(): string {
+  get sessionId(): SessionId {
     return this.props.sessionId;
   }
 
-  get sharedByUserId(): string {
+  get sharedByUserId(): UserId {
     return this.props.sharedByUserId;
   }
 

@@ -1,8 +1,9 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { UserId } from '@oppenheimer/shared';
 import type { AccountStanding } from '../domain/account-access.policy';
 
 export interface VerifiedOAuthGrant {
-  userId: string;
+  userId: UserId;
   /** The raw access token, for deriving a stable credential id by digest. */
   accessToken: string;
   /** Space-delimited scope string as granted at consent. */
@@ -18,8 +19,8 @@ export interface VerifiedOAuthGrant {
  * are set from on the session path.
  */
 export interface VerifiedSession {
-  session: { id: string; userId: string; [field: string]: unknown };
-  user: { id: string; [field: string]: unknown } & AccountStanding;
+  session: { id: string; userId: UserId; [field: string]: unknown };
+  user: { id: UserId; [field: string]: unknown } & AccountStanding;
 }
 
 /**

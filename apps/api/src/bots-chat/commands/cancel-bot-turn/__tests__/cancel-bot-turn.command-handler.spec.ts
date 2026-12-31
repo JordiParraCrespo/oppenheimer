@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { testId } from '../../../../__tests__/ids.spec-support';
 import {
   botStreamFake,
   botTurnRepositoryFake,
@@ -15,13 +16,13 @@ import { CancelBotTurnCommandHandler } from '../cancel-bot-turn.command-handler'
  * ended here, under the worker that is still writing it; a turn that ended
  * meanwhile announced to the console as cancelled.
  */
-const scope = emptyScope('owner-1', 'org-1');
+const scope = emptyScope(testId('owner-1'), testId('org-1'));
 
 function queued(): BotTurnEntity {
   return BotTurnEntity.queue({
-    organizationId: 'org-1',
-    botId: 'bot-1',
-    requestedByUserId: 'owner-1',
+    organizationId: testId('org-1'),
+    botId: testId('bot-1'),
+    requestedByUserId: testId('owner-1'),
     provider: 'glm',
     model: 'glm-5.3',
     effort: null,
@@ -38,7 +39,7 @@ function setup(turn: BotTurnEntity | null, won = true) {
   const handler = new CancelBotTurnCommandHandler(turns, stream, CALL_CLOCK);
   const run = () =>
     handler.execute(
-      new CancelBotTurnCommand({ scope, botId: 'bot-1', turnId: turn?.id ?? 'turn-1' }),
+      new CancelBotTurnCommand({ scope, botId: testId('bot-1'), turnId: turn?.id ?? 'turn-1' }),
     );
   return { turns, stream, run };
 }
