@@ -18,6 +18,9 @@ let reachTop: () => void;
 
 /** Lays the chat out, which jsdom does not: its turns one under another, scrolled no further than its end. */
 beforeEach(() => {
+  // A move up is the reader's only within a second of their wheel: on the real clock a
+  // loaded machine can pass it between the two, and the chat goes back to its end.
+  vi.useFakeTimers({ toFake: ['performance'] });
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   Element.prototype.scrollTo ??= () => {};
@@ -63,6 +66,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function chatOf(turns: number) {
