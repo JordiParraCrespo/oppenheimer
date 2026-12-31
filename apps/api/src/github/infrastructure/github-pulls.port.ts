@@ -84,10 +84,6 @@ export type GithubTimelineEvent =
   | 'convert_to_draft'
   | 'head_ref_force_pushed';
 
-/**
- * One entry of a pull request's conversation, oldest first: a comment, a
- * pushed commit, a review, or an event. `id` is unique within the timeline.
- */
 /** How a submitted review reads in a pull request's timeline. */
 export const GITHUB_SUBMITTED_REVIEW_STATES = [
   'approved',
@@ -97,6 +93,10 @@ export const GITHUB_SUBMITTED_REVIEW_STATES = [
 ] as const;
 export type GithubSubmittedReviewState = (typeof GITHUB_SUBMITTED_REVIEW_STATES)[number];
 
+/**
+ * One entry of a pull request's conversation, oldest first: a comment, a
+ * pushed commit, a review, or an event. `id` is unique within the timeline.
+ */
 export type GithubTimelineItem =
   | {
       kind: 'comment';
