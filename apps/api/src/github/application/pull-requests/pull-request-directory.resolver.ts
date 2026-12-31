@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
+import type { GithubRefusal } from '@oppenheimer/shared';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
@@ -9,7 +10,6 @@ import type {
   GithubListRead,
   GithubRepository,
 } from '../../infrastructure/github-app.port';
-import type { GithubRefusal } from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../credentials/github-access.resolver';
 import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolver';
 import {

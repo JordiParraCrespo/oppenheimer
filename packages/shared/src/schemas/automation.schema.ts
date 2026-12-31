@@ -30,6 +30,7 @@ import {
   promptSchema,
 } from './primitives.js';
 import { calendarDateSchema, uuidSchema } from './scalars.js';
+import { SESSION_MODEL_MAX } from './session.schema.js';
 import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.js';
 
 /**
@@ -214,7 +215,7 @@ export type TriggerInputDto = z.infer<typeof triggerInputSchema>;
  * field must not make.
  */
 export const automationLaunchSchema = z.object({
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(SESSION_MODEL_MAX).optional(),
   permission: z.enum(AUTOMATION_PERMISSIONS).default('auto'),
   effort: z.enum(SESSION_EFFORTS).optional(),
 });
@@ -402,6 +403,9 @@ export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
 
+/** The most runs one page of the Runs tab holds. */
+export const RUNS_LIMIT_MAX = 100;
+
 /**
  * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
  * the last must still be a four-digit year, and `Date.UTC` reads years below
@@ -462,7 +466,7 @@ export const listAutomationRunsQuerySchema = z
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
     page: paginationSchema.shape.page,
-    limit: z.coerce.number<number>().int().min(1).max(100).default(10),
+    limit: z.coerce.number<number>().int().min(1).max(RUNS_LIMIT_MAX).default(10),
   })
   .superRefine(checkPickedDays);
 

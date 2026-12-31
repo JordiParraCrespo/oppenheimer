@@ -46,6 +46,9 @@ export const sessionEffortSchema = z.enum(SESSION_EFFORTS);
 
 export type SessionEffortDto = z.infer<typeof sessionEffortSchema>;
 
+/** The longest model id a session is started with, in characters; an automation's runs start with the same. */
+export const SESSION_MODEL_MAX = 128;
+
 /**
  * How the agent is started: the composer's foot row, as one object.
  *
@@ -66,7 +69,7 @@ export type SessionEffortDto = z.infer<typeof sessionEffortSchema>;
  */
 export const sessionLaunchSchema = z.object({
   /** An id or alias the agent's own CLI takes; absent runs that agent's default. */
-  model: z.string().min(1).max(128).optional(),
+  model: z.string().min(1).max(SESSION_MODEL_MAX).optional(),
   /** Absent is `ask` for an agent with approvals, and nothing for one without. */
   permission: sessionPermissionSchema.optional(),
   /**
@@ -300,7 +303,7 @@ export const startCloudSessionSchema = z.object({
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
   prompt: promptSchema,
-  model: z.string().trim().min(1).max(128).optional(),
+  model: z.string().trim().min(1).max(SESSION_MODEL_MAX).optional(),
   /** Start it hidden from the console's sidebar, as `POST /sessions`'s `hidden`. */
   hidden: z.boolean().optional(),
 });
@@ -500,6 +503,9 @@ export const issueAttachTicketSchema = z.object({
 
 export type IssueAttachTicketDto = z.infer<typeof issueAttachTicketSchema>;
 
+/** The longest path in the app that a preview opens on, in characters. */
+export const SESSION_PREVIEW_PATH_MAX = 2048;
+
 /**
  * `POST /sessions/{id}/previews` — open one of the session's ports in the
  * console's Browser tab.
@@ -508,7 +514,7 @@ export const issueSessionPreviewSchema = z.object({
   /** A port the session's own processes listen on; never a system one. */
   port: z.number().int().min(1024).max(65535),
   /** The path in the app to open on; the app's root when absent. */
-  path: z.string().max(2048).optional(),
+  path: z.string().max(SESSION_PREVIEW_PATH_MAX).optional(),
   /** Whether the console frames the preview (the Browser tab) or opens it in a tab of its own. */
   embed: z.boolean().optional(),
 });

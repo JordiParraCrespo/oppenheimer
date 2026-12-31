@@ -4,12 +4,10 @@
  * user token to act. Nothing of GitHub's wire shape crosses this line.
  */
 
+import type { GithubRefusal, MergeMethod } from '@oppenheimer/shared';
 import type { GithubListRead } from './github-app.port';
 
 export type GithubCheckState = 'passing' | 'failing' | 'running' | 'none';
-
-/** Why GitHub did not answer a read, in the words a reader can act on. */
-export type GithubRefusal = 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
 
 export interface GithubPullRequestSummary {
   number: number;
@@ -90,6 +88,15 @@ export type GithubTimelineEvent =
  * One entry of a pull request's conversation, oldest first: a comment, a
  * pushed commit, a review, or an event. `id` is unique within the timeline.
  */
+/** How a submitted review reads in a pull request's timeline. */
+export const GITHUB_SUBMITTED_REVIEW_STATES = [
+  'approved',
+  'changes_requested',
+  'commented',
+  'dismissed',
+] as const;
+export type GithubSubmittedReviewState = (typeof GITHUB_SUBMITTED_REVIEW_STATES)[number];
+
 export type GithubTimelineItem =
   | {
       kind: 'comment';
@@ -106,7 +113,7 @@ export type GithubTimelineItem =
       id: string;
       login: string;
       insider: boolean | null;
-      state: 'approved' | 'changes_requested' | 'commented' | 'dismissed';
+      state: GithubSubmittedReviewState;
       body: string;
       at: string;
     }
@@ -166,8 +173,11 @@ export type GithubPart<T> =
   | { value: null; refusal: GithubRefusal }
   | { value: null; refusal: 'past_page' };
 
+/** What submitting a review asks of GitHub, in its own words. */
+export type GithubReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
+
 export interface GithubReviewInput {
-  event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
+  event: GithubReviewEvent;
   body?: string;
   commitId: string;
   comments: { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string }[];
@@ -281,7 +291,7 @@ export interface GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     sha: string,
   ): Promise<void>;
   /**
@@ -292,7 +302,7 @@ export interface GithubPullsPort {
   enableAutoMerge(
     credential: GithubCredential,
     nodeId: string,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     sha: string,
   ): Promise<boolean>;
 }

@@ -22,6 +22,10 @@ export const WORK_MILESTONES_MAX_LIMIT = 50;
 export const WORK_STAGES = ['todo', 'doing', 'review'] as const;
 export type WorkStage = (typeof WORK_STAGES)[number];
 
+/** Why the tasks completed have no cost: there were none, nothing measured them, or no price is known. */
+export const WORK_NO_COST_REASONS = ['none_completed', 'not_measured', 'no_price'] as const;
+export type WorkNoCostReason = (typeof WORK_NO_COST_REASONS)[number];
+
 export const workAnalyticsQuerySchema = z
   .object({
     ...zonedDateRangeFields,

@@ -174,6 +174,17 @@ export const hostToolSchema = z.object({
 
 export type HostToolDto = z.infer<typeof hostToolSchema>;
 
+/** The longest each named fact of a machine may be, in characters: what `host_inventory` keeps of it. */
+export const HOST_FACT_MAX = {
+  osName: 80,
+  kernelVersion: 64,
+  cpuModel: 128,
+  virtualization: 24,
+  cloudProvider: 24,
+  timezone: 64,
+  serviceManager: 16,
+} as const;
+
 /**
  * What the runner reports about a machine — **one shape, two arrivals**, and it
  * is the runner's shape verbatim.
@@ -225,16 +236,16 @@ export const hostFactsSchema = z.object({
    * are the runner's words and stay open strings, so a newer runner's value is
    * kept rather than refused.
    */
-  osName: z.string().max(80).optional(),
-  kernelVersion: z.string().max(64).optional(),
-  cpuModel: z.string().max(128).optional(),
+  osName: z.string().max(HOST_FACT_MAX.osName).optional(),
+  kernelVersion: z.string().max(HOST_FACT_MAX.kernelVersion).optional(),
+  cpuModel: z.string().max(HOST_FACT_MAX.cpuModel).optional(),
   memoryTotalBytes: z.number().int().min(1).optional(),
   diskTotalBytes: z.number().int().min(1).optional(),
-  virtualization: z.string().max(24).optional(),
-  cloudProvider: z.string().max(24).optional(),
-  timezone: z.string().max(64).optional(),
+  virtualization: z.string().max(HOST_FACT_MAX.virtualization).optional(),
+  cloudProvider: z.string().max(HOST_FACT_MAX.cloudProvider).optional(),
+  timezone: z.string().max(HOST_FACT_MAX.timezone).optional(),
   bootedAt: offsetInstantSchema.optional(),
-  serviceManager: z.string().max(16).optional(),
+  serviceManager: z.string().max(HOST_FACT_MAX.serviceManager).optional(),
   /**
    * The claude.ai account the host's `claude` is signed in as (its email): the
    * account a Claude Code cloud session started there runs on. Omitted when it

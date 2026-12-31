@@ -1,4 +1,6 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { SESSION_MODEL_MAX } from '@oppenheimer/shared';
+import { AUTOMATION_PLACES } from '@oppenheimer/shared/automations';
 import {
   Check,
   Column,
@@ -11,7 +13,7 @@ import {
 
 /** What a run executes, immutable and numbered. Append-only. */
 @Entity('automation_revision')
-@Check('CHK_automation_revision_place', `"place" IN ('host', 'claude-cloud', 'cursor')`)
+@Check('CHK_automation_revision_place', `"place" IN (${sqlList(AUTOMATION_PLACES)})`)
 @Check(
   'CHK_automation_revision_place_host',
   `("hostId" IS NULL) = ("agent" IS NULL OR "place" = 'cursor')`,
@@ -50,7 +52,7 @@ export class AutomationRevisionOrmEntity {
   @Column({ type: 'varchar', length: 32, nullable: true })
   agent!: string | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: SESSION_MODEL_MAX, nullable: true })
   model!: string | null;
 
   @Column({ type: 'varchar', length: 8, default: 'auto' })

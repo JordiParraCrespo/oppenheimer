@@ -1,9 +1,10 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import type {
-  SessionEffortDto,
-  SessionPermissionDto,
-  SessionPlace,
-  SessionState,
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  SESSION_PLACES,
+  type SessionEffortDto,
+  type SessionPermissionDto,
+  type SessionPlace,
+  type SessionState,
 } from '@oppenheimer/shared';
 import type { ObservedAgentState } from '@oppenheimer/shared/protocol';
 import {
@@ -17,6 +18,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { SessionNameSource } from '../domain/session-state.policy';
+import type { SessionOrigin } from '../domain/transcript/session-turn.policy';
 
 /**
  * A session: one piece of work inside a project, and the fold of its own log.
@@ -39,7 +41,7 @@ import type { SessionNameSource } from '../domain/session-state.policy';
  * `session_cloud_run`.
  */
 @Entity('work_session')
-@Check('CHK_work_session_place', `place IN ('worktree', 'folder', 'cloud')`)
+@Check('CHK_work_session_place', `place IN (${sqlList(SESSION_PLACES)})`)
 @Check('CHK_work_session_cloud_host', `"hostId" IS NOT NULL OR place = 'cloud'`)
 @Check('CHK_work_session_folder_path', `(place = 'folder') = ("folderPath" IS NOT NULL)`)
 @Check(
@@ -320,7 +322,7 @@ export class WorkSessionOrmEntity {
    * for its owner).
    */
   @Column({ type: 'varchar', length: 16, default: 'person' })
-  origin!: 'person' | 'automation' | 'review' | 'bot';
+  origin!: SessionOrigin;
 
   /**
    * The bot that started it (`1795193805274-AddWorkSessionBot`), only on a

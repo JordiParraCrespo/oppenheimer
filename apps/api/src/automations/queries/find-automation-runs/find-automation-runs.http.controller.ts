@@ -3,7 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
-import { PAGINATION } from '@oppenheimer/shared';
+import { PAGINATION, RUN_RANGE_MAX_DAYS, RUNS_LIMIT_MAX } from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -62,7 +62,7 @@ export class FindAutomationRunsHttpController {
     name: 'to',
     required: false,
     type: String,
-    description: 'Last day, included; at most 90 days after `from`',
+    description: `Last day, included; at most ${RUN_RANGE_MAX_DAYS} days after \`from\``,
   })
   @ApiQuery({
     name: 'timeZone',
@@ -80,7 +80,7 @@ export class FindAutomationRunsHttpController {
     name: 'limit',
     required: false,
     type: Number,
-    description: 'Default 10, at most 100',
+    description: `Default 10, at most ${RUNS_LIMIT_MAX}`,
   })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })
   @ApiProblemResponse({

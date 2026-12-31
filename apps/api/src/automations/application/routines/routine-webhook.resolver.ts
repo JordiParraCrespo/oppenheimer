@@ -42,6 +42,7 @@ export interface WebhookTarget {
 const SIGNATURE_DETAIL: Record<Exclude<SignatureVerdict, 'valid'>, string> = {
   missing: 'This webhook is signed: send x-oppenheimer-signature',
   malformed: 'x-oppenheimer-signature must read t=<unix seconds>,v1=<hex HMAC-SHA256>',
+  // allow(limit-in-text): the number is a word here; `routine-webhook.spec.ts` fails when the tolerance is no longer five minutes
   stale: 'The signature’s timestamp is more than five minutes from now',
   mismatch: 'The signature does not match the body',
 };

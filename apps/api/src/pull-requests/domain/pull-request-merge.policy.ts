@@ -1,4 +1,8 @@
-import type { PullRequestMergeBlocker, PullRequestScope } from '@oppenheimer/shared';
+import type {
+  PullRequestCheckState,
+  PullRequestMergeBlocker,
+  PullRequestScope,
+} from '@oppenheimer/shared';
 import { Time } from '@oppenheimer/shared/time';
 import { type ReviewVerdict, verdictsByReviewer } from './pull-request-reviewer.policy';
 
@@ -11,7 +15,7 @@ export interface MergeFacts {
   mergeable: boolean | null;
   mergeableState: string;
   /** `unavailable`: GitHub would not show them, so nothing says the merge would pass. */
-  checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
+  checks: PullRequestCheckState;
   /** Each reviewer's latest verdict. */
   verdicts: readonly ReviewVerdict[];
 }

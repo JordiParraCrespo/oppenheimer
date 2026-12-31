@@ -1,5 +1,9 @@
-import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { PULL_REQUEST_MERGE_BLOCKERS } from '@oppenheimer/shared';
+import { sqlList, TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  PULL_REQUEST_CHECK_STATES,
+  PULL_REQUEST_LANES,
+  PULL_REQUEST_MERGE_BLOCKERS,
+} from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -29,13 +33,10 @@ import {
   `char_length(repository) > 0 AND char_length("authorLogin") > 0 AND char_length("headRef") > 0 AND char_length("headSha") > 0`,
 )
 @Check('CHK_pull_request_size', 'additions >= 0 AND deletions >= 0')
-@Check('CHK_pull_request_lane', `lane IN ('deep', 'medium', 'quick')`)
+@Check('CHK_pull_request_lane', `lane IN (${sqlList(PULL_REQUEST_LANES)})`)
 @Check('CHK_pull_request_lane_reason', `jsonb_typeof("laneReason") = 'object'`)
-@Check(
-  'CHK_pull_request_checks',
-  `checks IN ('passing', 'failing', 'running', 'none', 'unavailable')`,
-)
-@Check('CHK_pull_request_blocker', `blocker IN ('${PULL_REQUEST_MERGE_BLOCKERS.join("', '")}')`)
+@Check('CHK_pull_request_checks', `checks IN (${sqlList(PULL_REQUEST_CHECK_STATES)})`)
+@Check('CHK_pull_request_blocker', `blocker IN (${sqlList(PULL_REQUEST_MERGE_BLOCKERS)})`)
 @Check('CHK_pull_request_gaps', `jsonb_typeof(gaps) = 'array'`)
 export class PullRequestOrmEntity {
   @PrimaryGeneratedColumn('uuid')

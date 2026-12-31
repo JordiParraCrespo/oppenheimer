@@ -32,8 +32,12 @@ export interface GithubIssueComment {
   createdAt: string;
 }
 
+/** The states a list of issues is narrowed to. */
+export const GITHUB_ISSUE_STATE_FILTERS = ['open', 'closed', 'all'] as const;
+export type GithubIssueStateFilter = (typeof GITHUB_ISSUE_STATE_FILTERS)[number];
+
 export interface GithubIssueFilter {
-  state: 'open' | 'closed' | 'all';
+  state: GithubIssueStateFilter;
   /** Logins and label names exactly as GitHub knows them. */
   labels: string[];
   assignee: string | null;

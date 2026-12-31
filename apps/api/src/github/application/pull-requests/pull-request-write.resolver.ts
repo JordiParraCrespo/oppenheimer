@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { loggedError } from '@oppenheimer/backend-core';
+import type { MergeMethod } from '@oppenheimer/shared';
 import { GITHUB_PULLS } from '../../github.di-tokens';
 import type { GithubCredential, GithubPullsPort } from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../credentials/github-access.resolver';
@@ -62,7 +63,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
     scope: AccessScope,
     userId: string,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
     expectedHead?: string,
   ): Promise<void> {
     const { repository, writer, reader, head } = await this.forWrite(scope, userId, address);
@@ -79,7 +80,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
     scope: AccessScope,
     userId: string,
     address: InstallationPullRequestAddress,
-    method: 'squash' | 'merge' | 'rebase',
+    method: MergeMethod,
   ): Promise<boolean> {
     const { repository, writer, reader, head, nodeId } = await this.forWrite(
       scope,
