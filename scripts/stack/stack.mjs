@@ -37,10 +37,10 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKS, changeFor, record } from '../../.agents/hooks/verification.mjs';
+import { isListening } from '../lib/ports.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STATE = resolve(process.env.STACK_DIR ?? join(ROOT, '.stack'));
@@ -121,17 +121,6 @@ function daemon(name, command, args, env = {}) {
   return out;
 }
 
-function portOpen(port) {
-  return new Promise((done) => {
-    const socket = connect({ port, host: '127.0.0.1' });
-    socket.once('connect', () => {
-      socket.destroy();
-      done(true);
-    });
-    socket.once('error', () => done(false));
-  });
-}
-
 async function httpOk(url) {
   try {
     return (await fetch(url)).ok;
@@ -186,8 +175,8 @@ function ensureImage(image) {
  * beside it would leave two half-stacks, so the script refuses.
  */
 async function infrastructure() {
-  const postgres = await portOpen(5432);
-  const redis = await portOpen(6379);
+  const postgres = await isListening(5432);
+  const redis = await isListening(6379);
   if (postgres && redis) return 'both';
   if (!postgres && !redis) return 'neither';
   fail(
@@ -205,7 +194,7 @@ async function startInfrastructure() {
   if (await ensureDocker()) {
     // A daemon that just started brings back containers set to restart —
     // `pnpm docker:dev`'s among them — and those may be the ones listening.
-    for (let i = 0; i < 20 && !((await portOpen(5432)) && (await portOpen(6379))); i += 1) {
+    for (let i = 0; i < 20 && !((await isListening(5432)) && (await isListening(6379))); i += 1) {
       await new Promise((r) => setTimeout(r, 500));
     }
     if ((await infrastructure()) === 'both') {
@@ -295,9 +284,9 @@ function apiEnv() {
 }
 
 async function startStub(name, port) {
-  if (await portOpen(port)) return;
+  if (await isListening(port)) return;
   const out = daemon(name, 'node', ['--experimental-strip-types', `e2e/support/${name}.ts`]);
-  await waitFor(name, () => portOpen(port), { logFile: out });
+  await waitFor(name, () => isListening(port), { logFile: out });
 }
 
 const API_HEALTH = `${API_URL}/api/v1/health`;
@@ -484,12 +473,12 @@ async function down(flags) {
 
 async function status() {
   const rows = [
-    ['postgres', await portOpen(5432)],
-    ['redis', await portOpen(6379)],
-    ['github-stub', await portOpen(4319)],
-    ['namer-stub', await portOpen(4320)],
-    ['cursor-stub', await portOpen(4321)],
-    ['slack-stub', await portOpen(4322)],
+    ['postgres', await isListening(5432)],
+    ['redis', await isListening(6379)],
+    ['github-stub', await isListening(4319)],
+    ['namer-stub', await isListening(4320)],
+    ['cursor-stub', await isListening(4321)],
+    ['slack-stub', await isListening(4322)],
     ['api', await httpOk(API_HEALTH)],
     ['web', await httpOk(WEB_URL)],
   ];
