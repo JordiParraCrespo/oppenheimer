@@ -51253,6 +51253,10 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
+          "reason": {
+            "description": "Why an approved call did not do its work, on one line; absent when it did, and on older lines.",
+            "type": "string"
+          },
           "stage": {
             "description": "Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.",
             "type": "string",

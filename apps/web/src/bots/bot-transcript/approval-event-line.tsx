@@ -22,7 +22,7 @@ const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
  * with a stop sign, an approved call that failed in red; one that started a
  * session carries Open session. An approved call has two lines: the yes
  * ("You approved: …") when it starts, and "Done: …" (or "It failed: …")
- * over the turn that reports it. While the tool calls are hidden, a call
+ * over the turn that reports it, with why it failed. While the tool calls are hidden, a call
  * that went through draws nothing (`showsApprovalLine`).
  */
 export function ApprovalEventLine({ event }: { event: BotApprovalEvent }) {
@@ -37,8 +37,9 @@ export function ApprovalEventLine({ event }: { event: BotApprovalEvent }) {
       tone={event.outcome === 'approved' ? 'default' : 'danger'}
       action={event.sessionId ? <OpenSessionButton sessionId={event.sessionId} /> : undefined}
     >
-      <span className="max-w-xl truncate" title={event.summary}>
+      <span className="max-w-xl truncate" title={event.reason ?? event.summary}>
         {t(`bots.chat.event.${approvalLineKey(event)}`, { summary: event.summary })}
+        {event.reason ? <span className="text-fg-muted"> · {event.reason}</span> : null}
       </span>
     </TranscriptDivider>
   );

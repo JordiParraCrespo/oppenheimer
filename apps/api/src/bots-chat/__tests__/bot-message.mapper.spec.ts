@@ -4,6 +4,7 @@ import { approvalFinishedTurn, stoppedLine } from '../domain/approvals/bot-appro
 import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import { goalPauseLine } from '../domain/follow-ups/bot-goal.policy';
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { failedBecause } from '../domain/messages/bot-step-outcome.policy';
 import { BotMessageResponseMapper } from '../dtos/bot-message-response.mapper';
 
 /**
@@ -38,7 +39,7 @@ describe('an approval line through the mapper', () => {
   });
 
   /** The regression: the read dropped the stage, so the report's "Done: …" read "You approved: …" a second time. */
-  it('keeps which of an approved call’s two lines it is, from the row back to the response', () => {
+  it('keeps which of an approved call’s two lines it is, and why it failed, from the row back to the response', () => {
     const approval = BotApprovalEntity.request({
       organizationId: 'org-1',
       botId: 'bot-1',
@@ -60,6 +61,7 @@ describe('an approval line through the mapper', () => {
       },
       approval,
       'Ana',
+      { content: 'Exit code 1', isError: false, outcome: failedBecause('Exit code 1') },
     );
     const mapper = new BotMessageMapper();
     const record = mapper.toPersistence(opening);
@@ -70,6 +72,7 @@ describe('an approval line through the mapper', () => {
       kind: 'approval',
       approvalId: approval.id,
       stage: 'finished',
+      reason: 'Exit code 1',
     });
   });
 });

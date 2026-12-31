@@ -4,10 +4,12 @@ import {
   approvalFinishedWords,
   approvalResolved,
   approvalStartedWords,
+  approvedCallFailure,
   deniedWords,
   stoppedLine,
 } from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
+import { ASKED, failedBecause } from '../domain/messages/bot-step-outcome.policy';
 
 /**
  * A Needs input card is decided once: pending moves to
@@ -147,13 +149,15 @@ describe('the words that open an approval’s turns', () => {
     const approval = pending();
     approval.approve('user-1', NOW);
     approval.recordResult('Started session s-1.', false);
-    expect(approvalFinishedWords(approval, 'Ana')).toBe(
+    expect(approvalFinishedWords(approval, 'Ana', { isError: false })).toBe(
       'Ana approved a call, and it finished: Start Claude Code on build-02\nIt ran: Started session s-1.',
     );
     const failed = pending();
     failed.approve('user-1', NOW);
     failed.recordResult('Host offline.', true);
-    expect(approvalFinishedWords(failed, 'Ana')).toContain('It ran and failed: Host offline.');
+    expect(approvalFinishedWords(failed, 'Ana', { isError: true })).toContain(
+      'It ran and failed: Host offline.',
+    );
   });
 
   it('says who denied it, with their note, and names nobody when the name is unknown', () => {
@@ -162,6 +166,30 @@ describe('the words that open an approval’s turns', () => {
     expect(deniedWords(approval, ' ')).toBe(
       'The person denied: Start Claude Code on build-02\nTheir note: Use staging',
     );
+  });
+});
+
+describe('approvedCallFailure', () => {
+  // What breaks this: "Done: Run pnpm test" over a command that ended with exit code 1.
+  it('is the reason of a call that answered and did not do its work', () => {
+    expect(
+      approvedCallFailure({
+        content: 'It ran.\nExit code 1',
+        isError: false,
+        outcome: failedBecause('Exit code 1'),
+      }),
+    ).toBe('Exit code 1');
+  });
+
+  it('is the first line of a call that errored', () => {
+    expect(
+      approvedCallFailure({ content: 'SESSIONS_010: Host offline.\nTry later', isError: true }),
+    ).toBe('SESSIONS_010: Host offline.');
+  });
+
+  it('is null for a call that did its work, or put another on a card', () => {
+    expect(approvedCallFailure({ content: 'Sent', isError: false })).toBeNull();
+    expect(approvedCallFailure({ content: 'Asked', isError: false, outcome: ASKED })).toBeNull();
   });
 });
 

@@ -139,6 +139,10 @@ export const botApprovalEventResponseSchema = z
       description:
         'The card it decided, as the stream’s `approval_resolved` named it; absent on older lines.',
     }),
+    reason: z.string().optional().meta({
+      description:
+        'Why an approved call did not do its work, on one line; absent when it did, and on older lines.',
+    }),
     stage: z.enum(BOT_APPROVAL_EVENT_STAGES).optional().meta({
       description:
         'Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.',

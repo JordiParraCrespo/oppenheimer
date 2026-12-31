@@ -42,6 +42,7 @@ export function toMessageEvent(raw: Record<string, unknown> | null): BotMessageE
       summary: String(raw.summary ?? ''),
       sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : null,
       ...(typeof raw.approvalId === 'string' && { approvalId: raw.approvalId }),
+      ...(typeof raw.reason === 'string' && { reason: raw.reason }),
       ...(stage && { stage }),
     };
   }

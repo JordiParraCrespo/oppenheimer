@@ -5813,6 +5813,10 @@ export type BotApprovalEventResponseDto = {
      */
     approvalId?: string;
     /**
+     * Why an approved call did not do its work, on one line; absent when it did, and on older lines.
+     */
+    reason?: string;
+    /**
      * Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.
      */
     stage?: 'started' | 'finished';

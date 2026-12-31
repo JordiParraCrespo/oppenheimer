@@ -55,6 +55,30 @@ describe('BotEventLine', () => {
     expect(screen.getByText('bots.chat.event.failed|Start it')).toBeTruthy();
   });
 
+  // What breaks this: "It failed" alone, and the reason only in the bot's own words, if it says it.
+  it('says why an approved call failed', () => {
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'e1',
+          role: 'event',
+          content: 'Ana approved a call, and it finished: Run pnpm test',
+          event: {
+            kind: 'approval',
+            outcome: 'failed',
+            tool: 'run_on_host',
+            summary: 'Run pnpm test',
+            sessionId: null,
+            stage: 'finished',
+            reason: 'Exit code 1',
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('bots.chat.event.finishedFailed|Run pnpm test')).toBeTruthy();
+    expect(screen.getByText('· Exit code 1')).toBeTruthy();
+  });
+
   it('draws answered questions with each answer under the line, and a dismissal as dismissed', () => {
     const asked = (
       outcome: 'answered' | 'dismissed',

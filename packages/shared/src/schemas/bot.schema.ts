@@ -865,6 +865,8 @@ export interface BotApprovalEvent {
    * Absent on lines written before it was kept.
    */
   approvalId?: string;
+  /** Why an approved call did not do its work, on one line; absent when it did, and on older lines. */
+  reason?: string;
   /**
    * Which of an approved call's two lines this is: `started` opens the short
    * turn where the bot says it is on it, written with the yes while the call

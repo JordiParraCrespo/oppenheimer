@@ -272,7 +272,8 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
 
   /**
    * What the call answered when it ran on the yes, and the session it
-   * started; an error ends it `failed`, having started none. Once.
+   * started. One that did not do its work (`approvedCallFailure`) ends it
+   * `failed`, having started none. Once.
    */
   recordResult(result: string, failed: boolean, sessionId: string | null = null): void {
     if (!this.running) {
