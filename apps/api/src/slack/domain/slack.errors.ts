@@ -12,7 +12,10 @@ export const SlackErrors = {
     message: 'Slack belongs to an organization',
     httpStatus: 400,
   },
-  /** No `SLACK_TOKEN_KEY` on this server, so no Slack token can be kept. */
+  /**
+   * No `SLACK_TOKEN_KEY` on this server: no Slack token can be kept, and an app
+   * connected before the key was removed stops until it is back.
+   */
   NOT_CONFIGURED: {
     code: 'SLACK_003',
     message: 'Slack is not configured on this server',

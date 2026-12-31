@@ -45,7 +45,11 @@ const LIMITS = { maxInFlight: 8, maxQueued: 20, maxWaitMs: 5_000 };
  */
 const BUDGET = { units: 40, windowMs: 60_000 };
 
-/** What Slack calls a token that will not work again: the app reads `revoked` until connected anew. */
+/**
+ * What Slack answers when it refuses a call for its token (`SLACK_004`).
+ * `missing_scope` on a reaction or a channel read leaves the app connected;
+ * any other, and `missing_scope` on a post, marks it revoked (`slackTokenRefusal`).
+ */
 const REFUSED_TOKEN = new Set([
   'invalid_auth',
   'not_authed',

@@ -20,10 +20,11 @@ import { CheckSlackChannelsQuery } from './check-slack-channels.query';
  * Each channel as the bot's app sees it, one `conversations.info` a channel,
  * in order. A bot with no app in the workspace, or one whose token Slack
  * refused, reads every channel so without asking Slack; a refusal while
- * asking is read as what it says (a refused token, a missing scope) and
- * changes nothing on the account, which the reply path marks revoked as it
- * always has. Slack down or slow is thrown, for the caller to answer or retry,
- * and so is a server with no key to open the token (`SLACK_003`).
+ * asking is read as what it says (`slackTokenRefusal`: a refused token, or a
+ * missing scope, which the app goes on without) and changes nothing on the
+ * account: an answer or a reaction Slack refuses is what marks it revoked.
+ * Slack down or slow is thrown, for the caller to answer or retry, and so is a
+ * server with no key to open the token (`SLACK_003`).
  */
 @QueryHandler(CheckSlackChannelsQuery)
 export class CheckSlackChannelsQueryHandler
@@ -59,7 +60,7 @@ export class CheckSlackChannelsQueryHandler
       const info = await this.slack.channel(access, channel);
       return { channel, name: info?.name ?? null, access: slackChannelAccess(info) };
     } catch (error) {
-      const refusal = error instanceof AppError ? slackTokenRefusal(error) : null;
+      const refusal = error instanceof AppError ? slackTokenRefusal('read_channel', error) : null;
       if (!refusal) throw error;
       return { channel, name: null, access: refusal };
     }

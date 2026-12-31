@@ -17,9 +17,10 @@ import { ReplyOnSlackCommand } from './reply-on-slack.command';
  * Everyone in a channel reads its threads, so a secret in the words (a token,
  * a key, a password as the session transcript finds them) goes as
  * `[redacted]`; the console keeps the words as written. Otherwise nothing
- * goes (it was disconnected while the turn ran). A token
- * Slack refuses for good (`slackTokenRefusal`) marks the app `revoked`, so its
- * settings say why the bot went quiet. Answers how many messages went.
+ * goes (it was disconnected while the turn ran). An app Slack lets post no
+ * more, its token refused or without the scope for it (`slackTokenRefusal`), is
+ * marked `revoked`, so its settings say why the bot went quiet. Answers how
+ * many messages went.
  */
 @CommandHandler(ReplyOnSlackCommand)
 export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackCommand, number> {
@@ -46,7 +47,7 @@ export class ReplyOnSlackCommandHandler implements ICommandHandler<ReplyOnSlackC
         sent = count;
       });
     } catch (error) {
-      if (error instanceof AppError && slackTokenRefusal(error) === 'revoked') {
+      if (error instanceof AppError && slackTokenRefusal('post', error) === 'revoked') {
         account.revoke(
           error.detail ?? SlackErrors.TOKEN_REFUSED.message,
           this.clock.now().toDate(),
