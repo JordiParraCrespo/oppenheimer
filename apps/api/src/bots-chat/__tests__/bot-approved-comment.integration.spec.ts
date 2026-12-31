@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -231,6 +232,7 @@ describe('an approved GitHub comment (integration)', () => {
         botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
         store,
         botApprovalRequestFactoryFake(),
+        systemClock,
       ),
     );
     return (approvalId: string) =>

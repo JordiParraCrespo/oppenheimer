@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -101,6 +102,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
       new BotConversationRepository(dataSource, new BotConversationMapper()),
       new BotGoalMapper(),
       new BotLoopMapper(),
+      systemClock,
     );
     // The real bot lookup; a wake never reads a credential.
     const wakeOn = new WakeOnWhatsappCommandHandler(
@@ -108,6 +110,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
         new BotConversationRepository(dataSource, new BotConversationMapper()),
         turns,
         new BotModelAccessResolver(bots, turnCredentialsFake()),
+        systemClock,
       ),
     );
     const commands = commandBusFake((command: WakeOnWhatsappCommand) => wakeOn.execute(command));
@@ -353,6 +356,7 @@ describe('waking a bot on WhatsApp (integration)', () => {
           new BotConversationRepository(dataSource, new BotConversationMapper()),
           turns,
           new BotModelAccessResolver(bots, turnCredentialsFake()),
+          systemClock,
         ),
       );
       contactEvents = new BotWhatsappContactWakeDomainEventHandler(

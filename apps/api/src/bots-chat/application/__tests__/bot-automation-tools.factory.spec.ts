@@ -3,6 +3,7 @@ import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { FindAutomationRunsQuery } from '../../../automations/queries/find-automation-runs/find-automation-runs.query';
 import { FindAutomationsQuery } from '../../../automations/queries/find-automations/find-automations.query';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotAutomationToolsFactory } from '../follow-ups/bot-automation-tools.factory';
@@ -27,6 +28,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -65,6 +67,7 @@ const automation = {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     effort: null,
     prompt: 'Run the test suite and report.',
     repositories: [{ installationId: 'inst-1', githubRepoId: '7', fullName: 'acme/api' }],

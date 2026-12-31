@@ -6,7 +6,7 @@ import {
   runsOnOwnLoop,
 } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import {
   BOT_MEMORY_LOG_IN_PROMPT_CHARS,
   BOT_MEMORY_PROFILE_IN_PROMPT_CHARS,
@@ -137,6 +137,7 @@ export class BotTurnContextResolver {
     @Inject(BOT_HOST_CONVERSATION_REPOSITORY)
     private readonly hostConversations: BotHostConversationRepositoryPort,
     @Inject(FLAG_EVALUATOR) private readonly flags: FlagEvaluatorPort,
+    private readonly clock: Clock,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
@@ -182,7 +183,8 @@ export class BotTurnContextResolver {
       ]);
     // A skill the person ran as a command is used now: what the curator reads as unused.
     const ran = reach.skills && command ? invokedSkill(command, skills) : null;
-    if (ran) await this.skills.markUsed(turn.organizationId, bot.id, ran.name, new Date());
+    if (ran)
+      await this.skills.markUsed(turn.organizationId, bot.id, ran.name, this.clock.now().toDate());
     const voiceReplyMaxChars = await this.voiceReplies.maxChars(turn, {
       preset: bot.permission,
       permissions,
@@ -213,6 +215,7 @@ export class BotTurnContextResolver {
         timeZone: timeZone ?? 'UTC',
         permission: bot.permission,
         budget: new BotTurnBudget(),
+        clock: this.clock,
         credentialScopes: turn.credentialScopes,
         origin: turn.origin,
         lane: turn.lane,

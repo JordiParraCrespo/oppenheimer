@@ -241,7 +241,7 @@ export class BotPlanToolsFactory implements BotToolArea {
           new FindPlanSummaryQuery({
             scope: context.owner,
             projectId: input.project_id,
-            today: todayIn(context.timeZone),
+            today: todayIn(context.timeZone, context.clock.now().toDate()),
           }),
         );
         if (summaries.length === 0) {

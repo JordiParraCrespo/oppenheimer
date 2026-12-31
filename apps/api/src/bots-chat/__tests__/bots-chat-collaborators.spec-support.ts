@@ -1,10 +1,12 @@
 import { ConfigService } from '@nestjs/config';
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { botEngineFake, scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import {
+  botMemoryFactRepositoryFake,
   botRepositoryFake,
   botSkillRepositoryFake,
   turnCredentialsFake,
@@ -22,6 +24,7 @@ import { BotVoiceReplyResolver } from '../application/channels/bot-voice-reply.r
 import { BotGoalResolver } from '../application/follow-ups/bot-goal.resolver';
 import { BotGoalReviewResolver } from '../application/follow-ups/bot-goal-review.resolver';
 import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
+import { BotDreamResolver } from '../application/memory/bot-dream.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
 import { BotChatImageResolver } from '../application/messages/bot-chat-image.resolver';
@@ -104,6 +107,7 @@ export function botGoalResolverFake(answers: Partial<BotGoalResolver> = {}) {
         botStreamFake(),
         botModelAccessResolverFake(),
         botOwnerScopeResolverFake(),
+        systemClock,
       ),
       {
         set: vi.fn(answers.set ?? fake.unexpected('set')),
@@ -127,6 +131,7 @@ export function botLoopResolverFake(answers: Partial<BotLoopResolver> = {}) {
         botStreamFake(),
         botModelAccessResolverFake(),
         botOwnerScopeResolverFake(),
+        systemClock,
       ),
       {
         end: vi.fn(answers.end ?? fake.unexpected('end')),
@@ -151,7 +156,7 @@ export function botOwnerPermissionsResolverFake(
 export function botSubagentRunnerFactoryFake(answers: Partial<BotSubagentRunnerFactory> = {}) {
   const fake = fakeOf<BotSubagentRunnerFactory>('BotSubagentRunnerFactory');
   return fake.track(
-    Object.assign(new BotSubagentRunnerFactory(botEngineFake(), botStreamFake()), {
+    Object.assign(new BotSubagentRunnerFactory(botEngineFake(), botStreamFake(), systemClock), {
       create: vi.fn(answers.create ?? fake.unexpected('create')),
     }),
   );
@@ -286,9 +291,29 @@ export function botGoalReviewResolverFake(answers: Partial<BotGoalReviewResolver
         botCompletionResolverFake(),
         botMessageRepositoryFake(),
         botModelAccessResolverFake(),
+        systemClock,
       ),
       {
         review: vi.fn(answers.review ?? fake.unexpected('review')),
+      },
+    ),
+  );
+}
+
+export function botDreamResolverFake(answers: Partial<BotDreamResolver> = {}) {
+  const fake = fakeOf<BotDreamResolver>('BotDreamResolver');
+  return fake.track(
+    Object.assign(
+      new BotDreamResolver(
+        botModelAccessResolverFake(),
+        botCompletionResolverFake(),
+        botMemoryFactRepositoryFake(),
+        botConversationSummaryRepositoryFake(),
+        botMessageRepositoryFake(),
+        systemClock,
+      ),
+      {
+        dream: vi.fn(answers.dream ?? fake.unexpected('dream')),
       },
     ),
   );
@@ -326,6 +351,7 @@ export function botSkillReviewResolverFake(answers: Partial<BotSkillReviewResolv
         botTurnRepositoryFake(),
         botMessageRepositoryFake(),
         botUsageRepositoryFake(),
+        systemClock,
       ),
       {
         review: vi.fn(answers.review ?? fake.unexpected('review')),
@@ -372,6 +398,7 @@ export function botSuggestionResolverFake(answers: Partial<BotSuggestionResolver
         botModelAccessResolverFake(),
         botCompletionResolverFake(),
         memoryCacheFake(),
+        systemClock,
       ),
       {
         suggest: vi.fn(answers.suggest ?? fake.unexpected('suggest')),
@@ -413,6 +440,7 @@ export function botTurnAftermathPolicyFake(answers: Partial<BotTurnAftermathPoli
           botRepositoryFake(),
           botMemoryDreamRepositoryFake(),
           botSkillRepositoryFake(),
+          systemClock,
         ),
         new BotSkillReviewTriggerPolicy(botRepositoryFake(), botSkillReviewsFake()),
       ),

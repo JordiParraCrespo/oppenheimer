@@ -79,13 +79,13 @@ export function botActor(context: BotToolCallContext): PlanActor {
 }
 
 /** The sender's calendar day, `YYYY-MM-DD`: what is overdue depends on where they are. */
-export function todayIn(timeZone: string): string {
+export function todayIn(timeZone: string, now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date());
+  }).format(now);
 }
 
 export function describeProject(project: ProjectEntity, context: BotToolCallContext): string {

@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
@@ -31,6 +32,7 @@ export class UndoBotMemoryDreamCommandHandler
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ scope, botId }: UndoBotMemoryDreamCommand): Promise<AggregateID> {
@@ -49,7 +51,7 @@ export class UndoBotMemoryDreamCommandHandler
       factsBefore: undone.factsBefore,
       factsAfter: undone.factsAfter,
       note: null,
-      at: undone.undoneAt ?? new Date(),
+      at: undone.undoneAt ?? this.clock.now().toDate(),
     });
     if (await this.messages.insertOnce(line)) {
       await this.stream.publish(bot.id, { type: 'message', turnId: null, messageId: line.id });

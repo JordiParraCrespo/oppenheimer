@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { BotLoopResolver } from '../../application/follow-ups/bot-loop.resolver';
 import { BOT_LOOP_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
@@ -23,6 +24,7 @@ export class FinishBotLoopRunCommandHandler
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_LOOP_REPOSITORY) private readonly loops: BotLoopRepositoryPort,
     private readonly loopsOf: BotLoopResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute({ turnId, metadata }: FinishBotLoopRunCommand): Promise<void> {
@@ -44,7 +46,11 @@ export class FinishBotLoopRunCommandHandler
       return;
     }
     if (end.kind === 'retry') {
-      await this.loops.schedule(loop, selfPacedRunAt(loop, 1, new Date()), metadata.correlationId);
+      await this.loops.schedule(
+        loop,
+        selfPacedRunAt(loop, 1, this.clock.now().toDate()),
+        metadata.correlationId,
+      );
     }
   }
 }

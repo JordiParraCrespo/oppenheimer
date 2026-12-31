@@ -11,6 +11,7 @@ import { AutomationEntity } from '../../../automations/domain/automation.entity'
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
@@ -112,6 +113,7 @@ function setup(ranCommand: string | null = null) {
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['automations:write'],
     ranCommand,
     approvals,
@@ -266,6 +268,7 @@ describe('update_routine', () => {
         timeZone: 'Europe/Madrid',
         permission: 'auto',
         budget: new BotTurnBudget(),
+        clock: CALL_CLOCK,
         credentialScopes: ['automations:write'],
         approvalId: 'approval-1',
         ...watch(approvedWriteFake()),

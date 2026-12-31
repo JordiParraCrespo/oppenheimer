@@ -3,6 +3,7 @@ import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { DelayedError, Job } from 'bullmq';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { SummarizeBotConversationCommand } from '../../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../bot-summaries.processor';
@@ -26,7 +27,7 @@ function setup(...outcomes: (() => Promise<unknown>)[]) {
     ),
     { moveToDelayed: vi.fn<Job['moveToDelayed']>(async () => undefined) },
   );
-  const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute));
+  const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute), CALL_CLOCK);
   return {
     commandBus,
     job,
@@ -47,7 +48,7 @@ describe('BotSummariesProcessor', () => {
   });
 
   it('delays the job until the provider’s reset on a refusal for rate, spending no attempt', async () => {
-    const resetAt = new Date(Date.now() + 5 * 60_000);
+    const resetAt = new Date(CALL_AT.getTime() + 5 * 60_000);
     const { process, job } = setup(async () => {
       throw new LlmRateLimitError('anthropic', '429 rate limit reached', resetAt);
     });
@@ -56,13 +57,12 @@ describe('BotSummariesProcessor', () => {
   });
 
   it('delays a minute when the refusal named no reset', async () => {
-    const before = Date.now();
     const { process, job } = setup(async () => {
       throw new LlmRateLimitError('chatgpt', 'quota exceeded', null);
     });
     await expect(process()).rejects.toBeInstanceOf(DelayedError);
     const [at] = job.moveToDelayed.mock.calls[0];
-    expect(at).toBeGreaterThanOrEqual(before + 60_000);
+    expect(at).toBe(CALL_AT.getTime() + 60_000);
   });
 
   it('hands any other failure back to the queue’s retries', async () => {

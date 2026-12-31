@@ -116,7 +116,7 @@ function watchTool(
 function checkBackTool(
   context: Parameters<ReturnType<BotWatchToolsFactory['definitions']>[number]['bind']>[0],
 ): EvalTool {
-  const factory = new BotCheckBackToolsFactory({} as never, {} as never, {} as never);
+  const factory = new BotCheckBackToolsFactory({} as never, {} as never, {} as never, {} as never);
   const definition = factory.definitions().find((d) => d.name === CHECK_BACK);
   if (!definition) throw new Error('No production check_back.');
   const bound = definition.bind(context);

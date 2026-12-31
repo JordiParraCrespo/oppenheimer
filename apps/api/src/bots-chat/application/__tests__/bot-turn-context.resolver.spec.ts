@@ -12,6 +12,7 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
+import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
@@ -34,6 +35,7 @@ import {
   botSubagentRunnerFactoryFake,
   botTurnOpeningResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -175,13 +177,14 @@ function setup(
         userId === 'owner-1' ? (conversation.lastTimeZone ?? null) : 'Asia/Tokyo',
     }),
   );
+  const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
   const resolver = new BotTurnContextResolver(
     access,
     botDocumentRepositoryFake({ findAllForTurn: async () => [] }),
     botMemoryFactRepositoryFake({ findAllForTurn: async () => [] }),
     botSkillRepositoryFake({
       findAllForTurn: async () => skills,
-      markUsed: async () => undefined,
+      markUsed,
     }),
     personMemoryRepositoryFake({
       find: async (organizationId: string, userId: string) => ({
@@ -268,6 +271,7 @@ function setup(
     botHeldReplyResolverFake({ before: async () => null }),
     hostConversations,
     flagEvaluatorFake({}, { bot_engine: conversation.engine ?? 'sdk' }),
+    CALL_CLOCK,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -284,6 +288,7 @@ function setup(
   return {
     shape,
     resolver,
+    markUsed,
     hostConversations,
     conversations,
     /** What the engine is sent, for a turn that runs. */
@@ -780,11 +785,13 @@ describe('BotTurnContextResolver', () => {
     });
 
     it('runs the skill a person names with /<name>: its body opens the message, their words after it', async () => {
-      const { resolve } = setup(async () => [], {
+      const { resolve, markUsed } = setup(async () => [], {
         opening: '/release-notes v2.3',
         skills: [skill('release-notes', { modelInvocable: false })],
       });
       const { message, systemPrompt } = await resolve();
+      // The curator reads it as used now, so it is not archived for want of use.
+      expect(markUsed).toHaveBeenCalledWith('org-1', 'bot-1', 'release-notes', CALL_AT);
       expect(message).toContain(
         'The person ran your skill /release-notes. Follow it for this request. What they wrote after the command is its input.\n\n<skill name="release-notes">\nSteps for release-notes.\n</skill>\n\n/release-notes v2.3',
       );

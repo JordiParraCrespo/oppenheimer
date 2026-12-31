@@ -3,6 +3,7 @@ import {
   botMessageRepositoryFake,
   botStreamFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import {
   type BotMessageRepositoryPort,
   UnstorableStepsError,
@@ -52,6 +53,7 @@ function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
   const write = new TurnWriteFactory(
     botMessageRepositoryFake(messages),
     botStreamFake(stream),
+    CALL_CLOCK,
   ).writer(turn);
   const transcript = new TurnTranscript(turn);
   const started = transcript.apply({

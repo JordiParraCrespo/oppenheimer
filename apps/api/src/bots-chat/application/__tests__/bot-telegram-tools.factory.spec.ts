@@ -4,6 +4,7 @@ import { TelegramAccountEntity } from '../../../telegram/domain/telegram-account
 import type { TelegramMessage } from '../../../telegram/domain/telegram-message.types';
 import { FindTelegramAccountsQuery } from '../../../telegram/queries/find-telegram-accounts/find-telegram-accounts.query';
 import { ReadTelegramChatQuery } from '../../../telegram/queries/read-telegram-chat/read-telegram-chat.query';
+import { CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotTelegramToolsFactory } from '../channels/bot-telegram-tools.factory';
@@ -28,6 +29,7 @@ const context = (): BotToolContext => ({
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 });

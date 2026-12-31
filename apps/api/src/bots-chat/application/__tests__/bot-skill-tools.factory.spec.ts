@@ -11,10 +11,12 @@ import { botSkillRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
+import { CALL_AT, CALL_CLOCK } from '../../__tests__/call-clock.spec-support';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
@@ -43,6 +45,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  clock: CALL_CLOCK,
   credentialScopes: null,
   approvals: { request: vi.fn() },
 };
@@ -89,23 +92,26 @@ function setup(kept: BotSkillEntity[]) {
       return 'id';
     }),
   };
+  const markUsed = vi.fn<BotSkillRepositoryPort['markUsed']>(async () => undefined);
   const factory = new BotSkillToolsFactory(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
-    botSkillRepositoryFake({ markUsed: vi.fn(async () => undefined) }),
+    botSkillRepositoryFake({ markUsed }),
+    CALL_CLOCK,
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
-  return { call, commandBus, queryBus };
+  return { call, commandBus, queryBus, markUsed };
 }
 
 describe('BotSkillToolsFactory', () => {
   it('reads a skill the bot may use in full, fenced and named', async () => {
-    const { call } = setup([skill('triage', {}, 'bot')]);
+    const { call, markUsed } = setup([skill('triage', {}, 'bot')]);
     const result = await call('use_skill', { name: 'triage' });
+    expect(markUsed).toHaveBeenCalledWith('org-1', BOT_ID, 'triage', CALL_AT);
     expect(result).toMatchObject({ isError: false });
     expect(result.content).toBe(
       'Skill "triage": Does triage. Follow it for this request.\n\n<skill name="triage">\nSteps for triage.\n</skill>\n\nYou wrote this skill last. If a step turns out wrong or out of date while you follow it, fix it with patch_skill once the task is done, and say so in your answer.',

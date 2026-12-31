@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { BOT_CONVERSATION_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type {
@@ -57,6 +58,7 @@ export class BotChannelWakeResolver {
     private readonly conversations: BotConversationRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     private readonly access: BotModelAccessResolver,
+    private readonly clock: Clock,
   ) {}
 
   async wake(wake: BotChannelWake): Promise<void> {
@@ -72,7 +74,7 @@ export class BotChannelWakeResolver {
     if (wake.command === 'new') return;
     if (wake.command === 'stop') {
       const running = await this.turns.findRunningIn(wake.chat.organizationId, conversationId);
-      if (running) await this.turns.requestCancel(running, new Date());
+      if (running) await this.turns.requestCancel(running, this.clock.now().toDate());
       return;
     }
     const props: ChannelTurnProps = {

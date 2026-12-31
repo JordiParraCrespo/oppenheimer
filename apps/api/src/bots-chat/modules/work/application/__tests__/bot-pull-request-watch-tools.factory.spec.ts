@@ -16,6 +16,7 @@ import type { GithubInstallationEntity } from '../../../../../github/domain/gith
 import { FindInstallationsQuery } from '../../../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../../../pull-requests/queries/find-pull-request/find-pull-request.query';
+import { CALL_CLOCK } from '../../../../__tests__/call-clock.spec-support';
 import type { BotApprovalRequesterPort } from '../../../../application/approvals/bot-approval-requester.port';
 import type { BotToolContext } from '../../../../application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../../domain/approvals/bot-tool-permission.policy';
@@ -88,6 +89,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
     budget: new BotTurnBudget(),
+    clock: CALL_CLOCK,
     credentialScopes: ['pulls:read'],
   };
   const call = (name: string, input: unknown) => {

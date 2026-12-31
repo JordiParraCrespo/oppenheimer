@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration } from '@oppenheimer/backend-core';
 import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { botLookupResolverFake } from '../../../../bots/__tests__/bots-collaborators.spec-support';
@@ -21,6 +22,7 @@ import {
   botGoalResolverFake,
   botLoopResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { CALL_AT, CALL_CLOCK } from '../../../__tests__/call-clock.spec-support';
 import { BotWaitingCardResolver } from '../../../application/approvals/bot-waiting-card.resolver';
 import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
 import type { BotLoopResolver } from '../../../application/follow-ups/bot-loop.resolver';
@@ -171,12 +173,14 @@ function setup(
       botQuestionRepositoryFake(questions),
       botFormRepositoryFake(forms),
       stream,
+      CALL_CLOCK,
     ),
     new BotMessageAttachmentsResolver(botAttachmentRepositoryFake(attachments)),
     new BotSentTurnResolver(
       botTurnRepositoryFake(turns),
       botGoalResolverFake(goals),
       botLoopResolverFake(loops),
+      CALL_CLOCK,
     ),
   );
   const upload = () => {
@@ -316,7 +320,11 @@ describe('SendBotMessageCommandHandler', () => {
   it('expires the card the bot is waiting on: nobody decided, and an open chat is told', async () => {
     const { handler, bot, approvals, card, stream } = setup({ pending: true });
     await send(handler, bot.id);
-    expect(card).toMatchObject({ status: 'expired', decidedByUserId: null });
+    expect(card).toMatchObject({
+      status: 'expired',
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(approvals.saveTransition).toHaveBeenCalledWith(card);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'approval',
@@ -328,7 +336,12 @@ describe('SendBotMessageCommandHandler', () => {
   it('retires a card of questions the same way: unanswered, and an open chat is told', async () => {
     const { handler, bot, questions, asked, stream } = setup({ question: true });
     await send(handler, bot.id);
-    expect(asked).toMatchObject({ status: 'expired', answers: null, decidedByUserId: null });
+    expect(asked).toMatchObject({
+      status: 'expired',
+      answers: null,
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(questions.saveTransition).toHaveBeenCalledWith(asked);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'question',
@@ -340,7 +353,12 @@ describe('SendBotMessageCommandHandler', () => {
   it('retires a form the same way: nothing sent, and an open chat is told', async () => {
     const { handler, bot, forms, filling, stream } = setup({ form: true });
     await send(handler, bot.id);
-    expect(filling).toMatchObject({ status: 'expired', values: null, decidedByUserId: null });
+    expect(filling).toMatchObject({
+      status: 'expired',
+      values: null,
+      decidedByUserId: null,
+      decidedAt: CALL_AT,
+    });
     expect(forms.saveTransition).toHaveBeenCalledWith(filling);
     expect(stream.publish).toHaveBeenCalledWith(bot.id, {
       type: 'form',
@@ -417,6 +435,7 @@ describe('SendBotMessageCommandHandler', () => {
       intervalMinutes: 5,
       credentialScopes: ['bots:write'],
       timeZone: 'Europe/Madrid',
+      nextRunAt: CALL_CLOCK.now().add(Duration.minutes(5)).toDate(),
     });
   });
 

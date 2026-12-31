@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Clock } from '@oppenheimer/backend-core';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { goalFromMessage } from '../../domain/follow-ups/bot-goal.policy';
@@ -61,6 +62,7 @@ export class BotSentTurnResolver {
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     goals: BotGoalResolver,
     loops: BotLoopResolver,
+    private readonly clock: Clock,
   ) {
     this.setters = [
       queueWith({
@@ -69,7 +71,7 @@ export class BotSentTurnResolver {
         retire: (replaced, cid) => goals.cancelWaiting(replaced, cid),
       }),
       queueWith({
-        from: (turn, message) => loopFromMessage(message.content, turn, new Date()),
+        from: (turn, message) => loopFromMessage(message.content, turn, this.clock.now().toDate()),
         enqueue: (turn, message, loop, cid) => turns.enqueueWithLoop(turn, message, loop, cid),
         retire: (replaced, cid) => loops.cancelWaiting(replaced, cid),
       }),

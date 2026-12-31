@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@oppenheimer/backend-core';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import type { BotRepository } from '../../bots/database/bot.repository';
@@ -112,5 +113,6 @@ export function botTurnRepository(
     new BotConversationRepository(dataSource, new BotConversationMapper()),
     new BotGoalMapper(),
     new BotLoopMapper(),
+    systemClock,
   );
 }
